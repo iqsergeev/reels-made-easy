@@ -1,24 +1,349 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { ReelsDemo, FRAMES } from "@/components/landing/ReelsDemo";
+import { Countdown } from "@/components/landing/Countdown";
+import { OrderForm } from "@/components/landing/OrderForm";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "Хитрые Reels — рилс пачками без говорящей головы" },
+      {
+        name: "description",
+        content:
+          "ИИ-агенты пишут хуки и описания, а Шайтан-машина монтирует партию Reels из твоих видео. 0 ₽ и 0 токенов на монтаж.",
+      },
+      { property: "og:title", content: "Хитрые Reels — рилс пачками" },
+      {
+        property: "og:description",
+        content: "Из 5 видео — 25 готовых Reels за пару минут. Без говорящей головы и CapCut.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const forWho = [
+  ["Устал снимать", "говорящую голову."],
+  ["Устал тратить вечера на", "монтаж и CapCut."],
+  ["Устал нанимать монтажёра и", "платить за каждый Reels."],
+  ["Устал вместо работы с клиентами", "плясать вокруг Instagram."],
+  ["Но хочет регулярно выпускать Reels из кадров, которые", "уже есть на телефоне."],
+];
+
+const steps = [
+  {
+    t: "Берёшь видео из галереи",
+    d: "Прогулки, путешествия, рабочие моменты — всё, что уже лежит в телефоне, становится подложкой.",
+  },
+  {
+    t: "Агент пишет хуки и описания",
+    d: "Берёт механики хуков из роликов-миллионников и адаптирует их под твою нишу.",
+  },
+  {
+    t: "Шайтан-машина монтирует",
+    d: "Комбинирует видео и хуки, накладывает заголовки и собирает партию готовых Reels.",
+  },
+];
+
+const results = [
+  { t: "Новые подписки", d: "Пробные Reels приводят новых людей в профиль." },
+  { t: "Кодовые слова в комментариях", d: "Зрители пишут кодовое слово и попадают в воронку." },
+  { t: "Запросы в директ", d: "После публикаций приходят вопросы о цене и записи." },
+];
+
+const getItems = [
+  { t: "ИИ-агент для хуков", d: "Адаптирует под твою нишу механики уже проверенных хуков." },
+  {
+    t: "ИИ-агент для продающих описаний",
+    d: "Готовит тексты к Reels с твоими смыслами и призывом к действию.",
+  },
+  {
+    t: "Пакетный монтаж Reels",
+    d: "Шайтан-машина комбинирует подложки и хуки и собирает ролики сразу пачкой.",
+  },
+];
+
+const faq = [
+  [
+    "Нужно показывать лицо или записывать голос?",
+    "Нет. Достаточно видео из галереи. Хук появляется текстом на экране — без говорящей головы и озвучки.",
+  ],
+  [
+    "У меня нет красивых видео. Что делать?",
+    "Загляни в галерею: поездки, закаты, дорога, кофе, природа. Если ничего нет — выйди на прогулку и сними пару коротких видео.",
+  ],
+  [
+    "Будут ли скрытые платежи?",
+    "За продукт платишь один раз. Для ИИ-агентов понадобится своя подписка на Claude или ChatGPT. Монтаж работает на компьютере без подписок и токенов.",
+  ],
+  [
+    "Можно установить на телефон?",
+    "В этой версии Шайтан-машина ставится на ноутбук или компьютер.",
+  ],
+  [
+    "Это просто промпты?",
+    "Нет. Ты получаешь настроенных ИИ-агентов и инструмент пакетного монтажа — с готовым порядком действий.",
+  ],
+];
+
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen overflow-x-hidden">
+      {/* Header */}
+      <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-border px-5 py-5">
+        <div className="text-sm">
+          <b>by Sergeev</b> <span className="text-muted-foreground">/ контент на автомате</span>
+        </div>
+        <a href="#how" className="border-b border-foreground text-sm">
+          Как это работает ↓
+        </a>
+      </header>
+
+      {/* Hero */}
+      <section className="mx-auto max-w-6xl px-5 pt-14 text-center sm:pt-20">
+        <p className="eyebrow">Твоя личная фабрика контента</p>
+        <h1 className="mt-5 text-5xl font-extrabold leading-[1.05] sm:text-7xl">
+          <span className="rounded-2xl bg-highlight px-3">Хитрые</span> Reels
+        </h1>
+        <p className="mt-6 text-2xl font-medium sm:text-3xl">Рилс пачками. Без говорящей головы.</p>
+        <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          ИИ-агент напишет{" "}
+          <b className="text-foreground">хуки на базе проверенных хуков из роликов-миллионников</b>,
+          подготовит продающие описания и смонтирует партию из твоих подложек.
+        </p>
+        <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm sm:text-base">
+          <span>
+            Монтаж — <b>0 ₽</b>
+          </span>
+          <span className="text-border">|</span>
+          <span>
+            <b>0 токенов</b> на монтаж
+          </span>
+          <span className="text-border">|</span>
+          <span>Твои кадры → готовые рилс</span>
+        </div>
+        <div className="mt-10">
+          <ReelsDemo />
+        </div>
+        <Button asChild variant="hero" size="xl" className="mt-10">
+          <a href="#buy">Забрать Шайтан-машину</a>
+        </Button>
+      </section>
+
+      {/* Marquee */}
+      <div className="mt-20 overflow-hidden bg-ink py-4 text-ink-foreground">
+        <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
+          {Array.from({ length: 16 }).map((_, i) => (
+            <span key={i}>
+              Кодовое слово: <b className="text-peach">РИЛС</b>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* Gallery */}
+      <section className="mx-auto max-w-6xl px-5 py-20 text-center">
+        <p className="eyebrow">Смотри на свои кадры по-новому</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-5xl">Твои старые кадры и есть новый контент.</h2>
+        <p className="mt-4 text-muted-foreground">Видео из галереи становятся подложками для новых рилс.</p>
+        <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          {FRAMES.map((f, i) => (
+            <div
+              key={f}
+              className={`overflow-hidden rounded-3xl shadow-soft ${i % 2 ? "sm:translate-y-8" : ""}`}
+            >
+              <img src={f} alt="Кадр из галереи" loading="lazy" width={608} height={1088} className="aspect-[9/16] w-full object-cover" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* For who */}
+      <section className="mx-auto max-w-4xl px-5 py-16">
+        <p className="eyebrow">Для кого это</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Идеально для тех, кто…</h2>
+        <ul className="mt-8 space-y-3">
+          {forWho.map(([a, b], i) => (
+            <li
+              key={i}
+              className={`rounded-2xl border border-border p-5 text-lg shadow-card ${
+                i === forWho.length - 1 ? "bg-ink text-ink-foreground" : "bg-card"
+              }`}
+            >
+              {a} <b>{b}</b>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Steps */}
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-10 px-5 py-16">
+        <p className="eyebrow">Всего три шага</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Как работает Шайтан-машина?</h2>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {steps.map((s, i) => (
+            <div key={s.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
+              <span className="font-display text-4xl font-extrabold text-peach">0{i + 1}</span>
+              <h3 className="mt-4 text-lg font-bold uppercase">{s.t}</h3>
+              <p className="mt-3 text-muted-foreground">{s.d}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-5 text-sm text-muted-foreground">Для работы нужен ноутбук или ПК.</p>
+        <div className="mt-8 rounded-3xl bg-secondary p-7">
+          <p className="eyebrow">После сборки</p>
+          <p className="mt-3 text-lg font-bold uppercase">Загружаешь ролики в пробные Reels</p>
+          <p className="mt-2 text-muted-foreground">
+            Тестируешь хуки: смотришь просмотры, подписки и комментарии, находишь лучшие и используешь их дальше.
+          </p>
+        </div>
+      </section>
+
+      {/* Math */}
+      <section className="mx-auto max-w-6xl px-5 py-16 text-center">
+        <p className="eyebrow">Математика Шайтан-машины</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-5xl">Из пяти видео — 25 готовых Reels.</h2>
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-4 font-display sm:gap-8">
+          {[
+            ["5", "подложек"],
+            ["×"],
+            ["5", "хуков"],
+            ["="],
+            ["25", "готовых Reels"],
+          ].map(([n, l], i) =>
+            l ? (
+              <div
+                key={i}
+                className={`rounded-3xl px-6 py-5 shadow-card ${
+                  n === "25" ? "bg-peach-gradient text-peach-foreground" : "bg-card"
+                }`}
+              >
+                <div className="text-5xl font-extrabold sm:text-6xl">{n}</div>
+                <div className="mt-1 font-sans text-sm">{l}</div>
+              </div>
+            ) : (
+              <span key={i} className="text-4xl text-muted-foreground">
+                {n}
+              </span>
+            ),
+          )}
+        </div>
+        <p className="mx-auto mt-8 max-w-xl text-muted-foreground">
+          Партия из 25 Reels <b className="text-foreground">за 1–2 минуты</b>. Больше подложек и хуков — больше
+          вариантов для тестов.
+        </p>
+      </section>
+
+      {/* Results */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <p className="eyebrow">Что происходит после публикации</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Пробные Reels работают на тебя.</h2>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {results.map((r) => (
+            <div key={r.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
+              <span className="block size-3 rounded-full bg-peach" />
+              <h3 className="mt-4 text-lg font-bold">{r.t}</h3>
+              <p className="mt-2 text-muted-foreground">{r.d}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-6 grid gap-4 rounded-3xl bg-ink p-7 text-ink-foreground sm:grid-cols-2">
+          <div>
+            <div className="font-display text-4xl font-extrabold">0 ₽</div>
+            <p className="mt-1 opacity-80">дополнительных расходов на монтаж</p>
+          </div>
+          <div>
+            <div className="font-display text-4xl font-extrabold">0</div>
+            <p className="mt-1 opacity-80">токенов ИИ на сборку роликов</p>
+          </div>
+        </div>
+      </section>
+
+      {/* What you get */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <p className="eyebrow">Что ты забираешь?</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Свою Шайтан-машину.</h2>
+        <p className="mt-3 max-w-2xl text-muted-foreground">
+          Двух ИИ-агентов и инструмент, который собирает готовые Reels сразу пачкой.
+        </p>
+        <ol className="mt-10 grid gap-4 md:grid-cols-3">
+          {getItems.map((g, i) => (
+            <li key={g.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
+              <span className="font-display text-sm font-bold text-muted-foreground">0{i + 1}</span>
+              <h3 className="mt-3 text-lg font-bold uppercase">{g.t}</h3>
+              <p className="mt-2 text-muted-foreground">{g.d}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-6 rounded-3xl border-2 border-dashed border-peach p-7">
+          <p className="eyebrow text-peach">Бонус за оплату</p>
+          <h3 className="mt-3 text-2xl font-bold">Агент для транскрибации</h3>
+          <p className="mt-2 text-muted-foreground">
+            Переводит речь в текст <b className="text-foreground">за 0 ₽ и 0 токенов</b> — созвоны, планёрки,
+            обучающие видео. Больше никаких подписок на боты.
+          </p>
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="mx-auto max-w-3xl px-5 py-16">
+        <p className="eyebrow">Перед тем как забрать</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Остались вопросы?</h2>
+        <Accordion type="single" collapsible className="mt-8">
+          {faq.map(([q, a], i) => (
+            <AccordionItem key={i} value={`q${i}`}>
+              <AccordionTrigger className="text-left text-base font-semibold">{q}</AccordionTrigger>
+              <AccordionContent className="text-base text-muted-foreground">{a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </section>
+
+      {/* Buy */}
+      <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16">
+        <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
+          <div>
+            <h2 className="text-3xl font-bold sm:text-4xl">Забирай доступ прямо сейчас</h2>
+            <p className="mt-3 text-muted-foreground">
+              Разовая оплата — твоя Шайтан-машина и два настроенных ИИ-агента.
+            </p>
+            <p className="eyebrow mt-8">Цена в первые 24 часа</p>
+            <div className="mt-2 flex items-baseline gap-4">
+              <span className="text-xl text-muted-foreground line-through">3 590 ₽</span>
+              <span className="font-display text-5xl font-extrabold">1 590 ₽</span>
+            </div>
+            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground">
+              Скидка сгорит через <Countdown />
+            </div>
+            <ul className="mt-6 space-y-2">
+              {getItems.map((g) => (
+                <li key={g.t} className="flex gap-2">
+                  <span className="font-bold text-peach">✓</span> {g.t}
+                </li>
+              ))}
+              <li className="flex gap-2">
+                <span className="font-bold text-peach">✓</span> Бонус: агент для транскрибации
+              </li>
+            </ul>
+          </div>
+          <div className="rounded-3xl bg-card p-6 shadow-card">
+            <OrderForm />
+          </div>
+        </div>
+      </section>
+
+      <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
+        © {new Date().getFullYear()} by Sergeev · Хитрые Reels
+      </footer>
     </div>
   );
 }
