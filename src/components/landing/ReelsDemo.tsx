@@ -35,7 +35,7 @@ export function ReelsDemo() {
 
   return (
     <div className="bg-stage rounded-[2rem] border border-border p-4 shadow-soft sm:p-8">
-      <div className="grid gap-4 lg:grid-cols-[1fr_auto_1.2fr] lg:items-center lg:gap-8">
+      <div className="grid gap-4 text-left lg:grid-cols-[1fr_auto_1.2fr] lg:items-center lg:gap-8">
         {/* Inputs */}
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
           <div className="rounded-2xl border border-border bg-card p-4 shadow-card">
