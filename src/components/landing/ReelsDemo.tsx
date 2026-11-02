@@ -69,8 +69,8 @@ export function ReelsDemo() {
                   alt=""
                   width={608}
                   height={1088}
-                  className={`aspect-[9/16] w-full rounded-md object-cover transition-transform ${
-                    i === count % 4 ? "scale-110 ring-2 ring-peach" : ""
+                  className={`aspect-[9/16] w-full rounded-md object-cover ring-2 transition-shadow ${
+                    i === count % 4 ? "ring-peach" : "ring-transparent"
                   }`}
                 />
               ))}
@@ -79,7 +79,7 @@ export function ReelsDemo() {
         </div>
 
         {/* Machine */}
-        <div className="mx-auto w-full max-w-xs animate-float rounded-3xl border border-border bg-card p-3 shadow-soft lg:w-64">
+        <div className="mx-auto w-full max-w-xs rounded-3xl border border-border bg-card p-3 shadow-soft lg:w-64">
           <div className="flex items-center gap-2 rounded-2xl bg-secondary px-3 py-2.5">
             <span className="size-2 animate-pulse rounded-full bg-peach" />
             <span className="eyebrow text-[10px]">Монтирую рилс</span>
@@ -123,19 +123,23 @@ export function ReelsDemo() {
               {count}
             </span>
           </div>
-          <div className="mt-3 grid min-h-[180px] grid-cols-6 gap-1.5 sm:grid-cols-8 lg:grid-cols-6">
-            {Array.from({ length: count }).map((_, i) => (
-              <div key={i} className="relative animate-pop overflow-hidden rounded-md">
+          <div className="mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-10 lg:grid-cols-6">
+            {Array.from({ length: TOTAL }).map((_, i) => (
+              <div key={i} className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
                 <img
                   src={FRAMES[i % 4]}
                   alt=""
                   width={608}
                   height={1088}
-                  className="aspect-[9/16] w-full object-cover"
+                  className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+                    i < count ? "opacity-100" : "opacity-0"
+                  }`}
                 />
-                <span className="absolute inset-x-0.5 top-1/3 rounded-sm bg-card/90 px-0.5 text-center text-[5px] font-bold leading-tight">
-                  {HOOKS[i % HOOKS.length]}
-                </span>
+                {i < count && (
+                  <span className="absolute inset-x-0.5 top-1/3 rounded-sm bg-card/90 px-0.5 text-center text-[5px] font-bold leading-tight">
+                    {HOOKS[i % HOOKS.length]}
+                  </span>
+                )}
               </div>
             ))}
           </div>
