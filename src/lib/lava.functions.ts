@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Offer (price) ID from lava.top for the "Хитрые Reels" product.
 // Leave empty until the product exists in the lava.top account.
-export const LAVA_OFFER_ID = "";
+export const LAVA_OFFER_ID = "7eb343e3-a224-4563-a532-df08a27d6c51";
 
 const inputSchema = z.object({
   email: z.string().trim().email().max(255),

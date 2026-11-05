@@ -319,7 +319,7 @@ function Index() {
             <p className="eyebrow mt-8">Цена в первые 24 часа</p>
             <div className="mt-2 flex items-baseline gap-4">
               <span className="whitespace-nowrap text-xl text-muted-foreground line-through">3 590 ₽</span>
-              <span className="whitespace-nowrap font-display text-4xl font-extrabold sm:text-5xl">1 590 ₽</span>
+              <span className="whitespace-nowrap font-display text-4xl font-extrabold sm:text-5xl">1 690 ₽</span>
             </div>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground">
               Скидка сгорит через <Countdown />
