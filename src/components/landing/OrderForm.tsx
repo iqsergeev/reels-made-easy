@@ -91,7 +91,7 @@ export function OrderForm() {
                 value={m.id}
                 checked={method === m.id}
                 onChange={() => setMethod(m.id)}
-                className="size-4 accent-[hsl(var(--foreground))]"
+                className="size-4 accent-foreground"
               />
               <span className="flex-1">
                 <span className="block text-sm font-semibold">{m.label}</span>
