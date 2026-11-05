@@ -70,7 +70,7 @@ export function OrderForm() {
         </p>
       </div>
       <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
-        {loading ? "Переходим к оплате…" : "Оплатить 1 690 ₽"}
+        {loading ? "Переходим к оплате…" : "Оплатить 1 590 ₽"}
       </Button>
       <div className="space-y-2.5 text-xs text-muted-foreground">
         {[
