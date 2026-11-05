@@ -32,9 +32,14 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
         currency: "RUB",
         buyerLanguage: "RU",
         fullName: data.name,
-        successful_return_url: `${origin}/?payment=success`,
-        failure_return_url: `${origin}/?payment=failed#buy`,
-        cancel_return_url: `${origin}/#buy`,
+        // lava.top accepts only HTTPS return links (skipped on local http).
+        ...(origin.startsWith("https://")
+          ? {
+              successful_return_url: `${origin}/?payment=success`,
+              failure_return_url: `${origin}/?payment=failed#buy`,
+              cancel_return_url: `${origin}/#buy`,
+            }
+          : {}),
       }),
     });
 
