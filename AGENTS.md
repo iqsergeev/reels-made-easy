@@ -8,3 +8,5 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Payments go through lava.top: a server function creates an invoice (API key in the LAVA_API_KEY secret) and the browser redirects to lava's payment page; lava.top delivers the product, so no database is needed.
