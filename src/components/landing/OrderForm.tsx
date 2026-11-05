@@ -6,12 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { createLavaInvoice } from "@/lib/lava.functions";
+import { PAY_METHODS, getPayMethod, type PayMethodId } from "@/lib/lava-methods";
+import { cn } from "@/lib/utils";
 
 export function OrderForm() {
   const [offer, setOffer] = useState(false);
   const [privacy, setPrivacy] = useState(false);
   const [news, setNews] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [method, setMethod] = useState<PayMethodId>("card_ru");
+  const current = getPayMethod(method);
   const createInvoice = useServerFn(createLavaInvoice);
 
   useEffect(() => {
@@ -37,6 +41,7 @@ export function OrderForm() {
               name: String(fd.get("name") ?? ""),
               email: String(fd.get("email") ?? ""),
               origin: window.location.origin,
+              method,
             },
           });
           if (res.ok) {
@@ -69,8 +74,36 @@ export function OrderForm() {
           Доступ придёт на этот ящик — <b>проверь правильность почты</b> и папку «Спам».
         </p>
       </div>
+      <fieldset className="space-y-2">
+        <legend className="mb-1.5 text-sm font-medium">Способ оплаты</legend>
+        <div className="grid gap-2">
+          {PAY_METHODS.map((m) => (
+            <label
+              key={m.id}
+              className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-xl border bg-card px-4 py-3 transition-colors",
+                method === m.id ? "border-foreground ring-1 ring-foreground" : "border-border",
+              )}
+            >
+              <input
+                type="radio"
+                name="method"
+                value={m.id}
+                checked={method === m.id}
+                onChange={() => setMethod(m.id)}
+                className="size-4 accent-[hsl(var(--foreground))]"
+              />
+              <span className="flex-1">
+                <span className="block text-sm font-semibold">{m.label}</span>
+                <span className="block text-xs text-muted-foreground">{m.hint}</span>
+              </span>
+              <span className="whitespace-nowrap text-sm font-semibold">{m.price}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
-        {loading ? "Переходим к оплате…" : "Оплатить 1 590 ₽"}
+        {loading ? "Переходим к оплате…" : `Оплатить ${current.price}`}
       </Button>
       <div className="space-y-2.5 text-xs text-muted-foreground">
         {[
