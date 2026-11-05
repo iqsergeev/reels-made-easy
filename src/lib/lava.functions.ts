@@ -3,7 +3,7 @@ import { z } from "zod";
 
 // Offer (price) ID from lava.top for the "Хитрые Reels" product.
 // Leave empty until the product exists in the lava.top account.
-export const LAVA_OFFER_ID = "";
+export const LAVA_OFFER_ID = "7eb343e3-a224-4563-a532-df08a27d6c51";
 
 const inputSchema = z.object({
   email: z.string().trim().email().max(255),
@@ -32,9 +32,14 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
         currency: "RUB",
         buyerLanguage: "RU",
         fullName: data.name,
-        successful_return_url: `${origin}/?payment=success`,
-        failure_return_url: `${origin}/?payment=failed#buy`,
-        cancel_return_url: `${origin}/#buy`,
+        // lava.top accepts only HTTPS return links (skipped on local http).
+        ...(origin.startsWith("https://")
+          ? {
+              successful_return_url: `${origin}/?payment=success`,
+              failure_return_url: `${origin}/?payment=failed#buy`,
+              cancel_return_url: `${origin}/#buy`,
+            }
+          : {}),
       }),
     });
 
