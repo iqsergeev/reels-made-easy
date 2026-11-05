@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { PAY_METHOD_IDS, getPayMethod } from "./lava-methods";
 
 // Offer (price) ID from lava.top for the "Хитрые Reels" product.
 // Leave empty until the product exists in the lava.top account.
@@ -9,6 +10,7 @@ const inputSchema = z.object({
   email: z.string().trim().email().max(255),
   name: z.string().trim().min(1).max(256),
   origin: z.string().url().max(500),
+  method: z.enum(PAY_METHOD_IDS).default("card_ru"),
 });
 
 export const createLavaInvoice = createServerFn({ method: "POST" })
@@ -29,7 +31,7 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
       body: JSON.stringify({
         email: data.email,
         offerId: LAVA_OFFER_ID,
-        currency: "RUB",
+        ...getPayMethod(data.method).lava,
         buyerLanguage: "RU",
         fullName: data.name,
         // lava.top accepts only HTTPS return links (skipped on local http).
