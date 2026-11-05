@@ -1,0 +1,47 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+
+// Offer (price) ID from lava.top for the "Хитрые Reels" product.
+// Leave empty until the product exists in the lava.top account.
+export const LAVA_OFFER_ID = "";
+
+const inputSchema = z.object({
+  email: z.string().trim().email().max(255),
+  name: z.string().trim().min(1).max(256),
+  origin: z.string().url().max(500),
+});
+
+export const createLavaInvoice = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => inputSchema.parse(data))
+  .handler(async ({ data }) => {
+    const apiKey = process.env["LAVA_API_KEY"];
+    if (!apiKey) return { ok: false as const, error: "Оплата временно недоступна" };
+    if (!LAVA_OFFER_ID) return { ok: false as const, error: "Оплата скоро откроется" };
+
+    const origin = new URL(data.origin).origin;
+    const res = await fetch("https://gate.lava.top/api/v3/invoice", {
+      method: "POST",
+      headers: {
+        "X-Api-Key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        email: data.email,
+        offerId: LAVA_OFFER_ID,
+        currency: "RUB",
+        buyerLanguage: "RU",
+        fullName: data.name,
+        successful_return_url: `${origin}/?payment=success`,
+        failure_return_url: `${origin}/?payment=failed#buy`,
+        cancel_return_url: `${origin}/#buy`,
+      }),
+    });
+
+    const body = (await res.json().catch(() => null)) as { paymentUrl?: string | null } | null;
+    if (!res.ok || !body?.paymentUrl) {
+      console.error("lava.top invoice error", res.status, JSON.stringify(body));
+      return { ok: false as const, error: "Не удалось создать оплату, попробуй ещё раз" };
+    }
+    return { ok: true as const, paymentUrl: body.paymentUrl };
+  });
