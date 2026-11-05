@@ -43,9 +43,19 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
       }),
     });
 
-    const body = (await res.json().catch(() => null)) as { paymentUrl?: string | null } | null;
+    const body = (await res.json().catch(() => null)) as {
+      paymentUrl?: string | null;
+      error?: string;
+    } | null;
     if (!res.ok || !body?.paymentUrl) {
       console.error("lava.top invoice error", res.status, JSON.stringify(body));
+      // lava.top refuses the seller's own account email (and some invalid ones).
+      if (body?.error?.toLowerCase().includes("email")) {
+        return {
+          ok: false as const,
+          error: "С этой почтой оплатить нельзя. Укажи другую почту.",
+        };
+      }
       return { ok: false as const, error: "Не удалось создать оплату, попробуй ещё раз" };
     }
     return { ok: true as const, paymentUrl: body.paymentUrl };
