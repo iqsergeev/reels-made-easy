@@ -14,6 +14,12 @@ import studioImage from "@/assets/magic-studio.jpg";
 import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
+import reel1 from "@/assets/ready-reel-1.mp4.asset.json";
+import reelPoster1 from "@/assets/ready-reel-1.jpg.asset.json";
+import reel2 from "@/assets/ready-reel-2.mp4.asset.json";
+import reelPoster2 from "@/assets/ready-reel-2.jpg.asset.json";
+import reel3 from "@/assets/ready-reel-3.mp4.asset.json";
+import reelPoster3 from "@/assets/ready-reel-3.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -153,6 +159,27 @@ function Index() {
           <Button asChild variant="hero" size="xl">
             <a href="#buy">Забрать Магию</a>
           </Button>
+        </div>
+      </section>
+
+      {/* Ready reels */}
+      <section className="mx-auto max-w-6xl px-5 pb-16 text-center">
+        <p className="eyebrow">Так выглядит результат</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Готовые Reels</h2>
+        <div className="mx-auto mt-8 grid max-w-3xl grid-cols-3 gap-3 sm:gap-5">
+          {([[reel1, reelPoster1], [reel2, reelPoster2], [reel3, reelPoster3]] as const).map(([v, p]) => (
+            <video
+              key={v.url}
+              src={v.url}
+              poster={p.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="aspect-[9/16] w-full rounded-2xl bg-muted object-cover shadow-card"
+            />
+          ))}
         </div>
       </section>
 
