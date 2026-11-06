@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
+import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -29,6 +31,7 @@ export function OrderForm() {
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (loading) return;
         if (!offer || !privacy) {
           toast.error("Подтверди согласие с офертой и обработкой данных");
           return;
@@ -103,8 +106,23 @@ export function OrderForm() {
         </div>
       </fieldset>
       <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
-        {loading ? "Переходим к оплате…" : `Оплатить ${current.price}`}
+        {loading && <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />}
+        {loading ? "Переходим в lava.top…" : `Оплатить ${current.price}`}
       </Button>
+      <Dialog open={loading}>
+        <DialogContent
+          className="max-w-[calc(100%-2rem)] rounded-lg text-center sm:max-w-md [&>button]:hidden"
+          onEscapeKeyDown={(event) => event.preventDefault()}
+          onPointerDownOutside={(event) => event.preventDefault()}
+          onInteractOutside={(event) => event.preventDefault()}
+        >
+          <LoaderCircle aria-hidden="true" className="mx-auto size-10 text-primary motion-safe:animate-spin" />
+          <DialogTitle className="leading-snug tracking-normal">Переходим к оплате в lava.top</DialogTitle>
+          <DialogDescription className="leading-relaxed">
+            Подождите, открываем страницу платёжной системы. Не закрывайте эту вкладку.
+          </DialogDescription>
+        </DialogContent>
+      </Dialog>
       <div className="space-y-2.5 text-xs text-muted-foreground">
         {[
           { v: offer, set: setOffer, t: "Я согласен с условиями договора оферты" },
