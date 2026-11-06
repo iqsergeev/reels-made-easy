@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Payments go through lava.top: a server function creates an invoice (API key in the LAVA_API_KEY secret) and the browser redirects to lava's payment page; lava.top delivers the product, so no database is needed.
+- Landing visual experiments use global semantic tokens and the cinematic-site presentation scope, keeping payment logic independent so redesigns do not alter checkout behavior.

@@ -73,36 +73,36 @@
 }
 
 :root {
-  --radius: 1rem;
-  --background: oklch(0.982 0.006 240);
-  --foreground: oklch(0.24 0.03 250);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.24 0.03 250);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.24 0.03 250);
-  --primary: oklch(0.29 0.035 250);
-  --primary-foreground: oklch(0.98 0.005 240);
-  --secondary: oklch(0.94 0.018 238);
-  --secondary-foreground: oklch(0.29 0.035 250);
-  --muted: oklch(0.955 0.01 240);
-  --muted-foreground: oklch(0.5 0.03 248);
-  --accent: oklch(0.9 0.035 235);
-  --accent-foreground: oklch(0.24 0.03 250);
-  --highlight: oklch(0.87 0.045 232);
-  --peach: oklch(0.74 0.16 42);
-  --peach-foreground: oklch(0.99 0.005 60);
-  --ink: oklch(0.29 0.035 250);
-  --ink-foreground: oklch(0.97 0.008 240);
+  --radius: 0.5rem;
+  --background: oklch(0.145 0.003 260);
+  --foreground: oklch(0.97 0.004 80);
+  --card: oklch(0.205 0.005 260);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.22 0.005 260);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.78 0.18 55);
+  --primary-foreground: oklch(0.15 0.003 260);
+  --secondary: oklch(0.26 0.006 260);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.235 0.005 260);
+  --muted-foreground: oklch(0.74 0.007 260);
+  --accent: oklch(0.31 0.04 55);
+  --accent-foreground: var(--foreground);
+  --highlight: oklch(0.78 0.18 55);
+  --peach: oklch(0.78 0.18 55);
+  --peach-foreground: oklch(0.15 0.003 260);
+  --ink: oklch(0.12 0.003 260);
+  --ink-foreground: var(--foreground);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.91 0.015 240);
-  --input: oklch(0.89 0.018 240);
-  --ring: oklch(0.6 0.06 240);
+  --border: oklch(0.33 0.006 260);
+  --input: oklch(0.4 0.006 260);
+  --ring: var(--peach);
 
-  --gradient-stage: radial-gradient(120% 80% at 50% 0%, oklch(0.95 0.025 235), oklch(0.985 0.006 240) 70%);
-  --gradient-peach: linear-gradient(135deg, oklch(0.78 0.15 55), oklch(0.68 0.19 30));
-  --shadow-soft: 0 20px 50px -25px color-mix(in oklab, var(--primary) 35%, transparent);
-  --shadow-card: 0 1px 0 color-mix(in oklab, var(--primary) 6%, transparent), 0 12px 30px -18px color-mix(in oklab, var(--primary) 30%, transparent);
+  --gradient-stage: linear-gradient(145deg, oklch(0.24 0.007 260), oklch(0.16 0.004 260));
+  --gradient-peach: linear-gradient(120deg, oklch(0.85 0.18 80), oklch(0.73 0.2 48) 55%, oklch(0.63 0.24 20));
+  --shadow-soft: 0 12px 40px -18px color-mix(in oklab, var(--peach) 35%, transparent);
+  --shadow-card: inset 0 1px 0 color-mix(in oklab, var(--foreground) 8%, transparent), 0 12px 30px -18px var(--ink);
 
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -134,7 +134,7 @@
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
 }
 
@@ -142,7 +142,7 @@
   font-family: var(--font-sans);
   font-size: 0.72rem;
   font-weight: 800;
-  letter-spacing: 0.18em;
+  letter-spacing: 0;
   text-transform: uppercase;
   color: var(--color-muted-foreground);
 }
@@ -161,4 +161,25 @@
 
 @utility shadow-card {
   box-shadow: var(--shadow-card);
+}
+
+.cinematic-site section:not(.cinematic-hero) { border-top: 1px solid var(--border); }
+.cinematic-site .rounded-3xl,
+.cinematic-site .rounded-2xl,
+.cinematic-site .rounded-xl,
+.cinematic-site .rounded-\[2rem\] { border-radius: 8px; }
+.cinematic-site .eyebrow { color: var(--peach); }
+.cinematic-hero { min-height: 850px; }
+.cinematic-hero-image { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+.cinematic-hero-copy { position: relative; z-index: 1; }
+.cinematic-title { font-style: italic; text-transform: uppercase; }
+.cinematic-title span { display: inline-block; color: var(--primary-foreground); background: var(--gradient-peach); padding: 0.12em 0.2em; transform: rotate(-3deg); }
+@media (max-width: 639px) {
+  .cinematic-hero { min-height: 730px; }
+  .cinematic-hero-image { height: 330px; object-fit: cover; object-position: center bottom; }
+  .cinematic-title { font-size: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
