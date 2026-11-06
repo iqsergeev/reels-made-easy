@@ -86,9 +86,7 @@ export function ReelsDemo() {
           </div>
           <div className="mt-3 rounded-2xl bg-ink p-4 text-ink-foreground">
             <p className="font-display text-lg font-bold leading-tight">
-              ШАЙТАН-
-              <br />
-              МАШИНА
+              МАГИЯ
             </p>
             <div className="mt-3 flex h-8 items-end gap-1">
               {[0, 1, 2, 3, 4, 5].map((b) => (

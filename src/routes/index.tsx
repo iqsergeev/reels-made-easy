@@ -18,7 +18,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "ИИ-агенты пишут хуки и описания, а Шайтан-машина монтирует партию Reels из твоих видео. 0 ₽ и 0 токенов на монтаж.",
+          "ИИ-агенты пишут хуки и описания, а Магия монтирует партию Reels из твоих видео. 0 ₽ и 0 токенов на монтаж.",
       },
       { property: "og:title", content: "Хитрые Reels — рилс пачками" },
       {
@@ -52,7 +52,7 @@ const steps = [
     d: "Берёт механики хуков из роликов-миллионников и адаптирует их под твою нишу.",
   },
   {
-    t: "Шайтан-машина монтирует",
+    t: "Магия монтирует",
     d: "Комбинирует видео и хуки, накладывает заголовки и собирает партию готовых Reels.",
   },
 ];
@@ -71,7 +71,7 @@ const getItems = [
   },
   {
     t: "Пакетный монтаж Reels",
-    d: "Шайтан-машина комбинирует подложки и хуки и собирает ролики сразу пачкой.",
+    d: "Магия комбинирует подложки и хуки и собирает ролики сразу пачкой.",
   },
 ];
 
@@ -90,7 +90,7 @@ const faq = [
   ],
   [
     "Можно установить на телефон?",
-    "В этой версии Шайтан-машина ставится на ноутбук или компьютер.",
+    "В этой версии Магия ставится на ноутбук или компьютер.",
   ],
   [
     "Это просто промпты?",
@@ -138,7 +138,7 @@ function Index() {
           <ReelsDemo />
         </div>
         <Button asChild variant="hero" size="xl" className="mt-10">
-          <a href="#buy">Забрать Шайтан-машину</a>
+          <a href="#buy">Забрать Магию</a>
         </Button>
       </section>
 
@@ -191,7 +191,7 @@ function Index() {
       {/* Steps */}
       <section id="how" className="mx-auto max-w-6xl scroll-mt-10 px-5 py-16">
         <p className="eyebrow">Всего три шага</p>
-        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Как работает Шайтан-машина?</h2>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Как работает Магия?</h2>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {steps.map((s, i) => (
             <div key={s.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
@@ -213,7 +213,7 @@ function Index() {
 
       {/* Math */}
       <section className="mx-auto max-w-6xl px-5 py-16 text-center">
-        <p className="eyebrow">Математика Шайтан-машины</p>
+        <p className="eyebrow">Математика Магии</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-5xl">Из пяти видео — 25 готовых Reels.</h2>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-4 font-display sm:gap-8">
           {[
@@ -274,7 +274,7 @@ function Index() {
       {/* What you get */}
       <section className="mx-auto max-w-6xl px-5 py-16">
         <p className="eyebrow">Что ты забираешь?</p>
-        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Свою Шайтан-машину.</h2>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Свою Магию.</h2>
         <p className="mt-3 max-w-2xl text-muted-foreground">
           Двух ИИ-агентов и инструмент, который собирает готовые Reels сразу пачкой.
         </p>
@@ -317,7 +317,7 @@ function Index() {
           <div>
             <h2 className="text-3xl font-bold sm:text-4xl">Забирай доступ прямо сейчас</h2>
             <p className="mt-3 text-muted-foreground">
-              Разовая оплата — твоя Шайтан-машина и два настроенных ИИ-агента.
+              Разовая оплата — твоя Магия и два настроенных ИИ-агента.
             </p>
             <p className="eyebrow mt-8">Цена в первые 24 часа</p>
             <div className="mt-2 flex items-baseline gap-4">
