@@ -6,7 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ReelsDemo, FRAMES } from "@/components/landing/ReelsDemo";
+import { ReelsDemo } from "@/components/landing/ReelsDemo";
 import { Countdown } from "@/components/landing/Countdown";
 import { OrderForm } from "@/components/landing/OrderForm";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
