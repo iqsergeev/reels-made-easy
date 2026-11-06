@@ -33,7 +33,7 @@ export function OrderForm() {
         e.preventDefault();
         if (loading) return;
         if (!offer || !privacy) {
-          toast.error("Подтверди согласие с офертой и обработкой данных");
+          toast.error("Подтверди согласие с условиями использования и обработкой данных");
           return;
         }
         const fd = new FormData(e.currentTarget);
@@ -125,8 +125,16 @@ export function OrderForm() {
       </Dialog>
       <div className="space-y-2.5 text-xs text-muted-foreground">
         {[
-          { v: offer, set: setOffer, t: "Я согласен с условиями договора оферты" },
-          { v: privacy, set: setPrivacy, t: "Я согласен на обработку персональных данных" },
+          {
+            v: offer,
+            set: setOffer,
+            t: <>Я согласен с <a href="https://lava.top/docs/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">условиями использования</a></>,
+          },
+          {
+            v: privacy,
+            set: setPrivacy,
+            t: <>Я согласен на обработку персональных данных в соответствии с <a href="https://lava.top/docs/policy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">Политикой конфиденциальности</a></>,
+          },
           { v: news, set: setNews, t: "Даю согласие на получение информационных рассылок" },
         ].map((c, i) => (
           <label key={i} className="flex cursor-pointer items-start gap-2">
