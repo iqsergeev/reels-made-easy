@@ -11,6 +11,7 @@ import { Countdown } from "@/components/landing/Countdown";
 import { OrderForm } from "@/components/landing/OrderForm";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
 import studioImage from "@/assets/magic-studio.jpg";
+import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -107,9 +108,12 @@ function Index() {
         <div className="text-sm">
           <b>by Sergeev</b> <span className="hidden text-muted-foreground sm:inline">/ контент на автомате</span>
         </div>
+        <div className="flex items-center gap-3">
         <a href="#how" className="border-b border-foreground text-sm">
           Как это работает ↓
         </a>
+        <ThemeToggle />
+        </div>
       </header>
 
       {/* Hero */}
@@ -343,7 +347,7 @@ function Index() {
               </li>
             </ul>
           </div>
-          <div className="rounded-3xl bg-card p-6 shadow-card">
+          <div id="order-form" className="scroll-mt-6 rounded-3xl bg-card p-6 shadow-card">
             <OrderForm />
           </div>
         </div>
@@ -352,6 +356,7 @@ function Index() {
       <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
         © {new Date().getFullYear()} by Sergeev · Хитрые Reels
       </footer>
+      <StickyPaymentButton />
     </div>
   );
 }

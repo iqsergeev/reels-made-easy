@@ -163,6 +163,31 @@
   box-shadow: var(--shadow-card);
 }
 
+:root { color-scheme: dark; }
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: oklch(0.98 0.005 240);
+  --foreground: oklch(0.22 0.01 260);
+  --card: oklch(1 0 0);
+  --popover: oklch(1 0 0);
+  --secondary: oklch(0.93 0.008 240);
+  --muted: oklch(0.95 0.005 240);
+  --muted-foreground: oklch(0.48 0.012 260);
+  --accent: oklch(0.92 0.045 65);
+  --border: oklch(0.86 0.008 240);
+  --input: oklch(0.78 0.01 240);
+  --ink-foreground: oklch(0.97 0.004 80);
+  --gradient-stage: linear-gradient(145deg, oklch(1 0 0), oklch(0.95 0.008 240));
+  --shadow-card: 0 8px 24px -18px color-mix(in oklab, var(--foreground) 30%, transparent);
+}
+.cinematic-hero {
+  --foreground: oklch(0.97 0.004 80);
+  --muted-foreground: oklch(0.74 0.007 260);
+  background-color: var(--ink);
+  color: var(--foreground);
+}
+.cinematic-site { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+.sticky-payment-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 .cinematic-site section:not(.cinematic-hero) { border-top: 1px solid var(--border); }
 .cinematic-site .rounded-3xl,
 .cinematic-site .rounded-2xl,
