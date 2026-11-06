@@ -162,27 +162,6 @@ function Index() {
         </div>
       </section>
 
-      {/* Ready reels */}
-      <section className="mx-auto max-w-6xl px-5 pb-16 text-center">
-        <p className="eyebrow">Так выглядит результат</p>
-        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Готовые Reels</h2>
-        <div className="mx-auto mt-8 grid max-w-3xl grid-cols-3 gap-3 sm:gap-5">
-          {([[reel1, reelPoster1], [reel2, reelPoster2], [reel3, reelPoster3]] as const).map(([v, p]) => (
-            <video
-              key={v.url}
-              src={v.url}
-              poster={p.url}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="aspect-[9/16] w-full rounded-2xl bg-muted object-cover shadow-card"
-            />
-          ))}
-        </div>
-      </section>
-
       {/* Marquee */}
       <div className="overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">
         <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
@@ -199,14 +178,19 @@ function Index() {
         <p className="eyebrow">Смотри на свои кадры по-новому</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-5xl">Твои старые кадры и есть новый контент.</h2>
         <p className="mt-4 text-muted-foreground">Видео из галереи становятся подложками для новых рилс.</p>
-        <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {FRAMES.map((f, i) => (
-            <div
-              key={f}
-              className={`overflow-hidden rounded-3xl shadow-soft ${i % 2 ? "sm:translate-y-8" : ""}`}
-            >
-              <img src={f} alt="Кадр из галереи" loading="lazy" width={608} height={1088} className="aspect-[9/16] w-full object-cover" />
-            </div>
+        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-4 sm:grid-cols-3">
+          {([[reel1, reelPoster1], [reel2, reelPoster2], [reel3, reelPoster3]] as const).map(([v, p], i) => (
+            <video
+              key={v.url}
+              src={v.url}
+              poster={p.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className={`aspect-[9/16] w-full rounded-3xl bg-muted object-cover shadow-soft ${i === 1 ? "sm:translate-y-8" : ""} ${i === 2 ? "col-span-2 mx-auto max-w-[50%] sm:col-span-1 sm:max-w-none" : ""}`}
+            />
           ))}
         </div>
       </section>
