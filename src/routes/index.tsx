@@ -16,6 +16,7 @@ import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageContr
 import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
 import activityVideo from "@/assets/account-activity.mp4.asset.json";
 import activityPoster from "@/assets/account-activity.jpg.asset.json";
+import accountStats from "@/assets/account-stats-10-days.png.asset.json";
 import mosaic from "@/assets/gallery-mosaic.jpg.asset.json";
 import reel1 from "@/assets/ready-reel-1.mp4.asset.json";
 import reelPoster1 from "@/assets/ready-reel-1.jpg.asset.json";
@@ -309,6 +310,36 @@ function Index() {
           preload="metadata"
           className="mx-auto aspect-[9/18.4] w-full max-w-xs rounded-[2rem] border-4 border-border bg-muted object-cover shadow-soft"
         />
+      </section>
+
+      {/* 10-day stats */}
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2">
+        <img
+          src={accountStats.url}
+          alt="Статистика Instagram за 10 дней: 1 305 058 просмотров Reels"
+          loading="lazy"
+          width={886}
+          height={1920}
+          className="order-2 mx-auto w-full max-w-xs rounded-[2rem] border-4 border-border bg-muted shadow-soft md:order-1"
+        />
+        <div className="order-1 md:order-2">
+          <p className="eyebrow">Результат за 10 дней</p>
+          <h2 className="mt-4 text-3xl font-bold sm:text-4xl">1,3 млн просмотров с нулевого аккаунта.</h2>
+          <p className="mt-4 text-lg text-muted-foreground">
+            Никакой рекламы и говорящей головы — только пачки Reels из старых кадров.
+          </p>
+          <div className="mt-6 grid grid-cols-2 gap-4">
+            <div className="rounded-3xl border border-border bg-card p-5 shadow-card">
+              <div className="font-display text-2xl font-extrabold">1 305 058</div>
+              <p className="mt-1 text-sm text-muted-foreground">просмотров Reels</p>
+            </div>
+            <div className="rounded-3xl border border-border bg-card p-5 shadow-card">
+              <div className="font-display text-2xl font-extrabold">889 837</div>
+              <p className="mt-1 text-sm text-muted-foreground">охваченных аккаунтов</p>
+            </div>
+          </div>
+          <p className="mt-4 text-muted-foreground">Лучший ролик — 361 тыс. просмотров.</p>
+        </div>
       </section>
 
       {/* Results */}
