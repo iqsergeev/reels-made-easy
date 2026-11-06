@@ -14,6 +14,7 @@ import studioImage from "@/assets/magic-studio.jpg";
 import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
+import mosaic from "@/assets/gallery-mosaic.jpg.asset.json";
 import reel1 from "@/assets/ready-reel-1.mp4.asset.json";
 import reelPoster1 from "@/assets/ready-reel-1.jpg.asset.json";
 import reel2 from "@/assets/ready-reel-2.mp4.asset.json";
@@ -174,23 +175,37 @@ function Index() {
       </div>
 
       {/* Gallery */}
-      <section className="mx-auto max-w-6xl px-5 py-20 text-center">
-        <p className="eyebrow">Смотри на свои кадры по-новому</p>
-        <h2 className="mt-4 text-3xl font-bold sm:text-5xl">Твои старые кадры и есть новый контент.</h2>
-        <p className="mt-4 text-muted-foreground">Видео из галереи становятся подложками для новых рилс.</p>
-        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-4 sm:grid-cols-3">
-          {([[reel1, reelPoster1], [reel2, reelPoster2], [reel3, reelPoster3]] as const).map(([v, p], i) => (
-            <video
-              key={v.url}
-              src={v.url}
-              poster={p.url}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className={`aspect-[9/16] w-full rounded-3xl bg-muted object-cover shadow-soft ${i === 1 ? "sm:translate-y-8" : ""} ${i === 2 ? "col-span-2 mx-auto max-w-[50%] sm:col-span-1 sm:max-w-none" : ""}`}
-            />
+      <section className="gallery-wall relative isolate overflow-hidden px-5 py-16 text-center">
+        <div aria-hidden="true" className="gallery-wall-bg absolute inset-0 -z-20" style={{ backgroundImage: `url(${mosaic.url})` }} />
+        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-ink/70" />
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">Смотри на свои кадры по-новому</p>
+        <div className="relative mx-auto mt-6 h-[380px] max-w-md">
+          {[
+            "left-0 top-[42%] -rotate-6 [animation-delay:0s]",
+            "left-[-4%] top-[56%] -rotate-3 [animation-delay:1.2s]",
+            "right-[-4%] top-[18%] rotate-6 [animation-delay:0.6s]",
+            "right-0 top-[48%] rotate-3 [animation-delay:1.8s]",
+          ].map((c) => (
+            <span key={c} className={`gallery-bubble absolute whitespace-nowrap rounded-full border border-ink-foreground/20 bg-ink/60 px-4 py-2 text-sm text-ink-foreground backdrop-blur-sm ${c}`}>
+              💬 Кодовое слово: <b>РИЛС</b>
+            </span>
+          ))}
+          <video
+            src={reel1.url}
+            poster={reelPoster1.url}
+            autoPlay
+            muted
+            loop
+            playsInline
+            className="gallery-phone relative z-10 mx-auto h-full w-auto rounded-[1.6rem] border-4 border-ink-foreground object-cover shadow-soft"
+          />
+        </div>
+        <h2 className="mx-auto mt-10 max-w-3xl text-3xl font-bold text-ink-foreground sm:text-5xl">Твои старые кадры и есть новый контент.</h2>
+        <p className="mx-auto mt-4 max-w-xl text-ink-foreground/80">Кадры из твоей галереи становятся подложками для новых рилс.</p>
+        <div className="mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-3">
+          {([[reel2, reelPoster2], [reel3, reelPoster3], [reel1, reelPoster1]] as const).map(([v, p], i) => (
+            <video key={i} src={v.url} poster={p.url} autoPlay muted loop playsInline preload="metadata"
+              className={`aspect-[9/16] w-full rounded-3xl bg-muted object-cover shadow-soft ${i === 2 ? "hidden sm:block" : ""}`} />
           ))}
         </div>
       </section>

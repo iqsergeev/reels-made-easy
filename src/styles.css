@@ -221,3 +221,10 @@
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.gallery-wall-bg { background-size: 520px auto; background-repeat: repeat; animation: gallery-pan 60s linear infinite; }
+.gallery-phone { animation: float 6s ease-in-out infinite; }
+.gallery-bubble { animation: gallery-bubble 4s ease-in-out infinite; }
+@keyframes gallery-pan { from { background-position: 0 0; } to { background-position: 0 -1180px; } }
+@keyframes gallery-bubble { 0%,100% { opacity: .55; translate: 0 6px; } 50% { opacity: 1; translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .gallery-wall-bg, .gallery-phone, .gallery-bubble { animation: none; } }
