@@ -9,9 +9,9 @@ export function ThemeToggle() {
     try {
       const saved = localStorage.getItem("reels-theme");
       setLight(saved === "light");
-      document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+      document.documentElement.dataset["theme"] = saved === "light" ? "light" : "dark";
     } catch {
-      document.documentElement.dataset.theme = "dark";
+      document.documentElement.dataset["theme"] = "dark";
     }
   }, []);
 
@@ -26,7 +26,7 @@ export function ThemeToggle() {
       onClick={() => {
         const next = !light;
         setLight(next);
-        document.documentElement.dataset.theme = next ? "light" : "dark";
+        document.documentElement.dataset["theme"] = next ? "light" : "dark";
         try { localStorage.setItem("reels-theme", next ? "light" : "dark"); } catch { /* Theme still works without storage. */ }
       }}
     >

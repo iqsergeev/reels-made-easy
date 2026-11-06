@@ -4,5 +4,5 @@
 - [x] Verify mobile and desktop presentation and payment-form interactions.
 
 # Theme and pinned payment button
-- [ ] Add light/dark switching and a bottom payment button linking directly to the form.
-- [ ] Verify theme persistence and form navigation on mobile and desktop.
+- [x] Add light/dark switching and a bottom payment button linking directly to the form.
+- [x] Verify theme persistence and form navigation on mobile and desktop.
