@@ -3,15 +3,15 @@ import { ArrowDown, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function ThemeToggle() {
-  const [light, setLight] = useState(false);
+  const [light, setLight] = useState(true);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem("reels-theme");
-      setLight(saved === "light");
-      document.documentElement.dataset["theme"] = saved === "light" ? "light" : "dark";
+      setLight(saved !== "dark");
+      document.documentElement.dataset["theme"] = saved === "dark" ? "dark" : "light";
     } catch {
-      document.documentElement.dataset["theme"] = "dark";
+      document.documentElement.dataset["theme"] = "light";
     }
   }, []);
 
