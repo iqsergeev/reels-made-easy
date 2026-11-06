@@ -440,8 +440,14 @@ function Index() {
         </div>
       </section>
 
-      <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
-        © {new Date().getFullYear()} by Sergeev · Хитрые Reels
+      <footer className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground">
+        <p className="mx-auto max-w-3xl text-xs leading-relaxed sm:text-sm">
+          Instagram — продукт компании Meta, деятельность которой признана экстремистской и запрещена
+          на территории РФ. Доступ к Instagram на территории России ограничен.
+        </p>
+        <p className="mt-4">
+          © {new Date().getFullYear()} by Sergeev · Хитрые Reels
+        </p>
       </footer>
       <StickyPaymentButton />
       <PurchaseNotice />
