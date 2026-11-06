@@ -10,6 +10,7 @@ import { ReelsDemo, FRAMES } from "@/components/landing/ReelsDemo";
 import { Countdown } from "@/components/landing/Countdown";
 import { OrderForm } from "@/components/landing/OrderForm";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
+import studioImage from "@/assets/magic-studio.jpg";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -100,7 +101,7 @@ const faq = [
 
 function Index() {
   return (
-    <div className="min-h-screen overflow-x-hidden">
+    <div className="cinematic-site min-h-screen overflow-x-hidden">
       {/* Header */}
       <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-border px-5 py-5">
         <div className="text-sm">
@@ -112,10 +113,12 @@ function Index() {
       </header>
 
       {/* Hero */}
-      <section className="mx-auto max-w-6xl px-5 pt-14 text-center sm:pt-20">
+      <section className="cinematic-hero relative isolate overflow-hidden px-5 pt-10 text-center sm:pt-14">
+        <img src={studioImage} alt="Магия превращает видео из галереи в готовые Reels" width={1920} height={1024} fetchPriority="high" className="cinematic-hero-image" />
+        <div className="cinematic-hero-copy mx-auto max-w-6xl">
         <p className="eyebrow">Твоя личная фабрика контента</p>
-        <h1 className="mt-5 text-5xl font-extrabold leading-[1.05] sm:text-7xl">
-          <span className="rounded-2xl bg-highlight px-3">Хитрые</span> Reels
+        <h1 className="cinematic-title mt-5 text-5xl font-extrabold leading-[1.15] sm:text-7xl">
+          Хитрые <span>Reels</span>
         </h1>
         <p className="mt-6 text-2xl font-medium sm:text-3xl">Рилс пачками. Без говорящей головы.</p>
         <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -134,16 +137,18 @@ function Index() {
           <span className="text-border">|</span>
           <span>Твои кадры → готовые рилс</span>
         </div>
-        <div className="mt-10">
-          <ReelsDemo />
-        </div>
-        <Button asChild variant="hero" size="xl" className="mt-10">
+        <Button asChild variant="hero" size="xl" className="mt-7">
           <a href="#buy">Забрать Магию</a>
         </Button>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-5 py-12">
+        <ReelsDemo />
       </section>
 
       {/* Marquee */}
-      <div className="mt-20 overflow-hidden bg-ink py-4 text-ink-foreground">
+      <div className="overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">
         <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
           {Array.from({ length: 16 }).map((_, i) => (
             <span key={i}>
