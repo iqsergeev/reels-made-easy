@@ -14,6 +14,8 @@ import studioImage from "@/assets/magic-studio.jpg";
 import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
+import activityVideo from "@/assets/account-activity.mp4.asset.json";
+import activityPoster from "@/assets/account-activity.jpg.asset.json";
 import mosaic from "@/assets/gallery-mosaic.jpg.asset.json";
 import reel1 from "@/assets/ready-reel-1.mp4.asset.json";
 import reelPoster1 from "@/assets/ready-reel-1.jpg.asset.json";
@@ -284,6 +286,29 @@ function Index() {
           Партия из 25 Reels <b className="text-foreground">за 1–2 минуты</b>. Больше подложек и хуков — больше
           вариантов для тестов.
         </p>
+      </section>
+
+      {/* Activity */}
+      <section className="mx-auto grid max-w-5xl items-center gap-10 px-5 py-16 md:grid-cols-2">
+        <div>
+          <p className="eyebrow">Живой аккаунт</p>
+          <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Активность на аккаунте — каждый день.</h2>
+          <p className="mt-4 text-lg text-muted-foreground">
+            Пачка Reels выходит регулярно, поэтому лайки, репосты и новые подписчики приходят{" "}
+            <b className="text-foreground">постоянно</b> — а не раз в месяц после удачного ролика.
+          </p>
+          <p className="mt-4 text-muted-foreground">Это реальная лента уведомлений после запуска пробных Reels.</p>
+        </div>
+        <video
+          src={activityVideo.url}
+          poster={activityPoster.url}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          className="mx-auto aspect-[9/18.4] w-full max-w-xs rounded-[2rem] border-4 border-border bg-muted object-cover shadow-soft"
+        />
       </section>
 
       {/* Results */}
