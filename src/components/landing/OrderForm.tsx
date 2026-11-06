@@ -105,7 +105,7 @@ export function OrderForm() {
           ))}
         </div>
       </fieldset>
-      <Button type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
+      <Button id="form-payment-button" type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
         {loading && <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />}
         {loading ? "Переходим в lava.top…" : `Оплатить ${current.price}`}
       </Button>

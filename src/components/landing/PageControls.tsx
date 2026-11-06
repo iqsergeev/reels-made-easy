@@ -36,10 +36,24 @@ export function ThemeToggle() {
 }
 
 export function StickyPaymentButton() {
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    const paymentButton = document.getElementById("form-payment-button");
+    if (!paymentButton) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setHidden(entry?.isIntersecting ?? false),
+      { rootMargin: "0px 0px -90px 0px", threshold: 0 },
+    );
+    observer.observe(paymentButton);
+    return () => observer.disconnect();
+  }, []);
+
+  if (hidden) return null;
   return (
     <div className="sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-3 backdrop-blur-md">
       <Button asChild variant="hero" size="xl" className="mx-auto flex w-full max-w-md">
-        <a href="#order-form"><ArrowDown aria-hidden="true" />Получить доступ 1 590 ₽</a>
+        <a href="#buy"><ArrowDown aria-hidden="true" />Получить доступ 1 590 ₽</a>
       </Button>
     </div>
   );
