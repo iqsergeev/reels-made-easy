@@ -179,12 +179,24 @@
   --ink-foreground: oklch(0.97 0.004 80);
   --gradient-stage: linear-gradient(145deg, oklch(1 0 0), oklch(0.95 0.008 240));
   --shadow-card: 0 8px 24px -18px color-mix(in oklab, var(--foreground) 30%, transparent);
+  --hero-art-mask: linear-gradient(to bottom, transparent 35%, var(--foreground) 65%);
 }
 .cinematic-hero {
   --foreground: oklch(0.97 0.004 80);
   --muted-foreground: oklch(0.74 0.007 260);
   background-color: var(--ink);
   color: var(--foreground);
+}
+:root[data-theme="light"] .cinematic-hero {
+  --foreground: inherit;
+  --muted-foreground: inherit;
+  background-color: var(--card);
+}
+.cinematic-hero-image-light { display: none; }
+:root[data-theme="light"] .cinematic-hero-image-dark { display: none; }
+:root[data-theme="light"] .cinematic-hero-image-light {
+  display: block;
+  mask-image: var(--hero-art-mask);
 }
 .cinematic-site { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .sticky-payment-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
@@ -200,6 +212,7 @@
 .cinematic-title { font-style: italic; text-transform: uppercase; }
 .cinematic-title span { display: inline-block; color: var(--primary-foreground); background: var(--gradient-peach); padding: 0.12em 0.2em; transform: rotate(-3deg); }
 @media (max-width: 639px) {
+  :root[data-theme="light"] { --hero-art-mask: linear-gradient(to bottom, transparent, var(--foreground) 25%); }
   .cinematic-hero { min-height: 700px; }
   .cinematic-hero-image { height: 330px; object-fit: cover; object-position: center bottom; }
   .cinematic-title { font-size: 44px; }
