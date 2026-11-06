@@ -293,7 +293,7 @@ function Index() {
       <section className="mx-auto grid max-w-5xl items-center gap-10 px-5 py-16 md:grid-cols-2">
         <div>
           <p className="eyebrow">Живой аккаунт</p>
-          <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Активность на аккаунте — каждый день.</h2>
+          <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Активность на аккаунте — каждую минуту.</h2>
           <p className="mt-4 text-lg text-muted-foreground">
             Пачка Reels выходит регулярно, поэтому лайки, репосты и новые подписчики приходят{" "}
             <b className="text-foreground">постоянно</b> — а не раз в месяц после удачного ролика.
