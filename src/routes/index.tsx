@@ -13,6 +13,7 @@ import shareImage from "@/assets/reels-share.jpg.asset.json";
 import studioImage from "@/assets/magic-studio.jpg";
 import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
+import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -361,6 +362,7 @@ function Index() {
         © {new Date().getFullYear()} by Sergeev · Хитрые Reels
       </footer>
       <StickyPaymentButton />
+      <PurchaseNotice />
     </div>
   );
 }
