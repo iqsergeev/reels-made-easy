@@ -175,7 +175,7 @@
 .cinematic-title { font-style: italic; text-transform: uppercase; }
 .cinematic-title span { display: inline-block; color: var(--primary-foreground); background: var(--gradient-peach); padding: 0.12em 0.2em; transform: rotate(-3deg); }
 @media (max-width: 639px) {
-  .cinematic-hero { min-height: 730px; }
+  .cinematic-hero { min-height: 700px; }
   .cinematic-hero-image { height: 330px; object-fit: cover; object-position: center bottom; }
   .cinematic-title { font-size: 44px; }
 }
