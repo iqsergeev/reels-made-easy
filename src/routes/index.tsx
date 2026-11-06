@@ -11,6 +11,7 @@ import { Countdown } from "@/components/landing/Countdown";
 import { OrderForm } from "@/components/landing/OrderForm";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
 import studioImage from "@/assets/magic-studio.jpg";
+import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 
 export const Route = createFileRoute("/")({
@@ -118,7 +119,8 @@ function Index() {
 
       {/* Hero */}
       <section className="cinematic-hero relative isolate overflow-hidden px-5 pt-10 text-center sm:pt-14">
-        <img src={studioImage} alt="Магия превращает видео из галереи в готовые Reels" width={1920} height={1024} fetchPriority="high" className="cinematic-hero-image" />
+        <img src={studioImage} alt="Магия превращает видео из галереи в готовые Reels" width={1920} height={1024} fetchPriority="high" className="cinematic-hero-image cinematic-hero-image-dark" />
+        <img src={studioLightImage} alt="Магия превращает видео из галереи в готовые Reels" width={1920} height={1024} className="cinematic-hero-image cinematic-hero-image-light" />
         <div className="cinematic-hero-copy mx-auto max-w-6xl">
         <p className="eyebrow">Твоя личная фабрика контента</p>
         <h1 className="cinematic-title mt-5 text-5xl font-extrabold leading-[1.15] sm:text-7xl">
