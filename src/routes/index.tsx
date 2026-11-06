@@ -9,6 +9,7 @@ import {
 import { ReelsDemo, FRAMES } from "@/components/landing/ReelsDemo";
 import { Countdown } from "@/components/landing/Countdown";
 import { OrderForm } from "@/components/landing/OrderForm";
+import shareImage from "@/assets/reels-share.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,6 +27,8 @@ export const Route = createFileRoute("/")({
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { property: "og:image", content: new URL(shareImage.url, "https://trygrowig.com").href },
+      { name: "twitter:image", content: new URL(shareImage.url, "https://trygrowig.com").href },
     ],
   }),
   component: Index,
