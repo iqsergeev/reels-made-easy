@@ -55,7 +55,7 @@ export function ReelsDemo() {
               return (
                 <div
                   key={h}
-                  className={`absolute left-1/2 w-[92%] -translate-x-1/2 rounded-lg border border-border bg-background px-2 py-1.5 text-[10px] leading-tight shadow-card transition-all duration-500 sm:text-xs ${
+                  className={`absolute left-1/2 w-[92%] rounded-lg border border-border bg-background px-2 py-1.5 text-[10px] leading-tight shadow-card transition-all duration-500 sm:text-xs ${
                     active ? "z-10 scale-105 border-peach" : "opacity-80"
                   }`}
                   style={{ top: `${i * 24}%`, transform: `translateX(-50%) rotate(${(i % 2 ? 1 : -1) * (active ? 0 : 2)}deg)` }}
