@@ -167,7 +167,7 @@ function Index() {
         <p className="eyebrow">Так выглядит результат</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Готовые Reels</h2>
         <div className="mx-auto mt-8 grid max-w-3xl grid-cols-3 gap-3 sm:gap-5">
-          {[[reel1, reelPoster1], [reel2, reelPoster2], [reel3, reelPoster3]].map(([v, p]) => (
+          {([[reel1, reelPoster1], [reel2, reelPoster2], [reel3, reelPoster3]] as const).map(([v, p]) => (
             <video
               key={v.url}
               src={v.url}
