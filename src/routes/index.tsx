@@ -141,14 +141,16 @@ function Index() {
           <span className="text-border">|</span>
           <span>Твои кадры → готовые рилс</span>
         </div>
-        <Button asChild variant="hero" size="xl" className="mt-7">
-          <a href="#buy">Забрать Магию</a>
-        </Button>
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-12">
         <ReelsDemo />
+        <div className="mt-8 text-center">
+          <Button asChild variant="hero" size="xl">
+            <a href="#buy">Забрать Магию</a>
+          </Button>
+        </div>
       </section>
 
       {/* Marquee */}
