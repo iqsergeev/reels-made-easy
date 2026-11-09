@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { createLavaInvoice } from "@/lib/lava.functions";
 import { PAY_METHODS, getPayMethod, type PayMethodId } from "@/lib/lava-methods";
 import { cn } from "@/lib/utils";
+import { useLang } from "@/lib/i18n";
+import { useContent } from "@/lib/landing-content";
 
 export function OrderForm() {
   const [offer, setOffer] = useState(false);
@@ -18,13 +20,20 @@ export function OrderForm() {
   const [loading, setLoading] = useState(false);
   const [method, setMethod] = useState<PayMethodId>("card_ru");
   const current = getPayMethod(method);
+  const { lang } = useLang();
+  const c = useContent();
+  const en = lang === "en";
+  const methods = en ? [...PAY_METHODS].sort((a, b) => Number(a.lava.currency === "RUB") - Number(b.lava.currency === "RUB")) : PAY_METHODS;
+  useEffect(() => {
+    setMethod(lang === "en" ? "card_foreign" : "card_ru");
+  }, [lang]);
   const createInvoice = useServerFn(createLavaInvoice);
 
   useEffect(() => {
     const status = new URLSearchParams(window.location.search).get("payment");
-    if (status === "success") toast.success("Оплата прошла! Доступ придёт на почту.");
-    if (status === "failed") toast.error("Оплата не прошла. Попробуй ещё раз.");
-  }, []);
+    if (status === "success") toast.success(c.paySuccess);
+    if (status === "failed") toast.error(c.payFailed);
+  }, [c]);
 
   return (
     <form
@@ -33,7 +42,7 @@ export function OrderForm() {
         e.preventDefault();
         if (loading) return;
         if (!offer || !privacy) {
-          toast.error("Подтверди согласие с условиями использования и обработкой данных");
+          toast.error(c.consentMissing);
           return;
         }
         const fd = new FormData(e.currentTarget);
@@ -51,16 +60,16 @@ export function OrderForm() {
             window.location.href = res.paymentUrl;
             return;
           }
-          toast.error(res.error);
+          toast.error(c.errors[res.error] ?? res.error);
         } catch {
-          toast.error("Проверь имя и почту и попробуй ещё раз");
+          toast.error(c.checkInput);
         }
         setLoading(false);
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor="name">Имя</Label>
-        <Input id="name" name="name" required maxLength={256} placeholder="Как к тебе обращаться" className="h-12 rounded-xl bg-card" />
+        <Label htmlFor="name">{c.name}</Label>
+        <Input id="name" name="name" required maxLength={256} placeholder={c.namePh} className="h-12 rounded-xl bg-card" />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
@@ -74,13 +83,13 @@ export function OrderForm() {
           className="h-12 rounded-xl bg-card"
         />
         <p className="text-xs text-muted-foreground">
-          Доступ придёт на этот ящик — <b>проверь правильность почты</b> и папку «Спам».
+          {c.emailHint[0]}<b>{c.emailHint[1]}</b>{c.emailHint[2]}
         </p>
       </div>
       <fieldset className="space-y-2">
-        <legend className="mb-1.5 text-sm font-medium">Способ оплаты</legend>
+        <legend className="mb-1.5 text-sm font-medium">{c.payMethod}</legend>
         <div className="grid gap-2">
-          {PAY_METHODS.map((m) => (
+          {methods.map((m) => (
             <label
               key={m.id}
               className={cn(
@@ -97,8 +106,8 @@ export function OrderForm() {
                 className="size-4 accent-foreground"
               />
               <span className="flex-1">
-                <span className="block text-sm font-semibold">{m.label}</span>
-                <span className="block text-xs text-muted-foreground">{m.hint}</span>
+                <span className="block text-sm font-semibold">{en ? m.labelEn : m.label}</span>
+                <span className="block text-xs text-muted-foreground">{en ? m.hintEn : m.hint}</span>
               </span>
               <span className="whitespace-nowrap text-sm font-semibold">{m.price}</span>
             </label>
@@ -107,7 +116,7 @@ export function OrderForm() {
       </fieldset>
       <Button id="form-payment-button" type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
         {loading && <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />}
-        {loading ? "Переходим в lava.top…" : `Оплатить ${current.price}`}
+        {loading ? c.redirecting : `${c.pay} ${current.price}`}
       </Button>
       <Dialog open={loading}>
         <DialogContent
@@ -117,9 +126,9 @@ export function OrderForm() {
           onInteractOutside={(event) => event.preventDefault()}
         >
           <LoaderCircle aria-hidden="true" className="mx-auto size-10 text-primary motion-safe:animate-spin" />
-          <DialogTitle className="leading-snug tracking-normal">Переходим к оплате в lava.top</DialogTitle>
+          <DialogTitle className="leading-snug tracking-normal">{c.dialogTitle}</DialogTitle>
           <DialogDescription className="leading-relaxed">
-            Подождите, открываем страницу платёжной системы. Не закрывайте эту вкладку.
+            {c.dialogText}
           </DialogDescription>
         </DialogContent>
       </Dialog>
@@ -128,14 +137,14 @@ export function OrderForm() {
           {
             v: offer,
             set: setOffer,
-            t: <>Я согласен с <a href="https://lava.top/docs/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">условиями использования</a></>,
+            t: <>{c.terms[0]}<a href="https://lava.top/docs/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">{c.terms[1]}</a></>,
           },
           {
             v: privacy,
             set: setPrivacy,
-            t: <>Я согласен на обработку персональных данных в соответствии с <a href="https://lava.top/docs/policy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">Политикой конфиденциальности</a></>,
+            t: <>{c.privacy[0]}<a href="https://lava.top/docs/policy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">{c.privacy[1]}</a></>,
           },
-          { v: news, set: setNews, t: "Даю согласие на получение информационных рассылок" },
+          { v: news, set: setNews, t: c.news },
         ].map((c, i) => (
           <label key={i} className="flex cursor-pointer items-start gap-2">
             <Checkbox checked={c.v} onCheckedChange={(x) => c.set(x === true)} className="mt-0.5" />
