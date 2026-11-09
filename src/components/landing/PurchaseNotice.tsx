@@ -1,21 +1,13 @@
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
-
-const BUYERS: [string, string, "a" | "o"][] = [
-  ["Лилия Романова", "маникюр", "a"],
-  ["Анна", "нутрициолог", "a"],
-  ["Марина", "психолог", "a"],
-  ["Дмитрий", "фитнес-тренер", "o"],
-  ["Екатерина", "бровист", "a"],
-  ["Ольга", "косметолог", "a"],
-  ["Игорь", "риелтор", "o"],
-  ["Светлана", "таролог", "a"],
-];
+import { useContent } from "@/lib/landing-content";
 
 export function PurchaseNotice() {
   const [index, setIndex] = useState(-1);
   const [visible, setVisible] = useState(false);
   const [closed, setClosed] = useState(false);
+  const c = useContent();
+  const BUYERS = c.buyers;
 
   useEffect(() => {
     if (closed) return;
@@ -30,7 +22,7 @@ export function PurchaseNotice() {
     const first = setTimeout(show, 8000);
     const loop = setInterval(show, 25000);
     return () => { clearTimeout(first); clearTimeout(hideTimer); clearInterval(loop); };
-  }, [closed]);
+  }, [closed, BUYERS.length]);
 
   if (closed || index < 0) return null;
   const [name, job, g] = BUYERS[index]!;
@@ -48,9 +40,9 @@ export function PurchaseNotice() {
         </span>
         <div className="min-w-0 flex-1 text-sm leading-snug">
           <p className="truncate font-semibold">{name} | {job}</p>
-          <p className="text-muted-foreground">только что оплатил{g === "a" ? "а" : ""} Магию</p>
+          <p className="text-muted-foreground">{c.justPaid(g)}</p>
         </div>
-        <button type="button" aria-label="Скрыть" onClick={() => setClosed(true)} className="text-muted-foreground hover:text-foreground">
+        <button type="button" aria-label={c.hide} onClick={() => setClosed(true)} className="text-muted-foreground hover:text-foreground">
           <X className="size-4" />
         </button>
       </div>

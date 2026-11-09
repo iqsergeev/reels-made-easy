@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronsDown, Zap } from "lucide-react";
+import { useContent } from "@/lib/landing-content";
 import s13 from "@/assets/demo-shot-13.jpg.asset.json";
 import s15 from "@/assets/demo-shot-15.jpg.asset.json";
 import s17 from "@/assets/demo-shot-17.jpg.asset.json";
@@ -15,22 +16,13 @@ import s40 from "@/assets/demo-shot-40.jpg.asset.json";
 
 const SHOTS = [s13, s15, s17, s19, s21, s23, s26, s29, s31, s34, s37, s40].map((s) => s.url);
 
-const HOOKS = [
-  "Ты всё ещё снимаешь каждый день?",
-  "Один кадр. Десять разных рилс.",
-  "Секрет — в первых двух секундах",
-  "Сколько времени съедает твой монтаж?",
-  "Сохрани, чтобы не потерять",
-  "Контент, пока ты пьёшь кофе",
-  "Мои подложки работают за меня",
-  "Почему эти кадры я не удаляю",
-];
-
 const TOTAL = 69;
 const SLOTS = 24;
 
 export function ReelsDemo() {
   const [tick, setTick] = useState(0);
+  const c = useContent();
+  const HOOKS = c.hooks;
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => (t >= TOTAL + 8 ? 0 : t + 1)), 180);
@@ -47,14 +39,14 @@ export function ReelsDemo() {
       {/* Inputs */}
       <div className="grid grid-cols-2 gap-3 sm:gap-5">
         <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-3 text-center shadow-card sm:p-5">
-          <h3 className="font-display text-lg font-bold sm:text-2xl">30 хуков</h3>
-          <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground sm:text-xs">тексты, которые цепляют</p>
+          <h3 className="font-display text-lg font-bold sm:text-2xl">{c.demoHooks}</h3>
+          <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground sm:text-xs">{c.demoHooksSub}</p>
           <div className="relative mt-3 h-28 sm:h-36">
             {HOOKS.slice(0, 4).map((h, i) => {
               const active = (step + i) % 4 === 0;
               return (
                 <div
-                  key={h}
+                  key={i}
                   className={`absolute inset-x-[4%] rounded-lg border border-border bg-background px-2 py-1.5 text-[10px] leading-tight shadow-card transition-all duration-500 sm:text-xs ${
                     active ? "z-10 scale-105 border-peach" : "opacity-80"
                   }`}
@@ -67,8 +59,8 @@ export function ReelsDemo() {
           </div>
         </div>
         <div className="relative overflow-hidden rounded-2xl border border-border bg-card p-3 text-center shadow-card sm:p-5">
-          <h3 className="font-display text-lg font-bold sm:text-2xl">30 подложек</h3>
-          <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground sm:text-xs">кадры из жизни</p>
+          <h3 className="font-display text-lg font-bold sm:text-2xl">{c.demoBacks}</h3>
+          <p className="mt-1 text-[10px] uppercase tracking-wide text-muted-foreground sm:text-xs">{c.demoBacksSub}</p>
           <div className="relative mt-3 flex h-28 items-center justify-center sm:h-36">
             {[0, 1, 2, 3, 4].map((i) => {
               const src = SHOTS[(step + i) % SHOTS.length];
@@ -95,12 +87,12 @@ export function ReelsDemo() {
       <div className="mx-auto max-w-lg rounded-3xl bg-ink px-6 py-6 text-center text-ink-foreground shadow-soft">
         <Zap aria-hidden="true" className="mx-auto size-7 animate-pulse text-peach" />
         <p className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">МАГИЯ</p>
-        <p className="text-sm text-ink-foreground/70">от Sergeev</p>
+        <p className="text-sm text-ink-foreground/70">{c.demoBy}</p>
         <div className="mx-auto mt-4 h-2 max-w-sm overflow-hidden rounded-full bg-ink-foreground/20">
           <div className="h-full bg-peach-gradient transition-[width] duration-200" style={{ width: `${progress}%` }} />
         </div>
         <p className="mt-3 text-sm uppercase tracking-widest text-ink-foreground/80">
-          {count >= TOTAL ? "Готово!" : "Монтирую рилс…"}
+          {count >= TOTAL ? c.demoDone : c.demoWorking}
         </p>
       </div>
 
@@ -134,12 +126,12 @@ export function ReelsDemo() {
       <div className="mt-5 flex items-center justify-center gap-4">
         <span className="w-24 text-right font-display text-5xl font-extrabold tabular-nums text-peach sm:text-6xl">{count}</span>
         <span className="text-left text-base leading-snug text-muted-foreground sm:text-lg">
-          готовых рилс
+          {c.demoCount[0]}
           <br />
-          из твоих хуков и подложек
+          {c.demoCount[1]}
         </span>
       </div>
-      <p className="mt-4 text-center text-xs text-muted-foreground">Демонстрация сборки: 30 хуков × 30 подложек.</p>
+      <p className="mt-4 text-center text-xs text-muted-foreground">{c.demoNote}</p>
     </div>
   );
 }
