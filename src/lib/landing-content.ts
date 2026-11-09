@@ -291,3 +291,8 @@ const en: Content = {
 };
 
 export const CONTENT: Record<Lang, Content> = { ru, en };
+
+import { useLang } from "./i18n";
+export function useContent(): Content {
+  return CONTENT[useLang().lang];
+}
