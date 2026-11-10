@@ -142,8 +142,8 @@ function Landing() {
             "left-[-4%] top-[56%] -rotate-3 [animation-delay:1.2s]",
             "right-[-4%] top-[18%] rotate-6 [animation-delay:0.6s]",
             "right-0 top-[48%] rotate-3 [animation-delay:1.8s]",
-          ].map((c) => (
-            <span key={c} className={`gallery-bubble absolute whitespace-nowrap rounded-full border border-ink-foreground/20 bg-ink/60 px-4 py-2 text-sm text-ink-foreground backdrop-blur-sm ${c}`}>
+          ].map((pos) => (
+            <span key={pos} className={`gallery-bubble absolute whitespace-nowrap rounded-full border border-ink-foreground/20 bg-ink/60 px-4 py-2 text-sm text-ink-foreground backdrop-blur-sm ${pos}`}>
               💬 {c.codeWord} <b>{c.codeValue}</b>
             </span>
           ))}

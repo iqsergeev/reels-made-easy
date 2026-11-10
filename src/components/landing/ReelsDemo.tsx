@@ -86,7 +86,7 @@ export function ReelsDemo() {
       {/* Machine */}
       <div className="mx-auto max-w-lg rounded-3xl bg-ink px-6 py-6 text-center text-ink-foreground shadow-soft">
         <Zap aria-hidden="true" className="mx-auto size-7 animate-pulse text-peach" />
-        <p className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">МАГИЯ</p>
+        <p className="mt-2 font-display text-3xl font-extrabold sm:text-4xl">{c.demoTitle}</p>
         <p className="text-sm text-ink-foreground/70">{c.demoBy}</p>
         <div className="mx-auto mt-4 h-2 max-w-sm overflow-hidden rounded-full bg-ink-foreground/20">
           <div className="h-full bg-peach-gradient transition-[width] duration-200" style={{ width: `${progress}%` }} />
