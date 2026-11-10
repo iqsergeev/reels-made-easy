@@ -256,7 +256,7 @@ const en: Content = {
   hide: "Hide",
   demoHooks: "30 hooks",
   demoHooksSub: "texts that grab attention",
-  demoBacks: "30 backgrounds",
+  demoBacks: "30 clips",
   demoBacksSub: "moments from life",
   demoTitle: "MAGIC",
   demoBy: "by Sergeev",

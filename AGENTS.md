@@ -12,3 +12,4 @@
 - Payments go through lava.top: a server function creates an invoice (API key in the LAVA_API_KEY secret) and the browser redirects to lava's payment page; lava.top delivers the product, so no database is needed.
 - Landing visual experiments use global semantic tokens and the cinematic-site presentation scope, keeping payment logic independent so redesigns do not alter checkout behavior.
 - Theme preference is cosmetic browser storage applied after hydration via the document data-theme attribute; the opening section switches artwork and inherits theme text tokens so each theme stays readable.
+- Landing copy lives in a per-language content dictionary (ru/en) chosen on the client after hydration from saved choice, browser language and time zone, so both versions share one layout and payment flow.
