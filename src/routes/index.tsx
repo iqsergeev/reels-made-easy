@@ -460,6 +460,14 @@ function Landing() {
             {SELLER.email}
           </a>
         </p>
+        <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <Link to="/oferta" className="underline underline-offset-2">
+            Публичная оферта
+          </Link>
+          <Link to="/privacy" className="underline underline-offset-2">
+            Политика конфиденциальности
+          </Link>
+        </p>
         <p className="mt-4">
           © {new Date().getFullYear()} by Sergeev · {c.brand}
         </p>

@@ -118,23 +118,21 @@ export function AuthForm({ mode }: { mode: Mode }) {
             />
             <span>
               Согласен с{" "}
-              <a
-                href="https://lava.top/docs/terms"
+              <Link
+                to="/oferta"
                 target="_blank"
-                rel="noopener noreferrer"
                 className="underline underline-offset-2 hover:text-foreground"
               >
                 условиями использования
-              </a>{" "}
+              </Link>{" "}
               и{" "}
-              <a
-                href="https://lava.top/docs/policy"
+              <Link
+                to="/privacy"
                 target="_blank"
-                rel="noopener noreferrer"
                 className="underline underline-offset-2 hover:text-foreground"
               >
                 обработкой персональных данных
-              </a>
+              </Link>
             </span>
           </label>
         )}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { Link } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -101,15 +102,22 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
         />
         <span>
           Согласен с{" "}
-          <a
-            href="https://lava.top/docs/terms"
+          <Link
+            to="/oferta"
             target="_blank"
-            rel="noopener noreferrer"
             className="underline underline-offset-2 hover:text-foreground"
           >
-            условиями
-          </a>{" "}
-          и ежемесячным списанием. Отменить можно в любой момент.
+            офертой
+          </Link>
+          ,{" "}
+          <Link
+            to="/privacy"
+            target="_blank"
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            политикой конфиденциальности
+          </Link>{" "}
+          и ежемесячным списанием 1 590 ₽. Отменить можно в любой момент.
         </span>
       </label>
 

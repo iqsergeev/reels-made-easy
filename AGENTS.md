@@ -17,3 +17,4 @@
 - Вход и регистрация: формы в src/components/auth, маршруты /login и /register, а весь контакт с бэкендом сведён в src/lib/auth.ts. Бэкенд — Lovable Cloud; /cabinet лежит под _authenticated и без сессии уводит на /login.
 - Keep subscription reads in currentPlan and event handling in the public TanStack lava webhook; verify X-Api-Key before privileged access and read expiration from lava invoices, so one-time payments and browser return parameters cannot grant access.
 - Apply subscription events through a service-role-only atomic database function ordered by provider event time; retries and older events must not extend access or undo cancellation.
+- Реквизиты продавца лежат в src/lib/legal.ts, тексты оферты и политики — в src/lib/legal-content.ts как структура из разделов; страницы /oferta и /privacy рисует общий компонент LegalPage. Все согласия на сайте и в кабинете ссылаются на эти страницы, а не на документы платёжного сервиса.

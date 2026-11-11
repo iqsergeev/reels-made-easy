@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as OfertaRouteImport } from './routes/oferta'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
@@ -28,6 +30,16 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfertaRoute = OfertaRouteImport.update({
+  id: '/oferta',
+  path: '/oferta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -49,6 +61,8 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/oferta': typeof OfertaRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -56,6 +70,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/oferta': typeof OfertaRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -65,6 +81,8 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/login': typeof LoginRoute
+  '/oferta': typeof OfertaRoute
+  '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -72,14 +90,29 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/register' | '/cabinet' | '/api/public/lava-webhook'
+    | '/'
+    | '/login'
+    | '/oferta'
+    | '/privacy'
+    | '/register'
+    | '/cabinet'
+    | '/api/public/lava-webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/register' | '/cabinet' | '/api/public/lava-webhook'
+  to:
+    | '/'
+    | '/login'
+    | '/oferta'
+    | '/privacy'
+    | '/register'
+    | '/cabinet'
+    | '/api/public/lava-webhook'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/login'
+    | '/oferta'
+    | '/privacy'
     | '/register'
     | '/_authenticated/cabinet'
     | '/api/public/lava-webhook'
@@ -89,6 +122,8 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
+  OfertaRoute: typeof OfertaRoute
+  PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
 }
@@ -114,6 +149,20 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oferta': {
+      id: '/oferta'
+      path: '/oferta'
+      fullPath: '/oferta'
+      preLoaderRoute: typeof OfertaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -155,6 +204,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
+  OfertaRoute: OfertaRoute,
+  PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle } from "lucide-react";
@@ -23,7 +24,11 @@ export function OrderForm() {
   const { lang } = useLang();
   const c = useContent();
   const en = lang === "en";
-  const methods = en ? [...PAY_METHODS].sort((a, b) => Number(a.lava.currency === "RUB") - Number(b.lava.currency === "RUB")) : PAY_METHODS;
+  const methods = en
+    ? [...PAY_METHODS].sort(
+        (a, b) => Number(a.lava.currency === "RUB") - Number(b.lava.currency === "RUB"),
+      )
+    : PAY_METHODS;
   useEffect(() => {
     setMethod(lang === "en" ? "card_foreign" : "card_ru");
   }, [lang]);
@@ -69,7 +74,14 @@ export function OrderForm() {
     >
       <div className="space-y-1.5">
         <Label htmlFor="name">{c.name}</Label>
-        <Input id="name" name="name" required maxLength={256} placeholder={c.namePh} className="h-12 rounded-xl bg-card" />
+        <Input
+          id="name"
+          name="name"
+          required
+          maxLength={256}
+          placeholder={c.namePh}
+          className="h-12 rounded-xl bg-card"
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
@@ -83,7 +95,9 @@ export function OrderForm() {
           className="h-12 rounded-xl bg-card"
         />
         <p className="text-xs text-muted-foreground">
-          {c.emailHint[0]}<b>{c.emailHint[1]}</b>{c.emailHint[2]}
+          {c.emailHint[0]}
+          <b>{c.emailHint[1]}</b>
+          {c.emailHint[2]}
         </p>
       </div>
       <fieldset className="space-y-2">
@@ -107,14 +121,23 @@ export function OrderForm() {
               />
               <span className="flex-1">
                 <span className="block text-sm font-semibold">{en ? m.labelEn : m.label}</span>
-                <span className="block text-xs text-muted-foreground">{en ? m.hintEn : m.hint}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {en ? m.hintEn : m.hint}
+                </span>
               </span>
               <span className="whitespace-nowrap text-sm font-semibold">{m.price}</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <Button id="form-payment-button" type="submit" variant="hero" size="xl" className="w-full" disabled={loading}>
+      <Button
+        id="form-payment-button"
+        type="submit"
+        variant="hero"
+        size="xl"
+        className="w-full"
+        disabled={loading}
+      >
         {loading && <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />}
         {loading ? c.redirecting : `${c.pay} ${current.price}`}
       </Button>
@@ -125,11 +148,12 @@ export function OrderForm() {
           onPointerDownOutside={(event) => event.preventDefault()}
           onInteractOutside={(event) => event.preventDefault()}
         >
-          <LoaderCircle aria-hidden="true" className="mx-auto size-10 text-primary motion-safe:animate-spin" />
+          <LoaderCircle
+            aria-hidden="true"
+            className="mx-auto size-10 text-primary motion-safe:animate-spin"
+          />
           <DialogTitle className="leading-snug tracking-normal">{c.dialogTitle}</DialogTitle>
-          <DialogDescription className="leading-relaxed">
-            {c.dialogText}
-          </DialogDescription>
+          <DialogDescription className="leading-relaxed">{c.dialogText}</DialogDescription>
         </DialogContent>
       </Dialog>
       <div className="space-y-2.5 text-xs text-muted-foreground">
@@ -137,12 +161,34 @@ export function OrderForm() {
           {
             v: offer,
             set: setOffer,
-            t: <>{c.terms[0]}<a href="https://lava.top/docs/terms" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">{c.terms[1]}</a></>,
+            t: (
+              <>
+                {c.terms[0]}
+                <Link
+                  to="/oferta"
+                  target="_blank"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  {c.terms[1]}
+                </Link>
+              </>
+            ),
           },
           {
             v: privacy,
             set: setPrivacy,
-            t: <>{c.privacy[0]}<a href="https://lava.top/docs/policy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">{c.privacy[1]}</a></>,
+            t: (
+              <>
+                {c.privacy[0]}
+                <Link
+                  to="/privacy"
+                  target="_blank"
+                  className="underline underline-offset-2 hover:text-foreground"
+                >
+                  {c.privacy[1]}
+                </Link>
+              </>
+            ),
           },
           { v: news, set: setNews, t: c.news },
         ].map((c, i) => (
