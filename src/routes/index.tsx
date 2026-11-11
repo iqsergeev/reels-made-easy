@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
   Accordion,
@@ -62,7 +62,13 @@ function LangToggle() {
   const { lang, setLang } = useLang();
   const next = lang === "ru" ? "en" : "ru";
   return (
-    <Button type="button" variant="outline" size="sm" aria-label={next === "en" ? "Switch to English" : "Переключить на русский"} onClick={() => setLang(next)}>
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-label={next === "en" ? "Switch to English" : "Переключить на русский"}
+      onClick={() => setLang(next)}
+    >
       {next.toUpperCase()}
     </Button>
   );
@@ -76,38 +82,64 @@ function Landing() {
       {/* Header */}
       <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-border px-5 py-5">
         <div className="text-sm">
-          <b>by Sergeev</b> <span className="hidden text-muted-foreground sm:inline">{c.tagline}</span>
+          <b>by Sergeev</b>{" "}
+          <span className="hidden text-muted-foreground sm:inline">{c.tagline}</span>
         </div>
         <div className="flex items-center gap-3">
-        <a href="#how" className="border-b border-foreground text-sm">
-          {c.howLink}
-        </a>
-        <LangToggle />
-        <ThemeToggle />
+          <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
+            {c.howLink}
+          </a>
+          <Link to="/login" className="text-sm text-muted-foreground hover:text-foreground">
+            {c.signIn}
+          </Link>
+          <Button asChild variant="outline" size="sm">
+            <Link to="/register">{c.signUp}</Link>
+          </Button>
+          <LangToggle />
+          <ThemeToggle />
         </div>
       </header>
 
       {/* Hero */}
       <section className="cinematic-hero relative isolate overflow-hidden px-5 pt-10 text-center sm:pt-14">
-        <img src={studioImage} alt={c.heroAlt} width={1920} height={1024} fetchPriority="high" className="cinematic-hero-image cinematic-hero-image-dark" />
-        <img src={studioLightImage} alt={c.heroAlt} width={1920} height={1024} className="cinematic-hero-image cinematic-hero-image-light" />
+        <img
+          src={studioImage}
+          alt={c.heroAlt}
+          width={1920}
+          height={1024}
+          fetchPriority="high"
+          className="cinematic-hero-image cinematic-hero-image-dark"
+        />
+        <img
+          src={studioLightImage}
+          alt={c.heroAlt}
+          width={1920}
+          height={1024}
+          className="cinematic-hero-image cinematic-hero-image-light"
+        />
         <div className="cinematic-hero-copy mx-auto max-w-6xl">
-        <p className="eyebrow">{c.eyebrow}</p>
-        <h1 className="cinematic-title mt-5 text-5xl font-extrabold leading-[1.15] sm:text-7xl">
-          {c.titleA} <span>Reels</span>
-        </h1>
-        <p className="mt-6 text-2xl font-medium sm:text-3xl">{c.subtitle}</p>
-        <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          {c.heroText[0]}<b className="text-foreground">{c.heroText[1]}</b>{c.heroText[2]}
-        </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm sm:text-base">
-          {c.heroStats.map(([a, b, d], i) => (
-            <span key={i} className="contents">
-              {i > 0 && <span className="text-border">|</span>}
-              <span>{a}{b && <b>{b}</b>}{d}</span>
-            </span>
-          ))}
-        </div>
+          <p className="eyebrow">{c.eyebrow}</p>
+          <h1 className="cinematic-title mt-5 text-5xl font-extrabold leading-[1.15] sm:text-7xl">
+            {c.titleA} <span>Reels</span>
+          </h1>
+          <p className="mt-6 text-2xl font-medium sm:text-3xl">{c.subtitle}</p>
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            {c.heroText[0]}
+            <b className="text-foreground">{c.heroText[1]}</b>
+            {c.heroText[2]}
+          </p>
+          <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm sm:text-base">
+            {c.heroStats.map(([a, b, d], i) => (
+              <span key={i} className="contents">
+                {i > 0 && <span className="text-border">|</span>}
+                <span>
+                  {a}
+                  {b && <b>{b}</b>}
+                  {d}
+                </span>
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -133,9 +165,15 @@ function Landing() {
 
       {/* Gallery */}
       <section className="gallery-wall relative isolate overflow-hidden px-5 py-16 text-center">
-        <div aria-hidden="true" className="gallery-wall-bg absolute inset-0 -z-20" style={{ backgroundImage: `url(${mosaic.url})` }} />
+        <div
+          aria-hidden="true"
+          className="gallery-wall-bg absolute inset-0 -z-20"
+          style={{ backgroundImage: `url(${mosaic.url})` }}
+        />
         <div aria-hidden="true" className="absolute inset-0 -z-10 bg-ink/70" />
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">{c.galleryEyebrow}</p>
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">
+          {c.galleryEyebrow}
+        </p>
         <div className="relative mx-auto mt-6 h-[380px] max-w-md">
           {[
             "left-0 top-[42%] -rotate-6 [animation-delay:0s]",
@@ -143,7 +181,10 @@ function Landing() {
             "right-[-4%] top-[18%] rotate-6 [animation-delay:0.6s]",
             "right-0 top-[48%] rotate-3 [animation-delay:1.8s]",
           ].map((pos) => (
-            <span key={pos} className={`gallery-bubble absolute whitespace-nowrap rounded-full border border-ink-foreground/20 bg-ink/60 px-4 py-2 text-sm text-ink-foreground backdrop-blur-sm ${pos}`}>
+            <span
+              key={pos}
+              className={`gallery-bubble absolute whitespace-nowrap rounded-full border border-ink-foreground/20 bg-ink/60 px-4 py-2 text-sm text-ink-foreground backdrop-blur-sm ${pos}`}
+            >
               💬 {c.codeWord} <b>{c.codeValue}</b>
             </span>
           ))}
@@ -157,12 +198,29 @@ function Landing() {
             className="gallery-phone relative z-10 mx-auto h-full w-auto rounded-[1.6rem] border-4 border-ink-foreground object-cover shadow-soft"
           />
         </div>
-        <h2 className="mx-auto mt-10 max-w-3xl text-3xl font-bold text-ink-foreground sm:text-5xl">{c.galleryTitle}</h2>
+        <h2 className="mx-auto mt-10 max-w-3xl text-3xl font-bold text-ink-foreground sm:text-5xl">
+          {c.galleryTitle}
+        </h2>
         <p className="mx-auto mt-4 max-w-xl text-ink-foreground/80">{c.galleryText}</p>
         <div className="mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-3">
-          {([[reel2, reelPoster2], [reel3, reelPoster3], [reel1, reelPoster1]] as const).map(([v, p], i) => (
-            <video key={i} src={v.url} poster={p.url} autoPlay muted loop playsInline preload="metadata"
-              className={`aspect-[9/16] w-full rounded-3xl bg-muted object-cover shadow-soft ${i === 2 ? "hidden sm:block" : ""}`} />
+          {(
+            [
+              [reel2, reelPoster2],
+              [reel3, reelPoster3],
+              [reel1, reelPoster1],
+            ] as const
+          ).map(([v, p], i) => (
+            <video
+              key={i}
+              src={v.url}
+              poster={p.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className={`aspect-[9/16] w-full rounded-3xl bg-muted object-cover shadow-soft ${i === 2 ? "hidden sm:block" : ""}`}
+            />
           ))}
         </div>
       </section>
@@ -202,9 +260,7 @@ function Landing() {
         <div className="mt-8 rounded-3xl bg-secondary p-7">
           <p className="eyebrow">{c.afterEyebrow}</p>
           <p className="mt-3 text-lg font-bold uppercase">{c.afterTitle}</p>
-          <p className="mt-2 text-muted-foreground">
-            {c.afterText}
-          </p>
+          <p className="mt-2 text-muted-foreground">{c.afterText}</p>
         </div>
       </section>
 
@@ -238,7 +294,9 @@ function Landing() {
           )}
         </div>
         <p className="mx-auto mt-8 max-w-xl text-muted-foreground">
-          {c.mathText[0]}<b className="text-foreground">{c.mathText[1]}</b>{c.mathText[2]}
+          {c.mathText[0]}
+          <b className="text-foreground">{c.mathText[1]}</b>
+          {c.mathText[2]}
         </p>
       </section>
 
@@ -248,7 +306,9 @@ function Landing() {
           <p className="eyebrow">{c.activityEyebrow}</p>
           <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.activityTitle}</h2>
           <p className="mt-4 text-lg text-muted-foreground">
-            {c.activityText[0]}<b className="text-foreground">{c.activityText[1]}</b>{c.activityText[2]}
+            {c.activityText[0]}
+            <b className="text-foreground">{c.activityText[1]}</b>
+            {c.activityText[2]}
           </p>
           <p className="mt-4 text-muted-foreground">{c.activityNote}</p>
         </div>
@@ -277,9 +337,7 @@ function Landing() {
         <div className="order-1 md:order-2">
           <p className="eyebrow">{c.statsEyebrow}</p>
           <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.statsTitle}</h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            {c.statsText}
-          </p>
+          <p className="mt-4 text-lg text-muted-foreground">{c.statsText}</p>
           <div className="mt-6 grid grid-cols-2 gap-4">
             <div className="rounded-3xl border border-border bg-card p-5 shadow-card">
               <div className="font-display text-2xl font-extrabold">{c.statViews[0]}</div>
@@ -323,9 +381,7 @@ function Landing() {
       <section className="mx-auto max-w-6xl px-5 py-16">
         <p className="eyebrow">{c.getEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.getTitle}</h2>
-        <p className="mt-3 max-w-2xl text-muted-foreground">
-          {c.getText}
-        </p>
+        <p className="mt-3 max-w-2xl text-muted-foreground">{c.getText}</p>
         <ol className="mt-10 grid gap-4 md:grid-cols-3">
           {getItems.map((g, i) => (
             <li key={g.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
@@ -339,7 +395,9 @@ function Landing() {
           <p className="eyebrow text-peach">{c.bonusEyebrow}</p>
           <h3 className="mt-3 text-2xl font-bold">{c.bonusTitle}</h3>
           <p className="mt-2 text-muted-foreground">
-            {c.bonusText[0]}<b className="text-foreground">{c.bonusText[1]}</b>{c.bonusText[2]}
+            {c.bonusText[0]}
+            <b className="text-foreground">{c.bonusText[1]}</b>
+            {c.bonusText[2]}
           </p>
         </div>
       </section>
@@ -363,13 +421,15 @@ function Landing() {
         <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
           <div>
             <h2 className="text-3xl font-bold sm:text-4xl">{c.buyTitle}</h2>
-            <p className="mt-3 text-muted-foreground">
-              {c.buyText}
-            </p>
+            <p className="mt-3 text-muted-foreground">{c.buyText}</p>
             <p className="eyebrow mt-8">{c.priceEyebrow}</p>
             <div className="mt-2 flex items-baseline gap-4">
-              <span className="whitespace-nowrap text-xl text-muted-foreground line-through">{c.oldPrice}</span>
-              <span className="whitespace-nowrap font-display text-4xl font-extrabold sm:text-5xl">{c.price}</span>
+              <span className="whitespace-nowrap text-xl text-muted-foreground line-through">
+                {c.oldPrice}
+              </span>
+              <span className="whitespace-nowrap font-display text-4xl font-extrabold sm:text-5xl">
+                {c.price}
+              </span>
             </div>
             <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground">
               {c.discountEnds} <Countdown />
@@ -392,9 +452,7 @@ function Landing() {
       </section>
 
       <footer className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground">
-        <p className="mx-auto max-w-3xl text-xs leading-relaxed sm:text-sm">
-          {c.disclaimer}
-        </p>
+        <p className="mx-auto max-w-3xl text-xs leading-relaxed sm:text-sm">{c.disclaimer}</p>
         <p className="mt-4">
           © {new Date().getFullYear()} by Sergeev · {c.brand}
         </p>
