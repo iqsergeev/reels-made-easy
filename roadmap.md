@@ -3,6 +3,10 @@
 - [x] Keep wording, prices, payment methods and consent links unchanged.
 - [x] Verify mobile and desktop presentation and payment-form interactions.
 
+# Мемы на лендинге
+- [x] Показать три своих ролика-примера в разделе про мемы.
+- [x] Подписать, что это ролики из нашей базы, на двух языках.
+
 # Theme and pinned payment button
 - [x] Add light/dark switching and a bottom payment button linking directly to the form.
 - [x] Verify theme persistence and form navigation on mobile and desktop.
