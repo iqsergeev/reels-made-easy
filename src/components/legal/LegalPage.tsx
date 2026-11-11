@@ -1,13 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { LEGAL_REVISION, type LegalDoc } from "@/lib/legal-content";
+import { Wordmark } from "@/components/Wordmark";
 
 /** Общая вёрстка для оферты и политики: один столбец текста, крупный шрифт. */
 export function LegalPage({ doc }: { doc: LegalDoc }) {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="border-b border-border px-5 py-5">
-        <Link to="/" className="font-display text-lg font-bold">
-          Хитрые Reels
+        <Link to="/">
+          <Wordmark className="text-lg" />
         </Link>
       </header>
 
@@ -28,7 +29,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
         ))}
 
         <p className="mt-12 text-sm">
-          <Link to="/" className="underline underline-offset-2">
+          <Link to="/" className="inline-flex min-h-10 items-center underline underline-offset-2">
             Вернуться на главную
           </Link>
         </p>

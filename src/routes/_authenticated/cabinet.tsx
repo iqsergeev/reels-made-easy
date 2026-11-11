@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { currentEmail } from "@/lib/auth";
+import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
@@ -143,9 +144,7 @@ function CabinetPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
-        <div className="font-display text-lg font-bold">
-          Хитрые Reels<span className="text-brand">.</span>
-        </div>
+        <Wordmark className="text-lg" />
         <div className="flex items-center gap-3">
           <span className="hidden text-[13px] text-muted-foreground sm:inline">
             Ниша: {nicheLabel}

@@ -150,7 +150,7 @@ const ru = {
   freeFormTitle: "Готов попробовать?",
   freeCta: "Собрать первые ролики",
   freeConsent: [
-    "Оформляя подписку, ты соглашаешься с ",
+    "Регистрируясь, ты соглашаешься с ",
     "офертой",
     " и ",
     "политикой конфиденциальности",
@@ -372,7 +372,7 @@ const en: Content = {
   freeAfter: "then 1,590 ₽ a month, cancel anytime",
   freeFormTitle: "Ready to try?",
   freeCta: "Make my first reels",
-  freeConsent: ["By subscribing you agree to the ", "offer", " and the ", "privacy policy", "."],
+  freeConsent: ["By signing up you agree to the ", "offer", " and the ", "privacy policy", "."],
   freeNote: "Three finished reels with a watermark. No card, nothing to install.",
   haveAccount: "Already have an account?",
   signInLink: "Log in",

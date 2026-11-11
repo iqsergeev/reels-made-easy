@@ -14,6 +14,7 @@ import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageContr
 import { LangProvider, useLang } from "@/lib/i18n";
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
+import { Wordmark } from "@/components/Wordmark";
 import activityVideo from "@/assets/account-activity.mp4.asset.json";
 import activityPoster from "@/assets/account-activity.jpg.asset.json";
 import accountStats from "@/assets/account-stats-10-days.png.asset.json";
@@ -78,21 +79,25 @@ function Landing() {
   return (
     <div className="cinematic-site min-h-screen overflow-x-hidden">
       {/* Header */}
-      <header className="mx-auto flex max-w-6xl items-center justify-between border-b border-border px-5 py-5">
-        <div className="text-sm">
-          <b>by Sergeev</b>{" "}
-          <span className="hidden text-muted-foreground sm:inline">{c.tagline}</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
-            {c.howLink}
-          </a>
-          <Link to="/login" className="text-sm text-muted-foreground hover:text-foreground">
+      {/* На телефоне логотип и кнопки входа держатся в первой строке,
+          язык и тема переносятся во вторую. На десктопе всё в одну. */}
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-5 py-4">
+        <Wordmark className="order-1 text-base sm:text-lg" />
+        <div className="order-2 flex items-center gap-2 sm:order-3">
+          <Link
+            to="/login"
+            className="inline-flex min-h-10 items-center px-1 text-sm text-muted-foreground hover:text-foreground"
+          >
             {c.signIn}
           </Link>
           <Button asChild variant="outline" size="sm">
             <Link to="/register">{c.signUp}</Link>
           </Button>
+        </div>
+        <div className="order-3 ml-auto flex items-center gap-2 sm:order-2 sm:ml-0">
+          <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
+            {c.howLink}
+          </a>
           <LangToggle />
           <ThemeToggle />
         </div>
@@ -117,8 +122,8 @@ function Landing() {
         />
         <div className="cinematic-hero-copy mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="cinematic-title mt-5 text-5xl font-extrabold leading-[1.15] sm:text-7xl">
-            {c.titleA} <span>Reels</span>
+          <h1 className="mt-5">
+            <Wordmark className="text-5xl leading-[1.1] sm:text-7xl" />
           </h1>
           <p className="mt-6 text-2xl font-medium sm:text-3xl">{c.subtitle}</p>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { Wordmark } from "@/components/Wordmark";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AUTH_READY, signIn, signUp, validate } from "@/lib/auth";
@@ -61,8 +62,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-5 py-16">
-      <Link to="/" className="font-display text-lg font-bold">
-        Хитрые Reels<span className="text-brand">.</span>
+      <Link to="/">
+        <Wordmark className="text-lg" />
       </Link>
 
       <form
@@ -149,7 +150,10 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           {copy.switchText}{" "}
-          <Link to={copy.switchTo} className="text-brand underline underline-offset-2">
+          <Link
+            to={copy.switchTo}
+            className="inline-flex min-h-10 items-center text-brand underline underline-offset-2"
+          >
             {copy.switchLink}
           </Link>
         </p>
