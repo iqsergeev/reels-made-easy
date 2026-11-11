@@ -137,7 +137,7 @@ function Landing() {
         <ReelsDemo />
         <div className="mt-8 text-center">
           <Button asChild variant="hero" size="xl">
-            <a href="#buy">{c.grabMagic}</a>
+            <Link to="/register">{c.grabMagic}</Link>
           </Button>
         </div>
       </section>

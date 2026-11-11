@@ -62,10 +62,7 @@ export function StickyPaymentButton() {
   return (
     <div className="sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-3 backdrop-blur-md">
       <Button asChild variant="hero" size="xl" className="mx-auto flex w-full max-w-md">
-        <a href="#buy">
-          <ArrowDown aria-hidden="true" />
-          {c.sticky}
-        </a>
+        <Link to="/register">{c.sticky}</Link>
       </Button>
     </div>
   );
