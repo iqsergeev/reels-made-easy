@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { currentEmail } from "@/lib/auth";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
+import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
 import { StartStep } from "@/components/cabinet/StartStep";
@@ -26,7 +27,10 @@ export const Route = createFileRoute("/_authenticated/cabinet")({
     meta: [
       { title: "Хитрые Reels — личный кабинет" },
       { property: "og:title", content: "Хитрые Reels — личный кабинет" },
-      { property: "og:description", content: "Твоя ниша, подложки и партия Reels на выбранный период." },
+      {
+        property: "og:description",
+        content: "Твоя ниша, подложки и партия Reels на выбранный период.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
@@ -52,6 +56,7 @@ function CabinetPage() {
   const [progress, setProgress] = useState(0);
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
+  const [payment, setPayment] = useState<PaymentState>("none");
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopTimer = () => {
@@ -60,6 +65,34 @@ function CabinetPage() {
   };
 
   useEffect(() => stopTimer, []);
+
+  /** Возврат со страницы оплаты: подписку открывает вебхук, поэтому ждём его. */
+  useEffect(() => {
+    const result = new URLSearchParams(window.location.search).get("payment");
+    if (!result) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    if (result === "failed") {
+      setPayment("failed");
+      return;
+    }
+    if (result !== "success") return;
+    setPayment("checking");
+    let tries = 0;
+    const id = setInterval(() => {
+      tries += 1;
+      void currentPlan().then((next) => {
+        if (next === "active") {
+          setPlan("active");
+          setPayment("ok");
+          clearInterval(id);
+        } else if (tries >= 15) {
+          setPayment("stuck");
+          clearInterval(id);
+        }
+      });
+    }, 2000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -122,6 +155,7 @@ function CabinetPage() {
         {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={delivered} />}
 
         <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
+          <PaymentBanner state={payment} email={email} />
           {screen === "onboard" && (
             <OnboardStep
               brief={brief}

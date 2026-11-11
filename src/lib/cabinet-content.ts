@@ -149,3 +149,7 @@ export function plural(n: number, one: string, few: string, many: string) {
 export const reelWord = (n: number) => plural(n, "ролик", "ролика", "роликов");
 export const hookWord = (n: number) => plural(n, "хук", "хука", "хуков");
 export const backingWord = (n: number) => plural(n, "подложка", "подложки", "подложек");
+
+/** Куда писать, если оплата прошла, а доступ не открылся.
+ *  Пустая строка — контакт не показываем. Подставьте канал поддержки. */
+export const SUPPORT_CONTACT = "";
