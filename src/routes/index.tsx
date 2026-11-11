@@ -443,7 +443,7 @@ function Landing() {
       {/* Buy */}
       <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16">
         <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <h2 className="text-3xl font-bold sm:text-4xl">{c.buyTitle}</h2>
             <p className="mt-3 text-muted-foreground">{c.buyText}</p>
             <p className="eyebrow mt-8">{c.priceEyebrow}</p>
@@ -466,7 +466,7 @@ function Landing() {
           </div>
           <div
             id="order-form"
-            className="flex scroll-mt-6 flex-col justify-center rounded-3xl bg-card p-6 text-center shadow-card"
+            className="flex min-w-0 scroll-mt-6 flex-col justify-center rounded-3xl bg-card p-6 text-center shadow-card"
           >
             <p className="text-lg font-bold">{c.freeFormTitle}</p>
             <p className="mt-2 text-sm text-muted-foreground">{c.freeNote}</p>
@@ -474,7 +474,7 @@ function Landing() {
               asChild
               variant="hero"
               size="xl"
-              className="mt-6 w-full"
+              className="mt-6 h-auto min-h-14 w-full whitespace-normal px-4 py-4 leading-tight"
               id="form-payment-button"
             >
               <Link to="/register">{c.freeCta}</Link>
