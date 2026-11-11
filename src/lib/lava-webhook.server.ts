@@ -34,8 +34,8 @@ export type SubscriptionUpdate = {
 };
 
 type Dependencies = {
-  webhookKey?: string;
-  apiKey?: string;
+  webhookKey?: string | undefined;
+  apiKey?: string | undefined;
   fetchInvoice: typeof fetch;
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
 };
