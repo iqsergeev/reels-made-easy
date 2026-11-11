@@ -17,6 +17,7 @@ if (!url || !key) {
 }
 
 const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+let working = false;
 
 function hookFor(sequence) {
   const hooks = [
@@ -104,13 +105,22 @@ async function processBatch(batch) {
 }
 
 async function tick() {
-  const batch = await claimNextBatch();
-  if (!batch) return;
+  if (working) return;
+  working = true;
+  let batch = null;
   try {
+    batch = await claimNextBatch();
+    if (!batch) return;
     await processBatch(batch);
   } catch (error) {
-    console.error(`Batch ${batch.id} failed`, error);
-    await supabase.from("reel_batches").update({ status: "failed" }).eq("id", batch.id);
+    if (batch) {
+      console.error(`Batch ${batch.id} failed`, error);
+      await supabase.from("reel_batches").update({ status: "failed" }).eq("id", batch.id);
+    } else {
+      console.error("Could not claim a batch", error);
+    }
+  } finally {
+    working = false;
   }
 }
 
