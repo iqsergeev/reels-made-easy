@@ -4,11 +4,11 @@
  *  на своих видео и получает три ролика с водяным знаком. Полная партия
  *  без знака — по подписке.
  *
- *  Признак оплаты должен жить в базе и обновляться вебхуком lava.top.
- *  Пока таблицы нет, здесь заглушка: все считаются демо. Когда Lovable
- *  заведёт профили, меняется только тело currentPlan — экраны трогать не надо.
+ *  Профиль обновляется защищённым вебхуком lava.top. Истёкшая или отменённая
+ *  подписка не открывает доступ, даже если дата окончания ещё в будущем.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { hasActiveSubscription } from "./subscription";
 
 export type Plan = "demo" | "active";
 
@@ -21,7 +21,11 @@ export const SUBSCRIPTION_PRICE = "1 590 ₽";
 export async function currentPlan(): Promise<Plan> {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return "demo";
-  // TODO(Lovable Cloud): читать профиль пользователя и возвращать "active",
-  // пока подписка оплачена и не отменена.
-  return "demo";
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("subscription_status, subscription_expires_at")
+    .eq("user_id", data.user.id)
+    .maybeSingle();
+  if (error) return "demo";
+  return hasActiveSubscription(profile) ? "active" : "demo";
 }
