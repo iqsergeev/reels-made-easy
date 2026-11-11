@@ -35,6 +35,12 @@ export async function signIn(email: string, password: string): Promise<AuthResul
   return { ok: true };
 }
 
+/** Почта вошедшего — ею подписан кабинет. null, если сессии нет. */
+export async function currentEmail(): Promise<string | null> {
+  const { data } = await supabase.auth.getUser();
+  return data.user?.email ?? null;
+}
+
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }

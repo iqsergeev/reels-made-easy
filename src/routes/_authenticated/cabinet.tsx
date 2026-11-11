@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { CabinetNav } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
 import { StartStep } from "@/components/cabinet/StartStep";
@@ -91,9 +92,7 @@ function CabinetPage() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-[13px] text-muted-foreground">Ниша: {nicheLabel}</span>
-          <div className="flex size-9 items-center justify-center rounded-full bg-secondary text-[13px] font-bold">
-            АС
-          </div>
+          <AccountMenu />
         </div>
       </header>
 
