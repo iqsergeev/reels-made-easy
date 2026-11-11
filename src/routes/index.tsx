@@ -8,8 +8,6 @@ import {
 } from "@/components/ui/accordion";
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
-import studioImage from "@/assets/magic-studio.jpg";
-import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { LangProvider, useLang } from "@/lib/i18n";
 import { useContent } from "@/lib/landing-content";
@@ -104,23 +102,8 @@ function Landing() {
       </header>
 
       {/* Hero */}
-      <section className="cinematic-hero relative isolate overflow-hidden px-5 pt-10 text-center sm:pt-14">
-        <img
-          src={studioImage}
-          alt={c.heroAlt}
-          width={1920}
-          height={1024}
-          fetchPriority="high"
-          className="cinematic-hero-image cinematic-hero-image-dark"
-        />
-        <img
-          src={studioLightImage}
-          alt={c.heroAlt}
-          width={1920}
-          height={1024}
-          className="cinematic-hero-image cinematic-hero-image-light"
-        />
-        <div className="cinematic-hero-copy mx-auto max-w-6xl">
+      <section className="cinematic-hero px-5 pb-16 pt-12 text-center sm:pb-20 sm:pt-16">
+        <div className="mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
           <h1 className="mt-5">
             <Wordmark className="text-[2.6rem] leading-[1.1] sm:text-7xl" />
