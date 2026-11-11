@@ -1,33 +1,42 @@
-/** Аккаунты кабинета.
- *
- *  Бэкенда у проекта пока нет: база и авторизация включаются на стороне
- *  Lovable (Cloud), из кода в репозитории их не поднять. Поэтому здесь
- *  описан интерфейс, на который уже опираются формы входа и регистрации,
- *  и одна заглушка. Когда Cloud будет включён, останется заменить тела
- *  функций вызовами его клиента — разметку и состояния форм трогать не надо.
- */
+/** Аккаунты кабинета: весь контакт с бэкендом (Lovable Cloud) собран здесь. */
+import { supabase } from "@/integrations/supabase/client";
 
 export type AuthResult = { ok: true } | { ok: false; message: string };
 
-/** Правда ли, что аккаунты уже подключены. Формы по этому флагу решают,
- *  показывать ли предупреждение, что вход ещё не работает. */
-export const AUTH_READY = false;
+/** Аккаунты подключены — предупреждение в формах не показывается. */
+export const AUTH_READY = true;
 
-const NOT_READY: AuthResult = {
-  ok: false,
-  message: "Аккаунты ещё не подключены. Это последний шаг — скоро откроем вход.",
-};
-
-export async function signUp(_email: string, _password: string): Promise<AuthResult> {
-  return NOT_READY;
+function translate(message: string): string {
+  const m = message.toLowerCase();
+  if (m.includes("invalid login")) return "Неверная почта или пароль";
+  if (m.includes("email not confirmed")) return "Подтверди почту — ссылка пришла в письме";
+  if (m.includes("already registered")) return "Аккаунт с этой почтой уже есть — войди";
+  if (m.includes("rate limit")) return "Слишком много попыток, попробуй через минуту";
+  if (m.includes("weak") || m.includes("pwned")) return "Пароль слишком простой, придумай другой";
+  return "Не получилось, попробуй ещё раз";
 }
 
-export async function signIn(_email: string, _password: string): Promise<AuthResult> {
-  return NOT_READY;
+export async function signUp(email: string, password: string): Promise<AuthResult> {
+  const { data, error } = await supabase.auth.signUp({
+    email: email.trim(),
+    password,
+    options: { emailRedirectTo: `${window.location.origin}/cabinet` },
+  });
+  if (error) return { ok: false, message: translate(error.message) };
+  if (!data.session) {
+    return { ok: false, message: "Почти готово: открой письмо и подтверди почту, потом войди." };
+  }
+  return { ok: true };
+}
+
+export async function signIn(email: string, password: string): Promise<AuthResult> {
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) return { ok: false, message: translate(error.message) };
+  return { ok: true };
 }
 
 export async function signOut(): Promise<void> {
-  /* подключится вместе с Cloud */
+  await supabase.auth.signOut();
 }
 
 /** Минимальные проверки на стороне формы, чтобы не слать заведомо плохие данные. */
