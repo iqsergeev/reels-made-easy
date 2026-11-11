@@ -1,9 +1,10 @@
-import { CalendarDays, Settings, Wand2, type LucideIcon } from "lucide-react";
+import { CalendarDays, Laugh, Settings, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { reelWord, type Screen } from "@/lib/cabinet-content";
 
 const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[] = [
   { id: "start", label: "Новая партия", short: "Партия", icon: Wand2 },
+  { id: "memes", label: "Мемы", short: "Мемы", icon: Laugh },
   { id: "calendar", label: "Календарь", short: "Календарь", icon: CalendarDays },
   { id: "settings", label: "Настройки", short: "Настройки", icon: Settings },
 ];

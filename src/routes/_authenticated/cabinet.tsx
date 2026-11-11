@@ -9,6 +9,7 @@ import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
 import { StartStep } from "@/components/cabinet/StartStep";
 import { MagicStep } from "@/components/cabinet/MagicStep";
+import { MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
@@ -189,6 +190,8 @@ function CabinetPage() {
               onCalendar={() => go("calendar")}
             />
           )}
+
+          {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} />}
 
           {screen === "calendar" &&
             (connected ? (

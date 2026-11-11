@@ -114,6 +114,21 @@ const ru = {
     "сама по расписанию",
     ", пробными Reels. Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты.",
   ],
+  memesEyebrow: "Отдельный раздел",
+  memesTitle: "Мемы, которые дают охват.",
+  memesText: [
+    "Кадр, где ты просто смотришь в камеру, фраза поверх — и резкий переход на мем. ",
+    "Этот стык и держит досмотры",
+    ". В кабинете такие ролики собираются сами.",
+  ],
+  memesItems: [
+    {
+      t: "Своя база мемов",
+      d: "Подборки роликов, снятых и собранных нами. Их можно выкладывать без спроса и без претензий.",
+    },
+    { t: "Твой кадр", d: "Берём из галереи кадр, где ты смотришь в камеру. Говорить не нужно." },
+    { t: "Фраза под нишу", d: "Сервис пишет строку, в которой зритель узнаёт себя." },
+  ],
   faqEyebrow: "Перед тем как забрать",
   faqTitle: "Остались вопросы?",
   faq: [
@@ -338,6 +353,27 @@ const en: Content = {
     "Connect Instagram and the batch goes out ",
     "on its own schedule",
     ", as trial reels. Only people who don't follow you see them, so hooks can be tested without touching your followers' feed.",
+  ],
+  memesEyebrow: "A section of its own",
+  memesTitle: "Memes that bring reach.",
+  memesText: [
+    "A clip where you just look at the camera, a line over it — then a hard cut to a meme. ",
+    "That cut is what keeps people watching",
+    ". The cabinet builds these on its own.",
+  ],
+  memesItems: [
+    {
+      t: "Our own meme library",
+      d: "Clips we filmed and put together ourselves. You can post them without asking anyone.",
+    },
+    {
+      t: "Your own shot",
+      d: "We take a clip from your gallery where you look at the camera. No talking.",
+    },
+    {
+      t: "A line for your niche",
+      d: "The service writes the line your viewer recognises themselves in.",
+    },
   ],
   faqEyebrow: "Before you buy",
   faqTitle: "Still have questions?",

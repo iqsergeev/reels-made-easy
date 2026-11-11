@@ -135,7 +135,7 @@ export const EMPTY_BRIEF: Brief = {
 };
 
 /** Экраны кабинета. Онбординг показывается один раз, пока ниша не выбрана. */
-export type Screen = "onboard" | "start" | "magic" | "done" | "calendar" | "settings";
+export type Screen = "onboard" | "start" | "magic" | "done" | "memes" | "calendar" | "settings";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {
@@ -154,3 +154,25 @@ export const backingWord = (n: number) => plural(n, "подложка", "под�
 /** Куда писать, если оплата прошла, а доступ не открылся.
  *  Пустая строка — контакт не показываем. Подставьте канал поддержки. */
 export const SUPPORT_CONTACT = "";
+
+/** Мем-ролики: кадр с лицом → фраза поверх → резкий переход на мем.
+ *  В библиотеке только наши собственные ролики: чужие мемы вырезаны из
+ *  чужих фильмов и видео, раздавать их внутри платного продукта нельзя. */
+export type MemeClip = { id: string; title: string; mood: string };
+
+export const MEME_CLIPS: MemeClip[] = [
+  { id: "door", title: "Хлопок дверью", mood: "резкий финал" },
+  { id: "sigh", title: "Тяжёлый вздох", mood: "«ну опять»" },
+  { id: "spill", title: "Разлитый кофе", mood: "всё пошло не так" },
+  { id: "fridge", title: "Поиск в холодильнике", mood: "пустота" },
+  { id: "phone", title: "Залипание в телефон", mood: "прокрастинация" },
+  { id: "joy", title: "Внезапный восторг", mood: "получилось" },
+];
+
+/** Заготовки фраз для первого кадра. Под нишу они дописываются при сборке. */
+export const MEME_LINES = [
+  "Когда клиент пишет «а можно скидку»",
+  "Когда пообещал выложить рилс каждый день",
+  "Когда открыл монтаж в одиннадцать вечера",
+  "Когда снял сторис, а звук не записался",
+];

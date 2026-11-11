@@ -406,6 +406,26 @@ function Landing() {
         </div>
       </section>
 
+      {/* Memes */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <p className="eyebrow">{c.memesEyebrow}</p>
+        <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.memesTitle}</h2>
+        <p className="mt-3 max-w-2xl text-muted-foreground">
+          {c.memesText[0]}
+          <b className="text-foreground">{c.memesText[1]}</b>
+          {c.memesText[2]}
+        </p>
+        <div className="mt-10 grid gap-4 md:grid-cols-3">
+          {c.memesItems.map((m) => (
+            <div key={m.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
+              <span className="block size-3 rounded-full bg-peach" />
+              <h3 className="mt-4 text-lg font-bold">{m.t}</h3>
+              <p className="mt-2 text-muted-foreground">{m.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
       {/* FAQ */}
       <section className="mx-auto max-w-3xl px-5 py-16">
         <p className="eyebrow">{c.faqEyebrow}</p>
