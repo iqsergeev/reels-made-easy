@@ -19,4 +19,5 @@
 - Apply subscription events through a service-role-only atomic database function ordered by provider event time; retries and older events must not extend access or undo cancellation.
 - Реквизиты продавца лежат в src/lib/legal.ts, тексты оферты и политики — в src/lib/legal-content.ts как структура из разделов; страницы /oferta и /privacy рисует общий компонент LegalPage. Все согласия на сайте и в кабинете ссылаются на эти страницы, а не на документы платёжного сервиса.
 - Тема одна на весь проект: токены в src/styles.css, тёмная по умолчанию, светлая через data-theme="light". Акцент разведён на два токена: peach — заливка (кнопки, плашки), brand — акцентный текст, потому что лайм на светлом фоне нечитаем. Отдельной палитры у кабинета больше нет.
+- В текстах для пользователя не используем слово «Магия»: действующее лицо — «сервис», процесс — «сборка». В коде имена MagicStep и runMagic остались, это только внутренние названия.
 

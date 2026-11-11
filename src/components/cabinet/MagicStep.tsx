@@ -29,7 +29,7 @@ export function MagicStep({
 
   return (
     <>
-      <h1 className="text-[32px] leading-tight">Магия работает</h1>
+      <h1 className="text-[32px] leading-tight">Собираем партию</h1>
       <p className="mt-3 text-muted-foreground">
         Можно закрыть вкладку — пришлём уведомление, когда партия будет готова.
       </p>

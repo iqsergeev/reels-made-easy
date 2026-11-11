@@ -6,7 +6,7 @@ const ru = {
   sellerLabel: "Продавец",
   signIn: "Войти",
   signUp: "Регистрация",
-  heroAlt: "Магия превращает видео из галереи в готовые Reels",
+  heroAlt: "Сервис превращает видео из галереи в готовые Reels",
   eyebrow: "Для тех, кто устал снимать",
   titleA: "Хитрые",
   subtitle: "Хватит снимать рилс каждый день.",
@@ -36,7 +36,7 @@ const ru = {
     ["Но хочет регулярно выпускать Reels из кадров, которые", "уже есть на телефоне."],
   ],
   stepsEyebrow: "Всего три шага",
-  stepsTitle: "Как работает Магия?",
+  stepsTitle: "Как это работает?",
   steps: [
     {
       t: "Берёшь видео из галереи",
@@ -47,8 +47,8 @@ const ru = {
       d: "Берёт механики хуков из роликов-миллионников и адаптирует их под твою нишу.",
     },
     {
-      t: "Магия монтирует",
-      d: "Комбинирует видео и хуки, накладывает заголовки и собирает партию готовых Reels.",
+      t: "Сервис собирает ролики",
+      d: "Соединяет подложки с хуками, ставит текст в безопасную зону и собирает партию готовых Reels.",
     },
   ],
   needPc: "Работает в браузере — с компьютера и с телефона.",
@@ -56,7 +56,7 @@ const ru = {
   afterTitle: "Партия выходит пробными Reels",
   afterText:
     "Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты. Сервис сам показывает, где досматривают дольше, и собирает следующую партию вокруг победителя.",
-  mathEyebrow: "Математика Магии",
+  mathEyebrow: "Математика сборки",
   mathTitle: "Из 14 подложек — партия на две недели.",
   mathLabels: ["подложек", "хуков", "готовых Reels"],
   mathNumbers: ["14", "3", "42"],
@@ -187,7 +187,7 @@ const ru = {
   ],
   news: "Даю согласие на получение информационных рассылок",
   // Purchase notice
-  justPaid: (female: boolean) => `только что оплатил${female ? "а" : ""} Магию`,
+  justPaid: (female: boolean) => `только что оформил${female ? "а" : ""} подписку`,
   hide: "Скрыть",
   // Demo
   demoHooks: "30 хуков",
@@ -231,7 +231,7 @@ const en: Content = {
   sellerLabel: "Seller",
   signIn: "Log in",
   signUp: "Sign up",
-  heroAlt: "Magic turns videos from your camera roll into ready-made Reels",
+  heroAlt: "The service turns videos from your camera roll into ready-made Reels",
   eyebrow: "For anyone tired of filming",
   titleA: "Clever",
   subtitle: "Stop filming reels every single day.",
@@ -261,7 +261,7 @@ const en: Content = {
     ["But want to post Reels regularly from footage that's", "already on their phone."],
   ],
   stepsEyebrow: "Just three steps",
-  stepsTitle: "How does Magic work?",
+  stepsTitle: "How does it work?",
   steps: [
     {
       t: "Pick videos from your camera roll",
@@ -272,7 +272,7 @@ const en: Content = {
       d: "It takes hook mechanics from million-view videos and adapts them to your niche.",
     },
     {
-      t: "Magic edits",
+      t: "The service builds the reels",
       d: "It combines videos and hooks, adds titles and assembles a batch of ready Reels.",
     },
   ],
@@ -281,7 +281,7 @@ const en: Content = {
   afterTitle: "The batch goes out as trial Reels",
   afterText:
     "Only people who don't follow you see them, so hooks can be tested without touching your feed. The service shows where people watch longest and builds the next batch around the winner.",
-  mathEyebrow: "The math of Magic",
+  mathEyebrow: "The math of a batch",
   mathTitle: "Fourteen clips — a batch for two weeks.",
   mathLabels: ["backgrounds", "hooks", "ready Reels"],
   mathNumbers: ["14", "3", "42"],
@@ -407,7 +407,7 @@ const en: Content = {
     "",
   ],
   news: "I agree to receive newsletters",
-  justPaid: () => "just bought Magic",
+  justPaid: () => "just subscribed",
   hide: "Hide",
   demoHooks: "30 hooks",
   demoHooksSub: "texts that grab attention",
