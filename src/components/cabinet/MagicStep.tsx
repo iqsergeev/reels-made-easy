@@ -8,6 +8,7 @@ export function MagicStep({
   hooks,
 }: {
   progress: number;
+  /** Сколько роликов реально соберётся: в демо это DEMO_REELS. */
   total: number;
   hooks: number;
 }) {

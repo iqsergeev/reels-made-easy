@@ -1,19 +1,24 @@
 import { Button } from "@/components/ui/button";
 import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
+import { PaywallCard } from "./PaywallCard";
 import {
   backingWord,
   DEMO_HOOKS,
   hookWord,
-  reelWord,
   PERIODS,
   POSTS_PER_DAY,
+  reelWord,
   THUMB_GRADIENTS,
   type Period,
   type PeriodId,
 } from "@/lib/cabinet-content";
+import { DEMO_REELS, type Plan } from "@/lib/plan";
 
-/** Готовая партия. Количество роликов не фиксировано — считается от периода. */
+/** Готовая партия. Количество роликов считается от периода,
+ *  а в демо отдаём только {DEMO_REELS} штуки — с водяным знаком. */
 export function BatchReady({
+  plan,
+  email,
   period,
   onPeriod,
   total,
@@ -23,6 +28,8 @@ export function BatchReady({
   briefLine,
   onCalendar,
 }: {
+  plan: Plan;
+  email: string | null;
   period: Period;
   onPeriod: (id: PeriodId) => void;
   total: number;
@@ -32,11 +39,14 @@ export function BatchReady({
   briefLine: string;
   onCalendar: () => void;
 }) {
+  const demo = plan !== "active";
+  const delivered = demo ? Math.min(DEMO_REELS, total) : total;
+
   const hookList = Array.from({ length: hooks }, (_, i) => ({
     n: i + 1,
     text: DEMO_HOOKS[i % DEMO_HOOKS.length],
   }));
-  const shown = Math.min(total, 15);
+  const shown = Math.min(delivered, 15);
   const tiles = Array.from({ length: shown }, (_, i) => ({
     bg: THUMB_GRADIENTS[i % THUMB_GRADIENTS.length],
     label: `хук ${(i % hooks) + 1}`,
@@ -44,17 +54,27 @@ export function BatchReady({
 
   return (
     <>
-      <Eyebrow>Партия готова</Eyebrow>
+      <Eyebrow>{demo ? "Демо-партия" : "Партия готова"}</Eyebrow>
       <h1 className="mt-2 text-[32px] leading-tight">
-        {total} {reelWord(total)} собрано
+        {delivered} {reelWord(delivered)} {demo ? "готовы" : "собрано"}
       </h1>
-      <Lead>
-        {backings} {backingWord(backings)} × {hooks} {hookWord(hooks)}. Хватит на {period.short} при{" "}
-        {POSTS_PER_DAY} публикациях в день.
-      </Lead>
+      {demo ? (
+        <Lead>
+          Это демо: ролики с водяным знаком. В полной версии — {total} {reelWord(total)} из{" "}
+          {backings} {backingWord(backings)}, на {period.short} при {POSTS_PER_DAY} публикациях в
+          день, без знака.
+        </Lead>
+      ) : (
+        <Lead>
+          {backings} {backingWord(backings)} × {hooks} {hookWord(hooks)}. Хватит на {period.short}{" "}
+          при {POSTS_PER_DAY} публикациях в день.
+        </Lead>
+      )}
 
       <div className="mt-5 flex flex-wrap items-center gap-2.5">
-        <span className="text-sm text-muted-foreground">Партия на:</span>
+        <span className="text-sm text-muted-foreground">
+          {demo ? "Считать партию на:" : "Партия на:"}
+        </span>
         {PERIODS.map((p) => (
           <ChoiceChip
             key={p.id}
@@ -69,12 +89,17 @@ export function BatchReady({
 
       <div className="mt-5 flex flex-wrap gap-3">
         <Button variant="hero" size="xl">
-          Скачать всё ({total} видео и подписи)
+          Скачать {delivered} {reelWord(delivered)}
+          {demo ? " с водяным знаком" : " и подписи"}
         </Button>
-        <Button variant="outline" size="xl" onClick={onCalendar}>
-          Выкладывать автоматически
-        </Button>
+        {!demo && (
+          <Button variant="outline" size="xl" onClick={onCalendar}>
+            Выкладывать автоматически
+          </Button>
+        )}
       </div>
+
+      {demo && <PaywallCard email={email} total={total} />}
 
       <h2 className="mt-9 text-[17px]">Хуки, которые подобрались сами</h2>
       <div className="mt-1 text-[13px] text-muted-foreground">
@@ -109,8 +134,8 @@ export function BatchReady({
       </div>
 
       <h2 className="mt-9 text-[17px]">
-        Все ролики{" "}
-        <span className="font-sans text-sm font-normal text-muted-foreground">· {total}</span>
+        {demo ? "Твои ролики" : "Все ролики"}{" "}
+        <span className="font-sans text-sm font-normal text-muted-foreground">· {delivered}</span>
       </h2>
       <div className="mt-3 grid max-w-[760px] grid-cols-3 gap-2.5 sm:grid-cols-5">
         {tiles.map((t, i) => (
@@ -123,12 +148,17 @@ export function BatchReady({
             <span className="absolute left-1.5 top-1.5 rounded-sm bg-ink/80 px-1.5 text-[10px] text-ink-foreground">
               {t.label}
             </span>
+            {demo && (
+              <span className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[9px] font-bold uppercase tracking-wider text-white/70">
+                Хитрые Reels
+              </span>
+            )}
           </div>
         ))}
       </div>
-      {total > shown && (
+      {delivered > shown && (
         <div className="mt-3 text-[13px] text-muted-foreground">
-          Показали первые {shown} — остальные {total - shown} в скачанном архиве.
+          Показали первые {shown} — остальные {delivered - shown} в скачанном архиве.
         </div>
       )}
     </>

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { currentEmail } from "@/lib/auth";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
@@ -9,6 +10,7 @@ import { BatchReady } from "@/components/cabinet/BatchReady";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
   EMPTY_BRIEF,
   NICHES,
@@ -44,6 +46,8 @@ function CabinetPage() {
   const [period, setPeriod] = useState<PeriodId>("two");
   const [connected, setConnected] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [plan, setPlan] = useState<Plan>("demo");
+  const [email, setEmail] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopTimer = () => {
@@ -52,6 +56,18 @@ function CabinetPage() {
   };
 
   useEffect(() => stopTimer, []);
+
+  useEffect(() => {
+    let alive = true;
+    void Promise.all([currentPlan(), currentEmail()]).then(([p, mail]) => {
+      if (!alive) return;
+      setPlan(p);
+      setEmail(mail);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const go = (next: Screen) => {
     stopTimer();
@@ -80,6 +96,8 @@ function CabinetPage() {
 
   const activePeriod = PERIODS.find((p) => p.id === period) ?? PERIODS[1];
   const { total, backings, hooks } = batchSize(activePeriod);
+  /** Сколько роликов человек получит на руки: в демо — три. */
+  const delivered = plan === "active" ? total : Math.min(DEMO_REELS, total);
   const niche = NICHES.find((n) => n.id === brief.niche);
   const nicheLabel = niche?.label ?? "не выбрана";
   const briefLine = `обращение ${brief.tone === "ty" ? "на «ты»" : "на «вы»"}`;
@@ -97,7 +115,7 @@ function CabinetPage() {
       </header>
 
       <div className="flex flex-col lg:flex-row lg:items-start">
-        {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={total} />}
+        {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={delivered} />}
 
         <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
           {screen === "onboard" && (
@@ -114,10 +132,12 @@ function CabinetPage() {
 
           {screen === "start" && <StartStep onStart={runMagic} />}
 
-          {screen === "magic" && <MagicStep progress={progress} total={total} hooks={hooks} />}
+          {screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
           {screen === "done" && (
             <BatchReady
+              plan={plan}
+              email={email}
               period={activePeriod}
               onPeriod={setPeriod}
               total={total}
@@ -142,7 +162,7 @@ function CabinetPage() {
         </main>
       </div>
 
-      {screen !== "onboard" && <CabinetTabBar screen={screen} onGo={go} queueCount={total} />}
+      {screen !== "onboard" && <CabinetTabBar screen={screen} onGo={go} queueCount={delivered} />}
     </div>
   );
 }

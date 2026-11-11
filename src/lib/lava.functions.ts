@@ -2,15 +2,21 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PAY_METHOD_IDS, getPayMethod } from "./lava-methods";
 
-// Offer (price) ID from lava.top for the "Хитрые Reels" product.
-// Leave empty until the product exists in the lava.top account.
+// Offer (price) ID from lava.top for the one-off "Хитрые Reels" product.
 export const LAVA_OFFER_ID = "7eb343e3-a224-4563-a532-df08a27d6c51";
+
+// Offer ID of the monthly subscription that opens the cabinet.
+// Create it in lava.top as a recurring offer and paste its ID here;
+// until then the cabinet says payment is not open yet.
+export const LAVA_SUBSCRIPTION_OFFER_ID = "";
 
 const inputSchema = z.object({
   email: z.string().trim().email().max(255),
   name: z.string().trim().min(1).max(256),
   origin: z.string().url().max(500),
   method: z.enum(PAY_METHOD_IDS).default("card_ru"),
+  // "once" — разовый продукт с лендинга, "subscription" — месячный доступ к кабинету
+  kind: z.enum(["once", "subscription"]).default("once"),
 });
 
 export const createLavaInvoice = createServerFn({ method: "POST" })
@@ -18,7 +24,9 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const apiKey = process.env["LAVA_API_KEY"];
     if (!apiKey) return { ok: false as const, error: "Оплата временно недоступна" };
-    if (!LAVA_OFFER_ID) return { ok: false as const, error: "Оплата скоро откроется" };
+    const subscription = data.kind === "subscription";
+    const offerId = subscription ? LAVA_SUBSCRIPTION_OFFER_ID : LAVA_OFFER_ID;
+    if (!offerId) return { ok: false as const, error: "Оплата скоро откроется" };
 
     const origin = new URL(data.origin).origin;
     const res = await fetch("https://gate.lava.top/api/v3/invoice", {
@@ -30,16 +38,21 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
       },
       body: JSON.stringify({
         email: data.email,
-        offerId: LAVA_OFFER_ID,
+        offerId,
         ...getPayMethod(data.method).lava,
+        ...(subscription ? { periodicity: "MONTHLY" } : {}),
         buyerLanguage: "RU",
         fullName: data.name,
         // lava.top accepts only HTTPS return links (skipped on local http).
         ...(origin.startsWith("https://")
           ? {
-              successful_return_url: `${origin}/?payment=success`,
-              failure_return_url: `${origin}/?payment=failed#buy`,
-              cancel_return_url: `${origin}/#buy`,
+              successful_return_url: subscription
+                ? `${origin}/cabinet?payment=success`
+                : `${origin}/?payment=success`,
+              failure_return_url: subscription
+                ? `${origin}/cabinet?payment=failed`
+                : `${origin}/?payment=failed#buy`,
+              cancel_return_url: subscription ? `${origin}/cabinet` : `${origin}/#buy`,
             }
           : {}),
       }),
