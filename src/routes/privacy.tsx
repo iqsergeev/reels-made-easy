@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LegalPage } from "@/components/legal/LegalPage";
-import { PRIVACY } from "@/lib/legal-content";
+import { PRIVACY, PRIVACY_EN } from "@/lib/legal-content";
 
 export const Route = createFileRoute("/privacy")({
   head: () => ({
@@ -12,5 +12,5 @@ export const Route = createFileRoute("/privacy")({
       },
     ],
   }),
-  component: () => <LegalPage doc={PRIVACY} />,
+  component: () => <LegalPage docRu={PRIVACY} docEn={PRIVACY_EN} />,
 });
