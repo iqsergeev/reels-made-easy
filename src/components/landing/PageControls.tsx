@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, Moon, Sun } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useContent } from "@/lib/landing-content";
 
