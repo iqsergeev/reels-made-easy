@@ -25,6 +25,10 @@ export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
     meta: [
       { title: "Хитрые Reels — личный кабинет" },
+      { property: "og:title", content: "Хитрые Reels — личный кабинет" },
+      { property: "og:description", content: "Твоя ниша, подложки и партия Reels на выбранный период." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:
