@@ -276,16 +276,9 @@ function Landing() {
             [c.mathNumbers[0], c.mathLabels[0]],
             ["×"],
             [c.mathNumbers[1], c.mathLabels[1]],
-            ["="],
-            [c.mathNumbers[2], c.mathLabels[2]],
           ].map(([n, l], i) =>
             l ? (
-              <div
-                key={i}
-                className={`rounded-3xl px-4 py-4 shadow-card sm:px-6 sm:py-5 ${
-                  n === "25" ? "bg-peach-gradient text-peach-foreground" : "bg-card"
-                }`}
-              >
+              <div key={i} className="rounded-3xl bg-card px-4 py-4 shadow-card sm:px-6 sm:py-5">
                 <div className="text-4xl font-extrabold sm:text-6xl">{n}</div>
                 <div className="mt-1 font-sans text-sm">{l}</div>
               </div>
@@ -295,6 +288,14 @@ function Landing() {
               </span>
             ),
           )}
+          {/* На телефоне знак «=» и результат держатся вместе на своей строке. */}
+          <div className="flex basis-full items-center justify-center gap-3 sm:basis-auto sm:gap-8">
+            <span className="text-3xl text-muted-foreground sm:text-4xl">=</span>
+            <div className="bg-peach-gradient rounded-3xl px-4 py-4 text-peach-foreground shadow-card sm:px-6 sm:py-5">
+              <div className="text-4xl font-extrabold sm:text-6xl">{c.mathNumbers[2]}</div>
+              <div className="mt-1 font-sans text-sm">{c.mathLabels[2]}</div>
+            </div>
+          </div>
         </div>
         <p className="mx-auto mt-8 max-w-xl text-muted-foreground">
           {c.mathText[0]}
