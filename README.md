@@ -1,14 +1,18 @@
-# Welcome to your Lovable project
+# Reels Made Easy
+
+Собери такой сайт для меня https://school.kosygina.com/hitry_reels?fbclid=PAVERFWAVV_KtleHRuA2FlbQIxMABwZG9mAmZkaWQWURcW8eg0Wt3VgqTQnKGElpRG67bjnXNydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp-sX5bWxtuKkNwKvN_MfHFwvIoqYGcb1pXfqd-3pmgvvqkZAZaFfOTJa2VAQ_aem_mTXylhvXM8xKnrxXxiAIfQ
 
 This project was built with [Lovable](https://lovable.dev).
 
+**Live app**: https://reels-made-easy.lovable.app
+
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/0c1dff2f-ff52-4f99-bf6f-cff0f6fab7a2).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +24,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
