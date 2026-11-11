@@ -2,6 +2,7 @@ import { SELLER } from "./legal";
 
 /** Дата редакции документов. Меняйте при каждой правке текста. */
 export const LEGAL_REVISION = "11 ноября 2026 г.";
+export const LEGAL_REVISION_EN = "November 11, 2026";
 
 export type LegalSection = { title: string; paragraphs: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
@@ -198,6 +199,203 @@ export const PRIVACY: LegalDoc = {
       paragraphs: [
         "Оператор вправе изменять настоящую Политику. Действующая редакция всегда размещена на этой странице с указанием даты.",
         `Контакт для обращений: ${SELLER.email}.`,
+      ],
+    },
+  ],
+};
+
+const SELLER_FULL_EN = `Individual entrepreneur ${SELLER.name} (OGRNIP ${SELLER.ogrnip}, TIN ${SELLER.inn}, ${SELLER.address})`;
+
+export const OFERTA_EN: LegalDoc = {
+  title: "Terms of Service",
+  intro: `${SELLER_FULL_EN}, hereinafter the "Contractor", offers any legally capable person, hereinafter the "User", to enter into an agreement for the services of the "Clever Reels" service on the terms set out below. Paying for a subscription or using the service means full acceptance of these terms.`,
+  sections: [
+    {
+      title: "1. Definitions",
+      paragraphs: [
+        'Service — the "Clever Reels" software available at trygrowig.com and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
+        "Personal account — a closed section of the website available after registration.",
+        "Subscription — paid access to the full capabilities of the Service for one month with automatic renewal.",
+        "Demo access — free capabilities of the Service provided after registration without payment.",
+      ],
+    },
+    {
+      title: "2. Subject of the agreement",
+      paragraphs: [
+        "The Contractor provides the User with access to the Service through the personal account, and the User pays for the Subscription under the terms of this offer.",
+        "The service is considered rendered from the moment access to the paid capabilities of the Service is opened.",
+        "The Service is a software tool. The Contractor does not provide promotion, marketing or advertising services and does not perform work on the User's order.",
+      ],
+    },
+    {
+      title: "3. Registration and demo access",
+      paragraphs: [
+        "To access the Service, the User registers an account by providing an email address and a password. The User is responsible for the accuracy of the provided address and for keeping the password safe.",
+        "After registration, the User receives Demo access: the Service processes the uploaded materials and produces a limited number of clips bearing the Service's mark.",
+        "Demo access is provided free of charge and without availability guarantees. The Contractor may change its scope.",
+      ],
+    },
+    {
+      title: "4. Price and payment procedure",
+      paragraphs: [
+        "The Subscription price is 1,590 rubles per month. For payment in foreign currency, the price shown on the payment page applies.",
+        "Payment is made through the lava.top payment service. The Contractor does not receive or store the User's bank card data.",
+        "The Subscription renews automatically every month by charging the next payment until the User cancels it.",
+        "The User may cancel automatic renewal at any time through the lava.top payment service or by contacting the Contractor at " +
+          SELLER.email +
+          ". After cancellation, access remains until the end of the paid period.",
+        "The Contractor may change the Subscription price by notifying the User by email at least 10 days in advance. The change does not apply to an already paid period.",
+      ],
+    },
+    {
+      title: "5. User materials",
+      paragraphs: [
+        "The User uploads their own videos and images to the Service and guarantees that they hold all necessary rights to them, including the consent of the persons depicted.",
+        "It is prohibited to upload materials that violate the legislation of the Russian Federation, the rights of third parties, as well as pornographic or extremist materials and materials containing calls to violence.",
+        "Exclusive rights to the uploaded materials and to the clips created from them remain with the User. The Contractor processes the materials solely to provide the service and does not use them for other purposes without the User's separate consent.",
+        "The Contractor may suspend access in case of reasonable suspicion of a violation of this section.",
+      ],
+    },
+    {
+      title: "6. Rights to the Service",
+      paragraphs: [
+        "Exclusive rights to the Service, its program code, interface and materials belong to the Contractor.",
+        "The User is granted the right to use the Service as intended for the duration of the Subscription. Copying, decompiling, reselling access and providing access to third parties are not allowed.",
+      ],
+    },
+    {
+      title: "7. No result guarantee",
+      paragraphs: [
+        "The Service is a video preparation tool. The Contractor does not guarantee that the User will achieve any metrics: number of views, watch time, followers, inquiries or sales.",
+        "The result depends on the content of the User's materials, the chosen topic, the actions of social networks and other circumstances beyond the Contractor's control.",
+        "Clips are published on social networks using the tools of the respective platforms. Their rules, availability and algorithms are determined by the platforms themselves, and the Contractor is not responsible for them.",
+      ],
+    },
+    {
+      title: "8. Refunds",
+      paragraphs: [
+        "The User may refuse the service and request a refund of the paid amount for the unused period by sending a request to " +
+          SELLER.email +
+          " stating the account email address and the payment date.",
+        "The request is reviewed within 10 business days. The refund is made by the same method used for payment.",
+        "The refund amount is calculated proportionally to the remaining days of the paid period. Payments for already completed periods are non-refundable.",
+      ],
+    },
+    {
+      title: "9. Liability",
+      paragraphs: [
+        'The Service is provided on an "as is" basis. The Contractor makes reasonable efforts to keep it running smoothly but does not guarantee the absence of interruptions caused by maintenance, equipment failures, actions of third parties or force majeure.',
+        "The Contractor's liability for any losses is limited to the amount paid by the User for the current Subscription period.",
+        "The Contractor is not responsible for the blocking of the User's social network accounts or for the consequences of publishing materials.",
+      ],
+    },
+    {
+      title: "10. Personal data",
+      paragraphs: [
+        "The User's personal data is processed in accordance with the Privacy Policy published on the website.",
+      ],
+    },
+    {
+      title: "11. Changes to the offer and dispute resolution",
+      paragraphs: [
+        "The Contractor may change the terms of this offer. The new version takes effect from the moment it is published on the website and does not apply to an already paid period.",
+        "The parties resolve disputes through negotiations. A claim is sent to " +
+          SELLER.email +
+          " and is reviewed within 30 calendar days. If no agreement is reached, the dispute is subject to consideration in court at the Contractor's location, taking into account consumer rights established by the legislation of the Russian Federation.",
+        "The legislation of the Russian Federation applies to the relations of the parties.",
+      ],
+    },
+    {
+      title: "12. Contractor details",
+      paragraphs: [`${SELLER_FULL_EN}.`, `Email: ${SELLER.email}.`],
+    },
+  ],
+};
+
+export const PRIVACY_EN: LegalDoc = {
+  title: "Privacy Policy",
+  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the trygrowig.com website and the "Clever Reels" service are used, what it is used for and what rights the user has.`,
+  sections: [
+    {
+      title: "1. What data we collect",
+      paragraphs: [
+        "When placing an order: the name and email address provided in the form.",
+        "When registering in the personal account: email address and password in encrypted form.",
+        "When using the service: the information the user enters themselves (blog topic, product and audience description, code word), as well as the videos and images they upload.",
+        "Technical data: IP address, browser and device information, cookie data, records of requests to the service.",
+        "Payment information: the fact, amount and date of payment, subscription status. Bank card data is not transferred to or stored by the Operator — it is processed by the payment service.",
+      ],
+    },
+    {
+      title: "2. Why we use it",
+      paragraphs: [
+        "To perform the agreement: creating an account, providing access, processing uploaded materials and preparing clips.",
+        "To accept payments and track the subscription.",
+        "To communicate with the user about the operation of the service, including service emails about the subscription status and email address confirmation.",
+        "To ensure security and to detect failures and abuse.",
+        "To improve the service based on anonymized statistics.",
+        "Promotional mailings are sent only with separate consent and stop upon first request.",
+      ],
+    },
+    {
+      title: "3. Legal basis for processing",
+      paragraphs: [
+        "Processing is carried out on the basis of the user's consent expressed when filling out the form or registering, as well as for the performance of an agreement to which the user is a party, in accordance with Federal Law No. 152-FZ of July 27, 2006 \"On Personal Data\".",
+      ],
+    },
+    {
+      title: "4. Who the data is transferred to",
+      paragraphs: [
+        "The lava.top payment service — to accept payments and refunds.",
+        "Hosting and cloud infrastructure providers on whose capacities the website and personal account operate.",
+        "Text processing service providers used to generate text hooks. The blog topic and product description provided by the user are transferred.",
+        "Social networks — only when the automatic publishing feature is used and only the data necessary to post the clip.",
+        "Government authorities — in cases and to the extent provided by law.",
+        "Data is not sold and is not transferred to third parties for their own advertising purposes.",
+      ],
+    },
+    {
+      title: "5. Cross-border transfer",
+      paragraphs: [
+        "Part of the infrastructure powering the website and personal account is located outside the Russian Federation, so personal data may be processed on the territory of foreign states. By accepting this Policy, the User consents to such processing.",
+      ],
+    },
+    {
+      title: "6. Retention periods",
+      paragraphs: [
+        "Account data is stored while the account exists and is deleted within 30 days after its deletion.",
+        "Videos and images uploaded by the user are stored for the period necessary to prepare the clips and are deleted after processing is completed or upon the user's request.",
+        "Payment information is stored for the period established by law for accounting documents.",
+      ],
+    },
+    {
+      title: "7. User rights",
+      paragraphs: [
+        "The User may request information about the processing of their data, demand its correction, blocking or deletion, and withdraw consent to processing.",
+        "To do this, it is enough to write to " +
+          SELLER.email +
+          " from the address provided during registration. A response is sent within 30 calendar days.",
+        "Withdrawing consent leads to the termination of services, since access cannot be provided without data processing.",
+      ],
+    },
+    {
+      title: "8. Cookies",
+      paragraphs: [
+        "The website uses cookies and similar technologies for authorization, saving selected settings and collecting anonymized visit statistics.",
+        "The User can disable cookies in their browser settings, but in this case signing in to the personal account may become impossible.",
+      ],
+    },
+    {
+      title: "9. Data protection",
+      paragraphs: [
+        "The Operator takes legal, organizational and technical measures to protect data from unauthorized access: data is transmitted over a secure connection, passwords are stored as irreversible hash values, and access to data is restricted.",
+      ],
+    },
+    {
+      title: "10. Changes",
+      paragraphs: [
+        "The Operator may change this Policy. The current version is always published on this page with the date indicated.",
+        `Contact for inquiries: ${SELLER.email}.`,
       ],
     },
   ],
