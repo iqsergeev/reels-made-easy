@@ -24,6 +24,7 @@ export function ThemeToggle() {
       type="button"
       variant="outline"
       size="icon"
+      className="size-8 shrink-0"
       aria-label={label}
       title={label}
       onClick={() => {

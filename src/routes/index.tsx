@@ -65,6 +65,7 @@ function LangToggle() {
       type="button"
       variant="outline"
       size="sm"
+      className="size-8 shrink-0 min-w-0 px-0 text-xs"
       aria-label={next === "en" ? "Switch to English" : "Переключить на русский"}
       onClick={() => setLang(next)}
     >
@@ -79,25 +80,24 @@ function Landing() {
   return (
     <div className="cinematic-site min-h-screen overflow-x-hidden">
       {/* Header */}
-      {/* На телефоне логотип и кнопки входа держатся в первой строке,
-          язык и тема переносятся во вторую. На десктопе всё в одну. */}
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border px-5 py-4">
-        <Wordmark className="order-1 text-base sm:text-lg" />
-        <div className="order-2 flex items-center gap-2 sm:order-3">
-          <Link
-            to="/login"
-            className="inline-flex min-h-10 items-center px-1 text-sm text-muted-foreground hover:text-foreground"
-          >
-            {c.signIn}
-          </Link>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/register">{c.signUp}</Link>
-          </Button>
-        </div>
-        <div className="order-3 ml-auto flex items-center gap-2 sm:order-2 sm:ml-0">
+      {/* На телефоне всё умещается в одну низкую строку: логотип слева, справа
+          вход, регистрация и переключатели. На десктопе к ним добавляется
+          ссылка «Как это работает». */}
+      <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border px-4 py-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-3 sm:px-5 sm:py-3">
+        <Wordmark className="min-w-0 truncate text-sm sm:text-lg" />
+        <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
           <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
             {c.howLink}
           </a>
+          <Link
+            to="/login"
+            className="truncate px-0.5 text-xs text-muted-foreground hover:text-foreground sm:text-sm"
+          >
+            {c.signIn}
+          </Link>
+          <Button asChild variant="outline" size="sm" className="px-2 sm:px-3">
+            <Link to="/register">{c.signUp}</Link>
+          </Button>
           <LangToggle />
           <ThemeToggle />
         </div>
