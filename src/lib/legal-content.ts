@@ -2,6 +2,7 @@ import { SELLER } from "./legal";
 
 /** Дата редакции документов. Меняйте при каждой правке текста. */
 export const LEGAL_REVISION = "11 ноября 2026 г.";
+export const LEGAL_REVISION_EN = "November 11, 2026";
 
 export type LegalSection = { title: string; paragraphs: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
