@@ -228,3 +228,45 @@
 @keyframes gallery-pan { from { background-position: 0 0; } to { background-position: 0 -1180px; } }
 @keyframes gallery-bubble { 0%,100% { opacity: .55; translate: 0 6px; } 50% { opacity: 1; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .gallery-wall-bg, .gallery-phone, .gallery-bubble { animation: none; } }
+
+/* Кабинет держит собственную палитру: тёмный фон и лаймовый акцент.
+   Область действия — только поддерево с классом .cabinet-theme,
+   лендинг и переключатель светлой темы её не трогают. */
+.cabinet-theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --background: #0e0f12;
+  --foreground: #f4f3ee;
+  --card: #17191e;
+  --card-foreground: var(--foreground);
+  --popover: #17191e;
+  --popover-foreground: var(--foreground);
+
+  --primary: #d4ff3a;
+  --primary-foreground: #0e0f12;
+  --peach: #d4ff3a;
+  --peach-foreground: #0e0f12;
+  --highlight: #d4ff3a;
+
+  --secondary: #22252c;
+  --secondary-foreground: var(--foreground);
+  --muted: #23262d;
+  --muted-foreground: #a7a8ae;
+  --accent: #1a1f0e;
+  --accent-foreground: var(--foreground);
+
+  --border: #2a2d34;
+  --input: #3a3d45;
+  --ring: #d4ff3a;
+  --ink: #0e0f12;
+  --ink-foreground: var(--foreground);
+
+  --gradient-stage: #14161a;
+  --gradient-peach: #d4ff3a;
+  --shadow-soft: none;
+  --shadow-card: none;
+
+  background-color: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+}

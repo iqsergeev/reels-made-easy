@@ -84,7 +84,7 @@ function CabinetPage() {
   const briefLine = `обращение ${brief.tone === "ty" ? "на «ты»" : "на «вы»"}`;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="cabinet-theme min-h-screen">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div className="font-display text-lg font-bold">
           Хитрые Reels<span className="text-peach">.</span>
