@@ -155,7 +155,7 @@ function Landing() {
         <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
           {Array.from({ length: 16 }).map((_, i) => (
             <span key={i}>
-              {c.codeWord} <b className="text-peach">{c.codeValue}</b>
+              {c.codeWord} <b className="text-brand">{c.codeValue}</b>
             </span>
           ))}
         </div>
@@ -248,7 +248,7 @@ function Landing() {
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {steps.map((s, i) => (
             <div key={s.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
-              <span className="font-display text-4xl font-extrabold text-peach">0{i + 1}</span>
+              <span className="font-display text-4xl font-extrabold text-brand">0{i + 1}</span>
               <h3 className="mt-4 text-lg font-bold uppercase">{s.t}</h3>
               <p className="mt-3 text-muted-foreground">{s.d}</p>
             </div>
@@ -268,11 +268,11 @@ function Landing() {
         <h2 className="mt-4 text-3xl font-bold sm:text-5xl">{c.mathTitle}</h2>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-4 font-display sm:gap-8">
           {[
-            ["5", c.mathLabels[0]],
+            [c.mathNumbers[0], c.mathLabels[0]],
             ["×"],
-            ["5", c.mathLabels[1]],
+            [c.mathNumbers[1], c.mathLabels[1]],
             ["="],
-            ["25", c.mathLabels[2]],
+            [c.mathNumbers[2], c.mathLabels[2]],
           ].map(([n, l], i) =>
             l ? (
               <div
@@ -390,7 +390,7 @@ function Landing() {
           ))}
         </ol>
         <div className="mt-6 rounded-3xl border-2 border-dashed border-peach p-7">
-          <p className="eyebrow text-peach">{c.bonusEyebrow}</p>
+          <p className="eyebrow text-brand">{c.bonusEyebrow}</p>
           <h3 className="mt-3 text-2xl font-bold">{c.bonusTitle}</h3>
           <p className="mt-2 text-muted-foreground">
             {c.bonusText[0]}
@@ -430,11 +430,11 @@ function Landing() {
             <ul className="mt-6 space-y-2">
               {getItems.map((g) => (
                 <li key={g.t} className="flex gap-2">
-                  <span className="font-bold text-peach">✓</span> {g.t}
+                  <span className="font-bold text-brand">✓</span> {g.t}
                 </li>
               ))}
               <li className="flex gap-2">
-                <span className="font-bold text-peach">✓</span> {c.bonusItem}
+                <span className="font-bold text-brand">✓</span> {c.bonusItem}
               </li>
             </ul>
           </div>

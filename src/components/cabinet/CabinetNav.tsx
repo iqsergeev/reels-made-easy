@@ -71,7 +71,7 @@ export function CabinetTabBar({ screen, onGo, queueCount }: NavProps) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-[60px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
-                active ? "text-peach" : "text-muted-foreground",
+                active ? "text-brand" : "text-muted-foreground",
               )}
             >
               <span className="relative">

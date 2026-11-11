@@ -6,7 +6,7 @@
 
 @theme inline {
   --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -38,6 +38,7 @@
   --color-highlight: var(--highlight);
   --color-peach: var(--peach);
   --color-peach-foreground: var(--peach-foreground);
+  --color-brand: var(--brand);
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-chart-1: var(--chart-1);
@@ -74,34 +75,38 @@
 
 :root {
   --radius: 0.5rem;
-  --background: oklch(0.145 0.003 260);
-  --foreground: oklch(0.97 0.004 80);
-  --card: oklch(0.205 0.005 260);
+  /* Тёмная тема — основная: палитра личного кабинета. */
+  --background: #0e0f12;
+  --foreground: #f4f3ee;
+  --card: #17191e;
   --card-foreground: var(--foreground);
-  --popover: oklch(0.22 0.005 260);
+  --popover: #17191e;
   --popover-foreground: var(--foreground);
-  --primary: oklch(0.78 0.18 55);
-  --primary-foreground: oklch(0.15 0.003 260);
-  --secondary: oklch(0.26 0.006 260);
+  --primary: #d4ff3a;
+  --primary-foreground: #0e0f12;
+  --secondary: #22252c;
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.235 0.005 260);
-  --muted-foreground: oklch(0.74 0.007 260);
-  --accent: oklch(0.31 0.04 55);
+  --muted: #23262d;
+  --muted-foreground: #a7a8ae;
+  --accent: #1a1f0e;
   --accent-foreground: var(--foreground);
-  --highlight: oklch(0.78 0.18 55);
-  --peach: oklch(0.78 0.18 55);
-  --peach-foreground: oklch(0.15 0.003 260);
-  --ink: oklch(0.12 0.003 260);
+  --highlight: #d4ff3a;
+  /* peach — заливка акцентом, brand — акцентный текст.
+     На светлой теме это разные цвета: лайм на белом не читается. */
+  --peach: #d4ff3a;
+  --peach-foreground: #0e0f12;
+  --brand: #d4ff3a;
+  --ink: #0e0f12;
   --ink-foreground: var(--foreground);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.33 0.006 260);
-  --input: oklch(0.4 0.006 260);
+  --border: #2a2d34;
+  --input: #3a3d45;
   --ring: var(--peach);
 
-  --gradient-stage: linear-gradient(145deg, oklch(0.24 0.007 260), oklch(0.16 0.004 260));
-  --gradient-peach: linear-gradient(120deg, oklch(0.85 0.18 80), oklch(0.73 0.2 48) 55%, oklch(0.63 0.24 20));
-  --shadow-soft: 0 12px 40px -18px color-mix(in oklab, var(--peach) 35%, transparent);
+  --gradient-stage: #14161a;
+  --gradient-peach: #d4ff3a;
+  --shadow-soft: 0 10px 30px -20px color-mix(in oklab, var(--foreground) 45%, transparent);
   --shadow-card: inset 0 1px 0 color-mix(in oklab, var(--foreground) 8%, transparent), 0 12px 30px -18px var(--ink);
 
   --chart-1: oklch(0.646 0.222 41.116);
@@ -166,18 +171,24 @@
 :root { color-scheme: dark; }
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: oklch(0.98 0.005 240);
-  --foreground: oklch(0.22 0.01 260);
-  --card: oklch(1 0 0);
-  --popover: oklch(1 0 0);
-  --secondary: oklch(0.93 0.008 240);
-  --muted: oklch(0.95 0.005 240);
-  --muted-foreground: oklch(0.48 0.012 260);
-  --accent: oklch(0.92 0.045 65);
-  --border: oklch(0.86 0.008 240);
-  --input: oklch(0.78 0.01 240);
-  --ink-foreground: oklch(0.97 0.004 80);
-  --gradient-stage: linear-gradient(145deg, oklch(1 0 0), oklch(0.95 0.008 240));
+  --background: #f7f8f4;
+  --foreground: #15171a;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --secondary: #eceee6;
+  --muted: #f0f2ea;
+  --muted-foreground: #5b5f66;
+  --accent: #f1f9cf;
+  --border: #dde0d5;
+  --input: #c3c7b8;
+  /* Лайм остаётся заливкой кнопок, но акцентный текст тут тёмно-оливковый. */
+  --peach: #d4ff3a;
+  --peach-foreground: #15171a;
+  --brand: #4a6a00;
+  --ink: #15171a;
+  --ink-foreground: #f4f3ee;
+  --gradient-stage: linear-gradient(145deg, #ffffff, #f1f3ea);
+  --gradient-peach: #d4ff3a;
   --shadow-card: 0 8px 24px -18px color-mix(in oklab, var(--foreground) 30%, transparent);
   --hero-art-mask: linear-gradient(to bottom, transparent 35%, var(--foreground) 65%);
 }
@@ -205,7 +216,7 @@
 .cinematic-site .rounded-2xl,
 .cinematic-site .rounded-xl,
 .cinematic-site .rounded-\[2rem\] { border-radius: 8px; }
-.cinematic-site .eyebrow { color: var(--peach); }
+.cinematic-site .eyebrow { color: var(--brand); }
 .cinematic-hero { min-height: 850px; }
 .cinematic-hero-image { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
 .cinematic-hero-copy { position: relative; z-index: 1; }
@@ -228,45 +239,3 @@
 @keyframes gallery-pan { from { background-position: 0 0; } to { background-position: 0 -1180px; } }
 @keyframes gallery-bubble { 0%,100% { opacity: .55; translate: 0 6px; } 50% { opacity: 1; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .gallery-wall-bg, .gallery-phone, .gallery-bubble { animation: none; } }
-
-/* Кабинет держит собственную палитру: тёмный фон и лаймовый акцент.
-   Область действия — только поддерево с классом .cabinet-theme,
-   лендинг и переключатель светлой темы её не трогают. */
-.cabinet-theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-
-  --background: #0e0f12;
-  --foreground: #f4f3ee;
-  --card: #17191e;
-  --card-foreground: var(--foreground);
-  --popover: #17191e;
-  --popover-foreground: var(--foreground);
-
-  --primary: #d4ff3a;
-  --primary-foreground: #0e0f12;
-  --peach: #d4ff3a;
-  --peach-foreground: #0e0f12;
-  --highlight: #d4ff3a;
-
-  --secondary: #22252c;
-  --secondary-foreground: var(--foreground);
-  --muted: #23262d;
-  --muted-foreground: #a7a8ae;
-  --accent: #1a1f0e;
-  --accent-foreground: var(--foreground);
-
-  --border: #2a2d34;
-  --input: #3a3d45;
-  --ring: #d4ff3a;
-  --ink: #0e0f12;
-  --ink-foreground: var(--foreground);
-
-  --gradient-stage: #14161a;
-  --gradient-peach: #d4ff3a;
-  --shadow-soft: none;
-  --shadow-card: none;
-
-  background-color: var(--background);
-  color: var(--foreground);
-  color-scheme: dark;
-}

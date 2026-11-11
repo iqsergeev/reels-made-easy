@@ -32,7 +32,7 @@ export function AutopostCalendar({ onDisconnect }: { onDisconnect: () => void })
             <div
               className={cn(
                 "text-center text-[13px] font-semibold",
-                di < 1 ? "text-peach" : "text-muted-foreground",
+                di < 1 ? "text-brand" : "text-muted-foreground",
               )}
             >
               {day}
@@ -51,7 +51,7 @@ export function AutopostCalendar({ onDisconnect }: { onDisconnect: () => void })
                   <div
                     className={cn(
                       "text-[11px] font-bold",
-                      past ? "text-peach" : "text-muted-foreground",
+                      past ? "text-brand" : "text-muted-foreground",
                     )}
                   >
                     {time}
@@ -84,7 +84,7 @@ export function AutopostCalendar({ onDisconnect }: { onDisconnect: () => void })
               <div key={s.hook}>
                 <div className="flex justify-between gap-2 text-sm">
                   <span>{s.hook}</span>
-                  {s.winner && <span className="font-bold text-peach">залетел</span>}
+                  {s.winner && <span className="font-bold text-brand">залетел</span>}
                 </div>
                 <div className="mt-1.5 h-3 rounded-full bg-secondary">
                   <div

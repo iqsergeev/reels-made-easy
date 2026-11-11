@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { currentEmail } from "@/lib/auth";
+import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
@@ -140,13 +141,16 @@ function CabinetPage() {
   const briefLine = `обращение ${brief.tone === "ty" ? "на «ты»" : "на «вы»"}`;
 
   return (
-    <div className="cabinet-theme min-h-screen">
+    <div className="min-h-screen bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
         <div className="font-display text-lg font-bold">
-          Хитрые Reels<span className="text-peach">.</span>
+          Хитрые Reels<span className="text-brand">.</span>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[13px] text-muted-foreground">Ниша: {nicheLabel}</span>
+          <span className="hidden text-[13px] text-muted-foreground sm:inline">
+            Ниша: {nicheLabel}
+          </span>
+          <ThemeToggle />
           <AccountMenu />
         </div>
       </header>

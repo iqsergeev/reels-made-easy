@@ -25,7 +25,7 @@ export function ChoiceChip({
 
 export function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="text-xs font-extrabold uppercase tracking-wide text-peach">{children}</div>
+    <div className="text-xs font-extrabold uppercase tracking-wide text-brand">{children}</div>
   );
 }
 

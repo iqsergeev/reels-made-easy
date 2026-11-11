@@ -75,8 +75,9 @@ export const PERIODS: readonly [Period, Period, Period] = [
 /** Сколько роликов выходит в день — отсюда считается размер партии. */
 export const POSTS_PER_DAY = 3;
 
-/** Сколько подложек система берёт в одну партию. */
-export const BACKINGS_PER_BATCH = 12;
+/** Сколько подложек система берёт в одну партию.
+ *  14 × 3 хука = ровно 42 ролика на две недели — та же арифметика, что на лендинге. */
+export const BACKINGS_PER_BATCH = 14;
 
 /** Размер партии не фиксирован: он считается от периода публикации. */
 export function batchSize(period: Period) {

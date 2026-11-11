@@ -60,9 +60,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   }
 
   return (
-    <div className="cabinet-theme flex min-h-screen flex-col items-center justify-center px-5 py-16">
+    <div className="flex min-h-screen flex-col items-center justify-center px-5 py-16">
       <Link to="/" className="font-display text-lg font-bold">
-        Хитрые Reels<span className="text-peach">.</span>
+        Хитрые Reels<span className="text-brand">.</span>
       </Link>
 
       <form
@@ -149,7 +149,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
           {copy.switchText}{" "}
-          <Link to={copy.switchTo} className="text-peach underline underline-offset-2">
+          <Link to={copy.switchTo} className="text-brand underline underline-offset-2">
             {copy.switchLink}
           </Link>
         </p>

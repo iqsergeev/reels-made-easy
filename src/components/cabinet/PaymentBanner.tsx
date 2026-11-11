@@ -11,7 +11,7 @@ export function PaymentBanner({ state, email }: { state: PaymentState; email: st
   if (state === "checking") {
     return (
       <div className="mb-6 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm">
-        <LoaderCircle className="size-4 shrink-0 animate-spin text-peach" />
+        <LoaderCircle className="size-4 shrink-0 animate-spin text-brand" />
         Оплата получена. Открываем доступ — это занимает несколько секунд.
       </div>
     );

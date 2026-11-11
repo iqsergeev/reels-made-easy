@@ -78,7 +78,7 @@ export function MagicStep({
               <span
                 className={cn(
                   "text-[13px] font-semibold",
-                  done ? "text-peach" : now ? "text-foreground" : "text-muted-foreground",
+                  done ? "text-brand" : now ? "text-foreground" : "text-muted-foreground",
                 )}
               >
                 {done ? "готово" : now ? "идёт" : "ждёт"}

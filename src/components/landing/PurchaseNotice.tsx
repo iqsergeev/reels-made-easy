@@ -21,7 +21,11 @@ export function PurchaseNotice() {
     };
     const first = setTimeout(show, 8000);
     const loop = setInterval(show, 25000);
-    return () => { clearTimeout(first); clearTimeout(hideTimer); clearInterval(loop); };
+    return () => {
+      clearTimeout(first);
+      clearTimeout(hideTimer);
+      clearInterval(loop);
+    };
   }, [closed, BUYERS.length]);
 
   if (closed || index < 0) return null;
@@ -36,13 +40,20 @@ export function PurchaseNotice() {
     >
       <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/90 px-4 py-3 text-card-foreground shadow-card backdrop-blur-md">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-          <Check className="size-4 text-peach" aria-hidden="true" />
+          <Check className="size-4 text-brand" aria-hidden="true" />
         </span>
         <div className="min-w-0 flex-1 text-sm leading-snug">
-          <p className="truncate font-semibold">{name} | {job}</p>
+          <p className="truncate font-semibold">
+            {name} | {job}
+          </p>
           <p className="text-muted-foreground">{c.justPaid(g)}</p>
         </div>
-        <button type="button" aria-label={c.hide} onClick={() => setClosed(true)} className="text-muted-foreground hover:text-foreground">
+        <button
+          type="button"
+          aria-label={c.hide}
+          onClick={() => setClosed(true)}
+          className="text-muted-foreground hover:text-foreground"
+        >
           <X className="size-4" />
         </button>
       </div>

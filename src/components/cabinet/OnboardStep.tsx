@@ -59,7 +59,7 @@ export function OnboardStep({
       </div>
 
       <div className="mt-4 max-w-[760px] rounded-lg border border-peach/60 bg-accent p-5">
-        <div className="text-xs font-extrabold uppercase tracking-wide text-peach">
+        <div className="text-xs font-extrabold uppercase tracking-wide text-brand">
           Так будет звучать хук
         </div>
         <p className="mt-2 font-display text-[19px] leading-snug">

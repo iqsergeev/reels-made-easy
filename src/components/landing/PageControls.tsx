@@ -9,11 +9,12 @@ export function ThemeToggle() {
 
   useEffect(() => {
     try {
+      // Тёмная тема — фирменная, светлая включается вручную.
       const saved = localStorage.getItem("reels-theme");
-      setLight(saved !== "dark");
-      document.documentElement.dataset["theme"] = saved === "dark" ? "dark" : "light";
+      setLight(saved === "light");
+      document.documentElement.dataset["theme"] = saved === "light" ? "light" : "dark";
     } catch {
-      document.documentElement.dataset["theme"] = "light";
+      document.documentElement.dataset["theme"] = "dark";
     }
   }, []);
 
@@ -29,7 +30,11 @@ export function ThemeToggle() {
         const next = !light;
         setLight(next);
         document.documentElement.dataset["theme"] = next ? "light" : "dark";
-        try { localStorage.setItem("reels-theme", next ? "light" : "dark"); } catch { /* Theme still works without storage. */ }
+        try {
+          localStorage.setItem("reels-theme", next ? "light" : "dark");
+        } catch {
+          /* Theme still works without storage. */
+        }
       }}
     >
       {light ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
@@ -56,7 +61,10 @@ export function StickyPaymentButton() {
   return (
     <div className="sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-3 backdrop-blur-md">
       <Button asChild variant="hero" size="xl" className="mx-auto flex w-full max-w-md">
-        <a href="#buy"><ArrowDown aria-hidden="true" />{c.sticky}</a>
+        <a href="#buy">
+          <ArrowDown aria-hidden="true" />
+          {c.sticky}
+        </a>
       </Button>
     </div>
   );

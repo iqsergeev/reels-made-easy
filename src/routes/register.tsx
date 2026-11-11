@@ -6,7 +6,10 @@ export const Route = createFileRoute("/register")({
     meta: [
       { title: "Регистрация — Хитрые Reels" },
       { property: "og:title", content: "Регистрация — Хитрые Reels" },
-      { property: "og:description", content: "Создай аккаунт «Хитрые Reels» — первая партия Reels бесплатно." },
+      {
+        property: "og:description",
+        content: "Создай аккаунт «Хитрые Reels» — первая партия Reels бесплатно.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {

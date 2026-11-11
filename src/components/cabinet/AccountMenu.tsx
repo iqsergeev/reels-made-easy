@@ -44,7 +44,7 @@ export function AccountMenu() {
         {initials(email)}
       </DropdownMenuTrigger>
       {/* меню рисуется порталом в body, поэтому палитру кабинета несём с собой */}
-      <DropdownMenuContent align="end" className="cabinet-theme w-56">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
           {email ?? "Загружаем…"}
         </DropdownMenuLabel>

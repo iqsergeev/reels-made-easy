@@ -8,14 +8,14 @@ afterEach(() => {
   delete document.documentElement.dataset["theme"];
 });
 
-it("uses the light theme on the first visit", () => {
+it("uses the dark theme on the first visit", () => {
   localStorage.clear();
   render(<ThemeToggle />);
-  expect(document.documentElement.dataset["theme"]).toBe("light");
+  expect(document.documentElement.dataset["theme"]).toBe("dark");
 });
 
-it("preserves an explicitly saved dark theme", () => {
-  localStorage.setItem("reels-theme", "dark");
+it("preserves an explicitly saved light theme", () => {
+  localStorage.setItem("reels-theme", "light");
   render(<ThemeToggle />);
-  expect(document.documentElement.dataset["theme"]).toBe("dark");
+  expect(document.documentElement.dataset["theme"]).toBe("light");
 });

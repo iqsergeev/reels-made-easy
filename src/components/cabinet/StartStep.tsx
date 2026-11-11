@@ -29,7 +29,7 @@ export function StartStep({ onStart }: { onStart: () => void }) {
           strokeLinecap="round"
           strokeLinejoin="round"
           aria-hidden="true"
-          className="text-peach"
+          className="text-brand"
         >
           <path d="M12 16V4" />
           <path d="M7 9l5-5 5 5" />
@@ -56,7 +56,7 @@ export function StartStep({ onStart }: { onStart: () => void }) {
       <div className="mt-9 grid max-w-[820px] gap-3 sm:grid-cols-3">
         {STEPS.map((s) => (
           <div key={s.n} className="rounded-lg border border-border bg-card p-5 shadow-card">
-            <div className="font-display text-[13px] text-peach">{s.n}</div>
+            <div className="font-display text-[13px] text-brand">{s.n}</div>
             <div className="mt-2 font-semibold">{s.title}</div>
             <div className="mt-1 text-sm text-muted-foreground">{s.note}</div>
           </div>
