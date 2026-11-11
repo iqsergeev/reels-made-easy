@@ -1,0 +1,7 @@
+{
+  "name": "reels-render-worker",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": { "@supabase/supabase-js": "^2.119.0" }
+}
