@@ -1,0 +1,147 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { CabinetNav } from "@/components/cabinet/CabinetNav";
+import { OnboardStep } from "@/components/cabinet/OnboardStep";
+import { StartStep } from "@/components/cabinet/StartStep";
+import { MagicStep } from "@/components/cabinet/MagicStep";
+import { BatchReady } from "@/components/cabinet/BatchReady";
+import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
+import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
+import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import {
+  EMPTY_BRIEF,
+  NICHES,
+  PERIODS,
+  batchSize,
+  type Brief,
+  type PeriodId,
+  type Screen,
+} from "@/lib/cabinet-content";
+
+export const Route = createFileRoute("/cabinet")({
+  head: () => ({
+    meta: [
+      { title: "Хитрые Reels — личный кабинет" },
+      {
+        name: "description",
+        content:
+          "Загружаешь подложки — кабинет сам сортирует их, пишет хуки под твою нишу и монтирует партию Reels на выбранный период.",
+      },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+  component: CabinetPage,
+});
+
+/** Один шаг прогресса «магии» в процентах и его интервал в миллисекундах. */
+const PROGRESS_STEP = 3;
+const PROGRESS_TICK = 160;
+
+function CabinetPage() {
+  const [screen, setScreen] = useState<Screen>("onboard");
+  const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
+  const [period, setPeriod] = useState<PeriodId>("two");
+  const [connected, setConnected] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopTimer = () => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  };
+
+  useEffect(() => stopTimer, []);
+
+  const go = (next: Screen) => {
+    stopTimer();
+    setScreen(next);
+  };
+
+  /** Монтаж партии: прогресс идёт сам и переключает экран на готовую партию. */
+  const runMagic = () => {
+    stopTimer();
+    setProgress(0);
+    setScreen("magic");
+    timer.current = setInterval(() => {
+      setProgress((prev) => {
+        const next = prev + PROGRESS_STEP;
+        if (next >= 100) {
+          stopTimer();
+          setScreen("done");
+          return 100;
+        }
+        return next;
+      });
+    }, PROGRESS_TICK);
+  };
+
+  const patchBrief = (patch: Partial<Brief>) => setBrief((b) => ({ ...b, ...patch }));
+
+  const activePeriod = PERIODS.find((p) => p.id === period) ?? PERIODS[1];
+  const { total, backings, hooks } = batchSize(activePeriod);
+  const niche = NICHES.find((n) => n.id === brief.niche);
+  const nicheLabel = niche?.label ?? "не выбрана";
+  const briefLine = `обращение ${brief.tone === "ty" ? "на «ты»" : "на «вы»"}`;
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
+        <div className="font-display text-lg font-bold">
+          Хитрые Reels<span className="text-peach">.</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[13px] text-muted-foreground">Ниша: {nicheLabel}</span>
+          <div className="flex size-9 items-center justify-center rounded-full bg-secondary text-[13px] font-bold">
+            АС
+          </div>
+        </div>
+      </header>
+
+      <div className="flex flex-col lg:flex-row lg:items-start">
+        {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={total} />}
+
+        <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-16 pt-8">
+          {screen === "onboard" && (
+            <OnboardStep
+              brief={brief}
+              onChange={patchBrief}
+              onAuto={() => patchBrief({ niche: "expert" })}
+              onFinish={() => {
+                if (!brief.niche) patchBrief({ niche: "expert" });
+                go("start");
+              }}
+            />
+          )}
+
+          {screen === "start" && <StartStep onStart={runMagic} />}
+
+          {screen === "magic" && <MagicStep progress={progress} total={total} hooks={hooks} />}
+
+          {screen === "done" && (
+            <BatchReady
+              period={activePeriod}
+              onPeriod={setPeriod}
+              total={total}
+              backings={backings}
+              hooks={hooks}
+              nicheLabel={nicheLabel}
+              briefLine={briefLine}
+              onCalendar={() => go("calendar")}
+            />
+          )}
+
+          {screen === "calendar" &&
+            (connected ? (
+              <AutopostCalendar onDisconnect={() => setConnected(false)} />
+            ) : (
+              <AutopostOffer onConnect={() => setConnected(true)} />
+            ))}
+
+          {screen === "settings" && (
+            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => go("start")} />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

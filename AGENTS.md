@@ -13,3 +13,4 @@
 - Landing visual experiments use global semantic tokens and the cinematic-site presentation scope, keeping payment logic independent so redesigns do not alter checkout behavior.
 - Theme preference is cosmetic browser storage applied after hydration via the document data-theme attribute; the opening section switches artwork and inherits theme text tokens so each theme stays readable.
 - Landing copy lives in a per-language content dictionary (ru/en) chosen on the client after hydration from saved choice, browser language and time zone, so both versions share one layout and payment flow.
+- Личный кабинет живёт на маршруте /cabinet: состояние держит сам роут, экраны лежат в src/components/cabinet, а ниши, периоды и демо-данные — в src/lib/cabinet-content.ts. Размер партии везде считается функцией batchSize от выбранного периода, фиксированного числа роликов в коде быть не должно.
