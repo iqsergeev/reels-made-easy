@@ -9,8 +9,10 @@ import { PAY_METHODS, type PayMethodId } from "@/lib/lava-methods";
 import { SUBSCRIPTION_PRICE } from "@/lib/plan";
 import { reelWord } from "@/lib/cabinet-content";
 
-/** Способы, которые показываем в кабинете. Остальные остаются на лендинге. */
-const METHODS: PayMethodId[] = ["card_ru", "sbp", "card_foreign"];
+/** Способы, которые показываем в кабинете.
+ *  Зарубежной карты здесь нет: у месячной оферты lava.top цена только в рублях,
+ *  и счёт в долларах по ней не создаётся. Вернуть, когда появится цена в USD. */
+const METHODS: PayMethodId[] = ["card_ru", "sbp"];
 
 export function PaywallCard({ email, total }: { email: string | null; total: number }) {
   const createInvoice = useServerFn(createLavaInvoice);
