@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { createLavaInvoice } from "@/lib/lava.functions";
 import { PAY_METHODS, type PayMethodId } from "@/lib/lava-methods";
 import { SUBSCRIPTION_PRICE } from "@/lib/plan";
+import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { reelWord } from "@/lib/cabinet-content";
 
 /** Способы, которые показываем в кабинете. Остальные остаются на лендинге. */
@@ -122,6 +123,13 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
         {busy && <LoaderCircle className="animate-spin" />}
         {busy ? "Открываем оплату…" : "Оформить подписку"}
       </Button>
+
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+        Продавец: {SELLER_LINE} ·{" "}
+        <a href={`mailto:${SELLER.email}`} className="underline underline-offset-2">
+          {SELLER.email}
+        </a>
+      </p>
     </section>
   );
 }

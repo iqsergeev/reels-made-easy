@@ -16,6 +16,7 @@ import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageContr
 import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
 import { LangProvider, useLang } from "@/lib/i18n";
 import { useContent } from "@/lib/landing-content";
+import { SELLER, SELLER_LINE } from "@/lib/legal";
 import activityVideo from "@/assets/account-activity.mp4.asset.json";
 import activityPoster from "@/assets/account-activity.jpg.asset.json";
 import accountStats from "@/assets/account-stats-10-days.png.asset.json";
@@ -453,6 +454,12 @@ function Landing() {
 
       <footer className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground">
         <p className="mx-auto max-w-3xl text-xs leading-relaxed sm:text-sm">{c.disclaimer}</p>
+        <p className="mx-auto mt-6 max-w-3xl text-xs leading-relaxed">
+          {c.sellerLabel}: {SELLER_LINE} ·{" "}
+          <a href={`mailto:${SELLER.email}`} className="underline underline-offset-2">
+            {SELLER.email}
+          </a>
+        </p>
         <p className="mt-4">
           © {new Date().getFullYear()} by Sergeev · {c.brand}
         </p>
