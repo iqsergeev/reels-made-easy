@@ -12,7 +12,7 @@ const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[]
 /** «Новая партия» подсвечена и пока идёт монтаж, и когда партия готова. */
 function isActive(section: Screen, screen: Screen) {
   if (section === screen) return true;
-  return section === "start" && (screen === "magic" || screen === "done");
+  return section === "start" && (screen === "queued" || screen === "magic" || screen === "done");
 }
 
 type NavProps = { screen: Screen; onGo: (s: Screen) => void; queueCount: number };

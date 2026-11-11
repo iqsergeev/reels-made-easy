@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
-import { FileVideo, Upload, X } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { FileVideo, LoaderCircle, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { createReelBatch } from "@/lib/reel-batches.functions";
 import { Lead } from "./ChoiceChip";
 
 const STEPS = [
@@ -11,17 +14,23 @@ const STEPS = [
 
 const MAX_VIDEOS = 50;
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
+const VIDEO_BUCKET = "reel-source-videos";
+
+type UploadStatus = "queued" | "uploading" | "uploaded" | "error";
+type VideoFile = { file: File; id: string; status: UploadStatus; path?: string };
 
 function fileLabel(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
 }
 
-export function StartStep({ onStart }: { onStart: () => void }) {
+export function StartStep({ onQueued }: { onQueued: () => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [files, setFiles] = useState<File[]>([]);
+  const queueBatch = useServerFn(createReelBatch);
+  const [files, setFiles] = useState<VideoFile[]>([]);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   function addFiles(fileList: FileList | null) {
     if (!fileList) return;
@@ -38,7 +47,7 @@ export function StartStep({ onStart }: { onStart: () => void }) {
     }
     setFiles((current) => {
       const known = new Set(
-        current.map((file) => `${file.name}:${file.size}:${file.lastModified}`),
+        current.map(({ file }) => `${file.name}:${file.size}:${file.lastModified}`),
       );
       const next = picked.filter(
         (file) => !known.has(`${file.name}:${file.size}:${file.lastModified}`),
@@ -48,8 +57,73 @@ export function StartStep({ onStart }: { onStart: () => void }) {
         return current;
       }
       setError("");
-      return [...current, ...next];
+      return [
+        ...current,
+        ...next.map((file) => ({ file, id: crypto.randomUUID(), status: "queued" as const })),
+      ];
     });
+  }
+
+  function updateFile(id: string, patch: Partial<VideoFile>) {
+    setFiles((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }
+
+  async function uploadAndStart() {
+    setError("");
+    setUploading(true);
+    const { data } = await supabase.auth.getUser();
+    if (!data.user) {
+      setUploading(false);
+      setError("Сессия закончилась. Войди в кабинет ещё раз и повтори загрузку.");
+      return;
+    }
+
+    const failures: string[] = [];
+    const uploaded = new Map(
+      files.filter((item) => item.path).map((item) => [item.id, item.path!]),
+    );
+    for (const item of files) {
+      if (item.status === "uploaded" && item.path) continue;
+      updateFile(item.id, { status: "uploading" });
+      const fileName = item.file.name.replaceAll(/[\\/]/g, "_");
+      const path = `${data.user.id}/${item.id}-${fileName}`;
+      const { error: uploadError } = await supabase.storage
+        .from(VIDEO_BUCKET)
+        .upload(path, item.file, {
+          cacheControl: "3600",
+          contentType: item.file.type,
+          upsert: false,
+        });
+      if (uploadError) {
+        updateFile(item.id, { status: "error" });
+        failures.push(item.file.name);
+      } else {
+        uploaded.set(item.id, path);
+        updateFile(item.id, { status: "uploaded", path });
+      }
+    }
+    setUploading(false);
+    if (failures.length > 0) {
+      setError(
+        `Не удалось загрузить: ${failures.join(", ")}. Проверь соединение и попробуй ещё раз.`,
+      );
+      return;
+    }
+    const result = await queueBatch({
+      data: {
+        assets: files.map((item) => ({
+          path: uploaded.get(item.id) ?? item.path ?? "",
+          name: item.file.name,
+          size: item.file.size,
+          contentType: item.file.type,
+        })),
+      },
+    });
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onQueued();
   }
 
   return (
@@ -131,21 +205,25 @@ export function StartStep({ onStart }: { onStart: () => void }) {
             </Button>
           </div>
           <ul className="mt-3 divide-y divide-border">
-            {files.map((file, index) => (
-              <li
-                key={`${file.name}:${file.size}:${file.lastModified}`}
-                className="flex min-w-0 items-center gap-3 py-2"
-              >
+            {files.map((item, index) => (
+              <li key={item.id} className="flex min-w-0 items-center gap-3 py-2">
                 <FileVideo className="size-5 shrink-0 text-brand" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-sm">{file.name}</span>
+                <span className="min-w-0 flex-1 truncate text-sm">{item.file.name}</span>
                 <span className="shrink-0 text-xs text-muted-foreground">
-                  {fileLabel(file.size)}
+                  {item.status === "uploaded"
+                    ? "Загружено"
+                    : item.status === "uploading"
+                      ? "Загружаем…"
+                      : item.status === "error"
+                        ? "Ошибка"
+                        : fileLabel(item.file.size)}
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={`Убрать ${file.name}`}
+                  aria-label={`Убрать ${item.file.name}`}
+                  disabled={uploading}
                   onClick={() =>
                     setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
                   }
@@ -155,8 +233,15 @@ export function StartStep({ onStart }: { onStart: () => void }) {
               </li>
             ))}
           </ul>
-          <Button variant="hero" size="xl" className="mt-5" onClick={onStart}>
-            Собрать партию из выбранных видео
+          <Button
+            variant="hero"
+            size="xl"
+            className="mt-5"
+            onClick={() => void uploadAndStart()}
+            disabled={uploading}
+          >
+            {uploading && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+            {uploading ? "Загружаем видео…" : "Загрузить и собрать партию"}
           </Button>
         </section>
       )}

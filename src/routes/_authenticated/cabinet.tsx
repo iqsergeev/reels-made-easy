@@ -8,6 +8,7 @@ import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBa
 import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
 import { StartStep } from "@/components/cabinet/StartStep";
+import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
@@ -171,7 +172,9 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "start" && <StartStep onStart={runMagic} />}
+          {screen === "start" && <StartStep onQueued={() => go("queued")} />}
+
+          {screen === "queued" && <BatchQueued onNewBatch={() => go("start")} />}
 
           {screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 

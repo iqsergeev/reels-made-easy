@@ -15,6 +15,13 @@
       "when": 1794390678058,
       "tag": "0001_restrict_subscription_profile_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794434400000,
+      "tag": "0002_reel_source_videos",
+      "breakpoints": true
     }
   ]
 }
