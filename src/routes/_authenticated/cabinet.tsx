@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
-import { CabinetNav } from "@/components/cabinet/CabinetNav";
+import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
 import { StartStep } from "@/components/cabinet/StartStep";
 import { MagicStep } from "@/components/cabinet/MagicStep";
@@ -99,7 +99,7 @@ function CabinetPage() {
       <div className="flex flex-col lg:flex-row lg:items-start">
         {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={total} />}
 
-        <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-16 pt-8">
+        <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
           {screen === "onboard" && (
             <OnboardStep
               brief={brief}
@@ -141,6 +141,8 @@ function CabinetPage() {
           )}
         </main>
       </div>
+
+      {screen !== "onboard" && <CabinetTabBar screen={screen} onGo={go} queueCount={total} />}
     </div>
   );
 }
