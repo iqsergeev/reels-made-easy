@@ -23,6 +23,12 @@ import reel2 from "@/assets/ready-reel-2.mp4.asset.json";
 import reelPoster2 from "@/assets/ready-reel-2.jpg.asset.json";
 import reel3 from "@/assets/ready-reel-3.mp4.asset.json";
 import reelPoster3 from "@/assets/ready-reel-3.jpg.asset.json";
+import meme1 from "@/assets/meme-example-1.mp4.asset.json";
+import memePoster1 from "@/assets/meme-example-1.jpg.asset.json";
+import meme2 from "@/assets/meme-example-2.mp4.asset.json";
+import memePoster2 from "@/assets/meme-example-2.jpg.asset.json";
+import meme3 from "@/assets/meme-example-3.mp4.asset.json";
+import memePoster3 from "@/assets/meme-example-3.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -402,6 +408,29 @@ function Landing() {
           <b className="text-foreground">{c.memesText[1]}</b>
           {c.memesText[2]}
         </p>
+        {/* Примеры мемов из нашей базы: те же ролики, что собираются в кабинете. */}
+        <div className="mt-10 grid grid-cols-3 gap-3 sm:gap-4">
+          {(
+            [
+              [meme1, memePoster1],
+              [meme2, memePoster2],
+              [meme3, memePoster3],
+            ] as const
+          ).map(([v, p], i) => (
+            <video
+              key={i}
+              src={v.url}
+              poster={p.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              className="aspect-[9/16] w-full rounded-2xl bg-muted object-cover shadow-soft sm:rounded-3xl"
+            />
+          ))}
+        </div>
+        <p className="mt-4 text-sm text-muted-foreground">{c.memesDemoNote}</p>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {c.memesItems.map((m) => (
             <div key={m.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">

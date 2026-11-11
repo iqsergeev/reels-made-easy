@@ -121,6 +121,7 @@ const ru = {
     "Этот стык и держит досмотры",
     ". В кабинете такие ролики собираются сами.",
   ],
+  memesDemoNote: "Примеры из нашей базы мемов — эти ролики сняты и собраны нами.",
   memesItems: [
     {
       t: "Своя база мемов",
@@ -361,6 +362,7 @@ const en: Content = {
     "That cut is what keeps people watching",
     ". The cabinet builds these on its own.",
   ],
+  memesDemoNote: "Examples from our own meme library — these clips were filmed and cut by us.",
   memesItems: [
     {
       t: "Our own meme library",
