@@ -9,6 +9,7 @@
  *  нет, здесь заглушка — как было с авторизацией и подпиской.
  */
 import type { NicheId } from "./cabinet-content";
+import { scanProfile } from "./profile-scan.functions";
 
 export type ProfileScan = {
   niche: NicheId;
@@ -21,18 +22,29 @@ export type ProfileScan = {
 export type ScanResult = { ok: true; scan: ProfileScan } | { ok: false; message: string };
 
 /** Подключён ли разбор. Пока нет — форма честно говорит об этом. */
-export const SCAN_READY = false;
+export const SCAN_READY = true;
 
 /** Сколько скриншотов принимаем за раз. */
 export const MAX_SHOTS = 3;
 
-export async function scanProfileScreenshots(_files: File[]): Promise<ScanResult> {
-  // TODO(Lovable Cloud): серверная функция принимает изображения, отдаёт их
-  // модели с vision и возвращает ProfileScan. Ключ модели остаётся на сервере.
-  return {
-    ok: false,
-    message: "Разбор скриншотов скоро включим. Пока выбери нишу вручную — это одна кнопка.",
-  };
+export async function scanProfileScreenshots(files: File[]): Promise<ScanResult> {
+  const bad = checkShots(files);
+  if (bad) return { ok: false, message: bad };
+  try {
+    const images = await Promise.all(files.map(toDataUrl));
+    return await scanProfile({ data: { images } });
+  } catch {
+    return { ok: false, message: "Не получилось отправить скриншоты. Попробуй ещё раз." };
+  }
+}
+
+function toDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
 }
 
 /** Проверка файлов до отправки: только картинки и не больше разумного размера. */
