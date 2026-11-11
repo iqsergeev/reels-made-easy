@@ -6,7 +6,7 @@ import { PAY_METHOD_IDS, getPayMethod } from "./lava-methods";
 export const LAVA_OFFER_ID = "7eb343e3-a224-4563-a532-df08a27d6c51";
 
 // Offer ID of the monthly subscription level that opens the cabinet
-// ("Хитрые Reels — полный доступ", 1 мес, lava.top).
+// («Хитрые Reels — базовый доступ», 1 мес; цены в RUB, USD и EUR).
 export const LAVA_SUBSCRIPTION_OFFER_ID = "16955fa8-73a0-461f-b956-9b37ddda6ef3";
 
 const inputSchema = z.object({

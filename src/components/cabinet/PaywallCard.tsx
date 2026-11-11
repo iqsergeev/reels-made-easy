@@ -9,16 +9,18 @@ import { PAY_METHODS, type PayMethodId } from "@/lib/lava-methods";
 import { SUBSCRIPTION_PRICE } from "@/lib/plan";
 import { reelWord } from "@/lib/cabinet-content";
 
-/** Способы, которые показываем в кабинете.
- *  Зарубежной карты здесь нет: у месячной оферты lava.top цена только в рублях,
- *  и счёт в долларах по ней не создаётся. Вернуть, когда появится цена в USD. */
-const METHODS: PayMethodId[] = ["card_ru", "sbp"];
+/** Способы, которые показываем в кабинете. Остальные остаются на лендинге. */
+const METHODS: PayMethodId[] = ["card_ru", "sbp", "card_foreign"];
+
+/** По этим способам списывают рубли, по остальным — валюту оферты lava.top. */
+const RUBLE_METHODS: PayMethodId[] = ["card_ru", "sbp"];
 
 export function PaywallCard({ email, total }: { email: string | null; total: number }) {
   const createInvoice = useServerFn(createLavaInvoice);
   const [method, setMethod] = useState<PayMethodId>("card_ru");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const inRubles = RUBLE_METHODS.includes(method);
   const [error, setError] = useState("");
 
   async function pay() {
@@ -61,8 +63,10 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
       </p>
 
       <div className="mt-4 font-display text-[28px] font-bold">
-        {SUBSCRIPTION_PRICE}{" "}
-        <span className="font-sans text-[15px] font-medium text-muted-foreground">в месяц</span>
+        {inRubles ? SUBSCRIPTION_PRICE : "Оплата в валюте"}{" "}
+        <span className="font-sans text-[15px] font-medium text-muted-foreground">
+          {inRubles ? "в месяц" : "— сумму покажем на странице оплаты"}
+        </span>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
