@@ -7,13 +7,10 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
-import { Countdown } from "@/components/landing/Countdown";
-import { OrderForm } from "@/components/landing/OrderForm";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
 import studioImage from "@/assets/magic-studio.jpg";
 import studioLightImage from "@/assets/magic-studio-light.jpg";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
-import { PurchaseNotice } from "@/components/landing/PurchaseNotice";
 import { LangProvider, useLang } from "@/lib/i18n";
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
@@ -424,16 +421,11 @@ function Landing() {
             <h2 className="text-3xl font-bold sm:text-4xl">{c.buyTitle}</h2>
             <p className="mt-3 text-muted-foreground">{c.buyText}</p>
             <p className="eyebrow mt-8">{c.priceEyebrow}</p>
-            <div className="mt-2 flex items-baseline gap-4">
-              <span className="whitespace-nowrap text-xl text-muted-foreground line-through">
-                {c.oldPrice}
-              </span>
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="whitespace-nowrap font-display text-4xl font-extrabold sm:text-5xl">
-                {c.price}
+                {c.freePrice}
               </span>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm text-ink-foreground">
-              {c.discountEnds} <Countdown />
+              <span className="text-muted-foreground">{c.freeAfter}</span>
             </div>
             <ul className="mt-6 space-y-2">
               {getItems.map((g) => (
@@ -446,8 +438,38 @@ function Landing() {
               </li>
             </ul>
           </div>
-          <div id="order-form" className="scroll-mt-6 rounded-3xl bg-card p-6 shadow-card">
-            <OrderForm />
+          <div
+            id="order-form"
+            className="flex scroll-mt-6 flex-col justify-center rounded-3xl bg-card p-6 text-center shadow-card"
+          >
+            <p className="text-lg font-bold">{c.freeFormTitle}</p>
+            <p className="mt-2 text-sm text-muted-foreground">{c.freeNote}</p>
+            <Button
+              asChild
+              variant="hero"
+              size="xl"
+              className="mt-6 w-full"
+              id="form-payment-button"
+            >
+              <Link to="/register">{c.freeCta}</Link>
+            </Button>
+            <p className="mt-4 text-sm text-muted-foreground">
+              {c.haveAccount}{" "}
+              <Link to="/login" className="underline underline-offset-2">
+                {c.signInLink}
+              </Link>
+            </p>
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+              {c.freeConsent[0]}
+              <Link to="/oferta" className="underline underline-offset-2">
+                {c.freeConsent[1]}
+              </Link>
+              {c.freeConsent[2]}
+              <Link to="/privacy" className="underline underline-offset-2">
+                {c.freeConsent[3]}
+              </Link>
+              {c.freeConsent[4]}
+            </p>
           </div>
         </div>
       </section>
@@ -473,7 +495,6 @@ function Landing() {
         </p>
       </footer>
       <StickyPaymentButton />
-      <PurchaseNotice />
     </div>
   );
 }
