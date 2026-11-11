@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
 import { DEFAULT_PLACEHOLDERS, NICHES, type Brief } from "@/lib/cabinet-content";
+import { ProfileScanCard } from "./ProfileScanCard";
 
 const TONES: { id: Brief["tone"]; label: string }[] = [
   { id: "ty", label: "На «ты»" },
@@ -12,12 +13,10 @@ const TONES: { id: Brief["tone"]; label: string }[] = [
 export function OnboardStep({
   brief,
   onChange,
-  onAuto,
   onFinish,
 }: {
   brief: Brief;
   onChange: (patch: Partial<Brief>) => void;
-  onAuto: () => void;
   onFinish: () => void;
 }) {
   const niche = NICHES.find((n) => n.id === brief.niche);
@@ -32,17 +31,7 @@ export function OnboardStep({
         собираться само.
       </Lead>
 
-      <div className="mt-6 flex max-w-[760px] flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-stage p-5 shadow-card">
-        <div className="min-w-0 flex-1 basis-[320px]">
-          <div className="font-semibold">Определить нишу за тебя</div>
-          <div className="mt-1 text-sm text-muted-foreground">
-            Подключи Instagram — прочитаем описание профиля и последние посты, заполним всё сами
-          </div>
-        </div>
-        <Button variant="outline" size="lg" onClick={onAuto}>
-          Определить самому
-        </Button>
-      </div>
+      <ProfileScanCard onFilled={onChange} />
 
       <h2 className="mt-7 text-[17px]">Или выбери нишу</h2>
       <div className="mt-3 grid max-w-[760px] gap-2.5 sm:grid-cols-2 lg:grid-cols-3">

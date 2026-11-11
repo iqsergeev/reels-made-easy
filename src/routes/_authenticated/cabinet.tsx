@@ -164,7 +164,6 @@ function CabinetPage() {
             <OnboardStep
               brief={brief}
               onChange={patchBrief}
-              onAuto={() => patchBrief({ niche: "expert" })}
               onFinish={() => {
                 if (!brief.niche) patchBrief({ niche: "expert" });
                 go("start");
