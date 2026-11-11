@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -39,18 +40,25 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
+  id: '/api/public/lava-webhook',
+  path: '/api/public/lava-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -59,12 +67,14 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/register' | '/cabinet'
+  fullPaths:
+    '/' | '/login' | '/register' | '/cabinet' | '/api/public/lava-webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/register' | '/cabinet'
+  to: '/' | '/login' | '/register' | '/cabinet' | '/api/public/lava-webhook'
   id:
     | '__root__'
     | '/'
@@ -72,6 +82,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/register'
     | '/_authenticated/cabinet'
+    | '/api/public/lava-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -79,6 +90,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
+  ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -118,6 +130,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/lava-webhook': {
+      id: '/api/public/lava-webhook'
+      path: '/api/public/lava-webhook'
+      fullPath: '/api/public/lava-webhook'
+      preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -137,6 +156,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
+  ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

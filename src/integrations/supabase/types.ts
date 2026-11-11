@@ -14,13 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      profiles: {
+        Row: {
+          lava_contract_id: string | null
+          lava_event_at: string | null
+          subscription_expires_at: string | null
+          subscription_status: string
+          user_id: string
+        }
+        Insert: {
+          lava_contract_id?: string | null
+          lava_event_at?: string | null
+          subscription_expires_at?: string | null
+          subscription_status?: string
+          user_id: string
+        }
+        Update: {
+          lava_contract_id?: string | null
+          lava_event_at?: string | null
+          subscription_expires_at?: string | null
+          subscription_status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_lava_subscription: {
+        Args: {
+          p_contract_id: string
+          p_email: string
+          p_event_at: string
+          p_expires_at: string
+          p_status: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
