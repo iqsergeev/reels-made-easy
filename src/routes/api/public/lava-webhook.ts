@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { handleLavaWebhook } from "@/lib/lava-webhook.server";
 
 export const Route = createFileRoute("/api/public/lava-webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
         try {
+          const { handleLavaWebhook } = await import("@/lib/lava-webhook.server");
           return await handleLavaWebhook(request, {
             webhookKey: process.env["LAVA_WEBHOOK_KEY"],
             apiKey: process.env["LAVA_API_KEY"],
