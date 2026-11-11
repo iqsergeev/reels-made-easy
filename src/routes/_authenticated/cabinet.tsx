@@ -18,7 +18,7 @@ import {
   type Screen,
 } from "@/lib/cabinet-content";
 
-export const Route = createFileRoute("/cabinet")({
+export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
     meta: [
       { title: "Хитрые Reels — личный кабинет" },
