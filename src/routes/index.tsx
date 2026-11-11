@@ -81,28 +81,32 @@ function Landing() {
       {/* На телефоне всё умещается в одну низкую строку: логотип слева, справа
           вход, регистрация и переключатели. На десктопе к ним добавляется
           ссылка «Как это работает». */}
-      <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-b border-border px-4 py-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-3 sm:px-5 sm:py-3">
-        <Wordmark className="min-w-0 truncate text-sm sm:text-lg" />
-        <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
-          <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
-            {c.howLink}
-          </a>
-          <Link
-            to="/login"
-            className="truncate px-0.5 text-xs text-muted-foreground hover:text-foreground sm:text-sm"
-          >
-            {c.signIn}
-          </Link>
-          <Button asChild variant="outline" size="sm" className="px-2 sm:px-3">
-            <Link to="/register">{c.signUp}</Link>
-          </Button>
-          <LangToggle />
-          <ThemeToggle />
+      {/* Меню закреплено сверху на всех экранах: fixed, потому что sticky
+          ломается из-за overflow-x-hidden на обёртке страницы. */}
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
+        <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-4 py-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-3 sm:px-5 sm:py-3">
+          <Wordmark className="min-w-0 truncate text-sm sm:text-lg" />
+          <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
+            <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
+              {c.howLink}
+            </a>
+            <Link
+              to="/login"
+              className="truncate px-0.5 text-xs text-muted-foreground hover:text-foreground sm:text-sm"
+            >
+              {c.signIn}
+            </Link>
+            <Button asChild variant="outline" size="sm" className="px-2 sm:px-3">
+              <Link to="/register">{c.signUp}</Link>
+            </Button>
+            <LangToggle />
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
-      {/* Hero */}
-      <section className="cinematic-hero px-5 pb-16 pt-12 text-center sm:pb-20 sm:pt-16">
+      {/* Hero (отступ сверху увеличен на высоту закреплённого меню) */}
+      <section className="cinematic-hero px-5 pb-16 pt-24 text-center sm:pb-20 sm:pt-28">
         <div className="mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
           <h1 className="mt-5">
