@@ -1,22 +1,21 @@
-import { createClient } from "@supabase/supabase-js";
-import { execFile } from "node:child_process";
+import { createWriteStream } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);
-const SOURCE_BUCKET = "reel-source-videos";
-const OUTPUT_BUCKET = "reel-ready-videos";
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
-const url = process.env.SUPABASE_URL;
-const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const base = (process.env.WORKER_API_URL ?? "").replace(/\/+$/, "");
+const token = process.env.RENDER_WORKER_TOKEN;
 
-if (!url || !key) {
-  throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured for the render worker.");
+if (!base || !token) {
+  throw new Error("WORKER_API_URL and RENDER_WORKER_TOKEN must be configured for the render worker.");
 }
 
-const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 let working = false;
 
 function hookFor(sequence) {
@@ -34,50 +33,55 @@ function srt(text) {
   return `1\n00:00:00,000 --> 00:00:04,500\n${text.replaceAll("\n", " ")}\n`;
 }
 
-async function claimNextBatch() {
-  const { data: batch, error } = await supabase
-    .from("reel_batches")
-    .select("id,user_id")
-    .eq("status", "queued")
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  if (!batch) return null;
-
-  const { data: claimed, error: claimError } = await supabase
-    .from("reel_batches")
-    .update({ status: "processing" })
-    .eq("id", batch.id)
-    .eq("status", "queued")
-    .select("id,user_id")
-    .maybeSingle();
-  if (claimError) throw claimError;
-  return claimed;
+async function api(path, body = {}) {
+  const response = await fetch(`${base}${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Worker API ${path} failed with ${response.status}: ${text}`);
+  }
+  const text = await response.text();
+  if (!text) return {};
+  return JSON.parse(text);
 }
 
-async function processBatch(batch) {
-  const { data: assets, error } = await supabase
-    .from("reel_batch_assets")
-    .select("object_path,file_name")
-    .eq("batch_id", batch.id)
-    .order("created_at", { ascending: true });
-  if (error) throw error;
+async function downloadToFile(url, filePath) {
+  const response = await fetch(url);
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Download failed with ${response.status}: ${text}`);
+  }
+  if (!response.body) throw new Error("Download failed: response has no body.");
+  await pipeline(Readable.fromWeb(response.body), createWriteStream(filePath));
+}
+
+async function claimNextBatch() {
+  const data = await api("/claim");
+  if (!data.batch) return null;
+  return data;
+}
+
+async function processBatch({ batch, assets }) {
   if (!assets?.length) throw new Error("The queued batch has no source videos.");
 
   const folder = await mkdtemp(join(tmpdir(), "reels-worker-"));
+  const outputs = [];
   try {
     for (let index = 0; index < assets.length; index += 1) {
       const asset = assets[index];
-      const sequence = index + 1;
+      const sequence = asset.sequence ?? index + 1;
       const input = join(folder, `source-${sequence}.mp4`);
       const caption = join(folder, `caption-${sequence}.srt`);
       const output = join(folder, `reel-${sequence}.mp4`);
       const hook = hookFor(sequence);
 
-      const { data: source, error: downloadError } = await supabase.storage.from(SOURCE_BUCKET).download(asset.object_path);
-      if (downloadError) throw downloadError;
-      await writeFile(input, Buffer.from(await source.arrayBuffer()));
+      await downloadToFile(asset.download_url, input);
       await writeFile(caption, srt(hook), "utf8");
 
       await execute("ffmpeg", [
@@ -86,18 +90,22 @@ async function processBatch(batch) {
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", output,
       ], { maxBuffer: 1024 * 1024 * 4 });
 
-      const objectPath = `${batch.user_id}/${batch.id}/reel-${sequence}.mp4`;
-      const { error: uploadError } = await supabase.storage.from(OUTPUT_BUCKET).upload(objectPath, await readFile(output), {
-        contentType: "video/mp4", upsert: true,
+      const { object_path: objectPath, upload_url: uploadUrl } = await api("/upload-url", {
+        batch_id: batch.id,
+        sequence,
       });
-      if (uploadError) throw uploadError;
-      const { error: outputError } = await supabase.from("reel_batch_outputs").upsert({
-        batch_id: batch.id, object_path: objectPath, hook_text: hook, sequence,
-      }, { onConflict: "object_path" });
-      if (outputError) throw outputError;
+      const uploadResponse = await fetch(uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "video/mp4" },
+        body: await readFile(output),
+      });
+      if (!uploadResponse.ok) {
+        const text = await uploadResponse.text();
+        throw new Error(`Upload failed with ${uploadResponse.status}: ${text}`);
+      }
+      outputs.push({ sequence, object_path: objectPath, hook_text: hook });
     }
-    const { error: doneError } = await supabase.from("reel_batches").update({ status: "ready" }).eq("id", batch.id);
-    if (doneError) throw doneError;
+    await api("/complete", { batch_id: batch.id, outputs });
     console.log(`Batch ${batch.id} is ready.`);
   } finally {
     await rm(folder, { recursive: true, force: true });
@@ -109,13 +117,14 @@ async function tick() {
   working = true;
   let batch = null;
   try {
-    batch = await claimNextBatch();
-    if (!batch) return;
-    await processBatch(batch);
+    const claimed = await claimNextBatch();
+    if (!claimed) return;
+    batch = claimed.batch;
+    await processBatch(claimed);
   } catch (error) {
     if (batch) {
       console.error(`Batch ${batch.id} failed`, error);
-      await supabase.from("reel_batches").update({ status: "failed" }).eq("id", batch.id);
+      await api("/fail", { batch_id: batch.id, error: error instanceof Error ? error.message : String(error) });
     } else {
       console.error("Could not claim a batch", error);
     }
