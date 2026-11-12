@@ -26,7 +26,7 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 export async function handleRenderWorker(
   request: Request,
   action: WorkerAction,
-  deps: { token?: string; store: () => Promise<WorkerStore>; log?: (message: string) => void },
+  deps: { token?: string | undefined; store: () => Promise<WorkerStore>; log?: (message: string) => void },
 ): Promise<Response> {
   const supplied = /^Bearer ([^\s]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
   // Fixed-size digests avoid early returns based on either credential's length.

@@ -3,7 +3,7 @@ import type { WorkerStore } from "@/lib/render-worker.server";
 export async function createWorkerStore(): Promise<WorkerStore> {
   // This module is loaded only after the worker credential has been verified.
   const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
-  const browserBase = import.meta.env.VITE_SUPABASE_URL;
+  const browserBase = import.meta.env["VITE_SUPABASE_URL"];
   function browserUrl(value: string): string {
     const url = new URL(value);
     const base = new URL(browserBase);

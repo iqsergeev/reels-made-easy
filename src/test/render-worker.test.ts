@@ -1,0 +1,99 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import { handleRenderWorker, type WorkerAction, type WorkerStore } from "@/lib/render-worker.server";
+
+const id = "11111111-1111-4111-8111-111111111111";
+const owner = "22222222-2222-4222-8222-222222222222";
+const token = "fixture-worker-credential";
+const output = { sequence: 1, object_path: `${owner}/${id}/reel-1.mp4`, hook_text: "A hook" };
+function setup(action: WorkerAction, body: unknown = {}, credential = token) {
+  const store = {
+    claim: vi.fn<WorkerStore["claim"]>().mockResolvedValue({ id, user_id: owner }),
+    assets: vi.fn().mockResolvedValue([{ object_path: `${owner}/source.mp4`, file_name: "source.mp4" }]),
+    download: vi.fn().mockResolvedValue("https://storage.example/source"),
+    batch: vi.fn().mockResolvedValue({ id, user_id: owner, status: "processing" }),
+    upload: vi.fn().mockResolvedValue("https://storage.example/upload"),
+    complete: vi.fn().mockResolvedValue(true),
+    fail: vi.fn().mockResolvedValue(true),
+  } satisfies WorkerStore;
+  const deps = { token, store: vi.fn().mockResolvedValue(store), log: vi.fn() };
+  const request = new Request(`https://example.test/api/public/worker/${action}`, { method: "POST", headers: { Authorization: `Bearer ${credential}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { store, deps, run: () => handleRenderWorker(request, action, deps) };
+}
+describe("render worker API", () => {
+  for (const action of ["claim", "upload-url", "complete", "fail"] as const) {
+    for (const credential of ["", "wrong", "x".repeat(100)]) {
+      it(`${action} denies invalid credentials before loading privileged access`, async () => {
+        const s = setup(action, {}, credential);
+        const response = await s.run();
+        expect(response.status).toBe(401);
+        expect(await response.json()).toEqual({ error: "Unauthorized" });
+        expect(s.deps.store).not.toHaveBeenCalled();
+      });
+    }
+  }
+  it("rejects an unconfigured token", async () => {
+    const s = setup("claim"); s.deps.token = "";
+    expect((await s.run()).status).toBe(401);
+    expect(s.deps.store).not.toHaveBeenCalled();
+  });
+  it("returns null for an empty queue", async () => {
+    const s = setup("claim"); s.store.claim.mockResolvedValue(null);
+    expect(await (await s.run()).json()).toEqual({ batch: null });
+    expect(s.store.assets).not.toHaveBeenCalled();
+  });
+  it("numbers sources from 1 with one-hour download links", async () => {
+    const s = setup("claim");
+    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source" }] });
+    expect(s.store.download).toHaveBeenCalledWith(`${owner}/source.mp4`, 3600);
+  });
+  it("does not sign cross-user source paths", async () => {
+    const s = setup("claim"); s.store.assets.mockResolvedValue([{ object_path: "someone-else/source.mp4", file_name: "source.mp4" }]);
+    expect((await s.run()).status).toBe(500);
+    expect(s.store.download).not.toHaveBeenCalled();
+    expect(s.store.fail).toHaveBeenCalledWith(id);
+  });
+  it("signs only the batch-owned ready output path", async () => {
+    const s = setup("upload-url", { batch_id: id, sequence: 1 });
+    expect(await (await s.run()).json()).toEqual({ object_path: output.object_path, upload_url: "https://storage.example/upload" });
+    expect(s.store.upload).toHaveBeenCalledWith(output.object_path);
+  });
+  for (const action of ["upload-url", "complete", "fail"] as const) {
+    it(`${action} rejects non-processing batches`, async () => {
+      const s = setup(action, { batch_id: id, ...(action === "upload-url" ? { sequence: 1 } : action === "complete" ? { outputs: [output] } : { error: "Render failed" }) });
+      s.store.batch.mockResolvedValue({ id, user_id: owner, status: "ready" });
+      expect((await s.run()).status).toBe(409);
+      expect(s.store.upload).not.toHaveBeenCalled(); expect(s.store.complete).not.toHaveBeenCalled(); expect(s.store.fail).not.toHaveBeenCalled();
+    });
+  }
+  it("completes via the atomic store operation", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [output] });
+    expect(await (await s.run()).json()).toEqual({ ok: true });
+    expect(s.store.complete).toHaveBeenCalledWith(id, [output]);
+  });
+  it("rejects cross-batch outputs", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [{ ...output, object_path: `${owner}/other/reel-1.mp4` }] });
+    expect((await s.run()).status).toBe(400); expect(s.store.complete).not.toHaveBeenCalled();
+  });
+  it("rejects duplicate output sequences", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [output, output] });
+    expect((await s.run()).status).toBe(400); expect(s.store.complete).not.toHaveBeenCalled();
+  });
+  it("rejects zero sequences", async () => {
+    const s = setup("upload-url", { batch_id: id, sequence: 0 });
+    expect((await s.run()).status).toBe(400); expect(s.store.upload).not.toHaveBeenCalled();
+  });
+  it("marks failures and logs their error", async () => {
+    const s = setup("fail", { batch_id: id, error: "ffmpeg failed" });
+    expect(await (await s.run()).json()).toEqual({ ok: true });
+    expect(s.store.fail).toHaveBeenCalledWith(id); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: ffmpeg failed`);
+  });
+  it("redacts the shared credential from supplied failure text", async () => {
+    const s = setup("fail", { batch_id: id, error: `bad ${token}` });
+    await s.run(); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: bad [redacted]`);
+  });
+  it("returns JSON on database failure", async () => {
+    const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));
+    const response = await s.run(); expect(response.status).toBe(500); expect(await response.json()).toEqual({ error: "Worker operation failed" });
+  });
+});
