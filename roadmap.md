@@ -3,6 +3,11 @@
 - [x] Keep wording, prices, payment methods and consent links unchanged.
 - [x] Verify mobile and desktop presentation and payment-form interactions.
 
+# External render worker API
+- [ ] Add token-protected claim, signed upload, complete and fail endpoints.
+- [ ] Apply atomic queue/completion functions and verify focused tests and live API.
+- [ ] Save the shared worker token and request production publication.
+
 # Мемы на лендинге
 - [x] Показать три своих ролика-примера в разделе про мемы.
 - [x] Подписать, что это ролики из нашей базы, на двух языках.

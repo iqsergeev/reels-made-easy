@@ -29,6 +29,13 @@
       "when": 1794435200000,
       "tag": "0003_reel_render_worker",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794443048114,
+      "tag": "0004_render_worker_api",
+      "breakpoints": true
     }
   ]
 }

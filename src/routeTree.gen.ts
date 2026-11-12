@@ -17,6 +17,10 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
+import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
+import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
+import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
+import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -57,6 +61,27 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   path: '/api/public/lava-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerClaimRoute = ApiPublicWorkerClaimRouteImport.update({
+  id: '/api/public/worker/claim',
+  path: '/api/public/worker/claim',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWorkerCompleteRoute = ApiPublicWorkerCompleteRouteImport.update({
+  id: '/api/public/worker/complete',
+  path: '/api/public/worker/complete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWorkerFailRoute = ApiPublicWorkerFailRouteImport.update({
+  id: '/api/public/worker/fail',
+  path: '/api/public/worker/fail',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicWorkerUploadUrlRoute =
+  ApiPublicWorkerUploadUrlRouteImport.update({
+    id: '/api/public/worker/upload-url',
+    path: '/api/public/worker/upload-url',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,6 +91,10 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
+  '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
+  '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -75,6 +104,10 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
+  '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
+  '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,6 +119,10 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
+  '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
+  '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,6 +134,10 @@ export interface FileRouteTypes {
     | '/register'
     | '/cabinet'
     | '/api/public/lava-webhook'
+    | '/api/public/worker/claim'
+    | '/api/public/worker/complete'
+    | '/api/public/worker/fail'
+    | '/api/public/worker/upload-url'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -106,6 +147,10 @@ export interface FileRouteTypes {
     | '/register'
     | '/cabinet'
     | '/api/public/lava-webhook'
+    | '/api/public/worker/claim'
+    | '/api/public/worker/complete'
+    | '/api/public/worker/fail'
+    | '/api/public/worker/upload-url'
   id:
     | '__root__'
     | '/'
@@ -116,6 +161,10 @@ export interface FileRouteTypes {
     | '/register'
     | '/_authenticated/cabinet'
     | '/api/public/lava-webhook'
+    | '/api/public/worker/claim'
+    | '/api/public/worker/complete'
+    | '/api/public/worker/fail'
+    | '/api/public/worker/upload-url'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -126,6 +175,10 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
+  ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
+  ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
+  ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
+  ApiPublicWorkerUploadUrlRoute: typeof ApiPublicWorkerUploadUrlRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -186,6 +239,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/claim': {
+      id: '/api/public/worker/claim'
+      path: '/api/public/worker/claim'
+      fullPath: '/api/public/worker/claim'
+      preLoaderRoute: typeof ApiPublicWorkerClaimRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/complete': {
+      id: '/api/public/worker/complete'
+      path: '/api/public/worker/complete'
+      fullPath: '/api/public/worker/complete'
+      preLoaderRoute: typeof ApiPublicWorkerCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/fail': {
+      id: '/api/public/worker/fail'
+      path: '/api/public/worker/fail'
+      fullPath: '/api/public/worker/fail'
+      preLoaderRoute: typeof ApiPublicWorkerFailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/upload-url': {
+      id: '/api/public/worker/upload-url'
+      path: '/api/public/worker/upload-url'
+      fullPath: '/api/public/worker/upload-url'
+      preLoaderRoute: typeof ApiPublicWorkerUploadUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -208,6 +289,10 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
+  ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
+  ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,
+  ApiPublicWorkerFailRoute: ApiPublicWorkerFailRoute,
+  ApiPublicWorkerUploadUrlRoute: ApiPublicWorkerUploadUrlRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

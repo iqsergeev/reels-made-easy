@@ -10,6 +10,8 @@
 <!-- LOVABLE:END -->
 
 - Payments go through lava.top: invoice creation uses LAVA_API_KEY; cabinet subscription state is stored in owner-readable profiles and updated only by the authenticated public webhook.
+- External render workers use bearer-protected /api/public/worker endpoints; privileged clients load only after fixed-digest constant-time authentication, keeping service credentials inside the site.
+- Queue claiming and output completion use service-role-only SQL transactions with row locks; incomplete source manifests cannot be claimed and unuploaded or cross-batch output paths cannot become ready.
 - Landing visual experiments use global semantic tokens and the cinematic-site presentation scope, keeping payment logic independent so redesigns do not alter checkout behavior.
 - Theme preference is cosmetic browser storage applied after hydration via the document data-theme attribute; the opening section switches artwork and inherits theme text tokens so each theme stays readable.
 - Landing copy lives in a per-language content dictionary (ru/en) chosen on the client after hydration from saved choice, browser language and time zone, so both versions share one layout and payment flow.

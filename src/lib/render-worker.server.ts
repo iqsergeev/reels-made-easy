@@ -1,0 +1,90 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
+
+export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
+export type WorkerBatch = { id: string; user_id: string; status?: string };
+export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
+export interface WorkerStore {
+  claim(): Promise<WorkerBatch | null>;
+  assets(batchId: string): Promise<{ object_path: string; file_name: string }[]>;
+  download(path: string, seconds: number): Promise<string>;
+  batch(id: string): Promise<WorkerBatch | null>;
+  upload(path: string): Promise<string>;
+  complete(id: string, outputs: WorkerOutput[]): Promise<boolean>;
+  fail(id: string): Promise<boolean>;
+}
+
+const sequence = z.number().int().min(1).max(10000);
+const batchInput = z.object({ batch_id: z.string().uuid().transform((id) => id.toLowerCase()) });
+const uploadInput = batchInput.extend({ sequence }).strict();
+const completeInput = batchInput.extend({
+  outputs: z.array(z.object({ sequence, object_path: z.string().min(1).max(700), hook_text: z.string().max(2000) }).strict()).min(1).max(500),
+}).strict();
+const failInput = batchInput.extend({ error: z.string().trim().min(1).max(2000) }).strict();
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+export async function handleRenderWorker(
+  request: Request,
+  action: WorkerAction,
+  deps: { token?: string; store: () => Promise<WorkerStore>; log?: (message: string) => void },
+): Promise<Response> {
+  const supplied = /^Bearer ([^\s]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
+  // Fixed-size digests avoid early returns based on either credential's length.
+  const matches = timingSafeEqual(createHash("sha256").update(supplied).digest(), createHash("sha256").update(deps.token ?? "").digest());
+  if (!matches || !supplied || !deps.token) return json({ error: "Unauthorized" }, 401);
+  if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  try {
+    let raw: unknown = {};
+    if (action !== "claim") {
+      if (Number(request.headers.get("Content-Length")) > 2_000_000) return json({ error: "Body too large" }, 413);
+      const body = await request.text();
+      if (new TextEncoder().encode(body).length > 2_000_000) return json({ error: "Body too large" }, 413);
+      try { raw = JSON.parse(body); } catch { return json({ error: "Invalid JSON" }, 400); }
+    }
+    if (action === "claim") {
+      const store = await deps.store();
+      const batch = await store.claim();
+      if (!batch) return json({ batch: null });
+      try {
+        const assets = await store.assets(batch.id);
+        if (!assets.length || assets.some((asset) => !asset.object_path.startsWith(`${batch.user_id}/`))) throw new Error("Invalid source assets");
+        const signed = await Promise.all(assets.map(async (asset, index) => ({
+          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600),
+        })));
+        return json({ batch: { id: batch.id, user_id: batch.user_id }, assets: signed });
+      } catch {
+        await store.fail(batch.id);
+        throw new Error("Could not prepare source assets");
+      }
+    }
+    const parsed = (action === "upload-url" ? uploadInput : action === "complete" ? completeInput : failInput).safeParse(raw);
+    if (!parsed.success) return json({ error: "Invalid payload" }, 400);
+    const store = await deps.store();
+    const batch = await store.batch(parsed.data.batch_id);
+    if (!batch) return json({ error: "Batch not found" }, 404);
+    if (batch.status !== "processing") return json({ error: "Batch is not processing" }, 409);
+    if (action === "upload-url") {
+      const input = uploadInput.parse(raw);
+      const object_path = `${batch.user_id}/${batch.id}/reel-${input.sequence}.mp4`;
+      return json({ object_path, upload_url: await store.upload(object_path) });
+    }
+    if (action === "complete") {
+      const input = completeInput.parse(raw);
+      const sequences = new Set(input.outputs.map((o) => o.sequence));
+      if (sequences.size !== input.outputs.length || input.outputs.some((o) => o.object_path !== `${batch.user_id}/${batch.id}/reel-${o.sequence}.mp4`)) {
+        return json({ error: "Output path or sequence mismatch" }, 400);
+      }
+      if (!await store.complete(batch.id, input.outputs)) return json({ error: "Batch is not processing" }, 409);
+    } else {
+      const input = failInput.parse(raw);
+      if (!await store.fail(batch.id)) return json({ error: "Batch is not processing" }, 409);
+      // The error comes from an external caller: strip credentials and control characters before logging.
+      const safeError = input.error.split(deps.token).join("[redacted]").replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/[\r\n\x00-\x1f]/g, " ");
+      (deps.log ?? console.error)(`Render batch ${batch.id} failed: ${safeError}`);
+    }
+    return json({ ok: true });
+  } catch {
+    (deps.log ?? console.error)("Render worker operation failed");
+    return json({ error: "Worker operation failed" }, 500);
+  }
+}

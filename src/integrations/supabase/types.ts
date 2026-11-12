@@ -150,6 +150,17 @@ export type Database = {
         }
         Returns: string
       }
+      claim_reel_batch: {
+        Args: never
+        Returns: {
+          id: string
+          user_id: string
+        }[]
+      }
+      complete_reel_batch: {
+        Args: { p_batch_id: string; p_outputs: Json }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

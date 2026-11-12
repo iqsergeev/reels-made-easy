@@ -1,0 +1,15 @@
+# External render worker API
+
+Base URL: `https://trygrowig.com/api/public/worker`
+
+All operations are POST with `Authorization: Bearer <RENDER_WORKER_TOKEN>`.
+Set the same shared token in Lovable Cloud and the VPS worker environment; never use the database service key on the VPS. Bodies and responses are JSON. These paths deliberately use `/api/public/` so external callers do not encounter the site's sign-in gate; the handlers enforce bearer authentication themselves.
+
+1. `/claim`: no body required. Returns `{ "batch": null }` when there is no complete queued source manifest. Otherwise returns `batch: {id, user_id}` and `assets: [{sequence, file_name, download_url}]`. Sources are ordered by creation time with IDs breaking ties; sequence starts at 1. Download links expire after 3600 seconds. Concurrent claims lock different queued rows.
+2. `/upload-url`: body `{batch_id, sequence}`. Returns `{object_path, upload_url}` for `<user_id>/<batch_id>/reel-<sequence>.mp4`. PUT the video to that signed URL with `Content-Type: video/mp4`. Upload signing allows overwriting the same object; links use Storage's standard two-hour expiry.
+3. `/complete`: body `{batch_id, outputs: [{sequence, object_path, hook_text}]}`. Upserts outputs by object_path and changes processing to ready in one transaction, returning `{ok: true}`. Every output must already exist in the ready bucket and match its batch and sequence; duplicates are rejected. Send at most 500 outputs, positive integer sequences up to 10000 and hooks up to 2000 characters.
+4. `/fail`: body `{batch_id, error}`. Changes processing to failed and logs a sanitized error (1–2000 characters); returns `{ok: true}`.
+
+Errors: 401 missing/invalid/unconfigured token, 400 invalid JSON/payload/paths, 404 missing batch, 409 batch not processing, 413 excessive body, 500 storage/database failure. All replies are JSON with no-store caching. Calling complete/fail again on a terminal batch returns 409 rather than modifying the terminal state.
+
+The site does not render videos. The VPS worker must poll claim, download sources, render MP4s, request upload URLs, PUT files, and call complete or fail. No claim timeout/requeue exists: a crashed worker leaves processing until explicitly failed; do not assume automatic retries. Signed URLs are short-lived credentials: do not log or share them.
