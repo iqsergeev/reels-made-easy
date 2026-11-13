@@ -26,3 +26,5 @@
 - Библиотека мемов (src/lib/cabinet-content.ts, MEME_CLIPS) содержит только ролики, права на которые у нас. Чужие мемы — вырезки из фильмов, шоу и чужих видео — в базу не добавляем: внутри платного продукта это распространение чужого контента, и претензия придёт владельцу сервиса. Пользователь может загрузить свой мем сам, это его ответственность.
 - Разбор скриншотов профиля собран в src/lib/profile-scan.ts: там проверка файлов и заглушка scanProfileScreenshots. Изображения уходят на сервер, ключ модели в браузер не попадает.
 
+
+- Cabinet state (niche, latest batch, signed output URLs) and Zernio publishing live in src/lib/cabinet.functions.ts; ready videos are signed with the admin client only after RLS-scoped reads confirm ownership, demo accounts get at most DEMO_REELS outputs, and the Zernio key stays server-side.

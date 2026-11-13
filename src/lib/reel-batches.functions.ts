@@ -18,6 +18,8 @@ const inputSchema = z.object({
     )
     .min(1)
     .max(50),
+  niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
+  lang: z.enum(["ru", "en"]),
 });
 
 export const createReelBatch = createServerFn({ method: "POST" })
@@ -30,7 +32,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
 
     const { data: batch, error: batchError } = await context.supabase
       .from("reel_batches")
-      .insert({ user_id: context.userId, source_count: data.assets.length, status: "queued" })
+      .insert({ user_id: context.userId, source_count: data.assets.length, status: "queued", niche: data.niche, lang: data.lang })
       .select("id")
       .single();
     if (batchError || !batch) {

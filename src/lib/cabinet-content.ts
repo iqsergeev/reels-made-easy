@@ -177,3 +177,57 @@ export const MEME_LINES = [
   "Когда открыл монтаж в одиннадцать вечера",
   "Когда снял сторис, а звук не записался",
 ];
+
+/** Заготовки фраз для первого кадра по нишам: на них опирается генерация
+ *  и они же идут в ролик, если генерация не удалась. До 60 символов. */
+export const NICHE_HOOKS: Record<NicheId, { ru: string[]; en: string[] }> = {
+  expert: {
+    ru: ["Клиенты платят не за час консультации", "Три вопроса, которые я задаю каждому клиенту", "Почему советы из интернета не работают"],
+    en: ["Clients don't pay for the hour. Here's what for", "3 questions I ask every new client", "Why free advice online never works"],
+  },
+  beauty: {
+    ru: ["Эта ошибка в уходе старит на пять лет", "Что я никогда не нанесу на лицо", "Уход, который делают все. И зря"],
+    en: ["This skincare mistake adds five years", "What I'd never put on my face", "Everyone does this routine. Don't"],
+  },
+  realty: {
+    ru: ["Эту квартиру смотрели сорок раз. Почему не купили", "Не подписывай договор, пока не проверишь это", "Как мы сбили цену на миллион"],
+    en: ["40 viewings, no buyer. Here's why", "Don't sign until you check this", "How we cut the price by 10%"],
+  },
+  auto: {
+    ru: ["Не бери этот пробег, даже если дёшево", "Что продавец скрывает под ковриком", "Три минуты, чтобы понять: машина битая"],
+    en: ["Skip this mileage, even if it's cheap", "What sellers hide under the floor mat", "3 minutes to spot a crashed car"],
+  },
+  fitness: {
+    ru: ["Ты не толстеешь от еды после шести", "Почему вес возвращается через месяц", "Я перестал считать калории. Вот что вышло"],
+    en: ["Eating after 6pm isn't why you gain", "Why the weight comes back in a month", "I stopped counting calories. Result:"],
+  },
+  food: {
+    ru: ["Почему дома кофе не будет как в кафе", "Что мы делаем с тестом за ночь", "Этот десерт заканчивается к обеду"],
+    en: ["Why home coffee never tastes like ours", "What we do to the dough overnight", "This dessert sells out by noon"],
+  },
+};
+
+export const HOOK_MAX = 60;
+export type HookLang = "ru" | "en";
+
+export function isNicheId(value: unknown): value is NicheId {
+  return typeof value === "string" && NICHES.some((n) => n.id === value);
+}
+
+/** Хуки-заготовки под нишу по кругу: запасной путь, когда генерация не ответила. */
+export function fallbackHooks(niche: string | null | undefined, lang: HookLang, count: number): string[] {
+  const set = NICHE_HOOKS[isNicheId(niche) ? niche : "expert"][lang];
+  return Array.from({ length: count }, (_, i) => set[i % set.length]!.slice(0, HOOK_MAX));
+}
+
+/** Расписание публикаций: по POSTS_PER_DAY в день в слоты SLOT_TIMES (МСК),
+ *  начиная с завтрашнего дня и не дальше выбранного периода. */
+export function scheduleSlots(count: number, periodDays: number, now = new Date()): string[] {
+  const msk = new Date(now.getTime() + 3 * 3600_000);
+  const base = Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate());
+  return Array.from({ length: count }, (_, i) => {
+    const day = 1 + (Math.floor(i / POSTS_PER_DAY) % Math.max(1, periodDays));
+    const [h, m] = SLOT_TIMES[i % POSTS_PER_DAY]!.split(":").map(Number);
+    return new Date(base + day * 86400_000 + ((h! - 3) * 60 + m!) * 60_000).toISOString();
+  });
+}

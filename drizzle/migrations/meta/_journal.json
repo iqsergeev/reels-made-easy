@@ -36,6 +36,13 @@
       "when": 1794443048114,
       "tag": "0004_render_worker_api",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794594659665,
+      "tag": "0005_real_batches_niche_publish",
+      "breakpoints": true
     }
   ]
 }

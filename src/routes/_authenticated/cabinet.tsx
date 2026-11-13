@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { getCabinetState, saveNiche, type CabinetOutput } from "@/lib/cabinet.functions";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
@@ -61,6 +63,11 @@ function CabinetPage() {
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
+  const [batch, setBatch] = useState<{ id: string; status: string } | null>(null);
+  const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
+  const [totalOutputs, setTotalOutputs] = useState(0);
+  const loadState = useServerFn(getCabinetState);
+  const storeNiche = useServerFn(saveNiche);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopTimer = () => {
@@ -110,6 +117,40 @@ function CabinetPage() {
     };
   }, []);
 
+  /** Ниша и последняя партия из базы: экран выбирается по её статусу. */
+  const refresh = useCallback(async (pickScreen: boolean) => {
+    try {
+      const st = await loadState();
+      setPlan(st.plan);
+      setBatch(st.batch);
+      setOutputs(st.outputs);
+      setTotalOutputs(st.totalOutputs);
+      if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
+      if (pickScreen) {
+        if (st.batch?.status === "ready") setScreen("done");
+        else if (st.batch?.status === "queued" || st.batch?.status === "processing") setScreen("queued");
+        else if (st.niche) setScreen("start");
+      }
+    } catch (e) {
+      console.error("cabinet state failed", e);
+    }
+  }, [loadState]);
+
+  useEffect(() => {
+    void refresh(true);
+  }, [refresh]);
+
+  /** Пока партия в очереди, раз в 15 секунд проверяем, не готова ли она. */
+  useEffect(() => {
+    if (screen !== "queued") return;
+    const id = setInterval(() => void refresh(true), 15000);
+    return () => clearInterval(id);
+  }, [screen, refresh]);
+
+  const persistNiche = (niche: Brief["niche"]) => {
+    if (niche) void storeNiche({ data: { niche } }).catch(() => undefined);
+  };
+
   const go = (next: Screen) => {
     stopTimer();
     setScreen(next);
@@ -136,12 +177,11 @@ function CabinetPage() {
   const patchBrief = (patch: Partial<Brief>) => setBrief((b) => ({ ...b, ...patch }));
 
   const activePeriod = PERIODS.find((p) => p.id === period) ?? PERIODS[1];
-  const { total, backings, hooks } = batchSize(activePeriod);
+  const { total, hooks } = batchSize(activePeriod);
   /** Сколько роликов человек получит на руки: в демо — три. */
   const delivered = plan === "active" ? total : Math.min(DEMO_REELS, total);
   const niche = NICHES.find((n) => n.id === brief.niche);
   const nicheLabel = niche?.label ?? "не выбрана";
-  const briefLine = `обращение ${brief.tone === "ty" ? "на «ты»" : "на «вы»"}`;
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -166,30 +206,31 @@ function CabinetPage() {
               brief={brief}
               onChange={patchBrief}
               onFinish={() => {
-                if (!brief.niche) patchBrief({ niche: "expert" });
+                const niche = brief.niche || "expert";
+                if (!brief.niche) patchBrief({ niche });
+                persistNiche(niche);
                 go("start");
               }}
             />
           )}
 
-          {screen === "start" && <StartStep onQueued={() => go("queued")} />}
+          {screen === "start" && <StartStep niche={brief.niche} onQueued={() => { void refresh(false); go("queued"); }} />}
 
           {screen === "queued" && <BatchQueued onNewBatch={() => go("start")} />}
 
           {screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
-          {screen === "done" && (
+          {screen === "done" && batch && (
             <BatchReady
               plan={plan}
               email={email}
               period={activePeriod}
               onPeriod={setPeriod}
-              total={total}
-              backings={backings}
-              hooks={hooks}
+              batchId={batch.id}
+              outputs={outputs}
+              totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
-              briefLine={briefLine}
-              onCalendar={() => go("calendar")}
+              onChanged={() => void refresh(false)}
             />
           )}
 
@@ -203,7 +244,7 @@ function CabinetPage() {
             ))}
 
           {screen === "settings" && (
-            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => go("start")} />
+            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => { persistNiche(brief.niche); go("start"); }} />
           )}
         </main>
       </div>

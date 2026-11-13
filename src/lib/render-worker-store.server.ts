@@ -28,7 +28,7 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return browserUrl(data.signedUrl);
     },
     async batch(id) {
-      const { data, error } = await db.from("reel_batches").select("id,user_id,status").eq("id", id).maybeSingle();
+      const { data, error } = await db.from("reel_batches").select("id,user_id,status,niche,lang").eq("id", id).maybeSingle();
       if (error) throw new Error("Batch read failed");
       return data;
     },

@@ -1,8 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { fallbackHooks, type HookLang } from "./cabinet-content";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
-export type WorkerBatch = { id: string; user_id: string; status?: string };
+export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null };
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
 export interface WorkerStore {
   claim(): Promise<WorkerBatch | null>;
@@ -26,7 +27,12 @@ const json = (body: unknown, status = 200) => Response.json(body, { status, head
 export async function handleRenderWorker(
   request: Request,
   action: WorkerAction,
-  deps: { token?: string | undefined; store: () => Promise<WorkerStore>; log?: (message: string) => void },
+  deps: {
+    token?: string | undefined;
+    store: () => Promise<WorkerStore>;
+    log?: (message: string) => void;
+    hooks?: (niche: string | null, lang: HookLang, count: number) => Promise<string[]>;
+  },
 ): Promise<Response> {
   const supplied = /^Bearer ([^\s]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
   // Fixed-size digests avoid early returns based on either credential's length.
@@ -48,8 +54,23 @@ export async function handleRenderWorker(
       try {
         const assets = await store.assets(batch.id);
         if (!assets.length || assets.some((asset) => !asset.object_path.startsWith(`${batch.user_id}/`))) throw new Error("Invalid source assets");
+        const info = await store.batch(batch.id);
+        const niche = info?.niche ?? null;
+        const lang: HookLang = info?.lang === "en" ? "en" : "ru";
+        let hooks = fallbackHooks(niche, lang, assets.length);
+        if (deps.hooks) {
+          try {
+            const generated = await deps.hooks(niche, lang, assets.length);
+            hooks = hooks.map((fallback, i) => {
+              const h = generated[i]?.trim();
+              return h && h.length <= 60 ? h : fallback;
+            });
+          } catch {
+            (deps.log ?? console.error)("Hook generation failed, using niche presets");
+          }
+        }
         const signed = await Promise.all(assets.map(async (asset, index) => ({
-          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600),
+          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: hooks[index]!,
         })));
         return json({ batch: { id: batch.id, user_id: batch.user_id }, assets: signed });
       } catch {

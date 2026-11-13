@@ -13,3 +13,5 @@ Set the same shared token in Lovable Cloud and the VPS worker environment; never
 Errors: 401 missing/invalid/unconfigured token, 400 invalid JSON/payload/paths, 404 missing batch, 409 batch not processing, 413 excessive body, 500 storage/database failure. All replies are JSON with no-store caching. Calling complete/fail again on a terminal batch returns 409 rather than modifying the terminal state.
 
 The site does not render videos. The VPS worker must poll claim, download sources, render MP4s, request upload URLs, PUT files, and call complete or fail. No claim timeout/requeue exists: a crashed worker leaves processing until explicitly failed; do not assume automatic retries. Signed URLs are short-lived credentials: do not log or share them.
+
+Each claimed asset also carries `hook_text`: a first-frame phrase (max 60 chars, in the batch language) generated for the batch niche, or a niche preset if generation failed.

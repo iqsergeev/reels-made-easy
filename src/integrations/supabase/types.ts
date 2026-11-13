@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           lava_contract_id: string | null
           lava_event_at: string | null
+          niche: string | null
           subscription_expires_at: string | null
           subscription_status: string
           user_id: string
@@ -25,6 +26,7 @@ export type Database = {
         Insert: {
           lava_contract_id?: string | null
           lava_event_at?: string | null
+          niche?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
           user_id: string
@@ -32,6 +34,7 @@ export type Database = {
         Update: {
           lava_contract_id?: string | null
           lava_event_at?: string | null
+          niche?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
           user_id?: string
@@ -83,7 +86,10 @@ export type Database = {
           hook_text: string
           id: string
           object_path: string
+          publish_status: string
+          scheduled_for: string | null
           sequence: number
+          zernio_post_id: string | null
         }
         Insert: {
           batch_id: string
@@ -91,7 +97,10 @@ export type Database = {
           hook_text: string
           id?: string
           object_path: string
+          publish_status?: string
+          scheduled_for?: string | null
           sequence: number
+          zernio_post_id?: string | null
         }
         Update: {
           batch_id?: string
@@ -99,7 +108,10 @@ export type Database = {
           hook_text?: string
           id?: string
           object_path?: string
+          publish_status?: string
+          scheduled_for?: string | null
           sequence?: number
+          zernio_post_id?: string | null
         }
         Relationships: [
           {
@@ -115,6 +127,8 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          lang: string
+          niche: string | null
           source_count: number
           status: string
           user_id: string
@@ -122,6 +136,8 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          lang?: string
+          niche?: string | null
           source_count: number
           status?: string
           user_id: string
@@ -129,6 +145,8 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          lang?: string
+          niche?: string | null
           source_count?: number
           status?: string
           user_id?: string
@@ -161,6 +179,7 @@ export type Database = {
         Args: { p_batch_id: string; p_outputs: Json }
         Returns: boolean
       }
+      set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

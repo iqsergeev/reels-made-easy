@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { createReelBatch } from "@/lib/reel-batches.functions";
 import { Lead } from "./ChoiceChip";
+import type { NicheId } from "@/lib/cabinet-content";
 
 const STEPS = [
   { n: "01", title: "Сортировка", note: "Сами разложим по сюжетам и уберём брак" },
@@ -24,7 +25,7 @@ function fileLabel(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
 }
 
-export function StartStep({ onQueued }: { onQueued: () => void }) {
+export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: NicheId | "" }) {
   const input = useRef<HTMLInputElement>(null);
   const queueBatch = useServerFn(createReelBatch);
   const [files, setFiles] = useState<VideoFile[]>([]);
@@ -117,6 +118,8 @@ export function StartStep({ onQueued }: { onQueued: () => void }) {
           size: item.file.size,
           contentType: item.file.type,
         })),
+        niche: niche || null,
+        lang: (localStorage.getItem("reels-lang") ?? navigator.language).toLowerCase().startsWith("en") ? "en" : "ru",
       },
     });
     if (!result.ok) {

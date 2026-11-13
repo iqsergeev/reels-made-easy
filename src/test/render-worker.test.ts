@@ -43,7 +43,7 @@ describe("render worker API", () => {
   });
   it("numbers sources from 1 with one-hour download links", async () => {
     const s = setup("claim");
-    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source" }] });
+    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Клиенты платят не за час консультации" }] });
     expect(s.store.download).toHaveBeenCalledWith(`${owner}/source.mp4`, 3600);
   });
   it("does not sign cross-user source paths", async () => {
@@ -91,8 +91,41 @@ describe("render worker API", () => {
     const s = setup("fail", { batch_id: id, error: `bad ${token}` });
     await s.run(); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: bad [redacted]`);
   });
+  it("claim adds an AI hook generated for the batch niche and language", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "beauty", lang: "en" });
+    const hooks = vi.fn().mockResolvedValue(["Fresh beauty hook"]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(hooks).toHaveBeenCalledWith("beauty", "en", 1);
+    expect(body.assets[0].hook_text).toBe("Fresh beauty hook");
+  });
+  it("claim falls back to the niche preset when generation fails", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
+    const hooks = vi.fn().mockRejectedValue(new Error("gateway down"));
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(body.assets[0].hook_text).toBe("Не бери этот пробег, даже если дёшево");
+  });
+  it("claim replaces generated hooks longer than 60 characters", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
+    const hooks = vi.fn().mockResolvedValue(["x".repeat(61)]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(body.assets[0].hook_text).toBe("Не бери этот пробег, даже если дёшево");
+  });
   it("returns JSON on database failure", async () => {
     const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));
     const response = await s.run(); expect(response.status).toBe(500); expect(await response.json()).toEqual({ error: "Worker operation failed" });
+  });
+});
+import { scheduleSlots } from "@/lib/cabinet-content";
+describe("publish schedule", () => {
+  it("puts 3 reels a day at 12:00, 16:30, 20:00 Moscow time from tomorrow", () => {
+    const slots = scheduleSlots(4, 7, new Date("2026-11-13T18:00:00Z"));
+    expect(slots).toEqual(["2026-11-14T09:00:00.000Z", "2026-11-14T13:30:00.000Z", "2026-11-14T17:00:00.000Z", "2026-11-15T09:00:00.000Z"]);
+  });
+  it("never schedules past the chosen period", () => {
+    const slots = scheduleSlots(30, 7, new Date("2026-11-13T18:00:00Z"));
+    expect(slots.every((s) => s <= "2026-11-20T17:00:00.000Z")).toBe(true);
   });
 });
