@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { handleRenderWorker, type WorkerAction, type WorkerStore } from "@/lib/render-worker.server";
 

@@ -4,9 +4,10 @@
 - [x] Verify mobile and desktop presentation and payment-form interactions.
 
 # External render worker API
-- [ ] Add token-protected claim, signed upload, complete and fail endpoints.
-- [ ] Apply atomic queue/completion functions and verify focused tests and live API.
-- [ ] Save the shared worker token and request production publication.
+- [x] Add token-protected claim, signed upload, complete and fail endpoints.
+- [x] Apply atomic queue/completion functions; focused tests and live unauthenticated API return expected results.
+- [ ] Save the shared worker token and verify authenticated download/upload/complete end-to-end — token form was declined.
+- [x] Prepare production publication requested by the user; external VPS rendering remains the worker's responsibility.
 
 # Мемы на лендинге
 - [x] Показать три своих ролика-примера в разделе про мемы.
