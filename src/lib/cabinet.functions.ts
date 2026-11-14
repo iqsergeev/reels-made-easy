@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { scheduleSlots } from "./cabinet-content";
 import { COUNTED_BATCH_STATUSES, needsPayment } from "./demo-limit";
+import { parseCodeWordMode } from "./code-words";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -59,8 +60,13 @@ export const getCabinetState = createServerFn({ method: "GET" })
       throw new Error("Не удалось загрузить профиль.");
     }
     const active = hasActiveSubscription(profile);
-    // Кодовое слово читаем отдельно: до миграции 0008 колонки нет, и кабинет не должен ломаться.
+    // Кодовое слово и бриф читаем отдельно: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
     const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
+    const { data: saved } = await db
+      .from("profiles")
+      .select("code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes")
+      .eq("user_id", context.userId)
+      .maybeSingle();
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
       .select("id, status, created_at, source_count")
@@ -136,6 +142,16 @@ export const getCabinetState = createServerFn({ method: "GET" })
     return {
       niche: profile?.niche ?? null,
       codeWord: brief?.code_word ?? null,
+      codeWordMode: parseCodeWordMode(saved?.code_word_mode),
+      /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
+      brief: {
+        about: saved?.about ?? "",
+        site: saved?.site_url ?? "",
+        product: saved?.brief_product ?? "",
+        audience: saved?.brief_audience ?? "",
+        tone: saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const),
+        notes: saved?.brief_notes ?? [],
+      },
       plan: active ? ("active" as const) : ("demo" as const),
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,

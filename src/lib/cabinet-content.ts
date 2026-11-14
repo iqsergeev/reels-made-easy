@@ -122,8 +122,16 @@ export type Brief = {
   niche: NicheId | "";
   product: string;
   audience: string;
+  /** Слово «на все» ролики; по умолчанию — из профиля. */
   codeWord: string;
+  /** Одно слово на все ролики или своё у каждого — выбирается при создании партии. */
+  codeWordMode: "single" | "per_reel";
   tone: "ty" | "vy";
+  /** Пара слов о себе и сайт из онбординга (если не было скриншота). */
+  about: string;
+  site: string;
+  /** Наблюдения по профилю (из скриншота или текста) — подсказка для хуков. */
+  notes: string[];
 };
 
 export const EMPTY_BRIEF: Brief = {
@@ -131,7 +139,11 @@ export const EMPTY_BRIEF: Brief = {
   product: "",
   audience: "",
   codeWord: "",
+  codeWordMode: "single",
   tone: "ty",
+  about: "",
+  site: "",
+  notes: [],
 };
 
 /** Экраны кабинета. Онбординг показывается один раз, пока ниша не выбрана. */

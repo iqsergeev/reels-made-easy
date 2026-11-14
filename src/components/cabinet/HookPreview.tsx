@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Eyebrow, Lead } from "./ChoiceChip";
 import type { UploadedClip } from "./StartStep";
 import { generateHookPreview, saveCodeWord } from "@/lib/hook-preview.functions";
 import { createReelBatch } from "@/lib/reel-batches.functions";
-import { CODE_WORD_MAX, HOOK_TEXT_MAX, normalizeCodeWord, withCodeWord } from "@/lib/hook-text";
+import { HOOK_TEXT_MAX, hasCodeWord, normalizeCodeWord } from "@/lib/hook-text";
+import { resolveCodeWords, retargetHook, type CodeWordMode } from "@/lib/code-words";
+import { CodeWordInput, CodeWordPicker } from "./CodeWordPicker";
 import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -16,20 +17,19 @@ import { useT } from "@/lib/cabinet-i18n";
 /**
  * Предпросмотр хуков перед сборкой: по одному на каждую подложку.
  * Хуки пишет сервер (AI или заготовки ниши), человек может поправить текст,
- * сменить кодовое слово или перегенерировать. Подтверждение создаёт партию.
+ * выбрать кодовое слово — одно на все или своё у каждого ролика — или
+ * перегенерировать. Подтверждение создаёт партию.
  */
 export function HookPreview({
   clips,
   brief,
-  notes,
   onCodeWord,
   onQueued,
   onBack,
 }: {
   clips: UploadedClip[];
   brief: Brief;
-  notes: string[];
-  onCodeWord: (codeWord: string) => void;
+  onCodeWord: (patch: Pick<Brief, "codeWord" | "codeWordMode">) => void;
   onQueued: () => void;
   onBack: () => void;
 }) {
@@ -38,77 +38,90 @@ export function HookPreview({
   const generate = useServerFn(generateHookPreview);
   const queueBatch = useServerFn(createReelBatch);
   const storeCodeWord = useServerFn(saveCodeWord);
+  const [mode, setMode] = useState<CodeWordMode>(brief.codeWordMode);
   const [codeWord, setCodeWord] = useState(normalizeCodeWord(brief.codeWord));
+  /** Слова роликов в режиме «своё на каждый»; пустое — слово «на все». */
+  const [words, setWords] = useState<string[]>(() => clips.map(() => ""));
   const [hooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
   const [loading, setLoading] = useState<number | "all" | null>("all");
   const [source, setSource] = useState<"ai" | "templates" | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const effective = resolveCodeWords(mode, codeWord, words, clips.length);
+  /** Какое слово сейчас стоит в каждом хуке — чтобы менять его на новое. */
+  const applied = useRef<string[]>(effective);
 
   const request = useCallback(
-    (word: string) =>
+    (word: string, perReel: string[] | null) =>
       generate({
         data: {
           niche: brief.niche || null,
           codeWord: word,
+          ...(perReel ? { codeWords: perReel } : {}),
           product: brief.product.slice(0, 200),
           audience: brief.audience.slice(0, 200),
           tone: brief.tone,
-          notes: notes.slice(0, 5).map((n) => n.slice(0, 300)),
+          notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+          about: brief.about.slice(0, 600),
           lang,
           count: clips.length,
         },
       }),
-    [generate, brief, notes, clips.length, lang],
+    [generate, brief, clips.length, lang],
   );
 
   const regenerate = useCallback(
-    async (index: number | "all", word: string) => {
+    async (index: number | "all", eff: string[]) => {
       setLoading(index);
       setError("");
       try {
-        const res = await request(word);
+        const res = await request(normalizeCodeWord(codeWord), mode === "per_reel" ? eff : null);
         setSource(res.source);
         setHooks((current) =>
           index === "all" ? res.hooks : current.map((h, i) => (i === index ? res.hooks[i]! : h)),
         );
+        applied.current = index === "all" ? eff : applied.current.map((w, i) => (i === index ? eff[i]! : w));
       } catch {
         setError(t.hooks.errGenerate);
       } finally {
         setLoading(null);
       }
     },
-    [request, t],
+    [request, t, mode, codeWord],
   );
 
   useEffect(() => {
-    void regenerate("all", codeWord);
+    void regenerate("all", effective);
     // Первые хуки — один раз при открытии экрана.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => () => clips.forEach((c) => URL.revokeObjectURL(c.previewUrl)), [clips]);
 
-  /** Новое кодовое слово: подставляем его во все хуки, не дожидаясь генерации. */
-  function applyCodeWord() {
-    const next = normalizeCodeWord(codeWord);
-    const previous = normalizeCodeWord(brief.codeWord);
-    setCodeWord(next);
+  /** Слова поменялись: меняем их во всех хуках, не дожидаясь генерации. */
+  function applyWords(nextMode = mode, nextWord = codeWord, nextWords = words) {
+    const eff = resolveCodeWords(nextMode, nextWord, nextWords, clips.length);
+    // Снимок до обновления: функция в setHooks выполнится позже, когда ref уже новый.
+    const prev = applied.current;
     setHooks((current) =>
-      current.map((h) => withCodeWord(h.split(previous).join(next), next, lang, brief.tone)),
+      current.map((h, i) => (h ? retargetHook(h, prev[i] ?? eff[i]!, eff[i]!, lang, brief.tone) : h)),
     );
-    onCodeWord(next);
+    applied.current = eff;
+    onCodeWord({ codeWord: normalizeCodeWord(nextWord), codeWordMode: nextMode });
+    return eff;
   }
 
   async function confirm() {
-    const word = normalizeCodeWord(codeWord);
-    const final = hooks.map((h) => withCodeWord(h, word, lang, brief.tone));
+    const eff = resolveCodeWords(mode, codeWord, words, clips.length);
+    const final = hooks.map((h, i) => retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone));
     setHooks(final);
+    applied.current = eff;
     setSubmitting(true);
     setError("");
     try {
-      void storeCodeWord({ data: { codeWord: word } }).catch(() => undefined);
-      onCodeWord(word);
+      const word = normalizeCodeWord(codeWord);
+      void storeCodeWord({ data: { codeWord: word, mode } }).catch(() => undefined);
+      onCodeWord({ codeWord: word, codeWordMode: mode });
       const result = await queueBatch({
         data: {
           assets: clips.map((c, i) => ({
@@ -117,6 +130,7 @@ export function HookPreview({
             size: c.size,
             contentType: c.contentType,
             hookText: final[i]!,
+            codeWord: eff[i]!,
           })),
           niche: brief.niche || null,
           lang,
@@ -142,26 +156,28 @@ export function HookPreview({
       <h1 className="mt-2 text-[32px] leading-tight">{t.hooks.title}</h1>
       <Lead>{t.hooks.lead}</Lead>
 
-      <div className="mt-6 flex max-w-[520px] flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="flex flex-1 flex-col gap-1.5 text-sm text-muted-foreground">
-          {t.hooks.codeWord}
-          <Input
-            value={codeWord}
-            maxLength={CODE_WORD_MAX}
-            onChange={(e) => setCodeWord(e.target.value)}
-            onBlur={applyCodeWord}
-            className="h-12 uppercase"
-          />
-        </label>
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <CodeWordPicker
+          mode={mode}
+          word={codeWord}
+          disabled={submitting}
+          onMode={(next) => {
+            setMode(next);
+            applyWords(next);
+          }}
+          onWord={setCodeWord}
+          onWordBlur={() => {
+            const next = normalizeCodeWord(codeWord);
+            setCodeWord(next);
+            applyWords(mode, next);
+          }}
+        />
         <Button
           variant="outline"
           size="lg"
           className="h-12"
           disabled={busy}
-          onClick={() => {
-            applyCodeWord();
-            void regenerate("all", normalizeCodeWord(codeWord));
-          }}
+          onClick={() => void regenerate("all", applyWords())}
         >
           {loading === "all" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
           {t.hooks.regenerateAll}
@@ -203,14 +219,24 @@ export function HookPreview({
               onChange={(e) => setHooks((cur) => cur.map((h, j) => (j === i ? e.target.value : h)))}
               className="text-sm"
             />
-            {hooks[i] && !hooks[i]!.toUpperCase().includes(normalizeCodeWord(codeWord)) && (
+            {mode === "per_reel" && (
+              <CodeWordInput
+                index={i}
+                value={words[i] ?? ""}
+                fallback={codeWord}
+                disabled={submitting}
+                onChange={(value) => setWords((cur) => cur.map((w, j) => (j === i ? value : w)))}
+                onBlur={() => applyWords()}
+              />
+            )}
+            {hooks[i] && !hasCodeWord(hooks[i]!, effective[i]!) && (
               <p className="px-1 text-xs text-destructive">{t.hooks.noCodeWord}</p>
             )}
             <Button
               variant="ghost"
               size="sm"
               disabled={busy}
-              onClick={() => void regenerate(i, normalizeCodeWord(codeWord))}
+              onClick={() => void regenerate(i, applyWords())}
             >
               {loading === i ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
               {t.hooks.another}

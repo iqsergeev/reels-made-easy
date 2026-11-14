@@ -25,7 +25,9 @@ import {
   type UploadStatus,
 } from "@/lib/upload-queue";
 import { applyPickLimit, isMobileViewport, uploadLimits } from "@/lib/upload-limits";
-import { Lead } from "./ChoiceChip";
+import { Eyebrow } from "./ChoiceChip";
+import { CodeWordInput, CodeWordPicker } from "./CodeWordPicker";
+import { resolveCodeWords, type CodeWordMode } from "@/lib/code-words";
 import type { NicheId } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -58,12 +60,19 @@ export function StartStep({
   niche,
   mode = "full",
   onUploaded,
+  codeWord = "",
+  codeWordMode = "single",
+  onCodeWord,
 }: {
   onQueued: () => void;
   niche: NicheId | "";
   /** demo — ровно три подложки и переход к хукам; full — после оплаты, без лимита партий. */
   mode?: "demo" | "full";
   onUploaded?: (clips: UploadedClip[]) => void;
+  /** Кодовое слово «на все» и режим — для платной партии, где нет экрана хуков. */
+  codeWord?: string;
+  codeWordMode?: CodeWordMode;
+  onCodeWord?: (patch: { codeWord: string; codeWordMode: CodeWordMode }) => void;
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -83,6 +92,10 @@ export function StartStep({
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [wordMode, setWordMode] = useState<CodeWordMode>(codeWordMode);
+  const [word, setWord] = useState(codeWord);
+  /** Слова роликов в режиме «своё на каждый», по id файла. */
+  const [words, setWords] = useState<Record<string, string>>({});
   const uploads = useRef(new Map<string, VideoUpload>());
   const running = useRef(new Set<string>());
   const userId = useRef<string | null>(null);
@@ -247,13 +260,16 @@ export function StartStep({
     setError("");
     setSubmitting(true);
     try {
+      const eff = resolveCodeWords(wordMode, word, files.map((item) => words[item.id]), files.length);
+      onCodeWord?.({ codeWord: word, codeWordMode: wordMode });
       const result = await queueBatch({
         data: {
-          assets: files.map((item) => ({
+          assets: files.map((item, i) => ({
             path: item.path ?? "",
             name: item.file.name,
             size: item.file.size,
             contentType: item.contentType,
+            codeWord: eff[i]!,
           })),
           niche: niche || null,
           lang,
@@ -276,14 +292,11 @@ export function StartStep({
     <>
       {demo ? (
         <>
-          <h1 className="text-[32px] leading-tight">{t.upload.demoTitle}</h1>
-          <Lead>{t.upload.demoLead}</Lead>
+          <Eyebrow>{t.upload.demoEyebrow}</Eyebrow>
+          <h1 className="mt-2 text-[32px] leading-tight">{t.upload.demoTitle}</h1>
         </>
       ) : (
-        <>
-          <h1 className="text-[32px] leading-tight">{t.upload.title}</h1>
-          <Lead>{t.upload.lead}</Lead>
-        </>
+        <h1 className="text-[32px] leading-tight">{t.upload.title}</h1>
       )}
 
       <input
@@ -459,6 +472,18 @@ export function StartStep({
                     <X className="size-4" aria-hidden="true" />
                   </Button>
                 </div>
+                {!demo && wordMode === "per_reel" && (
+                  <div className="mt-1.5 pl-7 sm:pl-8">
+                    <CodeWordInput
+                      index={files.indexOf(item)}
+                      value={words[item.id] ?? ""}
+                      fallback={word}
+                      disabled={submitting}
+                      onChange={(value) => setWords((cur) => ({ ...cur, [item.id]: value }))}
+                      className="max-w-[260px]"
+                    />
+                  </div>
+                )}
                 <div className="mt-1.5 flex items-center gap-3 pl-7 sm:pl-8">
                   <Progress
                     value={item.status === "uploaded" ? 100 : uploadPercent(item.loaded, item.size)}
@@ -485,6 +510,17 @@ export function StartStep({
           {summary.failed > 0 && summary.pending === 0 && (
             <p className="mt-3 text-sm text-destructive">{t.upload.notAllUploaded}</p>
           )}
+          {!demo && (
+            <div className="mt-5 border-t border-border pt-4">
+              <CodeWordPicker
+                mode={wordMode}
+                word={word}
+                disabled={submitting}
+                onMode={setWordMode}
+                onWord={setWord}
+              />
+            </div>
+          )}
           <Button
             variant="hero"
             size="xl"
@@ -505,16 +541,6 @@ export function StartStep({
           </Button>
         </section>
       )}
-
-      <div className="mt-9 grid max-w-[820px] gap-3 sm:grid-cols-3">
-        {t.upload.steps.map((s) => (
-          <div key={s.n} className="rounded-lg border border-border bg-card p-5 shadow-card">
-            <div className="font-display text-[13px] text-brand">{s.n}</div>
-            <div className="mt-2 font-semibold">{s.title}</div>
-            <div className="mt-1 text-sm text-muted-foreground">{s.note}</div>
-          </div>
-        ))}
-      </div>
     </>
   );
 }

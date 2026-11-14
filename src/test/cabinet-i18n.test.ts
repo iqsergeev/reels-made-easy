@@ -27,7 +27,6 @@ describe("cabinet dictionaries", () => {
     expect(keyPaths(en).sort()).toEqual(keyPaths(ru).sort());
   });
   it("list arrays have the same length", () => {
-    expect(en.upload.steps).toHaveLength(ru.upload.steps.length);
     expect(en.upload.folderSteps).toHaveLength(ru.upload.folderSteps.length);
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
     expect(en.calendar.weekDays).toHaveLength(ru.calendar.weekDays.length);

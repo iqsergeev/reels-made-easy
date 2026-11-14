@@ -1,111 +1,128 @@
+import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowRight, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
-import { NICHES, type Brief } from "@/lib/cabinet-content";
-import { useT } from "@/lib/cabinet-i18n";
+import { Textarea } from "@/components/ui/textarea";
+import { Eyebrow } from "./ChoiceChip";
 import { ProfileScanCard } from "./ProfileScanCard";
+import type { Brief } from "@/lib/cabinet-content";
+import { ABOUT_MAX, SITE_MAX, fallbackBrief, isInstagramUrl, normalizeSiteUrl } from "@/lib/brief-infer";
+import { inferBrief } from "@/lib/brief.functions";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 
-const TONES: { id: Brief["tone"]; key: "toneTy" | "toneVy" }[] = [
-  { id: "ty", key: "toneTy" },
-  { id: "vy", key: "toneVy" },
-];
+/** Что первый шаг отдаёт кабинету: бриф без кодового слова и режима. */
+export type OnboardResult = Pick<Brief, "niche" | "product" | "audience" | "tone" | "about" | "site" | "notes">;
 
-/** Нишу спрашиваем один раз: без неё хуки выходят общими. */
-export function OnboardStep({
-  brief,
-  onChange,
-  onFinish,
-  onScanNotes,
-}: {
-  brief: Brief;
-  onChange: (patch: Partial<Brief>) => void;
-  onFinish: () => void;
-  onScanNotes?: (notes: string[]) => void;
-}) {
+/**
+ * Шаг 1: понять направление человека. Ровно два пути — скриншот Instagram
+ * или пара слов о себе (+ сайт). Нишу, продукт, аудиторию и обращение
+ * выводит сервис; ничего больше не спрашиваем.
+ */
+export function OnboardStep({ onDone }: { onDone: (result: OnboardResult) => void }) {
+  const { lang } = useLang();
   const t = useT();
-  const niche = NICHES.find((n) => n.id === brief.niche);
-  const [phProduct, phAudience] = niche ? t.niches[niche.id].placeholders : t.defaultPlaceholders;
+  const infer = useServerFn(inferBrief);
+  const [about, setAbout] = useState("");
+  const [site, setSite] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
+
+  async function submitAbout() {
+    const text = about.trim();
+    if (text.length < 2) return setError(t.onboard.errAbout);
+    const url = site.trim() ? normalizeSiteUrl(site) : null;
+    if (site.trim() && !url) return setError(t.onboard.errSite);
+    if (isInstagramUrl(url)) return setError(t.onboard.instaLink);
+    setError("");
+    setBusy(true);
+    try {
+      const res = await infer({ data: { about: text, site: url ?? "", lang } });
+      onDone({ ...res.brief, about: text, site: res.site ?? "" });
+    } catch {
+      // Сервер недоступен — не держим человека на шаге: разбор по ключевым словам.
+      onDone({ ...fallbackBrief(text), about: text, site: url ?? "" });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
-    <>
+    <section className="max-w-[880px]">
       <Eyebrow>{t.onboard.eyebrow}</Eyebrow>
-      <h1 className="mt-2 text-[32px] leading-tight">{t.onboard.title}</h1>
-      <Lead>{t.onboard.lead}</Lead>
+      <h1 className="mt-2 text-[24px] leading-tight sm:text-[28px]">{t.onboard.title}</h1>
 
-      <ProfileScanCard onFilled={onChange} onNotes={onScanNotes} />
+      <div className="mt-6 grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr]">
+        <ProfileScanCard
+          disabled={busy}
+          onBusy={setScanning}
+          onDone={(scan) =>
+            onDone({
+              niche: scan.niche,
+              product: scan.product,
+              audience: scan.audience,
+              tone: scan.tone,
+              notes: scan.notes,
+              about: "",
+              site: "",
+            })
+          }
+        />
 
-      <h2 className="mt-7 text-[17px]">{t.onboard.pickNiche}</h2>
-      <div className="mt-3 grid max-w-[760px] gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {NICHES.map((n) => (
-          <ChoiceChip
-            key={n.id}
-            active={brief.niche === n.id}
-            onClick={() => onChange({ niche: n.id })}
-            className="min-h-[60px] py-3"
+        <div className="flex items-center justify-center text-sm text-muted-foreground" aria-hidden="true">
+          {t.onboard.or}
+        </div>
+
+        <form
+          className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-card"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitAbout();
+          }}
+        >
+          <label htmlFor="onboard-about" className="font-display text-[19px] font-semibold">
+            {t.onboard.aboutTitle}
+          </label>
+          <Textarea
+            id="onboard-about"
+            value={about}
+            maxLength={ABOUT_MAX}
+            rows={3}
+            placeholder={t.onboard.aboutPlaceholder}
+            onChange={(e) => setAbout(e.target.value)}
+            className="mt-3 text-base"
+          />
+          <Input
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            aria-label={t.onboard.sitePlaceholder}
+            value={site}
+            maxLength={SITE_MAX}
+            placeholder={t.onboard.sitePlaceholder}
+            onChange={(e) => setSite(e.target.value)}
+            className="mt-2 h-12 text-base"
+          />
+          <Button
+            type="submit"
+            variant="hero"
+            size="xl"
+            className="mt-4 w-full sm:w-auto sm:self-start"
+            disabled={busy || scanning}
           >
-            {t.niches[n.id].label}
-          </ChoiceChip>
-        ))}
+            {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
+            {busy ? t.onboard.thinking : t.onboard.next}
+          </Button>
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </form>
       </div>
-
-      <div className="mt-4 max-w-[760px] rounded-lg border border-peach/60 bg-accent p-5">
-        <div className="text-xs font-extrabold uppercase tracking-wide text-brand">
-          {t.onboard.hookSound}
-        </div>
-        <p className="mt-2 font-display text-[19px] leading-snug">
-          {niche ? t.niches[niche.id].sampleHook : t.onboard.pickForSample}
-        </p>
-      </div>
-
-      <div className="mt-6 grid max-w-[760px] gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {t.onboard.product}
-          <Input
-            value={brief.product}
-            placeholder={phProduct}
-            onChange={(e) => onChange({ product: e.target.value })}
-            className="h-12"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {t.onboard.audience}
-          <Input
-            value={brief.audience}
-            placeholder={phAudience}
-            onChange={(e) => onChange({ audience: e.target.value })}
-            className="h-12"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {t.onboard.codeWord}
-          <Input
-            value={brief.codeWord}
-            placeholder={t.onboard.codeWordPlaceholder}
-            onChange={(e) => onChange({ codeWord: e.target.value })}
-            className="h-12"
-          />
-        </label>
-        <div className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {t.onboard.tone}
-          <div className="flex gap-2">
-            {TONES.map((tone) => (
-              <ChoiceChip
-                key={tone.id}
-                active={brief.tone === tone.id}
-                onClick={() => onChange({ tone: tone.id })}
-                className="h-12 flex-1 text-center"
-              >
-                {t.onboard[tone.key]}
-              </ChoiceChip>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <Button variant="hero" size="xl" className="mt-7" onClick={onFinish}>
-        {t.onboard.finish}
-      </Button>
-      <div className="mt-2.5 text-[13px] text-muted-foreground">{t.onboard.changeLater}</div>
-    </>
+    </section>
   );
 }

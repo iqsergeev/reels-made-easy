@@ -42,6 +42,8 @@ export type HookBrief = {
   audience: string;
   tone: "ty" | "vy";
   notes: string[];
+  /** Пара слов о себе из онбординга (если человек выбрал форму, а не скриншот). */
+  about?: string;
   lang: HookLang;
 };
 
@@ -57,6 +59,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number): Promi
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const context = [
     `Ниша: ${label}.`,
+    brief.about && `Автор о себе: ${brief.about}.`,
     brief.product && `Что продаёт автор: ${brief.product}.`,
     brief.audience && `Кому это нужно: ${brief.audience}.`,
     brief.notes.length ? `Наблюдения по Instagram-профилю: ${brief.notes.join("; ")}.` : "",

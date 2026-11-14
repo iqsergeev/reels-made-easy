@@ -19,6 +19,9 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return data?.[0] ?? null;
     },
     async assets(batchId) {
+      // Since migration 0013 every asset may carry its own code word.
+      const withWords = await db.from("reel_batch_assets").select("object_path,file_name,hook_text,code_word").eq("batch_id", batchId).order("created_at").order("id");
+      if (!withWords.error) return withWords.data ?? [];
       const withHooks = await db.from("reel_batch_assets").select("object_path,file_name,hook_text").eq("batch_id", batchId).order("created_at").order("id");
       if (!withHooks.error) return withHooks.data ?? [];
       // Before migration 0008 the hook_text column does not exist yet.

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { fallbackHooks, type HookLang } from "./cabinet-content";
+import { withCodeWord } from "./hook-text";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
 export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null };
@@ -16,7 +17,7 @@ export function demoWatermarkText(lang: string | null | undefined): string {
 
 export interface WorkerStore {
   claim(): Promise<WorkerBatch | null>;
-  assets(batchId: string): Promise<{ object_path: string; file_name: string; hook_text?: string | null }[]>;
+  assets(batchId: string): Promise<{ object_path: string; file_name: string; hook_text?: string | null; code_word?: string | null }[]>;
   download(path: string, seconds: number): Promise<string>;
   batch(id: string): Promise<WorkerBatch | null>;
   upload(path: string): Promise<string>;
@@ -86,8 +87,13 @@ export async function handleRenderWorker(
             (deps.log ?? console.error)("Hook generation failed, using niche presets");
           }
         }
+        // Сгенерированный хук получает кодовое слово ролика, если оно выбрано (миграция 0013).
+        const hookFor = (index: number) => {
+          const word = assets[index]!.code_word?.trim();
+          return word ? withCodeWord(hooks[index]!, word, lang) : hooks[index]!;
+        };
         const signed = await Promise.all(assets.map(async (asset, index) => ({
-          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: approved[index] || hooks[index]!,
+          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: approved[index] || hookFor(index),
         })));
         // Optional field: older workers ignore it. Paid batches omit it so the video stays clean.
         const paid = store.hasActivePlan ? await store.hasActivePlan(batch.user_id) : true;
