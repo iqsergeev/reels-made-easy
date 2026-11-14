@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Image as ImageIcon, ImageUp, LoaderCircle, RotateCcw, X } from "lucide-react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { LoaderCircle, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   MAX_SHOTS,
@@ -10,19 +10,21 @@ import {
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
+/** Управление выбором файлов с кнопки «Загрузить скриншот» на шаге 1. */
+export type ProfileScanHandle = { open: () => void };
+
 /**
- * Путь «скриншот профиля» на первом шаге: выбрал картинку — разбор стартует сам,
- * без лишней кнопки. Удачный разбор сразу ведёт дальше (onDone).
+ * Разбор скриншота профиля: скрытый input и статус после выбора файла.
+ * Удачный разбор сразу ведёт дальше (onDone).
  */
-export function ProfileScanCard({
-  onDone,
-  disabled = false,
-  onBusy,
-}: {
-  onDone: (scan: ProfileScan) => void;
-  disabled?: boolean;
-  onBusy?: (busy: boolean) => void;
-}) {
+export const ProfileScanCard = forwardRef<
+  ProfileScanHandle,
+  {
+    onDone: (scan: ProfileScan) => void;
+    disabled?: boolean;
+    onBusy?: (busy: boolean) => void;
+  }
+>(function ProfileScanCard({ onDone, disabled = false, onBusy }, ref) {
   const input = useRef<HTMLInputElement>(null);
   const { lang } = useLang();
   const t = useT();
@@ -31,6 +33,12 @@ export function ProfileScanCard({
   /** error — наша проверка файлов, notice — ответ сервиса: он не ошибка пользователя. */
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useImperativeHandle(ref, () => ({
+    open: () => {
+      if (!busy && !disabled) input.current?.click();
+    },
+  }));
 
   async function run(files: File[]) {
     setError("");
@@ -69,16 +77,10 @@ export function ProfileScanCard({
     setNotice("");
   }
 
-  return (
-    <section
-      aria-label={t.scan.aria}
-      className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-card"
-    >
-      <div className="flex items-center gap-2 font-display text-[19px] font-semibold">
-        <ImageIcon className="size-5 text-brand" aria-hidden="true" />
-        {t.onboard.shotTitle}
-      </div>
+  const visible = shots.length > 0 || error || notice;
 
+  return (
+    <section aria-label={t.scan.aria} className={visible ? "mt-4" : undefined}>
       <input
         ref={input}
         type="file"
@@ -93,7 +95,7 @@ export function ProfileScanCard({
       />
 
       {shots.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {shots.map((s, i) => (
             <div key={s.url} className="relative">
               <img
@@ -116,30 +118,24 @@ export function ProfileScanCard({
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-2 pt-4">
+      {notice && shots.length > 0 && !busy && (
         <Button
-          variant="hero"
+          variant="outline"
           size="xl"
-          className="w-full"
-          onClick={() => input.current?.click()}
-          disabled={busy || disabled}
+          className="mt-3 w-full"
+          onClick={() => void run(shots.map((s) => s.file))}
         >
-          {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImageUp aria-hidden="true" />}
-          {busy ? t.scan.reading : t.scan.pick}
+          <RotateCcw aria-hidden="true" />
+          {t.scan.retry}
         </Button>
-        {notice && shots.length > 0 && !busy && (
-          <Button
-            variant="outline"
-            size="xl"
-            className="w-full"
-            onClick={() => void run(shots.map((s) => s.file))}
-          >
-            <RotateCcw aria-hidden="true" />
-            {t.scan.retry}
-          </Button>
-        )}
-      </div>
+      )}
 
+      {busy && (
+        <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+          {t.scan.reading}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">
           {error}
@@ -152,4 +148,6 @@ export function ProfileScanCard({
       )}
     </section>
   );
-}
+});
+
+ProfileScanCard.displayName = "ProfileScanCard";
