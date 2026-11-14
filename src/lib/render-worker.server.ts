@@ -32,7 +32,11 @@ const uploadInput = batchInput.extend({ sequence }).strict();
 const completeInput = batchInput.extend({
   outputs: z.array(z.object({ sequence, object_path: z.string().min(1).max(700), hook_text: z.string().max(2000) }).strict()).min(1).max(500),
 }).strict();
-const failInput = batchInput.extend({ error: z.string().trim().min(1).max(2000) }).strict();
+// Длинный текст ошибки (ffmpeg кладёт в него всю команду и stderr) не повод отвечать 400:
+// тогда партия навсегда остаётся в processing. Обрезаем до 2000 символов; размер тела ограничен 2 МБ выше.
+const failInput = batchInput.extend({
+  error: z.string().transform((text) => text.trim().slice(0, 2000) || "Render failed"),
+}).strict();
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function handleRenderWorker(
