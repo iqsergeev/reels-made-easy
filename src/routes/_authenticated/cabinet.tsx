@@ -252,7 +252,7 @@ function CabinetPage() {
     setScreen(next);
   };
 
-  /** «Новая партия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
+  /** «Reels» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
     if (next === "start" && screen !== "queued" && screen !== "done") {
       if (activeBatches.length) return go("queued");

@@ -5,17 +5,34 @@ import type { CabinetQueue } from "@/lib/cabinet.functions";
 
 const batchWord = (n: number) => plural(n, "партия", "партии", "партий");
 
+/**
+ * Вкладка «Reels» (раньше «Партия»). Её id в коде остаётся "start" — это экран загрузки,
+ * на который ссылается роут кабинета; переименовывать его значит трогать весь роут.
+ */
+export const REELS_TAB = "start" satisfies Screen;
+
+/** Экраны, которые относятся к вкладке «Reels»: загрузка, хуки, очередь, монтаж, готовые ролики. */
+export function isReelsScreen(screen: Screen) {
+  return (
+    screen === REELS_TAB ||
+    screen === "hooks" ||
+    screen === "queued" ||
+    screen === "magic" ||
+    screen === "done"
+  );
+}
+
 const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[] = [
-  { id: "start", label: "Новая партия", short: "Партия", icon: Wand2 },
+  { id: REELS_TAB, label: "Reels", short: "Reels", icon: Wand2 },
   { id: "memes", label: "Мемы", short: "Мемы", icon: Laugh },
   { id: "calendar", label: "Календарь", short: "Календарь", icon: CalendarDays },
   { id: "settings", label: "Настройки", short: "Настройки", icon: Settings },
 ];
 
-/** «Новая партия» подсвечена и пока идёт монтаж, и когда партия готова. */
+/** «Reels» подсвечена и пока идёт монтаж, и когда ролики готовы. */
 function isActive(section: Screen, screen: Screen) {
   if (section === screen) return true;
-  return section === "start" && (screen === "hooks" || screen === "queued" || screen === "magic" || screen === "done");
+  return section === REELS_TAB && isReelsScreen(screen);
 }
 
 type NavProps = {
@@ -109,7 +126,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
             >
               <span className="relative">
                 <s.icon className="size-[22px]" aria-hidden="true" />
-                {s.id === "start" && count > 0 && (
+                {s.id === REELS_TAB && count > 0 && (
                   <span className="absolute -right-3 -top-1.5 rounded-full bg-peach px-1.5 text-[10px] font-bold leading-4 text-peach-foreground">
                     {count}
                   </span>

@@ -291,7 +291,7 @@ export function StartStep({
         </>
       ) : (
         <>
-          <h1 className="text-[32px] leading-tight">Новая партия Reels</h1>
+          <h1 className="text-[32px] leading-tight">Новые Reels</h1>
           <Lead>
             Закинь видео — остальное сделаем сами: отсортируем, напишем хуки под твою нишу и
             смонтируем партию роликов на две недели вперёд.
