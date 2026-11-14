@@ -425,7 +425,6 @@ function CabinetPage() {
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
               onChanged={() => void refresh(false)}
-              paymentRequired={locked}
               onNewBatch={() => go("start")}
             />
           )}
