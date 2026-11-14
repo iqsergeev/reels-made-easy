@@ -187,7 +187,7 @@ export function HookPreview({
                 preload="metadata"
                 className="size-full object-cover"
               />
-              <div className="absolute inset-x-2 bottom-3 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white">
+              <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
                 {loading === "all" || loading === i ? t.hooks.writing : hooks[i]}
               </div>
             </div>

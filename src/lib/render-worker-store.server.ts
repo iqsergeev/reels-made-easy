@@ -1,4 +1,5 @@
 import type { WorkerStore } from "@/lib/render-worker.server";
+import { hasActiveSubscription } from "@/lib/subscription";
 
 export async function createWorkerStore(): Promise<WorkerStore> {
   // This module is loaded only after the worker credential has been verified.
@@ -49,6 +50,16 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       const { data, error } = await db.from("reel_batches").update({ status: "failed" }).eq("id", id).eq("status", "processing").select("id");
       if (error) throw new Error("Fail update failed");
       return (data?.length ?? 0) === 1;
+    },
+    async hasActivePlan(userId) {
+      const { data, error } = await db
+        .from("profiles")
+        .select("subscription_status, subscription_expires_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+      // On a profile read error treat the batch as demo: better a watermark than a failed render.
+      if (error) return false;
+      return hasActiveSubscription(data);
     },
   };
 }
