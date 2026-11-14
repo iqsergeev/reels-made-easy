@@ -1,13 +1,17 @@
 import { Lead } from "./ChoiceChip";
 import { AccountSettings } from "./AccountSettings";
+import { LanguageSettings } from "./LanguageSettings";
+import { useT } from "@/lib/cabinet-i18n";
 
-/** «Настройки» — только аккаунт: почта, пароль, документы. Ниша живёт во вкладке «Reels». */
+/** «Настройки» — язык и аккаунт: почта, пароль, документы. Ниша живёт во вкладке «Reels». */
 export function CabinetSettings({ passwordReset = false }: { passwordReset?: boolean }) {
+  const t = useT();
   return (
     <>
-      <h1 className="text-[32px] leading-tight">Настройки</h1>
-      <Lead>Почта для входа, пароль и документы. Нишу можно перенастроить во вкладке «Reels».</Lead>
+      <h1 className="text-[32px] leading-tight">{t.settings.title}</h1>
+      <Lead>{t.settings.lead}</Lead>
 
+      <LanguageSettings />
       <AccountSettings passwordReset={passwordReset} />
     </>
   );

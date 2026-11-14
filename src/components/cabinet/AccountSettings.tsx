@@ -4,6 +4,8 @@ import { CheckCircle2, FileText, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { accountInfo, changeEmail, changePassword, sendPasswordReset } from "@/lib/auth";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 import {
   MIN_PASSWORD_LENGTH,
   hasEmailIdentity,
@@ -51,6 +53,8 @@ const card = "mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:
 
 /** Почта для входа, пароль и документы. Бэкенд — только через src/lib/auth.ts. */
 export function AccountSettings({ passwordReset = false }: { passwordReset?: boolean }) {
+  const { lang } = useLang();
+  const t = useT();
   const [email, setEmail] = useState<string | null>(null);
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [hasPassword, setHasPassword] = useState(true);
@@ -87,11 +91,11 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
   async function submitEmail(event: FormEvent) {
     event.preventDefault();
     setEmailNotice(null);
-    const problem = validateNewEmail(newEmail, email);
+    const problem = validateNewEmail(newEmail, email, lang);
     setEmailError(problem ?? undefined);
     if (problem) return;
     setEmailBusy(true);
-    const result = await changeEmail(newEmail);
+    const result = await changeEmail(newEmail, lang);
     setEmailBusy(false);
     if (!result.ok) {
       setEmailNotice({ kind: "error", text: result.message });
@@ -102,18 +106,18 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
     setNewEmail("");
     setEmailNotice({
       kind: "ok",
-      text: `Отправили письмо со ссылкой на ${target}. Почта сменится, когда ты перейдёшь по ссылке. Если письмо пришло и на текущий адрес${email ? ` (${email})` : ""}, подтверди в обоих письмах.`,
+      text: t.settings.emailSent(target, email),
     });
   }
 
   async function submitPassword(event: FormEvent) {
     event.preventDefault();
     setPasswordNotice(null);
-    const errors = validatePasswordChange({ current, next, confirm }, requireCurrent);
+    const errors = validatePasswordChange({ current, next, confirm }, requireCurrent, lang);
     setPasswordErrors(errors);
     if (Object.keys(errors).length > 0) return;
     setPasswordBusy(true);
-    const result = await changePassword(requireCurrent ? current : null, next);
+    const result = await changePassword(requireCurrent ? current : null, next, lang);
     setPasswordBusy(false);
     if (!result.ok) {
       setPasswordNotice({ kind: "error", text: result.message });
@@ -125,20 +129,20 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
     setHasPassword(true);
     setPasswordNotice({
       kind: "ok",
-      text: "Пароль сохранён. Теперь входи с почтой и новым паролем.",
+      text: t.settings.passwordSaved,
     });
   }
 
   async function requestReset() {
     setPasswordNotice(null);
     setResetBusy(true);
-    const result = await sendPasswordReset();
+    const result = await sendPasswordReset(lang);
     setResetBusy(false);
     setPasswordNotice(
       result.ok
         ? {
             kind: "ok",
-            text: `Отправили ссылку на ${email ?? "твою почту"}. Перейди по ней — откроются настройки, и новый пароль можно будет задать без текущего.`,
+            text: t.settings.resetSent(email),
           }
         : { kind: "error", text: result.message },
     );
@@ -146,20 +150,21 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
 
   return (
     <>
-      <h2 className="mt-7 text-[17px]">Почта для входа</h2>
+      <h2 className="mt-7 text-[17px]">{t.settings.emailTitle}</h2>
       <form className={card} onSubmit={(event) => void submitEmail(event)} noValidate>
         <p className="text-sm text-muted-foreground">
-          Сейчас: <span className="break-all font-semibold text-foreground">{email ?? "…"}</span>
+          {t.settings.current}{" "}
+          <span className="break-all font-semibold text-foreground">{email ?? "…"}</span>
           {pendingEmail && pendingEmail !== email && (
             <>
               <br />
-              Ждёт подтверждения: <span className="break-all text-foreground">{pendingEmail}</span>
+              {t.settings.pending} <span className="break-all text-foreground">{pendingEmail}</span>
             </>
           )}
         </p>
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="min-w-0 flex-1">
-            <Field label="Новая почта" error={emailError}>
+            <Field label={t.settings.newEmail} error={emailError}>
               <Input
                 type="email"
                 inputMode="email"
@@ -174,28 +179,26 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
           </div>
           <Button type="submit" size="lg" className="h-12 w-full sm:w-auto" disabled={emailBusy}>
             {emailBusy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            Сменить почту
+            {t.settings.changeEmail}
           </Button>
         </div>
         <NoticeLine notice={emailNotice} />
       </form>
 
-      <h2 className="mt-8 text-[17px]">{requireCurrent ? "Пароль" : "Задать пароль"}</h2>
+      <h2 className="mt-8 text-[17px]">
+        {requireCurrent ? t.settings.passwordTitle : t.settings.setPasswordTitle}
+      </h2>
       <form className={card} onSubmit={(event) => void submitPassword(event)} noValidate>
         {!hasPassword && (
-          <p className="mb-4 text-sm text-muted-foreground">
-            Ты входишь без пароля. Задай его, чтобы входить по почте и паролю.
-          </p>
+          <p className="mb-4 text-sm text-muted-foreground">{t.settings.noPassword}</p>
         )}
         {passwordReset && hasPassword && (
-          <p className="mb-4 text-sm text-muted-foreground">
-            Ты пришёл по ссылке из письма — придумай новый пароль.
-          </p>
+          <p className="mb-4 text-sm text-muted-foreground">{t.settings.fromReset}</p>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           {requireCurrent && (
             <div className="sm:col-span-2 sm:max-w-[340px]">
-              <Field label="Текущий пароль" error={passwordErrors.current}>
+              <Field label={t.settings.currentPassword} error={passwordErrors.current}>
                 <Input
                   type="password"
                   autoComplete="current-password"
@@ -207,18 +210,18 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
               </Field>
             </div>
           )}
-          <Field label="Новый пароль" error={passwordErrors.next}>
+          <Field label={t.settings.newPassword} error={passwordErrors.next}>
             <Input
               type="password"
               autoComplete="new-password"
               value={next}
-              placeholder={`От ${MIN_PASSWORD_LENGTH} символов`}
+              placeholder={t.settings.passwordPlaceholder(MIN_PASSWORD_LENGTH)}
               onChange={(event) => setNext(event.target.value)}
               aria-invalid={Boolean(passwordErrors.next)}
               className="h-12"
             />
           </Field>
-          <Field label="Повтори новый пароль" error={passwordErrors.confirm}>
+          <Field label={t.settings.repeatPassword} error={passwordErrors.confirm}>
             <Input
               type="password"
               autoComplete="new-password"
@@ -232,7 +235,7 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
         <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button type="submit" size="lg" className="h-12 w-full sm:w-auto" disabled={passwordBusy}>
             {passwordBusy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {requireCurrent ? "Сменить пароль" : "Сохранить пароль"}
+            {requireCurrent ? t.settings.changePassword : t.settings.savePassword}
           </Button>
           {requireCurrent && (
             <button
@@ -241,14 +244,14 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
               onClick={() => void requestReset()}
               disabled={resetBusy}
             >
-              Не помню пароль или не задавал его
+              {t.settings.forgot}
             </button>
           )}
         </div>
         <NoticeLine notice={passwordNotice} />
       </form>
 
-      <h2 className="mt-8 text-[17px]">Документы</h2>
+      <h2 className="mt-8 text-[17px]">{t.settings.documents}</h2>
       <ul className={`${card} flex flex-col gap-3`}>
         <li>
           <Link
@@ -257,7 +260,7 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
             className="flex items-center gap-2 text-sm font-semibold underline-offset-2 hover:underline"
           >
             <FileText className="size-4 shrink-0 text-brand" aria-hidden="true" />
-            Публичная оферта
+            {t.settings.offer}
           </Link>
         </li>
         <li>
@@ -267,7 +270,7 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
             className="flex items-center gap-2 text-sm font-semibold underline-offset-2 hover:underline"
           >
             <FileText className="size-4 shrink-0 text-brand" aria-hidden="true" />
-            Политика конфиденциальности
+            {t.settings.privacy}
           </Link>
         </li>
       </ul>

@@ -1,9 +1,8 @@
 import { CalendarDays, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { plural, type Screen } from "@/lib/cabinet-content";
+import type { Screen } from "@/lib/cabinet-content";
+import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetQueue } from "@/lib/cabinet.functions";
-
-const batchWord = (n: number) => plural(n, "партия", "партии", "партий");
 
 /**
  * Вкладка «Reels» (раньше «Партия»). Её id в коде остаётся "start" — это экран загрузки,
@@ -23,10 +22,11 @@ export function isReelsScreen(screen: Screen) {
   );
 }
 
-/** «Настройки» в меню нет: они открываются кнопкой аккаунта вверху (и по ссылкам ?settings=). */
-const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[] = [
-  { id: REELS_TAB, label: "Reels", short: "Reels", icon: Wand2 },
-  { id: "calendar", label: "Календарь", short: "Календарь", icon: CalendarDays },
+/** «Настройки» в меню нет: они открываются кнопкой аккаунта вверху (и по ссылкам ?settings=).
+ *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
+const SECTIONS: { id: Screen; key: "reels" | "calendar"; icon: LucideIcon }[] = [
+  { id: REELS_TAB, key: "reels", icon: Wand2 },
+  { id: "calendar", key: "calendar", icon: CalendarDays },
 ];
 
 /** «Reels» подсвечена и пока идёт монтаж, и когда ролики готовы. */
@@ -47,9 +47,10 @@ const inWork = (q: CabinetQueue | null) => (q ? q.queued + q.processing : 0);
 
 /** Боковое меню — только на широком экране. */
 export function CabinetNav({ screen, onGo, queue }: NavProps) {
+  const t = useT();
   return (
     <nav
-      aria-label="Разделы кабинета"
+      aria-label={t.nav.sections}
       className="box-border hidden w-[270px] shrink-0 flex-col gap-1.5 border-r border-border px-4 py-6 lg:flex"
     >
       {SECTIONS.map((s) => (
@@ -65,33 +66,31 @@ export function CabinetNav({ screen, onGo, queue }: NavProps) {
           )}
         >
           <s.icon className="size-[18px]" aria-hidden="true" />
-          {s.label}
+          {t.nav[s.key]}
         </button>
       ))}
 
       <div className="mt-5 rounded-lg border border-border bg-stage p-4">
         <div className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
-          Сейчас в работе
+          {t.nav.inWorkTitle}
         </div>
         {!queue ? (
-          <div className="mt-2 text-[13px] text-muted-foreground">Загружаем…</div>
+          <div className="mt-2 text-[13px] text-muted-foreground">{t.nav.loading}</div>
         ) : inWork(queue) === 0 ? (
           <div className="mt-2 text-[13px] text-muted-foreground">
-            Очередь пуста.
-            {queue.ready > 0
-              ? ` Готово: ${queue.ready} ${batchWord(queue.ready)}.`
-              : " Загрузи видео, чтобы собрать партию."}
+            {t.nav.queueEmpty}
+            {queue.ready > 0 ? t.nav.readyCount(queue.ready) : t.nav.uploadToStart}
           </div>
         ) : (
           <>
             <div className="mt-2 font-display text-xl font-bold">{inWork(queue)}</div>
             <div className="text-[13px] text-muted-foreground">
-              {batchWord(inWork(queue))} в работе
+              {t.nav.batchesInWork(inWork(queue))}
             </div>
             <ul className="mt-2 space-y-0.5 text-[13px] text-muted-foreground">
-              {queue.queued > 0 && <li>В очереди: {queue.queued}</li>}
-              {queue.processing > 0 && <li>Монтируются: {queue.processing}</li>}
-              {queue.ready > 0 && <li>Готово: {queue.ready}</li>}
+              {queue.queued > 0 && <li>{t.nav.queued(queue.queued)}</li>}
+              {queue.processing > 0 && <li>{t.nav.processing(queue.processing)}</li>}
+              {queue.ready > 0 && <li>{t.nav.ready(queue.ready)}</li>}
             </ul>
           </>
         )}
@@ -103,10 +102,11 @@ export function CabinetNav({ screen, onGo, queue }: NavProps) {
 /** Нижняя панель — только на телефоне. Большим пальцем дотянуться проще,
  *  чем до меню наверху, поэтому разделы живут внизу экрана. */
 export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
+  const t = useT();
   const count = inWork(queue);
   return (
     <nav
-      aria-label="Разделы кабинета"
+      aria-label={t.nav.sections}
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
@@ -133,7 +133,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
                   </span>
                 )}
               </span>
-              {s.short}
+              {t.nav[s.key]}
             </button>
           );
         })}

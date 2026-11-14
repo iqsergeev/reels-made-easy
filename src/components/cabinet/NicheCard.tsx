@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceChip } from "./ChoiceChip";
 import { NICHES, type Brief } from "@/lib/cabinet-content";
+import { useT } from "@/lib/cabinet-i18n";
 
 type NicheProps = {
   brief: Brief;
@@ -12,6 +13,7 @@ type NicheProps = {
 
 /** Выбор ниши, продукта и кодового слова. Раньше жил в «Настройках». */
 export function NicheEditor({ brief, onChange }: NicheProps) {
+  const t = useT();
   return (
     <>
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -22,26 +24,26 @@ export function NicheEditor({ brief, onChange }: NicheProps) {
             onClick={() => onChange({ niche: n.id })}
             className="min-h-[60px] py-3"
           >
-            {n.label}
+            {t.niches[n.id].label}
           </ChoiceChip>
         ))}
       </div>
 
       <div className="mt-5 grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          Что продаёшь
+          {t.niche.product}
           <Input
             value={brief.product}
-            placeholder="Например: консультации по питанию"
+            placeholder={t.niche.productPlaceholder}
             onChange={(e) => onChange({ product: e.target.value })}
             className="h-12"
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          Кодовое слово в комментариях
+          {t.niche.codeWordLabel}
           <Input
             value={brief.codeWord}
-            placeholder="РИЛС"
+            placeholder={t.niche.codeWordPlaceholder}
             onChange={(e) => onChange({ codeWord: e.target.value })}
             className="h-12"
           />
@@ -58,31 +60,34 @@ export function NicheEditor({ brief, onChange }: NicheProps) {
 export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: () => void }) {
   const [editing, setEditing] = useState<Brief | null>(null);
   const [saved, setSaved] = useState(false);
+  const t = useT();
   const niche = NICHES.find((n) => n.id === brief.niche);
   const codeWord = brief.codeWord.trim();
 
   return (
     <section
-      aria-label="Ниша"
+      aria-label={t.niche.aria}
       className="mb-6 max-w-[820px] rounded-lg border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 text-sm">
           <div className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
-            Ниша
+            {t.niche.title}
           </div>
-          <div className="mt-1 text-[15px] font-semibold">{niche?.label ?? "Не выбрана"}</div>
+          <div className="mt-1 text-[15px] font-semibold">
+            {niche ? t.niches[niche.id].label : t.niche.none}
+          </div>
           {(codeWord || brief.product.trim()) && (
             <div className="mt-0.5 break-words text-muted-foreground">
               {brief.product.trim()}
               {brief.product.trim() && codeWord && " · "}
-              {codeWord && `Кодовое слово: ${codeWord}`}
+              {codeWord && t.niche.codeWord(codeWord)}
             </div>
           )}
           {saved && !editing && (
             <div role="status" className="mt-1 text-brand">
               <CheckCircle2 className="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />
-              Сохранили. Следующие ролики соберём под эту нишу.
+              {t.niche.saved}
             </div>
           )}
         </div>
@@ -97,7 +102,7 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
             }}
           >
             <SlidersHorizontal aria-hidden="true" />
-            Перенастроить нишу
+            {t.niche.reconfigure}
           </Button>
         )}
       </div>
@@ -116,7 +121,7 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
                 setSaved(true);
               }}
             >
-              Сохранить
+              {t.niche.save}
             </Button>
             <Button
               variant="ghost"
@@ -127,7 +132,7 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
                 setEditing(null);
               }}
             >
-              Отмена
+              {t.niche.cancel}
             </Button>
           </div>
         </div>

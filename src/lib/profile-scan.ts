@@ -10,6 +10,8 @@
  */
 import type { NicheId } from "./cabinet-content";
 import { scanProfile } from "./profile-scan.functions";
+import { cabinetDict } from "./cabinet-i18n";
+import type { Lang } from "./i18n";
 
 export type ProfileScan = {
   niche: NicheId;
@@ -27,14 +29,20 @@ export const SCAN_READY = true;
 /** Сколько скриншотов принимаем за раз. */
 export const MAX_SHOTS = 3;
 
-export async function scanProfileScreenshots(files: File[]): Promise<ScanResult> {
-  const bad = checkShots(files);
+export async function scanProfileScreenshots(
+  files: File[],
+  lang: Lang = "ru",
+): Promise<ScanResult> {
+  const bad = checkShots(files, lang);
   if (bad) return { ok: false, message: bad };
   try {
     const images = await Promise.all(files.map(toDataUrl));
-    return await scanProfile({ data: { images } });
+    const result = await scanProfile({ data: { images, lang } });
+    return result.ok
+      ? result
+      : { ok: false, message: cabinetDict(lang).serverError(result.message) };
   } catch {
-    return { ok: false, message: "Не получилось отправить скриншоты. Попробуй ещё раз." };
+    return { ok: false, message: cabinetDict(lang).scan.errSend };
   }
 }
 
@@ -48,12 +56,13 @@ function toDataUrl(file: File): Promise<string> {
 }
 
 /** Проверка файлов до отправки: только картинки и не больше разумного размера. */
-export function checkShots(files: File[]): string | null {
-  if (files.length === 0) return "Добавь хотя бы один скриншот";
-  if (files.length > MAX_SHOTS) return `Больше ${MAX_SHOTS} скриншотов за раз не берём`;
+export function checkShots(files: File[], lang: Lang = "ru"): string | null {
+  const t = cabinetDict(lang).scan;
+  if (files.length === 0) return t.errNone;
+  if (files.length > MAX_SHOTS) return t.errTooMany(MAX_SHOTS);
   for (const f of files) {
-    if (!f.type.startsWith("image/")) return "Нужны картинки: скриншот профиля или статистики";
-    if (f.size > 10 * 1024 * 1024) return "Слишком большой файл, до 10 МБ";
+    if (!f.type.startsWith("image/")) return t.errNotImage;
+    if (f.size > 10 * 1024 * 1024) return t.errTooBig;
   }
   return null;
 }

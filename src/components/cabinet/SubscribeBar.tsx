@@ -1,7 +1,9 @@
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SUBSCRIPTION_PRICE } from "@/lib/plan";
+import { subscriptionPrice } from "@/lib/plan";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 
 /**
  * Липкая плашка «Оформить подписку» внизу кабинета — для всех без активной подписки.
@@ -16,6 +18,8 @@ export function SubscribeBar({
   aboveTabBar: boolean;
   onSubscribe: () => void;
 }) {
+  const { lang } = useLang();
+  const t = useT();
   return (
     <div
       className={cn(
@@ -27,14 +31,18 @@ export function SubscribeBar({
     >
       <div
         role="region"
-        aria-label="Подписка"
+        aria-label={t.subscribeBar.aria}
         className="flex items-center gap-3 rounded-xl border border-peach/60 bg-card/95 p-1.5 shadow-card backdrop-blur md:p-2.5 md:pl-4"
       >
         {/* На телефоне — только кнопка: текст не помещается рядом и съедает высоту над панелью. */}
         <div className="hidden min-w-0 flex-1 text-sm leading-tight md:block">
-          <div className="font-semibold">Полный доступ</div>
+          <div className="font-semibold">{t.subscribeBar.title}</div>
           <div className="text-xs text-muted-foreground">
-            <span className="whitespace-nowrap">{SUBSCRIPTION_PRICE}/мес</span> · без водяного знака
+            <span className="whitespace-nowrap">
+              {subscriptionPrice(lang)}
+              {t.subscribeBar.perMonth}
+            </span>{" "}
+            · {t.subscribeBar.noWatermark}
           </div>
         </div>
         <Button
@@ -43,7 +51,7 @@ export function SubscribeBar({
           className="h-10 w-full shrink-0 px-4 md:w-auto md:px-8"
           onClick={onSubscribe}
         >
-          <Sparkles aria-hidden="true" /> Оформить подписку
+          <Sparkles aria-hidden="true" /> {t.subscribeBar.button}
         </Button>
       </div>
     </div>

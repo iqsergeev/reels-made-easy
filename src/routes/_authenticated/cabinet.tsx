@@ -29,7 +29,9 @@ import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { PaywallCard } from "@/components/cabinet/PaywallCard";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
 import { Eyebrow, Lead } from "@/components/cabinet/ChoiceChip";
-import { SUBSCRIPTION_PRICE } from "@/lib/plan";
+import { subscriptionPrice } from "@/lib/plan";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
@@ -73,6 +75,8 @@ const PROGRESS_STEP = 3;
 const PROGRESS_TICK = 160;
 
 function CabinetPage() {
+  const { lang } = useLang();
+  const t = useT();
   const [screen, setScreen] = useState<Screen>("onboard");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
   /** Демо: три загруженные подложки ждут утверждения хуков. */
@@ -290,9 +294,13 @@ function CabinetPage() {
   /** Сколько роликов человек получит на руки: в демо — три. */
   const delivered = plan === "active" ? total : Math.min(DEMO_REELS, total);
   const niche = NICHES.find((n) => n.id === brief.niche);
-  const nicheLabel = niche?.label ?? "не выбрана";
+  const nicheLabel = niche ? t.niches[niche.id].label : t.page.nicheNone;
   /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
   const locked = paymentRequired && plan !== "active";
+
+  useEffect(() => {
+    document.title = t.meta.title;
+  }, [t]);
 
   /** Подписка открылась, пока человек стоял на экране оплаты, — уводим к загрузке. */
   useEffect(() => {
@@ -318,7 +326,7 @@ function CabinetPage() {
         <Wordmark className="text-lg" />
         <div className="flex items-center gap-3">
           <span className="hidden text-[13px] text-muted-foreground sm:inline">
-            Ниша: {nicheLabel}
+            {t.page.nicheHeader(nicheLabel)}
           </span>
           <ThemeToggle />
           <AccountMenu onSettings={screen === "onboard" ? undefined : () => go("settings")} />
@@ -332,15 +340,15 @@ function CabinetPage() {
           <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
           {!loaded && !loadError && (
             <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
-              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> Загружаем кабинет…
+              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> {t.page.loading}
             </div>
           )}
           {loadError && (
             <div className="mb-6 rounded-lg border border-border bg-card p-5" role="alert">
-              <p className="font-semibold">Не удалось загрузить данные кабинета.</p>
-              <p className="mt-1 text-sm text-muted-foreground">Проверь соединение и попробуй ещё раз.</p>
+              <p className="font-semibold">{t.page.loadErrorTitle}</p>
+              <p className="mt-1 text-sm text-muted-foreground">{t.page.loadErrorText}</p>
               <Button variant="outline" size="lg" className="mt-4" disabled={refreshing} onClick={() => void refresh(!loaded)}>
-                Повторить
+                {t.page.retry}
               </Button>
             </div>
           )}
@@ -361,21 +369,21 @@ function CabinetPage() {
           {loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
-                <span className="text-destructive">Последняя партия не собралась. Загрузи видео ещё раз.</span>
+                <span className="text-destructive">{t.page.lastFailed}</span>
               )}
               {activeBatches.length > 0 && (
-                <Button variant="outline" size="sm" onClick={() => go("queued")}>В работе: {activeBatches.length}</Button>
+                <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.inWork(activeBatches.length)}</Button>
               )}
               {batch && (
-                <Button variant="outline" size="sm" onClick={() => go("done")}>← К готовым роликам</Button>
+                <Button variant="outline" size="sm" onClick={() => go("done")}>{t.page.toReady}</Button>
               )}
             </div>
           )}
           {loaded && screen === "done" && activeBatches.length > 0 && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
-              <span>Ещё в работе: {activeBatches.length}. Ролики появятся здесь, когда партия соберётся.</span>
-              <Button variant="outline" size="sm" onClick={() => go("queued")}>Посмотреть</Button>
+              <span>{t.page.stillInWork(activeBatches.length)}</span>
+              <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
             </div>
           )}
           {loaded && screen === "onboard" && (
@@ -443,9 +451,9 @@ function CabinetPage() {
               />
             ) : (
               <section className="max-w-[760px]">
-                <h1 className="text-[32px] leading-tight">Очередь пуста</h1>
-                <p className="mt-3 text-muted-foreground">Сейчас ничего не собирается. Загрузи видео — и соберём новую партию.</p>
-                <Button variant="hero" size="xl" className="mt-6" onClick={() => go("start")}>Загрузить видео</Button>
+                <h1 className="text-[32px] leading-tight">{t.page.emptyQueueTitle}</h1>
+                <p className="mt-3 text-muted-foreground">{t.page.emptyQueueText}</p>
+                <Button variant="hero" size="xl" className="mt-6" onClick={() => go("start")}>{t.page.uploadVideo}</Button>
               </section>
             ))}
 
@@ -479,12 +487,9 @@ function CabinetPage() {
 
           {screen === "subscribe" && (
             <section className="max-w-[760px]">
-              <Eyebrow>Подписка</Eyebrow>
-              <h1 className="mt-2 text-[32px] leading-tight">Полный доступ за {SUBSCRIPTION_PRICE} в месяц</h1>
-              <Lead>
-                Партии целиком и без водяного знака, публикация через календарь и загрузка без
-                ограничений. Доступ откроется автоматически после оплаты.
-              </Lead>
+              <Eyebrow>{t.page.subscribeEyebrow}</Eyebrow>
+              <h1 className="mt-2 text-[32px] leading-tight">{t.page.subscribeTitle(subscriptionPrice(lang))}</h1>
+              <Lead>{t.page.subscribeLead}</Lead>
               <PaywallCard email={email} total={total} />
             </section>
           )}

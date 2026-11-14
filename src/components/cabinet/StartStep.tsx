@@ -27,16 +27,11 @@ import {
 import { applyPickLimit, isMobileViewport, uploadLimits } from "@/lib/upload-limits";
 import { Lead } from "./ChoiceChip";
 import type { NicheId } from "@/lib/cabinet-content";
-
-const STEPS = [
-  { n: "01", title: "Сортировка", note: "Сами разложим по сюжетам и уберём брак" },
-  { n: "02", title: "Хуки под нишу", note: "Напишем по механикам из роликов-миллионников" },
-  { n: "03", title: "Монтаж", note: "Соберём столько роликов, сколько нужно на период" },
-];
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
 const VIDEO_BUCKET = "reel-source-videos";
-const SESSION_EXPIRED = "Сессия закончилась. Войди в кабинет ещё раз и повтори загрузку.";
 
 type VideoFile = {
   file: File;
@@ -70,6 +65,8 @@ export function StartStep({
   mode?: "demo" | "full";
   onUploaded?: (clips: UploadedClip[]) => void;
 }) {
+  const { lang } = useLang();
+  const t = useT();
   const input = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const demo = mode === "demo";
@@ -97,17 +94,17 @@ export function StartStep({
     // Из папки берём только видео: фото и служебные файлы молча пропускаем.
     const all = Array.from(fileList).filter((file) => !fromFolder || videoContentType(file));
     if (fromFolder && all.length === 0) {
-      setError("В этой папке нет видео. Выбери папку с роликами MP4 или MOV.");
+      setError(t.upload.errFolderEmpty);
       return;
     }
     const typed = all.map((file) => ({ file, contentType: videoContentType(file) }));
     if (typed.some((item) => !item.contentType)) {
-      setError("Выбери видеофайлы: MP4, MOV или другой поддерживаемый формат.");
+      setError(t.upload.errNotVideo);
       return;
     }
     const tooLarge = all.find((file) => file.size > MAX_VIDEO_SIZE);
     if (tooLarge) {
-      setError("Один файл может весить до 500 МБ.");
+      setError(t.upload.errTooLarge);
       return;
     }
     setFiles((current) => {
@@ -117,7 +114,7 @@ export function StartStep({
       const next = typed.filter(
         ({ file }) => !known.has(`${file.name}:${file.size}:${file.lastModified}`),
       );
-      const { accepted, message } = applyPickLimit(next, current.length, limits, mobile);
+      const { accepted, message } = applyPickLimit(next, current.length, limits, mobile, lang);
       setError(message);
       return [
         ...current,
@@ -148,7 +145,7 @@ export function StartStep({
         }
         if (!userId.current) {
           updateFile(item.id, { status: "error" });
-          setError(SESSION_EXPIRED);
+          setError(t.upload.errSession);
           return;
         }
         const fileName = item.file.name.replaceAll(/[\\/]/g, "_");
@@ -180,7 +177,7 @@ export function StartStep({
         running.current.delete(item.id);
       }
     },
-    [updateFile],
+    [updateFile, t],
   );
 
   // Очередь: одновременно грузим не больше двух файлов, остальные ждут.
@@ -259,21 +256,17 @@ export function StartStep({
             contentType: item.contentType,
           })),
           niche: niche || null,
-          lang: (localStorage.getItem("reels-lang") ?? navigator.language)
-            .toLowerCase()
-            .startsWith("en")
-            ? "en"
-            : "ru",
+          lang,
         },
       });
       if (!result.ok) {
-        setError(result.error);
+        setError(t.serverError(result.error));
         return;
       }
       uploads.current.clear();
       onQueued();
     } catch {
-      setError("Не удалось создать партию. Проверь соединение и попробуй ещё раз.");
+      setError(t.upload.errCreate);
     } finally {
       setSubmitting(false);
     }
@@ -283,19 +276,13 @@ export function StartStep({
     <>
       {demo ? (
         <>
-          <h1 className="text-[32px] leading-tight">Первые три подложки</h1>
-          <Lead>
-            Загрузите первые три подложки для видео, чтобы мы сделали на них хуки. Подойдут любые
-            вертикальные видео из галереи: прогулка, кафе, дорога, работа.
-          </Lead>
+          <h1 className="text-[32px] leading-tight">{t.upload.demoTitle}</h1>
+          <Lead>{t.upload.demoLead}</Lead>
         </>
       ) : (
         <>
-          <h1 className="text-[32px] leading-tight">Новые Reels</h1>
-          <Lead>
-            Закинь видео — остальное сделаем сами: отсортируем, напишем хуки под твою нишу и
-            смонтируем партию роликов на две недели вперёд.
-          </Lead>
+          <h1 className="text-[32px] leading-tight">{t.upload.title}</h1>
+          <Lead>{t.upload.lead}</Lead>
         </>
       )}
 
@@ -359,14 +346,14 @@ export function StartStep({
           <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
         </svg>
         <div className="font-display text-[19px] font-semibold">
-          {demo ? "Выбери 3 видео из галереи" : "Перетащи сюда видео из галереи"}
+          {demo ? t.upload.dropTitleDemo : t.upload.dropTitle}
         </div>
         <div className="text-sm text-muted-foreground">
           {demo
-            ? `Добавлено ${files.length} из ${limits.exact}. Снимать ничего не нужно.`
+            ? t.upload.dropDemoAdded(files.length, limits.exact ?? 0)
             : mobile
-              ? `С телефона — до ${limits.perPick} видео за раз, выбирать можно несколько раз.`
-              : "Прогулки, кафе, дорога, работа. Можно выбрать сразу целую папку."}
+              ? t.upload.dropMobile(limits.perPick)
+              : t.upload.dropDesktop}
         </div>
         <div className="mt-2 flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
           <Button
@@ -376,12 +363,12 @@ export function StartStep({
             onClick={() => input.current?.click()}
           >
             <Upload aria-hidden="true" />
-            Выбрать файлы
+            {t.upload.pickFiles}
           </Button>
           {!demo && !mobile && (
             <Button variant="outline" size="xl" onClick={() => folderInput.current?.click()}>
               <FolderOpen aria-hidden="true" />
-              Загрузить папку
+              {t.upload.pickFolder}
             </Button>
           )}
         </div>
@@ -389,29 +376,15 @@ export function StartStep({
 
       {!demo && (
         <details className="mt-4 max-w-[820px] rounded-lg border border-border bg-card p-4 text-sm">
-          <summary className="cursor-pointer font-semibold">
-            Много видео? Подготовь их на компьютере и загрузи папкой
-          </summary>
+          <summary className="cursor-pointer font-semibold">{t.upload.folderSummary}</summary>
           <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-muted-foreground">
-            <li>
-              <b>iPhone → Mac:</b> подключи телефон кабелем, открой «Фото» → «Импорт» и выбери
-              видео. Или в «Фото» на iPhone выдели ролики → «Поделиться» → AirDrop на Mac.
-            </li>
-            <li>
-              <b>iPhone → Windows:</b> подключи кабелем, нажми «Доверять» на телефоне, открой
-              «Проводник» → Apple iPhone → DCIM и скопируй видео в отдельную папку.
-            </li>
-            <li>
-              <b>Android:</b> подключи кабелем, выбери на телефоне режим «Передача файлов»,
-              открой память телефона → DCIM/Camera и скопируй видео. На Mac — через Android File
-              Transfer.
-            </li>
-            <li>Сложи подложки в одну папку, открой кабинет на компьютере и нажми «Загрузить папку».</li>
+            {t.upload.folderSteps.map(([title, text]) => (
+              <li key={text}>
+                {title && <b>{title}</b>} {text}
+              </li>
+            ))}
           </ol>
-          <p className="mt-2 text-muted-foreground">
-            Из папки берём только видео (MP4, MOV), фото пропускаем. В одну партию — до{" "}
-            {limits.perBatch} видео, загрузка продолжается с места обрыва.
-          </p>
+          <p className="mt-2 text-muted-foreground">{t.upload.folderNote(limits.perBatch)}</p>
         </details>
       )}
 
@@ -426,11 +399,14 @@ export function StartStep({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="font-semibold" aria-live="polite">
-                Загружено {summary.uploaded} из {summary.total}
+                {t.upload.uploadedOf(summary.uploaded, summary.total)}
               </p>
               <p className="text-xs text-muted-foreground">
-                {formatMegabytes(summary.loadedBytes)} из {formatMegabytes(summary.totalBytes)} МБ
-                {summary.failed > 0 && ` · ошибок: ${summary.failed}`}
+                {t.upload.bytesOf(
+                  formatMegabytes(summary.loadedBytes),
+                  formatMegabytes(summary.totalBytes),
+                )}
+                {summary.failed > 0 && t.upload.errorsCount(summary.failed)}
               </p>
             </div>
             <Button
@@ -439,13 +415,13 @@ export function StartStep({
               disabled={submitting || (demo && files.length >= (limits.exact ?? 0))}
               onClick={() => input.current?.click()}
             >
-              Добавить ещё
+              {t.upload.addMore}
             </Button>
           </div>
           <Progress
             value={summary.percent}
             className="mt-3 h-1.5"
-            aria-label={`Общий прогресс: ${summary.percent}%`}
+            aria-label={t.upload.overall(summary.percent)}
           />
           <ul className="mt-3 divide-y divide-border">
             {files.map((item) => (
@@ -468,7 +444,7 @@ export function StartStep({
                       onClick={() => retry(item.id)}
                     >
                       <RotateCcw className="size-3.5" aria-hidden="true" />
-                      Повторить
+                      {t.upload.retry}
                     </Button>
                   )}
                   <Button
@@ -476,7 +452,7 @@ export function StartStep({
                     variant="ghost"
                     size="icon"
                     className="shrink-0"
-                    aria-label={`Убрать ${item.file.name}`}
+                    aria-label={t.upload.remove(item.file.name)}
                     disabled={submitting}
                     onClick={() => remove(item)}
                   >
@@ -487,7 +463,7 @@ export function StartStep({
                   <Progress
                     value={item.status === "uploaded" ? 100 : uploadPercent(item.loaded, item.size)}
                     className={`h-1.5 flex-1 ${item.status === "error" ? "bg-destructive/20" : ""}`}
-                    aria-label={`Прогресс загрузки ${item.file.name}`}
+                    aria-label={t.upload.fileProgress(item.file.name)}
                   />
                   <span
                     className={`shrink-0 text-xs tabular-nums ${
@@ -495,21 +471,19 @@ export function StartStep({
                     }`}
                   >
                     {item.status === "uploaded"
-                      ? `Загружено · ${formatMegabytes(item.size)} МБ`
+                      ? t.upload.fileUploaded(formatMegabytes(item.size))
                       : item.status === "error"
-                        ? "Ошибка"
+                        ? t.upload.fileError
                         : item.status === "queued"
-                          ? `В очереди · ${formatMegabytes(item.size)} МБ`
-                          : formatUploadProgress(item.loaded, item.size)}
+                          ? t.upload.fileQueued(formatMegabytes(item.size))
+                          : formatUploadProgress(item.loaded, item.size, lang)}
                   </span>
                 </div>
               </li>
             ))}
           </ul>
           {summary.failed > 0 && summary.pending === 0 && (
-            <p className="mt-3 text-sm text-destructive">
-              Не все видео загрузились. Нажми «Повторить» у файлов с ошибкой или убери их.
-            </p>
+            <p className="mt-3 text-sm text-destructive">{t.upload.notAllUploaded}</p>
           )}
           <Button
             variant="hero"
@@ -520,20 +494,20 @@ export function StartStep({
           >
             {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
             {submitting
-              ? "Создаём партию…"
+              ? t.upload.creating
               : summary.pending > 0
-                ? `Загружаем ${summary.uploaded}/${summary.total}…`
+                ? t.upload.uploading(summary.uploaded, summary.total)
                 : demo
                   ? readyForHooks
-                    ? "Сделать хуки"
-                    : `Нужно ещё ${Math.max(0, (limits.exact ?? 0) - files.length)}`
-                  : "Собрать партию"}
+                    ? t.upload.makeHooks
+                    : t.upload.needMore(Math.max(0, (limits.exact ?? 0) - files.length))
+                  : t.upload.build}
           </Button>
         </section>
       )}
 
       <div className="mt-9 grid max-w-[820px] gap-3 sm:grid-cols-3">
-        {STEPS.map((s) => (
+        {t.upload.steps.map((s) => (
           <div key={s.n} className="rounded-lg border border-border bg-card p-5 shadow-card">
             <div className="font-display text-[13px] text-brand">{s.n}</div>
             <div className="mt-2 font-semibold">{s.title}</div>

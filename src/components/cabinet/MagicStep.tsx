@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { BACKINGS_PER_BATCH, backingWord } from "@/lib/cabinet-content";
+import { BACKINGS_PER_BATCH } from "@/lib/cabinet-content";
+import { useT } from "@/lib/cabinet-i18n";
 
 /** Экран «всё делается само»: прогресс и три этапа с живыми счётчиками. */
 export function MagicStep({
@@ -12,27 +13,21 @@ export function MagicStep({
   total: number;
   hooks: number;
 }) {
+  const t = useT();
   const sorted = Math.min(BACKINGS_PER_BATCH, Math.round((progress / 30) * BACKINGS_PER_BATCH));
   const hooksDone = progress < 30 ? 0 : Math.min(hooks, Math.round(((progress - 30) / 30) * hooks));
   const reelsDone = progress < 60 ? 0 : Math.min(total, Math.round(((progress - 60) / 40) * total));
 
   const stages = [
-    {
-      title: "Сортируем подложки",
-      note: `отобрано ${sorted} ${backingWord(sorted)} из 47 файлов`,
-      from: 0,
-      to: 30,
-    },
-    { title: "Пишем хуки под нишу", note: `готово ${hooksDone} из ${hooks}`, from: 30, to: 60 },
-    { title: "Монтируем ролики", note: `собрано ${reelsDone} из ${total}`, from: 60, to: 100 },
+    { title: t.magic.sorting, note: t.magic.sortingNote(sorted), from: 0, to: 30 },
+    { title: t.magic.writing, note: t.magic.writingNote(hooksDone, hooks), from: 30, to: 60 },
+    { title: t.magic.editing, note: t.magic.editingNote(reelsDone, total), from: 60, to: 100 },
   ];
 
   return (
     <>
-      <h1 className="text-[32px] leading-tight">Собираем партию</h1>
-      <p className="mt-3 text-muted-foreground">
-        Можно закрыть вкладку — пришлём уведомление, когда партия будет готова.
-      </p>
+      <h1 className="text-[32px] leading-tight">{t.magic.title}</h1>
+      <p className="mt-3 text-muted-foreground">{t.magic.lead}</p>
 
       <div
         className="mt-6 h-3.5 max-w-[760px] overflow-hidden rounded-full bg-secondary"
@@ -40,7 +35,7 @@ export function MagicStep({
         aria-valuenow={progress}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Готовность партии"
+        aria-label={t.magic.aria}
       >
         <div
           className="h-full bg-peach-gradient transition-[width] duration-150"
@@ -81,7 +76,7 @@ export function MagicStep({
                   done ? "text-brand" : now ? "text-foreground" : "text-muted-foreground",
                 )}
               >
-                {done ? "готово" : now ? "идёт" : "ждёт"}
+                {done ? t.magic.done : now ? t.magic.now : t.magic.wait}
               </span>
             </div>
           );

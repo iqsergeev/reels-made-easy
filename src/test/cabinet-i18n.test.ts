@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { CABINET_DICTS } from "@/lib/cabinet-i18n";
+import { en } from "@/lib/cabinet-i18n/en";
+import { pluralRu, ru } from "@/lib/cabinet-i18n/ru";
+import { formatUploadProgress } from "@/lib/upload-queue";
+import { applyPickLimit, uploadLimits } from "@/lib/upload-limits";
+import { validateNewEmail, validatePasswordChange } from "@/lib/account-settings";
+import { subscriptionPrice } from "@/lib/plan";
+
+/** Пути всех ключей словаря: функции и строки — листья, массивы сравниваем по форме элементов. */
+function keyPaths(value: unknown, prefix = ""): string[] {
+  if (Array.isArray(value)) {
+    return value.length ? keyPaths(value[0], `${prefix}[]`) : [`${prefix}[]`];
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).flatMap(([k, v]) =>
+      keyPaths(v, prefix ? `${prefix}.${k}` : k),
+    );
+  }
+  return [`${prefix}:${typeof value}`];
+}
+
+const MB = 1024 * 1024;
+
+describe("cabinet dictionaries", () => {
+  it("ru and en have identical keys and value kinds", () => {
+    expect(keyPaths(en).sort()).toEqual(keyPaths(ru).sort());
+  });
+  it("list arrays have the same length", () => {
+    expect(en.upload.steps).toHaveLength(ru.upload.steps.length);
+    expect(en.upload.folderSteps).toHaveLength(ru.upload.folderSteps.length);
+    expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
+    expect(en.calendar.weekDays).toHaveLength(ru.calendar.weekDays.length);
+    expect(Object.keys(en.memes.clips).sort()).toEqual(Object.keys(ru.memes.clips).sort());
+  });
+  it("en has no Cyrillic outside the language switch labels", () => {
+    const strings: string[] = [];
+    const walk = (v: unknown) => {
+      if (typeof v === "string") strings.push(v);
+      else if (typeof v === "function")
+        strings.push(String((v as (...a: number[]) => string)(2, 5)));
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    const { settings, autopost, ...rest } = CABINET_DICTS.en;
+    walk(rest);
+    walk({ ...settings, language: "", russian: "" });
+    walk({ ...autopost, price: "" });
+    expect(strings.filter((s) => /[А-Яа-яЁё]/.test(s))).toEqual([]);
+  });
+});
+
+describe("plurals and numbers", () => {
+  it("Russian plurals", () => {
+    expect([1, 2, 5, 11, 21, 22, 25].map((n) => pluralRu(n, "ролик", "ролика", "роликов"))).toEqual(
+      ["ролик", "ролика", "роликов", "роликов", "ролик", "ролика", "роликов"],
+    );
+    expect(ru.hooks.confirm(3)).toBe("Всё верно, собрать 3 ролика");
+  });
+  it("English plurals", () => {
+    expect(en.words.reel(1)).toBe("reel");
+    expect(en.words.reel(3)).toBe("reels");
+    expect(en.hooks.confirm(1)).toBe("Looks good, make 1 reel");
+  });
+  it("upload progress in both languages", () => {
+    expect(ru.upload.uploadedOf(2, 5)).toBe("Загружено 2 из 5");
+    expect(en.upload.uploadedOf(2, 5)).toBe("Uploaded 2 of 5");
+    expect(formatUploadProgress(4.1 * MB, 9.8 * MB)).toBe("41% · 4.1 из 9.8 МБ");
+    expect(formatUploadProgress(4.1 * MB, 9.8 * MB, "en")).toBe("41% · 4.1 of 9.8 MB");
+  });
+});
+
+describe("localized helpers", () => {
+  it("upload limit messages follow the language", () => {
+    const limits = uploadLimits({ demo: true, mobile: false });
+    expect(applyPickLimit([1, 2, 3, 4], 0, limits, false, "en").message).toContain("exactly 3");
+    expect(applyPickLimit([1, 2, 3, 4], 0, limits, false).message).toContain("ровно 3");
+  });
+  it("validation messages follow the language", () => {
+    expect(validateNewEmail("bad@", null, "en")).toMatch(/typo/);
+    expect(
+      validatePasswordChange({ current: "", next: "a", confirm: "b" }, true, "en"),
+    ).toMatchObject({
+      current: "Enter your current password",
+      confirm: "Passwords don't match",
+    });
+  });
+  it("English price uses the foreign offer price", () => {
+    expect(subscriptionPrice("ru")).toBe("1 590 ₽");
+    expect(subscriptionPrice("en")).toBe("$19.40");
+  });
+  it("server errors are shown in the selected language", () => {
+    expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");
+    expect(en.serverError("Ролики не найдены.")).toBe("Reels not found.");
+    expect(en.serverError("В демо собираем ровно 3 подложки.")).toBe(
+      "The demo uses exactly 3 clips.",
+    );
+    expect(en.serverError("Что-то новое")).toBe("Something went wrong, please try again.");
+  });
+});
