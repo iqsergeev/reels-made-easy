@@ -1,6 +1,7 @@
 import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { textExtent } from "./font-metrics.mjs";
+import { BASE_STYLES, drawtextColors } from "./contrast.mjs";
 
 /** Раскладка текста на ролике: хук по центру на весь хронометраж, демо-знак снизу. */
 
@@ -20,6 +21,18 @@ export const DEMO_WATERMARK = {
   ru: "Хитрые Reels · демо",
   en: "Clever Reels · demo",
 };
+
+/**
+ * Где стоит хук. center — середина кадра (сейчас по умолчанию). top — верхняя треть над лицом,
+ * как в референсах: центр блока на HOOK_TOP_CENTER_RATIO высоты (ниже верхней панели Instagram).
+ */
+export const HOOK_POSITIONS = ["center", "top"];
+export const HOOK_TOP_CENTER_RATIO = 0.22;
+export const WATERMARK_BOX_PADDING = 14;
+
+export function hookCenterRatio(position = "center") {
+  return position === "top" ? HOOK_TOP_CENTER_RATIO : 0.5;
+}
 
 export const FONT_CANDIDATES = [
   "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
@@ -102,7 +115,9 @@ export function hookLines(text, maxChars = HOOK_WRAP_CHARS) {
  * Нельзя: text_align, y_align, boxw/boxh, несколько значений boxborderw — они появились в 6.1+.
  */
 function drawtext(options) {
-  const { fontFile, textFile, fontsize, x = "(w-text_w)/2", y, fontcolor = "white", borderw = 0, box } = options;
+  const {
+    fontFile, textFile, fontsize, x = "(w-text_w)/2", y, fontcolor = "white", borderw = 0, bordercolor = "black@0.85", box,
+  } = options;
   const parts = [
     `drawtext=fontfile=${escapeFilterPath(fontFile)}`,
     `textfile=${escapeFilterPath(textFile)}`,
@@ -110,11 +125,41 @@ function drawtext(options) {
     `fontsize=${fontsize}`,
     `fontcolor=${fontcolor}`,
   ];
-  if (borderw > 0) parts.push(`borderw=${borderw}`, "bordercolor=black@0.85");
+  if (borderw > 0) parts.push(`borderw=${borderw}`, `bordercolor=${bordercolor}`);
   if (box) parts.push("box=1", `boxcolor=${box.color}`, `boxborderw=${box.borderw}`);
   if (options.lineSpacing !== undefined) parts.push(`line_spacing=${options.lineSpacing}`);
   parts.push(`x=${x}`, `y=${y}`);
   return parts.join(":");
+}
+
+/** Верх блока высотой height (число или "text_h") для позиции хука, выражение ffmpeg. */
+function blockTop(position, height) {
+  return position === "top" ? `h*${HOOK_TOP_CENTER_RATIO}-${height}/2` : `(h-${height})/2`;
+}
+
+/**
+ * Регионы кадра 1080×1920 (после scale+crop), где будет текст: по ним меряется яркость фона.
+ * Ширина хука заранее неизвестна (зависит от строк), берём центральные 80% — там почти всегда текст.
+ */
+export function overlayRegions({ lines, metrics, position = "center", watermark = false }) {
+  const count = Math.max(1, lines?.length ?? 1);
+  const { blockHeight } = hookLayout(lines?.length ? lines : [""], metrics, HOOK_FONT_SIZE, HOOK_LINE_HEIGHT, position);
+  const centerY = FRAME_HEIGHT * hookCenterRatio(position);
+  const hookHeight = (count > 0 ? blockHeight : HOOK_FONT_SIZE) + HOOK_BOX_PADDING * 2;
+  const regions = {
+    hook: {
+      x: Math.round(FRAME_WIDTH * 0.1),
+      y: Math.max(0, Math.round(centerY - hookHeight / 2)),
+      w: Math.round(FRAME_WIDTH * 0.8),
+      h: Math.min(FRAME_HEIGHT, Math.round(hookHeight)),
+    },
+  };
+  if (watermark) {
+    const h = Math.round(WATERMARK_FONT_SIZE * 1.2 + WATERMARK_BOX_PADDING * 2);
+    const bottom = Math.round(FRAME_HEIGHT * (1 - WATERMARK_BOTTOM_RATIO)) + WATERMARK_BOX_PADDING;
+    regions.watermark = { x: Math.round(FRAME_WIDTH * 0.25), y: bottom - h, w: Math.round(FRAME_WIDTH * 0.5), h };
+  }
+  return regions;
 }
 
 /**
@@ -122,7 +167,7 @@ function drawtext(options) {
  * берём типичные для Noto Sans Bold с кириллицей значения.
  * Возвращает line_spacing подложки, шаг строк, высоту блока и y каждой строки.
  */
-export function hookLayout(lines, metrics, fontsize = HOOK_FONT_SIZE, lineHeight = HOOK_LINE_HEIGHT) {
+export function hookLayout(lines, metrics, fontsize = HOOK_FONT_SIZE, lineHeight = HOOK_LINE_HEIGHT, position = "center") {
   const extent = (metrics && textExtent(metrics, lines.join(""), fontsize)) || {
     ascent: Math.round(fontsize * 0.95),
     height: Math.round(fontsize * 1.2),
@@ -133,8 +178,9 @@ export function hookLayout(lines, metrics, fontsize = HOOK_FONT_SIZE, lineHeight
   const blockHeight = extent.height + (lines.length - 1) * pitch;
   // Базовая линия строки i совпадает с базовой линией i-й строки подложки; ascent — верх строки
   // над её базовой линией (переменная drawtext), поэтому строки без высоких букв не «прыгают».
-  const lineY = lines.map((_, i) => `(h-${blockHeight})/2+${i * pitch + extent.ascent}-ascent`);
-  return { lineSpacing, pitch, blockHeight, lineY };
+  const top = blockTop(position, blockHeight);
+  const lineY = lines.map((_, i) => `${top}+${i * pitch + extent.ascent}-ascent`);
+  return { lineSpacing, pitch, blockHeight, lineY, boxY: blockTop(position, "text_h") };
 }
 
 /**
@@ -146,9 +192,17 @@ export function hookLayout(lines, metrics, fontsize = HOOK_FONT_SIZE, lineHeight
  * ширина подложки = самая длинная строка. hookLineFiles — по файлу на строку (lines — их текст),
  * каждая центрируется своим x=(w-text_w)/2. Так получается вид PR #20 без text_align (ffmpeg 6.1+).
  */
-export function buildVideoFilter({ fontFile, hookTextFile, hookLineFiles, lines, metrics, watermarkTextFile }) {
+export function buildVideoFilter({
+  fontFile, hookTextFile, hookLineFiles, lines, metrics, watermarkTextFile, position = "center", styles = {},
+}) {
   const lineFiles = hookLineFiles?.length ? hookLineFiles : [hookTextFile];
-  const layout = hookLayout(lines?.length === lineFiles.length ? lines : lineFiles.map(() => ""), metrics);
+  const layout = hookLayout(
+    lines?.length === lineFiles.length ? lines : lineFiles.map(() => ""),
+    metrics, HOOK_FONT_SIZE, HOOK_LINE_HEIGHT, position,
+  );
+  // Без стилей (анализ выключен/не удался) — нынешний вид: белый текст на тёмной подложке.
+  const hook = drawtextColors(styles.hook ?? BASE_STYLES.dark);
+  const mark = drawtextColors(styles.watermark ?? { ...BASE_STYLES.dark, boxAlpha: 0.4, borderw: 2 });
   const parts = [
     `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:force_original_aspect_ratio=increase`,
     `crop=${FRAME_WIDTH}:${FRAME_HEIGHT}`,
@@ -159,15 +213,17 @@ export function buildVideoFilter({ fontFile, hookTextFile, hookLineFiles, lines,
       fontsize: HOOK_FONT_SIZE,
       fontcolor: "white@0",
       lineSpacing: layout.lineSpacing,
-      y: "(h-text_h)/2",
-      box: { color: "black@0.45", borderw: HOOK_BOX_PADDING },
+      y: layout.boxY,
+      box: { color: hook.boxcolor, borderw: HOOK_BOX_PADDING },
     }),
     ...lineFiles.map((textFile, index) =>
       drawtext({
         fontFile,
         textFile,
         fontsize: HOOK_FONT_SIZE,
-        borderw: 4,
+        fontcolor: hook.fontcolor,
+        borderw: hook.borderw,
+        bordercolor: hook.bordercolor,
         y: layout.lineY[index],
       }),
     ),
@@ -178,9 +234,11 @@ export function buildVideoFilter({ fontFile, hookTextFile, hookLineFiles, lines,
         fontFile,
         textFile: watermarkTextFile,
         fontsize: WATERMARK_FONT_SIZE,
-        borderw: 2,
+        fontcolor: mark.fontcolor,
+        borderw: mark.borderw,
+        bordercolor: mark.bordercolor,
         y: `h-text_h-h*${WATERMARK_BOTTOM_RATIO}`,
-        box: { color: "black@0.4", borderw: 14 },
+        box: { color: mark.boxcolor, borderw: WATERMARK_BOX_PADDING },
       }),
     );
   }

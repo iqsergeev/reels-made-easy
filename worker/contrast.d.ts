@@ -1,0 +1,25 @@
+export type LumaStats = { mean: number; std: number; p10: number; p90: number; min: number; max: number; count: number };
+export type TextStyle = {
+  name: "dark" | "light" | "busy";
+  text: number;
+  box: number;
+  boxAlpha: number;
+  border: number;
+  borderAlpha: number;
+  borderw: number;
+  contrast?: number | null;
+  fallback?: boolean;
+};
+export const TARGET_CONTRAST: number;
+export const DARK_MAX_LUMA: number;
+export const LIGHT_MIN_LUMA: number;
+export const BUSY_SPREAD: number;
+export const MAX_BOX_ALPHA: number;
+export const BASE_STYLES: Record<TextStyle["name"], TextStyle>;
+export function relativeLuminance(luma: number): number;
+export function contrastRatio(lumaA: number, lumaB: number): number;
+export function worstContrast(style: TextStyle, lo: number, hi: number): number;
+export function lumaStats(pixels: ArrayLike<number>): LumaStats | null;
+export function classifyBackground(stats: LumaStats | null): TextStyle["name"];
+export function chooseTextStyle(stats: LumaStats | null, opts?: { kind?: "hook" | "watermark"; target?: number }): TextStyle;
+export function drawtextColors(style: TextStyle): { fontcolor: string; boxcolor: string; bordercolor: string; borderw: number };

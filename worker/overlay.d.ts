@@ -15,12 +15,25 @@ export const HOOK_BOX_PADDING: number;
 export const MAX_HOOK_LINES: number;
 export type FontMetrics = import("./font-metrics.mjs").FontMetrics;
 export function hookLines(text: string, maxChars?: number): string[];
+export type HookPosition = "center" | "top";
+export const HOOK_POSITIONS: HookPosition[];
+export const HOOK_TOP_CENTER_RATIO: number;
+export const WATERMARK_BOX_PADDING: number;
+export function hookCenterRatio(position?: HookPosition): number;
+export type Region = { x: number; y: number; w: number; h: number };
+export function overlayRegions(opts: {
+  lines?: string[];
+  metrics?: FontMetrics | null;
+  position?: HookPosition;
+  watermark?: boolean;
+}): { hook: Region; watermark?: Region };
 export function hookLayout(
   lines: string[],
   metrics?: FontMetrics | null,
   fontsize?: number,
   lineHeight?: number,
-): { lineSpacing: number; pitch: number; blockHeight: number; lineY: string[] };
+  position?: HookPosition,
+): { lineSpacing: number; pitch: number; blockHeight: number; lineY: string[]; boxY: string };
 export function buildVideoFilter(opts: {
   fontFile: string;
   /** Весь хук с переносами: из него рисуется подложка. */
@@ -30,6 +43,10 @@ export function buildVideoFilter(opts: {
   lines?: string[];
   metrics?: FontMetrics | null;
   watermarkTextFile?: string;
+  /** center (по умолчанию) или top — верхняя треть. */
+  position?: HookPosition;
+  /** Стили из contrast.mjs; без них — нынешний вид. */
+  styles?: { hook?: import("./contrast.mjs").TextStyle; watermark?: import("./contrast.mjs").TextStyle };
 }): string;
 export function resolveFontFile(candidates?: string[]): Promise<string>;
 export declare const PHOTO_SECONDS: number;
