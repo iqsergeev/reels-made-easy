@@ -1,11 +1,21 @@
 import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { SUPPORT_CONTACT } from "@/lib/cabinet-content";
 
 export type PaymentState = "none" | "checking" | "ok" | "stuck" | "failed";
 
 /** Что человек видит, вернувшись со страницы оплаты.
  *  Доступ открывает вебхук, поэтому между возвратом и подпиской есть пауза. */
-export function PaymentBanner({ state, email }: { state: PaymentState; email: string | null }) {
+export function PaymentBanner({
+  state,
+  email,
+  onNext,
+}: {
+  state: PaymentState;
+  email: string | null;
+  /** Кнопка «Собрать следующую партию» после успешной оплаты. */
+  onNext?: () => void;
+}) {
   if (state === "none") return null;
 
   if (state === "checking") {
@@ -19,8 +29,16 @@ export function PaymentBanner({ state, email }: { state: PaymentState; email: st
 
   if (state === "ok") {
     return (
-      <div className="mb-6 rounded-lg border border-peach/60 bg-accent px-4 py-3 text-sm">
-        Подписка активна. Партия теперь собирается целиком и без водяного знака.
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-peach/60 bg-accent px-4 py-3 text-sm">
+        <span>
+          Оплата прошла, подписка активна. Можно собирать следующую партию — целиком и без водяного
+          знака.
+        </span>
+        {onNext && (
+          <Button size="sm" onClick={onNext}>
+            Собрать следующую партию
+          </Button>
+        )}
       </div>
     );
   }
