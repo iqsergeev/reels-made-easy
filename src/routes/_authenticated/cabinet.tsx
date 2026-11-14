@@ -23,7 +23,7 @@ import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
-import { MemesStep } from "@/components/cabinet/MemesStep";
+import { MemesCard, MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { PaywallCard } from "@/components/cabinet/PaywallCard";
@@ -33,6 +33,7 @@ import { SUBSCRIPTION_PRICE } from "@/lib/plan";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { NicheCard } from "@/components/cabinet/NicheCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
@@ -255,7 +256,7 @@ function CabinetPage() {
     setScreen(next);
   };
 
-  /** «Новая партия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
+  /** «Reels» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
     if (next === "start" && screen !== "queued" && screen !== "done") {
       if (activeBatches.length) return go("queued");
@@ -342,6 +343,20 @@ function CabinetPage() {
                 Повторить
               </Button>
             </div>
+          )}
+          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
+            <NicheCard
+              brief={brief}
+              onChange={patchBrief}
+              onSave={() => {
+                persistNiche(brief.niche);
+                if (brief.codeWord.trim())
+                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
+              }}
+            />
+          )}
+          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
+            <MemesCard onOpen={() => go("memes")} />
           )}
           {loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
@@ -451,7 +466,7 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} />}
+          {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
 
           {screen === "calendar" &&
             (connected ? (
@@ -460,19 +475,7 @@ function CabinetPage() {
               <AutopostOffer onConnect={() => setConnected(true)} />
             ))}
 
-          {screen === "settings" && (
-            <CabinetSettings
-              brief={brief}
-              onChange={patchBrief}
-              passwordReset={settingsLink === "password"}
-              onSave={() => {
-                persistNiche(brief.niche);
-                if (brief.codeWord.trim())
-                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
-                openSection("start");
-              }}
-            />
-          )}
+          {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
           {screen === "subscribe" && (
             <section className="max-w-[760px]">
