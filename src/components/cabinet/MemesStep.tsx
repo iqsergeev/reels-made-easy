@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Upload } from "lucide-react";
+import { ArrowLeft, Laugh, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -8,7 +8,38 @@ import { MEME_CLIPS, THUMB_GRADIENTS } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { type Plan } from "@/lib/plan";
 
-export function MemesStep({ plan, nicheLabel }: { plan: Plan; nicheLabel: string }) {
+/** Мемы во вкладке «Reels»: короткая карточка с переходом в раздел мемов. */
+export function MemesCard({ onOpen }: { onOpen: () => void }) {
+  const t = useT();
+  return (
+    <section
+      aria-label={t.memes.title}
+      className="mb-6 flex max-w-[820px] flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+    >
+      <div className="flex min-w-0 items-start gap-3 text-sm">
+        <Laugh className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
+        <div className="min-w-0">
+          <div className="text-[15px] font-semibold">{t.memes.title}</div>
+          <div className="text-muted-foreground">{t.memes.cardText}</div>
+        </div>
+      </div>
+      <Button variant="outline" size="lg" className="w-full shrink-0 sm:w-auto" onClick={onOpen}>
+        {t.memes.cardButton}
+      </Button>
+    </section>
+  );
+}
+
+export function MemesStep({
+  plan,
+  nicheLabel,
+  onBack,
+}: {
+  plan: Plan;
+  nicheLabel: string;
+  /** Назад во вкладку «Reels». */
+  onBack?: (() => void) | undefined;
+}) {
   const t = useT();
   const demo = plan !== "active";
   const [shot, setShot] = useState(0);
@@ -23,6 +54,11 @@ export function MemesStep({ plan, nicheLabel }: { plan: Plan; nicheLabel: string
 
   return (
     <>
+      {onBack && (
+        <Button variant="ghost" size="sm" className="-ml-3 mb-3" onClick={onBack}>
+          <ArrowLeft aria-hidden="true" /> {t.memes.back}
+        </Button>
+      )}
       <Eyebrow>{t.memes.eyebrow}</Eyebrow>
       <h1 className="mt-2 text-[32px] leading-tight">{t.memes.title}</h1>
       <Lead>{t.memes.lead}</Lead>

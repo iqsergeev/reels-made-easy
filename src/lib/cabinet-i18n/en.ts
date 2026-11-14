@@ -108,9 +108,7 @@ export const en: CabinetDict = {
   nav: {
     sections: "Dashboard sections",
     reels: "Reels",
-    memes: "Memes",
     calendar: "Calendar",
-    settings: "Settings",
     inWorkTitle: "In progress",
     loading: "Loading…",
     queueEmpty: "Queue is empty.",
@@ -334,6 +332,9 @@ export const en: CabinetDict = {
   },
 
   memes: {
+    cardText: "Your shot, a line on top and a sharp cut to a meme — people watch these to the end.",
+    cardButton: "Make a meme reel",
+    back: "Back to Reels",
     eyebrow: "A format that takes off",
     title: "Memes",
     lead: "A shot of you just looking at the camera, a line on top — and a sharp cut to a meme. The cut breaks expectations, so people watch these to the end.",

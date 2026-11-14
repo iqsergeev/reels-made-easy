@@ -23,7 +23,7 @@ import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
-import { MemesStep } from "@/components/cabinet/MemesStep";
+import { MemesCard, MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { PaywallCard } from "@/components/cabinet/PaywallCard";
@@ -363,6 +363,9 @@ function CabinetPage() {
               }}
             />
           )}
+          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
+            <MemesCard onOpen={() => go("memes")} />
+          )}
           {loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
@@ -471,7 +474,7 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} />}
+          {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
 
           {screen === "calendar" &&
             (connected ? (

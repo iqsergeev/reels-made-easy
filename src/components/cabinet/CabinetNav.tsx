@@ -1,4 +1,4 @@
-import { CalendarDays, Laugh, Settings, Wand2, type LucideIcon } from "lucide-react";
+import { CalendarDays, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Screen } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -10,27 +10,23 @@ import type { CabinetQueue } from "@/lib/cabinet.functions";
  */
 export const REELS_TAB = "start" satisfies Screen;
 
-/** Экраны, которые относятся к вкладке «Reels»: загрузка, хуки, очередь, монтаж, готовые ролики. */
+/** Экраны, которые относятся к вкладке «Reels»: загрузка, хуки, очередь, монтаж, готовые ролики и мемы. */
 export function isReelsScreen(screen: Screen) {
   return (
     screen === REELS_TAB ||
     screen === "hooks" ||
     screen === "queued" ||
     screen === "magic" ||
-    screen === "done"
+    screen === "done" ||
+    screen === "memes"
   );
 }
 
-/** Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
-const SECTIONS: {
-  id: Screen;
-  key: "reels" | "memes" | "calendar" | "settings";
-  icon: LucideIcon;
-}[] = [
+/** «Настройки» в меню нет: они открываются кнопкой аккаунта вверху (и по ссылкам ?settings=).
+ *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
+const SECTIONS: { id: Screen; key: "reels" | "calendar"; icon: LucideIcon }[] = [
   { id: REELS_TAB, key: "reels", icon: Wand2 },
-  { id: "memes", key: "memes", icon: Laugh },
   { id: "calendar", key: "calendar", icon: CalendarDays },
-  { id: "settings", key: "settings", icon: Settings },
 ];
 
 /** «Reels» подсвечена и пока идёт монтаж, и когда ролики готовы. */
@@ -114,7 +110,8 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="flex">
+      {/* Два раздела: держим их по центру, чтобы на планшете не разъезжались по краям. */}
+      <div className="mx-auto flex max-w-[480px]">
         {SECTIONS.map((s) => {
           const active = isActive(s.id, screen);
           return (
