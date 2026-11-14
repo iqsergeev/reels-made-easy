@@ -146,7 +146,7 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
 
   return (
     <>
-      <h2 className="mt-10 text-[17px]">Почта для входа</h2>
+      <h2 className="mt-7 text-[17px]">Почта для входа</h2>
       <form className={card} onSubmit={(event) => void submitEmail(event)} noValidate>
         <p className="text-sm text-muted-foreground">
           Сейчас: <span className="break-all font-semibold text-foreground">{email ?? "…"}</span>
