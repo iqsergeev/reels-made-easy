@@ -14,10 +14,12 @@ export function OnboardStep({
   brief,
   onChange,
   onFinish,
+  onScanNotes,
 }: {
   brief: Brief;
   onChange: (patch: Partial<Brief>) => void;
   onFinish: () => void;
+  onScanNotes?: (notes: string[]) => void;
 }) {
   const niche = NICHES.find((n) => n.id === brief.niche);
   const [phProduct, phAudience] = niche?.placeholders ?? DEFAULT_PLACEHOLDERS;
@@ -31,7 +33,7 @@ export function OnboardStep({
         собираться само.
       </Lead>
 
-      <ProfileScanCard onFilled={onChange} />
+      <ProfileScanCard onFilled={onChange} onNotes={onScanNotes} />
 
       <h2 className="mt-7 text-[17px]">Или выбери нишу</h2>
       <div className="mt-3 grid max-w-[760px] gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -76,10 +78,10 @@ export function OnboardStep({
           />
         </label>
         <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          Кодовое слово в комментариях
+          Кодовое слово в комментариях — будет в каждом хуке
           <Input
             value={brief.codeWord}
-            placeholder="РИЛС"
+            placeholder="ГАЙД"
             onChange={(e) => onChange({ codeWord: e.target.value })}
             className="h-12"
           />

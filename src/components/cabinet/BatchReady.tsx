@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Download, LoaderCircle, Send } from "lucide-react";
+import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
+import { DemoEndedCard } from "./DemoEnded";
 import { PERIODS, reelWord, type Period, type PeriodId } from "@/lib/cabinet-content";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
@@ -25,6 +26,8 @@ export function BatchReady({
   totalOutputs,
   nicheLabel,
   onChanged,
+  paymentRequired,
+  onNewBatch,
 }: {
   plan: Plan;
   email: string | null;
@@ -35,6 +38,10 @@ export function BatchReady({
   totalOutputs: number;
   nicheLabel: string;
   onChanged: () => void;
+  /** Демо израсходовано, подписки нет: следующая партия только после оплаты. */
+  paymentRequired: boolean;
+  /** «Создать ещё»: открыть загрузку новой партии. */
+  onNewBatch: () => void;
 }) {
   const demo = plan !== "active";
   const publish = useServerFn(publishOutputs);
@@ -96,25 +103,45 @@ export function BatchReady({
               {busy === "all" && <LoaderCircle className="animate-spin" />}
               Опубликовать все по расписанию
             </Button>
+            <Button variant="outline" size="xl" onClick={onNewBatch}>
+              Собрать следующую партию
+            </Button>
           </div>
         </>
       )}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
-      {demo && <PaywallCard email={email} total={totalOutputs} />}
+      {demo && outputs.length > 0 && (
+        <p className="mt-6 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          Скачать ролики можно уже сейчас. Публикация через календарь откроется после оплаты.
+        </p>
+      )}
+      {outputs.length === 0 && (
+        <p className="mt-6 text-sm text-muted-foreground" role="status">
+          Партия собрана, но ролики не загрузились. Нажми «Обновить» или обнови страницу.
+        </p>
+      )}
 
       <div className="mt-8 grid max-w-[900px] grid-cols-2 gap-4 sm:grid-cols-3">
         {outputs.map((o) => (
           <div key={o.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
             <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
-              {o.url && (
+              {o.url ? (
                 <video src={o.url} controls playsInline preload="metadata" className="size-full object-cover" />
+              ) : (
+                <div className="flex size-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
+                  Превью не загрузилось. Обнови страницу.
+                </div>
               )}
               {demo && (
                 <span className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs font-bold uppercase tracking-wider text-white/70">
                   Хитрые Reels · демо
                 </span>
               )}
+            </div>
+            <div className="flex items-center gap-1 px-1 text-xs font-semibold text-brand">
+              <CheckCircle2 className="size-3.5" aria-hidden="true" /> Готово
             </div>
             <div className="px-1 text-sm font-medium leading-snug">{o.hook}</div>
             {STATUS[o.publishStatus] && (
@@ -127,7 +154,7 @@ export function BatchReady({
             )}
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm" className="flex-1">
-                <a href={o.url} download={`reel-${o.sequence}.mp4`} target="_blank" rel="noreferrer">
+                <a href={o.downloadUrl || o.url} download={`reel-${o.sequence}.mp4`} target="_blank" rel="noreferrer">
                   <Download /> Скачать
                 </a>
               </Button>
@@ -141,10 +168,32 @@ export function BatchReady({
                   {busy === o.id ? <LoaderCircle className="animate-spin" /> : <Send />} Опубликовать
                 </Button>
               )}
+              {demo && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-auto min-h-8 w-full basis-full whitespace-normal py-1.5 text-xs"
+                  aria-describedby={`lock-${o.id}`}
+                  onClick={() =>
+                    document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  }
+                >
+                  <Lock aria-hidden="true" /> Опубликовать через календарь
+                </Button>
+              )}
             </div>
+            {demo && (
+              <p id={`lock-${o.id}`} className="px-1 text-[11px] leading-snug text-muted-foreground">
+                Откроется после оплаты подписки
+              </p>
+            )}
           </div>
         ))}
       </div>
+
+      {/* Следующий шаг после демо — оплата. */}
+      {demo && <DemoEndedCard paymentRequired={paymentRequired} onNext={onNewBatch} />}
+      {demo && <PaywallCard email={email} total={totalOutputs} />}
     </>
   );
 }

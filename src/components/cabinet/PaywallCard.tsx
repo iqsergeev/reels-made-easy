@@ -55,6 +55,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
 
   return (
     <section
+      id="paywall"
       aria-label="Полный доступ"
       className="mt-7 max-w-[760px] rounded-xl border border-peach/60 bg-accent p-6"
     >

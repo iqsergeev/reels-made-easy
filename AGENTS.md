@@ -28,3 +28,4 @@
 
 
 - Cabinet state (niche, latest batch, signed output URLs) and Zernio publishing live in src/lib/cabinet.functions.ts; ready videos are signed with the admin client only after RLS-scoped reads confirm ownership, demo accounts get at most DEMO_REELS outputs, and the Zernio key stays server-side.
+- Демо-лимит: без активной подписки — одна партия (queued/processing/ready; failed не считается). Правило в src/lib/demo-limit.ts, проверяется в createReelBatch и триггером enforce_demo_batch_limit в базе (0006_demo_batch_limit.sql); кабинет вместо загрузки показывает DemoPaywall с оплатой через lava.top.

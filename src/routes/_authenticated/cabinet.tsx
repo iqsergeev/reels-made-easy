@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getCabinetState, saveNiche, type CabinetOutput } from "@/lib/cabinet.functions";
+import {
+  getCabinetState,
+  saveNiche,
+  type CabinetBatch,
+  type CabinetOutput,
+  type CabinetQueue,
+} from "@/lib/cabinet.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
@@ -9,14 +18,18 @@ import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
-import { StartStep } from "@/components/cabinet/StartStep";
+import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
+import { HookPreview } from "@/components/cabinet/HookPreview";
+import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
+import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
   EMPTY_BRIEF,
@@ -57,18 +70,36 @@ const PROGRESS_TICK = 160;
 function CabinetPage() {
   const [screen, setScreen] = useState<Screen>("onboard");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
+  /** Демо: три загруженные подложки ждут утверждения хуков. */
+  const [clips, setClips] = useState<UploadedClip[]>([]);
+  /** Наблюдения из разбора Instagram-скриншотов — подсказка для генерации хуков. */
+  const [scanNotes, setScanNotes] = useState<string[]>([]);
   const [period, setPeriod] = useState<PeriodId>("two");
   const [connected, setConnected] = useState(false);
   const [progress, setProgress] = useState(0);
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
-  const [batch, setBatch] = useState<{ id: string; status: string } | null>(null);
+  /** Последняя готовая партия: её ролики показываем на экране «done». */
+  const [batch, setBatch] = useState<CabinetBatch | null>(null);
+  const [latest, setLatest] = useState<CabinetBatch | null>(null);
+  const [queue, setQueue] = useState<CabinetQueue | null>(null);
+  const [activeBatches, setActiveBatches] = useState<CabinetBatch[]>([]);
+  /** Пока не знаем, что в базе, не показываем ни онбординг, ни загрузку. */
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
   const [totalOutputs, setTotalOutputs] = useState(0);
+  /** Демо израсходовано и подписки нет (по данным сервера). */
+  const [paymentRequired, setPaymentRequired] = useState(false);
   const loadState = useServerFn(getCabinetState);
   const storeNiche = useServerFn(saveNiche);
+  const storeCodeWord = useServerFn(saveCodeWord);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки». */
+  const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
+  const openSettings = useRef(false);
 
   const stopTimer = () => {
     if (timer.current) clearInterval(timer.current);
@@ -76,6 +107,18 @@ function CabinetPage() {
   };
 
   useEffect(() => stopTimer, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get("settings");
+    if (target !== "email" && target !== "password") return;
+    openSettings.current = true;
+    setSettingsLink(target);
+    setScreen("settings");
+    params.delete("settings");
+    const rest = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
 
   /** Возврат со страницы оплаты: подписку открывает вебхук, поэтому ждём его. */
   useEffect(() => {
@@ -94,8 +137,11 @@ function CabinetPage() {
       void currentPlan().then((next) => {
         if (next === "active") {
           setPlan("active");
+          setPaymentRequired(false);
           setPayment("ok");
           clearInterval(id);
+          // Подтягиваем свежее состояние: лимит демо снят, можно собирать дальше.
+          void refreshRef.current?.(false);
         } else if (tries >= 15) {
           setPayment("stuck");
           clearInterval(id);
@@ -117,35 +163,84 @@ function CabinetPage() {
     };
   }, []);
 
-  /** Ниша и последняя партия из базы: экран выбирается по её статусу. */
+  const screenRef = useRef<Screen>(screen);
+  screenRef.current = screen;
+
+  /**
+   * Ниша, статусы партий и готовые ролики из базы. pickScreen — выбрать экран по
+   * статусу: в работе → «queued», есть готовая → «done», иначе загрузка или онбординг.
+   */
   const refresh = useCallback(async (pickScreen: boolean) => {
+    setRefreshing(true);
     try {
       const st = await loadState();
       setPlan(st.plan);
-      setBatch(st.batch);
+      setBatch(st.readyBatch);
+      setLatest(st.batch);
       setOutputs(st.outputs);
       setTotalOutputs(st.totalOutputs);
+      setPaymentRequired(st.paymentRequired);
+      setQueue(st.queue);
+      setActiveBatches(st.activeBatches);
+      setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
-      if (pickScreen) {
-        if (st.batch?.status === "ready") setScreen("done");
-        else if (st.batch?.status === "queued" || st.batch?.status === "processing") setScreen("queued");
-        else if (st.niche) setScreen("start");
+      if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
+      if (pickScreen && !openSettings.current) {
+        if (st.activeBatches.length) setScreen("queued");
+        else if (st.readyBatch) setScreen("done");
+        else if (st.niche || st.batch) setScreen("start");
+        else setScreen("onboard");
       }
+      openSettings.current = false;
+      setLoaded(true);
     } catch (e) {
       console.error("cabinet state failed", e);
+      setLoadError(true);
+    } finally {
+      setRefreshing(false);
     }
   }, [loadState]);
+
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     void refresh(true);
   }, [refresh]);
 
-  /** Пока партия в очереди, раз в 15 секунд проверяем, не готова ли она. */
+  /** На экране очереди обновление само переключает на готовые ролики. */
+  const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
+
+  /** Пока есть партии в работе, раз в 15 секунд сверяемся с базой (запасной путь к realtime). */
+  const hasActive = activeBatches.length > 0;
   useEffect(() => {
-    if (screen !== "queued") return;
-    const id = setInterval(() => void refresh(true), 15000);
+    if (!hasActive) return;
+    const id = setInterval(refreshAuto, 15000);
     return () => clearInterval(id);
-  }, [screen, refresh]);
+  }, [hasActive, refreshAuto]);
+
+  /** Realtime: воркер меняет статус партии — кабинет обновляется сразу. */
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let alive = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!alive || !data.user) return;
+      channel = supabase
+        .channel(`reel-batches-${data.user.id}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "reel_batches", filter: `user_id=eq.${data.user.id}` },
+          () => refreshAuto(),
+        )
+        .subscribe();
+    });
+    return () => {
+      alive = false;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [refreshAuto]);
 
   const persistNiche = (niche: Brief["niche"]) => {
     if (niche) void storeNiche({ data: { niche } }).catch(() => undefined);
@@ -154,6 +249,15 @@ function CabinetPage() {
   const go = (next: Screen) => {
     stopTimer();
     setScreen(next);
+  };
+
+  /** «Новая партия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
+  const openSection = (next: Screen) => {
+    if (next === "start" && screen !== "queued" && screen !== "done") {
+      if (activeBatches.length) return go("queued");
+      if (batch) return go("done");
+    }
+    go(next);
   };
 
   /** Монтаж партии: прогресс идёт сам и переключает экран на готовую партию. */
@@ -182,6 +286,8 @@ function CabinetPage() {
   const delivered = plan === "active" ? total : Math.min(DEMO_REELS, total);
   const niche = NICHES.find((n) => n.id === brief.niche);
   const nicheLabel = niche?.label ?? "не выбрана";
+  /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
+  const locked = paymentRequired && plan !== "active";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -192,31 +298,119 @@ function CabinetPage() {
             Ниша: {nicheLabel}
           </span>
           <ThemeToggle />
-          <AccountMenu />
+          <AccountMenu onSettings={screen === "onboard" ? undefined : () => go("settings")} />
         </div>
       </header>
 
       <div className="flex flex-col lg:flex-row lg:items-start">
-        {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={delivered} />}
+        {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}
 
         <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
-          <PaymentBanner state={payment} email={email} />
-          {screen === "onboard" && (
+          <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
+          {!loaded && !loadError && (
+            <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
+              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> Загружаем кабинет…
+            </div>
+          )}
+          {loadError && (
+            <div className="mb-6 rounded-lg border border-border bg-card p-5" role="alert">
+              <p className="font-semibold">Не удалось загрузить данные кабинета.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Проверь соединение и попробуй ещё раз.</p>
+              <Button variant="outline" size="lg" className="mt-4" disabled={refreshing} onClick={() => void refresh(!loaded)}>
+                Повторить
+              </Button>
+            </div>
+          )}
+          {loaded && screen === "start" && (batch || latest?.status === "failed") && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+              {latest?.status === "failed" && (
+                <span className="text-destructive">Последняя партия не собралась. Загрузи видео ещё раз.</span>
+              )}
+              {activeBatches.length > 0 && (
+                <Button variant="outline" size="sm" onClick={() => go("queued")}>В работе: {activeBatches.length}</Button>
+              )}
+              {batch && (
+                <Button variant="outline" size="sm" onClick={() => go("done")}>← К готовым роликам</Button>
+              )}
+            </div>
+          )}
+          {loaded && screen === "done" && activeBatches.length > 0 && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+              <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
+              <span>Ещё в работе: {activeBatches.length}. Ролики появятся здесь, когда партия соберётся.</span>
+              <Button variant="outline" size="sm" onClick={() => go("queued")}>Посмотреть</Button>
+            </div>
+          )}
+          {loaded && screen === "onboard" && (
             <OnboardStep
               brief={brief}
               onChange={patchBrief}
+              onScanNotes={setScanNotes}
               onFinish={() => {
                 const niche = brief.niche || "expert";
                 if (!brief.niche) patchBrief({ niche });
                 persistNiche(niche);
+                if (brief.codeWord.trim())
+                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
                 go("start");
               }}
             />
           )}
 
-          {screen === "start" && <StartStep niche={brief.niche} onQueued={() => { void refresh(false); go("queued"); }} />}
+          {loaded && screen === "start" && locked && <DemoPaywall email={email} total={total} />}
 
-          {screen === "queued" && <BatchQueued onNewBatch={() => go("start")} />}
+          {loaded && screen === "start" && !locked && (
+            <StartStep
+              niche={brief.niche}
+              mode={plan === "active" ? "full" : "demo"}
+              onQueued={() => void refresh(true)}
+              onUploaded={(next) => {
+                setClips(next);
+                go("hooks");
+              }}
+            />
+          )}
+
+          {loaded && screen === "hooks" && clips.length > 0 && (
+            <HookPreview
+              clips={clips}
+              brief={brief}
+              notes={scanNotes}
+              onCodeWord={(codeWord) => patchBrief({ codeWord })}
+              onQueued={() => {
+                setClips([]);
+                void refresh(true);
+              }}
+              onBack={() => {
+                setClips([]);
+                go("start");
+              }}
+            />
+          )}
+          {loaded && screen === "hooks" && clips.length === 0 && (
+            <StartStep
+              niche={brief.niche}
+              mode="demo"
+              onQueued={() => void refresh(true)}
+              onUploaded={(next) => setClips(next)}
+            />
+          )}
+
+          {loaded && screen === "queued" &&
+            (activeBatches.length ? (
+              <BatchQueued
+                batches={activeBatches}
+                onNewBatch={() => go("start")}
+                onRefresh={() => void refresh(true)}
+                refreshing={refreshing}
+              />
+            ) : (
+              <section className="max-w-[760px]">
+                <h1 className="text-[32px] leading-tight">Очередь пуста</h1>
+                <p className="mt-3 text-muted-foreground">Сейчас ничего не собирается. Загрузи видео — и соберём новую партию.</p>
+                <Button variant="hero" size="xl" className="mt-6" onClick={() => go("start")}>Загрузить видео</Button>
+              </section>
+            ))}
 
           {screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
@@ -231,6 +425,8 @@ function CabinetPage() {
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
               onChanged={() => void refresh(false)}
+              paymentRequired={locked}
+              onNewBatch={() => go("start")}
             />
           )}
 
@@ -244,12 +440,24 @@ function CabinetPage() {
             ))}
 
           {screen === "settings" && (
-            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => { persistNiche(brief.niche); go("start"); }} />
+            <CabinetSettings
+              brief={brief}
+              onChange={patchBrief}
+              passwordReset={settingsLink === "password"}
+              onSave={() => {
+                persistNiche(brief.niche);
+                if (brief.codeWord.trim())
+                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
+                openSection("start");
+              }}
+            />
           )}
+
+          <CabinetFooter />
         </main>
       </div>
 
-      {screen !== "onboard" && <CabinetTabBar screen={screen} onGo={go} queueCount={delivered} />}
+      {loaded && screen !== "onboard" && <CabinetTabBar screen={screen} onGo={openSection} queue={queue} />}
     </div>
   );
 }

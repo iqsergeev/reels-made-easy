@@ -113,6 +113,14 @@ describe("render worker API", () => {
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
     expect(body.assets[0].hook_text).toBe("Не бери этот пробег, даже если дёшево");
   });
+  it("claim prefers the hook the user approved for the asset and skips generation", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([{ object_path: `${owner}/a.mp4`, file_name: "a.mp4", hook_text: "Напиши «ГАЙД» в комментариях" }]);
+    const hooks = vi.fn().mockResolvedValue(["Generated"]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(hooks).not.toHaveBeenCalled();
+    expect(body.assets[0].hook_text).toBe("Напиши «ГАЙД» в комментариях");
+  });
   it("returns JSON on database failure", async () => {
     const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));
     const response = await s.run(); expect(response.status).toBe(500); expect(await response.json()).toEqual({ error: "Worker operation failed" });
