@@ -1,5 +1,7 @@
 // Чистые помощники для загрузки подложек: тип файла, подписи прогресса и очередь.
 // Без React и сети, чтобы их можно было покрыть тестами.
+import { cabinetDict } from "./cabinet-i18n";
+import type { Lang } from "./i18n";
 
 export const UPLOAD_CONCURRENCY = 2;
 
@@ -51,8 +53,9 @@ export function uploadPercent(loaded: number, total: number): number {
 }
 
 /** «42% · 4.1 из 9.8 МБ» */
-export function formatUploadProgress(loaded: number, total: number): string {
-  return `${uploadPercent(loaded, total)}% · ${formatMegabytes(loaded)} из ${formatMegabytes(total)} МБ`;
+export function formatUploadProgress(loaded: number, total: number, lang: Lang = "ru"): string {
+  const t = cabinetDict(lang);
+  return `${uploadPercent(loaded, total)}% · ${t.upload.bytesOf(formatMegabytes(loaded), formatMegabytes(total))}`;
 }
 
 /** Какие файлы из очереди можно запустить сейчас, чтобы одновременно шло не больше limit. */

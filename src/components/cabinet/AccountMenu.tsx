@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { currentEmail, signOut } from "@/lib/auth";
+import { useT } from "@/lib/cabinet-i18n";
 
 /** Две буквы для кружка: начало адреса почты. */
 function initials(email: string | null) {
@@ -18,6 +19,7 @@ function initials(email: string | null) {
 
 export function AccountMenu({ onSettings }: { onSettings?: (() => void) | undefined }) {
   const navigate = useNavigate();
+  const t = useT();
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -38,7 +40,7 @@ export function AccountMenu({ onSettings }: { onSettings?: (() => void) | undefi
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Аккаунт"
+        aria-label={t.account.trigger}
         className="flex size-9 cursor-pointer items-center justify-center rounded-full bg-secondary text-[13px] font-bold transition-colors hover:bg-muted"
       >
         {initials(email)}
@@ -46,13 +48,13 @@ export function AccountMenu({ onSettings }: { onSettings?: (() => void) | undefi
       {/* меню рисуется порталом в body, поэтому палитру кабинета несём с собой */}
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="truncate font-normal text-muted-foreground">
-          {email ?? "Загружаем…"}
+          {email ?? t.account.loading}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {onSettings && (
-          <DropdownMenuItem onSelect={onSettings}>Настройки аккаунта</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onSettings}>{t.account.settings}</DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={() => void onSignOut()}>Выйти</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void onSignOut()}>{t.account.signOut}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

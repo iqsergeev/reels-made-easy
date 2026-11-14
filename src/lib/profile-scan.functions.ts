@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NICHES, type NicheId } from "./cabinet-content";
 
-type Input = { images: string[] };
+type Input = { images: string[]; lang?: "ru" | "en" };
 type Out =
   | { ok: true; scan: { niche: NicheId; product: string; audience: string; notes: string[] } }
   | { ok: false; message: string };
@@ -18,7 +18,7 @@ export const scanProfile = createServerFn({ method: "POST" })
       if (typeof img !== "string" || !/^data:image\/(png|jpe?g|webp|gif|heic|heif);base64,/i.test(img) || img.length > MAX_LEN)
         throw new Error("Неподходящий файл");
     }
-    return { images };
+    return { images, lang: input?.lang === "en" ? "en" : "ru" };
   })
   .handler(async ({ data }): Promise<Out> => {
     const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
@@ -28,7 +28,7 @@ export const scanProfile = createServerFn({ method: "POST" })
       const res = await generateResponse({
         model: "openai/gpt-6-astra",
         instructions:
-          "Ты разбираешь скриншоты Instagram-профиля (шапка, сетка постов, статистика) и заполняешь бриф для сборки Reels. Пиши по-русски, коротко и по делу. Ничего не выдумывай сверх того, что видно.",
+          `Ты разбираешь скриншоты Instagram-профиля (шапка, сетка постов, статистика) и заполняешь бриф для сборки Reels. ${data.lang === "en" ? "Write product, audience and notes in English" : "Пиши по-русски"}, коротко и по делу. Ничего не выдумывай сверх того, что видно.`,
         input: [
           {
             role: "user",

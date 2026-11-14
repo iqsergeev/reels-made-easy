@@ -9,13 +9,9 @@ import type { UploadedClip } from "./StartStep";
 import { generateHookPreview, saveCodeWord } from "@/lib/hook-preview.functions";
 import { createReelBatch } from "@/lib/reel-batches.functions";
 import { CODE_WORD_MAX, HOOK_TEXT_MAX, normalizeCodeWord, withCodeWord } from "@/lib/hook-text";
-import { reelWord, type Brief } from "@/lib/cabinet-content";
-
-function lang(): "ru" | "en" {
-  return (localStorage.getItem("reels-lang") ?? navigator.language).toLowerCase().startsWith("en")
-    ? "en"
-    : "ru";
-}
+import type { Brief } from "@/lib/cabinet-content";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 
 /**
  * Предпросмотр хуков перед сборкой: по одному на каждую подложку.
@@ -37,6 +33,8 @@ export function HookPreview({
   onQueued: () => void;
   onBack: () => void;
 }) {
+  const { lang } = useLang();
+  const t = useT();
   const generate = useServerFn(generateHookPreview);
   const queueBatch = useServerFn(createReelBatch);
   const storeCodeWord = useServerFn(saveCodeWord);
@@ -57,11 +55,11 @@ export function HookPreview({
           audience: brief.audience.slice(0, 200),
           tone: brief.tone,
           notes: notes.slice(0, 5).map((n) => n.slice(0, 300)),
-          lang: lang(),
+          lang,
           count: clips.length,
         },
       }),
-    [generate, brief, notes, clips.length],
+    [generate, brief, notes, clips.length, lang],
   );
 
   const regenerate = useCallback(
@@ -75,12 +73,12 @@ export function HookPreview({
           index === "all" ? res.hooks : current.map((h, i) => (i === index ? res.hooks[i]! : h)),
         );
       } catch {
-        setError("Не получилось написать хуки. Попробуй ещё раз.");
+        setError(t.hooks.errGenerate);
       } finally {
         setLoading(null);
       }
     },
-    [request],
+    [request, t],
   );
 
   useEffect(() => {
@@ -97,14 +95,14 @@ export function HookPreview({
     const previous = normalizeCodeWord(brief.codeWord);
     setCodeWord(next);
     setHooks((current) =>
-      current.map((h) => withCodeWord(h.split(previous).join(next), next, lang(), brief.tone)),
+      current.map((h) => withCodeWord(h.split(previous).join(next), next, lang, brief.tone)),
     );
     onCodeWord(next);
   }
 
   async function confirm() {
     const word = normalizeCodeWord(codeWord);
-    const final = hooks.map((h) => withCodeWord(h, word, lang(), brief.tone));
+    const final = hooks.map((h) => withCodeWord(h, word, lang, brief.tone));
     setHooks(final);
     setSubmitting(true);
     setError("");
@@ -121,16 +119,16 @@ export function HookPreview({
             hookText: final[i]!,
           })),
           niche: brief.niche || null,
-          lang: lang(),
+          lang,
         },
       });
       if (!result.ok) {
-        setError(result.error);
+        setError(t.serverError(result.error));
         return;
       }
       onQueued();
     } catch {
-      setError("Не удалось запустить сборку. Проверь соединение и попробуй ещё раз.");
+      setError(t.hooks.errStart);
     } finally {
       setSubmitting(false);
     }
@@ -140,16 +138,13 @@ export function HookPreview({
 
   return (
     <section className="max-w-[900px]">
-      <Eyebrow>Шаг 2 из 3 · хуки</Eyebrow>
-      <h1 className="mt-2 text-[32px] leading-tight">Хуки для твоих подложек</h1>
-      <Lead>
-        Это текст на первом кадре. В каждом хуке есть кодовое слово: зритель пишет его в
-        комментариях. Поправь текст, если хочешь, и запускай сборку.
-      </Lead>
+      <Eyebrow>{t.hooks.eyebrow}</Eyebrow>
+      <h1 className="mt-2 text-[32px] leading-tight">{t.hooks.title}</h1>
+      <Lead>{t.hooks.lead}</Lead>
 
       <div className="mt-6 flex max-w-[520px] flex-col gap-2 sm:flex-row sm:items-end">
         <label className="flex flex-1 flex-col gap-1.5 text-sm text-muted-foreground">
-          Кодовое слово
+          {t.hooks.codeWord}
           <Input
             value={codeWord}
             maxLength={CODE_WORD_MAX}
@@ -169,13 +164,11 @@ export function HookPreview({
           }}
         >
           {loading === "all" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
-          Перегенерировать все
+          {t.hooks.regenerateAll}
         </Button>
       </div>
       {source === "templates" && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          Генерация сейчас недоступна — подставили проверенные заготовки под нишу.
-        </p>
+        <p className="mt-2 text-xs text-muted-foreground">{t.hooks.templates}</p>
       )}
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -195,11 +188,11 @@ export function HookPreview({
                 className="size-full object-cover"
               />
               <div className="absolute inset-x-2 bottom-3 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white">
-                {loading === "all" || loading === i ? "Пишем хук…" : hooks[i]}
+                {loading === "all" || loading === i ? t.hooks.writing : hooks[i]}
               </div>
             </div>
             <label className="px-1 text-xs text-muted-foreground" htmlFor={`hook-${i}`}>
-              Подложка {i + 1} · {clip.name}
+              {t.hooks.clipLabel(i + 1, clip.name)}
             </label>
             <Textarea
               id={`hook-${i}`}
@@ -211,9 +204,7 @@ export function HookPreview({
               className="text-sm"
             />
             {hooks[i] && !hooks[i]!.toUpperCase().includes(normalizeCodeWord(codeWord)) && (
-              <p className="px-1 text-xs text-destructive">
-                Нет кодового слова — допишем при запуске.
-              </p>
+              <p className="px-1 text-xs text-destructive">{t.hooks.noCodeWord}</p>
             )}
             <Button
               variant="ghost"
@@ -221,8 +212,8 @@ export function HookPreview({
               disabled={busy}
               onClick={() => void regenerate(i, normalizeCodeWord(codeWord))}
             >
-              {loading === i ? <LoaderCircle className="animate-spin" /> : <RefreshCw />} Другой
-              вариант
+              {loading === i ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
+              {t.hooks.another}
             </Button>
           </div>
         ))}
@@ -241,11 +232,11 @@ export function HookPreview({
           disabled={busy || hooks.some((h) => !h.trim())}
           onClick={() => void confirm()}
         >
-          {submitting ? <LoaderCircle className="animate-spin" /> : <Sparkles />} Всё верно, собрать{" "}
-          {clips.length} {reelWord(clips.length)}
+          {submitting ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
+          {t.hooks.confirm(clips.length)}
         </Button>
         <Button variant="outline" size="xl" disabled={submitting} onClick={onBack}>
-          Заменить подложки
+          {t.hooks.replace}
         </Button>
       </div>
     </section>

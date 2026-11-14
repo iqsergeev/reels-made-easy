@@ -1,13 +1,20 @@
 /** Проверки форм «Настроек»: смена почты и пароля. Без сети — их покрывают тесты. */
+import { cabinetDict } from "./cabinet-i18n";
+import type { Lang } from "./i18n";
 
 export const MIN_PASSWORD_LENGTH = 8;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-export function validateNewEmail(next: string, current: string | null): string | null {
+export function validateNewEmail(
+  next: string,
+  current: string | null,
+  lang: Lang = "ru",
+): string | null {
+  const t = cabinetDict(lang).validation;
   const email = next.trim().toLowerCase();
-  if (!EMAIL_RE.test(email)) return "Похоже, в адресе почты опечатка";
-  if (current && email === current.trim().toLowerCase()) return "Это твоя текущая почта";
+  if (!EMAIL_RE.test(email)) return t.emailTypo;
+  if (current && email === current.trim().toLowerCase()) return t.emailSame;
   return null;
 }
 
@@ -18,15 +25,17 @@ export type PasswordErrors = Partial<Record<keyof PasswordForm, string>>;
 export function validatePasswordChange(
   form: PasswordForm,
   requireCurrent: boolean,
+  lang: Lang = "ru",
 ): PasswordErrors {
+  const t = cabinetDict(lang).validation;
   const errors: PasswordErrors = {};
-  if (requireCurrent && form.current.length === 0) errors.current = "Введи текущий пароль";
+  if (requireCurrent && form.current.length === 0) errors.current = t.currentRequired;
   if (form.next.length < MIN_PASSWORD_LENGTH) {
-    errors.next = `Пароль от ${MIN_PASSWORD_LENGTH} символов`;
+    errors.next = t.passwordMin(MIN_PASSWORD_LENGTH);
   } else if (requireCurrent && form.next === form.current) {
-    errors.next = "Новый пароль совпадает с текущим";
+    errors.next = t.passwordSame;
   }
-  if (form.confirm !== form.next) errors.confirm = "Пароли не совпадают";
+  if (form.confirm !== form.next) errors.confirm = t.passwordMismatch;
   return errors;
 }
 

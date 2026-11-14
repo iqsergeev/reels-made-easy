@@ -9,6 +9,8 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { hasActiveSubscription } from "./subscription";
+import { getPayMethod } from "./lava-methods";
+import type { Lang } from "./i18n";
 
 export type Plan = "demo" | "active";
 
@@ -17,6 +19,11 @@ export const DEMO_REELS = 3;
 
 /** Цена подписки. Держать в соответствии с офертой в lava.top. */
 export const SUBSCRIPTION_PRICE = "1 590 ₽";
+
+/** Цена для языка кабинета: на английском — валютная цена оферты (как на лендинге). */
+export function subscriptionPrice(lang: Lang): string {
+  return lang === "en" ? getPayMethod("card_foreign").price : SUBSCRIPTION_PRICE;
+}
 
 export async function currentPlan(): Promise<Plan> {
   const { data } = await supabase.auth.getUser();

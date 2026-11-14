@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Link } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
@@ -6,32 +6,36 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { createLavaInvoice } from "@/lib/lava.functions";
-import { PAY_METHODS, type PayMethodId } from "@/lib/lava-methods";
-import { SUBSCRIPTION_PRICE } from "@/lib/plan";
+import { PAY_METHODS, getPayMethod, type PayMethodId } from "@/lib/lava-methods";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
-import { reelWord } from "@/lib/cabinet-content";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 
 /** Способы, которые показываем в кабинете. Остальные остаются на лендинге. */
 const METHODS: PayMethodId[] = ["card_ru", "sbp", "card_foreign"];
 
-/** По этим способам списывают рубли, по остальным — валюту оферты lava.top. */
-const RUBLE_METHODS: PayMethodId[] = ["card_ru", "sbp"];
-
 export function PaywallCard({ email, total }: { email: string | null; total: number }) {
+  const { lang } = useLang();
+  const t = useT();
   const createInvoice = useServerFn(createLavaInvoice);
-  const [method, setMethod] = useState<PayMethodId>("card_ru");
+  const [method, setMethod] = useState<PayMethodId>(lang === "en" ? "card_foreign" : "card_ru");
+  // Как на лендинге: на английском сначала зарубежная карта и цена в долларах.
+  useEffect(() => {
+    setMethod(lang === "en" ? "card_foreign" : "card_ru");
+  }, [lang]);
+  const methods = lang === "en" ? [...METHODS].reverse() : METHODS;
+  const price = getPayMethod(method).price;
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const inRubles = RUBLE_METHODS.includes(method);
   const [error, setError] = useState("");
 
   async function pay() {
     if (!agreed) {
-      setError("Подтверди согласие с условиями и ежемесячным списанием");
+      setError(t.paywall.errAgree);
       return;
     }
     if (!email) {
-      setError("Не видим почту аккаунта. Обнови страницу и попробуй ещё раз.");
+      setError(t.paywall.errEmail);
       return;
     }
     setError("");
@@ -39,7 +43,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
     const result = await createInvoice({
       data: {
         email,
-        name: email.split("@")[0] || "Клиент",
+        name: email.split("@")[0] || t.paywall.customer,
         origin: window.location.origin,
         method,
         kind: "subscription",
@@ -50,30 +54,27 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
       return;
     }
     setBusy(false);
-    setError(result.error);
+    setError(t.serverError(result.error));
   }
 
   return (
     <section
       id="paywall"
-      aria-label="Полный доступ"
+      aria-label={t.paywall.aria}
       className="mt-7 max-w-[760px] rounded-xl border border-peach/60 bg-accent p-6"
     >
-      <h2 className="text-[20px]">Открыть полный доступ</h2>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Партия целиком — {total} {reelWord(total)} без водяного знака, новые партии каждую неделю и
-        календарь автопубликации.
-      </p>
+      <h2 className="text-[20px]">{t.paywall.title}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">{t.paywall.text(total)}</p>
 
       <div className="mt-4 font-display text-[28px] font-bold">
-        {inRubles ? SUBSCRIPTION_PRICE : "Оплата в валюте"}{" "}
+        {price}{" "}
         <span className="font-sans text-[15px] font-medium text-muted-foreground">
-          {inRubles ? "в месяц" : "— сумму покажем на странице оплаты"}
+          {t.paywall.perMonth}
         </span>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {METHODS.map((id) => {
+        {methods.map((id) => {
           const m = PAY_METHODS.find((x) => x.id === id);
           if (!m) return null;
           return (
@@ -89,7 +90,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
                   : "border-border text-muted-foreground hover:border-input",
               )}
             >
-              {m.label}
+              {lang === "en" ? m.labelEn : m.label}
             </button>
           );
         })}
@@ -102,13 +103,13 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
           className="mt-0.5"
         />
         <span>
-          Согласен с{" "}
+          {t.paywall.agreeStart}
           <Link
             to="/oferta"
             target="_blank"
             className="underline underline-offset-2 hover:text-foreground"
           >
-            офертой
+            {t.paywall.offer}
           </Link>
           ,{" "}
           <Link
@@ -116,9 +117,9 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
             target="_blank"
             className="underline underline-offset-2 hover:text-foreground"
           >
-            политикой конфиденциальности
-          </Link>{" "}
-          и ежемесячным списанием 1 590 ₽. Отменить можно в любой момент.
+            {t.paywall.privacy}
+          </Link>
+          {t.paywall.agreeEnd(price)}
         </span>
       </label>
 
@@ -130,11 +131,11 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
 
       <Button variant="hero" size="xl" className="mt-5" onClick={() => void pay()} disabled={busy}>
         {busy && <LoaderCircle className="animate-spin" />}
-        {busy ? "Открываем оплату…" : "Оформить подписку"}
+        {busy ? t.paywall.opening : t.paywall.subscribe}
       </Button>
 
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-        Продавец: {SELLER_LINE} ·{" "}
+        {t.paywall.seller} {SELLER_LINE} ·{" "}
         <a href={`mailto:${SELLER.email}`} className="underline underline-offset-2">
           {SELLER.email}
         </a>

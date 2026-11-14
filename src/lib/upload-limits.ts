@@ -5,6 +5,9 @@
  *  тяжело переваривают десятки больших роликов разом. С компьютера можно
  *  выбрать сразу целую папку, там держим разумный потолок на одну партию.
  */
+import { cabinetDict } from "./cabinet-i18n";
+import type { Lang } from "./i18n";
+
 export const DEMO_UPLOADS = 3;
 export const MOBILE_PICK_LIMIT = 10;
 export const DESKTOP_BATCH_LIMIT = 100;
@@ -40,21 +43,23 @@ export function applyPickLimit<T>(
   alreadyAdded: number,
   limits: UploadLimits,
   mobile: boolean,
+  lang: Lang = "ru",
 ): { accepted: T[]; skipped: number; message: string } {
   const room = Math.max(0, limits.perBatch - alreadyAdded);
   const take = Math.min(picked.length, limits.perPick, room);
   const accepted = picked.slice(0, take);
   const skipped = picked.length - take;
+  const t = cabinetDict(lang).upload;
   let message = "";
   if (skipped > 0) {
     if (limits.exact !== null) {
-      message = `Для демо нужно ровно ${limits.exact} подложки. Лишние видео не добавили.`;
+      message = t.limitDemo(limits.exact);
     } else if (take === room) {
-      message = `В одну партию помещается до ${limits.perBatch} видео. Остальные добавь в следующую.`;
+      message = t.limitBatch(limits.perBatch);
     } else if (mobile) {
-      message = `С телефона за раз можно выбрать до ${MOBILE_PICK_LIMIT} видео. Добавили первые ${take}, остальные выбери ещё раз или загрузи папку с компьютера.`;
+      message = t.limitMobile(MOBILE_PICK_LIMIT, take);
     } else {
-      message = `За раз можно выбрать до ${limits.perPick} видео. Добавили первые ${take}.`;
+      message = t.limitPick(limits.perPick, take);
     }
   }
   return { accepted, skipped, message };

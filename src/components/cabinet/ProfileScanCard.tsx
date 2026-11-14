@@ -8,6 +8,8 @@ import {
   type ProfileScan,
 } from "@/lib/profile-scan";
 import type { Brief } from "@/lib/cabinet-content";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
 
 /** Разбор скриншотов профиля: быстрее, чем заполнять поля руками,
  *  и не требует подключать Instagram ради одной ниши. */
@@ -20,6 +22,8 @@ export function ProfileScanCard({
   onNotes?: ((notes: string[]) => void) | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const { lang } = useLang();
+  const t = useT();
   const [shots, setShots] = useState<{ file: File; url: string }[]>([]);
   const [busy, setBusy] = useState(false);
   /** error — наша проверка файлов, notice — ответ сервиса: он не ошибка пользователя. */
@@ -30,7 +34,7 @@ export function ProfileScanCard({
   function add(files: FileList | null) {
     if (!files) return;
     const picked = Array.from(files).slice(0, MAX_SHOTS - shots.length);
-    const problem = checkShots(picked);
+    const problem = checkShots(picked, lang);
     if (problem) {
       setError(problem);
       return;
@@ -53,7 +57,10 @@ export function ProfileScanCard({
   }
 
   async function run() {
-    const problem = checkShots(shots.map((s) => s.file));
+    const problem = checkShots(
+      shots.map((s) => s.file),
+      lang,
+    );
     if (problem) {
       setError(problem);
       return;
@@ -61,7 +68,10 @@ export function ProfileScanCard({
     setError("");
     setNotice("");
     setBusy(true);
-    const result = await scanProfileScreenshots(shots.map((s) => s.file));
+    const result = await scanProfileScreenshots(
+      shots.map((s) => s.file),
+      lang,
+    );
     setBusy(false);
     if (!result.ok) {
       setNotice(result.message);
@@ -78,14 +88,11 @@ export function ProfileScanCard({
 
   return (
     <section
-      aria-label="Разбор профиля"
+      aria-label={t.scan.aria}
       className="mt-6 max-w-[760px] rounded-lg border border-border bg-stage p-5 shadow-card"
     >
-      <div className="font-semibold">Заполнить за тебя по скриншотам</div>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Скинь скриншот профиля, сетки постов или статистики — до {MAX_SHOTS} штук. Прочитаем
-        описание, темы постов и охваты и заполним всё сами. Подключать Instagram для этого не нужно.
-      </p>
+      <div className="font-semibold">{t.scan.title}</div>
+      <p className="mt-1 text-sm text-muted-foreground">{t.scan.text(MAX_SHOTS)}</p>
 
       <input
         ref={input}
@@ -105,12 +112,12 @@ export function ProfileScanCard({
             <div key={s.url} className="relative">
               <img
                 src={s.url}
-                alt={`Скриншот ${i + 1}`}
+                alt={t.scan.shotAlt(i + 1)}
                 className="h-24 w-16 rounded-md border border-border object-cover"
               />
               <button
                 type="button"
-                aria-label={`Убрать скриншот ${i + 1}`}
+                aria-label={t.scan.removeShot(i + 1)}
                 onClick={() => remove(i)}
                 className="absolute -right-2 -top-2 flex size-6 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
               >
@@ -129,12 +136,12 @@ export function ProfileScanCard({
           disabled={shots.length >= MAX_SHOTS}
         >
           <ImageUp aria-hidden="true" />
-          {shots.length ? "Добавить ещё" : "Выбрать скриншоты"}
+          {shots.length ? t.scan.addMore : t.scan.pick}
         </Button>
         {shots.length > 0 && (
           <Button variant="hero" size="lg" onClick={() => void run()} disabled={busy}>
             {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {busy ? "Читаем…" : "Разобрать"}
+            {busy ? t.scan.reading : t.scan.run}
           </Button>
         )}
       </div>
@@ -154,16 +161,14 @@ export function ProfileScanCard({
       {scan && (
         <div className="mt-4 rounded-lg border border-peach/60 bg-accent p-4">
           <div className="text-xs font-extrabold uppercase tracking-wide text-brand">
-            Что увидели
+            {t.scan.seen}
           </div>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">
             {scan.notes.map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-muted-foreground">
-            Поля ниже заполнены по этим наблюдениям — поправь, если что-то не так.
-          </p>
+          <p className="mt-3 text-sm text-muted-foreground">{t.scan.filled}</p>
         </div>
       )}
     </section>

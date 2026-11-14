@@ -1,13 +1,11 @@
 import { Clock3, FileVideo, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
-import { plural, reelWord } from "@/lib/cabinet-content";
 import type { CabinetBatch } from "@/lib/cabinet.functions";
+import { useT } from "@/lib/cabinet-i18n";
 
-const backingWord = (n: number) => plural(n, "подложки", "подложек", "подложек");
-
-function batchTime(iso: string) {
-  return new Date(iso).toLocaleString("ru-RU", {
+function batchTime(iso: string, locale: string) {
+  return new Date(iso).toLocaleString(locale, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -31,6 +29,7 @@ export function BatchQueued({
   onRefresh: () => void;
   refreshing: boolean;
 }) {
+  const t = useT();
   const processing = batches.some((b) => b.status === "processing");
   return (
     <section className="max-w-[760px]">
@@ -42,12 +41,9 @@ export function BatchQueued({
         )}
       </div>
       <h1 className="mt-5 text-[32px] leading-tight">
-        {processing ? "Собираем ролики" : "Партия в очереди"}
+        {processing ? t.queue.building : t.queue.queued}
       </h1>
-      <Lead>
-        Статус обновляется сам. Как только партия будет готова, ролики появятся здесь — можно
-        закрыть вкладку и вернуться позже.
-      </Lead>
+      <Lead>{t.queue.lead}</Lead>
 
       <ul className="mt-6 space-y-3">
         {batches.map((b, i) => {
@@ -56,12 +52,10 @@ export function BatchQueued({
             <li key={b.id} className="rounded-lg border border-border bg-card p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold">
-                  Партия от {batchTime(b.createdAt)} · {b.sourceCount} {backingWord(b.sourceCount)}
+                  {t.queue.batchFrom(batchTime(b.createdAt, t.locale), b.sourceCount)}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {b.status === "processing"
-                    ? "Монтаж"
-                    : `В очереди${position > 1 ? ` · ${position}-я` : ""}`}
+                  {b.status === "processing" ? t.queue.montage : t.queue.inQueue(position)}
                 </span>
               </div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
@@ -75,8 +69,8 @@ export function BatchQueued({
               </div>
               <p className="mt-2 text-sm text-muted-foreground">
                 {b.status === "processing"
-                  ? `Собираем ${b.sourceCount} ${reelWord(b.sourceCount)}: накладываем хуки и монтируем.`
-                  : "Ждём, когда обработчик возьмёт партию. Обычно это меньше минуты."}
+                  ? t.queue.buildingNote(b.sourceCount)
+                  : t.queue.waitingNote}
               </p>
             </li>
           );
@@ -85,15 +79,15 @@ export function BatchQueued({
 
       <div className="mt-6 flex items-start gap-3 rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
         <FileVideo className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
-        <p>Исходники не пропадут при обновлении страницы: они сохранены в защищённом хранилище.</p>
+        <p>{t.queue.safe}</p>
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button variant="outline" size="lg" onClick={onRefresh} disabled={refreshing}>
           <RefreshCw className={refreshing ? "animate-spin" : undefined} aria-hidden="true" />{" "}
-          Обновить
+          {t.queue.refresh}
         </Button>
         <Button variant="outline" size="lg" onClick={onNewBatch}>
-          Загрузить ещё видео
+          {t.queue.uploadMore}
         </Button>
       </div>
     </section>
