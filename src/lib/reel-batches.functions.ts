@@ -8,8 +8,12 @@ import { IMAGE_TYPES } from "./upload-queue";
 import {
   COUNTED_BATCH_STATUSES,
   DEMO_LIMIT_MESSAGE,
+  canAcceptDemoAssets,
   canCreateBatch,
+  demoAssetsOverflowMessage,
   isDemoLimitError,
+  remainingDemoVideos,
+  usedVideosFromBatches,
 } from "./demo-limit";
 
 const inputSchema = z.object({
@@ -48,7 +52,8 @@ export const createReelBatch = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Не удалось подтвердить владельца загруженных видео." };
     }
 
-    // Демо-лимит: без подписки — только одна партия. Ту же проверку делает триггер в базе.
+    // Демо-лимит: без подписки — до трёх подложек суммарно, можно несколькими партиями.
+    // Ту же проверку делают триггеры в базе (миграция 0012).
     const { data: profile } = await context.supabase
       .from("profiles")
       .select("subscription_status, subscription_expires_at")
@@ -56,17 +61,22 @@ export const createReelBatch = createServerFn({ method: "POST" })
       .maybeSingle();
     const active = hasActiveSubscription(profile);
     if (!active) {
-      const { count, error: countError } = await context.supabase
+      const { data: counted, error: countError } = await context.supabase
         .from("reel_batches")
-        .select("id", { count: "exact", head: true })
+        .select("source_count, status")
         .eq("user_id", context.userId)
         .in("status", [...COUNTED_BATCH_STATUSES]);
       if (countError) {
         console.error("count reel batches failed", countError);
         return { ok: false as const, error: "Не удалось проверить тариф. Попробуй ещё раз." };
       }
-      if (!canCreateBatch({ active, usedBatches: count ?? 0 })) {
+      const usedVideos = usedVideosFromBatches(counted);
+      if (!canCreateBatch({ active, usedVideos })) {
         return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
+      }
+      const remaining = remainingDemoVideos(usedVideos);
+      if (!canAcceptDemoAssets({ usedVideos, incoming: data.assets.length })) {
+        return { ok: false as const, error: demoAssetsOverflowMessage(remaining) };
       }
     }
 

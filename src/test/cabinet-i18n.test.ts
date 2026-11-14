@@ -91,8 +91,11 @@ describe("localized helpers", () => {
   it("server errors are shown in the selected language", () => {
     expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");
     expect(en.serverError("Ролики не найдены.")).toBe("Reels not found.");
-    expect(en.serverError("В демо собираем ровно 3 подложки.")).toBe(
-      "The demo uses exactly 3 clips.",
+    expect(en.serverError("В демо можно загрузить ещё 3 подложки.")).toBe(
+      "The demo has room for 3 more clips.",
+    );
+    expect(en.serverError("В демо можно загрузить ещё 1 подложку.")).toBe(
+      "The demo has room for 1 more clip.",
     );
     expect(en.serverError("Что-то новое")).toBe("Something went wrong, please try again.");
   });

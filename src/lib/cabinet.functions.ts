@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { scheduleSlots } from "./cabinet-content";
-import { COUNTED_BATCH_STATUSES, needsPayment } from "./demo-limit";
+import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
 import { captionWord, hookForVideo, reelCaption } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
@@ -91,16 +91,18 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const latest = batches?.[0] ?? null;
     const ready = batches?.find((b) => b.status === "ready") ?? null;
 
-    // Сколько партий уже ушло в демо: после первой без подписки показываем оплату.
-    let usedBatches = 0;
+    // Сколько подложек уже ушло в демо: после трёх без подписки показываем оплату.
+    let usedDemoVideos = 0;
     if (!active) {
-      const { count } = await db
+      const { data: counted, error: usedError } = await db
         .from("reel_batches")
-        .select("id", { count: "exact", head: true })
+        .select("source_count, status")
         .eq("user_id", context.userId)
         .in("status", [...COUNTED_BATCH_STATUSES]);
-      usedBatches = count ?? 0;
+      if (usedError) console.error("cabinet demo usage failed", usedError);
+      usedDemoVideos = usedVideosFromBatches(counted);
     }
+    const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
     const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
@@ -184,7 +186,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
       readyBatch: ready ? toBatch(ready) : null,
       outputs,
       totalOutputs,
-      paymentRequired: needsPayment({ active, usedBatches }),
+      paymentRequired: needsPayment({ active, usedVideos: usedDemoVideos }),
+      usedDemoVideos,
+      remainingDemoVideos: remainingDemo,
       queue,
       /** Партии в очереди и в монтаже, от старой к новой. */
       activeBatches,

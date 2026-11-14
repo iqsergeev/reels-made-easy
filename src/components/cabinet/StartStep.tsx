@@ -62,6 +62,7 @@ export function StartStep({
   onQueued,
   niche,
   mode = "full",
+  demoRemaining,
   onUploaded,
   codeWord = "",
   codeWordMode = "single",
@@ -71,6 +72,8 @@ export function StartStep({
   niche: NicheId | "";
   /** demo — переход к хукам; full — после оплаты, сборка сразу. В обоих режимах 1–3 файла. */
   mode?: "demo" | "full";
+  /** Сколько подложек ещё можно добавить в демо. Сужает потолок партии. */
+  demoRemaining?: number | undefined;
   onUploaded?: (clips: UploadedClip[]) => void;
   /** Кодовое слово «на все» и режим — для платной партии, где нет экрана хуков. */
   codeWord?: string;
@@ -84,7 +87,7 @@ export function StartStep({
   /** id файла, который сейчас заменяем через replaceInput. */
   const replacing = useRef<string | null>(null);
   const demo = mode === "demo";
-  const limits = uploadLimits();
+  const limits = uploadLimits({ remaining: demo ? demoRemaining : undefined });
   const queueBatch = useServerFn(createReelBatch);
   const [files, setFiles] = useState<VideoFile[]>([]);
   const [error, setError] = useState("");
@@ -312,7 +315,11 @@ export function StartStep({
       {demo ? (
         <>
           <Eyebrow>{t.upload.demoEyebrow}</Eyebrow>
-          <h1 className="mt-2 text-[32px] leading-tight">{t.upload.demoTitle}</h1>
+          <h1 className="mt-2 text-[32px] leading-tight">
+            {demoRemaining != null && demoRemaining < 3
+              ? t.upload.demoTitleMore(demoRemaining)
+              : t.upload.demoTitle}
+          </h1>
         </>
       ) : (
         <h1 className="text-[32px] leading-tight">{t.upload.title}</h1>

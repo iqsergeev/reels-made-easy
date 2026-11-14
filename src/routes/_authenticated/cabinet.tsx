@@ -116,6 +116,8 @@ function CabinetPage() {
   const [totalOutputs, setTotalOutputs] = useState(0);
   /** Демо израсходовано и подписки нет (по данным сервера). */
   const [paymentRequired, setPaymentRequired] = useState(false);
+  /** Сколько подложек ещё можно добавить в демо. */
+  const [demoRemaining, setDemoRemaining] = useState(DEMO_REELS);
   const loadState = useServerFn(getCabinetState);
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
@@ -241,6 +243,7 @@ function CabinetPage() {
       setOutputs(st.outputs);
       setTotalOutputs(st.totalOutputs);
       setPaymentRequired(st.paymentRequired);
+      setDemoRemaining(st.remainingDemoVideos);
       setQueue(st.queue);
       setActiveBatches(st.activeBatches);
       if (st.instagram) {
@@ -499,6 +502,7 @@ function CabinetPage() {
             <StartStep
               niche={brief.niche}
               mode={plan === "active" ? "full" : "demo"}
+              demoRemaining={plan === "active" ? undefined : demoRemaining}
               codeWord={brief.codeWord}
               codeWordMode={brief.codeWordMode}
               onCodeWord={persistCodeWord}
@@ -529,6 +533,7 @@ function CabinetPage() {
             <StartStep
               niche={brief.niche}
               mode="demo"
+              demoRemaining={demoRemaining}
               onQueued={() => void refresh(true)}
               onUploaded={(next) => setClips(next)}
             />
@@ -560,6 +565,7 @@ function CabinetPage() {
               outputs={outputs}
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
+              demoRemaining={demoRemaining}
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
             />

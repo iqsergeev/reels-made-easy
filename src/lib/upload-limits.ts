@@ -1,21 +1,25 @@
 /** Сколько подложек в одной партии.
  *
  *  И в демо, и по подписке — от одной до трёх: фото или видео. Больше трёх
- *  не берём, меньше одной — нечего собирать. Сервер проверяет то же самое
- *  (createReelBatch), так что лимит не обойти из браузера.
+ *  не берём, меньше одной — нечего собирать. В демо потолок ещё сужается
+ *  до оставшихся бесплатных подложек (если уже собрали одну, можно добавить ещё две).
+ *  Сервер проверяет то же самое (createReelBatch), так что лимит не обойти из браузера.
  */
 import { cabinetDict } from "./cabinet-i18n";
+import { DEMO_VIDEOS } from "./demo-limit";
 import type { Lang } from "./i18n";
 
 export const UPLOAD_MIN = 1;
 export const UPLOAD_MAX = 3;
-/** Старое имя: демо-лимит теперь тот же, что и общий. */
-export const DEMO_UPLOADS = UPLOAD_MAX;
+/** Старое имя: общий потолок партии совпадает с демо-лимитом. */
+export const DEMO_UPLOADS = DEMO_VIDEOS;
 
 export type UploadLimits = { min: number; max: number };
 
-export function uploadLimits(): UploadLimits {
-  return { min: UPLOAD_MIN, max: UPLOAD_MAX };
+export function uploadLimits(opts?: { remaining?: number | undefined }): UploadLimits {
+  const max =
+    opts?.remaining == null ? UPLOAD_MAX : Math.min(UPLOAD_MAX, Math.max(0, opts.remaining));
+  return { min: UPLOAD_MIN, max };
 }
 
 /** Можно ли запускать: всё загружено и файлов от min до max. */
