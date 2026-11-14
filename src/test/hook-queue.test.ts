@@ -159,14 +159,15 @@ describe("hookGenerateChunks / collectHookChunks", () => {
 });
 
 describe("rewriteHooksCodeWord", () => {
-  it("replaces the code word in ready hooks", () => {
+  it("replaces the code word in ready hooks and keeps the comment call off the hook", () => {
     const next = rewriteHooksCodeWord(
-      [draft("a", "ready", "Напиши «ГАЙД» в комментариях"), draft("b", "loading")],
+      [draft("a", "ready", "Секрет — ГАЙД. Напиши «ГАЙД» в комментариях"), draft("b", "loading")],
       "гайд",
       "план",
     );
     expect(next[0]?.hookText).toContain("ПЛАН");
     expect(next[0]?.hookText).not.toContain("ГАЙД");
+    expect(next[0]?.hookText).not.toMatch(/комментари/i);
     expect(next[1]?.hookText).toBe("");
   });
 });

@@ -27,8 +27,6 @@ describe("cabinet dictionaries", () => {
     expect(keyPaths(en).sort()).toEqual(keyPaths(ru).sort());
   });
   it("list arrays have the same length", () => {
-    expect(en.upload.steps).toHaveLength(ru.upload.steps.length);
-    expect(en.upload.folderSteps).toHaveLength(ru.upload.folderSteps.length);
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
     expect(en.calendar.weekDays).toHaveLength(ru.calendar.weekDays.length);
     expect(Object.keys(en.memes.clips).sort()).toEqual(Object.keys(ru.memes.clips).sort());
@@ -62,8 +60,10 @@ describe("plurals and numbers", () => {
     expect(en.hooks.confirm(1)).toBe("Looks good, make 1 reel");
   });
   it("upload progress in both languages", () => {
-    expect(ru.upload.uploadedOf(2, 5)).toBe("Загружено 2 из 5");
-    expect(en.upload.uploadedOf(2, 5)).toBe("Uploaded 2 of 5");
+    expect(ru.upload.count(2, 3)).toBe("2 из 3");
+    expect(en.upload.count(2, 3)).toBe("2 of 3");
+    expect(ru.upload.caption).toBe("Любые фотки, свои видео — неважно");
+    expect(en.upload.caption).toBe("Any photos, your own videos — doesn't matter");
     expect(formatUploadProgress(4.1 * MB, 9.8 * MB)).toBe("41% · 4.1 из 9.8 МБ");
     expect(formatUploadProgress(4.1 * MB, 9.8 * MB, "en")).toBe("41% · 4.1 of 9.8 MB");
   });
@@ -71,9 +71,9 @@ describe("plurals and numbers", () => {
 
 describe("localized helpers", () => {
   it("upload limit messages follow the language", () => {
-    const limits = uploadLimits({ demo: true, mobile: false });
-    expect(applyPickLimit([1, 2, 3, 4], 0, limits, false, "en").message).toContain("exactly 3");
-    expect(applyPickLimit([1, 2, 3, 4], 0, limits, false).message).toContain("ровно 3");
+    const limits = uploadLimits();
+    expect(applyPickLimit([1, 2, 3, 4], 0, limits, "en").message).toContain("Up to 3");
+    expect(applyPickLimit([1, 2, 3, 4], 0, limits).message).toContain("Не больше 3");
   });
   it("validation messages follow the language", () => {
     expect(validateNewEmail("bad@", null, "en")).toMatch(/typo/);
@@ -91,8 +91,11 @@ describe("localized helpers", () => {
   it("server errors are shown in the selected language", () => {
     expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");
     expect(en.serverError("Ролики не найдены.")).toBe("Reels not found.");
-    expect(en.serverError("В демо собираем ровно 3 подложки.")).toBe(
-      "The demo uses exactly 3 clips.",
+    expect(en.serverError("В демо можно загрузить ещё 3 подложки.")).toBe(
+      "The demo has room for 3 more clips.",
+    );
+    expect(en.serverError("В демо можно загрузить ещё 1 подложку.")).toBe(
+      "The demo has room for 1 more clip.",
     );
     expect(en.serverError("Что-то новое")).toBe("Something went wrong, please try again.");
   });

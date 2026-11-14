@@ -3,7 +3,10 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { scheduleSlots } from "./cabinet-content";
-import { COUNTED_BATCH_STATUSES, needsPayment } from "./demo-limit";
+import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
+import { parseCodeWordMode } from "./code-words";
+import { captionWord, hookForVideo, reelCaption } from "./hook-text";
+import type { HookLang } from "./cabinet-content";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -21,7 +24,10 @@ export const saveNiche = createServerFn({ method: "POST" })
 export type CabinetOutput = {
   id: string;
   sequence: number;
+  /** Текст на видео — без призыва с кодовым словом. */
   hook: string;
+  /** Подпись к ролику: хук и призыв написать кодовое слово в комментариях. */
+  caption: string;
   /** Ссылка для просмотра в плеере (подписана на 1 час). */
   url: string;
   /** Та же запись, но с Content-Disposition: attachment — для кнопки «Скачать». */
@@ -59,8 +65,19 @@ export const getCabinetState = createServerFn({ method: "GET" })
       throw new Error("Не удалось загрузить профиль.");
     }
     const active = hasActiveSubscription(profile);
-    // Кодовое слово читаем отдельно: до миграции 0008 колонки нет, и кабинет не должен ломаться.
+    // Кодовое слово и бриф читаем отдельно: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
     const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
+    const { data: saved } = await db
+      .from("profiles")
+      .select("code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    // Instagram через Zernio (0013): до миграции колонки нет — считаем, что не подключён.
+    const { data: insta } = await db
+      .from("profiles")
+      .select("instagram_username, zernio_account_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
       .select("id, status, created_at, source_count")
@@ -74,18 +91,21 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const latest = batches?.[0] ?? null;
     const ready = batches?.find((b) => b.status === "ready") ?? null;
 
-    // Сколько партий уже ушло в демо: после первой без подписки показываем оплату.
-    let usedBatches = 0;
+    // Сколько подложек уже ушло в демо: после трёх без подписки показываем оплату.
+    let usedDemoVideos = 0;
     if (!active) {
-      const { count } = await db
+      const { data: counted, error: usedError } = await db
         .from("reel_batches")
-        .select("id", { count: "exact", head: true })
+        .select("source_count, status")
         .eq("user_id", context.userId)
         .in("status", [...COUNTED_BATCH_STATUSES]);
-      usedBatches = count ?? 0;
+      if (usedError) console.error("cabinet demo usage failed", usedError);
+      usedDemoVideos = usedVideosFromBatches(counted);
     }
+    const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
+    const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     if (ready) {
       // RLS confirms the rows belong to this user before we sign anything.
       const { data: rows, error: rowsError } = await db
@@ -93,6 +113,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
         .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
         .eq("batch_id", ready.id)
         .order("sequence");
+      const { data: readyBatch } = await db.from("reel_batches").select("lang").eq("id", ready.id).maybeSingle();
+      const { data: assetWords } = await db
+        .from("reel_batch_assets")
+        .select("code_word")
+        .eq("batch_id", ready.id)
+        .order("created_at")
+        .order("id");
+      const batchLang: HookLang = readyBatch?.lang === "en" ? "en" : "ru";
       if (rowsError) console.error("cabinet outputs failed", rowsError);
       totalOutputs = rows?.length ?? 0;
       const visible = (rows ?? []).slice(0, active ? undefined : DEMO_REELS);
@@ -107,15 +135,19 @@ export const getCabinetState = createServerFn({ method: "GET" })
         if (view.error || download.error) console.error("cabinet sign failed", view.error ?? download.error);
         const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
         const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
-        outputs = visible.map((r) => ({
-          id: r.id,
-          sequence: r.sequence,
-          hook: r.hook_text,
-          url: viewUrl.get(r.object_path) ?? "",
-          downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
-          publishStatus: r.publish_status,
-          scheduledFor: r.scheduled_for,
-        }));
+        outputs = visible.map((r, i) => {
+          const word = captionWord(r.hook_text, assetWords?.[i]?.code_word);
+          return {
+            id: r.id,
+            sequence: r.sequence,
+            hook: hookForVideo(r.hook_text),
+            caption: reelCaption(r.hook_text, word, batchLang, tone),
+            url: viewUrl.get(r.object_path) ?? "",
+            downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
+            publishStatus: r.publish_status,
+            scheduledFor: r.scheduled_for,
+          };
+        });
       }
     }
     const toBatch = (b: { id: string; status: string; created_at: string; source_count: number }): CabinetBatch => ({
@@ -136,6 +168,17 @@ export const getCabinetState = createServerFn({ method: "GET" })
     return {
       niche: profile?.niche ?? null,
       codeWord: brief?.code_word ?? null,
+      codeWordMode: parseCodeWordMode(saved?.code_word_mode),
+      instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
+      /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
+      brief: {
+        about: saved?.about ?? "",
+        site: saved?.site_url ?? "",
+        product: saved?.brief_product ?? "",
+        audience: saved?.brief_audience ?? "",
+        tone: saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const),
+        notes: saved?.brief_notes ?? [],
+      },
       plan: active ? ("active" as const) : ("demo" as const),
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,
@@ -143,7 +186,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
       readyBatch: ready ? toBatch(ready) : null,
       outputs,
       totalOutputs,
-      paymentRequired: needsPayment({ active, usedBatches }),
+      paymentRequired: needsPayment({ active, usedVideos: usedDemoVideos }),
+      usedDemoVideos,
+      remainingDemoVideos: remainingDemo,
       queue,
       /** Партии в очереди и в монтаже, от старой к новой. */
       activeBatches,
@@ -182,14 +227,38 @@ export const publishOutputs = createServerFn({ method: "POST" })
       .in("id", data.outputIds)
       .order("sequence");
     if (error || !rows?.length) return { ok: false as const, error: "Ролики не найдены." };
+    const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", data.batchId).maybeSingle();
+    const { data: assetWords } = await db
+      .from("reel_batch_assets")
+      .select("code_word")
+      .eq("batch_id", data.batchId)
+      .order("created_at")
+      .order("id");
+    const { data: brief } = await db
+      .from("profiles")
+      .select("code_word, brief_tone")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const publishLang: HookLang = batchInfo?.lang === "en" ? "en" : "ru";
+    const publishTone = brief?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
+    const wordFor = (row: (typeof rows)[number]) =>
+      captionWord(row.hook_text, assetWords?.[(row.sequence ?? 1) - 1]?.code_word);
     const todo = rows.filter((r) => r.publish_status !== "published" && r.publish_status !== "scheduled");
     if (!todo.length) return { ok: true as const, published: 0, failed: 0 };
 
     const { firstAccount, createVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let account;
+    // Свой Instagram пользователя (подключён через Zernio) — в приоритете; иначе общий аккаунт.
+    const { data: own } = await supabaseAdmin
+      .from("profiles")
+      .select("zernio_account_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    let account: { id: string; platform: string } | null = own?.zernio_account_id
+      ? { id: own.zernio_account_id, platform: "instagram" }
+      : null;
     try {
-      account = await firstAccount(key);
+      account ??= await firstAccount(key);
     } catch (e) {
       console.error("zernio accounts failed", e);
       return { ok: false as const, error: "Сервис публикации не ответил. Попробуй позже." };
@@ -209,7 +278,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
         const post = await createVideoPost(key, {
           account,
           videoUrl: signed.signedUrl,
-          caption: row.hook_text,
+          caption: reelCaption(row.hook_text, wordFor(row), publishLang, publishTone),
           scheduledFor: when,
           idempotencyKey: `${row.id}-${when ?? "now"}`,
         });

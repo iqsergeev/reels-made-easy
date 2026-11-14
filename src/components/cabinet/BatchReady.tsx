@@ -2,9 +2,10 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
+import { Eyebrow } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
-import { PERIODS, type Period, type PeriodId } from "@/lib/cabinet-content";
+import { ReadyReelPreview } from "./ReadyReelPreview";
+import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
@@ -14,22 +15,23 @@ export function BatchReady({
   plan,
   email,
   period,
-  onPeriod,
   batchId,
   outputs,
   totalOutputs,
   nicheLabel,
+  demoRemaining = 0,
   onChanged,
   onNewBatch,
 }: {
   plan: Plan;
   email: string | null;
   period: Period;
-  onPeriod: (id: PeriodId) => void;
   batchId: string;
   outputs: CabinetOutput[];
   totalOutputs: number;
   nicheLabel: string;
+  /** Сколько подложек ещё можно добавить в демо. Пейвол — когда лимит исчерпан. */
+  demoRemaining?: number;
   onChanged: () => void;
   /** «Создать ещё»: открыть загрузку новой партии. */
   onNewBatch: () => void;
@@ -65,51 +67,26 @@ export function BatchReady({
       <h1 className="mt-2 text-[32px] leading-tight">
         {t.ready.title(outputs.length)}
       </h1>
-      <Lead>
-        {demo
-          ? t.ready.leadDemo(outputs.length, totalOutputs)
-          : t.ready.lead(nicheLabel)}
-      </Lead>
 
       {!demo && (
-        <>
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <span className="text-sm text-muted-foreground">{t.ready.scheduleFor}</span>
-            {PERIODS.map((p) => (
-              <ChoiceChip
-                key={p.id}
-                active={p.id === period.id}
-                onClick={() => onPeriod(p.id)}
-                className="h-11 rounded-full px-5 text-sm"
-              >
-                {t.periods[p.id].label}
-              </ChoiceChip>
-            ))}
-          </div>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Button
-              variant="hero"
-              size="xl"
-              disabled={!pending.length || busy !== null}
-              onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
-            >
-              {busy === "all" && <LoaderCircle className="animate-spin" />}
-              {t.ready.publishAll}
-            </Button>
-            <Button variant="outline" size="xl" onClick={onNewBatch}>
-              {t.ready.next}
-            </Button>
-          </div>
-        </>
+        <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button
+            variant="hero"
+            size="xl"
+            className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
+            disabled={!pending.length || busy !== null}
+            onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
+          >
+            {busy === "all" && <LoaderCircle className="animate-spin" />}
+            {t.ready.publishAll}
+          </Button>
+          <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={onNewBatch}>
+            {t.ready.next}
+          </Button>
+        </div>
       )}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
-      {demo && outputs.length > 0 && (
-        <p className="mt-6 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-          {t.ready.demoLock}
-        </p>
-      )}
       {outputs.length === 0 && (
         <p className="mt-6 text-sm text-muted-foreground" role="status">
           {t.ready.noOutputs}
@@ -121,22 +98,32 @@ export function BatchReady({
           <div key={o.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
             <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
               {o.url ? (
-                <video src={o.url} controls playsInline preload="metadata" className="size-full object-cover" />
+                <ReadyReelPreview src={o.url} />
               ) : (
                 <div className="flex size-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
                   {t.ready.noPreview}
                 </div>
               )}
-              {demo && (
-                <span className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs font-bold uppercase tracking-wider text-white/70">
-                  {t.ready.watermark}
+              {/* Хук и знак уже выжжены в готовом ролике — CSS-оверлей только на заглушке без видео. */}
+              {!o.url && o.hook && (
+                <span className="pointer-events-none absolute inset-x-[8%] top-1/2 -translate-y-1/2 text-center text-xs font-bold leading-snug text-white">
+                  <span className="inline-block rounded-md bg-black/45 px-2 py-1 shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
+                    {o.hook}
+                  </span>
+                </span>
+              )}
+              {!o.url && demo && (
+                <span className="pointer-events-none absolute inset-x-[8%] bottom-[11%] text-center text-[10px] font-bold uppercase tracking-wider text-white">
+                  <span className="inline-block rounded-sm bg-black/40 px-1.5 py-0.5 shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
+                    {t.ready.watermark}
+                  </span>
                 </span>
               )}
             </div>
             <div className="flex items-center gap-1 px-1 text-xs font-semibold text-brand">
               <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t.ready.done}
             </div>
-            <div className="px-1 text-sm font-medium leading-snug">{o.hook}</div>
+            <div className="whitespace-pre-line px-1 text-sm font-medium leading-snug">{o.caption || o.hook}</div>
             {STATUS[o.publishStatus] && (
               <div className="px-1 text-xs text-muted-foreground">
                 {STATUS[o.publishStatus]}
@@ -161,12 +148,11 @@ export function BatchReady({
                   {busy === o.id ? <LoaderCircle className="animate-spin" /> : <Send />} {t.ready.publish}
                 </Button>
               )}
-              {demo && (
+              {demo && demoRemaining <= 0 && (
                 <Button
                   variant="secondary"
                   size="sm"
                   className="h-auto min-h-8 w-full basis-full whitespace-normal py-1.5 text-xs"
-                  aria-describedby={`lock-${o.id}`}
                   onClick={() =>
                     document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" })
                   }
@@ -175,17 +161,19 @@ export function BatchReady({
                 </Button>
               )}
             </div>
-            {demo && (
-              <p id={`lock-${o.id}`} className="px-1 text-[11px] leading-snug text-muted-foreground">
-                {t.ready.afterPayment}
-              </p>
-            )}
           </div>
         ))}
       </div>
 
-      {/* Следующий шаг после демо — оплата. */}
-      {demo && <PaywallCard email={email} total={totalOutputs} />}
+      {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
+      {demo && demoRemaining > 0 && (
+        <div className="mt-8">
+          <Button variant="hero" size="xl" onClick={onNewBatch}>
+            {t.ready.addMoreDemo(demoRemaining)}
+          </Button>
+        </div>
+      )}
+      {demo && demoRemaining <= 0 && <PaywallCard email={email} total={totalOutputs} />}
     </>
   );
 }

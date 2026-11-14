@@ -4,8 +4,8 @@
  *  Поэтому хук можно заказать в тот же момент, когда человек выбрал ролик.
  *  Функции чистые, чтобы их можно было покрыть тестами без UI.
  */
-import { normalizeCodeWord, withCodeWord } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
+import { retargetHook } from "./code-words";
 
 /** Сколько хуков просим у сервера за один запрос. Совпадает с прежним лимитом generateHookPreview. */
 export const HOOK_GENERATE_CHUNK = 10;
@@ -138,11 +138,9 @@ export function rewriteHooksCodeWord<T extends HookDraft>(
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
 ): T[] {
-  const from = normalizeCodeWord(previous);
-  const to = normalizeCodeWord(next);
+  // Призыв с кодовым словом живёт в подписи, не на видео: retargetHook ещё и снимает его с хука.
   return files.map((file) => {
     if (!file.hookText) return file;
-    const hookText = withCodeWord(file.hookText.split(from).join(to), to, lang, tone);
-    return { ...file, hookText };
+    return { ...file, hookText: retargetHook(file.hookText, previous, next, lang, tone) };
   });
 }

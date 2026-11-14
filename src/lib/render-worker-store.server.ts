@@ -1,4 +1,5 @@
 import type { WorkerStore } from "@/lib/render-worker.server";
+import { hasActiveSubscription } from "@/lib/subscription";
 
 export async function createWorkerStore(): Promise<WorkerStore> {
   // This module is loaded only after the worker credential has been verified.
@@ -18,10 +19,13 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return data?.[0] ?? null;
     },
     async assets(batchId) {
-      const withHooks = await db.from("reel_batch_assets").select("object_path,file_name,hook_text").eq("batch_id", batchId).order("created_at").order("id");
+      // Since migration 0013 every asset may carry its own code word.
+      const withWords = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text,code_word").eq("batch_id", batchId).order("created_at").order("id");
+      if (!withWords.error) return withWords.data ?? [];
+      const withHooks = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text").eq("batch_id", batchId).order("created_at").order("id");
       if (!withHooks.error) return withHooks.data ?? [];
       // Before migration 0008 the hook_text column does not exist yet.
-      const { data, error } = await db.from("reel_batch_assets").select("object_path,file_name").eq("batch_id", batchId).order("created_at").order("id");
+      const { data, error } = await db.from("reel_batch_assets").select("object_path,file_name,content_type").eq("batch_id", batchId).order("created_at").order("id");
       if (error) throw new Error("Assets read failed");
       return data ?? [];
     },
@@ -49,6 +53,16 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       const { data, error } = await db.from("reel_batches").update({ status: "failed" }).eq("id", id).eq("status", "processing").select("id");
       if (error) throw new Error("Fail update failed");
       return (data?.length ?? 0) === 1;
+    },
+    async hasActivePlan(userId) {
+      const { data, error } = await db
+        .from("profiles")
+        .select("subscription_status, subscription_expires_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+      // On a profile read error treat the batch as demo: better a watermark than a failed render.
+      if (error) return false;
+      return hasActiveSubscription(data);
     },
   };
 }

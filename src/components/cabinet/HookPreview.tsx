@@ -1,0 +1,279 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Eyebrow } from "./ChoiceChip";
+import { isImageType } from "@/lib/upload-queue";
+import type { UploadedClip } from "./StartStep";
+import { generateHookPreview, saveCodeWord } from "@/lib/hook-preview.functions";
+import { createReelBatch } from "@/lib/reel-batches.functions";
+import { HOOK_TEXT_MAX, codeWordCall, hookForVideo, normalizeCodeWord } from "@/lib/hook-text";
+import { resolveCodeWords, retargetHook, type CodeWordMode } from "@/lib/code-words";
+import { CodeWordInput, CodeWordPicker } from "./CodeWordPicker";
+import type { Brief } from "@/lib/cabinet-content";
+import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
+
+/**
+ * Предпросмотр хуков перед сборкой: по одному на каждую подложку.
+ * Хуки пишет сервер (AI или заготовки ниши), человек может поправить текст,
+ * выбрать кодовое слово — одно на все, своё у каждого или без слова — или
+ * перегенерировать. Призыв с кодовым словом только в подписи, на видео его нет.
+ */
+export function HookPreview({
+  clips,
+  brief,
+  onCodeWord,
+  onQueued,
+  onBack,
+}: {
+  clips: UploadedClip[];
+  brief: Brief;
+  onCodeWord: (patch: Pick<Brief, "codeWord" | "codeWordMode">) => void;
+  onQueued: () => void;
+  onBack: () => void;
+}) {
+  const { lang } = useLang();
+  const t = useT();
+  const generate = useServerFn(generateHookPreview);
+  const queueBatch = useServerFn(createReelBatch);
+  const storeCodeWord = useServerFn(saveCodeWord);
+  const [mode, setMode] = useState<CodeWordMode>(brief.codeWordMode);
+  const [codeWord, setCodeWord] = useState(brief.codeWordMode === "none" ? "" : normalizeCodeWord(brief.codeWord));
+  /** Слова роликов в режиме «своё на каждый»; пустое — слово «на все». */
+  const [words, setWords] = useState<string[]>(() => clips.map(() => ""));
+  const [hooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
+  const [loading, setLoading] = useState<number | "all" | null>("all");
+  const [source, setSource] = useState<"ai" | "templates" | null>(null);
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const effective = resolveCodeWords(mode, codeWord, words, clips.length);
+  /** Какое слово сейчас стоит в каждом хуке — чтобы менять его на новое. */
+  const applied = useRef<string[]>(effective);
+
+  const request = useCallback(
+    (word: string, perReel: string[] | null) =>
+      generate({
+        data: {
+          niche: brief.niche || null,
+          codeWord: word,
+          ...(perReel ? { codeWords: perReel } : {}),
+          product: brief.product.slice(0, 200),
+          audience: brief.audience.slice(0, 200),
+          tone: brief.tone,
+          notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+          about: brief.about.slice(0, 600),
+          lang,
+          count: clips.length,
+        },
+      }),
+    [generate, brief, clips.length, lang],
+  );
+
+  const regenerate = useCallback(
+    async (index: number | "all", eff: string[]) => {
+      setLoading(index);
+      setError("");
+      try {
+        const res = await request(normalizeCodeWord(codeWord), mode === "per_reel" ? eff : null);
+        setSource(res.source);
+        setHooks((current) =>
+          index === "all" ? res.hooks : current.map((h, i) => (i === index ? res.hooks[i]! : h)),
+        );
+        applied.current = index === "all" ? eff : applied.current.map((w, i) => (i === index ? eff[i]! : w));
+      } catch {
+        setError(t.hooks.errGenerate);
+      } finally {
+        setLoading(null);
+      }
+    },
+    [request, t, mode, codeWord],
+  );
+
+  useEffect(() => {
+    void regenerate("all", effective);
+    // Первые хуки — один раз при открытии экрана.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => clips.forEach((c) => URL.revokeObjectURL(c.previewUrl)), [clips]);
+
+  /** Слова поменялись: меняем их во всех хуках, не дожидаясь генерации. */
+  function applyWords(nextMode = mode, nextWord = codeWord, nextWords = words) {
+    const eff = resolveCodeWords(nextMode, nextWord, nextWords, clips.length);
+    // Снимок до обновления: функция в setHooks выполнится позже, когда ref уже новый.
+    const prev = applied.current;
+    setHooks((current) =>
+      current.map((h, i) => (h ? retargetHook(h, prev[i] ?? eff[i]!, eff[i]!, lang, brief.tone) : h)),
+    );
+    applied.current = eff;
+    onCodeWord({
+      codeWord: nextMode === "none" ? "" : normalizeCodeWord(nextWord),
+      codeWordMode: nextMode,
+    });
+    return eff;
+  }
+
+  async function confirm() {
+    const eff = resolveCodeWords(mode, codeWord, words, clips.length);
+    const final = hooks.map((h, i) => hookForVideo(retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone)));
+    setHooks(final);
+    applied.current = eff;
+    setSubmitting(true);
+    setError("");
+    try {
+      const word = mode === "none" ? "" : normalizeCodeWord(codeWord);
+      void storeCodeWord({ data: { ...(word ? { codeWord: word } : {}), mode } }).catch(() => undefined);
+      onCodeWord({ codeWord: word, codeWordMode: mode });
+      const result = await queueBatch({
+        data: {
+          assets: clips.map((c, i) => ({
+            path: c.path,
+            name: c.name,
+            size: c.size,
+            contentType: c.contentType,
+            hookText: final[i]!,
+            ...(eff[i] ? { codeWord: eff[i] } : {}),
+          })),
+          niche: brief.niche || null,
+          lang,
+        },
+      });
+      if (!result.ok) {
+        setError(t.serverError(result.error));
+        return;
+      }
+      onQueued();
+    } catch {
+      setError(t.hooks.errStart);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const busy = loading !== null || submitting;
+
+  return (
+    <section className="max-w-[900px]">
+      <Eyebrow>{t.hooks.eyebrow}</Eyebrow>
+      <h1 className="mt-2 text-[32px] leading-tight">{t.hooks.title}</h1>
+
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+        <CodeWordPicker
+          mode={mode}
+          word={codeWord}
+          disabled={submitting}
+          onMode={(next) => {
+            setMode(next);
+            applyWords(next);
+          }}
+          onWord={setCodeWord}
+          onWordBlur={() => {
+            const next = normalizeCodeWord(codeWord);
+            setCodeWord(next);
+            applyWords(mode, next);
+          }}
+        />
+        <Button
+          variant="outline"
+          size="lg"
+          className="h-12"
+          disabled={busy}
+          onClick={() => void regenerate("all", applyWords())}
+        >
+          {loading === "all" ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
+          {t.hooks.regenerateAll}
+        </Button>
+      </div>
+      {source === "templates" && (
+        <p className="mt-2 text-xs text-muted-foreground">{t.hooks.templates}</p>
+      )}
+
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
+        {clips.map((clip, i) => (
+          <div
+            key={clip.path}
+            className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2"
+          >
+            <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
+              {isImageType(clip.contentType) ? (
+                <img src={clip.previewUrl} alt="" className="size-full object-cover" />
+              ) : (
+                <video
+                  src={clip.previewUrl}
+                  muted
+                  playsInline
+                  loop
+                  autoPlay
+                  preload="metadata"
+                  className="size-full object-cover"
+                />
+              )}
+              <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
+                {loading === "all" || loading === i ? t.hooks.writing : hookForVideo(hooks[i] ?? "")}
+              </div>
+            </div>
+            <label className="px-1 text-xs text-muted-foreground" htmlFor={`hook-${i}`}>
+              {t.hooks.clipLabel(i + 1, clip.name)}
+            </label>
+            <Textarea
+              id={`hook-${i}`}
+              value={hooks[i]}
+              maxLength={HOOK_TEXT_MAX}
+              rows={3}
+              disabled={loading === "all" || loading === i}
+              onChange={(e) => setHooks((cur) => cur.map((h, j) => (j === i ? e.target.value : h)))}
+              className="text-sm"
+            />
+            {mode === "per_reel" && (
+              <CodeWordInput
+                index={i}
+                value={words[i] ?? ""}
+                fallback={codeWord}
+                disabled={submitting}
+                onChange={(value) => setWords((cur) => cur.map((w, j) => (j === i ? value : w)))}
+                onBlur={() => applyWords()}
+              />
+            )}
+            {mode !== "none" && effective[i] && hooks[i] && (
+              <p className="px-1 text-xs text-muted-foreground">
+                {t.hooks.captionHint(codeWordCall(effective[i]!, lang, brief.tone))}
+              </p>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={() => void regenerate(i, applyWords())}
+            >
+              {loading === i ? <LoaderCircle className="animate-spin" /> : <RefreshCw />}{" "}
+              {t.hooks.another}
+            </Button>
+          </div>
+        ))}
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+        <Button
+          variant="hero"
+          size="xl"
+          disabled={busy || hooks.some((h) => !h.trim())}
+          onClick={() => void confirm()}
+        >
+          {submitting ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
+          {t.hooks.confirm(clips.length)}
+        </Button>
+        <Button variant="outline" size="xl" disabled={submitting} onClick={onBack}>
+          {t.hooks.replace}
+        </Button>
+      </div>
+    </section>
+  );
+}

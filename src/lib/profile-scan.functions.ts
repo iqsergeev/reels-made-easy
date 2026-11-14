@@ -4,7 +4,7 @@ import { NICHES, type NicheId } from "./cabinet-content";
 
 type Input = { images: string[]; lang?: "ru" | "en" };
 type Out =
-  | { ok: true; scan: { niche: NicheId; product: string; audience: string; notes: string[] } }
+  | { ok: true; scan: { niche: NicheId; product: string; audience: string; tone: "ty" | "vy"; notes: string[] } }
   | { ok: false; message: string };
 
 const MAX_LEN = 14 * 1024 * 1024; // ~10 МБ в base64
@@ -35,7 +35,7 @@ export const scanProfile = createServerFn({ method: "POST" })
             content: [
               {
                 type: "input_text",
-                text: `Определи нишу строго из списка (поле niche — id):\n${list}\nЕсли ничего не подходит, выбери самую близкую. product — что человек продаёт (до 80 символов). audience — кому это нужно (до 80 символов). notes — 2–3 коротких наблюдения о профиле по шапке и сетке. Ответь JSON.`,
+                text: `Определи нишу строго из списка (поле niche — id):\n${list}\nЕсли ничего не подходит, выбери самую близкую. product — что человек продаёт (до 80 символов). audience — кому это нужно (до 80 символов). tone — "vy", если автор обращается к подписчикам на «вы» или это официальный бизнес, иначе "ty". notes — 2–3 коротких наблюдения о профиле по шапке и сетке. Ответь JSON.`,
               },
               ...data.images.map((url) => ({ type: "input_image" as const, image_url: url, detail: "auto" as const })),
             ],
@@ -49,11 +49,12 @@ export const scanProfile = createServerFn({ method: "POST" })
             schema: {
               type: "object",
               additionalProperties: false,
-              required: ["niche", "product", "audience", "notes"],
+              required: ["niche", "product", "audience", "tone", "notes"],
               properties: {
                 niche: { type: "string", enum: ids },
                 product: { type: "string" },
                 audience: { type: "string" },
+                tone: { type: "string", enum: ["ty", "vy"] },
                 notes: { type: "array", items: { type: "string" }, minItems: 2, maxItems: 3 },
               },
             },
@@ -65,7 +66,7 @@ export const scanProfile = createServerFn({ method: "POST" })
         r.output_text ??
         r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
         "";
-      const parsed = JSON.parse(text) as { niche: string; product: string; audience: string; notes: string[] };
+      const parsed = JSON.parse(text) as { niche: string; product: string; audience: string; tone?: string; notes: string[] };
       if (!ids.includes(parsed.niche as NicheId)) throw new Error("bad niche");
       return {
         ok: true,
@@ -73,6 +74,7 @@ export const scanProfile = createServerFn({ method: "POST" })
           niche: parsed.niche as NicheId,
           product: String(parsed.product).slice(0, 120),
           audience: String(parsed.audience).slice(0, 120),
+          tone: parsed.tone === "vy" ? "vy" : "ty",
           notes: (parsed.notes ?? []).slice(0, 3).map(String),
         },
       };
@@ -80,6 +82,6 @@ export const scanProfile = createServerFn({ method: "POST" })
       console.error("profile scan failed", e);
       if (e instanceof GatewayError && e.code === "rate_limited")
         return { ok: false, message: "Сервис сейчас занят, попробуй через минуту" };
-      return { ok: false, message: "Не получилось разобрать скриншоты. Попробуй другие или выбери нишу вручную." };
+      return { ok: false, message: "Не получилось разобрать скриншоты. Попробуй другие или напиши пару слов о себе." };
     }
   });

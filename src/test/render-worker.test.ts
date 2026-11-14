@@ -43,7 +43,7 @@ describe("render worker API", () => {
   });
   it("numbers sources from 1 with one-hour download links", async () => {
     const s = setup("claim");
-    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Клиенты платят не за час консультации" }] });
+    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Клиенты платят не за час консультации", kind: "video" }] });
     expect(s.store.download).toHaveBeenCalledWith(`${owner}/source.mp4`, 3600);
   });
   it("does not sign cross-user source paths", async () => {
@@ -87,6 +87,20 @@ describe("render worker API", () => {
     expect(await (await s.run()).json()).toEqual({ ok: true });
     expect(s.store.fail).toHaveBeenCalledWith(id); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: ffmpeg failed`);
   });
+  it("accepts a long ffmpeg failure and truncates it instead of answering 400", async () => {
+    const long = `Command failed: ffmpeg -y -i /tmp/x.mp4 -vf ${"drawtext=x:".repeat(600)}\n[Parsed_drawtext_3] Option 'text_align' not found`;
+    const s = setup("fail", { batch_id: id, error: long });
+    const response = await s.run();
+    expect(response.status).toBe(200);
+    expect(s.store.fail).toHaveBeenCalledWith(id);
+    const logged = String(s.deps.log.mock.calls[0]?.[0]);
+    expect(logged.length).toBeLessThanOrEqual(`Render batch ${id} failed: `.length + 2000);
+  });
+  it("marks a failure with an empty error text as failed too", async () => {
+    const s = setup("fail", { batch_id: id, error: "   " });
+    expect((await s.run()).status).toBe(200);
+    expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: Render failed`);
+  });
   it("redacts the shared credential from supplied failure text", async () => {
     const s = setup("fail", { batch_id: id, error: `bad ${token}` });
     await s.run(); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: bad [redacted]`);
@@ -115,15 +129,66 @@ describe("render worker API", () => {
   });
   it("claim prefers the hook the user approved for the asset and skips generation", async () => {
     const s = setup("claim");
-    s.store.assets.mockResolvedValue([{ object_path: `${owner}/a.mp4`, file_name: "a.mp4", hook_text: "Напиши «ГАЙД» в комментариях" }]);
+    s.store.assets.mockResolvedValue([{ object_path: `${owner}/a.mp4`, file_name: "a.mp4", hook_text: "Свой хук. Напиши «ГАЙД» в комментариях" }]);
     const hooks = vi.fn().mockResolvedValue(["Generated"]);
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
     expect(hooks).not.toHaveBeenCalled();
-    expect(body.assets[0].hook_text).toBe("Напиши «ГАЙД» в комментариях");
+    expect(body.assets[0].hook_text).toBe("Свой хук.");
+  });
+  it("claim does not append a comment call to generated or approved hooks", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([
+      { object_path: `${owner}/a.mp4`, file_name: "a.mp4", code_word: "ПЛАН" },
+      { object_path: `${owner}/b.mp4`, file_name: "b.mp4", code_word: "МЕНЮ" },
+      { object_path: `${owner}/c.mp4`, file_name: "c.mp4", hook_text: "Свой хук, пиши «ГАЙД»", code_word: "ГАЙД" },
+      { object_path: `${owner}/d.mp4`, file_name: "d.mp4" },
+    ]);
+    const hooks = vi.fn().mockResolvedValue(["Первый хук", "Второй хук", "Третий", "Четвёртый"]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(body.assets.map((a: { hook_text: string }) => a.hook_text)).toEqual([
+      "Первый хук",
+      "Второй хук",
+      "Свой хук, пиши «ГАЙД»",
+      "Четвёртый",
+    ]);
+  });
+  it("claim marks photo sources as images so the worker renders a still reel", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([
+      { object_path: `${owner}/a.jpg`, file_name: "a.jpg", content_type: "image/jpeg" },
+      { object_path: `${owner}/b.mov`, file_name: "b.mov", content_type: "video/quicktime" },
+    ]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", s.deps)).json();
+    expect(body.assets.map((a: { kind: string }) => a.kind)).toEqual(["image", "video"]);
   });
   it("returns JSON on database failure", async () => {
     const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));
     const response = await s.run(); expect(response.status).toBe(500); expect(await response.json()).toEqual({ error: "Worker operation failed" });
+  });
+  it("claim adds watermark_text for a demo account in the batch language", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
+    const hasActivePlan = vi.fn().mockResolvedValue(false);
+    (s.store as WorkerStore).hasActivePlan = hasActivePlan;
+    const body = await (await s.run()).json();
+    expect(hasActivePlan).toHaveBeenCalledWith(owner);
+    expect(body.watermark_text).toBe("Хитрые Reels · демо");
+    expect(body.batch).toEqual({ id, user_id: owner });
+  });
+  it("claim uses the English demo watermark when the batch language is en", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", lang: "en" });
+    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
+    const body = await (await s.run()).json();
+    expect(body.watermark_text).toBe("Clever Reels · demo");
+  });
+  it("claim omits watermark_text for an active subscription", async () => {
+    const s = setup("claim");
+    const hasActivePlan = vi.fn().mockResolvedValue(true);
+    (s.store as WorkerStore).hasActivePlan = hasActivePlan;
+    const body = await (await s.run()).json();
+    expect(hasActivePlan).toHaveBeenCalledWith(owner);
+    expect(body).not.toHaveProperty("watermark_text");
   });
 });
 import { scheduleSlots } from "@/lib/cabinet-content";
