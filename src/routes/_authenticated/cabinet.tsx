@@ -26,6 +26,10 @@ import { MagicStep } from "@/components/cabinet/MagicStep";
 import { MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
+import { PaywallCard } from "@/components/cabinet/PaywallCard";
+import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
+import { Eyebrow, Lead } from "@/components/cabinet/ChoiceChip";
+import { SUBSCRIPTION_PRICE } from "@/lib/plan";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
@@ -290,6 +294,24 @@ function CabinetPage() {
   /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
   const locked = paymentRequired && plan !== "active";
 
+  /** Подписка открылась, пока человек стоял на экране оплаты, — уводим к загрузке. */
+  useEffect(() => {
+    if (plan === "active" && screen === "subscribe") setScreen("start");
+  }, [plan, screen]);
+
+  /** «Оформить подписку»: к карточке оплаты на этом экране, а если её нет — на экран оплаты. */
+  const openPaywall = () => {
+    const card = document.getElementById("paywall");
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    go("subscribe");
+    requestAnimationFrame(() =>
+      document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+    );
+  };
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
@@ -306,7 +328,7 @@ function CabinetPage() {
       <div className="flex flex-col lg:flex-row lg:items-start">
         {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}
 
-        <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
+        <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 lg:pb-16">
           <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
           {!loaded && !loadError && (
             <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
@@ -452,7 +474,23 @@ function CabinetPage() {
 
           {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
+          {screen === "subscribe" && (
+            <section className="max-w-[760px]">
+              <Eyebrow>Подписка</Eyebrow>
+              <h1 className="mt-2 text-[32px] leading-tight">Полный доступ за {SUBSCRIPTION_PRICE} в месяц</h1>
+              <Lead>
+                Партии целиком и без водяного знака, публикация через календарь и загрузка без
+                ограничений. Доступ откроется автоматически после оплаты.
+              </Lead>
+              <PaywallCard email={email} total={total} />
+            </section>
+          )}
+
           <CabinetFooter />
+
+          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && (
+            <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
+          )}
         </main>
       </div>
 
