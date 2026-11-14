@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { CODE_WORD_MAX, HOOK_TEXT_MAX, normalizeCodeWord } from "./hook-text";
+import { CODE_WORD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord } from "./hook-text";
 import { UPLOAD_MAX } from "./upload-limits";
 import { IMAGE_TYPES } from "./upload-queue";
 import {
@@ -30,7 +30,7 @@ const inputSchema = z.object({
           .refine((t) => t.startsWith("video/") || (IMAGE_TYPES as readonly string[]).includes(t), "Unsupported type"),
         /** Хук, который человек утвердил на экране предпросмотра. */
         hookText: z.string().trim().min(1).max(HOOK_TEXT_MAX).optional(),
-        /** Кодовое слово этого ролика (общее или своё). Воркер допишет его в хук. */
+        /** Кодовое слово этого ролика, если выбрано. Без слова призыв в подпись не попадает. */
         codeWord: z.string().trim().min(1).max(CODE_WORD_MAX * 2).optional(),
       }),
     )
@@ -92,7 +92,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
       file_name: asset.name,
       file_size: asset.size,
       content_type: asset.contentType,
-      ...(asset.hookText ? { hook_text: asset.hookText } : {}),
+      ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText) } : {}),
       ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
     }));
     let { error: assetsError } = await context.supabase.from("reel_batch_assets").insert(rows);

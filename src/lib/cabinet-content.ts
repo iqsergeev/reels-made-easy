@@ -125,7 +125,7 @@ export type Brief = {
   /** Слово «на все» ролики; по умолчанию — из профиля. */
   codeWord: string;
   /** Одно слово на все ролики или своё у каждого — выбирается при создании партии. */
-  codeWordMode: "single" | "per_reel";
+  codeWordMode: "single" | "per_reel" | "none";
   tone: "ty" | "vy";
   /** Пара слов о себе и сайт из онбординга (если не было скриншота). */
   about: string;

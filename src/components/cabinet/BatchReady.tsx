@@ -120,7 +120,7 @@ export function BatchReady({
             <div className="flex items-center gap-1 px-1 text-xs font-semibold text-brand">
               <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t.ready.done}
             </div>
-            <div className="px-1 text-sm font-medium leading-snug">{o.hook}</div>
+            <div className="whitespace-pre-line px-1 text-sm font-medium leading-snug">{o.caption || o.hook}</div>
             {STATUS[o.publishStatus] && (
               <div className="px-1 text-xs text-muted-foreground">
                 {STATUS[o.publishStatus]}

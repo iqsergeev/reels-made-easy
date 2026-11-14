@@ -8,7 +8,7 @@ import { isImageType } from "@/lib/upload-queue";
 import type { UploadedClip } from "./StartStep";
 import { generateHookPreview, saveCodeWord } from "@/lib/hook-preview.functions";
 import { createReelBatch } from "@/lib/reel-batches.functions";
-import { HOOK_TEXT_MAX, hasCodeWord, normalizeCodeWord } from "@/lib/hook-text";
+import { HOOK_TEXT_MAX, codeWordCall, hookForVideo, normalizeCodeWord } from "@/lib/hook-text";
 import { resolveCodeWords, retargetHook, type CodeWordMode } from "@/lib/code-words";
 import { CodeWordInput, CodeWordPicker } from "./CodeWordPicker";
 import type { Brief } from "@/lib/cabinet-content";
@@ -18,8 +18,8 @@ import { useT } from "@/lib/cabinet-i18n";
 /**
  * Предпросмотр хуков перед сборкой: по одному на каждую подложку.
  * Хуки пишет сервер (AI или заготовки ниши), человек может поправить текст,
- * выбрать кодовое слово — одно на все или своё у каждого ролика — или
- * перегенерировать. Подтверждение создаёт партию.
+ * выбрать кодовое слово — одно на все, своё у каждого или без слова — или
+ * перегенерировать. Призыв с кодовым словом только в подписи, на видео его нет.
  */
 export function HookPreview({
   clips,
@@ -40,7 +40,7 @@ export function HookPreview({
   const queueBatch = useServerFn(createReelBatch);
   const storeCodeWord = useServerFn(saveCodeWord);
   const [mode, setMode] = useState<CodeWordMode>(brief.codeWordMode);
-  const [codeWord, setCodeWord] = useState(normalizeCodeWord(brief.codeWord));
+  const [codeWord, setCodeWord] = useState(brief.codeWordMode === "none" ? "" : normalizeCodeWord(brief.codeWord));
   /** Слова роликов в режиме «своё на каждый»; пустое — слово «на все». */
   const [words, setWords] = useState<string[]>(() => clips.map(() => ""));
   const [hooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
@@ -108,20 +108,23 @@ export function HookPreview({
       current.map((h, i) => (h ? retargetHook(h, prev[i] ?? eff[i]!, eff[i]!, lang, brief.tone) : h)),
     );
     applied.current = eff;
-    onCodeWord({ codeWord: normalizeCodeWord(nextWord), codeWordMode: nextMode });
+    onCodeWord({
+      codeWord: nextMode === "none" ? "" : normalizeCodeWord(nextWord),
+      codeWordMode: nextMode,
+    });
     return eff;
   }
 
   async function confirm() {
     const eff = resolveCodeWords(mode, codeWord, words, clips.length);
-    const final = hooks.map((h, i) => retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone));
+    const final = hooks.map((h, i) => hookForVideo(retargetHook(h, applied.current[i] ?? eff[i]!, eff[i]!, lang, brief.tone)));
     setHooks(final);
     applied.current = eff;
     setSubmitting(true);
     setError("");
     try {
-      const word = normalizeCodeWord(codeWord);
-      void storeCodeWord({ data: { codeWord: word, mode } }).catch(() => undefined);
+      const word = mode === "none" ? "" : normalizeCodeWord(codeWord);
+      void storeCodeWord({ data: { ...(word ? { codeWord: word } : {}), mode } }).catch(() => undefined);
       onCodeWord({ codeWord: word, codeWordMode: mode });
       const result = await queueBatch({
         data: {
@@ -131,7 +134,7 @@ export function HookPreview({
             size: c.size,
             contentType: c.contentType,
             hookText: final[i]!,
-            codeWord: eff[i]!,
+            ...(eff[i] ? { codeWord: eff[i] } : {}),
           })),
           niche: brief.niche || null,
           lang,
@@ -208,7 +211,7 @@ export function HookPreview({
                 />
               )}
               <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
-                {loading === "all" || loading === i ? t.hooks.writing : hooks[i]}
+                {loading === "all" || loading === i ? t.hooks.writing : hookForVideo(hooks[i] ?? "")}
               </div>
             </div>
             <label className="px-1 text-xs text-muted-foreground" htmlFor={`hook-${i}`}>
@@ -233,8 +236,10 @@ export function HookPreview({
                 onBlur={() => applyWords()}
               />
             )}
-            {hooks[i] && !hasCodeWord(hooks[i]!, effective[i]!) && (
-              <p className="px-1 text-xs text-destructive">{t.hooks.noCodeWord}</p>
+            {mode !== "none" && effective[i] && hooks[i] && (
+              <p className="px-1 text-xs text-muted-foreground">
+                {t.hooks.captionHint(codeWordCall(effective[i]!, lang, brief.tone))}
+              </p>
             )}
             <Button
               variant="ghost"

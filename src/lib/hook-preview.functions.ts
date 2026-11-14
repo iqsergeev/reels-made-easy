@@ -22,7 +22,7 @@ const input = z.object({
 });
 
 /** Хуки для предпросмотра перед сборкой: через AI gateway, при сбое — заготовки ниши.
- *  В каждом хуке есть кодовое слово: общее или своё у каждой подложки (codeWords). */
+ *  Призыв с кодовым словом в хук не входит: он только в подписи к ролику. */
 export const generateHookPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
@@ -54,15 +54,15 @@ export const generateHookPreview = createServerFn({ method: "POST" })
     }
   });
 
-/** Сохраняет кодовое слово «на все» и режим (одно на все / своё на каждый ролик) в профиле,
- *  чтобы следующие партии брали их же. Режим хранится с миграции 0013. */
+/** Сохраняет кодовое слово «на все» и режим (одно на все / своё на каждый / без слова).
+ *  Режим none нуждается в миграции 0014. Слово не обязательно. */
 export const saveCodeWord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
       .object({
         codeWord: z.string().max(CODE_WORD_MAX * 2).optional(),
-        mode: z.enum(["single", "per_reel"]).optional(),
+        mode: z.enum(["single", "per_reel", "none"]).optional(),
       })
       .parse(d),
   )

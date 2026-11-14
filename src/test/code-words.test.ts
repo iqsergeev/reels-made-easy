@@ -5,7 +5,7 @@ import {
   resolveCodeWords,
   retargetHook,
 } from "@/lib/code-words";
-import { DEFAULT_CODE_WORD, hasCodeWord } from "@/lib/hook-text";
+import { DEFAULT_CODE_WORD } from "@/lib/hook-text";
 
 describe("code word modes", () => {
   it("single mode gives every reel the shared word", () => {
@@ -20,38 +20,46 @@ describe("code word modes", () => {
       "ПЛАН",
     ]);
   });
-  it("without any word falls back to the default word", () => {
+  it("none mode gives every reel an empty word and does not default to ГАЙД", () => {
+    expect(resolveCodeWords("none", "план", ["меню"], 3)).toEqual(["", "", ""]);
+    expect(resolveCodeWords("none", "", [], 2)).toEqual(["", ""]);
+  });
+  it("without any word in single or per-reel falls back to the default word", () => {
     expect(resolveCodeWords("per_reel", "", [], 2)).toEqual([DEFAULT_CODE_WORD, DEFAULT_CODE_WORD]);
+    expect(resolveCodeWords("single", "", [], 1)).toEqual([DEFAULT_CODE_WORD]);
   });
   it("unknown or missing stored mode is the backward-compatible single mode", () => {
     expect(parseCodeWordMode(null)).toBe("single");
     expect(parseCodeWordMode("weird")).toBe("single");
     expect(parseCodeWordMode("per_reel")).toBe("per_reel");
+    expect(parseCodeWordMode("none")).toBe("none");
   });
 });
 
 describe("retargeting hooks to another code word", () => {
-  it("swaps the old word for the new one in place", () => {
-    expect(retargetHook("Хочешь меню? Напиши «ГАЙД» в комментариях", "ГАЙД", "меню")).toBe(
-      "Хочешь меню? Напиши «МЕНЮ» в комментариях",
+  it("swaps the old word in the hook and strips a trailing comment call", () => {
+    expect(retargetHook("Пиши ГАЙД — пришлю чек-лист. Напиши «ГАЙД» в комментариях", "ГАЙД", "меню")).toBe(
+      "Пиши МЕНЮ — пришлю чек-лист.",
     );
   });
   it("does not touch the same word written in lowercase or inside another word", () => {
     expect(retargetHook("Секретное меню и МЕНЮШКА. Напиши «МЕНЮ» в комментариях", "МЕНЮ", "секрет")).toBe(
-      "Секретное меню и МЕНЮШКА. Напиши «СЕКРЕТ» в комментариях",
+      "Секретное меню и МЕНЮШКА.",
     );
   });
-  it("appends a call when the hook had no word at all", () => {
-    expect(retargetHook("Просто хук", "ГАЙД", "план")).toBe("Просто хук. Напиши «ПЛАН» в комментариях");
+  it("does not append a call when the hook had no word", () => {
+    expect(retargetHook("Просто хук", "ГАЙД", "план")).toBe("Просто хук");
   });
-  it("applyCodeWords moves hooks written for one word to per-reel words", () => {
-    const hooks = ["А? Напиши «ГАЙД» в комментариях", "Б? Напиши «ГАЙД» в комментариях"];
+  it("switching to no code word only strips the call", () => {
+    expect(retargetHook("Хук. Напиши «ГАЙД» в комментариях", "ГАЙД", "")).toBe("Хук.");
+  });
+  it("applyCodeWords moves a word that is already in the hook and strips the call", () => {
+    const hooks = ["Пиши ГАЙД. Напиши «ГАЙД» в комментариях", "Без слова. Напиши «ГАЙД» в комментариях"];
     const out = applyCodeWords(hooks, "ГАЙД", ["ПЛАН", "ГАЙД"], "ru", "ty");
-    expect(out[0]).toBe("А? Напиши «ПЛАН» в комментариях");
-    expect(out[1]).toBe(hooks[1]);
-    expect(out.every((h, i) => hasCodeWord(h, ["ПЛАН", "ГАЙД"][i]!))).toBe(true);
+    expect(out[0]).toBe("Пиши ПЛАН.");
+    expect(out[1]).toBe("Без слова.");
   });
-  it("applyCodeWords without per-reel words keeps the hooks", () => {
-    expect(applyCodeWords(["x ГАЙД"], "ГАЙД", undefined)).toEqual(["x ГАЙД"]);
+  it("applyCodeWords without per-reel words only sanitizes hooks", () => {
+    expect(applyCodeWords(["x ГАЙД. Напиши «ГАЙД» в комментариях"], "ГАЙД", undefined)).toEqual(["x ГАЙД."]);
   });
 });
