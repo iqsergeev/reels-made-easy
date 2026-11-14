@@ -3,12 +3,12 @@ import { ArrowLeft, Laugh, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
+import { ChoiceChip, Eyebrow } from "./ChoiceChip";
 import { MEME_CLIPS, THUMB_GRADIENTS } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { type Plan } from "@/lib/plan";
 
-/** Мемы во вкладке «Reels»: короткая карточка с переходом в раздел мемов. */
+/** Мемы во вкладке «Студия»: короткая карточка с переходом в раздел мемов. */
 export function MemesCard({ onOpen }: { onOpen: () => void }) {
   const t = useT();
   return (
@@ -20,7 +20,6 @@ export function MemesCard({ onOpen }: { onOpen: () => void }) {
         <Laugh className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
         <div className="min-w-0">
           <div className="text-[15px] font-semibold">{t.memes.title}</div>
-          <div className="text-muted-foreground">{t.memes.cardText}</div>
         </div>
       </div>
       <Button variant="outline" size="lg" className="w-full shrink-0 sm:w-auto" onClick={onOpen}>
@@ -37,7 +36,7 @@ export function MemesStep({
 }: {
   plan: Plan;
   nicheLabel: string;
-  /** Назад во вкладку «Reels». */
+  /** Назад во вкладку «Студия». */
   onBack?: (() => void) | undefined;
 }) {
   const t = useT();
@@ -61,17 +60,6 @@ export function MemesStep({
       )}
       <Eyebrow>{t.memes.eyebrow}</Eyebrow>
       <h1 className="mt-2 text-[32px] leading-tight">{t.memes.title}</h1>
-      <Lead>{t.memes.lead}</Lead>
-
-      <div className="mt-6 grid max-w-[820px] gap-3 sm:grid-cols-3">
-        {t.memes.steps.map((s) => (
-          <div key={s.n} className="rounded-lg border border-border bg-card p-5">
-            <div className="font-display text-[13px] text-brand">{s.n}</div>
-            <div className="mt-2 font-semibold">{s.t}</div>
-            <div className="mt-1 text-sm text-muted-foreground">{s.d}</div>
-          </div>
-        ))}
-      </div>
 
       <h2 className="mt-9 text-[17px]">{t.memes.shotTitle}</h2>
       <div className="mt-3 grid max-w-[640px] grid-cols-3 gap-2.5 sm:grid-cols-6">
@@ -95,7 +83,6 @@ export function MemesStep({
       </div>
 
       <h2 className="mt-9 text-[17px]">{t.memes.lineTitle}</h2>
-      <div className="mt-1 text-[13px] text-muted-foreground">{t.memes.lineFor(nicheLabel)}</div>
       <div className="mt-3 flex max-w-[760px] flex-col gap-2">
         {t.memes.lines.map((text, i) => (
           <ChoiceChip
@@ -119,7 +106,6 @@ export function MemesStep({
       </div>
 
       <h2 className="mt-9 text-[17px]">{t.memes.clipTitle}</h2>
-      <div className="mt-1 text-[13px] text-muted-foreground">{t.memes.clipNote}</div>
       <div className="mt-3 grid max-w-[820px] gap-2.5 sm:grid-cols-3">
         {MEME_CLIPS.map((clip, i) => {
           const on = clips.includes(clip.id);

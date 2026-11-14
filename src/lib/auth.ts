@@ -1,6 +1,7 @@
 /** Аккаунты кабинета: весь контакт с бэкендом (Lovable Cloud) собран здесь. */
 import { supabase } from "@/integrations/supabase/client";
 import { cabinetDict } from "./cabinet-i18n";
+import { authCopy } from "./auth-copy";
 import type { Lang } from "./i18n";
 
 export type AuthResult = { ok: true } | { ok: false; message: string };
@@ -55,18 +56,33 @@ export async function currentEmail(): Promise<string | null> {
   return data.user?.email ?? null;
 }
 
+/** Есть ли в браузере действующая сессия (без запроса к серверу, если токен свежий). */
+export async function hasSession(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return Boolean(data.session);
+  } catch {
+    return false;
+  }
+}
+
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }
 
 /** Минимальные проверки на стороне формы, чтобы не слать заведомо плохие данные. */
-export function validate(email: string, password: string): { email?: string; password?: string } {
+export function validate(
+  email: string,
+  password: string,
+  lang: Lang = "ru",
+): { email?: string; password?: string } {
+  const copy = authCopy(lang);
   const errors: { email?: string; password?: string } = {};
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
-    errors.email = "Похоже, в адресе почты опечатка";
+    errors.email = copy.emailTypo;
   }
   if (password.length < 8) {
-    errors.password = "Пароль от 8 символов";
+    errors.password = copy.passwordShort;
   }
   return errors;
 }

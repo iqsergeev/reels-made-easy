@@ -17,6 +17,8 @@ export type ProfileScan = {
   niche: NicheId;
   product: string;
   audience: string;
+  /** Обращение к зрителю, как в профиле. */
+  tone: "ty" | "vy";
   /** Две-три наблюдения о профиле: что видно по шапке и сетке. */
   notes: string[];
 };

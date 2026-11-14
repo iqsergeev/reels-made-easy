@@ -1,66 +1,41 @@
-/** Сколько видео можно выбрать за раз.
+/** Сколько подложек в одной партии.
  *
- *  Демо — ровно три подложки. После оплаты ограничений по числу партий нет,
- *  но телефон за один выбор отдаёт не больше 10 видео: мобильные браузеры
- *  тяжело переваривают десятки больших роликов разом. С компьютера можно
- *  выбрать сразу целую папку, там держим разумный потолок на одну партию.
+ *  И в демо, и по подписке — от одной до трёх: фото или видео. Больше трёх
+ *  не берём, меньше одной — нечего собирать. В демо потолок ещё сужается
+ *  до оставшихся бесплатных подложек (если уже собрали одну, можно добавить ещё две).
+ *  Сервер проверяет то же самое (createReelBatch), так что лимит не обойти из браузера.
  */
 import { cabinetDict } from "./cabinet-i18n";
+import { DEMO_VIDEOS } from "./demo-limit";
 import type { Lang } from "./i18n";
 
-export const DEMO_UPLOADS = 3;
-export const MOBILE_PICK_LIMIT = 10;
-export const DESKTOP_BATCH_LIMIT = 100;
-/** Ширина, начиная с которой считаем экран компьютерным (как lg в Tailwind). */
-export const DESKTOP_MIN_WIDTH = 1024;
+export const UPLOAD_MIN = 1;
+export const UPLOAD_MAX = 3;
+/** Старое имя: общий потолок партии совпадает с демо-лимитом. */
+export const DEMO_UPLOADS = DEMO_VIDEOS;
 
-export function isMobileViewport(width: number, userAgent = ""): boolean {
-  if (/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)) return true;
-  return width < DESKTOP_MIN_WIDTH;
+export type UploadLimits = { min: number; max: number };
+
+export function uploadLimits(opts?: { remaining?: number | undefined }): UploadLimits {
+  const max =
+    opts?.remaining == null ? UPLOAD_MAX : Math.min(UPLOAD_MAX, Math.max(0, opts.remaining));
+  return { min: UPLOAD_MIN, max };
 }
 
-export type UploadLimits = {
-  /** Сколько файлов принимаем за один выбор. */
-  perPick: number;
-  /** Сколько файлов может быть в партии всего. */
-  perBatch: number;
-  /** Ровно столько нужно для запуска (демо), иначе null. */
-  exact: number | null;
-};
-
-export function uploadLimits({ demo, mobile }: { demo: boolean; mobile: boolean }): UploadLimits {
-  if (demo) return { perPick: DEMO_UPLOADS, perBatch: DEMO_UPLOADS, exact: DEMO_UPLOADS };
-  return {
-    perPick: mobile ? MOBILE_PICK_LIMIT : DESKTOP_BATCH_LIMIT,
-    perBatch: DESKTOP_BATCH_LIMIT,
-    exact: null,
-  };
+/** Можно ли запускать: всё загружено и файлов от min до max. */
+export function canStart(count: number, limits: UploadLimits = uploadLimits()): boolean {
+  return count >= limits.min && count <= limits.max;
 }
 
 /** Делит выбор на принятые и лишние файлы и объясняет, почему часть не взяли. */
 export function applyPickLimit<T>(
   picked: T[],
   alreadyAdded: number,
-  limits: UploadLimits,
-  mobile: boolean,
+  limits: UploadLimits = uploadLimits(),
   lang: Lang = "ru",
 ): { accepted: T[]; skipped: number; message: string } {
-  const room = Math.max(0, limits.perBatch - alreadyAdded);
-  const take = Math.min(picked.length, limits.perPick, room);
-  const accepted = picked.slice(0, take);
-  const skipped = picked.length - take;
-  const t = cabinetDict(lang).upload;
-  let message = "";
-  if (skipped > 0) {
-    if (limits.exact !== null) {
-      message = t.limitDemo(limits.exact);
-    } else if (take === room) {
-      message = t.limitBatch(limits.perBatch);
-    } else if (mobile) {
-      message = t.limitMobile(MOBILE_PICK_LIMIT, take);
-    } else {
-      message = t.limitPick(limits.perPick, take);
-    }
-  }
-  return { accepted, skipped, message };
+  const room = Math.max(0, limits.max - alreadyAdded);
+  const accepted = picked.slice(0, room);
+  const skipped = picked.length - accepted.length;
+  return { accepted, skipped, message: skipped > 0 ? cabinetDict(lang).upload.limitMax(limits.max) : "" };
 }
