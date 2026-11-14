@@ -3,7 +3,7 @@ import { AccountSettings } from "./AccountSettings";
 import { LanguageSettings } from "./LanguageSettings";
 import { useT } from "@/lib/cabinet-i18n";
 
-/** «Настройки» — язык и аккаунт: почта, пароль, документы. Ниша живёт во вкладке «Reels». */
+/** «Настройки» — язык и аккаунт: почта, пароль, документы. Ниша живёт во вкладке «Студия». */
 export function CabinetSettings({ passwordReset = false }: { passwordReset?: boolean }) {
   const t = useT();
   return (

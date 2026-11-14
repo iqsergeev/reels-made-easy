@@ -8,7 +8,7 @@ import { MEME_CLIPS, THUMB_GRADIENTS } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { type Plan } from "@/lib/plan";
 
-/** Мемы во вкладке «Reels»: короткая карточка с переходом в раздел мемов. */
+/** Мемы во вкладке «Студия»: короткая карточка с переходом в раздел мемов. */
 export function MemesCard({ onOpen }: { onOpen: () => void }) {
   const t = useT();
   return (
@@ -36,7 +36,7 @@ export function MemesStep({
 }: {
   plan: Plan;
   nicheLabel: string;
-  /** Назад во вкладку «Reels». */
+  /** Назад во вкладку «Студия». */
   onBack?: (() => void) | undefined;
 }) {
   const t = useT();

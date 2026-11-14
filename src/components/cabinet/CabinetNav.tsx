@@ -5,12 +5,12 @@ import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetQueue } from "@/lib/cabinet.functions";
 
 /**
- * Вкладка «Reels» (раньше «Партия»). Её id в коде остаётся "start" — это экран загрузки,
+ * Вкладка «Студия» (в коде раньше «Reels», ещё раньше «Партия»). Её id в коде остаётся "start" — это экран загрузки,
  * на который ссылается роут кабинета; переименовывать его значит трогать весь роут.
  */
 export const REELS_TAB = "start" satisfies Screen;
 
-/** Экраны, которые относятся к вкладке «Reels»: загрузка, хуки, очередь, монтаж, готовые ролики и мемы. */
+/** Экраны, которые относятся к вкладке «Студия»: загрузка, хуки, очередь, монтаж, готовые ролики и мемы. */
 export function isReelsScreen(screen: Screen) {
   return (
     screen === REELS_TAB ||
@@ -29,7 +29,7 @@ const SECTIONS: { id: Screen; key: "reels" | "calendar"; icon: LucideIcon }[] = 
   { id: "calendar", key: "calendar", icon: CalendarDays },
 ];
 
-/** «Reels» подсвечена и пока идёт монтаж, и когда ролики готовы. */
+/** «Студия» подсвечена и пока идёт монтаж, и когда ролики готовы. */
 function isActive(section: Screen, screen: Screen) {
   if (section === screen) return true;
   return section === REELS_TAB && isReelsScreen(screen);
@@ -73,7 +73,7 @@ export function CabinetNav({ screen, onGo }: NavProps) {
   );
 }
 
-/** «Сейчас в работе»: статусы партий из базы. Показывается только во вкладке «Reels». */
+/** «Сейчас в работе»: статусы партий из базы. Показывается только во вкладке «Студия». */
 export function QueueStatus({ queue }: { queue: CabinetQueue | null }) {
   const t = useT();
   return (
