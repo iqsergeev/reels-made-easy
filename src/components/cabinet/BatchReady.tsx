@@ -4,7 +4,6 @@ import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
-import { DemoEndedCard } from "./DemoEnded";
 import { PERIODS, reelWord, type Period, type PeriodId } from "@/lib/cabinet-content";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
@@ -26,7 +25,6 @@ export function BatchReady({
   totalOutputs,
   nicheLabel,
   onChanged,
-  paymentRequired,
   onNewBatch,
 }: {
   plan: Plan;
@@ -38,8 +36,6 @@ export function BatchReady({
   totalOutputs: number;
   nicheLabel: string;
   onChanged: () => void;
-  /** Демо израсходовано, подписки нет: следующая партия только после оплаты. */
-  paymentRequired: boolean;
   /** «Создать ещё»: открыть загрузку новой партии. */
   onNewBatch: () => void;
 }) {
@@ -192,7 +188,6 @@ export function BatchReady({
       </div>
 
       {/* Следующий шаг после демо — оплата. */}
-      {demo && <DemoEndedCard paymentRequired={paymentRequired} onNext={onNewBatch} />}
       {demo && <PaywallCard email={email} total={totalOutputs} />}
     </>
   );
