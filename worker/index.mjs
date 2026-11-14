@@ -6,7 +6,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { buildVideoFilter, hookFor, resolveFontFile, wrapHook } from "./overlay.mjs";
+import { buildVideoFilter, hookFor, hookLines, resolveFontFile } from "./overlay.mjs";
+import { readFontMetrics } from "./font-metrics.mjs";
+import { formatFailure } from "./failure.mjs";
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
@@ -19,6 +21,11 @@ if (!base || !token) {
 
 let working = false;
 const fontFile = await resolveFontFile();
+// Границы глифов нужны для подложки хука; без них раскладка берёт типовые значения.
+const fontMetrics = await readFontMetrics(fontFile).catch((error) => {
+  console.error("Could not read font metrics, using defaults", error instanceof Error ? error.message : error);
+  return null;
+});
 
 async function api(path, body = {}) {
   const response = await fetch(`${base}${path}`, {
@@ -78,7 +85,15 @@ async function processBatch(claimed) {
       const hook = (typeof asset.hook_text === "string" && asset.hook_text.trim()) || hookFor(sequence);
 
       await downloadToFile(asset.download_url, input);
-      await writeFile(hookFile, wrapHook(hook), "utf8");
+      const lines = hookLines(hook);
+      await writeFile(hookFile, lines.join("\n"), "utf8");
+      // ffmpeg 5.1 (Debian 12) не знает text_align: каждую строку рисуем отдельно по центру.
+      const hookLineFiles = [];
+      for (let line = 0; line < lines.length; line += 1) {
+        const lineFile = join(folder, `hook-${sequence}-line-${line + 1}.txt`);
+        await writeFile(lineFile, lines[line], "utf8");
+        hookLineFiles.push(lineFile);
+      }
       let watermarkTextFile;
       if (watermark) {
         watermarkTextFile = join(folder, `watermark-${sequence}.txt`);
@@ -87,7 +102,7 @@ async function processBatch(claimed) {
 
       await execute("ffmpeg", [
         "-y", "-i", input,
-        "-vf", buildVideoFilter({ fontFile, hookTextFile: hookFile, watermarkTextFile }),
+        "-vf", buildVideoFilter({ fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile }),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", output,
       ], { maxBuffer: 1024 * 1024 * 4 });
 
@@ -113,6 +128,22 @@ async function processBatch(claimed) {
   }
 }
 
+/** /fail с повторами: без него партия остаётся в processing и на сайте вечный «Монтаж». */
+async function reportFailure(batchId, message) {
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    try {
+      await api("/fail", { batch_id: batchId, error: message });
+      return;
+    } catch (error) {
+      const text = error instanceof Error ? error.message : String(error);
+      console.error(`Could not report failure for batch ${batchId} (attempt ${attempt})`, text);
+      // 4xx не исправится повтором.
+      if (/failed with 4\d\d/.test(text) || attempt === 3) return;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+    }
+  }
+}
+
 async function tick() {
   if (working) return;
   working = true;
@@ -125,7 +156,7 @@ async function tick() {
   } catch (error) {
     if (batch) {
       console.error(`Batch ${batch.id} failed`, error);
-      await api("/fail", { batch_id: batch.id, error: error instanceof Error ? error.message : String(error) });
+      await reportFailure(batch.id, formatFailure(error));
     } else {
       console.error("Could not claim a batch", error);
     }

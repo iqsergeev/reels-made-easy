@@ -20,3 +20,15 @@ docker run -d --restart unless-stopped --name reels-render-worker \
 ```
 
 На сервере нужны Docker и исходящий HTTPS-доступ к сайту. Минимально: 2 vCPU, 4 ГБ RAM и свободное место под размер одновременно обрабатываемого видео.
+
+## ffmpeg version
+
+The image is built on Debian 12, which ships ffmpeg 5.1. Do not use drawtext options from 6.1+
+(`text_align`, `y_align`, `boxw`/`boxh`, multi-value `boxborderw`): the filter fails to initialize and
+every batch fails. The hook is drawn line by line (`overlay.mjs`) for that reason.
+
+To run the filter test against a specific ffmpeg build:
+
+```
+REELS_TEST_FFMPEG=/path/to/ffmpeg-5.1 REELS_TEST_FONT=/path/to/NotoSans-Bold.ttf npx vitest run worker
+```

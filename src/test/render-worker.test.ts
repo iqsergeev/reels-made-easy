@@ -87,6 +87,20 @@ describe("render worker API", () => {
     expect(await (await s.run()).json()).toEqual({ ok: true });
     expect(s.store.fail).toHaveBeenCalledWith(id); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: ffmpeg failed`);
   });
+  it("accepts a long ffmpeg failure and truncates it instead of answering 400", async () => {
+    const long = `Command failed: ffmpeg -y -i /tmp/x.mp4 -vf ${"drawtext=x:".repeat(600)}\n[Parsed_drawtext_3] Option 'text_align' not found`;
+    const s = setup("fail", { batch_id: id, error: long });
+    const response = await s.run();
+    expect(response.status).toBe(200);
+    expect(s.store.fail).toHaveBeenCalledWith(id);
+    const logged = String(s.deps.log.mock.calls[0]?.[0]);
+    expect(logged.length).toBeLessThanOrEqual(`Render batch ${id} failed: `.length + 2000);
+  });
+  it("marks a failure with an empty error text as failed too", async () => {
+    const s = setup("fail", { batch_id: id, error: "   " });
+    expect((await s.run()).status).toBe(200);
+    expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: Render failed`);
+  });
   it("redacts the shared credential from supplied failure text", async () => {
     const s = setup("fail", { batch_id: id, error: `bad ${token}` });
     await s.run(); expect(s.deps.log).toHaveBeenCalledWith(`Render batch ${id} failed: bad [redacted]`);
