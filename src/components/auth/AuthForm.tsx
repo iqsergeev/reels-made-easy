@@ -5,30 +5,15 @@ import { Wordmark } from "@/components/Wordmark";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AUTH_READY, hasSession, signIn, signUp, validate } from "@/lib/auth";
+import { authCopy } from "@/lib/auth-copy";
+import { useLang } from "@/lib/i18n";
 
 type Mode = "signin" | "signup";
 
-const COPY = {
-  signin: {
-    title: "Вход в кабинет",
-    lead: "Партии, календарь и статистика — там же, где оставили.",
-    submit: "Войти",
-    switchText: "Ещё нет аккаунта?",
-    switchLink: "Зарегистрироваться",
-    switchTo: "/register",
-  },
-  signup: {
-    title: "Создать аккаунт",
-    lead: "Первая партия Reels — бесплатно. Карта не нужна.",
-    submit: "Создать аккаунт",
-    switchText: "Уже есть аккаунт?",
-    switchLink: "Войти",
-    switchTo: "/login",
-  },
-} as const;
-
 export function AuthForm({ mode }: { mode: Mode }) {
-  const copy = COPY[mode];
+  const { lang } = useLang();
+  const copy = authCopy(lang);
+  const screen = copy[mode];
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -52,17 +37,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setFormError("");
-    const found = validate(email, password);
+    const found = validate(email, password, lang);
     setErrors(found);
     if (found.email || found.password) return;
     if (mode === "signup" && !consent) {
-      setFormError("Подтверди согласие с условиями и обработкой данных");
+      setFormError(copy.consentError);
       return;
     }
 
     setBusy(true);
     const result =
-      mode === "signup" ? await signUp(email, password) : await signIn(email, password);
+      mode === "signup" ? await signUp(email, password, lang) : await signIn(email, password, lang);
     setBusy(false);
 
     if (result.ok) {
@@ -83,17 +68,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
         noValidate
         className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7"
       >
-        <h1 className="text-2xl">{copy.title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{copy.lead}</p>
+        <h1 className="text-2xl">{screen.title}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{screen.lead}</p>
 
         {!AUTH_READY && (
           <p className="mt-5 rounded-lg border border-peach/60 bg-accent p-3 text-[13px] text-muted-foreground">
-            Аккаунты сейчас подключаем. Форма уже рабочая, но войти пока нельзя.
+            {copy.accountsSoon}
           </p>
         )}
 
         <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
-          Почта
+          {copy.email}
           <Input
             type="email"
             autoComplete="email"
@@ -107,13 +92,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </label>
 
         <label className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
-          Пароль
+          {copy.password}
           <Input
             type="password"
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="от 8 символов"
+            placeholder={copy.passwordPlaceholder}
             aria-invalid={Boolean(errors.password)}
             className="h-12"
           />
@@ -130,21 +115,21 @@ export function AuthForm({ mode }: { mode: Mode }) {
               className="mt-0.5"
             />
             <span>
-              Согласен с{" "}
+              {copy.consentBefore}
               <Link
                 to="/oferta"
                 target="_blank"
                 className="underline underline-offset-2 hover:text-foreground"
               >
-                условиями использования
-              </Link>{" "}
-              и{" "}
+                {copy.terms}
+              </Link>
+              {copy.consentAnd}
               <Link
                 to="/privacy"
                 target="_blank"
                 className="underline underline-offset-2 hover:text-foreground"
               >
-                обработкой персональных данных
+                {copy.privacy}
               </Link>
             </span>
           </label>
@@ -157,16 +142,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
         )}
 
         <Button type="submit" variant="hero" size="xl" className="mt-6 w-full" disabled={busy}>
-          {busy ? "Секунду…" : copy.submit}
+          {busy ? copy.busy : screen.submit}
         </Button>
 
         <p className="mt-5 text-center text-sm text-muted-foreground">
-          {copy.switchText}{" "}
+          {screen.switchText}{" "}
           <Link
-            to={copy.switchTo}
+            to={mode === "signup" ? "/login" : "/register"}
             className="inline-flex min-h-10 items-center text-brand underline underline-offset-2"
           >
-            {copy.switchLink}
+            {screen.switchLink}
           </Link>
         </p>
       </form>

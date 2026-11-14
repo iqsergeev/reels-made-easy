@@ -9,7 +9,8 @@ import {
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
 import shareImage from "@/assets/reels-share.jpg.asset.json";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
-import { LangProvider, useLang } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
+import { langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { Wordmark } from "@/components/Wordmark";
@@ -31,34 +32,15 @@ import meme3 from "@/assets/meme-example-3.mp4.asset.json";
 import memePoster3 from "@/assets/meme-example-3.jpg.asset.json";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Хитрые Reels — рилс пачками без говорящей головы" },
-      {
-        name: "description",
-        content:
-          "Сервис сам разбирает твои видео, пишет хуки под нишу и собирает партию Reels. Снимать и монтировать не нужно.",
-      },
-      { property: "og:title", content: "Хитрые Reels — рилс пачками" },
-      {
-        property: "og:description",
-        content: "Из 5 видео — 25 готовых Reels за пару минут. Без говорящей головы и CapCut.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { property: "og:image", content: new URL(shareImage.url, "https://trygrowig.com").href },
-      { name: "twitter:image", content: new URL(shareImage.url, "https://trygrowig.com").href },
-    ],
-  }),
+  head: ({ matches }) =>
+    pageHead("home", langFromHeadMatches(matches), {
+      ogImage: new URL(shareImage.url, "https://trygrowig.com").href,
+    }),
   component: Index,
 });
 
 function Index() {
-  return (
-    <LangProvider>
-      <Landing />
-    </LangProvider>
-  );
+  return <Landing />;
 }
 
 function LangToggle() {
