@@ -32,6 +32,7 @@ import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { PaywallCard } from "@/components/cabinet/PaywallCard";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
+import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
 import { Eyebrow } from "@/components/cabinet/ChoiceChip";
 import { subscriptionPrice } from "@/lib/plan";
 import { useLang } from "@/lib/i18n";
@@ -391,6 +392,11 @@ function CabinetPage() {
   const nicheLabel = niche ? t.niches[niche.id].label : t.page.nicheNone;
   /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
   const locked = paymentRequired && plan !== "active";
+  const showSubscribeCta = canShowSubscribeCta({
+    screen,
+    hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
+  });
+
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -403,6 +409,7 @@ function CabinetPage() {
 
   /** «Оформить подписку»: к карточке оплаты на этом экране, а если её нет — на экран оплаты. */
   const openPaywall = () => {
+    if (!showSubscribeCta) return;
     const card = document.getElementById("paywall");
     if (card) {
       card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -593,7 +600,7 @@ function CabinetPage() {
 
           {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
-          {screen === "subscribe" && (
+          {screen === "subscribe" && showSubscribeCta && (
             <section className="max-w-[760px]">
               <Eyebrow>{t.page.subscribeEyebrow}</Eyebrow>
               <h1 className="mt-2 text-[32px] leading-tight">{t.page.subscribeTitle(subscriptionPrice(lang))}</h1>
@@ -603,7 +610,7 @@ function CabinetPage() {
 
           <CabinetFooter />
 
-          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && (
+          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && (
             <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
           )}
         </main>
