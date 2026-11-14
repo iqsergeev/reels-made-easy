@@ -102,7 +102,7 @@ export const en: CabinetDict = {
     subscribeEyebrow: "Subscription",
     subscribeTitle: (price) => `Full access for ${price} a month`,
     subscribeLead:
-      "Full batches without a watermark, publishing via the calendar and unlimited uploads. Access opens automatically after payment.",
+      "Full batches without a watermark, hooks for your niche and unlimited clip uploads. Connecting an account for autoposting is billed separately. Access opens automatically after payment.",
   },
 
   nav: {
@@ -417,8 +417,15 @@ export const en: CabinetDict = {
   paywall: {
     aria: "Full access",
     title: "Unlock full access",
-    text: (n) =>
-      `The full batch — ${n} ${reelWord(n)} without a watermark, new batches every week and an autoposting calendar.`,
+    subscriptionLabel: "Subscription",
+    includes: (n) => [
+      "Reels from your clips, with hooks for your niche",
+      `Full batches — ${n} ${reelWord(n)} without a watermark`,
+      "Unlimited uploads of new clips",
+      "A publishing calendar in the dashboard",
+    ],
+    addonTitle: "Connecting an account for autoposting",
+    addonNote: "A separate add-on, not included in the subscription. Connect Instagram and batches go out on schedule by themselves.",
     perMonth: "a month",
     agreeStart: "I agree to the ",
     offer: "terms of service",
@@ -429,6 +436,7 @@ export const en: CabinetDict = {
     customer: "Customer",
     opening: "Opening payment…",
     subscribe: "Subscribe",
+    subscribeFor: (price) => `Subscribe for ${price}`,
     seller: "Seller:",
   },
 

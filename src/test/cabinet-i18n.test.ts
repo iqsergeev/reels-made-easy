@@ -5,7 +5,7 @@ import { pluralRu, ru } from "@/lib/cabinet-i18n/ru";
 import { formatUploadProgress } from "@/lib/upload-queue";
 import { applyPickLimit, uploadLimits } from "@/lib/upload-limits";
 import { validateNewEmail, validatePasswordChange } from "@/lib/account-settings";
-import { subscriptionPrice } from "@/lib/plan";
+import { AUTOPOST_PRICE, SUBSCRIPTION_PRICE, subscriptionPrice } from "@/lib/plan";
 
 /** Пути всех ключей словаря: функции и строки — листья, массивы сравниваем по форме элементов. */
 function keyPaths(value: unknown, prefix = ""): string[] {
@@ -29,6 +29,7 @@ describe("cabinet dictionaries", () => {
   it("list arrays have the same length", () => {
     expect(en.upload.steps).toHaveLength(ru.upload.steps.length);
     expect(en.upload.folderSteps).toHaveLength(ru.upload.folderSteps.length);
+    expect(en.paywall.includes(3)).toHaveLength(ru.paywall.includes(3).length);
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
     expect(en.calendar.weekDays).toHaveLength(ru.calendar.weekDays.length);
     expect(Object.keys(en.memes.clips).sort()).toEqual(Object.keys(ru.memes.clips).sort());
@@ -87,6 +88,14 @@ describe("localized helpers", () => {
   it("English price uses the foreign offer price", () => {
     expect(subscriptionPrice("ru")).toBe("1 590 ₽");
     expect(subscriptionPrice("en")).toBe("$19.40");
+    expect(SUBSCRIPTION_PRICE).toBe("1 590 ₽");
+  });
+  it("autopost add-on price is 590 ₽ in both languages", () => {
+    expect(AUTOPOST_PRICE).toBe("590 ₽");
+    expect(ru.autopost.price).toBe(AUTOPOST_PRICE);
+    expect(en.autopost.price).toBe(AUTOPOST_PRICE);
+    expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 590 ₽");
+    expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for $19.40");
   });
   it("server errors are shown in the selected language", () => {
     expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");
