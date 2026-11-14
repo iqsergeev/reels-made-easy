@@ -5,6 +5,8 @@ import {
   summarizeUploads,
   uploadPercent,
   videoContentType,
+  sourceContentType,
+  isImageType,
   type UploadItem,
 } from "../lib/upload-queue";
 
@@ -25,6 +27,26 @@ describe("videoContentType", () => {
   it("rejects non-video files", () => {
     expect(videoContentType({ name: "photo.jpg", type: "image/jpeg" })).toBeNull();
     expect(videoContentType({ name: "notes", type: "" })).toBeNull();
+  });
+});
+
+describe("sourceContentType: photos and videos", () => {
+  it("accepts videos as before", () => {
+    expect(sourceContentType({ name: "IMG_0001.MOV", type: "" })).toBe("video/quicktime");
+    expect(sourceContentType({ name: "clip.mp4", type: "video/mp4" })).toBe("video/mp4");
+  });
+  it("accepts JPG, PNG and WebP photos, also by extension", () => {
+    expect(sourceContentType({ name: "a.jpg", type: "image/jpeg" })).toBe("image/jpeg");
+    expect(sourceContentType({ name: "a.jpg", type: "image/jpg" })).toBe("image/jpeg");
+    expect(sourceContentType({ name: "b.PNG", type: "" })).toBe("image/png");
+    expect(sourceContentType({ name: "c.webp", type: "application/octet-stream" })).toBe("image/webp");
+    expect(isImageType("image/webp")).toBe(true);
+    expect(isImageType("video/mp4")).toBe(false);
+  });
+  it("rejects HEIC, GIF and other files (the worker's ffmpeg 5.1 can't read HEIC)", () => {
+    expect(sourceContentType({ name: "IMG_1.HEIC", type: "image/heic" })).toBeNull();
+    expect(sourceContentType({ name: "a.gif", type: "image/gif" })).toBeNull();
+    expect(sourceContentType({ name: "notes.pdf", type: "application/pdf" })).toBeNull();
   });
 });
 

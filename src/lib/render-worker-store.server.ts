@@ -19,10 +19,13 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return data?.[0] ?? null;
     },
     async assets(batchId) {
-      const withHooks = await db.from("reel_batch_assets").select("object_path,file_name,hook_text").eq("batch_id", batchId).order("created_at").order("id");
+      // Since migration 0013 every asset may carry its own code word.
+      const withWords = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text,code_word").eq("batch_id", batchId).order("created_at").order("id");
+      if (!withWords.error) return withWords.data ?? [];
+      const withHooks = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text").eq("batch_id", batchId).order("created_at").order("id");
       if (!withHooks.error) return withHooks.data ?? [];
       // Before migration 0008 the hook_text column does not exist yet.
-      const { data, error } = await db.from("reel_batch_assets").select("object_path,file_name").eq("batch_id", batchId).order("created_at").order("id");
+      const { data, error } = await db.from("reel_batch_assets").select("object_path,file_name,content_type").eq("batch_id", batchId).order("created_at").order("id");
       if (error) throw new Error("Assets read failed");
       return data ?? [];
     },

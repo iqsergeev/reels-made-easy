@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ImageUp, LoaderCircle, X } from "lucide-react";
+import { Image as ImageIcon, ImageUp, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   MAX_SHOTS,
@@ -7,19 +7,21 @@ import {
   scanProfileScreenshots,
   type ProfileScan,
 } from "@/lib/profile-scan";
-import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
-/** Разбор скриншотов профиля: быстрее, чем заполнять поля руками,
- *  и не требует подключать Instagram ради одной ниши. */
+/**
+ * Путь «скриншот профиля» на первом шаге: выбрал картинку — разбор стартует сам,
+ * без лишней кнопки. Удачный разбор сразу ведёт дальше (onDone).
+ */
 export function ProfileScanCard({
-  onFilled,
-  onNotes,
+  onDone,
+  disabled = false,
+  onBusy,
 }: {
-  onFilled: (patch: Partial<Brief>) => void;
-  /** Наблюдения по профилю: уходят в генерацию хуков. */
-  onNotes?: ((notes: string[]) => void) | undefined;
+  onDone: (scan: ProfileScan) => void;
+  disabled?: boolean;
+  onBusy?: (busy: boolean) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const { lang } = useLang();
@@ -29,22 +31,33 @@ export function ProfileScanCard({
   /** error — наша проверка файлов, notice — ответ сервиса: он не ошибка пользователя. */
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [scan, setScan] = useState<ProfileScan | null>(null);
 
-  function add(files: FileList | null) {
-    if (!files) return;
-    const picked = Array.from(files).slice(0, MAX_SHOTS - shots.length);
-    const problem = checkShots(picked, lang);
+  async function run(files: File[]) {
+    setError("");
+    setNotice("");
+    setBusy(true);
+    onBusy?.(true);
+    const result = await scanProfileScreenshots(files, lang);
+    setBusy(false);
+    onBusy?.(false);
+    if (!result.ok) {
+      setNotice(result.message);
+      return;
+    }
+    onDone(result.scan);
+  }
+
+  function pick(list: FileList | null) {
+    if (!list?.length) return;
+    const files = Array.from(list).slice(0, MAX_SHOTS);
+    const problem = checkShots(files, lang);
     if (problem) {
       setError(problem);
       return;
     }
-    setError("");
-    setScan(null);
-    setShots((prev) => [
-      ...prev,
-      ...picked.map((file) => ({ file, url: URL.createObjectURL(file) })),
-    ]);
+    shots.forEach((s) => URL.revokeObjectURL(s.url));
+    setShots(files.map((file) => ({ file, url: URL.createObjectURL(file) })));
+    void run(files);
   }
 
   function remove(index: number) {
@@ -53,46 +66,18 @@ export function ProfileScanCard({
       if (item) URL.revokeObjectURL(item.url);
       return prev.filter((_, i) => i !== index);
     });
-    setScan(null);
-  }
-
-  async function run() {
-    const problem = checkShots(
-      shots.map((s) => s.file),
-      lang,
-    );
-    if (problem) {
-      setError(problem);
-      return;
-    }
-    setError("");
     setNotice("");
-    setBusy(true);
-    const result = await scanProfileScreenshots(
-      shots.map((s) => s.file),
-      lang,
-    );
-    setBusy(false);
-    if (!result.ok) {
-      setNotice(result.message);
-      return;
-    }
-    setScan(result.scan);
-    onFilled({
-      niche: result.scan.niche,
-      product: result.scan.product,
-      audience: result.scan.audience,
-    });
-    onNotes?.(result.scan.notes);
   }
 
   return (
     <section
       aria-label={t.scan.aria}
-      className="mt-6 max-w-[760px] rounded-lg border border-border bg-stage p-5 shadow-card"
+      className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-card"
     >
-      <div className="font-semibold">{t.scan.title}</div>
-      <p className="mt-1 text-sm text-muted-foreground">{t.scan.text(MAX_SHOTS)}</p>
+      <div className="flex items-center gap-2 font-display text-[19px] font-semibold">
+        <ImageIcon className="size-5 text-brand" aria-hidden="true" />
+        {t.onboard.shotTitle}
+      </div>
 
       <input
         ref={input}
@@ -100,8 +85,9 @@ export function ProfileScanCard({
         accept="image/*"
         multiple
         className="sr-only"
+        data-testid="shot-input"
         onChange={(e) => {
-          add(e.target.files);
+          pick(e.target.files);
           e.target.value = "";
         }}
       />
@@ -115,33 +101,41 @@ export function ProfileScanCard({
                 alt={t.scan.shotAlt(i + 1)}
                 className="h-24 w-16 rounded-md border border-border object-cover"
               />
-              <button
-                type="button"
-                aria-label={t.scan.removeShot(i + 1)}
-                onClick={() => remove(i)}
-                className="absolute -right-2 -top-2 flex size-6 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3.5" aria-hidden="true" />
-              </button>
+              {!busy && (
+                <button
+                  type="button"
+                  aria-label={t.scan.removeShot(i + 1)}
+                  onClick={() => remove(i)}
+                  className="absolute -right-2 -top-2 flex size-6 cursor-pointer items-center justify-center rounded-full border border-border bg-card text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           ))}
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-auto flex flex-col gap-2 pt-4">
         <Button
-          variant="outline"
-          size="lg"
+          variant="hero"
+          size="xl"
+          className="w-full"
           onClick={() => input.current?.click()}
-          disabled={shots.length >= MAX_SHOTS}
+          disabled={busy || disabled}
         >
-          <ImageUp aria-hidden="true" />
-          {shots.length ? t.scan.addMore : t.scan.pick}
+          {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ImageUp aria-hidden="true" />}
+          {busy ? t.scan.reading : t.scan.pick}
         </Button>
-        {shots.length > 0 && (
-          <Button variant="hero" size="lg" onClick={() => void run()} disabled={busy}>
-            {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {busy ? t.scan.reading : t.scan.run}
+        {notice && shots.length > 0 && !busy && (
+          <Button
+            variant="outline"
+            size="xl"
+            className="w-full"
+            onClick={() => void run(shots.map((s) => s.file))}
+          >
+            <RotateCcw aria-hidden="true" />
+            {t.scan.retry}
           </Button>
         )}
       </div>
@@ -151,25 +145,10 @@ export function ProfileScanCard({
           {error}
         </p>
       )}
-
       {notice && (
         <p role="status" className="mt-3 text-sm text-muted-foreground">
           {notice}
         </p>
-      )}
-
-      {scan && (
-        <div className="mt-4 rounded-lg border border-peach/60 bg-accent p-4">
-          <div className="text-xs font-extrabold uppercase tracking-wide text-brand">
-            {t.scan.seen}
-          </div>
-          <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-sm">
-            {scan.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-          <p className="mt-3 text-sm text-muted-foreground">{t.scan.filled}</p>
-        </div>
       )}
     </section>
   );

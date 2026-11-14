@@ -43,7 +43,7 @@ describe("render worker API", () => {
   });
   it("numbers sources from 1 with one-hour download links", async () => {
     const s = setup("claim");
-    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Клиенты платят не за час консультации" }] });
+    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Клиенты платят не за час консультации", kind: "video" }] });
     expect(s.store.download).toHaveBeenCalledWith(`${owner}/source.mp4`, 3600);
   });
   it("does not sign cross-user source paths", async () => {
@@ -134,6 +134,32 @@ describe("render worker API", () => {
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
     expect(hooks).not.toHaveBeenCalled();
     expect(body.assets[0].hook_text).toBe("Напиши «ГАЙД» в комментариях");
+  });
+  it("claim appends each asset's own code word to generated hooks", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([
+      { object_path: `${owner}/a.mp4`, file_name: "a.mp4", code_word: "ПЛАН" },
+      { object_path: `${owner}/b.mp4`, file_name: "b.mp4", code_word: "МЕНЮ" },
+      { object_path: `${owner}/c.mp4`, file_name: "c.mp4", hook_text: "Свой хук, пиши «ГАЙД»", code_word: "ГАЙД" },
+      { object_path: `${owner}/d.mp4`, file_name: "d.mp4" },
+    ]);
+    const hooks = vi.fn().mockResolvedValue(["Первый хук", "Второй хук", "Третий", "Четвёртый"]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(body.assets.map((a: { hook_text: string }) => a.hook_text)).toEqual([
+      "Первый хук. Напиши «ПЛАН» в комментариях",
+      "Второй хук. Напиши «МЕНЮ» в комментариях",
+      "Свой хук, пиши «ГАЙД»",
+      "Четвёртый",
+    ]);
+  });
+  it("claim marks photo sources as images so the worker renders a still reel", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([
+      { object_path: `${owner}/a.jpg`, file_name: "a.jpg", content_type: "image/jpeg" },
+      { object_path: `${owner}/b.mov`, file_name: "b.mov", content_type: "video/quicktime" },
+    ]);
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", s.deps)).json();
+    expect(body.assets.map((a: { kind: string }) => a.kind)).toEqual(["image", "video"]);
   });
   it("returns JSON on database failure", async () => {
     const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));

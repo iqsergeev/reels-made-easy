@@ -47,3 +47,12 @@ describe("background analysis", () => {
     expect(stylesFromAnalysis(null)).toEqual({});
   });
 });
+
+describe("photo analysis", () => {
+  it("reads a still image without -ss (ffmpeg 5.1 returns no frame for image2 with -ss)", async () => {
+    const { analysisArgs } = await import("./analysis.mjs");
+    const args = analysisArgs("in.jpg", [0], { image: true });
+    expect(args).not.toContain("-ss");
+    expect(args.filter((a) => a === "-i")).toHaveLength(1);
+  });
+});

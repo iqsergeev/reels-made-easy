@@ -49,3 +49,8 @@ export function buildVideoFilter(opts: {
   styles?: { hook?: import("./contrast.mjs").TextStyle; watermark?: import("./contrast.mjs").TextStyle };
 }): string;
 export function resolveFontFile(candidates?: string[]): Promise<string>;
+export declare const PHOTO_SECONDS: number;
+export declare const PHOTO_FPS: number;
+export declare function imageExtension(head: Uint8Array): ".jpg" | ".png" | ".webp" | null;
+export declare function isImageSource(asset: { kind?: string; content_type?: string } | null | undefined, head: Uint8Array): boolean;
+export declare function buildRenderArgs(options: { input: string; output: string; filter: string; image?: boolean; seconds?: number }): string[];

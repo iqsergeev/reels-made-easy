@@ -11,7 +11,7 @@ type NicheProps = {
   onChange: (patch: Partial<Brief>) => void;
 };
 
-/** Выбор ниши, продукта и кодового слова. Раньше жил в «Настройках». */
+/** Выбор ниши и продукта. Кодовое слово выбирается при создании партии. */
 export function NicheEditor({ brief, onChange }: NicheProps) {
   const t = useT();
   return (
@@ -39,22 +39,13 @@ export function NicheEditor({ brief, onChange }: NicheProps) {
             className="h-12"
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {t.niche.codeWordLabel}
-          <Input
-            value={brief.codeWord}
-            placeholder={t.niche.codeWordPlaceholder}
-            onChange={(e) => onChange({ codeWord: e.target.value })}
-            className="h-12"
-          />
-        </label>
       </div>
     </>
   );
 }
 
 /**
- * Ниша во вкладке «Reels»: коротко — текущая ниша и кодовое слово, по кнопке —
+ * Ниша во вкладке «Reels»: коротко — текущая ниша и продукт, по кнопке —
  * редактор. «Отмена» возвращает то, что было до открытия.
  */
 export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: () => void }) {
@@ -62,7 +53,6 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
   const [saved, setSaved] = useState(false);
   const t = useT();
   const niche = NICHES.find((n) => n.id === brief.niche);
-  const codeWord = brief.codeWord.trim();
 
   return (
     <section
@@ -77,12 +67,8 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
           <div className="mt-1 text-[15px] font-semibold">
             {niche ? t.niches[niche.id].label : t.niche.none}
           </div>
-          {(codeWord || brief.product.trim()) && (
-            <div className="mt-0.5 break-words text-muted-foreground">
-              {brief.product.trim()}
-              {brief.product.trim() && codeWord && " · "}
-              {codeWord && t.niche.codeWord(codeWord)}
-            </div>
+          {brief.product.trim() && (
+            <div className="mt-0.5 break-words text-muted-foreground">{brief.product.trim()}</div>
           )}
           {saved && !editing && (
             <div role="status" className="mt-1 text-brand">

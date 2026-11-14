@@ -12,6 +12,10 @@ import {
   hookLines,
   overlayRegions,
   wrapHook,
+  PHOTO_SECONDS,
+  buildRenderArgs,
+  imageExtension,
+  isImageSource,
 } from "./overlay.mjs";
 import { chooseTextStyle } from "./contrast.mjs";
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
@@ -212,6 +216,48 @@ describe("worker overlay with real ffmpeg", () => {
       await rm(dir, { recursive: true, force: true });
     }
   }, 30000);
+});
+
+describe("photo sources", () => {
+  const jpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const webp = new Uint8Array([...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBP")]);
+  const mp4 = new Uint8Array([0, 0, 0, 0x20, ...Buffer.from("ftypisom")]);
+
+  it("recognises JPEG, PNG and WebP by magic bytes", () => {
+    expect(imageExtension(jpg)).toBe(".jpg");
+    expect(imageExtension(png)).toBe(".png");
+    expect(imageExtension(webp)).toBe(".webp");
+    expect(imageExtension(mp4)).toBeNull();
+  });
+
+  it("trusts kind from /claim, then content_type, then the bytes", () => {
+    expect(isImageSource({ kind: "image" }, mp4)).toBe(true);
+    expect(isImageSource({ kind: "video" }, jpg)).toBe(false);
+    expect(isImageSource({ content_type: "image/png" }, mp4)).toBe(true);
+    expect(isImageSource({}, jpg)).toBe(true);
+    expect(isImageSource({}, mp4)).toBe(false);
+  });
+
+  it("video args stay as before", () => {
+    expect(buildRenderArgs({ input: "in.mp4", output: "out.mp4", filter: "F" })).toEqual([
+      "-y", "-i", "in.mp4", "-vf", "F", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", "out.mp4",
+    ]);
+  });
+
+  it("photo: looped still for PHOTO_SECONDS with a silent AAC track", () => {
+    const args = buildRenderArgs({ input: "in.jpg", output: "out.mp4", filter: "F", image: true });
+    const joined = args.join(" ");
+    expect(PHOTO_SECONDS).toBeGreaterThanOrEqual(7);
+    expect(PHOTO_SECONDS).toBeLessThanOrEqual(8);
+    expect(joined).toContain(`-loop 1 -framerate 30 -t ${PHOTO_SECONDS} -i in.jpg`);
+    expect(joined).toContain("-f lavfi");
+    expect(joined).toContain("anullsrc=channel_layout=stereo:sample_rate=44100");
+    expect(joined).toContain("-vf F,format=yuv420p");
+    expect(joined).toContain("-map 0:v:0 -map 1:a:0");
+    expect(joined).toContain("-c:a aac");
+    expect(args.at(-1)).toBe("out.mp4");
+  });
 });
 
 // Автоконтраст на настоящем ffmpeg: белый, тёмный и пёстрый фон.

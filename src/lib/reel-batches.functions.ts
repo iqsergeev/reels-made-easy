@@ -2,8 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { HOOK_TEXT_MAX } from "./hook-text";
-import { DEMO_UPLOADS, DESKTOP_BATCH_LIMIT } from "./upload-limits";
+import { CODE_WORD_MAX, HOOK_TEXT_MAX, normalizeCodeWord } from "./hook-text";
+import { UPLOAD_MAX } from "./upload-limits";
+import { IMAGE_TYPES } from "./upload-queue";
 import {
   COUNTED_BATCH_STATUSES,
   DEMO_LIMIT_MESSAGE,
@@ -22,13 +23,19 @@ const inputSchema = z.object({
           .int()
           .positive()
           .max(500 * 1024 * 1024),
-        contentType: z.string().startsWith("video/").max(100),
+        /** Видео или фото (JPG, PNG, WebP): воркер делает из фото ролик. */
+        contentType: z
+          .string()
+          .max(100)
+          .refine((t) => t.startsWith("video/") || (IMAGE_TYPES as readonly string[]).includes(t), "Unsupported type"),
         /** Хук, который человек утвердил на экране предпросмотра. */
         hookText: z.string().trim().min(1).max(HOOK_TEXT_MAX).optional(),
+        /** Кодовое слово этого ролика (общее или своё). Воркер допишет его в хук. */
+        codeWord: z.string().trim().min(1).max(CODE_WORD_MAX * 2).optional(),
       }),
     )
     .min(1)
-    .max(DESKTOP_BATCH_LIMIT),
+    .max(UPLOAD_MAX),
   niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
   lang: z.enum(["ru", "en"]),
 });
@@ -61,9 +68,6 @@ export const createReelBatch = createServerFn({ method: "POST" })
       if (!canCreateBatch({ active, usedBatches: count ?? 0 })) {
         return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
       }
-      if (data.assets.length > DEMO_UPLOADS) {
-        return { ok: false as const, error: `В демо собираем ровно ${DEMO_UPLOADS} подложки.` };
-      }
     }
 
     const { data: batch, error: batchError } = await context.supabase
@@ -89,8 +93,16 @@ export const createReelBatch = createServerFn({ method: "POST" })
       file_size: asset.size,
       content_type: asset.contentType,
       ...(asset.hookText ? { hook_text: asset.hookText } : {}),
+      ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
     }));
     let { error: assetsError } = await context.supabase.from("reel_batch_assets").insert(rows);
+    if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word" in row)) {
+      // Миграция 0013 ещё не применена: слово уже есть в утверждённых хуках, без колонки обойдёмся.
+      console.error("reel_batch_assets.code_word missing, retrying without code words");
+      ({ error: assetsError } = await context.supabase
+        .from("reel_batch_assets")
+        .insert(rows.map(({ code_word: _skip, ...row }) => row)));
+    }
     if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "hook_text" in row)) {
       // Миграция 0008 ещё не применена: собираем без утверждённых хуков, воркер возьмёт заготовки.
       console.error("reel_batch_assets.hook_text missing, retrying without hooks");

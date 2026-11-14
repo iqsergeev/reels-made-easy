@@ -16,6 +16,17 @@ export type Database = {
     Tables: {
       profiles: {
         Row: {
+          about: string | null
+          brief_audience: string | null
+          brief_notes: string[] | null
+          instagram_connected_at: string | null
+          instagram_username: string | null
+          zernio_account_id: string | null
+          zernio_profile_id: string | null
+          brief_product: string | null
+          brief_tone: string | null
+          code_word_mode: string
+          site_url: string | null
           code_word: string | null
           lava_contract_id: string | null
           lava_event_at: string | null
@@ -25,6 +36,17 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          about?: string | null
+          brief_audience?: string | null
+          brief_notes?: string[] | null
+          instagram_connected_at?: string | null
+          instagram_username?: string | null
+          zernio_account_id?: string | null
+          zernio_profile_id?: string | null
+          brief_product?: string | null
+          brief_tone?: string | null
+          code_word_mode?: string
+          site_url?: string | null
           code_word?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
@@ -34,6 +56,17 @@ export type Database = {
           user_id: string
         }
         Update: {
+          about?: string | null
+          brief_audience?: string | null
+          brief_notes?: string[] | null
+          instagram_connected_at?: string | null
+          instagram_username?: string | null
+          zernio_account_id?: string | null
+          zernio_profile_id?: string | null
+          brief_product?: string | null
+          brief_tone?: string | null
+          code_word_mode?: string
+          site_url?: string | null
           code_word?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
@@ -46,6 +79,7 @@ export type Database = {
       }
       reel_batch_assets: {
         Row: {
+          code_word: string | null
           batch_id: string
           content_type: string
           created_at: string
@@ -53,9 +87,11 @@ export type Database = {
           file_size: number
           hook_text: string | null
           id: string
+          kind: string | null
           object_path: string
         }
         Insert: {
+          code_word?: string | null
           batch_id: string
           content_type: string
           created_at?: string
@@ -66,6 +102,7 @@ export type Database = {
           object_path: string
         }
         Update: {
+          code_word?: string | null
           batch_id?: string
           content_type?: string
           created_at?: string
@@ -185,10 +222,22 @@ export type Database = {
         Args: { p_batch_id: string; p_outputs: Json }
         Returns: boolean
       }
+      set_profile_brief: {
+        Args: {
+          p_about: string
+          p_audience: string
+          p_notes: string[]
+          p_product: string
+          p_site_url: string
+          p_tone: string
+        }
+        Returns: undefined
+      }
       set_profile_code_word: {
         Args: { p_code_word: string }
         Returns: undefined
       }
+      set_profile_code_word_mode: { Args: { p_mode: string }; Returns: undefined }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
     }
     Enums: {
