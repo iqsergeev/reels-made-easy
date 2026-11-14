@@ -1,9 +1,28 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { FileVideo, LoaderCircle, Upload, X } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileVideo,
+  LoaderCircle,
+  RotateCcw,
+  Upload,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { createReelBatch } from "@/lib/reel-batches.functions";
+import { createVideoUpload, isAbortedUpload, type VideoUpload } from "@/lib/resumable-upload";
+import {
+  formatMegabytes,
+  formatUploadProgress,
+  nextUploadsToStart,
+  summarizeUploads,
+  uploadPercent,
+  videoContentType,
+  type UploadStatus,
+} from "@/lib/upload-queue";
 import { Lead } from "./ChoiceChip";
 import type { NicheId } from "@/lib/cabinet-content";
 
@@ -16,14 +35,17 @@ const STEPS = [
 const MAX_VIDEOS = 50;
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024;
 const VIDEO_BUCKET = "reel-source-videos";
+const SESSION_EXPIRED = "Сессия закончилась. Войди в кабинет ещё раз и повтори загрузку.";
 
-type UploadStatus = "queued" | "uploading" | "uploaded" | "error";
-type VideoFile = { file: File; id: string; status: UploadStatus; path?: string };
-
-function fileLabel(bytes: number) {
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} КБ`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} МБ`;
-}
+type VideoFile = {
+  file: File;
+  id: string;
+  status: UploadStatus;
+  contentType: string;
+  size: number;
+  loaded: number;
+  path?: string;
+};
 
 export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: NicheId | "" }) {
   const input = useRef<HTMLInputElement>(null);
@@ -31,13 +53,18 @@ export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: Ni
   const [files, setFiles] = useState<VideoFile[]>([]);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const uploads = useRef(new Map<string, VideoUpload>());
+  const running = useRef(new Set<string>());
+  const userId = useRef<string | null>(null);
+  const summary = summarizeUploads(files);
+  const busy = summary.pending > 0 || submitting;
 
   function addFiles(fileList: FileList | null) {
     if (!fileList) return;
     const picked = Array.from(fileList);
-    const invalid = picked.find((file) => !file.type.startsWith("video/"));
-    if (invalid) {
+    const typed = picked.map((file) => ({ file, contentType: videoContentType(file) }));
+    if (typed.some((item) => !item.contentType)) {
       setError("Выбери видеофайлы: MP4, MOV или другой поддерживаемый формат.");
       return;
     }
@@ -50,8 +77,8 @@ export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: Ni
       const known = new Set(
         current.map(({ file }) => `${file.name}:${file.size}:${file.lastModified}`),
       );
-      const next = picked.filter(
-        (file) => !known.has(`${file.name}:${file.size}:${file.lastModified}`),
+      const next = typed.filter(
+        ({ file }) => !known.has(`${file.name}:${file.size}:${file.lastModified}`),
       );
       if (current.length + next.length > MAX_VIDEOS) {
         setError(`За одну партию можно добавить до ${MAX_VIDEOS} видео.`);
@@ -60,73 +87,145 @@ export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: Ni
       setError("");
       return [
         ...current,
-        ...next.map((file) => ({ file, id: crypto.randomUUID(), status: "queued" as const })),
+        ...next.map(({ file, contentType }) => ({
+          file,
+          id: crypto.randomUUID(),
+          status: "queued" as const,
+          contentType: contentType!,
+          size: file.size,
+          loaded: 0,
+        })),
       ];
     });
   }
 
-  function updateFile(id: string, patch: Partial<VideoFile>) {
+  const updateFile = useCallback((id: string, patch: Partial<VideoFile>) => {
     setFiles((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  }, []);
+
+  const runUpload = useCallback(
+    async (item: VideoFile) => {
+      if (running.current.has(item.id)) return;
+      running.current.add(item.id);
+      try {
+        if (!userId.current) {
+          const { data } = await supabase.auth.getSession();
+          userId.current = data.session?.user.id ?? null;
+        }
+        if (!userId.current) {
+          updateFile(item.id, { status: "error" });
+          setError(SESSION_EXPIRED);
+          return;
+        }
+        const fileName = item.file.name.replaceAll(/[\\/]/g, "_");
+        const path = item.path ?? `${userId.current}/${item.id}-${fileName}`;
+        let upload = uploads.current.get(item.id);
+        if (!upload) {
+          let lastPercent = -1;
+          upload = createVideoUpload({
+            bucket: VIDEO_BUCKET,
+            path,
+            file: item.file,
+            contentType: item.contentType,
+            onProgress: (loaded, total) => {
+              const percent = uploadPercent(loaded, total);
+              if (percent === lastPercent) return;
+              lastPercent = percent;
+              updateFile(item.id, { loaded });
+            },
+          });
+          uploads.current.set(item.id, upload);
+        }
+        updateFile(item.id, { path });
+        await upload.start();
+        updateFile(item.id, { status: "uploaded", loaded: item.size, path });
+      } catch (uploadError) {
+        if (isAbortedUpload(uploadError)) return;
+        updateFile(item.id, { status: "error" });
+      } finally {
+        running.current.delete(item.id);
+      }
+    },
+    [updateFile],
+  );
+
+  // Очередь: одновременно грузим не больше двух файлов, остальные ждут.
+  useEffect(() => {
+    const ids = nextUploadsToStart(files);
+    if (ids.length === 0) return;
+    const starting = files.filter((item) => ids.includes(item.id));
+    setFiles((current) =>
+      current.map((item) => (ids.includes(item.id) ? { ...item, status: "uploading" } : item)),
+    );
+    for (const item of starting) void runUpload(item);
+  }, [files, runUpload]);
+
+  // Пока идёт загрузка, предупреждаем при закрытии вкладки.
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+
+  // Уходя с экрана, останавливаем незаконченные загрузки.
+  useEffect(() => {
+    const active = uploads.current;
+    return () => {
+      for (const upload of active.values()) upload.abort();
+    };
+  }, []);
+
+  function retry(id: string) {
+    setError("");
+    updateFile(id, { status: "queued" });
   }
 
-  async function uploadAndStart() {
-    setError("");
-    setUploading(true);
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      setUploading(false);
-      setError("Сессия закончилась. Войди в кабинет ещё раз и повтори загрузку.");
-      return;
+  function remove(item: VideoFile) {
+    const upload = uploads.current.get(item.id);
+    if (item.status !== "uploaded") upload?.abort();
+    uploads.current.delete(item.id);
+    if (item.status === "uploaded" && item.path) {
+      void supabase.storage.from(VIDEO_BUCKET).remove([item.path]);
     }
+    setFiles((current) => current.filter((entry) => entry.id !== item.id));
+  }
 
-    const failures: string[] = [];
-    const uploaded = new Map(
-      files.filter((item) => item.path).map((item) => [item.id, item.path!]),
-    );
-    for (const item of files) {
-      if (item.status === "uploaded" && item.path) continue;
-      updateFile(item.id, { status: "uploading" });
-      const fileName = item.file.name.replaceAll(/[\\/]/g, "_");
-      const path = `${data.user.id}/${item.id}-${fileName}`;
-      const { error: uploadError } = await supabase.storage
-        .from(VIDEO_BUCKET)
-        .upload(path, item.file, {
-          cacheControl: "3600",
-          contentType: item.file.type,
-          upsert: false,
-        });
-      if (uploadError) {
-        updateFile(item.id, { status: "error" });
-        failures.push(item.file.name);
-      } else {
-        uploaded.set(item.id, path);
-        updateFile(item.id, { status: "uploaded", path });
+  async function startBatch() {
+    if (!summary.allUploaded || submitting) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const result = await queueBatch({
+        data: {
+          assets: files.map((item) => ({
+            path: item.path ?? "",
+            name: item.file.name,
+            size: item.file.size,
+            contentType: item.contentType,
+          })),
+          niche: niche || null,
+          lang: (localStorage.getItem("reels-lang") ?? navigator.language)
+            .toLowerCase()
+            .startsWith("en")
+            ? "en"
+            : "ru",
+        },
+      });
+      if (!result.ok) {
+        setError(result.error);
+        return;
       }
+      uploads.current.clear();
+      onQueued();
+    } catch {
+      setError("Не удалось создать партию. Проверь соединение и попробуй ещё раз.");
+    } finally {
+      setSubmitting(false);
     }
-    setUploading(false);
-    if (failures.length > 0) {
-      setError(
-        `Не удалось загрузить: ${failures.join(", ")}. Проверь соединение и попробуй ещё раз.`,
-      );
-      return;
-    }
-    const result = await queueBatch({
-      data: {
-        assets: files.map((item) => ({
-          path: uploaded.get(item.id) ?? item.path ?? "",
-          name: item.file.name,
-          size: item.file.size,
-          contentType: item.file.type,
-        })),
-        niche: niche || null,
-        lang: (localStorage.getItem("reels-lang") ?? navigator.language).toLowerCase().startsWith("en") ? "en" : "ru",
-      },
-    });
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-    onQueued();
   }
 
   return (
@@ -140,7 +239,7 @@ export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: Ni
       <input
         ref={input}
         type="file"
-        accept="video/*"
+        accept="video/*,.mov,.mp4"
         multiple
         className="sr-only"
         onChange={(event) => {
@@ -200,51 +299,108 @@ export function StartStep({ onQueued, niche }: { onQueued: () => void; niche: Ni
       )}
 
       {files.length > 0 && (
-        <section className="mt-4 max-w-[820px] rounded-lg border border-border bg-card p-4">
+        <section className="mt-4 max-w-[820px] rounded-lg border border-border bg-card p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-semibold">Выбрано видео: {files.length}</p>
-            <Button variant="outline" size="sm" onClick={() => input.current?.click()}>
+            <div className="min-w-0">
+              <p className="font-semibold" aria-live="polite">
+                Загружено {summary.uploaded} из {summary.total}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {formatMegabytes(summary.loadedBytes)} из {formatMegabytes(summary.totalBytes)} МБ
+                {summary.failed > 0 && ` · ошибок: ${summary.failed}`}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={submitting}
+              onClick={() => input.current?.click()}
+            >
               Добавить ещё
             </Button>
           </div>
+          <Progress
+            value={summary.percent}
+            className="mt-3 h-1.5"
+            aria-label={`Общий прогресс: ${summary.percent}%`}
+          />
           <ul className="mt-3 divide-y divide-border">
-            {files.map((item, index) => (
-              <li key={item.id} className="flex min-w-0 items-center gap-3 py-2">
-                <FileVideo className="size-5 shrink-0 text-brand" aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-sm">{item.file.name}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {item.status === "uploaded"
-                    ? "Загружено"
-                    : item.status === "uploading"
-                      ? "Загружаем…"
+            {files.map((item) => (
+              <li key={item.id} className="py-2.5">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                  {item.status === "uploaded" ? (
+                    <CheckCircle2 className="size-5 shrink-0 text-brand" aria-hidden="true" />
+                  ) : item.status === "error" ? (
+                    <AlertCircle className="size-5 shrink-0 text-destructive" aria-hidden="true" />
+                  ) : (
+                    <FileVideo className="size-5 shrink-0 text-brand" aria-hidden="true" />
+                  )}
+                  <span className="min-w-0 flex-1 truncate text-sm">{item.file.name}</span>
+                  {item.status === "error" && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 shrink-0 px-2.5"
+                      onClick={() => retry(item.id)}
+                    >
+                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                      Повторить
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Убрать ${item.file.name}`}
+                    disabled={submitting}
+                    onClick={() => remove(item)}
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="mt-1.5 flex items-center gap-3 pl-7 sm:pl-8">
+                  <Progress
+                    value={item.status === "uploaded" ? 100 : uploadPercent(item.loaded, item.size)}
+                    className={`h-1.5 flex-1 ${item.status === "error" ? "bg-destructive/20" : ""}`}
+                    aria-label={`Прогресс загрузки ${item.file.name}`}
+                  />
+                  <span
+                    className={`shrink-0 text-xs tabular-nums ${
+                      item.status === "error" ? "text-destructive" : "text-muted-foreground"
+                    }`}
+                  >
+                    {item.status === "uploaded"
+                      ? `Загружено · ${formatMegabytes(item.size)} МБ`
                       : item.status === "error"
                         ? "Ошибка"
-                        : fileLabel(item.file.size)}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Убрать ${item.file.name}`}
-                  disabled={uploading}
-                  onClick={() =>
-                    setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index))
-                  }
-                >
-                  <X className="size-4" aria-hidden="true" />
-                </Button>
+                        : item.status === "queued"
+                          ? `В очереди · ${formatMegabytes(item.size)} МБ`
+                          : formatUploadProgress(item.loaded, item.size)}
+                  </span>
+                </div>
               </li>
             ))}
           </ul>
+          {summary.failed > 0 && summary.pending === 0 && (
+            <p className="mt-3 text-sm text-destructive">
+              Не все видео загрузились. Нажми «Повторить» у файлов с ошибкой или убери их.
+            </p>
+          )}
           <Button
             variant="hero"
             size="xl"
-            className="mt-5"
-            onClick={() => void uploadAndStart()}
-            disabled={uploading}
+            className="mt-5 w-full sm:w-auto"
+            onClick={() => void startBatch()}
+            disabled={!summary.allUploaded || submitting}
           >
-            {uploading && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {uploading ? "Загружаем видео…" : "Загрузить и собрать партию"}
+            {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+            {submitting
+              ? "Создаём партию…"
+              : summary.pending > 0
+                ? `Загружаем ${summary.uploaded}/${summary.total}…`
+                : "Собрать партию"}
           </Button>
         </section>
       )}
