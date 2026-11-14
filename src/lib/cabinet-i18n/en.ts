@@ -1,5 +1,6 @@
 /** Cabinet texts in English. Typed as CabinetDict: a missing or extra key fails tsc. */
 import type { CabinetDict } from "./ru";
+import { DEMO_LIMIT_MESSAGE, parseDemoOverflowMessage } from "../demo-limit";
 
 const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
 const reelWord = (n: number) => plural(n, "reel", "reels");
@@ -21,8 +22,8 @@ const SERVER_ERRORS: Record<string, string> = {
     "Couldn't queue the batch. Please try again.",
   "Видео загружены, но не удалось создать партию. Попробуй ещё раз.":
     "Videos are uploaded, but the batch couldn't be created. Please try again.",
-  "Демо закончилось: бесплатная партия уже собрана. Оформи подписку, чтобы собрать следующую.":
-    "Your demo is over: the free batch has already been made. Subscribe to make the next one.",
+  [DEMO_LIMIT_MESSAGE]:
+    "Your demo is over: the three free clips have been used. Subscribe to keep making reels.",
   "Оплата временно недоступна": "Payments are temporarily unavailable",
   "Оплата скоро откроется": "Payments will open soon",
   "С этой почтой оплатить нельзя. Укажи другую почту.":
@@ -188,6 +189,7 @@ export const en: CabinetDict = {
   upload: {
     demoEyebrow: "Step 2 of 3",
     demoTitle: "Upload your clips",
+    demoTitleMore: (n) => (n === 1 ? "Add one more clip" : `Add ${n} more clips`),
     title: "New Reels",
     caption: "Any photos, your own videos — doesn't matter",
     pickFiles: "Choose files",
@@ -267,6 +269,7 @@ export const en: CabinetDict = {
     scheduleFor: "Schedule for:",
     publishAll: "Publish all on schedule",
     next: "Make the next batch",
+    addMoreDemo: (n) => (n === 1 ? "Add one more demo clip" : `Add ${n} more demo clips`),
     failedSome: (n) => `Couldn't send ${n} ${reelWord(n)}. Please try again.`,
     sentNow: "Sent for publishing.",
     scheduled: (period) => `Scheduled over ${period}.`,
@@ -464,8 +467,12 @@ export const en: CabinetDict = {
   serverError: (message) => {
     const known = SERVER_ERRORS[message];
     if (known) return known;
-    const demo = /^В демо собираем ровно (\d+) подложки\.$/.exec(message);
-    if (demo) return `The demo uses exactly ${demo[1]} clips.`;
+    const overflow = parseDemoOverflowMessage(message);
+    if (overflow !== null) {
+      return overflow === 1
+        ? "The demo has room for 1 more clip."
+        : `The demo has room for ${overflow} more clips.`;
+    }
     return /[А-Яа-яЁё]/.test(message) ? "Something went wrong, please try again." : message;
   },
 };

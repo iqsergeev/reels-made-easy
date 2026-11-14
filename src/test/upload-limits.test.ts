@@ -27,4 +27,14 @@ describe("upload limits: 1–3 files, demo and paid alike", () => {
   it("no message when everything fits", () => {
     expect(applyPickLimit(files(2), 0, uploadLimits()).message).toBe("");
   });
+  it("demo caps at the remaining allowance", () => {
+    const left = uploadLimits({ remaining: 2 });
+    expect(left).toEqual({ min: 1, max: 2 });
+    expect(canStart(1, left)).toBe(true);
+    expect(canStart(2, left)).toBe(true);
+    expect(canStart(3, left)).toBe(false);
+    const extra = applyPickLimit(files(3), 0, left);
+    expect(extra.accepted).toHaveLength(2);
+    expect(extra.message).toContain("2");
+  });
 });

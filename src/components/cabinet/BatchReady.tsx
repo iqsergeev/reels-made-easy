@@ -19,6 +19,7 @@ export function BatchReady({
   outputs,
   totalOutputs,
   nicheLabel,
+  demoRemaining = 0,
   onChanged,
   onNewBatch,
 }: {
@@ -29,6 +30,8 @@ export function BatchReady({
   outputs: CabinetOutput[];
   totalOutputs: number;
   nicheLabel: string;
+  /** Сколько подложек ещё можно добавить в демо. Пейвол — когда лимит исчерпан. */
+  demoRemaining?: number;
   onChanged: () => void;
   /** «Создать ещё»: открыть загрузку новой партии. */
   onNewBatch: () => void;
@@ -145,7 +148,7 @@ export function BatchReady({
                   {busy === o.id ? <LoaderCircle className="animate-spin" /> : <Send />} {t.ready.publish}
                 </Button>
               )}
-              {demo && (
+              {demo && demoRemaining <= 0 && (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -162,8 +165,15 @@ export function BatchReady({
         ))}
       </div>
 
-      {/* Следующий шаг после демо — оплата. */}
-      {demo && <PaywallCard email={email} total={totalOutputs} />}
+      {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
+      {demo && demoRemaining > 0 && (
+        <div className="mt-8">
+          <Button variant="hero" size="xl" onClick={onNewBatch}>
+            {t.ready.addMoreDemo(demoRemaining)}
+          </Button>
+        </div>
+      )}
+      {demo && demoRemaining <= 0 && <PaywallCard email={email} total={totalOutputs} />}
     </>
   );
 }
