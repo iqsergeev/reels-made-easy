@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
+import { Eyebrow, Lead } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
-import { PERIODS, type Period, type PeriodId } from "@/lib/cabinet-content";
+import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
@@ -14,7 +14,6 @@ export function BatchReady({
   plan,
   email,
   period,
-  onPeriod,
   batchId,
   outputs,
   totalOutputs,
@@ -25,7 +24,6 @@ export function BatchReady({
   plan: Plan;
   email: string | null;
   period: Period;
-  onPeriod: (id: PeriodId) => void;
   batchId: string;
   outputs: CabinetOutput[];
   totalOutputs: number;
@@ -72,38 +70,21 @@ export function BatchReady({
       </Lead>
 
       {!demo && (
-        <>
-          <div className="mt-5 flex min-w-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
-            <span className="text-sm text-muted-foreground">{t.ready.scheduleFor}</span>
-            <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-wrap sm:gap-2.5">
-              {PERIODS.map((p) => (
-                <ChoiceChip
-                  key={p.id}
-                  active={p.id === period.id}
-                  onClick={() => onPeriod(p.id)}
-                  className="flex h-11 min-w-0 flex-1 items-center justify-center px-2 text-center text-xs sm:flex-none sm:rounded-full sm:px-5 sm:text-sm"
-                >
-                  {t.periods[p.id].label}
-                </ChoiceChip>
-              ))}
-            </div>
-          </div>
-          <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
-            <Button
-              variant="hero"
-              size="xl"
-              className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
-              disabled={!pending.length || busy !== null}
-              onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
-            >
-              {busy === "all" && <LoaderCircle className="animate-spin" />}
-              {t.ready.publishAll}
-            </Button>
-            <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={onNewBatch}>
-              {t.ready.next}
-            </Button>
-          </div>
-        </>
+        <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <Button
+            variant="hero"
+            size="xl"
+            className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
+            disabled={!pending.length || busy !== null}
+            onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
+          >
+            {busy === "all" && <LoaderCircle className="animate-spin" />}
+            {t.ready.publishAll}
+          </Button>
+          <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={onNewBatch}>
+            {t.ready.next}
+          </Button>
+        </div>
       )}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
@@ -130,14 +111,15 @@ export function BatchReady({
                   {t.ready.noPreview}
                 </div>
               )}
-              {o.hook && (
+              {/* Хук и знак уже выжжены в готовом ролике — CSS-оверлей только на заглушке без видео. */}
+              {!o.url && o.hook && (
                 <span className="pointer-events-none absolute inset-x-[8%] top-1/2 -translate-y-1/2 text-center text-xs font-bold leading-snug text-white">
                   <span className="inline-block rounded-md bg-black/45 px-2 py-1 shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
                     {o.hook}
                   </span>
                 </span>
               )}
-              {demo && (
+              {!o.url && demo && (
                 <span className="pointer-events-none absolute inset-x-[8%] bottom-[11%] text-center text-[10px] font-bold uppercase tracking-wider text-white">
                   <span className="inline-block rounded-sm bg-black/40 px-1.5 py-0.5 shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
                     {t.ready.watermark}

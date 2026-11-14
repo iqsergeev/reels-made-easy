@@ -84,7 +84,8 @@ function CabinetPage() {
   const [clips, setClips] = useState<UploadedClip[]>([]);
   /** Наблюдения из разбора Instagram-скриншотов — подсказка для генерации хуков. */
   const [scanNotes, setScanNotes] = useState<string[]>([]);
-  const [period, setPeriod] = useState<PeriodId>("two");
+  /** Период публикации по умолчанию: две недели. Селектор на экране готовых роликов убран. */
+  const period: PeriodId = "two";
   const [connected, setConnected] = useState(false);
   const [progress, setProgress] = useState(0);
   const [plan, setPlan] = useState<Plan>("demo");
@@ -450,7 +451,6 @@ function CabinetPage() {
               plan={plan}
               email={email}
               period={activePeriod}
-              onPeriod={setPeriod}
               batchId={batch.id}
               outputs={outputs}
               totalOutputs={totalOutputs}
