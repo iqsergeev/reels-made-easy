@@ -51,10 +51,9 @@ export type HookBrief = {
  *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
 export async function generateBriefHooks(brief: HookBrief, count: number): Promise<unknown[]> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
-  const { HOOK_TEXT_MAX, codeWordCall, normalizeCodeWord } = await import("./hook-text");
+  const { HOOK_TEXT_MAX } = await import("./hook-text");
   const id = isNicheId(brief.niche) ? brief.niche : "expert";
   const label = NICHES.find((n) => n.id === id)!.label;
-  const word = normalizeCodeWord(brief.codeWord);
   const language = brief.lang === "en" ? "English" : "Russian";
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const context = [
@@ -69,7 +68,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number): Promi
     .join("\n");
   const res = await generateResponse({
     model: "openai/gpt-6-astra",
-    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook: one punchy line that stops the scroll, then a call to comment the code word ${word} (for example: "${codeWordCall(word, brief.lang, brief.tone)}"). The exact word ${word} must appear in every hook. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
+    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence — that belongs only in the post caption, not on the video. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
     input: `${context}\nПримеры стиля:\n${NICHE_HOOKS[id][brief.lang].join("\n")}\nWrite exactly ${count} hooks. Return JSON.`,
     text: {
       format: {

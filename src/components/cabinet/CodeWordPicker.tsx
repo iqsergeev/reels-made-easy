@@ -1,13 +1,14 @@
 import { Input } from "@/components/ui/input";
 import { ChoiceChip } from "./ChoiceChip";
 import { CODE_WORD_MAX, normalizeCodeWord } from "@/lib/hook-text";
-import type { CodeWordMode } from "@/lib/code-words";
+import { CODE_WORD_MODES, type CodeWordMode } from "@/lib/code-words";
 import { useT } from "@/lib/cabinet-i18n";
 
 /**
- * Кодовое слово при создании партии: одно на все ролики или своё у каждого.
+ * Кодовое слово при создании партии: одно на все, своё у каждого или без слова.
  * В режиме «своё на каждый» поля для слов рисует сам список роликов
  * (карточки хуков или строки загрузки) через CodeWordInput.
+ * В режиме «без слова» поле ввода скрыто, призыва в подписи не будет.
  */
 export function CodeWordPicker({
   mode,
@@ -25,11 +26,13 @@ export function CodeWordPicker({
   disabled?: boolean;
 }) {
   const t = useT();
+  const label = (m: CodeWordMode) =>
+    m === "single" ? t.codeWords.single : m === "per_reel" ? t.codeWords.perReel : t.codeWords.none;
   return (
     <section aria-label={t.codeWords.title} className="max-w-[560px]">
       <div className="text-sm font-semibold">{t.codeWords.title}</div>
-      <div role="group" aria-label={t.codeWords.title} className="mt-2 grid grid-cols-2 gap-2">
-        {(["single", "per_reel"] as const).map((m) => (
+      <div role="group" aria-label={t.codeWords.title} className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        {CODE_WORD_MODES.map((m) => (
           <ChoiceChip
             key={m}
             active={mode === m}
@@ -37,7 +40,7 @@ export function CodeWordPicker({
             onClick={() => onMode(m)}
             className="h-11 py-0 text-center text-sm"
           >
-            {m === "single" ? t.codeWords.single : t.codeWords.perReel}
+            {label(m)}
           </ChoiceChip>
         ))}
       </div>

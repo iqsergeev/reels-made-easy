@@ -252,7 +252,7 @@ function CabinetPage() {
       // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
       setBrief((b) => ({
         ...b,
-        codeWordMode: st.codeWordMode === "per_reel" ? "per_reel" : b.codeWordMode,
+        codeWordMode: st.codeWordMode,
         about: b.about || st.brief.about,
         site: b.site || st.brief.site,
         product: b.product || st.brief.product,
@@ -339,9 +339,14 @@ function CabinetPage() {
 
   /** Кодовое слово и режим выбраны при создании партии — запоминаем в профиле. */
   const persistCodeWord = (patch: Pick<Brief, "codeWord" | "codeWordMode">) => {
-    const codeWord = normalizeCodeWord(patch.codeWord);
+    const codeWord = patch.codeWordMode === "none" ? "" : normalizeCodeWord(patch.codeWord);
     patchBrief({ codeWord, codeWordMode: patch.codeWordMode });
-    void storeCodeWord({ data: { codeWord, mode: patch.codeWordMode } }).catch(() => undefined);
+    void storeCodeWord({
+      data: {
+        ...(codeWord ? { codeWord } : {}),
+        mode: patch.codeWordMode,
+      },
+    }).catch(() => undefined);
   };
 
   const go = (next: Screen) => {

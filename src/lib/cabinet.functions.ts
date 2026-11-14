@@ -5,6 +5,8 @@ import { hasActiveSubscription } from "./subscription";
 import { scheduleSlots } from "./cabinet-content";
 import { COUNTED_BATCH_STATUSES, needsPayment } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
+import { captionWord, hookForVideo, reelCaption } from "./hook-text";
+import type { HookLang } from "./cabinet-content";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -22,7 +24,10 @@ export const saveNiche = createServerFn({ method: "POST" })
 export type CabinetOutput = {
   id: string;
   sequence: number;
+  /** Текст на видео — без призыва с кодовым словом. */
   hook: string;
+  /** Подпись к ролику: хук и призыв написать кодовое слово в комментариях. */
+  caption: string;
   /** Ссылка для просмотра в плеере (подписана на 1 час). */
   url: string;
   /** Та же запись, но с Content-Disposition: attachment — для кнопки «Скачать». */
@@ -98,6 +103,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     }
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
+    const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     if (ready) {
       // RLS confirms the rows belong to this user before we sign anything.
       const { data: rows, error: rowsError } = await db
@@ -105,6 +111,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
         .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
         .eq("batch_id", ready.id)
         .order("sequence");
+      const { data: readyBatch } = await db.from("reel_batches").select("lang").eq("id", ready.id).maybeSingle();
+      const { data: assetWords } = await db
+        .from("reel_batch_assets")
+        .select("code_word")
+        .eq("batch_id", ready.id)
+        .order("created_at")
+        .order("id");
+      const batchLang: HookLang = readyBatch?.lang === "en" ? "en" : "ru";
       if (rowsError) console.error("cabinet outputs failed", rowsError);
       totalOutputs = rows?.length ?? 0;
       const visible = (rows ?? []).slice(0, active ? undefined : DEMO_REELS);
@@ -119,15 +133,19 @@ export const getCabinetState = createServerFn({ method: "GET" })
         if (view.error || download.error) console.error("cabinet sign failed", view.error ?? download.error);
         const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
         const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
-        outputs = visible.map((r) => ({
-          id: r.id,
-          sequence: r.sequence,
-          hook: r.hook_text,
-          url: viewUrl.get(r.object_path) ?? "",
-          downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
-          publishStatus: r.publish_status,
-          scheduledFor: r.scheduled_for,
-        }));
+        outputs = visible.map((r, i) => {
+          const word = captionWord(r.hook_text, assetWords?.[i]?.code_word);
+          return {
+            id: r.id,
+            sequence: r.sequence,
+            hook: hookForVideo(r.hook_text),
+            caption: reelCaption(r.hook_text, word, batchLang, tone),
+            url: viewUrl.get(r.object_path) ?? "",
+            downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
+            publishStatus: r.publish_status,
+            scheduledFor: r.scheduled_for,
+          };
+        });
       }
     }
     const toBatch = (b: { id: string; status: string; created_at: string; source_count: number }): CabinetBatch => ({
@@ -205,6 +223,22 @@ export const publishOutputs = createServerFn({ method: "POST" })
       .in("id", data.outputIds)
       .order("sequence");
     if (error || !rows?.length) return { ok: false as const, error: "Ролики не найдены." };
+    const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", data.batchId).maybeSingle();
+    const { data: assetWords } = await db
+      .from("reel_batch_assets")
+      .select("code_word")
+      .eq("batch_id", data.batchId)
+      .order("created_at")
+      .order("id");
+    const { data: brief } = await db
+      .from("profiles")
+      .select("code_word, brief_tone")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const publishLang: HookLang = batchInfo?.lang === "en" ? "en" : "ru";
+    const publishTone = brief?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
+    const wordFor = (row: (typeof rows)[number]) =>
+      captionWord(row.hook_text, assetWords?.[(row.sequence ?? 1) - 1]?.code_word);
     const todo = rows.filter((r) => r.publish_status !== "published" && r.publish_status !== "scheduled");
     if (!todo.length) return { ok: true as const, published: 0, failed: 0 };
 
@@ -240,7 +274,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
         const post = await createVideoPost(key, {
           account,
           videoUrl: signed.signedUrl,
-          caption: row.hook_text,
+          caption: reelCaption(row.hook_text, wordFor(row), publishLang, publishTone),
           scheduledFor: when,
           idempotencyKey: `${row.id}-${when ?? "now"}`,
         });

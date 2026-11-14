@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { fallbackHooks, type HookLang } from "./cabinet-content";
-import { withCodeWord } from "./hook-text";
+import { hookForVideo } from "./hook-text";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
 export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null };
@@ -92,13 +92,11 @@ export async function handleRenderWorker(
             (deps.log ?? console.error)("Hook generation failed, using niche presets");
           }
         }
-        // Сгенерированный хук получает кодовое слово ролика, если оно выбрано (миграция 0013).
-        const hookFor = (index: number) => {
-          const word = assets[index]!.code_word?.trim();
-          return word ? withCodeWord(hooks[index]!, word, lang) : hooks[index]!;
-        };
+        // На видео только хук: призыв с кодовым словом уходит в подпись при публикации.
+        // Если в утверждённом хуке модель уже дописала призыв — снимаем его.
+        const hookFor = (index: number) => hookForVideo(approved[index] || hooks[index]!);
         const signed = await Promise.all(assets.map(async (asset, index) => ({
-          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: approved[index] || hookFor(index),
+          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: hookFor(index) || hooks[index]!,
           // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
           kind: sourceKind(asset.content_type),
         })));

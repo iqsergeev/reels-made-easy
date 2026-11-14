@@ -288,7 +288,7 @@ export function StartStep({
             name: item.file.name,
             size: item.file.size,
             contentType: item.contentType,
-            codeWord: eff[i]!,
+            ...(eff[i] ? { codeWord: eff[i] } : {}),
           })),
           niche: niche || null,
           lang,

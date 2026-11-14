@@ -129,13 +129,13 @@ describe("render worker API", () => {
   });
   it("claim prefers the hook the user approved for the asset and skips generation", async () => {
     const s = setup("claim");
-    s.store.assets.mockResolvedValue([{ object_path: `${owner}/a.mp4`, file_name: "a.mp4", hook_text: "Напиши «ГАЙД» в комментариях" }]);
+    s.store.assets.mockResolvedValue([{ object_path: `${owner}/a.mp4`, file_name: "a.mp4", hook_text: "Свой хук. Напиши «ГАЙД» в комментариях" }]);
     const hooks = vi.fn().mockResolvedValue(["Generated"]);
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
     expect(hooks).not.toHaveBeenCalled();
-    expect(body.assets[0].hook_text).toBe("Напиши «ГАЙД» в комментариях");
+    expect(body.assets[0].hook_text).toBe("Свой хук.");
   });
-  it("claim appends each asset's own code word to generated hooks", async () => {
+  it("claim does not append a comment call to generated or approved hooks", async () => {
     const s = setup("claim");
     s.store.assets.mockResolvedValue([
       { object_path: `${owner}/a.mp4`, file_name: "a.mp4", code_word: "ПЛАН" },
@@ -146,8 +146,8 @@ describe("render worker API", () => {
     const hooks = vi.fn().mockResolvedValue(["Первый хук", "Второй хук", "Третий", "Четвёртый"]);
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
     expect(body.assets.map((a: { hook_text: string }) => a.hook_text)).toEqual([
-      "Первый хук. Напиши «ПЛАН» в комментариях",
-      "Второй хук. Напиши «МЕНЮ» в комментариях",
+      "Первый хук",
+      "Второй хук",
       "Свой хук, пиши «ГАЙД»",
       "Четвёртый",
     ]);
