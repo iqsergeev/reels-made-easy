@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { DESKTOP_BATCH_LIMIT } from "./upload-limits";
 import { CODE_WORD_MAX, finalizeHooks, normalizeCodeWord, templateHooks } from "./hook-text";
 
 const nicheEnum = z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]);
@@ -13,7 +14,7 @@ const input = z.object({
   tone: z.enum(["ty", "vy"]).default("ty"),
   notes: z.array(z.string().max(300)).max(5).default([]),
   lang: z.enum(["ru", "en"]).default("ru"),
-  count: z.number().int().min(1).max(10),
+  count: z.number().int().min(1).max(DESKTOP_BATCH_LIMIT),
 });
 
 /** Хуки для предпросмотра перед сборкой: через AI gateway, при сбое — заготовки ниши.

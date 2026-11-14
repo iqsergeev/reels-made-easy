@@ -18,8 +18,7 @@ import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar, QueueStatus } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
-import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
-import { HookPreview } from "@/components/cabinet/HookPreview";
+import { StartStep } from "@/components/cabinet/StartStep";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
@@ -80,8 +79,6 @@ function CabinetPage() {
   const t = useT();
   const [screen, setScreen] = useState<Screen>("onboard");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
-  /** Демо: три загруженные подложки ждут утверждения хуков. */
-  const [clips, setClips] = useState<UploadedClip[]>([]);
   /** Наблюдения из разбора Instagram-скриншотов — подсказка для генерации хуков. */
   const [scanNotes, setScanNotes] = useState<string[]>([]);
   const [period, setPeriod] = useState<PeriodId>("two");
@@ -416,38 +413,11 @@ function CabinetPage() {
 
           {loaded && screen === "start" && !locked && (
             <StartStep
-              niche={brief.niche}
-              mode={plan === "active" ? "full" : "demo"}
-              onQueued={() => void refresh(true)}
-              onUploaded={(next) => {
-                setClips(next);
-                go("hooks");
-              }}
-            />
-          )}
-
-          {loaded && screen === "hooks" && clips.length > 0 && (
-            <HookPreview
-              clips={clips}
               brief={brief}
               notes={scanNotes}
-              onCodeWord={(codeWord) => patchBrief({ codeWord })}
-              onQueued={() => {
-                setClips([]);
-                void refresh(true);
-              }}
-              onBack={() => {
-                setClips([]);
-                go("start");
-              }}
-            />
-          )}
-          {loaded && screen === "hooks" && clips.length === 0 && (
-            <StartStep
-              niche={brief.niche}
-              mode="demo"
+              mode={plan === "active" ? "full" : "demo"}
               onQueued={() => void refresh(true)}
-              onUploaded={(next) => setClips(next)}
+              onCodeWord={(codeWord) => patchBrief({ codeWord })}
             />
           )}
 

@@ -193,9 +193,9 @@ export const en: CabinetDict = {
     ],
     demoTitle: "Your first three clips",
     demoLead:
-      "Upload your first three background clips and we'll write hooks for them. Any vertical videos from your gallery work: a walk, a café, the road, work.",
+      "Upload your first three background clips. Hooks appear on screen right away, while the videos are still uploading. Any vertical videos from your gallery work: a walk, a café, the road, work.",
     title: "New Reels",
-    lead: "Drop your videos and we'll do the rest: sort them, write hooks for your niche and edit a batch of reels for the next two weeks.",
+    lead: "Drop your videos — hooks appear right away, while the upload is still going. Check the text and press «Make the reels».",
     dropTitleDemo: "Choose 3 videos from your gallery",
     dropTitle: "Drag videos from your gallery here",
     dropDemoAdded: (n, of) => `Added ${n} of ${of}. No filming needed.`,
@@ -243,9 +243,10 @@ export const en: CabinetDict = {
     notAllUploaded: "Some videos didn't upload. Click «Retry» on the failed files or remove them.",
     creating: "Creating the batch…",
     uploading: (done, total) => `Uploading ${done}/${total}…`,
+    writingHooks: "Writing hooks…",
     makeHooks: "Write hooks",
     needMore: (n) => `${n} more needed`,
-    build: "Make the batch",
+    build: "Make the reels",
     limitDemo: (n) => `The demo needs exactly ${n} clips. Extra videos weren't added.`,
     limitBatch: (n) => `A batch fits up to ${n} videos. Add the rest to the next one.`,
     limitMobile: (max, took) =>
