@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import {
@@ -6,23 +5,12 @@ import {
   LEGAL_REVISION_EN,
   type LegalDoc,
 } from "@/lib/legal-content";
-import { detectLang, type Lang } from "@/lib/i18n";
+import { useLang } from "@/lib/i18n";
 import { Wordmark } from "@/components/Wordmark";
 
 /** Общая вёрстка для оферты и политики: один столбец текста, крупный шрифт. */
 export function LegalPage({ docRu, docEn }: { docRu: LegalDoc; docEn: LegalDoc }) {
-  const [lang, setLang] = useState<Lang>("ru");
-  useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem("reels-lang");
-    } catch {
-      /* ignore */
-    }
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
-    setLang(detectLang(saved, navigator.languages ?? [navigator.language], tz));
-  }, []);
-
+  const { lang } = useLang();
   const doc = lang === "en" ? docEn : docRu;
   const revision = lang === "en" ? LEGAL_REVISION_EN : LEGAL_REVISION;
   const backLabel = lang === "en" ? "Back to home" : "Вернуться на главную";

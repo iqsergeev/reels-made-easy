@@ -1,52 +1,72 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  detectLang,
+  persistLang,
+  readSavedLang,
+  type Lang,
+  type LangSource,
+} from "./lang-detect";
 
-export type Lang = "ru" | "en";
-const KEY = "reels-lang";
-
-/**
- * Picks the visitor's language. A saved choice (landing toggle or cabinet
- * settings) always wins. With no saved choice the default is Russian: the
- * landing SSR, /login and /register are already Russian, and the cabinet
- * must not flip to English just because the browser UI is en-US.
- * English stays available as an explicit option.
- */
-export function detectLang(
-  saved: string | null,
-  _languages: readonly string[] = [],
-  _timeZone = "",
-): Lang {
-  if (saved === "ru" || saved === "en") return saved;
-  return "ru";
-}
+export type { Lang, LangSource } from "./lang-detect";
+export {
+  CIS_COUNTRIES,
+  LANG_KEY,
+  RU_LANGS,
+  RU_ZONES,
+  countryFromHeaders,
+  countryFromRequest,
+  detectLang,
+  parseAcceptLanguage,
+  parseLangCookie,
+  persistLang,
+  readSavedLang,
+  resolveLang,
+} from "./lang-detect";
 
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({
-  lang: "ru",
+  lang: "en",
   setLang: () => {},
 });
 
-export function LangProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("ru");
+export function LangProvider({
+  children,
+  initialLang,
+  initialSource,
+}: {
+  children: ReactNode;
+  initialLang?: Lang;
+  initialSource?: LangSource;
+}) {
+  const [lang, setLangState] = useState<Lang>(initialLang ?? "en");
+
   useEffect(() => {
-    let saved: string | null = null;
-    try {
-      saved = localStorage.getItem(KEY);
-    } catch {
-      /* ignore */
+    const saved = readSavedLang();
+    if (saved) {
+      persistLang(saved);
+      if (saved !== lang) setLangState(saved);
+      return;
     }
+    // Часовой пояс — только если сервер не нашёл ни выбора, ни страны, ни языка.
+    if (initialSource && initialSource !== "default") return;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
-    setLangState(detectLang(saved, navigator.languages ?? [navigator.language], tz));
+    const next = detectLang({
+      languages: navigator.languages ?? [navigator.language],
+      timeZone: tz,
+    });
+    if (next !== lang) setLangState(next);
+    // Только при монтировании: дальше язык меняет сам человек.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
   const setLang = (l: Lang) => {
     setLangState(l);
-    try {
-      localStorage.setItem(KEY, l);
-    } catch {
-      /* ignore */
-    }
+    persistLang(l);
   };
+
   return <Ctx.Provider value={{ lang, setLang }}>{children}</Ctx.Provider>;
 }
 
