@@ -29,6 +29,7 @@ import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { NicheCard } from "@/components/cabinet/NicheCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
@@ -321,6 +322,17 @@ function CabinetPage() {
               </Button>
             </div>
           )}
+          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
+            <NicheCard
+              brief={brief}
+              onChange={patchBrief}
+              onSave={() => {
+                persistNiche(brief.niche);
+                if (brief.codeWord.trim())
+                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
+              }}
+            />
+          )}
           {loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
@@ -438,19 +450,7 @@ function CabinetPage() {
               <AutopostOffer onConnect={() => setConnected(true)} />
             ))}
 
-          {screen === "settings" && (
-            <CabinetSettings
-              brief={brief}
-              onChange={patchBrief}
-              passwordReset={settingsLink === "password"}
-              onSave={() => {
-                persistNiche(brief.niche);
-                if (brief.codeWord.trim())
-                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
-                openSection("start");
-              }}
-            />
-          )}
+          {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
           <CabinetFooter />
         </main>
