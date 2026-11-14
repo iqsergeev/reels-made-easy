@@ -2,42 +2,21 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 
 export type Lang = "ru" | "en";
 const KEY = "reels-lang";
-const RU_LANGS = ["ru", "uk", "be", "kk", "uz", "ky", "tg", "hy", "az"];
-const RU_ZONES = [
-  "Europe/Moscow",
-  "Europe/Kaliningrad",
-  "Europe/Samara",
-  "Europe/Volgograd",
-  "Europe/Kirov",
-  "Europe/Astrakhan",
-  "Europe/Saratov",
-  "Europe/Ulyanovsk",
-  "Europe/Minsk",
-  "Asia/Yekaterinburg",
-  "Asia/Omsk",
-  "Asia/Novosibirsk",
-  "Asia/Krasnoyarsk",
-  "Asia/Irkutsk",
-  "Asia/Yakutsk",
-  "Asia/Vladivostok",
-  "Asia/Magadan",
-  "Asia/Kamchatka",
-  "Asia/Almaty",
-  "Asia/Tashkent",
-  "Asia/Bishkek",
-];
 
-/** Picks the visitor's language: saved choice, then browser language, then time zone. */
+/**
+ * Picks the visitor's language. A saved choice (landing toggle or cabinet
+ * settings) always wins. With no saved choice the default is Russian: the
+ * landing SSR, /login and /register are already Russian, and the cabinet
+ * must not flip to English just because the browser UI is en-US.
+ * English stays available as an explicit option.
+ */
 export function detectLang(
   saved: string | null,
-  languages: readonly string[],
-  timeZone: string,
+  _languages: readonly string[] = [],
+  _timeZone = "",
 ): Lang {
   if (saved === "ru" || saved === "en") return saved;
-  const first = (languages[0] ?? "").toLowerCase().split("-")[0] ?? "";
-  if (RU_LANGS.includes(first)) return "ru";
-  if (first) return RU_ZONES.includes(timeZone) ? "ru" : "en";
-  return RU_ZONES.includes(timeZone) ? "ru" : "en";
+  return "ru";
 }
 
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({
