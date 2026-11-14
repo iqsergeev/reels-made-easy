@@ -45,7 +45,7 @@ export function NicheEditor({ brief, onChange }: NicheProps) {
 }
 
 /**
- * Ниша во вкладке «Reels»: коротко — текущая ниша и продукт, по кнопке —
+ * Ниша во вкладке «Студия»: коротко — текущая ниша и продукт, по кнопке —
  * редактор. «Отмена» возвращает то, что было до открытия.
  */
 export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: () => void }) {

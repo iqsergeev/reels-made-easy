@@ -104,7 +104,7 @@ export const en: CabinetDict = {
 
   nav: {
     sections: "Dashboard sections",
-    reels: "Reels",
+    reels: "Studio",
     calendar: "Calendar",
     inWorkTitle: "In progress",
     loading: "Loading…",
@@ -282,7 +282,7 @@ export const en: CabinetDict = {
 
   memes: {
     cardButton: "Make a meme reel",
-    back: "Back to Reels",
+    back: "Back to Studio",
     eyebrow: "A format that takes off",
     title: "Memes",
     shotTitle: "A shot of you looking at the camera",
@@ -387,7 +387,7 @@ export const en: CabinetDict = {
 
   settings: {
     title: "Settings",
-    lead: "Language, sign-in email, password and documents. You can change your niche in the «Reels» tab.",
+    lead: "Language, sign-in email, password and documents. You can change your niche in the «Studio» tab.",
     language: "Язык / Language",
     languageNote: "Applies to the whole dashboard and is saved to your account.",
     russian: "Русский",

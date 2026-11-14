@@ -355,7 +355,7 @@ function CabinetPage() {
     setScreen(next);
   };
 
-  /** «Reels» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
+  /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
     if (next === "start" && screen !== "queued" && screen !== "done") {
       if (activeBatches.length) return go("queued");
@@ -567,7 +567,7 @@ function CabinetPage() {
 
           {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
 
-          {/* Вкладка «Reels»: сначала готовые ролики или загрузка, ниже статус и настройки. */}
+          {/* Вкладка «Студия»: сначала готовые ролики или загрузка, ниже статус и настройки. */}
           {loaded && (screen === "start" || screen === "queued" || screen === "done" || screen === "memes") && (
             <div className="mt-10">
               {screen === "done" && activeBatches.length > 0 && (
