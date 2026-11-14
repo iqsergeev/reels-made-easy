@@ -4,6 +4,7 @@ import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow, Lead } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
+import { ReadyReelPreview } from "./ReadyReelPreview";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
@@ -105,7 +106,7 @@ export function BatchReady({
           <div key={o.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
             <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
               {o.url ? (
-                <video src={o.url} controls playsInline preload="metadata" className="size-full object-cover" />
+                <ReadyReelPreview src={o.url} />
               ) : (
                 <div className="flex size-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
                   {t.ready.noPreview}
