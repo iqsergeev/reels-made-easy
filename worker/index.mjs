@@ -6,7 +6,8 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { buildVideoFilter, hookFor, hookLines, resolveFontFile } from "./overlay.mjs";
+import { HOOK_POSITIONS, buildVideoFilter, hookFor, hookLines, overlayRegions, resolveFontFile } from "./overlay.mjs";
+import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure } from "./failure.mjs";
 
@@ -20,6 +21,10 @@ if (!base || !token) {
 }
 
 let working = false;
+// Позиция хука: center (по умолчанию) или top — верхняя треть над лицом.
+const hookPosition = HOOK_POSITIONS.includes(process.env.REELS_HOOK_POSITION) ? process.env.REELS_HOOK_POSITION : "center";
+// Автоконтраст текста по фону; REELS_AUTO_CONTRAST=0 возвращает нынешний вид.
+const autoContrast = process.env.REELS_AUTO_CONTRAST !== "0";
 const fontFile = await resolveFontFile();
 // Границы глифов нужны для подложки хука; без них раскладка берёт типовые значения.
 const fontMetrics = await readFontMetrics(fontFile).catch((error) => {
@@ -100,9 +105,21 @@ async function processBatch(claimed) {
         await writeFile(watermarkTextFile, watermark, "utf8");
       }
 
+      // Яркость фона там, где будет текст; при любой ошибке — нынешний стиль.
+      const styles = autoContrast
+        ? stylesFromAnalysis(await analyzeRegions(input, overlayRegions({
+          lines, metrics: fontMetrics, position: hookPosition, watermark: Boolean(watermarkTextFile),
+        })))
+        : {};
+      if (styles.hook) {
+        console.log(`Batch ${batch.id} reel ${sequence}: text style ${styles.hook.name} (box ${styles.hook.boxAlpha}, contrast ${styles.hook.contrast})`);
+      }
+
       await execute("ffmpeg", [
         "-y", "-i", input,
-        "-vf", buildVideoFilter({ fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile }),
+        "-vf", buildVideoFilter({
+          fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile, position: hookPosition, styles,
+        }),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", output,
       ], { maxBuffer: 1024 * 1024 * 4 });
 
