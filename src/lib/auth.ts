@@ -55,6 +55,16 @@ export async function currentEmail(): Promise<string | null> {
   return data.user?.email ?? null;
 }
 
+/** Есть ли в браузере действующая сессия (без запроса к серверу, если токен свежий). */
+export async function hasSession(): Promise<boolean> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return Boolean(data.session);
+  } catch {
+    return false;
+  }
+}
+
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }
