@@ -23,6 +23,7 @@ import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
+import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { MemesCard, MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
@@ -333,6 +334,11 @@ function CabinetPage() {
           <AccountMenu onSettings={screen === "onboard" ? undefined : () => go("settings")} />
         </div>
       </header>
+      <OwnerTestBar
+        plan={plan}
+        onReset={() => window.location.reload()}
+        onSubscription={() => void refresh(false)}
+      />
 
       <div className="flex flex-col lg:flex-row lg:items-start">
         {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}

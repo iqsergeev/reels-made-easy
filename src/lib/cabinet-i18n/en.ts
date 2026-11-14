@@ -515,6 +515,24 @@ export const en: CabinetDict = {
       "The current password is wrong. If you never had one or forgot it, reset it by email.",
   },
 
+  ownerTest: {
+    label: "Test · visible to the owner only",
+    reset: "Test mode",
+    resetTitle: "Reset the cabinet?",
+    resetText:
+      "All batches, clips and finished reels, the niche and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
+    resetConfirm: "Reset",
+    cancel: "Cancel",
+    processingTitle: "Rendering in progress",
+    processingText: (n: number) =>
+      `Batches being rendered: ${n}. If you reset now, the worker won't be able to finish them, and the next reset will remove its files.`,
+    forceConfirm: "Reset anyway",
+    subOn: "Activate subscription",
+    subOff: "Turn off subscription",
+    failed: "Something went wrong, please try again.",
+    forbidden: "Access denied.",
+  },
+
   serverError: (message) => {
     const known = SERVER_ERRORS[message];
     if (known) return known;
