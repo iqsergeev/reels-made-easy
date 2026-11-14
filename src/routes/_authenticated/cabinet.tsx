@@ -17,6 +17,7 @@ import { BatchReady } from "@/components/cabinet/BatchReady";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
   EMPTY_BRIEF,
@@ -69,6 +70,9 @@ function CabinetPage() {
   const loadState = useServerFn(getCabinetState);
   const storeNiche = useServerFn(saveNiche);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки». */
+  const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
+  const openSettings = useRef(false);
 
   const stopTimer = () => {
     if (timer.current) clearInterval(timer.current);
@@ -76,6 +80,18 @@ function CabinetPage() {
   };
 
   useEffect(() => stopTimer, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const target = params.get("settings");
+    if (target !== "email" && target !== "password") return;
+    openSettings.current = true;
+    setSettingsLink(target);
+    setScreen("settings");
+    params.delete("settings");
+    const rest = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+  }, []);
 
   /** Возврат со страницы оплаты: подписку открывает вебхук, поэтому ждём его. */
   useEffect(() => {
@@ -126,11 +142,12 @@ function CabinetPage() {
       setOutputs(st.outputs);
       setTotalOutputs(st.totalOutputs);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
-      if (pickScreen) {
+      if (pickScreen && !openSettings.current) {
         if (st.batch?.status === "ready") setScreen("done");
         else if (st.batch?.status === "queued" || st.batch?.status === "processing") setScreen("queued");
         else if (st.niche) setScreen("start");
       }
+      openSettings.current = false;
     } catch (e) {
       console.error("cabinet state failed", e);
     }
@@ -192,7 +209,7 @@ function CabinetPage() {
             Ниша: {nicheLabel}
           </span>
           <ThemeToggle />
-          <AccountMenu />
+          <AccountMenu onSettings={screen === "onboard" ? undefined : () => go("settings")} />
         </div>
       </header>
 
@@ -244,8 +261,18 @@ function CabinetPage() {
             ))}
 
           {screen === "settings" && (
-            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => { persistNiche(brief.niche); go("start"); }} />
+            <CabinetSettings
+              brief={brief}
+              onChange={patchBrief}
+              passwordReset={settingsLink === "password"}
+              onSave={() => {
+                persistNiche(brief.niche);
+                go("start");
+              }}
+            />
           )}
+
+          <CabinetFooter />
         </main>
       </div>
 

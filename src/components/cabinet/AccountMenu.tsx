@@ -16,7 +16,7 @@ function initials(email: string | null) {
   return email.slice(0, 2).toUpperCase();
 }
 
-export function AccountMenu() {
+export function AccountMenu({ onSettings }: { onSettings?: (() => void) | undefined }) {
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
 
@@ -49,6 +49,9 @@ export function AccountMenu() {
           {email ?? "Загружаем…"}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {onSettings && (
+          <DropdownMenuItem onSelect={onSettings}>Настройки аккаунта</DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={() => void onSignOut()}>Выйти</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

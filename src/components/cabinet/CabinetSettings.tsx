@@ -2,15 +2,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceChip, Lead } from "./ChoiceChip";
 import { NICHES, type Brief } from "@/lib/cabinet-content";
+import { AccountSettings } from "./AccountSettings";
 
 export function CabinetSettings({
   brief,
   onChange,
   onSave,
+  passwordReset = false,
 }: {
   brief: Brief;
   onChange: (patch: Partial<Brief>) => void;
   onSave: () => void;
+  passwordReset?: boolean;
 }) {
   return (
     <>
@@ -55,6 +58,8 @@ export function CabinetSettings({
       <Button variant="hero" size="xl" className="mt-7" onClick={onSave}>
         Сохранить
       </Button>
+
+      <AccountSettings passwordReset={passwordReset} />
     </>
   );
 }
