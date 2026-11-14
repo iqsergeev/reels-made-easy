@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
+import { HOOK_TEXT_MAX } from "./hook-text";
+import { DEMO_UPLOADS, DESKTOP_BATCH_LIMIT } from "./upload-limits";
 import {
   COUNTED_BATCH_STATUSES,
   DEMO_LIMIT_MESSAGE,
@@ -21,10 +23,12 @@ const inputSchema = z.object({
           .positive()
           .max(500 * 1024 * 1024),
         contentType: z.string().startsWith("video/").max(100),
+        /** Хук, который человек утвердил на экране предпросмотра. */
+        hookText: z.string().trim().min(1).max(HOOK_TEXT_MAX).optional(),
       }),
     )
     .min(1)
-    .max(50),
+    .max(DESKTOP_BATCH_LIMIT),
   niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
   lang: z.enum(["ru", "en"]),
 });
@@ -57,6 +61,9 @@ export const createReelBatch = createServerFn({ method: "POST" })
       if (!canCreateBatch({ active, usedBatches: count ?? 0 })) {
         return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
       }
+      if (data.assets.length > DEMO_UPLOADS) {
+        return { ok: false as const, error: `В демо собираем ровно ${DEMO_UPLOADS} подложки.` };
+      }
     }
 
     const { data: batch, error: batchError } = await context.supabase
@@ -75,15 +82,22 @@ export const createReelBatch = createServerFn({ method: "POST" })
       };
     }
 
-    const { error: assetsError } = await context.supabase.from("reel_batch_assets").insert(
-      data.assets.map((asset) => ({
-        batch_id: batch.id,
-        object_path: asset.path,
-        file_name: asset.name,
-        file_size: asset.size,
-        content_type: asset.contentType,
-      })),
-    );
+    const rows = data.assets.map((asset) => ({
+      batch_id: batch.id,
+      object_path: asset.path,
+      file_name: asset.name,
+      file_size: asset.size,
+      content_type: asset.contentType,
+      ...(asset.hookText ? { hook_text: asset.hookText } : {}),
+    }));
+    let { error: assetsError } = await context.supabase.from("reel_batch_assets").insert(rows);
+    if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "hook_text" in row)) {
+      // Миграция 0008 ещё не применена: собираем без утверждённых хуков, воркер возьмёт заготовки.
+      console.error("reel_batch_assets.hook_text missing, retrying without hooks");
+      ({ error: assetsError } = await context.supabase
+        .from("reel_batch_assets")
+        .insert(rows.map(({ batch_id, object_path, file_name, file_size, content_type }) => ({ batch_id, object_path, file_name, file_size, content_type }))));
+    }
     if (assetsError) {
       console.error("create reel batch assets failed", assetsError);
       // Пустая партия не должна съедать демо: удаляем её, чтобы можно было повторить.
@@ -96,3 +110,8 @@ export const createReelBatch = createServerFn({ method: "POST" })
     }
     return { ok: true as const, id: batch.id };
   });
+
+/** Колонки нет в базе (PostgREST PGRST204 / Postgres 42703). */
+export function isMissingColumn(error: { code?: string | null; message?: string | null }): boolean {
+  return error.code === "PGRST204" || error.code === "42703" || /column .* does not exist|Could not find the .* column/i.test(error.message ?? "");
+}

@@ -79,7 +79,8 @@ async function processBatch({ batch, assets }) {
       const input = join(folder, `source-${sequence}.mp4`);
       const caption = join(folder, `caption-${sequence}.srt`);
       const output = join(folder, `reel-${sequence}.mp4`);
-      const hook = hookFor(sequence);
+      // The site sends the approved/generated hook per asset; older API versions did not.
+      const hook = (typeof asset.hook_text === "string" && asset.hook_text.trim()) || hookFor(sequence);
 
       await downloadToFile(asset.download_url, input);
       await writeFile(caption, srt(hook), "utf8");

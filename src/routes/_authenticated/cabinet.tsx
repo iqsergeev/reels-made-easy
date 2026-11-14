@@ -18,7 +18,9 @@ import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep } from "@/components/cabinet/OnboardStep";
-import { StartStep } from "@/components/cabinet/StartStep";
+import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
+import { HookPreview } from "@/components/cabinet/HookPreview";
+import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { MemesStep } from "@/components/cabinet/MemesStep";
@@ -68,6 +70,10 @@ const PROGRESS_TICK = 160;
 function CabinetPage() {
   const [screen, setScreen] = useState<Screen>("onboard");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
+  /** Демо: три загруженные подложки ждут утверждения хуков. */
+  const [clips, setClips] = useState<UploadedClip[]>([]);
+  /** Наблюдения из разбора Instagram-скриншотов — подсказка для генерации хуков. */
+  const [scanNotes, setScanNotes] = useState<string[]>([]);
   const [period, setPeriod] = useState<PeriodId>("two");
   const [connected, setConnected] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -89,6 +95,7 @@ function CabinetPage() {
   const [paymentRequired, setPaymentRequired] = useState(false);
   const loadState = useServerFn(getCabinetState);
   const storeNiche = useServerFn(saveNiche);
+  const storeCodeWord = useServerFn(saveCodeWord);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки». */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
@@ -177,6 +184,7 @@ function CabinetPage() {
       setActiveBatches(st.activeBatches);
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
+      if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
       if (pickScreen && !openSettings.current) {
         if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
@@ -337,10 +345,13 @@ function CabinetPage() {
             <OnboardStep
               brief={brief}
               onChange={patchBrief}
+              onScanNotes={setScanNotes}
               onFinish={() => {
                 const niche = brief.niche || "expert";
                 if (!brief.niche) patchBrief({ niche });
                 persistNiche(niche);
+                if (brief.codeWord.trim())
+                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
                 go("start");
               }}
             />
@@ -349,7 +360,40 @@ function CabinetPage() {
           {loaded && screen === "start" && locked && <DemoPaywall email={email} total={total} />}
 
           {loaded && screen === "start" && !locked && (
-            <StartStep niche={brief.niche} onQueued={() => void refresh(true)} />
+            <StartStep
+              niche={brief.niche}
+              mode={plan === "active" ? "full" : "demo"}
+              onQueued={() => void refresh(true)}
+              onUploaded={(next) => {
+                setClips(next);
+                go("hooks");
+              }}
+            />
+          )}
+
+          {loaded && screen === "hooks" && clips.length > 0 && (
+            <HookPreview
+              clips={clips}
+              brief={brief}
+              notes={scanNotes}
+              onCodeWord={(codeWord) => patchBrief({ codeWord })}
+              onQueued={() => {
+                setClips([]);
+                void refresh(true);
+              }}
+              onBack={() => {
+                setClips([]);
+                go("start");
+              }}
+            />
+          )}
+          {loaded && screen === "hooks" && clips.length === 0 && (
+            <StartStep
+              niche={brief.niche}
+              mode="demo"
+              onQueued={() => void refresh(true)}
+              onUploaded={(next) => setClips(next)}
+            />
           )}
 
           {loaded && screen === "queued" &&
@@ -402,6 +446,8 @@ function CabinetPage() {
               passwordReset={settingsLink === "password"}
               onSave={() => {
                 persistNiche(brief.niche);
+                if (brief.codeWord.trim())
+                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
                 openSection("start");
               }}
             />

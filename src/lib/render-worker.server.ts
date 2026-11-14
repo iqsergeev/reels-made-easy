@@ -7,7 +7,7 @@ export type WorkerBatch = { id: string; user_id: string; status?: string; niche?
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
 export interface WorkerStore {
   claim(): Promise<WorkerBatch | null>;
-  assets(batchId: string): Promise<{ object_path: string; file_name: string }[]>;
+  assets(batchId: string): Promise<{ object_path: string; file_name: string; hook_text?: string | null }[]>;
   download(path: string, seconds: number): Promise<string>;
   batch(id: string): Promise<WorkerBatch | null>;
   upload(path: string): Promise<string>;
@@ -58,7 +58,9 @@ export async function handleRenderWorker(
         const niche = info?.niche ?? null;
         const lang: HookLang = info?.lang === "en" ? "en" : "ru";
         let hooks = fallbackHooks(niche, lang, assets.length);
-        if (deps.hooks) {
+        // Хуки, утверждённые человеком до сборки, важнее генерации.
+        const approved = assets.map((asset) => asset.hook_text?.trim() || "");
+        if (deps.hooks && approved.some((h) => !h)) {
           try {
             const generated = await deps.hooks(niche, lang, assets.length);
             hooks = hooks.map((fallback, i) => {
@@ -70,7 +72,7 @@ export async function handleRenderWorker(
           }
         }
         const signed = await Promise.all(assets.map(async (asset, index) => ({
-          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: hooks[index]!,
+          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: approved[index] || hooks[index]!,
         })));
         return json({ batch: { id: batch.id, user_id: batch.user_id }, assets: signed });
       } catch {

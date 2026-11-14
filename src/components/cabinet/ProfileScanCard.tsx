@@ -11,7 +11,14 @@ import type { Brief } from "@/lib/cabinet-content";
 
 /** Разбор скриншотов профиля: быстрее, чем заполнять поля руками,
  *  и не требует подключать Instagram ради одной ниши. */
-export function ProfileScanCard({ onFilled }: { onFilled: (patch: Partial<Brief>) => void }) {
+export function ProfileScanCard({
+  onFilled,
+  onNotes,
+}: {
+  onFilled: (patch: Partial<Brief>) => void;
+  /** Наблюдения по профилю: уходят в генерацию хуков. */
+  onNotes?: ((notes: string[]) => void) | undefined;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [shots, setShots] = useState<{ file: File; url: string }[]>([]);
   const [busy, setBusy] = useState(false);
@@ -66,6 +73,7 @@ export function ProfileScanCard({ onFilled }: { onFilled: (patch: Partial<Brief>
       product: result.scan.product,
       audience: result.scan.audience,
     });
+    onNotes?.(result.scan.notes);
   }
 
   return (

@@ -59,6 +59,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       throw new Error("Не удалось загрузить профиль.");
     }
     const active = hasActiveSubscription(profile);
+    // Кодовое слово читаем отдельно: до миграции 0008 колонки нет, и кабинет не должен ломаться.
+    const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
       .select("id, status, created_at, source_count")
@@ -133,6 +135,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .map(toBatch);
     return {
       niche: profile?.niche ?? null,
+      codeWord: brief?.code_word ?? null,
       plan: active ? ("active" as const) : ("demo" as const),
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,

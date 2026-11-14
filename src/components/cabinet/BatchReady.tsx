@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Download, LoaderCircle, Send } from "lucide-react";
+import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
@@ -111,11 +111,11 @@ export function BatchReady({
       )}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
-      {demo && <DemoEndedCard paymentRequired={paymentRequired} onNext={onNewBatch} />}
-      {demo && <PaywallCard email={email} total={totalOutputs} />}
-
       {demo && outputs.length > 0 && (
-        <p className="mt-6 text-sm text-muted-foreground">Публикация в TikTok и Instagram — по подписке. Скачать ролики можно уже сейчас.</p>
+        <p className="mt-6 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+          Скачать ролики можно уже сейчас. Публикация через календарь откроется после оплаты.
+        </p>
       )}
       {outputs.length === 0 && (
         <p className="mt-6 text-sm text-muted-foreground" role="status">
@@ -169,14 +169,31 @@ export function BatchReady({
                 </Button>
               )}
               {demo && (
-                <Button size="sm" className="flex-1" disabled title="Публикация доступна по подписке">
-                  <Send /> Опубликовать
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="h-auto min-h-8 w-full basis-full whitespace-normal py-1.5 text-xs"
+                  aria-describedby={`lock-${o.id}`}
+                  onClick={() =>
+                    document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" })
+                  }
+                >
+                  <Lock aria-hidden="true" /> Опубликовать через календарь
                 </Button>
               )}
             </div>
+            {demo && (
+              <p id={`lock-${o.id}`} className="px-1 text-[11px] leading-snug text-muted-foreground">
+                Откроется после оплаты подписки
+              </p>
+            )}
           </div>
         ))}
       </div>
+
+      {/* Следующий шаг после демо — оплата. */}
+      {demo && <DemoEndedCard paymentRequired={paymentRequired} onNext={onNewBatch} />}
+      {demo && <PaywallCard email={email} total={totalOutputs} />}
     </>
   );
 }

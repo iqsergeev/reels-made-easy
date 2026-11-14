@@ -34,3 +34,57 @@ export async function generateNicheHooks(niche: string | null, lang: HookLang, c
   if (hooks.length < count) throw new Error("Not enough hooks");
   return hooks.slice(0, count);
 }
+
+export type HookBrief = {
+  niche: string | null;
+  codeWord: string;
+  product: string;
+  audience: string;
+  tone: "ty" | "vy";
+  notes: string[];
+  lang: HookLang;
+};
+
+/** Хуки для конкретных подложек: ниша + бриф + разбор профиля, с кодовым словом.
+ *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
+export async function generateBriefHooks(brief: HookBrief, count: number): Promise<unknown[]> {
+  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { HOOK_TEXT_MAX, codeWordCall, normalizeCodeWord } = await import("./hook-text");
+  const id = isNicheId(brief.niche) ? brief.niche : "expert";
+  const label = NICHES.find((n) => n.id === id)!.label;
+  const word = normalizeCodeWord(brief.codeWord);
+  const language = brief.lang === "en" ? "English" : "Russian";
+  const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
+  const context = [
+    `Ниша: ${label}.`,
+    brief.product && `Что продаёт автор: ${brief.product}.`,
+    brief.audience && `Кому это нужно: ${brief.audience}.`,
+    brief.notes.length ? `Наблюдения по Instagram-профилю: ${brief.notes.join("; ")}.` : "",
+    `Обращение к зрителю: ${address}.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const res = await generateResponse({
+    model: "openai/gpt-6-astra",
+    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook: one punchy line that stops the scroll, then a call to comment the code word ${word} (for example: "${codeWordCall(word, brief.lang, brief.tone)}"). The exact word ${word} must appear in every hook. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
+    input: `${context}\nПримеры стиля:\n${NICHE_HOOKS[id][brief.lang].join("\n")}\nWrite exactly ${count} hooks. Return JSON.`,
+    text: {
+      format: {
+        type: "json_schema",
+        name: "hooks",
+        strict: true,
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["hooks"],
+          properties: { hooks: { type: "array", items: { type: "string" } } },
+        },
+      },
+    },
+  });
+  const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
+  const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
+  const hooks = (JSON.parse(text) as { hooks: unknown[] }).hooks;
+  if (!Array.isArray(hooks) || hooks.length === 0) throw new Error("No hooks");
+  return hooks;
+}
