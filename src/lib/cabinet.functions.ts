@@ -22,29 +22,56 @@ export type CabinetOutput = {
   id: string;
   sequence: number;
   hook: string;
+  /** Ссылка для просмотра в плеере (подписана на 1 час). */
   url: string;
+  /** Та же запись, но с Content-Disposition: attachment — для кнопки «Скачать». */
+  downloadUrl: string;
   publishStatus: string;
   scheduledFor: string | null;
 };
 
-/** Ниша, тариф и последняя партия с роликами по подписанным ссылкам (1 час). */
+export type CabinetBatch = { id: string; status: string; createdAt: string; sourceCount: number };
+
+/** Сколько партий пользователя в каждом статусе (по последним BATCH_WINDOW партиям). */
+export type CabinetQueue = { queued: number; processing: number; ready: number; failed: number };
+
+const BATCH_WINDOW = 50;
+
+/** Срок жизни ссылок на готовые ролики: короткий, кабинет обновляет их при каждой загрузке. */
+const SIGNED_URL_TTL = 3600;
+
+/**
+ * Ниша, тариф, последняя партия и ролики последней ГОТОВОЙ партии.
+ * Готовые ролики берутся отдельно от последней партии: если человек уже загрузил
+ * новую партию (она в очереди или упала), прошлые ролики не пропадают из кабинета.
+ */
 export const getCabinetState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase;
-    const { data: profile } = await db
+    const { data: profile, error: profileError } = await db
       .from("profiles")
       .select("niche, subscription_status, subscription_expires_at")
       .eq("user_id", context.userId)
       .maybeSingle();
+    if (profileError) {
+      console.error("cabinet profile failed", profileError);
+      throw new Error("Не удалось загрузить профиль.");
+    }
     const active = hasActiveSubscription(profile);
-    const { data: batch } = await db
+    const { data: batches, error: batchError } = await db
       .from("reel_batches")
-      .select("id, status, created_at")
+      .select("id, status, created_at, source_count")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(BATCH_WINDOW);
+    if (batchError) {
+      console.error("cabinet batches failed", batchError);
+      throw new Error("Не удалось загрузить партии.");
+    }
+    const latest = batches?.[0] ?? null;
+    const ready = batches?.find((b) => b.status === "ready") ?? null;
+
     // Сколько партий уже ушло в демо: после первой без подписки показываем оплату.
     let usedBatches = 0;
     if (!active) {
@@ -57,37 +84,66 @@ export const getCabinetState = createServerFn({ method: "GET" })
     }
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
-    if (batch?.status === "ready") {
+    if (ready) {
       // RLS confirms the rows belong to this user before we sign anything.
-      const { data: rows } = await db
+      const { data: rows, error: rowsError } = await db
         .from("reel_batch_outputs")
         .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
-        .eq("batch_id", batch.id)
+        .eq("batch_id", ready.id)
         .order("sequence");
+      if (rowsError) console.error("cabinet outputs failed", rowsError);
       totalOutputs = rows?.length ?? 0;
       const visible = (rows ?? []).slice(0, active ? undefined : DEMO_REELS);
       if (visible.length) {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { data: signed } = await supabaseAdmin.storage
-          .from(READY_BUCKET)
-          .createSignedUrls(visible.map((r) => r.object_path), 3600);
-        outputs = visible.map((r, i) => ({
+        const bucket = supabaseAdmin.storage.from(READY_BUCKET);
+        const paths = visible.map((r) => r.object_path);
+        const [view, download] = await Promise.all([
+          bucket.createSignedUrls(paths, SIGNED_URL_TTL),
+          bucket.createSignedUrls(paths, SIGNED_URL_TTL, { download: true }),
+        ]);
+        if (view.error || download.error) console.error("cabinet sign failed", view.error ?? download.error);
+        const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
+        const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
+        outputs = visible.map((r) => ({
           id: r.id,
           sequence: r.sequence,
           hook: r.hook_text,
-          url: signed?.[i]?.signedUrl ?? "",
+          url: viewUrl.get(r.object_path) ?? "",
+          downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
           publishStatus: r.publish_status,
           scheduledFor: r.scheduled_for,
         }));
       }
     }
+    const toBatch = (b: { id: string; status: string; created_at: string; source_count: number }): CabinetBatch => ({
+      id: b.id,
+      status: b.status,
+      createdAt: b.created_at,
+      sourceCount: b.source_count,
+    });
+    const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
+    for (const b of batches ?? []) {
+      if (b.status in queue) queue[b.status as keyof CabinetQueue] += 1;
+    }
+    // Старые партии сверху вниз: первая в очереди будет взята воркером раньше.
+    const activeBatches = (batches ?? [])
+      .filter((b) => b.status === "queued" || b.status === "processing")
+      .reverse()
+      .map(toBatch);
     return {
       niche: profile?.niche ?? null,
       plan: active ? ("active" as const) : ("demo" as const),
-      batch: batch ? { id: batch.id, status: batch.status } : null,
+      /** Самая свежая партия (любой статус). */
+      batch: latest ? toBatch(latest) : null,
+      /** Последняя готовая партия, чьи ролики лежат в outputs. */
+      readyBatch: ready ? toBatch(ready) : null,
       outputs,
       totalOutputs,
       paymentRequired: needsPayment({ active, usedBatches }),
+      queue,
+      /** Партии в очереди и в монтаже, от старой к новой. */
+      activeBatches,
     };
   });
 
