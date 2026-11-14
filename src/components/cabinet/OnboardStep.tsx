@@ -98,6 +98,7 @@ export function OnboardStep({
     <section className="max-w-[1000px]">
       <Eyebrow>{t.onboard.eyebrow}</Eyebrow>
       <h1 className="mt-2 text-[28px] leading-tight sm:text-[32px]">{t.onboard.title}</h1>
+      <p className="mt-2 text-muted-foreground">{t.onboard.subtitle}</p>
 
       <div className="mt-6 grid items-stretch gap-3 md:grid-cols-3">
         <section aria-label={t.onboard.igTitle} className={CARD}>
