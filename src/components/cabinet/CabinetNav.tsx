@@ -1,6 +1,9 @@
 import { CalendarDays, Laugh, Settings, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { reelWord, type Screen } from "@/lib/cabinet-content";
+import { plural, type Screen } from "@/lib/cabinet-content";
+import type { CabinetQueue } from "@/lib/cabinet.functions";
+
+const batchWord = (n: number) => plural(n, "партия", "партии", "партий");
 
 const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[] = [
   { id: "start", label: "Новая партия", short: "Партия", icon: Wand2 },
@@ -15,10 +18,18 @@ function isActive(section: Screen, screen: Screen) {
   return section === "start" && (screen === "queued" || screen === "magic" || screen === "done");
 }
 
-type NavProps = { screen: Screen; onGo: (s: Screen) => void; queueCount: number };
+type NavProps = {
+  screen: Screen;
+  onGo: (s: Screen) => void;
+  /** Реальные статусы партий из базы; null — ещё не загрузили. */
+  queue: CabinetQueue | null;
+};
+
+/** Сколько партий сейчас в работе: в очереди и в монтаже. */
+const inWork = (q: CabinetQueue | null) => (q ? q.queued + q.processing : 0);
 
 /** Боковое меню — только на широком экране. */
-export function CabinetNav({ screen, onGo, queueCount }: NavProps) {
+export function CabinetNav({ screen, onGo, queue }: NavProps) {
   return (
     <nav
       aria-label="Разделы кабинета"
@@ -45,8 +56,28 @@ export function CabinetNav({ screen, onGo, queueCount }: NavProps) {
         <div className="text-xs font-extrabold uppercase tracking-wide text-muted-foreground">
           Сейчас в работе
         </div>
-        <div className="mt-2 font-display text-xl font-bold">{queueCount}</div>
-        <div className="text-[13px] text-muted-foreground">{reelWord(queueCount)} в очереди</div>
+        {!queue ? (
+          <div className="mt-2 text-[13px] text-muted-foreground">Загружаем…</div>
+        ) : inWork(queue) === 0 ? (
+          <div className="mt-2 text-[13px] text-muted-foreground">
+            Очередь пуста.
+            {queue.ready > 0
+              ? ` Готово: ${queue.ready} ${batchWord(queue.ready)}.`
+              : " Загрузи видео, чтобы собрать партию."}
+          </div>
+        ) : (
+          <>
+            <div className="mt-2 font-display text-xl font-bold">{inWork(queue)}</div>
+            <div className="text-[13px] text-muted-foreground">
+              {batchWord(inWork(queue))} в работе
+            </div>
+            <ul className="mt-2 space-y-0.5 text-[13px] text-muted-foreground">
+              {queue.queued > 0 && <li>В очереди: {queue.queued}</li>}
+              {queue.processing > 0 && <li>Монтируются: {queue.processing}</li>}
+              {queue.ready > 0 && <li>Готово: {queue.ready}</li>}
+            </ul>
+          </>
+        )}
       </div>
     </nav>
   );
@@ -54,7 +85,8 @@ export function CabinetNav({ screen, onGo, queueCount }: NavProps) {
 
 /** Нижняя панель — только на телефоне. Большим пальцем дотянуться проще,
  *  чем до меню наверху, поэтому разделы живут внизу экрана. */
-export function CabinetTabBar({ screen, onGo, queueCount }: NavProps) {
+export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
+  const count = inWork(queue);
   return (
     <nav
       aria-label="Разделы кабинета"
@@ -77,9 +109,9 @@ export function CabinetTabBar({ screen, onGo, queueCount }: NavProps) {
             >
               <span className="relative">
                 <s.icon className="size-[22px]" aria-hidden="true" />
-                {s.id === "start" && queueCount > 0 && (
+                {s.id === "start" && count > 0 && (
                   <span className="absolute -right-3 -top-1.5 rounded-full bg-peach px-1.5 text-[10px] font-bold leading-4 text-peach-foreground">
-                    {queueCount}
+                    {count}
                   </span>
                 )}
               </span>

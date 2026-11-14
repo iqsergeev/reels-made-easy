@@ -43,6 +43,13 @@
       "when": 1794594659665,
       "tag": "0005_real_batches_niche_publish",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794621600000,
+      "tag": "0007_cabinet_realtime",
+      "breakpoints": true
     }
   ]
 }

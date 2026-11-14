@@ -1,7 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { getCabinetState, saveNiche, type CabinetOutput } from "@/lib/cabinet.functions";
+import {
+  getCabinetState,
+  saveNiche,
+  type CabinetBatch,
+  type CabinetOutput,
+  type CabinetQueue,
+} from "@/lib/cabinet.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
@@ -63,7 +72,15 @@ function CabinetPage() {
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
-  const [batch, setBatch] = useState<{ id: string; status: string } | null>(null);
+  /** Последняя готовая партия: её ролики показываем на экране «done». */
+  const [batch, setBatch] = useState<CabinetBatch | null>(null);
+  const [latest, setLatest] = useState<CabinetBatch | null>(null);
+  const [queue, setQueue] = useState<CabinetQueue | null>(null);
+  const [activeBatches, setActiveBatches] = useState<CabinetBatch[]>([]);
+  /** Пока не знаем, что в базе, не показываем ни онбординг, ни загрузку. */
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
   const [totalOutputs, setTotalOutputs] = useState(0);
   const loadState = useServerFn(getCabinetState);
@@ -117,22 +134,38 @@ function CabinetPage() {
     };
   }, []);
 
-  /** Ниша и последняя партия из базы: экран выбирается по её статусу. */
+  const screenRef = useRef<Screen>(screen);
+  screenRef.current = screen;
+
+  /**
+   * Ниша, статусы партий и готовые ролики из базы. pickScreen — выбрать экран по
+   * статусу: в работе → «queued», есть готовая → «done», иначе загрузка или онбординг.
+   */
   const refresh = useCallback(async (pickScreen: boolean) => {
+    setRefreshing(true);
     try {
       const st = await loadState();
       setPlan(st.plan);
-      setBatch(st.batch);
+      setBatch(st.readyBatch);
+      setLatest(st.batch);
       setOutputs(st.outputs);
       setTotalOutputs(st.totalOutputs);
+      setQueue(st.queue);
+      setActiveBatches(st.activeBatches);
+      setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (pickScreen) {
-        if (st.batch?.status === "ready") setScreen("done");
-        else if (st.batch?.status === "queued" || st.batch?.status === "processing") setScreen("queued");
-        else if (st.niche) setScreen("start");
+        if (st.activeBatches.length) setScreen("queued");
+        else if (st.readyBatch) setScreen("done");
+        else if (st.niche || st.batch) setScreen("start");
+        else setScreen("onboard");
       }
+      setLoaded(true);
     } catch (e) {
       console.error("cabinet state failed", e);
+      setLoadError(true);
+    } finally {
+      setRefreshing(false);
     }
   }, [loadState]);
 
@@ -140,12 +173,37 @@ function CabinetPage() {
     void refresh(true);
   }, [refresh]);
 
-  /** Пока партия в очереди, раз в 15 секунд проверяем, не готова ли она. */
+  /** На экране очереди обновление само переключает на готовые ролики. */
+  const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
+
+  /** Пока есть партии в работе, раз в 15 секунд сверяемся с базой (запасной путь к realtime). */
+  const hasActive = activeBatches.length > 0;
   useEffect(() => {
-    if (screen !== "queued") return;
-    const id = setInterval(() => void refresh(true), 15000);
+    if (!hasActive) return;
+    const id = setInterval(refreshAuto, 15000);
     return () => clearInterval(id);
-  }, [screen, refresh]);
+  }, [hasActive, refreshAuto]);
+
+  /** Realtime: воркер меняет статус партии — кабинет обновляется сразу. */
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let alive = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (!alive || !data.user) return;
+      channel = supabase
+        .channel(`reel-batches-${data.user.id}`)
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "reel_batches", filter: `user_id=eq.${data.user.id}` },
+          () => refreshAuto(),
+        )
+        .subscribe();
+    });
+    return () => {
+      alive = false;
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [refreshAuto]);
 
   const persistNiche = (niche: Brief["niche"]) => {
     if (niche) void storeNiche({ data: { niche } }).catch(() => undefined);
@@ -154,6 +212,15 @@ function CabinetPage() {
   const go = (next: Screen) => {
     stopTimer();
     setScreen(next);
+  };
+
+  /** «Новая партия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
+  const openSection = (next: Screen) => {
+    if (next === "start" && screen !== "queued" && screen !== "done") {
+      if (activeBatches.length) return go("queued");
+      if (batch) return go("done");
+    }
+    go(next);
   };
 
   /** Монтаж партии: прогресс идёт сам и переключает экран на готовую партию. */
@@ -197,11 +264,45 @@ function CabinetPage() {
       </header>
 
       <div className="flex flex-col lg:flex-row lg:items-start">
-        {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={delivered} />}
+        {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}
 
         <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
           <PaymentBanner state={payment} email={email} />
-          {screen === "onboard" && (
+          {!loaded && !loadError && (
+            <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
+              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> Загружаем кабинет…
+            </div>
+          )}
+          {loadError && (
+            <div className="mb-6 rounded-lg border border-border bg-card p-5" role="alert">
+              <p className="font-semibold">Не удалось загрузить данные кабинета.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Проверь соединение и попробуй ещё раз.</p>
+              <Button variant="outline" size="lg" className="mt-4" disabled={refreshing} onClick={() => void refresh(!loaded)}>
+                Повторить
+              </Button>
+            </div>
+          )}
+          {loaded && screen === "start" && (batch || latest?.status === "failed") && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+              {latest?.status === "failed" && (
+                <span className="text-destructive">Последняя партия не собралась. Загрузи видео ещё раз.</span>
+              )}
+              {activeBatches.length > 0 && (
+                <Button variant="outline" size="sm" onClick={() => go("queued")}>В работе: {activeBatches.length}</Button>
+              )}
+              {batch && (
+                <Button variant="outline" size="sm" onClick={() => go("done")}>← К готовым роликам</Button>
+              )}
+            </div>
+          )}
+          {loaded && screen === "done" && activeBatches.length > 0 && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+              <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
+              <span>Ещё в работе: {activeBatches.length}. Ролики появятся здесь, когда партия соберётся.</span>
+              <Button variant="outline" size="sm" onClick={() => go("queued")}>Посмотреть</Button>
+            </div>
+          )}
+          {loaded && screen === "onboard" && (
             <OnboardStep
               brief={brief}
               onChange={patchBrief}
@@ -214,9 +315,23 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "start" && <StartStep niche={brief.niche} onQueued={() => { void refresh(false); go("queued"); }} />}
+          {loaded && screen === "start" && <StartStep niche={brief.niche} onQueued={() => void refresh(true)} />}
 
-          {screen === "queued" && <BatchQueued onNewBatch={() => go("start")} />}
+          {loaded && screen === "queued" &&
+            (activeBatches.length ? (
+              <BatchQueued
+                batches={activeBatches}
+                onNewBatch={() => go("start")}
+                onRefresh={() => void refresh(true)}
+                refreshing={refreshing}
+              />
+            ) : (
+              <section className="max-w-[760px]">
+                <h1 className="text-[32px] leading-tight">Очередь пуста</h1>
+                <p className="mt-3 text-muted-foreground">Сейчас ничего не собирается. Загрузи видео — и соберём новую партию.</p>
+                <Button variant="hero" size="xl" className="mt-6" onClick={() => go("start")}>Загрузить видео</Button>
+              </section>
+            ))}
 
           {screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
@@ -231,6 +346,7 @@ function CabinetPage() {
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
               onChanged={() => void refresh(false)}
+              onNewBatch={() => go("start")}
             />
           )}
 
@@ -244,12 +360,12 @@ function CabinetPage() {
             ))}
 
           {screen === "settings" && (
-            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => { persistNiche(brief.niche); go("start"); }} />
+            <CabinetSettings brief={brief} onChange={patchBrief} onSave={() => { persistNiche(brief.niche); openSection("start"); }} />
           )}
         </main>
       </div>
 
-      {screen !== "onboard" && <CabinetTabBar screen={screen} onGo={go} queueCount={delivered} />}
+      {loaded && screen !== "onboard" && <CabinetTabBar screen={screen} onGo={openSection} queue={queue} />}
     </div>
   );
 }
