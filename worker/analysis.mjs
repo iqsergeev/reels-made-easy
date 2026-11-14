@@ -24,9 +24,11 @@ export function sampleTimes(duration, count = SAMPLE_COUNT) {
 }
 
 /** Аргументы ffmpeg: по входу на момент (-ss до -i — быстрый поиск), кадры стопкой по вертикали. */
-export function analysisArgs(input, times) {
+export function analysisArgs(input, times, { image = false } = {}) {
   const args = ["-hide_banner", "-loglevel", "error", "-nostdin"];
-  for (const t of times) args.push("-ss", String(t), "-i", input);
+  // Фото: без -ss — ffmpeg 5.1 на image2 с -ss не отдаёт кадр.
+  if (image) args.push("-i", input);
+  else for (const t of times) args.push("-ss", String(t), "-i", input);
   const chains = times.map((_, i) =>
     `[${i}:v]scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:force_original_aspect_ratio=increase,crop=${FRAME_WIDTH}:${FRAME_HEIGHT},` +
     `scale=${SAMPLE_WIDTH}:${SAMPLE_HEIGHT}:flags=area,format=gray,trim=end_frame=1,setpts=PTS-STARTPTS[s${i}]`,
@@ -68,8 +70,16 @@ export async function probeDuration(input, { ffprobe = "ffprobe", timeout = ANAL
  * Статистика яркости по регионам: { hook: stats, watermark: stats }. null — анализ не удался.
  */
 export async function analyzeRegions(input, regions, options = {}) {
-  const { ffmpeg = "ffmpeg", ffprobe = "ffprobe", timeout = ANALYSIS_TIMEOUT_MS, count = SAMPLE_COUNT } = options;
+  const { ffmpeg = "ffmpeg", ffprobe = "ffprobe", timeout = ANALYSIS_TIMEOUT_MS, count = SAMPLE_COUNT, image = false } = options;
   try {
+    if (image) {
+      // Фото — один кадр, длительность не нужна.
+      const raw = await grab(ffmpeg, input, [0], timeout, true);
+      if (raw.length < SAMPLE_WIDTH * SAMPLE_HEIGHT) return null;
+      const result = {};
+      for (const [name, region] of Object.entries(regions)) result[name] = lumaStats(regionPixels(raw, 1, region));
+      return result;
+    }
     const duration = options.duration ?? await probeDuration(input, { ffprobe, timeout });
     let times = sampleTimes(duration, count);
     let raw = await grab(ffmpeg, input, times, timeout);
@@ -90,8 +100,8 @@ export async function analyzeRegions(input, regions, options = {}) {
   }
 }
 
-async function grab(ffmpeg, input, times, timeout) {
-  const { stdout } = await run(ffmpeg, analysisArgs(input, times), { encoding: "buffer", timeout, maxBuffer: 16 * 1024 * 1024 });
+async function grab(ffmpeg, input, times, timeout, image = false) {
+  const { stdout } = await run(ffmpeg, analysisArgs(input, times, { image }), { encoding: "buffer", timeout, maxBuffer: 16 * 1024 * 1024 });
   return stdout;
 }
 

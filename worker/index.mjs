@@ -123,11 +123,11 @@ async function processBatch(claimed) {
       }
 
       // Яркость фона там, где будет текст; при любой ошибке — нынешний стиль.
-      // У фото один кадр: длительность 0 → анализ берёт кадр с начала.
+      // У фото один кадр: анализ читает его без поиска по времени.
       const styles = autoContrast
         ? stylesFromAnalysis(await analyzeRegions(input, overlayRegions({
           lines, metrics: fontMetrics, position: hookPosition, watermark: Boolean(watermarkTextFile),
-        }), image ? { duration: 0 } : {}))
+        }), { image }))
         : {};
       if (styles.hook) {
         console.log(`Batch ${batch.id} reel ${sequence}: text style ${styles.hook.name} (box ${styles.hook.boxAlpha}, contrast ${styles.hook.contrast})`);
