@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       profiles: {
         Row: {
+          code_word: string | null
           lava_contract_id: string | null
           lava_event_at: string | null
           niche: string | null
@@ -24,6 +25,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          code_word?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
           niche?: string | null
@@ -32,6 +34,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          code_word?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
           niche?: string | null
@@ -48,6 +51,7 @@ export type Database = {
           created_at: string
           file_name: string
           file_size: number
+          hook_text: string | null
           id: string
           object_path: string
         }
@@ -57,6 +61,7 @@ export type Database = {
           created_at?: string
           file_name: string
           file_size: number
+          hook_text?: string | null
           id?: string
           object_path: string
         }
@@ -66,6 +71,7 @@ export type Database = {
           created_at?: string
           file_name?: string
           file_size?: number
+          hook_text?: string | null
           id?: string
           object_path?: string
         }
@@ -178,6 +184,10 @@ export type Database = {
       complete_reel_batch: {
         Args: { p_batch_id: string; p_outputs: Json }
         Returns: boolean
+      }
+      set_profile_code_word: {
+        Args: { p_code_word: string }
+        Returns: undefined
       }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
     }
