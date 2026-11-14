@@ -14,6 +14,7 @@ import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { MemesStep } from "@/components/cabinet/MemesStep";
 import { BatchReady } from "@/components/cabinet/BatchReady";
+import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
@@ -66,6 +67,8 @@ function CabinetPage() {
   const [batch, setBatch] = useState<{ id: string; status: string } | null>(null);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
   const [totalOutputs, setTotalOutputs] = useState(0);
+  /** Демо израсходовано и подписки нет (по данным сервера). */
+  const [paymentRequired, setPaymentRequired] = useState(false);
   const loadState = useServerFn(getCabinetState);
   const storeNiche = useServerFn(saveNiche);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -94,8 +97,11 @@ function CabinetPage() {
       void currentPlan().then((next) => {
         if (next === "active") {
           setPlan("active");
+          setPaymentRequired(false);
           setPayment("ok");
           clearInterval(id);
+          // Подтягиваем свежее состояние: лимит демо снят, можно собирать дальше.
+          void refreshRef.current?.(false);
         } else if (tries >= 15) {
           setPayment("stuck");
           clearInterval(id);
@@ -125,6 +131,7 @@ function CabinetPage() {
       setBatch(st.batch);
       setOutputs(st.outputs);
       setTotalOutputs(st.totalOutputs);
+      setPaymentRequired(st.paymentRequired);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (pickScreen) {
         if (st.batch?.status === "ready") setScreen("done");
@@ -135,6 +142,11 @@ function CabinetPage() {
       console.error("cabinet state failed", e);
     }
   }, [loadState]);
+
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     void refresh(true);
@@ -182,6 +194,8 @@ function CabinetPage() {
   const delivered = plan === "active" ? total : Math.min(DEMO_REELS, total);
   const niche = NICHES.find((n) => n.id === brief.niche);
   const nicheLabel = niche?.label ?? "не выбрана";
+  /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
+  const locked = paymentRequired && plan !== "active";
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -200,7 +214,7 @@ function CabinetPage() {
         {screen !== "onboard" && <CabinetNav screen={screen} onGo={go} queueCount={delivered} />}
 
         <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-28 pt-8 lg:pb-16">
-          <PaymentBanner state={payment} email={email} />
+          <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
           {screen === "onboard" && (
             <OnboardStep
               brief={brief}
@@ -214,7 +228,11 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "start" && <StartStep niche={brief.niche} onQueued={() => { void refresh(false); go("queued"); }} />}
+          {screen === "start" && locked && <DemoPaywall email={email} total={total} />}
+
+          {screen === "start" && !locked && (
+            <StartStep niche={brief.niche} onQueued={() => { void refresh(false); go("queued"); }} />
+          )}
 
           {screen === "queued" && <BatchQueued onNewBatch={() => go("start")} />}
 
@@ -231,6 +249,8 @@ function CabinetPage() {
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
               onChanged={() => void refresh(false)}
+              paymentRequired={locked}
+              onNewBatch={() => go("start")}
             />
           )}
 

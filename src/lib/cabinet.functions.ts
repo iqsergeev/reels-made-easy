@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { scheduleSlots } from "./cabinet-content";
+import { COUNTED_BATCH_STATUSES, needsPayment } from "./demo-limit";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -44,6 +45,16 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    // Сколько партий уже ушло в демо: после первой без подписки показываем оплату.
+    let usedBatches = 0;
+    if (!active) {
+      const { count } = await db
+        .from("reel_batches")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", context.userId)
+        .in("status", [...COUNTED_BATCH_STATUSES]);
+      usedBatches = count ?? 0;
+    }
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
     if (batch?.status === "ready") {
@@ -76,6 +87,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       batch: batch ? { id: batch.id, status: batch.status } : null,
       outputs,
       totalOutputs,
+      paymentRequired: needsPayment({ active, usedBatches }),
     };
   });
 

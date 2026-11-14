@@ -4,6 +4,7 @@ import { Download, LoaderCircle, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ChoiceChip, Eyebrow, Lead } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
+import { DemoEndedCard } from "./DemoEnded";
 import { PERIODS, reelWord, type Period, type PeriodId } from "@/lib/cabinet-content";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
@@ -25,6 +26,8 @@ export function BatchReady({
   totalOutputs,
   nicheLabel,
   onChanged,
+  paymentRequired,
+  onNewBatch,
 }: {
   plan: Plan;
   email: string | null;
@@ -35,6 +38,9 @@ export function BatchReady({
   totalOutputs: number;
   nicheLabel: string;
   onChanged: () => void;
+  /** Демо израсходовано, подписки нет: следующая партия только после оплаты. */
+  paymentRequired: boolean;
+  onNewBatch: () => void;
 }) {
   const demo = plan !== "active";
   const publish = useServerFn(publishOutputs);
@@ -96,11 +102,15 @@ export function BatchReady({
               {busy === "all" && <LoaderCircle className="animate-spin" />}
               Опубликовать все по расписанию
             </Button>
+            <Button variant="outline" size="xl" onClick={onNewBatch}>
+              Собрать следующую партию
+            </Button>
           </div>
         </>
       )}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
+      {demo && <DemoEndedCard paymentRequired={paymentRequired} onNext={onNewBatch} />}
       {demo && <PaywallCard email={email} total={totalOutputs} />}
 
       <div className="mt-8 grid max-w-[900px] grid-cols-2 gap-4 sm:grid-cols-3">
