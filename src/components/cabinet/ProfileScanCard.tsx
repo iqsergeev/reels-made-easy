@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ImageUp, LoaderCircle, RotateCcw, X } from "lucide-react";
+import { Image as ImageIcon, ImageUp, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   MAX_SHOTS,
@@ -11,7 +11,7 @@ import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
 /**
- * Путь «скриншот Instagram» на первом шаге: выбрал картинку — разбор стартует сам,
+ * Путь «скриншот профиля» на первом шаге: выбрал картинку — разбор стартует сам,
  * без лишней кнопки. Удачный разбор сразу ведёт дальше (onDone).
  */
 export function ProfileScanCard({
@@ -74,8 +74,10 @@ export function ProfileScanCard({
       aria-label={t.scan.aria}
       className="flex flex-col rounded-lg border border-border bg-card p-5 shadow-card"
     >
-      <div className="font-display text-[19px] font-semibold">{t.onboard.shotTitle}</div>
-      <p className="mt-1 text-sm text-muted-foreground">{t.onboard.shotHint}</p>
+      <div className="flex items-center gap-2 font-display text-[19px] font-semibold">
+        <ImageIcon className="size-5 text-brand" aria-hidden="true" />
+        {t.onboard.shotTitle}
+      </div>
 
       <input
         ref={input}
@@ -114,11 +116,11 @@ export function ProfileScanCard({
         </div>
       )}
 
-      <div className="mt-auto flex flex-col gap-2 pt-4 sm:flex-row sm:flex-wrap">
+      <div className="mt-auto flex flex-col gap-2 pt-4">
         <Button
           variant="hero"
           size="xl"
-          className="w-full sm:w-auto"
+          className="w-full"
           onClick={() => input.current?.click()}
           disabled={busy || disabled}
         >
@@ -129,7 +131,7 @@ export function ProfileScanCard({
           <Button
             variant="outline"
             size="xl"
-            className="w-full sm:w-auto"
+            className="w-full"
             onClick={() => void run(shots.map((s) => s.file))}
           >
             <RotateCcw aria-hidden="true" />

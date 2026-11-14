@@ -1,12 +1,12 @@
 import { createWriteStream } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { buildVideoFilter, hookFor, hookLines, resolveFontFile } from "./overlay.mjs";
+import { buildRenderArgs, buildVideoFilter, hookFor, hookLines, imageExtension, isImageSource, resolveFontFile } from "./overlay.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure } from "./failure.mjs";
 
@@ -55,6 +55,17 @@ async function downloadToFile(url, filePath) {
   await pipeline(Readable.fromWeb(response.body), createWriteStream(filePath));
 }
 
+async function readHead(filePath, bytes = 16) {
+  const handle = await open(filePath, "r");
+  try {
+    const buffer = Buffer.alloc(bytes);
+    const { bytesRead } = await handle.read(buffer, 0, bytes, 0);
+    return buffer.subarray(0, bytesRead);
+  } finally {
+    await handle.close();
+  }
+}
+
 async function claimNextBatch() {
   const data = await api("/claim");
   if (!data.batch) return null;
@@ -78,13 +89,19 @@ async function processBatch(claimed) {
     for (let index = 0; index < assets.length; index += 1) {
       const asset = assets[index];
       const sequence = asset.sequence ?? index + 1;
-      const input = join(folder, `source-${sequence}.mp4`);
+      let input = join(folder, `source-${sequence}`);
       const hookFile = join(folder, `hook-${sequence}.txt`);
       const output = join(folder, `reel-${sequence}.mp4`);
       // The site sends the approved/generated hook per asset; older API versions did not.
       const hook = (typeof asset.hook_text === "string" && asset.hook_text.trim()) || hookFor(sequence);
 
       await downloadToFile(asset.download_url, input);
+      // Фото: ffmpeg читает кадр через image2, ему нужно правильное расширение.
+      const head = await readHead(input);
+      const image = isImageSource(asset, head);
+      const extension = image ? imageExtension(head) ?? ".jpg" : ".mp4";
+      await rename(input, `${input}${extension}`);
+      input = `${input}${extension}`;
       const lines = hookLines(hook);
       await writeFile(hookFile, lines.join("\n"), "utf8");
       // ffmpeg 5.1 (Debian 12) не знает text_align: каждую строку рисуем отдельно по центру.
@@ -100,11 +117,8 @@ async function processBatch(claimed) {
         await writeFile(watermarkTextFile, watermark, "utf8");
       }
 
-      await execute("ffmpeg", [
-        "-y", "-i", input,
-        "-vf", buildVideoFilter({ fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile }),
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", output,
-      ], { maxBuffer: 1024 * 1024 * 4 });
+      const filter = buildVideoFilter({ fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile });
+      await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
 
       const { object_path: objectPath, upload_url: uploadUrl } = await api("/upload-url", {
         batch_id: batch.id,

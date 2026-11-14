@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Eyebrow, Lead } from "./ChoiceChip";
+import { Eyebrow } from "./ChoiceChip";
+import { isImageType } from "@/lib/upload-queue";
 import type { UploadedClip } from "./StartStep";
 import { generateHookPreview, saveCodeWord } from "@/lib/hook-preview.functions";
 import { createReelBatch } from "@/lib/reel-batches.functions";
@@ -154,7 +155,6 @@ export function HookPreview({
     <section className="max-w-[900px]">
       <Eyebrow>{t.hooks.eyebrow}</Eyebrow>
       <h1 className="mt-2 text-[32px] leading-tight">{t.hooks.title}</h1>
-      <Lead>{t.hooks.lead}</Lead>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
         <CodeWordPicker
@@ -194,15 +194,19 @@ export function HookPreview({
             className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2"
           >
             <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
-              <video
-                src={clip.previewUrl}
-                muted
-                playsInline
-                loop
-                autoPlay
-                preload="metadata"
-                className="size-full object-cover"
-              />
+              {isImageType(clip.contentType) ? (
+                <img src={clip.previewUrl} alt="" className="size-full object-cover" />
+              ) : (
+                <video
+                  src={clip.previewUrl}
+                  muted
+                  playsInline
+                  loop
+                  autoPlay
+                  preload="metadata"
+                  className="size-full object-cover"
+                />
+              )}
               <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
                 {loading === "all" || loading === i ? t.hooks.writing : hooks[i]}
               </div>

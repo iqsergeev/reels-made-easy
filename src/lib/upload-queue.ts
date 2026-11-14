@@ -28,6 +28,37 @@ const EXTENSION_TYPES: Record<string, string> = {
   mpeg: "video/mpeg",
 };
 
+/** Фото, которые воркер умеет превратить в ролик (ffmpeg 5.1 без HEIC). */
+export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const IMAGE_EXTENSIONS: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+};
+
+export function isImageType(contentType: string | null | undefined): boolean {
+  return (IMAGE_TYPES as readonly string[]).includes((contentType ?? "").toLowerCase());
+}
+
+/** Что можно указать в accept у поля выбора файла. */
+export const SOURCE_ACCEPT = "video/*,.mov,.mp4,image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp";
+
+/**
+ * MIME-тип подложки: видео или фото (JPG, PNG, WebP). HEIC не принимаем —
+ * ffmpeg воркера его не читает; iPhone при выборе из галереи сам отдаёт JPEG.
+ */
+export function sourceContentType(file: { name: string; type: string }): string | null {
+  const video = videoContentType(file);
+  if (video) return video;
+  const type = file.type.trim().toLowerCase();
+  if (type === "image/jpg") return "image/jpeg";
+  if (isImageType(type)) return type;
+  const ext = file.name.toLowerCase().split(".").pop() ?? "";
+  if (IMAGE_EXTENSIONS[ext] && (type === "" || type === "application/octet-stream")) return IMAGE_EXTENSIONS[ext];
+  return null;
+}
+
 /**
  * MIME-тип видео. Некоторые браузеры (часть Android и десктопов) отдают для .MOV
  * пустой file.type — тогда определяем тип по расширению. null, если это не видео.

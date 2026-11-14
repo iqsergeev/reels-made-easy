@@ -19,6 +19,10 @@ export type Database = {
           about: string | null
           brief_audience: string | null
           brief_notes: string[] | null
+          instagram_connected_at: string | null
+          instagram_username: string | null
+          zernio_account_id: string | null
+          zernio_profile_id: string | null
           brief_product: string | null
           brief_tone: string | null
           code_word_mode: string
@@ -35,6 +39,10 @@ export type Database = {
           about?: string | null
           brief_audience?: string | null
           brief_notes?: string[] | null
+          instagram_connected_at?: string | null
+          instagram_username?: string | null
+          zernio_account_id?: string | null
+          zernio_profile_id?: string | null
           brief_product?: string | null
           brief_tone?: string | null
           code_word_mode?: string
@@ -51,6 +59,10 @@ export type Database = {
           about?: string | null
           brief_audience?: string | null
           brief_notes?: string[] | null
+          instagram_connected_at?: string | null
+          instagram_username?: string | null
+          zernio_account_id?: string | null
+          zernio_profile_id?: string | null
           brief_product?: string | null
           brief_tone?: string | null
           code_word_mode?: string
@@ -75,6 +87,7 @@ export type Database = {
           file_size: number
           hook_text: string | null
           id: string
+          kind: string | null
           object_path: string
         }
         Insert: {

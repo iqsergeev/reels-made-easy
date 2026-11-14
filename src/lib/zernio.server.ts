@@ -1,7 +1,21 @@
-/** Zernio API: публикация роликов в подключённый TikTok или Instagram. */
+/** Zernio API: публикация роликов и подключение Instagram пользователя (OAuth). Только сервер. */
+import { isUserProfile, userProfileKey } from "./instagram-connect";
+
 const BASE = "https://zernio.com/api/v1";
 
-type Account = { _id?: string; id?: string; platform?: string; isActive?: boolean; enabled?: boolean; status?: string };
+type Account = {
+  _id?: string;
+  id?: string;
+  platform?: string;
+  isActive?: boolean;
+  enabled?: boolean;
+  status?: string;
+  username?: string;
+  displayName?: string;
+  followersCount?: number;
+  profileId?: string | { _id?: string; name?: string; externalId?: string };
+};
+type Profile = { _id?: string; id?: string; name?: string; externalId?: string };
 
 async function call(key: string, path: string, init?: RequestInit) {
   const res = await fetch(`${BASE}${path}`, {
@@ -13,13 +27,43 @@ async function call(key: string, path: string, init?: RequestInit) {
   return body;
 }
 
-/** Пока аккаунты одни на всех: первый активный TikTok или Instagram. */
+/** Запрос без исключения: статус и тело, чтобы разбирать 409/402/202. */
+async function request(key: string, path: string, init?: RequestInit) {
+  const res = await fetch(`${BASE}${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    signal: init?.signal ?? AbortSignal.timeout(10_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  return { status: res.status, body };
+}
+
+const idOf = (x: { _id?: string; id?: string } | undefined | null) => x?._id ?? x?.id ?? "";
+
+/** id профилей Zernio, созданных под пользователей сайта (их аккаунты не публикуют общие партии). */
+async function userProfileIds(key: string): Promise<Set<string>> {
+  const body = await call(key, "/profiles");
+  const list = (body["profiles"] as Profile[] | undefined) ?? [];
+  return new Set(list.filter(isUserProfile).map(idOf).filter(Boolean));
+}
+
+/**
+ * Общий аккаунт публикации: первый активный TikTok или Instagram,
+ * кроме аккаунтов, которые пользователи подключили в свои профили «reels-…».
+ */
 export async function firstAccount(key: string): Promise<{ id: string; platform: string } | null> {
   const body = await call(key, "/accounts?platforms=tiktok,instagram&status=connected");
   const list = (body["accounts"] as Account[] | undefined) ?? [];
-  const acc = list.find(
-    (a) => (a.platform === "tiktok" || a.platform === "instagram") && a.isActive !== false && a.enabled !== false,
-  );
+  // Не смогли узнать профили пользователей — не публикуем вслепую (ошибку ловит publishOutputs).
+  const personal = await userProfileIds(key);
+  const acc = list.find((a) => {
+    if (a.platform !== "tiktok" && a.platform !== "instagram") return false;
+    if (a.isActive === false || a.enabled === false) return false;
+    const profile = a.profileId;
+    if (profile && typeof profile === "object" && isUserProfile(profile)) return false;
+    const pid = typeof profile === "string" ? profile : idOf(profile);
+    return !personal.has(pid);
+  });
   const id = acc?._id ?? acc?.id;
   return acc && id ? { id, platform: acc.platform! } : null;
 }
@@ -41,4 +85,80 @@ export async function createVideoPost(
   const post = body["post"] as { _id?: string; status?: string } | undefined;
   if (!post?._id) throw new Error("Zernio returned no post id");
   return { id: post._id, status: post.status ?? "" };
+}
+
+/**
+ * Профиль Zernio пользователя («reels-<user id>»): находим или создаём.
+ * Имя профиля уникально — при гонке 409 отдаёт id уже созданного.
+ */
+export async function ensureUserProfile(key: string, userId: string): Promise<string> {
+  const name = userProfileKey(userId);
+  const found = await request(key, `/profiles?externalId=${encodeURIComponent(name)}`);
+  const list = (found.body["profiles"] as Profile[] | undefined) ?? [];
+  const existing = list.find((p) => p.externalId === name || p.name === name);
+  if (existing && idOf(existing)) return idOf(existing);
+  const created = await request(key, "/profiles", {
+    method: "POST",
+    headers: { "Idempotency-Key": `profile-${name}` },
+    body: JSON.stringify({ name, externalId: name, description: "Хитрые Reels: аккаунт пользователя" }),
+  });
+  if (created.status === 409) {
+    const details = created.body["details"] as { existingProfileId?: string } | undefined;
+    if (details?.existingProfileId) return details.existingProfileId;
+  }
+  const profile = created.body["profile"] as Profile | undefined;
+  const id = idOf(profile);
+  if (created.status >= 300 || !id) throw new Error(`Zernio profile ${created.status}: ${String(created.body["error"] ?? "")}`);
+  return id;
+}
+
+/** Ссылка на OAuth Instagram; после входа Zernio вернёт человека на redirectUrl. */
+export async function instagramConnectUrl(key: string, profileId: string, redirectUrl: string): Promise<string> {
+  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl });
+  const body = await call(key, `/connect/instagram?${q.toString()}`);
+  const url = body["authUrl"];
+  if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Zernio returned no authUrl");
+  return url;
+}
+
+export type InstagramAccount = { id: string; username: string; displayName: string; followers: number | null };
+
+/** Аккаунт Instagram в профиле пользователя. null — если такого id в его профиле нет. */
+export async function profileInstagramAccount(
+  key: string,
+  profileId: string,
+  accountId: string,
+): Promise<InstagramAccount | null> {
+  const q = new URLSearchParams({ profileId, platform: "instagram" });
+  const body = await call(key, `/accounts?${q.toString()}`);
+  const list = (body["accounts"] as Account[] | undefined) ?? [];
+  const acc = list.find((a) => idOf(a) === accountId && a.platform === "instagram");
+  if (!acc) return null;
+  const pid = typeof acc.profileId === "string" ? acc.profileId : idOf(acc.profileId);
+  if (pid && pid !== profileId) return null;
+  return {
+    id: accountId,
+    username: String(acc.username ?? "").replace(/^@/, ""),
+    displayName: String(acc.displayName ?? ""),
+    followers: typeof acc.followersCount === "number" ? acc.followersCount : null,
+  };
+}
+
+/**
+ * Подписи последних постов (внешние посты, синхронизированные Zernio).
+ * Сразу после подключения синхронизации ещё нет (202) или нет аналитики (402) — тогда [].
+ */
+export async function externalCaptions(key: string, accountId: string, limit = 20): Promise<string[]> {
+  const q = new URLSearchParams({ accountId, source: "external", limit: String(limit) });
+  const { status, body } = await request(key, `/analytics?${q.toString()}`);
+  if (status !== 200) return [];
+  const posts = (body["posts"] as Array<{ content?: unknown }> | undefined) ?? [];
+  return posts.map((p) => (typeof p.content === "string" ? p.content : "")).filter(Boolean).slice(0, limit);
+}
+
+/** Демография подписчиков (нужно 100+ подписчиков, данные с задержкой до 48 ч). null — если нет. */
+export async function instagramDemographics(key: string, accountId: string): Promise<unknown> {
+  const q = new URLSearchParams({ accountId });
+  const { status, body } = await request(key, `/analytics/instagram/demographics?${q.toString()}`);
+  return status === 200 ? body : null;
 }

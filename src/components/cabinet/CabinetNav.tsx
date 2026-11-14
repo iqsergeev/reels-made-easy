@@ -89,7 +89,7 @@ export function QueueStatus({ queue }: { queue: CabinetQueue | null }) {
       ) : inWork(queue) === 0 ? (
         <div className="mt-2 text-[13px] text-muted-foreground">
           {t.nav.queueEmpty}
-          {queue.ready > 0 ? t.nav.readyCount(queue.ready) : t.nav.uploadToStart}
+          {queue.ready > 0 && t.nav.readyCount(queue.ready)}
         </div>
       ) : (
         <>

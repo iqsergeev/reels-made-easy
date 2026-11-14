@@ -1,43 +1,30 @@
 import { describe, expect, it } from "vitest";
-import {
-  DESKTOP_BATCH_LIMIT,
-  MOBILE_PICK_LIMIT,
-  applyPickLimit,
-  isMobileViewport,
-  uploadLimits,
-} from "@/lib/upload-limits";
+import { UPLOAD_MAX, UPLOAD_MIN, applyPickLimit, canStart, uploadLimits } from "@/lib/upload-limits";
 
 const files = (n: number) => Array.from({ length: n }, (_, i) => i);
 
-describe("upload limits", () => {
-  it("detects phones by user agent or narrow screen", () => {
-    expect(isMobileViewport(375)).toBe(true);
-    expect(isMobileViewport(1440, "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(
-      true,
-    );
-    expect(isMobileViewport(1440, "Mozilla/5.0 (Macintosh)")).toBe(false);
+describe("upload limits: 1–3 files, demo and paid alike", () => {
+  it("min 1, max 3", () => {
+    expect(UPLOAD_MIN).toBe(1);
+    expect(UPLOAD_MAX).toBe(3);
+    expect(uploadLimits()).toEqual({ min: 1, max: 3 });
   });
-  it("demo takes exactly three", () => {
-    const limits = uploadLimits({ demo: true, mobile: false });
-    expect(limits.exact).toBe(3);
-    const r = applyPickLimit(files(5), 0, limits, false);
+  it("can start with one, two or three files, not zero or four", () => {
+    expect(canStart(0)).toBe(false);
+    expect(canStart(1)).toBe(true);
+    expect(canStart(2)).toBe(true);
+    expect(canStart(3)).toBe(true);
+    expect(canStart(4)).toBe(false);
+  });
+  it("keeps the first files up to three and explains the rest", () => {
+    const r = applyPickLimit(files(5), 0, uploadLimits());
     expect(r.accepted).toHaveLength(3);
-    expect(r.message).toContain("ровно 3");
-    expect(applyPickLimit(files(2), 2, limits, false).accepted).toHaveLength(1);
+    expect(r.skipped).toBe(2);
+    expect(r.message).toContain("3");
+    expect(applyPickLimit(files(2), 2, uploadLimits()).accepted).toHaveLength(1);
+    expect(applyPickLimit(files(1), 3, uploadLimits()).accepted).toHaveLength(0);
   });
-  it("paid on mobile: up to 10 per selection, more by picking again", () => {
-    const limits = uploadLimits({ demo: false, mobile: true });
-    const r = applyPickLimit(files(25), 0, limits, true);
-    expect(r.accepted).toHaveLength(MOBILE_PICK_LIMIT);
-    expect(r.skipped).toBe(15);
-    expect(r.message).toContain("до 10 видео");
-    expect(applyPickLimit(files(10), 10, limits, true).accepted).toHaveLength(10);
-  });
-  it("paid on desktop: whole folders up to the batch cap", () => {
-    const limits = uploadLimits({ demo: false, mobile: false });
-    expect(applyPickLimit(files(80), 0, limits, false).accepted).toHaveLength(80);
-    const r = applyPickLimit(files(30), 90, limits, false);
-    expect(r.accepted).toHaveLength(DESKTOP_BATCH_LIMIT - 90);
-    expect(r.message).toContain(`до ${DESKTOP_BATCH_LIMIT} видео`);
+  it("no message when everything fits", () => {
+    expect(applyPickLimit(files(2), 0, uploadLimits()).message).toBe("");
   });
 });

@@ -11,13 +11,18 @@ export const DEMO_WATERMARK = {
   en: "Clever Reels · demo",
 } as const;
 
+/** Тип исходника для воркера: фото (JPG, PNG, WebP) или видео. */
+export function sourceKind(contentType: string | null | undefined): "image" | "video" {
+  return /^image\/(jpeg|png|webp)$/i.test(contentType ?? "") ? "image" : "video";
+}
+
 export function demoWatermarkText(lang: string | null | undefined): string {
   return lang === "en" ? DEMO_WATERMARK.en : DEMO_WATERMARK.ru;
 }
 
 export interface WorkerStore {
   claim(): Promise<WorkerBatch | null>;
-  assets(batchId: string): Promise<{ object_path: string; file_name: string; hook_text?: string | null; code_word?: string | null }[]>;
+  assets(batchId: string): Promise<{ object_path: string; file_name: string; content_type?: string | null; hook_text?: string | null; code_word?: string | null }[]>;
   download(path: string, seconds: number): Promise<string>;
   batch(id: string): Promise<WorkerBatch | null>;
   upload(path: string): Promise<string>;
@@ -94,6 +99,8 @@ export async function handleRenderWorker(
         };
         const signed = await Promise.all(assets.map(async (asset, index) => ({
           sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: approved[index] || hookFor(index),
+          // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
+          kind: sourceKind(asset.content_type),
         })));
         // Optional field: older workers ignore it. Paid batches omit it so the video stays clean.
         const paid = store.hasActivePlan ? await store.hasActivePlan(batch.user_id) : true;

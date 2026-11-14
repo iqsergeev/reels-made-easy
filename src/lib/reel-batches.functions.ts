@@ -3,7 +3,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { CODE_WORD_MAX, HOOK_TEXT_MAX, normalizeCodeWord } from "./hook-text";
-import { DEMO_UPLOADS, DESKTOP_BATCH_LIMIT } from "./upload-limits";
+import { UPLOAD_MAX } from "./upload-limits";
+import { IMAGE_TYPES } from "./upload-queue";
 import {
   COUNTED_BATCH_STATUSES,
   DEMO_LIMIT_MESSAGE,
@@ -22,7 +23,11 @@ const inputSchema = z.object({
           .int()
           .positive()
           .max(500 * 1024 * 1024),
-        contentType: z.string().startsWith("video/").max(100),
+        /** Видео или фото (JPG, PNG, WebP): воркер делает из фото ролик. */
+        contentType: z
+          .string()
+          .max(100)
+          .refine((t) => t.startsWith("video/") || (IMAGE_TYPES as readonly string[]).includes(t), "Unsupported type"),
         /** Хук, который человек утвердил на экране предпросмотра. */
         hookText: z.string().trim().min(1).max(HOOK_TEXT_MAX).optional(),
         /** Кодовое слово этого ролика (общее или своё). Воркер допишет его в хук. */
@@ -30,7 +35,7 @@ const inputSchema = z.object({
       }),
     )
     .min(1)
-    .max(DESKTOP_BATCH_LIMIT),
+    .max(UPLOAD_MAX),
   niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
   lang: z.enum(["ru", "en"]),
 });
@@ -62,9 +67,6 @@ export const createReelBatch = createServerFn({ method: "POST" })
       }
       if (!canCreateBatch({ active, usedBatches: count ?? 0 })) {
         return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
-      }
-      if (data.assets.length > DEMO_UPLOADS) {
-        return { ok: false as const, error: `В демо собираем ровно ${DEMO_UPLOADS} подложки.` };
       }
     }
 

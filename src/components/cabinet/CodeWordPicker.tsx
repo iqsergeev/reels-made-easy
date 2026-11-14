@@ -28,7 +28,6 @@ export function CodeWordPicker({
   return (
     <section aria-label={t.codeWords.title} className="max-w-[560px]">
       <div className="text-sm font-semibold">{t.codeWords.title}</div>
-      <div className="text-xs text-muted-foreground">{t.codeWords.hint}</div>
       <div role="group" aria-label={t.codeWords.title} className="mt-2 grid grid-cols-2 gap-2">
         {(["single", "per_reel"] as const).map((m) => (
           <ChoiceChip

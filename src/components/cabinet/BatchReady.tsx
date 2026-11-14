@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Eyebrow, Lead } from "./ChoiceChip";
+import { Eyebrow } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { type Period } from "@/lib/cabinet-content";
@@ -64,11 +64,6 @@ export function BatchReady({
       <h1 className="mt-2 text-[32px] leading-tight">
         {t.ready.title(outputs.length)}
       </h1>
-      <Lead>
-        {demo
-          ? t.ready.leadDemo(outputs.length, totalOutputs)
-          : t.ready.lead(nicheLabel)}
-      </Lead>
 
       {!demo && (
         <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -89,12 +84,6 @@ export function BatchReady({
       )}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
-      {demo && outputs.length > 0 && (
-        <p className="mt-6 flex items-center gap-1.5 text-sm text-muted-foreground">
-          <Lock className="size-3.5 shrink-0" aria-hidden="true" />
-          {t.ready.demoLock}
-        </p>
-      )}
       {outputs.length === 0 && (
         <p className="mt-6 text-sm text-muted-foreground" role="status">
           {t.ready.noOutputs}
@@ -161,7 +150,6 @@ export function BatchReady({
                   variant="secondary"
                   size="sm"
                   className="h-auto min-h-8 w-full basis-full whitespace-normal py-1.5 text-xs"
-                  aria-describedby={`lock-${o.id}`}
                   onClick={() =>
                     document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" })
                   }
@@ -170,11 +158,6 @@ export function BatchReady({
                 </Button>
               )}
             </div>
-            {demo && (
-              <p id={`lock-${o.id}`} className="px-1 text-[11px] leading-snug text-muted-foreground">
-                {t.ready.afterPayment}
-              </p>
-            )}
           </div>
         ))}
       </div>

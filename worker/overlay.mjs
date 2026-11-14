@@ -202,3 +202,44 @@ export async function resolveFontFile(candidates = FONT_CANDIDATES) {
   }
   throw new Error("Noto Sans font not found. Install fonts-noto-core in the worker image.");
 }
+
+/** Сколько секунд длится ролик из фото: хватает прочитать хук. */
+export const PHOTO_SECONDS = 8;
+export const PHOTO_FPS = 30;
+
+/** Расширение фото по первым байтам файла (JPEG, PNG, WebP), иначе null. */
+export function imageExtension(head) {
+  const b = head instanceof Uint8Array ? head : new Uint8Array(0);
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return ".jpg";
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return ".png";
+  if (b.length >= 12 && String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return ".webp";
+  return null;
+}
+
+/** Фото это или видео: по полю kind из /claim, по content_type или по самим байтам. */
+export function isImageSource(asset, head) {
+  if (asset?.kind === "image") return true;
+  if (asset?.kind === "video") return false;
+  if (typeof asset?.content_type === "string" && /^image\//i.test(asset.content_type)) return true;
+  return imageExtension(head) !== null;
+}
+
+/**
+ * Аргументы ffmpeg для одного ролика. Видео — как раньше. Фото — один кадр,
+ * зацикленный на PHOTO_SECONDS, плюс тихая стереодорожка AAC (без звука часть
+ * площадок не принимает ролик). Всё из опций ffmpeg 5.1.
+ */
+export function buildRenderArgs({ input, output, filter, image = false, seconds = PHOTO_SECONDS }) {
+  const encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart"];
+  if (!image) return ["-y", "-i", input, "-vf", filter, ...encode, output];
+  return [
+    "-y",
+    "-loop", "1", "-framerate", String(PHOTO_FPS), "-t", String(seconds), "-i", input,
+    "-f", "lavfi", "-t", String(seconds), "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+    "-vf", `${filter},format=yuv420p`,
+    "-map", "0:v:0", "-map", "1:a:0",
+    "-r", String(PHOTO_FPS), "-shortest",
+    ...encode, "-b:a", "128k",
+    output,
+  ];
+}

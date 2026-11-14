@@ -67,6 +67,12 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .select("code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes")
       .eq("user_id", context.userId)
       .maybeSingle();
+    // Instagram через Zernio (0013): до миграции колонки нет — считаем, что не подключён.
+    const { data: insta } = await db
+      .from("profiles")
+      .select("instagram_username, zernio_account_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
       .select("id, status, created_at, source_count")
@@ -143,6 +149,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       niche: profile?.niche ?? null,
       codeWord: brief?.code_word ?? null,
       codeWordMode: parseCodeWordMode(saved?.code_word_mode),
+      instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
       /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
       brief: {
         about: saved?.about ?? "",
@@ -203,9 +210,17 @@ export const publishOutputs = createServerFn({ method: "POST" })
 
     const { firstAccount, createVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    let account;
+    // Свой Instagram пользователя (подключён через Zernio) — в приоритете; иначе общий аккаунт.
+    const { data: own } = await supabaseAdmin
+      .from("profiles")
+      .select("zernio_account_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    let account: { id: string; platform: string } | null = own?.zernio_account_id
+      ? { id: own.zernio_account_id, platform: "instagram" }
+      : null;
     try {
-      account = await firstAccount(key);
+      account ??= await firstAccount(key);
     } catch (e) {
       console.error("zernio accounts failed", e);
       return { ok: false as const, error: "Сервис публикации не ответил. Попробуй позже." };
