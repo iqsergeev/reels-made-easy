@@ -45,7 +45,12 @@ export function DemoEndedCard({
           ? `Бесплатное демо — одна партия. Следующая собирается по подписке: ${SUBSCRIPTION_PRICE} в месяц, ролики целиком и без водяного знака, публикация в аккаунт.`
           : "Загрузи новые подложки — соберём партию целиком и без водяного знака."}
       </p>
-      <Button variant="hero" size="xl" className="mt-5" onClick={next}>
+      <Button
+        variant="hero"
+        size="xl"
+        className="mt-5 h-auto min-h-14 w-full max-w-full whitespace-normal break-words px-4 py-3 text-center leading-snug sm:w-auto sm:px-8"
+        onClick={next}
+      >
         {paymentRequired
           ? `Создать следующую партию — ${SUBSCRIPTION_PRICE}/мес`
           : "Создать следующую партию"}
