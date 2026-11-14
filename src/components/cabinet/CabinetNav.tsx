@@ -1,4 +1,4 @@
-import { CalendarDays, Laugh, Settings, Wand2, type LucideIcon } from "lucide-react";
+import { CalendarDays, Settings, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { plural, type Screen } from "@/lib/cabinet-content";
 import type { CabinetQueue } from "@/lib/cabinet.functions";
@@ -11,20 +11,20 @@ const batchWord = (n: number) => plural(n, "партия", "партии", "па
  */
 export const REELS_TAB = "start" satisfies Screen;
 
-/** Экраны, которые относятся к вкладке «Reels»: загрузка, хуки, очередь, монтаж, готовые ролики. */
+/** Экраны, которые относятся к вкладке «Reels»: загрузка, хуки, очередь, монтаж, готовые ролики и мемы. */
 export function isReelsScreen(screen: Screen) {
   return (
     screen === REELS_TAB ||
     screen === "hooks" ||
     screen === "queued" ||
     screen === "magic" ||
-    screen === "done"
+    screen === "done" ||
+    screen === "memes"
   );
 }
 
 const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[] = [
   { id: REELS_TAB, label: "Reels", short: "Reels", icon: Wand2 },
-  { id: "memes", label: "Мемы", short: "Мемы", icon: Laugh },
   { id: "calendar", label: "Календарь", short: "Календарь", icon: CalendarDays },
   { id: "settings", label: "Настройки", short: "Настройки", icon: Settings },
 ];
