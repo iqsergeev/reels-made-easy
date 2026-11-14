@@ -359,9 +359,6 @@ function CabinetPage() {
               </Button>
             </div>
           )}
-          {loaded && (screen === "start" || screen === "queued" || screen === "done" || screen === "memes") && (
-            <QueueStatus queue={queue} />
-          )}
           {loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
@@ -373,13 +370,6 @@ function CabinetPage() {
               {batch && (
                 <Button variant="outline" size="sm" onClick={() => go("done")}>{t.page.toReady}</Button>
               )}
-            </div>
-          )}
-          {loaded && screen === "done" && activeBatches.length > 0 && (
-            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-              <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
-              <span>{t.page.stillInWork(activeBatches.length)}</span>
-              <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
             </div>
           )}
           {loaded && screen === "onboard" && (
@@ -472,19 +462,31 @@ function CabinetPage() {
 
           {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
 
-          {/* Настройки вкладки «Reels» — под основным содержимым. */}
-          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
+          {/* Вкладка «Reels»: сначала готовые ролики или загрузка, ниже статус и настройки. */}
+          {loaded && (screen === "start" || screen === "queued" || screen === "done" || screen === "memes") && (
             <div className="mt-10">
-              <NicheCard
-                brief={brief}
-                onChange={patchBrief}
-                onSave={() => {
-                  persistNiche(brief.niche);
-                  if (brief.codeWord.trim())
-                    void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
-                }}
-              />
-              <MemesCard onOpen={() => go("memes")} />
+              {screen === "done" && activeBatches.length > 0 && (
+                <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+                  <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
+                  <span>{t.page.stillInWork(activeBatches.length)}</span>
+                  <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
+                </div>
+              )}
+              <QueueStatus queue={queue} />
+              {(screen === "start" || screen === "queued" || screen === "done") && (
+                <>
+                  <NicheCard
+                    brief={brief}
+                    onChange={patchBrief}
+                    onSave={() => {
+                      persistNiche(brief.niche);
+                      if (brief.codeWord.trim())
+                        void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
+                    }}
+                  />
+                  <MemesCard onOpen={() => go("memes")} />
+                </>
+              )}
             </div>
           )}
 
