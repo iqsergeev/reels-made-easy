@@ -1,10 +1,10 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AUTH_READY, signIn, signUp, validate } from "@/lib/auth";
+import { AUTH_READY, hasSession, signIn, signUp, validate } from "@/lib/auth";
 
 type Mode = "signin" | "signup";
 
@@ -36,6 +36,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Уже вошёл (например, пришёл по ссылке «Войти» с лендинга) — сразу в кабинет,
+  // а не на форму входа, которая выглядит как «сессия слетела».
+  useEffect(() => {
+    let alive = true;
+    void hasSession().then((signedIn) => {
+      if (alive && signedIn) void navigate({ to: "/cabinet", replace: true });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [navigate]);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
