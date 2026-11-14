@@ -1,4 +1,4 @@
-import { CalendarDays, Settings, Wand2, type LucideIcon } from "lucide-react";
+import { CalendarDays, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { plural, type Screen } from "@/lib/cabinet-content";
 import type { CabinetQueue } from "@/lib/cabinet.functions";
@@ -23,10 +23,10 @@ export function isReelsScreen(screen: Screen) {
   );
 }
 
+/** «Настройки» в меню нет: они открываются кнопкой аккаунта вверху (и по ссылкам ?settings=). */
 const SECTIONS: { id: Screen; label: string; short: string; icon: LucideIcon }[] = [
   { id: REELS_TAB, label: "Reels", short: "Reels", icon: Wand2 },
   { id: "calendar", label: "Календарь", short: "Календарь", icon: CalendarDays },
-  { id: "settings", label: "Настройки", short: "Настройки", icon: Settings },
 ];
 
 /** «Reels» подсвечена и пока идёт монтаж, и когда ролики готовы. */
@@ -110,7 +110,8 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="flex">
+      {/* Два раздела: держим их по центру, чтобы на планшете не разъезжались по краям. */}
+      <div className="mx-auto flex max-w-[480px]">
         {SECTIONS.map((s) => {
           const active = isActive(s.id, screen);
           return (
