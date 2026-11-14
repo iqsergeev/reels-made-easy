@@ -127,9 +127,18 @@ export function BatchReady({
                   {t.ready.noPreview}
                 </div>
               )}
+              {o.hook && (
+                <span className="pointer-events-none absolute inset-x-[8%] top-1/2 -translate-y-1/2 text-center text-xs font-bold leading-snug text-white">
+                  <span className="inline-block rounded-md bg-black/45 px-2 py-1 shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
+                    {o.hook}
+                  </span>
+                </span>
+              )}
               {demo && (
-                <span className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-xs font-bold uppercase tracking-wider text-white/70">
-                  {t.ready.watermark}
+                <span className="pointer-events-none absolute inset-x-[8%] bottom-[11%] text-center text-[10px] font-bold uppercase tracking-wider text-white">
+                  <span className="inline-block rounded-sm bg-black/40 px-1.5 py-0.5 shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
+                    {t.ready.watermark}
+                  </span>
                 </span>
               )}
             </div>

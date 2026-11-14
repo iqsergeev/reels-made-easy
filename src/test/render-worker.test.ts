@@ -125,6 +125,31 @@ describe("render worker API", () => {
     const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));
     const response = await s.run(); expect(response.status).toBe(500); expect(await response.json()).toEqual({ error: "Worker operation failed" });
   });
+  it("claim adds watermark_text for a demo account in the batch language", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
+    const hasActivePlan = vi.fn().mockResolvedValue(false);
+    (s.store as WorkerStore).hasActivePlan = hasActivePlan;
+    const body = await (await s.run()).json();
+    expect(hasActivePlan).toHaveBeenCalledWith(owner);
+    expect(body.watermark_text).toBe("Хитрые Reels · демо");
+    expect(body.batch).toEqual({ id, user_id: owner });
+  });
+  it("claim uses the English demo watermark when the batch language is en", async () => {
+    const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", lang: "en" });
+    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
+    const body = await (await s.run()).json();
+    expect(body.watermark_text).toBe("Clever Reels · demo");
+  });
+  it("claim omits watermark_text for an active subscription", async () => {
+    const s = setup("claim");
+    const hasActivePlan = vi.fn().mockResolvedValue(true);
+    (s.store as WorkerStore).hasActivePlan = hasActivePlan;
+    const body = await (await s.run()).json();
+    expect(hasActivePlan).toHaveBeenCalledWith(owner);
+    expect(body).not.toHaveProperty("watermark_text");
+  });
 });
 import { scheduleSlots } from "@/lib/cabinet-content";
 describe("publish schedule", () => {

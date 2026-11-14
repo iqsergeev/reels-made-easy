@@ -5,6 +5,15 @@ import { fallbackHooks, type HookLang } from "./cabinet-content";
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
 export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null };
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
+export const DEMO_WATERMARK = {
+  ru: "Хитрые Reels · демо",
+  en: "Clever Reels · demo",
+} as const;
+
+export function demoWatermarkText(lang: string | null | undefined): string {
+  return lang === "en" ? DEMO_WATERMARK.en : DEMO_WATERMARK.ru;
+}
+
 export interface WorkerStore {
   claim(): Promise<WorkerBatch | null>;
   assets(batchId: string): Promise<{ object_path: string; file_name: string; hook_text?: string | null }[]>;
@@ -13,6 +22,8 @@ export interface WorkerStore {
   upload(path: string): Promise<string>;
   complete(id: string, outputs: WorkerOutput[]): Promise<boolean>;
   fail(id: string): Promise<boolean>;
+  /** If omitted, claim does not send watermark_text (older stores / tests). */
+  hasActivePlan?(userId: string): Promise<boolean>;
 }
 
 const sequence = z.number().int().min(1).max(10000);
@@ -74,7 +85,13 @@ export async function handleRenderWorker(
         const signed = await Promise.all(assets.map(async (asset, index) => ({
           sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: approved[index] || hooks[index]!,
         })));
-        return json({ batch: { id: batch.id, user_id: batch.user_id }, assets: signed });
+        // Optional field: older workers ignore it. Paid batches omit it so the video stays clean.
+        const paid = store.hasActivePlan ? await store.hasActivePlan(batch.user_id) : true;
+        return json({
+          batch: { id: batch.id, user_id: batch.user_id },
+          assets: signed,
+          ...(paid ? {} : { watermark_text: demoWatermarkText(info?.lang) }),
+        });
       } catch {
         await store.fail(batch.id);
         throw new Error("Could not prepare source assets");

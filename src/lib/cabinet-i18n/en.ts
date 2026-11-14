@@ -257,7 +257,7 @@ export const en: CabinetDict = {
   hooks: {
     eyebrow: "Step 2 of 3 · hooks",
     title: "Hooks for your clips",
-    lead: "This is the text on the first frame. Every hook has the code word: viewers type it in the comments. Edit the text if you like, then start editing.",
+    lead: "This is the text in the middle of the reel; it stays on screen until the end. Every hook has the code word: viewers type it in the comments. Edit the text if you like, then start editing.",
     codeWord: "Code word",
     regenerateAll: "Regenerate all",
     templates: "Generation is unavailable right now — we used proven templates for your niche.",
