@@ -73,30 +73,33 @@ export function BatchReady({
 
       {!demo && (
         <>
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div className="mt-5 flex min-w-0 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
             <span className="text-sm text-muted-foreground">{t.ready.scheduleFor}</span>
-            {PERIODS.map((p) => (
-              <ChoiceChip
-                key={p.id}
-                active={p.id === period.id}
-                onClick={() => onPeriod(p.id)}
-                className="h-11 rounded-full px-5 text-sm"
-              >
-                {t.periods[p.id].label}
-              </ChoiceChip>
-            ))}
+            <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-wrap sm:gap-2.5">
+              {PERIODS.map((p) => (
+                <ChoiceChip
+                  key={p.id}
+                  active={p.id === period.id}
+                  onClick={() => onPeriod(p.id)}
+                  className="flex h-11 min-w-0 flex-1 items-center justify-center px-2 text-center text-xs sm:flex-none sm:rounded-full sm:px-5 sm:text-sm"
+                >
+                  {t.periods[p.id].label}
+                </ChoiceChip>
+              ))}
+            </div>
           </div>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Button
               variant="hero"
               size="xl"
+              className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
               disabled={!pending.length || busy !== null}
               onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
             >
               {busy === "all" && <LoaderCircle className="animate-spin" />}
               {t.ready.publishAll}
             </Button>
-            <Button variant="outline" size="xl" onClick={onNewBatch}>
+            <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={onNewBatch}>
               {t.ready.next}
             </Button>
           </div>
