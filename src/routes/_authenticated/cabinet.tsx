@@ -362,20 +362,6 @@ function CabinetPage() {
           {loaded && (screen === "start" || screen === "queued" || screen === "done" || screen === "memes") && (
             <QueueStatus queue={queue} />
           )}
-          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
-            <NicheCard
-              brief={brief}
-              onChange={patchBrief}
-              onSave={() => {
-                persistNiche(brief.niche);
-                if (brief.codeWord.trim())
-                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
-              }}
-            />
-          )}
-          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
-            <MemesCard onOpen={() => go("memes")} />
-          )}
           {loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
@@ -485,6 +471,22 @@ function CabinetPage() {
           )}
 
           {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
+
+          {/* Настройки вкладки «Reels» — под основным содержимым. */}
+          {loaded && (screen === "start" || screen === "queued" || screen === "done") && (
+            <div className="mt-10">
+              <NicheCard
+                brief={brief}
+                onChange={patchBrief}
+                onSave={() => {
+                  persistNiche(brief.niche);
+                  if (brief.codeWord.trim())
+                    void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
+                }}
+              />
+              <MemesCard onOpen={() => go("memes")} />
+            </div>
+          )}
 
           {screen === "calendar" &&
             (connected ? (
