@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
-  saveNiche,
   type CabinetBatch,
   type CabinetOutput,
   type CabinetQueue,
@@ -17,10 +16,14 @@ import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar, QueueStatus } from "@/components/cabinet/CabinetNav";
-import { OnboardStep } from "@/components/cabinet/OnboardStep";
+import { OnboardStep, type OnboardResult } from "@/components/cabinet/OnboardStep";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
+import { saveBrief } from "@/lib/brief.functions";
+import { finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
+import { parseConnectReturn, stripConnectParams, type ConnectReturn } from "@/lib/instagram-connect";
+import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
@@ -29,7 +32,8 @@ import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { PaywallCard } from "@/components/cabinet/PaywallCard";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
-import { Eyebrow, Lead } from "@/components/cabinet/ChoiceChip";
+import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
+import { Eyebrow } from "@/components/cabinet/ChoiceChip";
 import { subscriptionPrice } from "@/lib/plan";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -82,11 +86,19 @@ function CabinetPage() {
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
   /** Демо: три загруженные подложки ждут утверждения хуков. */
   const [clips, setClips] = useState<UploadedClip[]>([]);
-  /** Наблюдения из разбора Instagram-скриншотов — подсказка для генерации хуков. */
-  const [scanNotes, setScanNotes] = useState<string[]>([]);
   /** Период публикации по умолчанию: две недели. Селектор на экране готовых роликов убран. */
   const period: PeriodId = "two";
+  /** Instagram, подключённый через Zernio (@username), или null. */
+  const [instagram, setInstagram] = useState<{ username: string } | null>(null);
+  /** Демо-календарь показан (подключён настоящий Instagram или нажали «Подключить» в прототипе). */
   const [connected, setConnected] = useState(false);
+  /** Вернулись с OAuth Instagram: из онбординга или из «Календаря». */
+  const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
+  const igReturnRef = useRef<ConnectReturn | null>(null);
+  const [igBusy, setIgBusy] = useState(false);
+  const [igError, setIgError] = useState(false);
+  const startConnect = useServerFn(startInstagramConnect);
+  const finishConnect = useServerFn(finishInstagramConnect);
   const [progress, setProgress] = useState(0);
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
@@ -105,8 +117,8 @@ function CabinetPage() {
   /** Демо израсходовано и подписки нет (по данным сервера). */
   const [paymentRequired, setPaymentRequired] = useState(false);
   const loadState = useServerFn(getCabinetState);
-  const storeNiche = useServerFn(saveNiche);
   const storeCodeWord = useServerFn(saveCodeWord);
+  const storeBrief = useServerFn(saveBrief);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки». */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
@@ -130,6 +142,44 @@ function CabinetPage() {
     const rest = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
   }, []);
+
+  /** Возврат с OAuth Instagram (Zernio): разбираем адрес и сразу чистим его. */
+  useEffect(() => {
+    const ret = parseConnectReturn(window.location.search);
+    if (!ret) return;
+    window.history.replaceState({}, "", window.location.pathname + stripConnectParams(window.location.search));
+    igReturnRef.current = ret;
+    setIgReturn(ret);
+    if (ret.from !== "calendar") return;
+    if (!ret.ok) {
+      setIgError(true);
+      return;
+    }
+    // Из «Календаря»: нишу не трогаем, только сохраняем аккаунт.
+    setIgBusy(true);
+    void finishConnect({ data: { accountId: ret.accountId, infer: false } })
+      .then((res) => {
+        if (!res.ok) return setIgError(true);
+        setInstagram({ username: res.username });
+        setConnected(true);
+      })
+      .catch(() => setIgError(true))
+      .finally(() => setIgBusy(false));
+  }, [finishConnect]);
+
+  /** «Подключить Instagram» в «Календаре»: оплата не нужна, по подписке — только публикация. */
+  const connectInstagram = async () => {
+    setIgError(false);
+    setIgBusy(true);
+    try {
+      const res = await startConnect({ data: { origin: window.location.origin, from: "calendar" } });
+      if (!res.ok) throw new Error(res.error);
+      window.location.assign(res.url);
+    } catch {
+      setIgError(true);
+      setIgBusy(false);
+    }
+  };
 
   /** Возврат со страницы оплаты: подписку открывает вебхук, поэтому ждём его. */
   useEffect(() => {
@@ -193,10 +243,30 @@ function CabinetPage() {
       setPaymentRequired(st.paymentRequired);
       setQueue(st.queue);
       setActiveBatches(st.activeBatches);
+      if (st.instagram) {
+        setInstagram(st.instagram);
+        setConnected(true);
+      }
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
-      if (pickScreen && !openSettings.current) {
+      // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
+      setBrief((b) => ({
+        ...b,
+        codeWordMode: st.codeWordMode,
+        about: b.about || st.brief.about,
+        site: b.site || st.brief.site,
+        product: b.product || st.brief.product,
+        audience: b.audience || st.brief.audience,
+        tone: b.about || b.product ? b.tone : st.brief.tone,
+        notes: b.notes.length ? b.notes : st.brief.notes,
+      }));
+      const ig = igReturnRef.current;
+      if (pickScreen && ig) {
+        // Только что вернулись с Instagram — показываем экран, с которого уходили.
+        igReturnRef.current = null;
+        setScreen(ig.from === "calendar" ? "calendar" : "onboard");
+      } else if (pickScreen && !openSettings.current) {
         if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
         else if (st.niche || st.batch) setScreen("start");
@@ -253,8 +323,31 @@ function CabinetPage() {
     };
   }, [refreshAuto]);
 
-  const persistNiche = (niche: Brief["niche"]) => {
-    if (niche) void storeNiche({ data: { niche } }).catch(() => undefined);
+  /** Бриф в профиль: ниша и всё, что нужно генерации хуков следующих партий. */
+  const persistBrief = (b: Pick<Brief, "niche" | "product" | "audience" | "tone" | "about" | "site" | "notes">) => {
+    void storeBrief({
+      data: {
+        niche: b.niche || null,
+        about: b.about.slice(0, 600),
+        site: b.site.slice(0, 300),
+        product: b.product.slice(0, 200),
+        audience: b.audience.slice(0, 200),
+        tone: b.tone,
+        notes: b.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+      },
+    }).catch(() => undefined);
+  };
+
+  /** Кодовое слово и режим выбраны при создании партии — запоминаем в профиле. */
+  const persistCodeWord = (patch: Pick<Brief, "codeWord" | "codeWordMode">) => {
+    const codeWord = patch.codeWordMode === "none" ? "" : normalizeCodeWord(patch.codeWord);
+    patchBrief({ codeWord, codeWordMode: patch.codeWordMode });
+    void storeCodeWord({
+      data: {
+        ...(codeWord ? { codeWord } : {}),
+        mode: patch.codeWordMode,
+      },
+    }).catch(() => undefined);
   };
 
   const go = (next: Screen) => {
@@ -262,7 +355,7 @@ function CabinetPage() {
     setScreen(next);
   };
 
-  /** «Reels» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
+  /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
     if (next === "start" && screen !== "queued" && screen !== "done") {
       if (activeBatches.length) return go("queued");
@@ -299,6 +392,11 @@ function CabinetPage() {
   const nicheLabel = niche ? t.niches[niche.id].label : t.page.nicheNone;
   /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
   const locked = paymentRequired && plan !== "active";
+  const showSubscribeCta = canShowSubscribeCta({
+    screen,
+    hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
+  });
+
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -311,6 +409,7 @@ function CabinetPage() {
 
   /** «Оформить подписку»: к карточке оплаты на этом экране, а если её нет — на экран оплаты. */
   const openPaywall = () => {
+    if (!showSubscribeCta) return;
     const card = document.getElementById("paywall");
     if (card) {
       card.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -375,15 +474,20 @@ function CabinetPage() {
           )}
           {loaded && screen === "onboard" && (
             <OnboardStep
-              brief={brief}
-              onChange={patchBrief}
-              onScanNotes={setScanNotes}
-              onFinish={() => {
-                const niche = brief.niche || "expert";
-                if (!brief.niche) patchBrief({ niche });
-                persistNiche(niche);
-                if (brief.codeWord.trim())
-                  void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
+              igReturn={igReturn?.from === "onboard" ? igReturn : null}
+              onDone={(result: OnboardResult) => {
+                const next = { ...result, niche: result.niche || ("expert" as const) };
+                patchBrief(next);
+                persistBrief(next);
+                setIgReturn(null);
+                go("start");
+              }}
+              onSkip={() => {
+                // «Пропустить»: ниша по умолчанию, чтобы кабинет не вернул на онбординг.
+                const next = { ...brief, niche: brief.niche || ("expert" as const) };
+                patchBrief({ niche: next.niche });
+                persistBrief(next);
+                setIgReturn(null);
                 go("start");
               }}
             />
@@ -395,6 +499,9 @@ function CabinetPage() {
             <StartStep
               niche={brief.niche}
               mode={plan === "active" ? "full" : "demo"}
+              codeWord={brief.codeWord}
+              codeWordMode={brief.codeWordMode}
+              onCodeWord={persistCodeWord}
               onQueued={() => void refresh(true)}
               onUploaded={(next) => {
                 setClips(next);
@@ -407,8 +514,7 @@ function CabinetPage() {
             <HookPreview
               clips={clips}
               brief={brief}
-              notes={scanNotes}
-              onCodeWord={(codeWord) => patchBrief({ codeWord })}
+              onCodeWord={(patch) => patchBrief(patch)}
               onQueued={() => {
                 setClips([]);
                 void refresh(true);
@@ -439,7 +545,6 @@ function CabinetPage() {
             ) : (
               <section className="max-w-[760px]">
                 <h1 className="text-[32px] leading-tight">{t.page.emptyQueueTitle}</h1>
-                <p className="mt-3 text-muted-foreground">{t.page.emptyQueueText}</p>
                 <Button variant="hero" size="xl" className="mt-6" onClick={() => go("start")}>{t.page.uploadVideo}</Button>
               </section>
             ))}
@@ -462,7 +567,7 @@ function CabinetPage() {
 
           {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
 
-          {/* Вкладка «Reels»: сначала готовые ролики или загрузка, ниже статус и настройки. */}
+          {/* Вкладка «Студия»: сначала готовые ролики или загрузка, ниже статус и настройки. */}
           {loaded && (screen === "start" || screen === "queued" || screen === "done" || screen === "memes") && (
             <div className="mt-10">
               {screen === "done" && activeBatches.length > 0 && (
@@ -478,11 +583,7 @@ function CabinetPage() {
                   <NicheCard
                     brief={brief}
                     onChange={patchBrief}
-                    onSave={() => {
-                      persistNiche(brief.niche);
-                      if (brief.codeWord.trim())
-                        void storeCodeWord({ data: { codeWord: brief.codeWord } }).catch(() => undefined);
-                    }}
+                    onSave={() => persistBrief(brief)}
                   />
                   <MemesCard onOpen={() => go("memes")} />
                 </>
@@ -492,25 +593,24 @@ function CabinetPage() {
 
           {screen === "calendar" &&
             (connected ? (
-              <AutopostCalendar onDisconnect={() => setConnected(false)} />
+              <AutopostCalendar username={instagram?.username ?? ""} onDisconnect={() => setConnected(false)} />
             ) : (
-              <AutopostOffer onConnect={() => setConnected(true)} />
+              <AutopostOffer busy={igBusy} error={igError} onConnect={() => void connectInstagram()} />
             ))}
 
           {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
-          {screen === "subscribe" && (
+          {screen === "subscribe" && showSubscribeCta && (
             <section className="max-w-[760px]">
               <Eyebrow>{t.page.subscribeEyebrow}</Eyebrow>
               <h1 className="mt-2 text-[32px] leading-tight">{t.page.subscribeTitle(subscriptionPrice(lang))}</h1>
-              <Lead>{t.page.subscribeLead}</Lead>
               <PaywallCard email={email} total={total} />
             </section>
           )}
 
           <CabinetFooter />
 
-          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && (
+          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && (
             <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
           )}
         </main>

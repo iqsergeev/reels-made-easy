@@ -27,7 +27,6 @@ export function MagicStep({
   return (
     <>
       <h1 className="text-[32px] leading-tight">{t.magic.title}</h1>
-      <p className="mt-3 text-muted-foreground">{t.magic.lead}</p>
 
       <div
         className="mt-6 h-3.5 max-w-[760px] overflow-hidden rounded-full bg-secondary"

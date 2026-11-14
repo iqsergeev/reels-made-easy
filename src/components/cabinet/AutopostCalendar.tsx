@@ -6,7 +6,7 @@ import { useT } from "@/lib/cabinet-i18n";
 /** Слоты до этого индекса считаем уже опубликованными. */
 const PUBLISHED_UNTIL = 4;
 
-export function AutopostCalendar({ onDisconnect }: { onDisconnect: () => void }) {
+export function AutopostCalendar({ onDisconnect, username = "" }: { onDisconnect: () => void; username?: string }) {
   const t = useT();
   const DEMO_HOOKS = t.calendar.demoHooks;
   return (
@@ -14,7 +14,7 @@ export function AutopostCalendar({ onDisconnect }: { onDisconnect: () => void })
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[32px] leading-tight">{t.calendar.title}</h1>
-          <p className="mt-2 text-muted-foreground">{t.calendar.sub}</p>
+          {username && <p className="mt-2 text-muted-foreground">@{username}</p>}
         </div>
         <span className="inline-flex min-h-9 items-center rounded-full bg-peach px-4 text-[13px] font-bold text-peach-foreground">
           {t.calendar.autopilot}
@@ -95,7 +95,6 @@ export function AutopostCalendar({ onDisconnect }: { onDisconnect: () => void })
           className="min-w-0 flex-1 basis-[280px] rounded-lg border border-peach/60 bg-accent p-6"
         >
           <h2 className="text-[17px]">{t.calendar.nextTitle}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{t.calendar.nextText}</p>
           <Button variant="hero" size="lg" className="mt-4">
             {t.calendar.buildNow}
           </Button>

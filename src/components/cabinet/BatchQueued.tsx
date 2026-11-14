@@ -1,6 +1,5 @@
-import { Clock3, FileVideo, LoaderCircle, RefreshCw } from "lucide-react";
+import { Clock3, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Lead } from "./ChoiceChip";
 import type { CabinetBatch } from "@/lib/cabinet.functions";
 import { useT } from "@/lib/cabinet-i18n";
 
@@ -43,7 +42,6 @@ export function BatchQueued({
       <h1 className="mt-5 text-[32px] leading-tight">
         {processing ? t.queue.building : t.queue.queued}
       </h1>
-      <Lead>{t.queue.lead}</Lead>
 
       <ul className="mt-6 space-y-3">
         {batches.map((b, i) => {
@@ -67,20 +65,11 @@ export function BatchQueued({
                   }
                 />
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {b.status === "processing"
-                  ? t.queue.buildingNote(b.sourceCount)
-                  : t.queue.waitingNote}
-              </p>
             </li>
           );
         })}
       </ul>
 
-      <div className="mt-6 flex items-start gap-3 rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
-        <FileVideo className="mt-0.5 size-5 shrink-0 text-brand" aria-hidden="true" />
-        <p>{t.queue.safe}</p>
-      </div>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button variant="outline" size="lg" onClick={onRefresh} disabled={refreshing}>
           <RefreshCw className={refreshing ? "animate-spin" : undefined} aria-hidden="true" />{" "}
