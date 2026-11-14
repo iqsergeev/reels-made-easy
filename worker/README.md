@@ -32,3 +32,16 @@ To run the filter test against a specific ffmpeg build:
 ```
 REELS_TEST_FFMPEG=/path/to/ffmpeg-5.1 REELS_TEST_FONT=/path/to/NotoSans-Bold.ttf npx vitest run worker
 ```
+
+## Text contrast and position
+
+Before each render the worker measures background brightness where the text will sit (`analysis.mjs`):
+5 frames across the clip (one for stills), scaled to the 1080×1920 frame and averaged down to 108×192 gray,
+then the hook and watermark regions are cut out. `contrast.mjs` picks a style from the 10th/90th luma
+percentiles: dark → white text on a dark box (the old look), light → near-black text on a white box,
+busy/mixed → white text, denser box and thicker stroke. Box opacity grows until the worst-case WCAG
+contrast is ≥ 4.5. Any analysis error falls back to the old look.
+
+- `REELS_AUTO_CONTRAST=0` disables the analysis.
+- `REELS_HOOK_POSITION=top` moves the hook to the top third (block centered at 22% of the height);
+  the default is `center`. The analysis always measures the region actually used.
