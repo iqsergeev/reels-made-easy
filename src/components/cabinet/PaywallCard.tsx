@@ -64,13 +64,35 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
       className="mt-7 max-w-[760px] rounded-xl border border-peach/60 bg-accent p-6"
     >
       <h2 className="text-[20px]">{t.paywall.title}</h2>
-      <p className="mt-2 text-sm text-muted-foreground">{t.paywall.text(total)}</p>
-
-      <div className="mt-4 font-display text-[28px] font-bold">
+      <p className="mt-3 text-sm font-semibold">{t.paywall.subscriptionLabel}</p>
+      <div className="mt-1 font-display text-[28px] font-bold">
         {price}{" "}
         <span className="font-sans text-[15px] font-medium text-muted-foreground">
           {t.paywall.perMonth}
         </span>
+      </div>
+
+      <ul className="mt-4 space-y-2 text-sm">
+        {t.paywall.includes(total).map((item) => (
+          <li key={item} className="flex gap-2">
+            <span
+              className="mt-[7px] size-1.5 shrink-0 rounded-full bg-foreground/70"
+              aria-hidden="true"
+            />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-4 rounded-lg border border-border bg-card/80 px-4 py-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <div className="text-sm font-semibold">{t.paywall.addonTitle}</div>
+          <div className="whitespace-nowrap text-sm font-semibold">
+            {t.autopost.price}{" "}
+            <span className="font-medium text-muted-foreground">{t.autopost.perMonth}</span>
+          </div>
+        </div>
+        <p className="mt-1 text-[13px] text-muted-foreground">{t.paywall.addonNote}</p>
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -131,7 +153,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
 
       <Button variant="hero" size="xl" className="mt-5" onClick={() => void pay()} disabled={busy}>
         {busy && <LoaderCircle className="animate-spin" />}
-        {busy ? t.paywall.opening : t.paywall.subscribe}
+        {busy ? t.paywall.opening : t.paywall.subscribeFor(price)}
       </Button>
 
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground">

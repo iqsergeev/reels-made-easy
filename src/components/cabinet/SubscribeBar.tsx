@@ -52,6 +52,11 @@ export function SubscribeBar({
           onClick={onSubscribe}
         >
           <Sparkles aria-hidden="true" /> {t.subscribeBar.button}
+          <span className="md:hidden">
+            {" · "}
+            {subscriptionPrice(lang)}
+            {t.subscribeBar.perMonth}
+          </span>
         </Button>
       </div>
     </div>
