@@ -29,7 +29,8 @@ describe("cabinet dictionaries", () => {
   it("list arrays have the same length", () => {
     expect(en.paywall.includes(3)).toHaveLength(ru.paywall.includes(3).length);
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
-    expect(en.calendar.weekDays).toHaveLength(ru.calendar.weekDays.length);
+    expect(en.calendar.slotsNote).toBeTruthy();
+    expect(ru.calendar.slotsNote).toBeTruthy();
     expect(Object.keys(en.memes.clips).sort()).toEqual(Object.keys(ru.memes.clips).sort());
   });
   it("en has no Cyrillic outside the language switch labels", () => {

@@ -33,6 +33,8 @@ export type Database = {
           niche: string | null
           subscription_expires_at: string | null
           subscription_status: string
+          autopost_expires_at: string | null
+          autopost_status: string
           user_id: string
         }
         Insert: {
@@ -53,6 +55,8 @@ export type Database = {
           niche?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
+          autopost_expires_at?: string | null
+          autopost_status?: string
           user_id: string
         }
         Update: {
@@ -73,6 +77,8 @@ export type Database = {
           niche?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
+          autopost_expires_at?: string | null
+          autopost_status?: string
           user_id?: string
         }
         Relationships: []

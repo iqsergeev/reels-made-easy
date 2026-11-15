@@ -3,8 +3,8 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 
 /**
- * Автопубликация. «Подключить Instagram» ведёт на OAuth Zernio и оплаты не требует:
- * по подписке закрыта только публикация (publishOutputs проверяет подписку).
+ * «Подключить Instagram» ведёт на OAuth Zernio и оплаты не требует:
+ * публикация в Zernio закрыта опцией автопубликации.
  */
 export function AutopostOffer({
   onConnect,

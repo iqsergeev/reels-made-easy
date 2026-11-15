@@ -133,6 +133,12 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
       console.error("owner reset: profile reset failed", profileError.message);
       return { ok: false as const, error: "Партии удалены, но профиль не сброшен." };
     }
+    // Колонки аддона есть только после 0015 — отдельный апдейт, чтобы сброс работал и до миграции.
+    const { error: autopostError } = await db
+      .from("profiles")
+      .update({ autopost_status: "none", autopost_expires_at: null })
+      .eq("user_id", userId);
+    if (autopostError) console.error("owner reset: autopost reset skipped", autopostError.message);
 
     console.info("owner test reset", {
       batches: batches?.length ?? 0,
@@ -174,5 +180,36 @@ export const ownerSetTestSubscription = createServerFn({ method: "POST" })
       ok: true as const,
       active: data.active,
       expiresAt: rows[0]?.subscription_expires_at ?? null,
+    };
+  });
+
+/**
+ * «Включить автопубликацию» для теста: те же поля, что позже будет писать вебхук
+ * аддона 590 ₽. До появления оферты в lava.top это единственный способ проверить
+ * публикацию в Zernio по слотам календаря. Выключение — status none.
+ */
+export const ownerSetTestAutopost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ active: z.boolean() }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (!(await verifyOwner(context))) return FORBIDDEN;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const patch = data.active
+      ? { autopost_status: "active", autopost_expires_at: testSubscriptionExpiresAt() }
+      : { autopost_status: "none", autopost_expires_at: null };
+    const { data: rows, error } = await db
+      .from("profiles")
+      .update(patch)
+      .eq("user_id", context.userId)
+      .select("autopost_status, autopost_expires_at");
+    if (error || !rows?.length) {
+      console.error("owner test autopost failed", error?.message);
+      return { ok: false as const, error: "Не удалось изменить автопубликацию." };
+    }
+    console.info("owner test autopost", { active: data.active });
+    return {
+      ok: true as const,
+      active: data.active,
+      expiresAt: rows[0]?.autopost_expires_at ?? null,
     };
   });

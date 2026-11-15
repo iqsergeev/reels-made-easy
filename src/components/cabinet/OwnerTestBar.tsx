@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { isOwnerTestUser } from "@/lib/owner-test";
-import { ownerResetCabinet, ownerSetTestSubscription } from "@/lib/owner-test.functions";
+import { ownerResetCabinet, ownerSetTestAutopost, ownerSetTestSubscription } from "@/lib/owner-test.functions";
 import { useT } from "@/lib/cabinet-i18n";
 import type { Plan } from "@/lib/plan";
 
@@ -23,13 +23,15 @@ import type { Plan } from "@/lib/plan";
  */
 export function OwnerTestBar({
   plan,
+  autopostActive = false,
   onReset,
   onSubscription,
 }: {
   plan: Plan;
+  autopostActive?: boolean;
   /** Кабинет сброшен — открыть его заново с онбординга. */
   onReset: () => void;
-  /** Тестовая подписка включена или выключена — обновить состояние кабинета. */
+  /** Тестовая подписка или автопубликация изменены — обновить состояние кабинета. */
   onSubscription: () => void;
 }) {
   const t = useT();
@@ -40,6 +42,7 @@ export function OwnerTestBar({
   const [confirm, setConfirm] = useState<{ processing: number } | null>(null);
   const reset = useServerFn(ownerResetCabinet);
   const setSubscription = useServerFn(ownerSetTestSubscription);
+  const setAutopost = useServerFn(ownerSetTestAutopost);
 
   useEffect(() => {
     let alive = true;
@@ -98,6 +101,20 @@ export function OwnerTestBar({
     }
   }
 
+  async function toggleAutopost() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await setAutopost({ data: { active: !autopostActive } });
+      if (res.ok) onSubscription();
+      else fail(res);
+    } catch {
+      setError(t.ownerTest.failed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div
       role="region"
@@ -123,6 +140,14 @@ export function OwnerTestBar({
           onClick={() => void toggleSubscription()}
         >
           {plan === "active" ? t.ownerTest.subOff : t.ownerTest.subOn}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void toggleAutopost()}
+        >
+          {autopostActive ? t.ownerTest.autopostOff : t.ownerTest.autopostOn}
         </Button>
       </div>
       {error && (
