@@ -39,9 +39,14 @@ import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
-import { profileAnchor, settingsLinkSection, type ProfileSection } from "@/lib/profile-sections";
+import {
+  profileAnchor,
+  settingsAnchor,
+  settingsLinkSection,
+  type ProfileSection,
+} from "@/lib/profile-sections";
+import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
-import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
   DEFAULT_STUDIO_KIND,
@@ -62,8 +67,8 @@ import {
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
     meta: [
-      { title: "Хитрые Reels — личный кабинет" },
-      { property: "og:title", content: "Хитрые Reels — личный кабинет" },
+      { title: "Хитрые Reels - личный кабинет" },
+      { property: "og:title", content: "Хитрые Reels - личный кабинет" },
       {
         property: "og:description",
         content: "Твоя ниша, подложки и готовые Reels на выбранный период.",
@@ -140,8 +145,10 @@ function CabinetPage() {
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки профиля», раздел «Аккаунт». */
+  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки аккаунта» на нужном разделе. */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
+  /** К какому разделу «Настроек аккаунта» прокрутить один раз после загрузки. */
+  const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | null>(null);
   const openSettings = useRef(false);
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
   const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
@@ -158,9 +165,9 @@ function CabinetPage() {
     const target = settingsLinkSection(params.get("settings"));
     if (!target) return;
     openSettings.current = true;
-    setSettingsLink(target.link);
-    setScreen("profile");
-    setProfileFocus(target.section);
+    setSettingsLink(target);
+    setSettingsFocus(target);
+    setScreen("settings");
     params.delete("settings");
     const rest = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
@@ -361,6 +368,14 @@ function CabinetPage() {
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
   }, [loaded, screen, profileFocus]);
 
+  /** Открыли «Настройки аккаунта» по ссылке из письма — прокручиваем к почте или паролю. */
+  useEffect(() => {
+    if (!loaded || screen !== "settings" || !settingsFocus) return;
+    const id = settingsAnchor(settingsFocus);
+    setSettingsFocus(null);
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+  }, [loaded, screen, settingsFocus]);
+
   /** На экране очереди обновление само переключает на готовые ролики. */
   const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
 
@@ -427,11 +442,17 @@ function CabinetPage() {
     setScreen(next);
   };
 
-  /** «Настройки профиля» сразу на нужном разделе: из «Студии», «Календаря», меню аккаунта. */
+  /** «Профиль» сразу на нужном разделе: из «Студии» и «Календаря». */
   const openProfile = (section: ProfileSection | null = null) => {
     go("profile");
     if (section) setProfileFocus(section);
     else window.scrollTo({ top: 0 });
+  };
+
+  /** «Настройки аккаунта» (язык, почта, пароль, документы): из меню аккаунта и из «Профиля». */
+  const openAccountSettings = () => {
+    go("settings");
+    window.scrollTo({ top: 0 });
   };
 
   /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
@@ -508,7 +529,7 @@ function CabinetPage() {
             {t.page.nicheHeader(nicheLabel)}
           </span>
           <ThemeToggle />
-          <AccountMenu onSettings={screen === "onboard" ? undefined : () => openProfile("account")} />
+          <AccountMenu onSettings={screen === "onboard" ? undefined : openAccountSettings} />
         </div>
       </header>
       <OwnerTestBar
@@ -749,13 +770,20 @@ function CabinetPage() {
               email={email}
               total={total}
               demoRemaining={demoRemaining}
-              passwordReset={settingsLink === "password"}
+              onOpenAccountSettings={openAccountSettings}
             />
           )}
 
-          <CabinetFooter />
+          {loaded && screen === "settings" && (
+            <CabinetSettings
+              passwordReset={settingsLink === "password"}
+              onBack={() => openProfile()}
+            />
+          )}
 
-          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && screen !== "profile" && (
+          {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
+
+          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && screen !== "profile" && screen !== "settings" && (
             <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
           )}
         </main>

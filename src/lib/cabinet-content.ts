@@ -24,7 +24,7 @@ export const NICHES: Niche[] = [
     id: "beauty",
     label: "Бьюти и уход",
     sampleHook: "Эта ошибка в уходе старит на пять лет",
-    placeholders: ["Уход и процедуры", "Женщинам 30–45, которые…"],
+    placeholders: ["Уход и процедуры", "Женщинам 30-45, которые…"],
   },
   {
     id: "realty",
@@ -54,7 +54,7 @@ export const NICHES: Niche[] = [
 
 export const DEFAULT_PLACEHOLDERS: [string, string] = [
   "Например: консультации по питанию",
-  "Например: женщинам 30–45",
+  "Например: женщинам 30-45",
 ];
 
 export type PeriodId = "week" | "two" | "month";
@@ -152,7 +152,17 @@ export const EMPTY_BRIEF: Brief = {
 
 /** Экраны кабинета. Онбординг показывается один раз, пока ниша не выбрана. */
 export type Screen =
-  "onboard" | "start" | "hooks" | "queued" | "magic" | "done" | "memes" | "calendar" | "profile";
+  | "onboard"
+  | "start"
+  | "hooks"
+  | "queued"
+  | "magic"
+  | "done"
+  | "memes"
+  | "calendar"
+  | "profile"
+  /** «Настройки аккаунта»: не вкладка, открываются из меню аккаунта и из «Профиля». */
+  | "settings";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {

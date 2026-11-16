@@ -13,7 +13,7 @@ import { useT } from "@/lib/cabinet-i18n";
 
 /** Две буквы для кружка: начало адреса почты. */
 function initials(email: string | null) {
-  if (!email) return "—";
+  if (!email) return "-";
   return email.slice(0, 2).toUpperCase();
 }
 

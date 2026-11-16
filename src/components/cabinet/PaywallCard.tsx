@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Link } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -114,23 +113,8 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
           className="mt-0.5"
         />
         <span>
-          {t.paywall.agreeStart}
-          <Link
-            to="/oferta"
-            target="_blank"
-            className="underline underline-offset-2 hover:text-foreground"
-          >
-            {t.paywall.offer}
-          </Link>
-          ,{" "}
-          <Link
-            to="/privacy"
-            target="_blank"
-            className="underline underline-offset-2 hover:text-foreground"
-          >
-            {t.paywall.privacy}
-          </Link>
-          {t.paywall.agreeEnd(price)}
+          {/* Оферта и политика в кабинете только в «Аккаунт» → «Документы». */}
+          {t.paywall.agree(price)}
         </span>
       </label>
 

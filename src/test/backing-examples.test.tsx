@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { BACKING_EXAMPLES, BackingExamples } from "@/components/cabinet/BackingExamples";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
@@ -13,6 +13,17 @@ afterEach(() => {
 });
 
 describe("BackingExamples", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(new Blob(), { status: 200 }))),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("shows five muted looping inline examples with posters and captions", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -27,11 +38,82 @@ describe("BackingExamples", () => {
       expect(v.muted).toBe(true);
       expect(v.loop).toBe(true);
       expect(v.hasAttribute("playsinline")).toBe(true);
-      expect(v.getAttribute("preload")).toBe("none");
+      expect(v.getAttribute("preload")).toBe("auto");
       expect(v.getAttribute("src")).toBe(`/examples/podlozhka/ex${i + 1}.mp4`);
-      expect(v.getAttribute("poster")).toBe(`/examples/podlozhka/ex${i + 1}.jpg`);
+      expect(v.getAttribute("poster")).toBeNull();
+    });
+    const posters = document.querySelectorAll("figure img");
+    expect(posters).toHaveLength(5);
+    posters.forEach((img, i) => {
+      expect(img.getAttribute("src")).toBe(`/examples/podlozhka/ex${i + 1}.jpg`);
     });
     for (const caption of ru.upload.examples) expect(screen.getByText(caption)).toBeInTheDocument();
+  });
+
+  it("keeps a fixed 9:16 box and all five videos mounted", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <BackingExamples />
+      </LangProvider>,
+    );
+    const boxes = document.querySelectorAll("figure > div");
+    expect(boxes).toHaveLength(5);
+    boxes.forEach((box) => {
+      expect(box.className).toContain("aspect-[9/16]");
+      expect(box.querySelector("img")).not.toBeNull();
+      expect(box.querySelector("video")).not.toBeNull();
+    });
+  });
+
+  it("preloads every example video and poster as soon as the block mounts", async () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <BackingExamples />
+      </LangProvider>,
+    );
+    await waitFor(() => {
+      expect(document.head.querySelectorAll('link[rel="preload"][as="video"]')).toHaveLength(5);
+      expect(document.head.querySelectorAll('link[rel="preload"][as="image"]')).toHaveLength(5);
+    });
+    for (const name of BACKING_EXAMPLES) {
+      expect(
+        document.head.querySelector(`link[rel="preload"][as="video"][href="/examples/podlozhka/${name}.mp4"]`),
+      ).not.toBeNull();
+      expect(
+        document.head.querySelector(`link[rel="preload"][as="image"][href="/examples/podlozhka/${name}.jpg"]`),
+      ).not.toBeNull();
+    }
+    expect(fetch).toHaveBeenCalled();
+    const fetched = vi.mocked(fetch).mock.calls.map((c) => String(c[0]));
+    expect(fetched).toEqual(
+      expect.arrayContaining(
+        BACKING_EXAMPLES.flatMap((name) => [
+          `/examples/podlozhka/${name}.jpg`,
+          `/examples/podlozhka/${name}.mp4`,
+        ]),
+      ),
+    );
+  });
+
+  it("fades the video in once and does not reset currentTime afterwards", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <BackingExamples />
+      </LangProvider>,
+    );
+    const video = document.querySelector("video")!;
+    expect(video.classList.contains("opacity-0")).toBe(true);
+    act(() => {
+      video.dispatchEvent(new Event("loadeddata"));
+    });
+    expect(video.classList.contains("opacity-100")).toBe(true);
+    expect(video.classList.contains("opacity-0")).toBe(false);
+    video.currentTime = 1.25;
+    act(() => {
+      video.dispatchEvent(new Event("canplay"));
+    });
+    expect(video.classList.contains("opacity-100")).toBe(true);
+    expect(video.currentTime).toBe(1.25);
   });
 
   it("has captions for every example in both languages and no long dash", () => {
