@@ -1,82 +1,19 @@
-/** Определение языка сайта: сохранённый выбор, страна, Accept-Language, часовой пояс. */
+/** Определение языка сайта: сохранённый выбор, системный язык, иначе русский. */
 
 export type Lang = "ru" | "en";
-export type LangSource = "saved" | "country" | "languages" | "timezone" | "default";
+export type LangSource = "saved" | "languages" | "default";
 export type LangResolution = { lang: Lang; source: LangSource };
 
 export type DetectLangInput = {
   saved?: string | null;
-  country?: string | null;
   languages?: readonly string[];
-  timeZone?: string;
 };
 
-/** Языки, для которых показываем русский (как в прежнем detectLang). */
+/** В приложении есть только русский и английский. Эти языки на первом месте в списке системы тоже открывают русский. */
 export const RU_LANGS = ["ru", "uk", "be", "kk", "uz", "ky", "tg", "hy", "az"];
-
-/**
- * Страны того же круга, что и RU_LANGS: RU, BY, KZ, KG, UA, UZ, TJ, AM, AZ.
- * UA включена, потому что украинский уже был в списке языков.
- */
-export const CIS_COUNTRIES = new Set(["RU", "BY", "KZ", "KG", "UA", "UZ", "TJ", "AM", "AZ"]);
-
-export const RU_ZONES = [
-  "Europe/Moscow",
-  "Europe/Kaliningrad",
-  "Europe/Samara",
-  "Europe/Volgograd",
-  "Europe/Kirov",
-  "Europe/Astrakhan",
-  "Europe/Saratov",
-  "Europe/Ulyanovsk",
-  "Europe/Minsk",
-  "Asia/Yekaterinburg",
-  "Asia/Omsk",
-  "Asia/Novosibirsk",
-  "Asia/Krasnoyarsk",
-  "Asia/Irkutsk",
-  "Asia/Yakutsk",
-  "Asia/Vladivostok",
-  "Asia/Magadan",
-  "Asia/Kamchatka",
-  "Asia/Almaty",
-  "Asia/Tashkent",
-  "Asia/Bishkek",
-];
 
 export const LANG_KEY = "reels-lang";
 const LANG_MAX_AGE = 60 * 60 * 24 * 365;
-
-/** Заголовки страны: Lovable публикует на Cloudflare, плюс запасные CDN. */
-export const GEO_COUNTRY_HEADERS = [
-  "cf-ipcountry",
-  "x-vercel-ip-country",
-  "x-country-code",
-  "cloudfront-viewer-country",
-] as const;
-
-const IGNORED_COUNTRIES = new Set(["", "XX", "T1", "ZZ"]);
-
-export function normalizeCountry(value: string | null | undefined): string | null {
-  const country = value?.trim().toUpperCase() ?? "";
-  if (IGNORED_COUNTRIES.has(country) || !/^[A-Z]{2}$/.test(country)) return null;
-  return country;
-}
-
-export function countryFromHeaders(headers: { get(name: string): string | null }): string | null {
-  for (const name of GEO_COUNTRY_HEADERS) {
-    const country = normalizeCountry(headers.get(name));
-    if (country) return country;
-  }
-  return null;
-}
-
-export function countryFromRequest(request: Request): string | null {
-  const fromHeaders = countryFromHeaders(request.headers);
-  if (fromHeaders) return fromHeaders;
-  const cfCountry = (request as Request & { cf?: { country?: string } }).cf?.country;
-  return normalizeCountry(cfCountry);
-}
 
 /** Разбирает Accept-Language в список тегов по убыванию q. */
 export function parseAcceptLanguage(header: string | null | undefined): string[] {
@@ -101,30 +38,31 @@ export function parseLangCookie(cookieHeader: string | null | undefined): Lang |
   return value === "ru" || value === "en" ? value : null;
 }
 
-function preferredSupportedLang(languages: readonly string[]): Lang | null {
-  for (const tag of languages) {
-    const primary = tag.toLowerCase().split("-")[0] ?? "";
-    if (RU_LANGS.includes(primary)) return "ru";
-    if (primary === "en") return "en";
-  }
+/**
+ * Берём только первый (самый приоритетный) язык системы / Accept-Language.
+ * Если ниже в списке есть английский, его не используем: браузеры часто
+ * добавляют en сами, даже когда человек его не выбирал.
+ */
+export function preferredSupportedLang(languages: readonly string[]): Lang | null {
+  const tag = languages[0];
+  if (!tag) return null;
+  const primary = tag.toLowerCase().split("-")[0] ?? "";
+  if (primary === "en") return "en";
+  if (RU_LANGS.includes(primary)) return "ru";
   return null;
 }
 
 /**
- * Порядок: явный сохранённый выбор > страна (geo) > языки браузера/Accept-Language
- * > часовой пояс > английский.
+ * Порядок: явный сохранённый выбор > системный язык / Accept-Language
+ * > русский (если языка нет или он не поддержан).
  */
 export function resolveLang(input: DetectLangInput = {}): LangResolution {
   if (input.saved === "ru" || input.saved === "en") return { lang: input.saved, source: "saved" };
 
-  const country = normalizeCountry(input.country);
-  if (country) return { lang: CIS_COUNTRIES.has(country) ? "ru" : "en", source: "country" };
-
   const fromLanguages = preferredSupportedLang(input.languages ?? []);
   if (fromLanguages) return { lang: fromLanguages, source: "languages" };
 
-  if (input.timeZone && RU_ZONES.includes(input.timeZone)) return { lang: "ru", source: "timezone" };
-  return { lang: "en", source: "default" };
+  return { lang: "ru", source: "default" };
 }
 
 export function detectLang(input: DetectLangInput = {}): Lang {
