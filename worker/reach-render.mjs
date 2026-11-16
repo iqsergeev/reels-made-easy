@@ -1,5 +1,6 @@
 /**
- * Сборка охватного ролика: подложка клиента на длительность хука,
+ * Сборка охватного ролика: подложка клиента вместо заменяемого куска
+ * (начало или середина — см. reach-segment.mjs),
  * сохранённые текстовые слои (Noto Sans, кириллица, позиция/стиль/тайминг),
  * исходный хвост и оригинальная аудиодорожка без перекодирования.
  * Команды ffmpeg 5.1 (Debian 12): без text_align, enable=between допустим.
@@ -143,6 +144,23 @@ export function buildReachFilterComplex(options = {}) {
   return `[0:v]${hook};[1:v]${tail};${concat}`;
 }
 
+/**
+ * Кусок «середина»: [1] начало исходника до куска (head), [0] подложка на длину
+ * куска с текстом, [2] хвост после куска. Аудио исходника идёт целиком отдельно.
+ */
+export function buildReachMiddleFilterComplex(options = {}) {
+  const head = `[1:v]${tailVideoChain()},setpts=PTS-STARTPTS,settb=AVTB[head]`;
+  const mid = `[0:v]${hookVideoChain(options)}[hook]`;
+  const tail = `[2:v]${tailVideoChain()},setpts=PTS-STARTPTS,settb=AVTB[tail]`;
+  const concat = "[head][hook][tail]concat=n=3:v=1:a=0,fps=30,setpts=PTS-STARTPTS,setsar=1[v]";
+  return `${head};${mid};${tail};${concat}`;
+}
+
+/** Кадры заменяемого куска при 30 fps: границы округляем так же, как head и хвост. */
+export function middleSegmentFrames(startSec, endSec) {
+  return Math.max(1, Math.round(Number(endSec) * 30) - Math.round(Number(startSec) * 30));
+}
+
 export function needsBackingLoop(backingDuration, hookDuration) {
   return Number(backingDuration) > 0 && Number(hookDuration) > 0 && Number(backingDuration) + 0.05 < Number(hookDuration);
 }
@@ -162,7 +180,17 @@ export function buildReachRenderArgs({
   layers,
   fontFiles,
   lineFiles,
+  head,
+  insertPosition,
+  insertStartSec,
+  insertEndSec,
 } = {}) {
+  if (insertPosition === "middle" && head) {
+    return buildReachMiddleRenderArgs({
+      backing, head, tail, audio, output, backingDuration, layers, fontFiles, lineFiles,
+      insertStartSec, insertEndSec,
+    });
+  }
   const hookDuration = Number.isInteger(cutFrame) ? cutFrame / 30 : Number(cutPointSec);
   const loop = needsBackingLoop(backingDuration, hookDuration);
   const input = [];
@@ -186,6 +214,74 @@ export function buildReachRenderArgs({
     "-profile:v", "high",
     "-level", "4.2",
     "-c:a", "copy",
+    "-movflags", "+faststart",
+    output,
+  ];
+}
+
+function encodeArgs(output) {
+  return [
+    "-r", "30",
+    "-c:v", "libx264",
+    "-preset", REACH_PRESET,
+    "-crf", String(REACH_CRF),
+    "-pix_fmt", "yuv420p",
+    "-profile:v", "high",
+    "-level", "4.2",
+    "-c:a", "copy",
+    "-movflags", "+faststart",
+    output,
+  ];
+}
+
+/**
+ * Середина: head + подложка на длину куска + хвост, аудио исходника целиком (-c:a copy),
+ * поэтому музыка идёт без разрыва.
+ */
+export function buildReachMiddleRenderArgs({
+  backing,
+  head,
+  tail,
+  audio,
+  output,
+  backingDuration,
+  layers,
+  fontFiles,
+  lineFiles,
+  insertStartSec,
+  insertEndSec,
+} = {}) {
+  const frames = middleSegmentFrames(insertStartSec, insertEndSec);
+  const hookDuration = frames / 30;
+  const loop = needsBackingLoop(backingDuration, hookDuration);
+  const input = [];
+  if (loop) input.push("-stream_loop", "-1");
+  input.push("-i", backing, "-i", head, "-i", tail, "-i", audio);
+  const filter = buildReachMiddleFilterComplex({
+    layers, fontFiles, lineFiles, cutFrame: frames, hookDuration,
+  });
+  return [
+    "-y",
+    "-hide_banner",
+    ...input,
+    "-filter_complex", filter,
+    "-map", "[v]",
+    "-map", "3:a",
+    ...encodeArgs(output),
+  ];
+}
+
+/** Начало исходника до заменяемого куска (видео без звука) — только для «середины». */
+export function buildExtractHeadArgs({ input, output, endSec } = {}) {
+  return [
+    "-y", "-hide_banner",
+    "-i", input,
+    "-t", String(Math.max(0, Number(endSec) || 0)),
+    "-an",
+    "-c:v", "libx264",
+    "-preset", "fast",
+    "-crf", "20",
+    "-pix_fmt", "yuv420p",
     "-movflags", "+faststart",
     output,
   ];
@@ -226,6 +322,7 @@ export function reachObjectPaths(templateId, ownerUserId) {
   const folder = ownerUserId ? `${ownerUserId}/${templateId}` : `library/${templateId}`;
   return {
     source: `${folder}/source.mp4`,
+    head: `${folder}/head.mp4`,
     tail: `${folder}/tail.mp4`,
     audio: `${folder}/audio.m4a`,
     preview: `${folder}/preview.png`,

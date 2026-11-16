@@ -108,3 +108,56 @@ describe("ffmpeg command builders", () => {
     expect(reachObjectPaths("tid", "uid").audio).toBe("uid/tid/audio.m4a");
   });
 });
+
+describe("middle insert render args", () => {
+  it("splices head + подложка + tail and copies the whole original audio", async () => {
+    const { buildReachRenderArgs: build, buildExtractHeadArgs, middleSegmentFrames } = await import("./reach-render.mjs");
+    expect(middleSegmentFrames(6.4, 9.8)).toBe(102);
+    const args = build({
+      backing: "/tmp/pod.mp4",
+      head: "/tmp/head.mp4",
+      tail: "/tmp/tail.mp4",
+      audio: "/tmp/audio.m4a",
+      output: "/tmp/out.mp4",
+      insertPosition: "middle",
+      insertStartSec: 6.4,
+      insertEndSec: 9.8,
+      backingDuration: 2,
+      layers: [],
+      fontFiles: { regular: font },
+      lineFiles: [],
+    });
+    const inputs = args.reduce((list, value, index) => (value === "-i" ? [...list, args[index + 1]] : list), []);
+    expect(inputs).toEqual(["/tmp/pod.mp4", "/tmp/head.mp4", "/tmp/tail.mp4", "/tmp/audio.m4a"]);
+    expect(args).toContain("-stream_loop");
+    const filter = args[args.indexOf("-filter_complex") + 1];
+    expect(filter).toContain("trim=end_frame=102");
+    expect(filter).toContain("[head][hook][tail]concat=n=3");
+    expect(args[args.lastIndexOf("-map") + 1]).toBe("3:a");
+    expect(args[args.indexOf("-c:a") + 1]).toBe("copy");
+    const head = buildExtractHeadArgs({ input: "/tmp/src.mp4", output: "/tmp/head.mp4", endSec: 6.4 });
+    expect(head[head.indexOf("-t") + 1]).toBe("6.4");
+    expect(head).toContain("-an");
+  });
+
+  it("keeps the start layout when middle is requested without a head clip", () => {
+    const args = buildReachRenderArgs({
+      backing: "/tmp/pod.mp4",
+      tail: "/tmp/tail.mp4",
+      audio: "/tmp/audio.m4a",
+      output: "/tmp/out.mp4",
+      cutFrame: 94,
+      insertPosition: "middle",
+      backingDuration: 10,
+      layers: [],
+      fontFiles: { regular: font },
+      lineFiles: [],
+    });
+    expect(args[args.lastIndexOf("-map") + 1]).toBe("2:a");
+    expect(args[args.indexOf("-filter_complex") + 1]).toContain("concat=n=2");
+  });
+
+  it("adds a head object path next to the tail", () => {
+    expect(reachObjectPaths("tid", null).head).toBe("library/tid/head.mp4");
+  });
+});

@@ -60,12 +60,20 @@ export async function createWorkerStore(): Promise<WorkerStore> {
     },
 
     async reachTemplate(templateId) {
-      const { data, error } = await db
-        .from("reach_templates")
-        .select("id,hook_type,cut_point_sec,cut_frame,duration_sec,fps,hook_duration_sec,tail_path,audio_path,status")
-        .eq("id", templateId)
-        .maybeSingle();
+      const baseColumns = "id,hook_type,cut_point_sec,cut_frame,duration_sec,fps,hook_duration_sec,tail_path,audio_path,status";
+      const read = (columns: string) => db.from("reach_templates").select(columns).eq("id", templateId).maybeSingle();
+      let { data: row, error } = await read(`${baseColumns},insert_position,insert_start_sec,insert_end_sec,head_path`);
+      // До миграции 0019 колонок куска нет — читаем как раньше, кусок = начало.
+      if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist|could not find the .* column/i.test(error.message ?? ""))) {
+        ({ data: row, error } = await read(baseColumns));
+      }
       if (error) throw new Error("Reach template read failed");
+      type ReachRow = {
+        id: string; status: string | null; hook_type: unknown; cut_point_sec: unknown; cut_frame: unknown;
+        duration_sec: unknown; fps: unknown; hook_duration_sec: unknown; tail_path: unknown; audio_path: unknown;
+        insert_position?: unknown; insert_start_sec?: unknown; insert_end_sec?: unknown; head_path?: unknown;
+      };
+      const data = row as unknown as ReachRow | null;
       if (!data || (data.status !== "ready" && data.status !== "needs_review")) return null;
       const { data: layers, error: layerError } = await db
         .from("reach_template_text_layers")
@@ -74,16 +82,22 @@ export async function createWorkerStore(): Promise<WorkerStore> {
         .order("z_index")
         .order("created_at");
       if (layerError) throw new Error("Reach layers read failed");
+      const num = (value: unknown) => (value == null ? null : Number(value));
+      const text = (value: unknown) => (typeof value === "string" ? value : null);
       return {
-        id: data.id,
-        hook_type: data.hook_type ?? null,
-        cut_point_sec: data.cut_point_sec ?? null,
-        cut_frame: data.cut_frame ?? null,
-        duration_sec: data.duration_sec ?? null,
-        fps: data.fps ?? null,
-        hook_duration_sec: data.hook_duration_sec ?? null,
-        tail_path: data.tail_path ?? null,
-        audio_path: data.audio_path ?? null,
+        id: String(data.id),
+        hook_type: text(data.hook_type),
+        cut_point_sec: num(data.cut_point_sec),
+        cut_frame: num(data.cut_frame),
+        duration_sec: num(data.duration_sec),
+        fps: num(data.fps),
+        hook_duration_sec: num(data.hook_duration_sec),
+        tail_path: text(data.tail_path),
+        audio_path: text(data.audio_path),
+        insert_position: text(data.insert_position),
+        insert_start_sec: num(data.insert_start_sec),
+        insert_end_sec: num(data.insert_end_sec),
+        head_path: text(data.head_path),
         text_layers: layers ?? [],
       };
     },

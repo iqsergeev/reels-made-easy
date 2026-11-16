@@ -26,7 +26,7 @@ describe("reach hook recognition", () => {
 
   it("leaves layers empty and needs_review when no key and no manual layers", async () => {
     const result = await recognizeReachHook({ manualLayers: [], env: {} });
-    expect(result).toEqual({ hook_type: "unknown", layers: [], status: "needs_review", source: "none" });
+    expect(result).toEqual({ hook_type: "unknown", layers: [], status: "needs_review", source: "none", person_start_sec: null });
   });
 
   it("calls a pluggable vision endpoint when configured and no manual layers", async () => {

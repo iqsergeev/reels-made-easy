@@ -239,8 +239,12 @@ export type Database = {
           fps: number | null
           height: number | null
           hook_duration_sec: number | null
+          head_path: string | null
           hook_type: string | null
           id: string
+          insert_end_sec: number | null
+          insert_position: string | null
+          insert_start_sec: number | null
           manual_layers: Json | null
           origin: string
           owner_user_id: string | null
@@ -263,8 +267,12 @@ export type Database = {
           fps?: number | null
           height?: number | null
           hook_duration_sec?: number | null
+          head_path?: string | null
           hook_type?: string | null
           id?: string
+          insert_end_sec?: number | null
+          insert_position?: string | null
+          insert_start_sec?: number | null
           manual_layers?: Json | null
           origin: string
           owner_user_id?: string | null
@@ -287,8 +295,12 @@ export type Database = {
           fps?: number | null
           height?: number | null
           hook_duration_sec?: number | null
+          head_path?: string | null
           hook_type?: string | null
           id?: string
+          insert_end_sec?: number | null
+          insert_position?: string | null
+          insert_start_sec?: number | null
           manual_layers?: Json | null
           origin?: string
           owner_user_id?: string | null

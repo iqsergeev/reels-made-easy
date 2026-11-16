@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleReachWorker, reachObjectPaths, reachPathAllowed, type ReachWorkerStore } from "@/lib/reach-worker.server";
-import { handleRenderWorker, type WorkerStore } from "@/lib/render-worker.server";
+import { handleRenderWorker, reachInsertSegment, type WorkerStore } from "@/lib/render-worker.server";
+import { insertSegmentUpdate, isMissingColumnError } from "@/lib/reach-worker-store.server";
 
 const token = "fixture-worker-credential";
 const templateId = "33333333-3333-4333-8333-333333333333";
@@ -157,5 +158,114 @@ describe("claim enrichment for a reach batch", () => {
     expect(body.reach.tail_download_url).toContain("/tail.mp4");
     expect(body.reach.text_layers[0].content).toBe("Хук");
     expect(store.downloadReach).toHaveBeenCalledTimes(2);
+    expect(body.reach).toMatchObject({ insert_position: "start", insert_start_sec: 0, insert_end_sec: 3.133 });
+    expect(body.reach.head_download_url).toBeUndefined();
+  });
+});
+
+describe("start or middle segment on reach templates", () => {
+  const base = {
+    template_id: templateId,
+    status: "ready",
+    cut_point_sec: 9.8,
+    cut_frame: 294,
+    tail_path: `library/${templateId}/tail.mp4`,
+    audio_path: `library/${templateId}/audio.m4a`,
+  };
+
+  it("hands out a head upload next to tail/audio/preview and passes a manual segment", async () => {
+    const s = reachSetup("reach-claim-analysis");
+    s.store.claimAnalysis.mockResolvedValue({ ...row, insert_position: "middle", insert_start_sec: "6.4", insert_end_sec: "9.8" });
+    const body = await (await s.run()).json();
+    expect(body.template.uploads.head.object_path).toBe(`library/${templateId}/head.mp4`);
+    expect(s.store.upload).toHaveBeenCalledWith(`library/${templateId}/head.mp4`);
+    expect(body.template).toMatchObject({ insert_position: "middle", insert_start_sec: 6.4, insert_end_sec: 9.8 });
+  });
+
+  it("claims of templates without the new fields send null (start)", async () => {
+    const s = reachSetup("reach-claim-analysis");
+    const body = await (await s.run()).json();
+    expect(body.template).toMatchObject({ insert_position: null, insert_start_sec: null, insert_end_sec: null });
+  });
+
+  it("accepts a middle segment with a head clip inside the template folder", async () => {
+    const s = reachSetup("reach-complete-analysis", {
+      ...base,
+      insert_position: "middle",
+      insert_start_sec: 6.4,
+      insert_end_sec: 9.8,
+      head_path: `library/${templateId}/head.mp4`,
+    });
+    expect(await (await s.run()).json()).toEqual({ ok: true });
+    expect(s.store.completeAnalysis.mock.calls[0]?.[0]).toMatchObject({ insert_position: "middle", head_path: `library/${templateId}/head.mp4` });
+  });
+
+  it("rejects a middle segment without head, with bad times or a foreign head path", async () => {
+    const noHead = reachSetup("reach-complete-analysis", { ...base, insert_position: "middle", insert_start_sec: 6.4, insert_end_sec: 9.8 });
+    expect((await noHead.run()).status).toBe(400);
+    const badTimes = reachSetup("reach-complete-analysis", {
+      ...base, insert_position: "middle", insert_start_sec: 9.8, insert_end_sec: 6.4, head_path: `library/${templateId}/head.mp4`,
+    });
+    expect((await badTimes.run()).status).toBe(400);
+    const foreign = reachSetup("reach-complete-analysis", {
+      ...base, insert_position: "middle", insert_start_sec: 6.4, insert_end_sec: 9.8, head_path: "other/uuid/head.mp4",
+    });
+    expect((await foreign.run()).status).toBe(400);
+    expect(foreign.store.completeAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("maps the payload to columns and detects a missing-column error (0019 not applied)", () => {
+    expect(insertSegmentUpdate({ ...base, status: "ready" } as never)).toEqual({});
+    expect(insertSegmentUpdate({ ...base, status: "ready", insert_position: "start", insert_end_sec: 3.1 } as never))
+      .toEqual({ insert_position: "start", insert_start_sec: 0, insert_end_sec: 3.1, head_path: null });
+    expect(isMissingColumnError({ code: "PGRST204", message: "Could not find the 'insert_position' column" })).toBe(true);
+    expect(isMissingColumnError({ code: "42703", message: "column reach_templates.head_path does not exist" })).toBe(true);
+    expect(isMissingColumnError({ code: "23514", message: "check constraint" })).toBe(false);
+  });
+
+  it("falls back to the start for old or incomplete templates", () => {
+    expect(reachInsertSegment({ cut_point_sec: 3.133 })).toEqual({ position: "start", start_sec: 0, end_sec: 3.133 });
+    expect(reachInsertSegment({ cut_point_sec: 9.8, insert_position: "middle", insert_start_sec: 6.4, insert_end_sec: 9.8 }).position).toBe("start");
+    expect(reachInsertSegment({
+      cut_point_sec: 9.8, insert_position: "middle", insert_start_sec: 6.4, insert_end_sec: 9.8, head_path: `library/${templateId}/head.mp4`,
+    })).toEqual({ position: "middle", start_sec: 6.4, end_sec: 9.8 });
+  });
+
+  it("adds the head URL and segment to a kind=reach claim", async () => {
+    const store = {
+      claim: vi.fn<WorkerStore["claim"]>().mockResolvedValue({ id: batchId, user_id: owner }),
+      assets: vi.fn().mockResolvedValue([{ object_path: `${owner}/pod.mp4`, file_name: "pod.mp4" }]),
+      download: vi.fn().mockResolvedValue("https://storage.example/source"),
+      batch: vi.fn().mockResolvedValue({ id: batchId, user_id: owner, status: "processing", kind: "reach", template_id: templateId }),
+      upload: vi.fn(),
+      complete: vi.fn(),
+      fail: vi.fn(),
+      reachTemplate: vi.fn().mockResolvedValue({
+        id: templateId,
+        hook_type: "other",
+        cut_point_sec: 9.8,
+        cut_frame: 294,
+        duration_sec: 30,
+        fps: 30,
+        hook_duration_sec: 3.4,
+        tail_path: `library/${templateId}/tail.mp4`,
+        audio_path: `library/${templateId}/audio.m4a`,
+        insert_position: "middle",
+        insert_start_sec: 6.4,
+        insert_end_sec: 9.8,
+        head_path: `library/${templateId}/head.mp4`,
+        text_layers: [],
+      }),
+      downloadReach: vi.fn().mockImplementation(async (path: string) => `https://storage.example/reach/${path}`),
+    } satisfies WorkerStore;
+    const request = new Request("https://example.test/api/public/worker/claim", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: "{}",
+    });
+    const body = await (await handleRenderWorker(request, "claim", { token, store: async () => store, log: vi.fn() })).json();
+    expect(body.reach).toMatchObject({ insert_position: "middle", insert_start_sec: 6.4, insert_end_sec: 9.8 });
+    expect(body.reach.head_download_url).toContain("/head.mp4");
+    expect(store.downloadReach).toHaveBeenCalledTimes(3);
   });
 });

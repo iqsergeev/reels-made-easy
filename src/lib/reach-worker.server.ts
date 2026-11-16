@@ -44,7 +44,22 @@ export const completeReachAnalysisInput = z.object({
   preview_path: optText,
   error: z.string().max(2000).nullable().optional(),
   text_layers: z.array(reachTextLayerInput).max(40).optional(),
-}).strict();
+  // Какой кусок ролика заменяет подложка: начало или середина (0019).
+  insert_position: z.enum(["start", "middle"]).nullable().optional(),
+  insert_start_sec: z.number().finite().min(0).nullable().optional(),
+  insert_end_sec: z.number().finite().gt(0).nullable().optional(),
+  head_path: optText,
+}).strict().superRefine((value, ctx) => {
+  if (value.insert_position !== "middle") return;
+  const start = value.insert_start_sec;
+  const end = value.insert_end_sec;
+  if (start == null || end == null || !(start > 0) || !(end > start)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Middle segment needs 0 < start < end" });
+  }
+  if (!value.head_path) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Middle segment needs head_path" });
+  }
+});
 
 export type CompleteReachAnalysisInput = z.infer<typeof completeReachAnalysisInput>;
 export type ReachTextLayerInput = z.infer<typeof reachTextLayerInput>;
@@ -68,6 +83,11 @@ export type ReachTemplateRow = {
   width: number | null;
   height: number | null;
   hook_duration_sec: number | string | null;
+  /** 0019: до миграции колонок нет — считаем «начало». */
+  insert_position?: string | null;
+  insert_start_sec?: number | string | null;
+  insert_end_sec?: number | string | null;
+  head_path?: string | null;
 };
 
 export type ReachLayerRow = ReachTextLayerInput & { id?: string };
@@ -100,6 +120,7 @@ export function reachPathAllowed(template: ReachTemplateRow, path: string | null
 export function reachObjectPaths(template: ReachTemplateRow) {
   const folder = template.owner_user_id ? `${template.owner_user_id}/${template.id}` : `library/${template.id}`;
   return {
+    head: `${folder}/head.mp4`,
     tail: `${folder}/tail.mp4`,
     audio: `${folder}/audio.m4a`,
     preview: `${folder}/preview.png`,
@@ -128,8 +149,9 @@ export async function handleReachWorker(
       }
       try {
         const paths = reachObjectPaths(template);
-        const [download_url, tail, audio, preview] = await Promise.all([
+        const [download_url, head, tail, audio, preview] = await Promise.all([
           store.download(template.source_path, 3600),
+          store.upload(paths.head),
           store.upload(paths.tail),
           store.upload(paths.audio),
           store.upload(paths.preview),
@@ -143,7 +165,12 @@ export async function handleReachWorker(
             download_url,
             manual_layers: Array.isArray(template.manual_layers) ? template.manual_layers : [],
             hook_type: template.hook_type,
+            // Ручной кусок, если его задали шаблону заранее; иначе воркер решает сам.
+            insert_position: template.insert_position ?? null,
+            insert_start_sec: template.insert_start_sec == null ? null : Number(template.insert_start_sec),
+            insert_end_sec: template.insert_end_sec == null ? null : Number(template.insert_end_sec),
             uploads: {
+              head: { object_path: paths.head, upload_url: head },
               tail: { object_path: paths.tail, upload_url: tail },
               audio: { object_path: paths.audio, upload_url: audio },
               preview: { object_path: paths.preview, upload_url: preview },
@@ -167,7 +194,7 @@ export async function handleReachWorker(
     const template = await store.template(parsed.data.template_id);
     if (!template) return json({ error: "Template not found" }, 404);
     if (template.status !== "analyzing") return json({ error: "Template is not analyzing" }, 409);
-    const paths = [parsed.data.source_path, parsed.data.tail_path, parsed.data.audio_path, parsed.data.preview_path];
+    const paths = [parsed.data.source_path, parsed.data.head_path, parsed.data.tail_path, parsed.data.audio_path, parsed.data.preview_path];
     if (paths.some((path) => !reachPathAllowed(template, path))) return json({ error: "Invalid object path" }, 400);
     if (!await store.completeAnalysis(parsed.data)) return json({ error: "Template is not analyzing" }, 409);
     return json({ ok: true });
