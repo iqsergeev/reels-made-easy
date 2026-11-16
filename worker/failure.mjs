@@ -29,3 +29,35 @@ export function formatFailure(error) {
   const text = [head, ...(skipped > 0 ? ["…"] : []), ...tail].join(" | ");
   return text.slice(0, MAX_FAILURE_LENGTH);
 }
+
+/** Сколько символов причины пропуска одного видео уходит на сайт в /complete. */
+export const MAX_SKIP_REASON = 300;
+
+/**
+ * Собирает ролики по одному и не роняет всю партию из-за одного битого файла:
+ * упавшее видео пропускаем и запоминаем, остальные идут в /complete.
+ * Если не собралось ни одно - бросаем ошибку, и партия уходит в /fail, как раньше.
+ * @template T
+ * @param {T[]} assets
+ * @param {(asset: T, index: number) => Promise<{ sequence: number, object_path: string, hook_text: string }>} renderOne
+ * @param {(asset: T, index: number) => number} sequenceOf
+ * @param {(message: string) => void} [log]
+ */
+export async function renderEachSkippingBroken(assets, renderOne, sequenceOf, log = console.error) {
+  const outputs = [];
+  const skipped = [];
+  let lastError = null;
+  for (let index = 0; index < assets.length; index += 1) {
+    try {
+      outputs.push(await renderOne(assets[index], index));
+    } catch (error) {
+      lastError = error;
+      const sequence = sequenceOf(assets[index], index);
+      const reason = formatFailure(error).slice(0, MAX_SKIP_REASON);
+      log(`Reel ${sequence} skipped: ${reason}`);
+      skipped.push({ sequence, error: reason });
+    }
+  }
+  if (!outputs.length) throw lastError ?? new Error("No reels rendered");
+  return { outputs, skipped };
+}

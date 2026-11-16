@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FAILURE_LENGTH, formatFailure } from "./failure.mjs";
+import { MAX_FAILURE_LENGTH, formatFailure, renderEachSkippingBroken } from "./failure.mjs";
 
 describe("worker failure text for /fail", () => {
   it("keeps an ffmpeg failure under the site limit with the cause from stderr", () => {
@@ -23,5 +23,32 @@ describe("worker failure text for /fail", () => {
     expect(text).not.toContain("token=abc");
     expect(text).not.toContain("secret123");
     expect(text).toContain("[url]");
+  });
+});
+
+describe("renderEachSkippingBroken (битое видео не роняет партию)", () => {
+  const seq = (_a, i) => i + 1;
+  it("skips the broken item and keeps the good ones", async () => {
+    const log = [];
+    const { outputs, skipped } = await renderEachSkippingBroken(
+      ["ok1", "bad", "ok2"],
+      async (a, i) => {
+        if (a === "bad") throw new Error("Command failed: ffmpeg\nmoov atom not found");
+        return { sequence: i + 1, object_path: `p/reel-${i + 1}.mp4`, hook_text: a };
+      },
+      seq,
+      (m) => log.push(m),
+    );
+    expect(outputs.map((o) => o.sequence)).toEqual([1, 3]);
+    expect(skipped).toHaveLength(1);
+    expect(skipped[0].sequence).toBe(2);
+    expect(skipped[0].error).toContain("moov atom not found");
+    expect(log[0]).toMatch(/Reel 2 skipped/);
+  });
+
+  it("fails the batch when nothing rendered", async () => {
+    await expect(
+      renderEachSkippingBroken(["bad"], async () => { throw new Error("broken"); }, seq, () => {}),
+    ).rejects.toThrow("broken");
   });
 });

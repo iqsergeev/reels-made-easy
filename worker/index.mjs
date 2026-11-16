@@ -12,7 +12,7 @@ import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { detectFaces } from "./face-detect.mjs";
 import { chooseHookPlacement } from "./face-placement.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
-import { formatFailure } from "./failure.mjs";
+import { formatFailure, renderEachSkippingBroken } from "./failure.mjs";
 import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segmentFromClaim } from "./reach-pipeline.mjs";
 
 const execute = promisify(execFile);
@@ -230,10 +230,9 @@ async function processBatch(claimed) {
   const watermark = watermarkFromClaim(claimed);
 
   const folder = await mkdtemp(join(tmpdir(), "reels-worker-"));
-  const outputs = [];
   try {
-    for (let index = 0; index < assets.length; index += 1) {
-      const asset = assets[index];
+    // Один битый файл не роняет всю партию: его пропускаем, остальные ролики собираем.
+    const renderOne = async (asset, index) => {
       const sequence = asset.sequence ?? index + 1;
       let input = join(folder, `source-${sequence}`);
       const hookFile = join(folder, `hook-${sequence}.txt`);
@@ -298,10 +297,16 @@ async function processBatch(claimed) {
         const text = await uploadResponse.text();
         throw new Error(`Upload failed with ${uploadResponse.status}: ${text}`);
       }
-      outputs.push({ sequence, object_path: objectPath, hook_text: hook });
-    }
-    await api("/complete", { batch_id: batch.id, outputs });
-    console.log(`Batch ${batch.id} is ready.`);
+      return { sequence, object_path: objectPath, hook_text: hook };
+    };
+    const { outputs, skipped } = await renderEachSkippingBroken(
+      assets,
+      renderOne,
+      (asset, index) => asset.sequence ?? index + 1,
+      (message) => console.error(`Batch ${batch.id}: ${message}`),
+    );
+    await api("/complete", { batch_id: batch.id, outputs, ...(skipped.length ? { skipped } : {}) });
+    console.log(`Batch ${batch.id} is ready${skipped.length ? `, skipped ${skipped.length} broken source(s)` : ""}.`);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
