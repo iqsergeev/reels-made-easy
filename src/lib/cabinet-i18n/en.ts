@@ -52,7 +52,7 @@ export const en: CabinetDict = {
     batch: (n) => plural(n, "batch", "batches"),
   },
   meta: {
-    title: "Clever Reels — your dashboard",
+    title: "Clever Reels - your dashboard",
   },
   niches: {
     expert: {
@@ -63,7 +63,7 @@ export const en: CabinetDict = {
     beauty: {
       label: "Beauty & skincare",
       sampleHook: "This skincare mistake adds five years",
-      placeholders: ["Skincare and treatments", "Women 30–45 who…"],
+      placeholders: ["Skincare and treatments", "Women 30-45 who…"],
     },
     realty: {
       label: "Real estate",
@@ -86,7 +86,7 @@ export const en: CabinetDict = {
       placeholders: ["Coffee shop by the station", "People who work nearby"],
     },
   },
-  defaultPlaceholders: ["For example: nutrition coaching", "For example: women 30–45"],
+  defaultPlaceholders: ["For example: nutrition coaching", "For example: women 30-45"],
   periods: {
     week: { label: "1 week", short: "a week" },
     two: { label: "2 weeks", short: "2 weeks" },
@@ -115,7 +115,7 @@ export const en: CabinetDict = {
     sections: "Dashboard sections",
     reels: "Studio",
     calendar: "Calendar",
-    profile: "Profile settings",
+    profile: "Profile",
     inWorkTitle: "In progress",
     loading: "Loading…",
     queueEmpty: "Queue is empty.",
@@ -138,25 +138,20 @@ export const en: CabinetDict = {
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
     expertTitle: "Expert reels",
     expertBody:
-      "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon — this section is on the way.",
+      "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon - this section is on the way.",
   },
 
   account: {
     trigger: "Account",
     loading: "Loading…",
-    settings: "Account settings",
+    settings: "Account",
     signOut: "Sign out",
-  },
-
-  footer: {
-    offer: "Terms of service",
-    privacy: "Privacy policy",
   },
 
   onboard: {
     eyebrow: "Step 1 of 3",
     title: "What's your account about?",
-    subtitle: "Pick one way — or skip this step.",
+    subtitle: "Pick one way - or skip this step.",
     igConnect: "Connect Instagram",
     igOpening: "Opening Instagram…",
     igReading: "Looking at your profile…",
@@ -171,8 +166,8 @@ export const en: CabinetDict = {
     thinking: "Working it out…",
     skip: "Skip",
     errAbout: "Write at least a couple of words",
-    errSite: "That doesn't look like a website link — check it or leave the field empty",
-    instaLink: "An Instagram link can't be read — connect Instagram or upload a screenshot",
+    errSite: "That doesn't look like a website link - check it or leave the field empty",
+    instaLink: "An Instagram link can't be read - connect Instagram or upload a screenshot",
   },
 
   scan: {
@@ -270,7 +265,7 @@ export const en: CabinetDict = {
     eyebrow: "Step 3 of 3 · hooks",
     title: "Hooks for your clips",
     regenerateAll: "Regenerate all",
-    templates: "Generation is unavailable right now — we used proven templates for your niche.",
+    templates: "Generation is unavailable right now - we used proven templates for your niche.",
     writing: "Writing a hook…",
     clipLabel: (i, name) => `Clip ${i} · ${name}`,
     captionHint: (call) => `In the post caption: ${call}`,
@@ -329,7 +324,7 @@ export const en: CabinetDict = {
     publish: "Publish",
     publishCalendar: "Publish via calendar",
     calendarSlot: (stamp) => `On the calendar: ${stamp}`,
-    needInstagram: "To publish, connect Instagram in your profile settings.",
+    needInstagram: "To publish, connect Instagram in the Profile tab.",
   },
 
   memes: {
@@ -391,7 +386,7 @@ export const en: CabinetDict = {
     slotsNotReady: "You'll be able to set your own posting times soon. Default slots are used for now.",
     slotsClose: "Close",
     slotsDay: (times) => `Slots: ${times}`,
-    empty: "No ready reels yet — they'll show up here on their own.",
+    empty: "No ready reels yet - they'll show up here on their own.",
     emptyAction: "Make reels",
     autopostHint: "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
     autopilot: "autopilot on",
@@ -431,17 +426,14 @@ export const en: CabinetDict = {
     subscriptionLabel: "Subscription",
     includes: (n) => [
       "Reels from your clips, with hooks for your niche",
-      `Full batches — ${n} ${reelWord(n)} without a watermark`,
+      `Full batches - ${n} ${reelWord(n)} without a watermark`,
       "Unlimited uploads of new clips",
       "A publishing calendar in the dashboard",
       "Instagram autoposting · one account",
     ],
     perMonth: "a month",
-    agreeStart: "I agree to the ",
-    offer: "terms of service",
-    privacy: "privacy policy",
-    agreeEnd: (price) => ` and a monthly charge of ${price}. Cancel any time.`,
-    errAgree: "Please agree to the terms and the monthly charge",
+    agree: (price) => `I agree to a monthly charge of ${price}. Cancel any time.`,
+    errAgree: "Please agree to the monthly charge",
     errEmail: "We can't see your account email. Reload the page and try again.",
     customer: "Customer",
     opening: "Opening payment…",
@@ -464,18 +456,18 @@ export const en: CabinetDict = {
   },
 
   payment: {
-    checking: "Payment received. Unlocking access — this takes a few seconds.",
-    ok: "Payment succeeded, your subscription is active. You can make the next batch — in full and without a watermark.",
+    checking: "Payment received. Unlocking access - this takes a few seconds.",
+    ok: "Payment succeeded, your subscription is active. You can make the next batch - in full and without a watermark.",
     next: "Make the next batch",
-    failed: "Payment failed — you weren't charged. Try again or choose another method.",
+    failed: "Payment failed - you weren't charged. Try again or choose another method.",
     stuck: (email) =>
       `Payment went through, but access hasn't opened yet. Usually this means you paid with a different email and signed in as ${email ?? "this one"}. Sign in with the email you paid with`,
     support: (contact) => `, or contact us: ${contact}`,
   },
 
   profile: {
-    title: "Profile settings",
-    lead: "Niche, Instagram, plan, invites, language and account.",
+    title: "Profile",
+    lead: "Niche, Instagram, plan and invites.",
     planTitle: "Plan",
     planActive: "Full access",
     planDemo: "Demo",
@@ -486,14 +478,15 @@ export const en: CabinetDict = {
     accountTitle: "Account",
     toInstagram: "Connect Instagram",
     toPlan: "Choose a plan",
-    instagramGate: "Instagram is connected in your profile settings.",
-    planGate: "Plans and payment are in your profile settings.",
+    instagramGate: "Instagram is connected in the Profile tab.",
+    planGate: "Plans and payment are in the Profile tab.",
     renewGate: (n) => (n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today."),
   },
 
   settings: {
-    title: "Settings",
+    title: "Account",
     lead: "Language, sign-in email, password and documents.",
+    back: "Profile",
     language: "Язык / Language",
     languageNote: "Applies to the whole dashboard and is saved to your account.",
     russian: "Русский",
@@ -508,7 +501,7 @@ export const en: CabinetDict = {
     passwordTitle: "Password",
     setPasswordTitle: "Set a password",
     noPassword: "You sign in without a password. Set one to sign in with email and password.",
-    fromReset: "You came from the email link — choose a new password.",
+    fromReset: "You came from the email link - choose a new password.",
     currentPassword: "Current password",
     newPassword: "New password",
     passwordPlaceholder: (n) => `At least ${n} characters`,
@@ -518,7 +511,7 @@ export const en: CabinetDict = {
     forgot: "Forgot my password or never set one",
     passwordSaved: "Password saved. Sign in with your email and the new password from now on.",
     resetSent: (email) =>
-      `We sent a link to ${email ?? "your email"}. Open it — settings will open and you can set a new password without the current one.`,
+      `We sent a link to ${email ?? "your email"}. Open it - settings will open and you can set a new password without the current one.`,
     documents: "Documents",
     offer: "Terms of service",
     privacy: "Privacy policy",
@@ -535,8 +528,8 @@ export const en: CabinetDict = {
 
   auth: {
     invalidLogin: "Wrong email or password",
-    notConfirmed: "Confirm your email — the link is in your inbox",
-    alreadyRegistered: "An account with this email already exists — sign in",
+    notConfirmed: "Confirm your email - the link is in your inbox",
+    alreadyRegistered: "An account with this email already exists - sign in",
     rateLimit: "Too many attempts, try again in a minute",
     weak: "This password is too simple, choose another",
     emailTaken: "This email is already used by another account",

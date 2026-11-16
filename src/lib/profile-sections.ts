@@ -1,15 +1,9 @@
 /**
- * Вкладка «Настройки профиля»: разделы и их якоря. Из «Студии» и «Календаря»
+ * Вкладка «Профиль»: разделы и их якоря. Из «Студии» и «Календаря»
  * ведём сюда кнопками сразу к нужному разделу (Instagram, тариф).
+ * Язык, почта, пароль и документы живут отдельно, в «Настройках аккаунта» (экран "settings").
  */
-export const PROFILE_SECTIONS = [
-  "niche",
-  "instagram",
-  "plan",
-  "referral",
-  "language",
-  "account",
-] as const;
+export const PROFILE_SECTIONS = ["niche", "instagram", "plan", "referral"] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
 /** id блока на странице: profile-niche, profile-plan и т.д. */
@@ -17,13 +11,19 @@ export function profileAnchor(section: ProfileSection): string {
   return `profile-${section}`;
 }
 
+/** Разделы «Настроек аккаунта» и их якоря: settings-email, settings-password и т.д. */
+export const ACCOUNT_SETTINGS_SECTIONS = ["language", "email", "password", "documents"] as const;
+export type AccountSettingsSection = (typeof ACCOUNT_SETTINGS_SECTIONS)[number];
+
+export function settingsAnchor(section: AccountSettingsSection): string {
+  return `settings-${section}`;
+}
+
 /**
- * Куда открыть вкладку по ссылке из письма (?settings=email|password) —
- * раньше это был отдельный экран «Настройки», теперь раздел «Аккаунт».
+ * Ссылка из письма (?settings=email|password) открывает «Настройки аккаунта»
+ * сразу на нужном разделе: смена почты или новый пароль после сброса.
  */
-export function settingsLinkSection(
-  value: string | null,
-): { section: ProfileSection; link: "email" | "password" } | null {
-  if (value === "email" || value === "password") return { section: "account", link: value };
+export function settingsLinkSection(value: string | null): "email" | "password" | null {
+  if (value === "email" || value === "password") return value;
   return null;
 }
