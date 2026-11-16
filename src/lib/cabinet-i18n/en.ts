@@ -449,7 +449,7 @@ export const en: CabinetDict = {
     needBacking: "First pick or upload a clip in \"Your clips\" above.",
     demoLeft: (n: number) => `${n} more in the demo`,
     limit: (n: number) => `You can pick up to ${n} at a time`,
-    queued: (n: number) => `${n} reach ${plural(n, "reel is", "reels are")} in progress. Ready ones appear in "Ready reels" and in the Calendar marked "Reach".`,
+    queued: (n: number) => `${n} reach ${plural(n, "reel is", "reels are")} in progress. Ready ones appear in the Calendar marked "Reach".`,
     inWork: (n: number) => `Reach reels in progress: ${n}`,
     processingBar: "Processing",
     building: (n: number) => `Making ${n} reach ${plural(n, "reel", "reels")}`,

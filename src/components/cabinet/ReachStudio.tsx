@@ -422,7 +422,7 @@ export function ReachStudioView({
       )}
       {auto && <p className="mt-3 text-xs text-muted-foreground">{t.reach.captionAuto}</p>}
 
-      <div className={cabinetStickyBarClass}>
+      <div className={cabinetStickyBarClass} data-sticky-cta="">
         <Button
           variant="hero"
           size="xl"

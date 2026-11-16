@@ -51,7 +51,7 @@ export function GalleryHooksStep({
         {taken.length ? t.gallery.picked(taken.length) : t.gallery.needPick}
         {over ? ` ${t.gallery.overLimit(limits.max)}` : ""}
       </p>
-      <div className={cabinetStickyBarClass}>
+      <div className={cabinetStickyBarClass} data-sticky-cta="">
         <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} disabled={!taken.length} onClick={apply}>
           <Sparkles aria-hidden="true" />
           {t.gallery.apply}
