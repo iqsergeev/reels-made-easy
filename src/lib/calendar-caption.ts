@@ -35,7 +35,10 @@ export function isCalendarReelEditable(
   return calendarEditBlock(item, now) === null;
 }
 
-/** Подпись для карточки и публикации: своя (без хука в начале) или оффер + призыв. */
+/**
+ * Подпись для карточки и публикации: своя (без хука в начале) или оффер + призыв.
+ * fallback - описание, если иначе подпись пустая (охватные без кодового слова: заголовок ролика).
+ */
 export function displayReelCaption(
   hook: string,
   codeWord: string,
@@ -43,10 +46,16 @@ export function displayReelCaption(
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
   reward?: string | null,
+  fallback?: string | null,
 ): string {
   const custom = sanitizeDashes((stored ?? "").trim());
   const body = custom ? stripLeadingHook(custom, hook) : reelCaption(hook, codeWord, lang, tone, reward);
-  return sanitizeDashes(body);
+  return sanitizeDashes(body.trim() ? body : (fallback ?? "").trim());
+}
+
+/** У охватного ролика описание есть всегда: без слова и своей подписи - его заголовок. */
+export function reelCaptionFallback(kind: string | null | undefined, hook: string): string | undefined {
+  return kind === "reach" ? hook : undefined;
 }
 
 /**

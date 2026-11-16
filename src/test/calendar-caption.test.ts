@@ -93,3 +93,13 @@ describe("captionNeedsExpand and assets", () => {
     expect(assetRewardAt([], 1)).toBe("");
   });
 });
+
+describe("reach captions are never empty", () => {
+  it("falls back to the reel title for reach reels without a code word", async () => {
+    const { displayReelCaption, reelCaptionFallback } = await import("@/lib/calendar-caption");
+    const hook = "на каком языке говорит этот мужчина?";
+    expect(displayReelCaption(hook, "", null, "ru", "ty", "", reelCaptionFallback("reach", hook))).toBe(hook);
+    expect(displayReelCaption(hook, "", null, "ru", "ty", "", reelCaptionFallback("regular", hook))).toBe("");
+    expect(displayReelCaption(hook, "ГАЙД", null, "ru", "ty", "", reelCaptionFallback("reach", hook))).toBe("Напиши «ГАЙД» в комментариях");
+  });
+});

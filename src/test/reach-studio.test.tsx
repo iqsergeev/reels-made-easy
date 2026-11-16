@@ -37,7 +37,6 @@ function data(patch: Partial<ReachStudioData> = {}): ReachStudioData {
     available: true,
     templates: [template("t1", "Как я нашёл клиентов", { hookType: "person" }), template("t2", "3 ошибки новичка", { insertPosition: "middle" })],
     ownUploads: [],
-    backings: [backing],
     allowance: 3,
     active: false,
     inWork: 0,
@@ -49,9 +48,11 @@ function data(patch: Partial<ReachStudioData> = {}): ReachStudioData {
 function renderView(
   d: ReachStudioData,
   onBuild = vi.fn().mockResolvedValue({ ok: true, count: 1 }),
-  onDeleteBacking = vi.fn().mockResolvedValue({ ok: true }),
+  backings: (typeof backing & { lastUsedAt?: string | null })[] = [backing],
+  defaultBacking: typeof backing | null = null,
 ) {
   const onOpenPlan = vi.fn();
+  const onBackingUsed = vi.fn();
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <ReachStudioView
@@ -61,15 +62,16 @@ function renderView(
         codeWordMode="single"
         codeWordReward="прайс-лист"
         onBuild={onBuild}
-        onUploadBacking={vi.fn()}
-        onDeleteBacking={onDeleteBacking}
+        backings={backings}
+        defaultBacking={defaultBacking}
+        onBackingUsed={onBackingUsed}
         onUploadTemplate={vi.fn()}
         onOpenCalendar={vi.fn()}
         onOpenPlan={onOpenPlan}
       />
     </LangProvider>,
   );
-  return { onBuild, onOpenPlan, onDeleteBacking };
+  return { onBuild, onOpenPlan, onBackingUsed };
 }
 
 afterEach(() => {
@@ -84,7 +86,7 @@ describe("ReachStudioView", () => {
     expect(screen.getByText("3 ошибки новичка")).toBeInTheDocument();
     expect(screen.getByText(ru.reach.person)).toBeInTheDocument();
     expect(screen.getByText(ru.reach.insertMiddle)).toBeInTheDocument();
-    expect(screen.getByText(ru.reach.demoLeft(3))).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(ru.reach.demoLeft(3)))).toBeInTheDocument();
   });
 
   it("queues the selected templates with the chosen подложка and code word", async () => {
@@ -118,49 +120,59 @@ describe("ReachStudioView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(ru.reach.limit(1));
   });
 
-  it("asks for a подложка and shows the examples when there is none", () => {
-    renderView(data({ backings: [] }));
-    expect(screen.getByText(ru.reach.backingNone)).toBeInTheDocument();
-    expect(screen.getByText(ru.upload.examplesTitle)).toBeInTheDocument();
+  it("asks to upload a подложка in the shared block and has no examples in the tab", async () => {
+    const { onBuild } = renderView(data(), undefined, []);
+    expect(screen.getByText(ru.reach.backingEmpty)).toBeInTheDocument();
+    expect(screen.queryByText(ru.upload.examplesTitle)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.selectTemplate("3 ошибки новичка") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.build(1) }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(ru.reach.needBacking);
+    expect(onBuild).not.toHaveBeenCalled();
   });
 
-  it("«Ваши подложки»: the last used one is selected by default and marked", async () => {
-    const older = { ...backing, path: "u/2-b.mp4", name: "b.mp4", lastUsedAt: "2026-11-01T00:00:00Z" };
-    const last = { ...backing, path: "u/3-c.mp4", name: "c.mp4", lastUsedAt: "2026-11-09T00:00:00Z" };
-    const { onBuild } = renderView(data({ backings: [last, older, backing], backingLibrary: true }));
+  it("step 2: the подложка picked in the shared block is the default, another one can be chosen", async () => {
+    const older = { ...backing, path: "u/2-b.mp4", name: "b.mp4" };
+    const last = { ...backing, path: "u/3-c.mp4", name: "c.mp4" };
+    const { onBuild, onBackingUsed } = renderView(data(), undefined, [last, older, backing], last);
     expect(screen.getByText(ru.reach.backingTitle)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ru.reach.backingUse("c.mp4") })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getAllByText(ru.reach.backingLast)).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingUse("b.mp4") }));
+    expect(screen.getByRole("radio", { name: ru.reach.backingPick("c.mp4") })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("radio", { name: ru.reach.backingPick("b.mp4") }));
     fireEvent.click(screen.getByRole("button", { name: ru.reach.selectTemplate("3 ошибки новичка") }));
     fireEvent.click(screen.getByRole("button", { name: ru.reach.build(1) }));
     await waitFor(() => expect(onBuild).toHaveBeenCalled());
     expect(onBuild.mock.calls[0]![0]).toMatchObject({ backing: { path: "u/2-b.mp4" } });
+    await waitFor(() => expect(onBackingUsed).toHaveBeenCalledWith("u/2-b.mp4"));
   });
 
-  it("deletes an own подложка after confirmation and selects the next one", async () => {
-    const other = { ...backing, path: "u/2-b.mp4", name: "b.mp4" };
-    const { onDeleteBacking } = renderView(data({ backings: [backing, other], backingLibrary: true }));
-    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDelete("a.mp4") }));
-    expect(onDeleteBacking).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDeleteYes }));
-    await waitFor(() => expect(onDeleteBacking).toHaveBeenCalledWith("u/1-a.mp4"));
-    await waitFor(() => expect(screen.queryByRole("button", { name: ru.reach.backingUse("a.mp4") })).toBeNull());
-    expect(screen.getByRole("button", { name: ru.reach.backingUse("b.mp4") })).toHaveAttribute("aria-pressed", "true");
+  it("step 3: own code word per reel and a caption for every reel", async () => {
+    const { onBuild } = renderView(data());
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.selectTemplate("Как я нашёл клиентов") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.selectTemplate("3 ошибки новичка") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.codeWords.perReel }));
+    fireEvent.change(screen.getByLabelText(ru.codeWords.forReel(2)), { target: { value: "чек" } });
+    expect(screen.getAllByText(`${ru.reach.captionLabel}:`)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.build(2) }));
+    await waitFor(() => expect(onBuild).toHaveBeenCalled());
+    const args = onBuild.mock.calls[0]![0];
+    expect(args.perTemplate).toEqual([
+      { templateId: "t1", codeWord: "ГАЙД", reward: "прайс-лист" },
+      { templateId: "t2", codeWord: "ЧЕК", reward: "прайс-лист" },
+    ]);
   });
 
-  it("keeps a подложка and shows the reason when deleting is refused", async () => {
-    const refuse = vi.fn().mockResolvedValue({ ok: false, error: "Эта подложка сейчас в работе. Удалите её, когда ролик будет готов." });
-    renderView(data({ backingLibrary: true }), undefined, refuse);
-    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDelete("a.mp4") }));
-    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDeleteYes }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("сейчас в работе");
-    expect(screen.getByRole("button", { name: ru.reach.backingUse("a.mp4") })).toBeInTheDocument();
+  it("without a code word the caption falls back to the reel title", () => {
+    renderView(data());
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.selectTemplate("3 ошибки новичка") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.codeWords.none }));
+    const li = screen.getByText(ru.reach.reelLabel(1, "3 ошибки новичка")).closest("li")!;
+    expect(li).toHaveTextContent(`${ru.reach.captionLabel}: 3 ошибки новичка`);
   });
 
-  it("hides delete until the подложки library migration is applied", () => {
-    renderView(data({ backingLibrary: false }));
-    expect(screen.queryByRole("button", { name: ru.reach.backingDelete("a.mp4") })).toBeNull();
+  it("the build button lives in a sticky bar at the bottom", () => {
+    renderView(data());
+    const bar = screen.getByRole("button", { name: ru.memes.cardButton }).parentElement!;
+    expect(bar.className).toMatch(/sticky/);
+    expect(bar.className).toMatch(/bottom-/);
   });
 
   it("shows the paywall instead of building when the demo is used up", () => {

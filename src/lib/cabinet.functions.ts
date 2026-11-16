@@ -5,7 +5,7 @@ import { hasActiveSubscription } from "./subscription";
 import { CALENDAR_MAX_REELS, DEFAULT_SLOT_TIMES, LEGACY_SLOT_TIMES, assignCalendarSlots, parsePostingSlots, reslotCalendar } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
-import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch } from "./calendar-caption";
+import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { captionWord, hookForVideo } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
@@ -248,6 +248,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
           tone,
           rewardForRow(r),
+          reelCaptionFallback(kindByBatch.get(r.batch_id), r.hook_text),
         );
       const batchOrder = new Map(readyIds.map((id, i) => [id, i]));
       const ordered = [...(allRows ?? [])].sort((a, b) => {
@@ -469,7 +470,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
       rows = firstPublish;
     }
     if (error || !rows?.length) return { ok: false as const, error: "Ролики не найдены." };
-    const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", data.batchId).maybeSingle();
+    const { data: batchInfo } = await db.from("reel_batches").select("lang, kind").eq("id", data.batchId).maybeSingle();
     type PublishAssetRow = { code_word: string | null; code_word_reward?: string | null };
     let assetWords: PublishAssetRow[] | null = null;
     let { data: firstAssetWords, error: assetWordsError } = await db
@@ -541,6 +542,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
             publishLang,
             publishTone,
             rewardFor(row),
+            reelCaptionFallback(batchInfo?.kind, row.hook_text),
           ),
           scheduledFor: when,
           idempotencyKey: `${row.id}-${when ?? "now"}`,
