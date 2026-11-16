@@ -23,7 +23,7 @@ export function SubscribeBar({
   return (
     <div
       className={cn(
-        "sticky z-40 mt-8 lg:bottom-4",
+        "sticky z-40 mt-8 w-full min-w-0 max-w-full lg:bottom-4",
         aboveTabBar
           ? "bottom-[calc(68px+env(safe-area-inset-bottom))]"
           : "bottom-[calc(8px+env(safe-area-inset-bottom))]",
@@ -32,7 +32,7 @@ export function SubscribeBar({
       <div
         role="region"
         aria-label={t.subscribeBar.aria}
-        className="flex items-center gap-3 rounded-xl border border-peach/60 bg-card/95 p-1.5 shadow-card backdrop-blur md:p-2.5 md:pl-4"
+        className="flex w-full min-w-0 max-w-full items-center gap-3 rounded-xl border border-peach/60 bg-card/95 p-1.5 shadow-card backdrop-blur md:p-2.5 md:pl-4"
       >
         {/* На телефоне — только кнопка: текст не помещается рядом и съедает высоту над панелью. */}
         <div className="hidden min-w-0 flex-1 text-sm leading-tight md:block">
@@ -48,14 +48,17 @@ export function SubscribeBar({
         <Button
           variant="hero"
           size="lg"
-          className="h-10 w-full shrink-0 px-4 md:w-auto md:px-8"
+          className="h-auto min-h-10 w-full min-w-0 max-w-full px-3 py-2 text-[13px] leading-tight tracking-tight whitespace-normal sm:px-4 sm:text-sm md:h-10 md:w-auto md:shrink-0 md:px-8 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap"
           onClick={onSubscribe}
         >
-          <Sparkles aria-hidden="true" /> {t.subscribeBar.button}
-          <span className="md:hidden">
-            {" · "}
-            {subscriptionPrice(lang)}
-            {t.subscribeBar.perMonth}
+          <Sparkles aria-hidden="true" />
+          <span className="min-w-0 text-center">
+            {t.subscribeBar.button}
+            <span className="md:hidden">
+              {" ·\u00A0"}
+              {subscriptionPrice(lang).replaceAll(" ", "\u00A0")}
+              {t.subscribeBar.perMonth}
+            </span>
           </span>
         </Button>
       </div>
