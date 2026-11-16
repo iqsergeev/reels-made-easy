@@ -29,8 +29,8 @@ describe("cabinet dictionaries", () => {
   it("list arrays have the same length", () => {
     expect(en.paywall.includes(3)).toHaveLength(ru.paywall.includes(3).length);
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
-    expect(en.calendar.slotsNote).toBeTruthy();
-    expect(ru.calendar.slotsNote).toBeTruthy();
+    expect(en.calendar.slotsNote("09:00, 13:00 and 18:00")).toBe("09:00, 13:00 and 18:00 Moscow time");
+    expect(ru.calendar.slotsNote("09:00, 13:00 и 18:00")).toBe("09:00, 13:00 и 18:00 по Москве");
     expect(ru.calendar.weekdays).toEqual(["П", "В", "С", "Ч", "П", "С", "В"]);
     expect(en.calendar.weekdays).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
     expect(ru.calendar.autopostHint).toBe(

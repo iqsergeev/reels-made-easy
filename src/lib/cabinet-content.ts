@@ -1,5 +1,6 @@
 /** Контент кабинета: ниши, периоды, демо-данные.
  *  Правится здесь, а не в компонентах. */
+import { DEFAULT_SLOT_TIMES } from "./calendar-slots";
 
 export type NicheId = "expert" | "beauty" | "realty" | "auto" | "fitness" | "food";
 
@@ -107,7 +108,7 @@ export const THUMB_GRADIENTS = [
 ];
 
 export const WEEK_DAYS = ["ПН 11", "ВТ 12", "СР 13", "ЧТ 14", "ПТ 15", "СБ 16", "ВС 17"];
-export const SLOT_TIMES = ["07:00", "14:00", "19:00"];
+export const SLOT_TIMES: readonly string[] = DEFAULT_SLOT_TIMES;
 
 export const HOOK_STATS = [
   { hook: "Я больше не снимаю…", width: "40%", winner: false },
@@ -232,7 +233,7 @@ export function fallbackHooks(niche: string | null | undefined, lang: HookLang, 
   return Array.from({ length: count }, (_, i) => set[i % set.length]!.slice(0, HOOK_MAX));
 }
 
-/** Запасной расчёт слотов (МСК, 07:00 / 14:00 / 19:00), начиная с завтрашнего
+/** Запасной расчёт слотов (МСК, по умолчанию 09:00 / 13:00 / 18:00), начиная с завтрашнего
  *  дня и не дальше выбранного периода. Календарь кабинета назначает слоты
  *  через assignCalendarSlots и пишет их в scheduled_for; publishOutputs
  *  берёт уже сохранённое время. */
