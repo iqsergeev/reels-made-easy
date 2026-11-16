@@ -4,14 +4,14 @@ export const AUTH_COPY = {
   ru: {
     signin: {
       title: "Вход в кабинет",
-      lead: "Партии, календарь и статистика — там же, где оставили.",
+      lead: "Ролики, календарь и статистика - там же, где оставили.",
       submit: "Войти",
       switchText: "Ещё нет аккаунта?",
       switchLink: "Зарегистрироваться",
     },
     signup: {
       title: "Создать аккаунт",
-      lead: "Первая партия Reels — бесплатно. Карта не нужна.",
+      lead: "Первые Reels - бесплатно. Карта не нужна.",
       submit: "Создать аккаунт",
       switchText: "Уже есть аккаунт?",
       switchLink: "Войти",
@@ -32,14 +32,14 @@ export const AUTH_COPY = {
   en: {
     signin: {
       title: "Sign in",
-      lead: "Batches, calendar and stats — right where you left them.",
+      lead: "Reels, calendar and stats - right where you left them.",
       submit: "Sign in",
       switchText: "Don't have an account?",
       switchLink: "Create one",
     },
     signup: {
       title: "Create an account",
-      lead: "Your first batch of Reels is free. No card needed.",
+      lead: "Your first Reels are free. No card needed.",
       submit: "Create account",
       switchText: "Already have an account?",
       switchLink: "Sign in",

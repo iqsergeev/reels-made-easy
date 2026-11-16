@@ -3,13 +3,15 @@
  *
  *  Слоты — три времени в день в Europe/Moscow (UTC+3 круглый год, без перехода
  *  на летнее время). По умолчанию 09:00, 13:00 и 18:00; каждый пользователь может
- *  поменять их в «Настройках» (profiles.posting_slots, миграция 0015). Отдельной
+ *  поменять их в «Календаре» (profiles.posting_slots, миграция 0015). Отдельной
  *  настройки таймзоны пока нет, поэтому не берём таймзону браузера: иначе слоты
  *  «поедут», если человек откроет кабинет из другой страны.
  *
  *  Первый свободный слот: сегодняшний, если его время ещё строго в будущем;
  *  иначе — следующий (если сейчас 18:01, это завтра в первый слот). Новые ролики
  *  дописываются после уже назначенных, дырки не заполняем, старые слоты не двигаем.
+ *  Исключение: ролик, чьё время прошло, а в Instagram он так и не ушёл, встаёт
+ *  на следующий свободный слот, чтобы в календаре не висело время «в прошлом».
  *  Смена времени слотов переносит только будущие и ещё не отправленные ролики —
  *  см. reslotCalendar.
  */
@@ -68,14 +70,33 @@ export function sameSlots(a: SlotTimes, b: SlotTimes): boolean {
 /** Москва — постоянно UTC+3. */
 const MSK_OFFSET_MS = 3 * 3600_000;
 
-export type CalendarSlotReel = { id: string; scheduledFor: string | null };
+export type CalendarSlotReel = {
+  id: string;
+  scheduledFor: string | null;
+  /**
+   * Статус публикации. Если передан, ролик, чьё время уже прошло, а сам он так и
+   * не ушёл в Instagram (не published и не scheduled), считается пропущенным и
+   * встаёт на следующий свободный слот. Без статуса прошлое время не трогаем.
+   */
+  publishStatus?: string;
+};
 
 export type AssignedCalendarSlot = {
   id: string;
   scheduledFor: string;
-  /** true, если слот только что назначили (ещё не было scheduledFor). */
+  /** true, если слот только что назначили (ещё не было scheduledFor или время прошло). */
   assigned: boolean;
+  /** Прежнее время, если пропущенный ролик переехал на новый слот. */
+  movedFrom?: string;
 };
+
+/** Ролик стоит на прошедшем времени и так и не ушёл в Instagram. */
+export function isMissedCalendarReel(reel: CalendarSlotReel, now = new Date()): boolean {
+  if (!reel.scheduledFor || reel.publishStatus === undefined) return false;
+  if ((LOCKED_PUBLISH_STATUSES as readonly string[]).includes(reel.publishStatus)) return false;
+  const ms = Date.parse(reel.scheduledFor);
+  return Number.isFinite(ms) && ms <= now.getTime();
+}
 
 type CivilDate = { year: number; month: number; day: number };
 
@@ -134,8 +155,12 @@ function later(a: Date, b: Date): Date {
 }
 
 /**
- * Назначает слоты роликам без scheduledFor. Уже проставленные не меняет.
+ * Назначает слоты роликам без scheduledFor и пропущенным (время прошло, а ролик
+ * не ушёл в Instagram, см. isMissedCalendarReel). Остальные не меняет.
  * Порядок reels — порядок появления (сначала старые партии).
+ * Лимит max — сколько роликов может стоять впереди (строго после now): прошлые
+ * и опубликованные в него не входят, иначе после первой месячной партии новым
+ * роликам места бы уже не было.
  */
 export function assignCalendarSlots(
   reels: CalendarSlotReel[],
@@ -143,7 +168,10 @@ export function assignCalendarSlots(
   max = CALENDAR_MAX_REELS,
   slots: SlotTimes = DEFAULT_SLOT_TIMES,
 ): AssignedCalendarSlot[] {
+  const nowMs = now.getTime();
+  const missed = new Set(reels.filter((reel) => isMissedCalendarReel(reel, now)).map((reel) => reel.id));
   const existing = reels
+    .filter((reel) => !missed.has(reel.id))
     .map((reel) => (reel.scheduledFor ? Date.parse(reel.scheduledFor) : NaN))
     .filter((ms) => Number.isFinite(ms));
   const lastExisting = existing.length ? new Date(Math.max(...existing)) : null;
@@ -151,19 +179,27 @@ export function assignCalendarSlots(
   let cursor: Date | null = lastExisting && lastExisting.getTime() >= firstFree.getTime() ? lastExisting : null;
 
   const result: AssignedCalendarSlot[] = [];
-  let assignedCount = existing.length;
+  let ahead = existing.filter((ms) => ms > nowMs).length;
 
   for (const reel of reels) {
-    if (reel.scheduledFor) {
+    if (reel.scheduledFor && !missed.has(reel.id)) {
       result.push({ id: reel.id, scheduledFor: reel.scheduledFor, assigned: false });
       continue;
     }
-    if (assignedCount >= max) continue;
+    if (ahead >= max) {
+      // Места впереди нет: пропущенный ролик остаётся на старом времени, новый без слота.
+      if (reel.scheduledFor) result.push({ id: reel.id, scheduledFor: reel.scheduledFor, assigned: false });
+      continue;
+    }
     const slot = cursor ? later(slotAfter(cursor, slots), firstFree) : firstFree;
     const iso = slot.toISOString();
-    result.push({ id: reel.id, scheduledFor: iso, assigned: true });
+    result.push(
+      reel.scheduledFor
+        ? { id: reel.id, scheduledFor: iso, assigned: true, movedFrom: reel.scheduledFor }
+        : { id: reel.id, scheduledFor: iso, assigned: true },
+    );
     cursor = slot;
-    assignedCount += 1;
+    ahead += 1;
   }
   return result;
 }

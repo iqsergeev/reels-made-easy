@@ -92,7 +92,7 @@ export function batchSize(period: Period) {
 
 export const DEMO_HOOKS = [
   "Я больше не снимаю рилс каждый день",
-  "Партия рилс за две минуты. Без монтажёра",
+  "Рилс на неделю за две минуты. Без монтажёра",
   "Этот рилс смонтировал не я",
   "Монтаж за 0 ₽ и 0 токенов",
   "Один кадр = 5 разных рилс",
@@ -112,7 +112,7 @@ export const SLOT_TIMES: readonly string[] = DEFAULT_SLOT_TIMES;
 
 export const HOOK_STATS = [
   { hook: "Я больше не снимаю…", width: "40%", winner: false },
-  { hook: "Партия рилс за две минуты", width: "88%", winner: true },
+  { hook: "Рилс на неделю за две минуты", width: "88%", winner: true },
   { hook: "Этот рилс смонтировал не я", width: "35%", winner: false },
   { hook: "Монтаж за 0 ₽", width: "55%", winner: false },
   { hook: "Один кадр = 5 рилс", width: "48%", winner: false },

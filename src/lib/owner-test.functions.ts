@@ -82,7 +82,7 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (listError) {
       console.error("owner reset: list batches failed", listError.message);
-      return { ok: false as const, error: "Не удалось прочитать партии." };
+      return { ok: false as const, error: "Не удалось прочитать сборки." };
     }
     const processing = processingBatchIds(batches ?? []);
     if (processing.length && !data.force) {
@@ -94,7 +94,7 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
     const { error: delError } = await db.from("reel_batches").delete().eq("user_id", userId);
     if (delError) {
       console.error("owner reset: delete batches failed", delError.message);
-      return { ok: false as const, error: "Не удалось удалить партии." };
+      return { ok: false as const, error: "Не удалось удалить сборки." };
     }
 
     let removedFiles = 0;
@@ -115,7 +115,7 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
         );
         return {
           ok: false as const,
-          error: "Партии удалены, но файлы удалить не удалось. Повтори сброс.",
+          error: "Сборки удалены, но файлы удалить не удалось. Повтори сброс.",
         };
       }
     }
@@ -131,7 +131,7 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
       .eq("user_id", userId);
     if (profileError) {
       console.error("owner reset: profile reset failed", profileError.message);
-      return { ok: false as const, error: "Партии удалены, но профиль не сброшен." };
+      return { ok: false as const, error: "Сборки удалены, но профиль не сброшен." };
     }
 
     console.info("owner test reset", {
