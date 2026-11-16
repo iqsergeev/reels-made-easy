@@ -1,0 +1,114 @@
+/** Подпись и кодовое слово ролика в календаре.
+
+ *  Подпись к посту (описание) по умолчанию собирается из хука и кодового слова
+ *  (reelCaption). Своя подпись — колонка reel_batch_outputs.caption (миграция 0017).
+ *  Кодовое слово уже хранится в reel_batch_assets.code_word (0013).
+ *  Менять можно только будущие ролики, ещё не отправленные в Zernio.
+ */
+import { LOCKED_PUBLISH_STATUSES } from "./calendar-slots";
+import type { HookLang } from "./cabinet-content";
+import { codeWordCall, optionalCodeWord, reelCaption } from "./hook-text";
+
+/** Лимит Instagram на подпись к посту. */
+export const CAPTION_MAX = 2200;
+
+export type CalendarEditBlock = "published" | "scheduled" | "past";
+
+/** Почему карточку нельзя менять: уже в Zernio / опубликована / время прошло. */
+export function calendarEditBlock(
+  item: { scheduledFor: string; publishStatus: string },
+  now: Date | number = Date.now(),
+): CalendarEditBlock | null {
+  if (item.publishStatus === "published") return "published";
+  if ((LOCKED_PUBLISH_STATUSES as readonly string[]).includes(item.publishStatus)) return "scheduled";
+  const when = Date.parse(item.scheduledFor);
+  const nowMs = typeof now === "number" ? now : now.getTime();
+  if (!Number.isFinite(when) || when <= nowMs) return "past";
+  return null;
+}
+
+export function isCalendarReelEditable(
+  item: { scheduledFor: string; publishStatus: string },
+  now: Date | number = Date.now(),
+): boolean {
+  return calendarEditBlock(item, now) === null;
+}
+
+/** Подпись для карточки и публикации: своя, если есть, иначе хук + призыв. */
+export function displayReelCaption(
+  hook: string,
+  codeWord: string,
+  stored: string | null | undefined,
+  lang: HookLang = "ru",
+  tone: "ty" | "vy" = "ty",
+): string {
+  const custom = (stored ?? "").trim();
+  return custom || reelCaption(hook, codeWord, lang, tone);
+}
+
+/**
+ * Что писать в reel_batch_outputs.caption: null — подпись как из хука и слова
+ * (пустое поле или текст совпал с вычисленным), иначе свой текст.
+ */
+export function storedCaptionValue(
+  draft: string,
+  hook: string,
+  codeWord: string,
+  lang: HookLang = "ru",
+  tone: "ty" | "vy" = "ty",
+): string | null {
+  const caption = draft.trim().slice(0, CAPTION_MAX);
+  if (!caption) return null;
+  return caption === reelCaption(hook, codeWord, lang, tone) ? null : caption;
+}
+
+/**
+ * Если в подписи ещё вычисленный текст или старый призыв — подставляет новое слово.
+ * Свою подпись без призыва не переписывает.
+ */
+export function syncCaptionWord(
+  caption: string,
+  hook: string,
+  previousWord: string,
+  nextWord: string,
+  lang: HookLang = "ru",
+  tone: "ty" | "vy" = "ty",
+): string {
+  const from = optionalCodeWord(previousWord);
+  const to = optionalCodeWord(nextWord);
+  const current = caption.trim();
+  const previousComputed = reelCaption(hook, from, lang, tone);
+  if (!current || current === previousComputed) return reelCaption(hook, to, lang, tone);
+  const oldCall = from ? codeWordCall(from, lang, tone) : "";
+  const newCall = to ? codeWordCall(to, lang, tone) : "";
+  if (oldCall && current.includes(oldCall)) {
+    const next = (newCall ? current.replace(oldCall, newCall) : current.replace(oldCall, "")).trim();
+    return next.replace(/\n{3,}/g, "\n\n");
+  }
+  return caption;
+}
+
+/** Когда в карточке показывать «Показать полностью»: больше трёх строк или длинный текст. */
+export function captionNeedsExpand(text: string): boolean {
+  const trimmed = text.replace(/\s+$/u, "");
+  if (!trimmed) return false;
+  return trimmed.split("\n").length > 3 || trimmed.length > 180;
+}
+
+/** Ассеты партии в порядке создания — индекс 0 соответствует sequence 1. */
+export function groupAssetsByBatch<T extends { batch_id: string }>(rows: readonly T[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const row of rows) {
+    const list = map.get(row.batch_id) ?? [];
+    list.push(row);
+    map.set(row.batch_id, list);
+  }
+  return map;
+}
+
+export function assetWordAt(
+  assets: readonly { code_word?: string | null }[] | null | undefined,
+  sequence: number,
+): string | null {
+  return assets?.[(sequence || 1) - 1]?.code_word ?? null;
+}
