@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/posting-slots.functions", () => ({ savePostingSlots: vi.fn() }));
+vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
 
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { LangProvider } from "@/lib/i18n";
@@ -13,6 +14,9 @@ const items = [
   {
     id: "1",
     hook: "Хук",
+    caption: "Хук",
+    codeWord: "",
+    lang: "ru" as const,
     scheduledFor: "2026-11-17T06:00:00.000Z",
     publishStatus: "draft",
     url: "",
