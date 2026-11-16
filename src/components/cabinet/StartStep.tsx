@@ -11,7 +11,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { supabase } from "@/integrations/supabase/client";
 import { createReelBatch } from "@/lib/reel-batches.functions";
@@ -414,7 +414,7 @@ export function StartStep({
           <Button
             variant="hero"
             size="xl"
-            className="mt-2 w-full sm:w-auto"
+            className={`mt-2 sm:w-auto ${cabinetCtaClass}`}
             disabled={full || submitting}
             onClick={() => input.current?.click()}
           >
@@ -588,7 +588,7 @@ export function StartStep({
           <Button
             variant="hero"
             size="xl"
-            className="mt-5 w-full sm:w-auto"
+            className={`mt-5 sm:w-auto ${cabinetCtaClass}`}
             onClick={() => void startBatch()}
             disabled={!ready || submitting}
           >

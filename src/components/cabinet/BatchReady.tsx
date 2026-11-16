@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { CalendarCheck, CalendarDays, Download, LoaderCircle, Upload } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Eyebrow } from "./ChoiceChip";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileSection } from "@/lib/profile-sections";
@@ -139,7 +139,7 @@ export function BatchReady({
               {t.ready.noSlot(summary.unslotted.length)}
             </p>
           )}
-          <Button variant="hero" size="xl" className="mt-4 w-full sm:w-auto" onClick={onOpenCalendar}>
+          <Button variant="hero" size="xl" className={`mt-4 sm:w-auto ${cabinetCtaClass}`} onClick={onOpenCalendar}>
             <CalendarDays aria-hidden="true" />
             {t.ready.openCalendar}
           </Button>
@@ -179,7 +179,7 @@ export function BatchReady({
             <Button
               variant="outline"
               size="xl"
-              className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
+              className={`sm:w-auto ${cabinetCtaClass}`}
               disabled={busy !== null}
               onClick={() => run(pending.map((o) => o.id))}
             >
@@ -195,7 +195,7 @@ export function BatchReady({
               onAction={() => onOpenProfile("instagram")}
             />
           )}
-          <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={pickFiles}>
+          <Button variant="outline" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
             <Upload aria-hidden="true" />
             {t.ready.pickFile}
           </Button>
@@ -207,7 +207,7 @@ export function BatchReady({
       {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
       {demo && demoRemaining > 0 && (
         <div className="mt-8">
-          <Button variant="hero" size="xl" onClick={pickFiles}>
+          <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
             {t.ready.addMoreDemo(demoRemaining)}
           </Button>
           {inlineUpload}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CheckCircle2, SlidersHorizontal } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass, cabinetCtaLgClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceChip } from "./ChoiceChip";
 import { NICHES, type Brief } from "@/lib/cabinet-content";
@@ -82,7 +82,7 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
             <Button
               variant="outline"
               size="lg"
-              className="w-full shrink-0 sm:w-auto"
+              className={`shrink-0 sm:w-auto ${cabinetCtaLgClass}`}
               onClick={() => {
                 setSaved(false);
                 setEditing(brief);
@@ -101,7 +101,7 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
               <Button
                 variant="hero"
                 size="xl"
-                className="w-full sm:w-auto"
+                className={`sm:w-auto ${cabinetCtaClass}`}
                 onClick={() => {
                   onSave();
                   setEditing(null);
@@ -113,7 +113,7 @@ export function NicheCard({ brief, onChange, onSave }: NicheProps & { onSave: ()
               <Button
                 variant="ghost"
                 size="xl"
-                className="w-full sm:w-auto"
+                className={`sm:w-auto ${cabinetCtaClass}`}
                 onClick={() => {
                   onChange(editing);
                   setEditing(null);

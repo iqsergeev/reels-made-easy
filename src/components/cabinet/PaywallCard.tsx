@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { createLavaInvoice } from "@/lib/lava.functions";
@@ -124,7 +124,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
         </p>
       )}
 
-      <Button variant="hero" size="xl" className="mt-5 h-auto min-h-14 w-full whitespace-normal text-center sm:w-auto" onClick={() => void pay()} disabled={busy}>
+      <Button variant="hero" size="xl" className={`mt-5 sm:w-auto ${cabinetCtaClass}`} onClick={() => void pay()} disabled={busy}>
         {busy && <LoaderCircle className="animate-spin" />}
         {busy ? t.paywall.opening : t.paywall.subscribeFor(price)}
       </Button>

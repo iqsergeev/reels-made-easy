@@ -10,7 +10,7 @@ import {
 } from "@/lib/cabinet.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
@@ -655,7 +655,7 @@ function CabinetPage() {
             ) : (
               <section className="max-w-[760px]">
                 <h1 className="text-[32px] leading-tight">{t.page.emptyQueueTitle}</h1>
-                <Button variant="hero" size="xl" className="mt-6" onClick={() => go("start")}>{t.page.uploadVideo}</Button>
+                <Button variant="hero" size="xl" className={`mt-6 sm:w-auto ${cabinetCtaClass}`} onClick={() => go("start")}>{t.page.uploadVideo}</Button>
               </section>
             ))}
 

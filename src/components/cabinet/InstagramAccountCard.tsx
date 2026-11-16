@@ -1,5 +1,5 @@
 import { Instagram, LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { profileAnchor } from "@/lib/profile-sections";
@@ -76,7 +76,7 @@ export function InstagramAccountCard({
         {autopostActive && !connected && (
           <div className="mt-5">
             <p className="mb-3 text-[13px] text-muted-foreground">{t.autopost.requirement}</p>
-            <Button variant="hero" size="lg" className="w-full sm:w-auto" disabled={busy} onClick={onConnect}>
+            <Button variant="hero" size="lg" className={`sm:w-auto ${cabinetCtaLgClass}`} disabled={busy} onClick={onConnect}>
               {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Instagram aria-hidden="true" />}
               {t.autopost.connect}
             </Button>

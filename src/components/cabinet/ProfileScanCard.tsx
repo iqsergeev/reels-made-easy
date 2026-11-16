@@ -1,6 +1,6 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { LoaderCircle, RotateCcw, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
   MAX_SHOTS,
   checkShots,
@@ -122,7 +122,7 @@ export const ProfileScanCard = forwardRef<
         <Button
           variant="outline"
           size="xl"
-          className="mt-3 w-full"
+          className={`mt-3 ${cabinetCtaClass}`}
           onClick={() => void run(shots.map((s) => s.file))}
         >
           <RotateCcw aria-hidden="true" />
