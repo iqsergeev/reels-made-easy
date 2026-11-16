@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, LoaderCircle, Play, Trash2, Upload } from "lucide-react";
+import { Check, LoaderCircle, Play, Trash2, Upload, X } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -10,12 +10,13 @@ import { createVideoUpload } from "@/lib/resumable-upload";
 import {
   BACKING_UPLOAD_CONCURRENCY,
   BACKING_UPLOAD_MAX,
+  isReadableVideo,
   nextUploadsToStart,
   partitionVideoFiles,
   uploadPercent,
   videoContentType,
 } from "@/lib/upload-queue";
-import { captureVideoPoster } from "@/lib/video-preview";
+import { captureVideoPoster, probeVideoMetadata } from "@/lib/video-preview";
 import { REACH_SOURCE_BUCKET, safeFileName } from "@/lib/reach-section";
 import {
   deleteReachBacking,
@@ -267,12 +268,15 @@ export function SharedBackingsView({
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
   const uploadsRef = useRef<LocalUpload[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
+  const inputId = useId();
   const lastUsedPath = lastUsedBackingPath(backings);
   const allowDelete = canDelete && Boolean(onDelete);
   const empty = !loading && !failed && backings.length === 0 && uploads.length === 0;
   const busy = uploads.some((u) => u.status === "queued" || u.status === "uploading");
   const waiting = loading && backings.length === 0 && !failed && uploads.length === 0;
-  const collapsed = !failed && backings.length > 0 && !opened && !busy;
+  const uploadFailed = uploads.some((u) => u.status === "error");
+  // Ошибки загрузки не прячем в свёрнутую строку: блок остаётся открытым с «Повторить».
+  const collapsed = !failed && backings.length > 0 && !opened && !busy && !uploadFailed && !error;
   const thumb =
     backings.find((b) => b.path === selectedPaths[0]) ??
     backings.find((b) => b.path === lastUsedPath) ??
@@ -332,6 +336,18 @@ export function SharedBackingsView({
     setError(messages.join(" ") || null);
     if (!videos.length) return;
     if (backings.length > 0) setOpened(true);
+    void validateAndQueue(videos, messages);
+  };
+
+  const validateAndQueue = async (candidates: File[], messages: string[]) => {
+    // Битый файл (не читается как видео) не загружаем и не сохраняем подложкой.
+    const checks = await Promise.all(candidates.map((file) => isReadableVideo(file, probeVideoMetadata)));
+    const videos = candidates.filter((_, i) => checks[i]);
+    const broken = candidates.filter((_, i) => !checks[i]);
+    if (broken.length) {
+      setError([...messages, t.backings.broken(broken.map((f) => f.name).join(", "))].join(" "));
+    }
+    if (!videos.length) return;
     const incoming: LocalUpload[] = videos.map((file) => ({
       id: crypto.randomUUID(),
       file,
@@ -351,9 +367,28 @@ export function SharedBackingsView({
   };
 
   const pickFile = (e: ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
+    // FileList «живой»: в Chrome после value = "" он пустеет, поэтому сначала копируем файлы.
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
     addFiles(files);
+  };
+
+  // Кнопка выбора - это <label htmlFor> у видимого только для скринридеров поля:
+  // так системное окно открывается и в Chrome, и в Safari на iPhone без click() из кода.
+  const onPickerKey = (e: KeyboardEvent<HTMLLabelElement>) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    fileInput.current?.click();
+  };
+
+  const dismissUpload = (id: string) => {
+    setUploadList((prev) => {
+      const gone = prev.find((u) => u.id === id);
+      if (gone) URL.revokeObjectURL(gone.previewUrl);
+      const rest = prev.filter((u) => u.id !== id);
+      if (!rest.some((u) => u.status === "error")) setError(null);
+      return rest;
+    });
   };
 
   const onDragOver = (e: DragEvent) => {
@@ -399,7 +434,9 @@ export function SharedBackingsView({
   const fileInputEl = (
     <input
       ref={fileInput}
+      id={inputId}
       type="file"
+      tabIndex={-1}
       accept="video/*,.mov,.mp4"
       multiple
       className="sr-only"
@@ -468,14 +505,16 @@ export function SharedBackingsView({
           </p>
           {!waiting && (
             <div className="ml-auto flex shrink-0 items-center gap-0.5">
-              <button
-                type="button"
+              <label
+                htmlFor={inputId}
+                role="button"
+                tabIndex={0}
                 aria-label={t.backings.uploadNew}
-                onClick={() => fileInput.current?.click()}
-                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-brand hover:bg-secondary"
+                onKeyDown={onPickerKey}
+                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-brand hover:bg-secondary"
               >
                 <Upload className="size-4" aria-hidden="true" />
-              </button>
+              </label>
               <button
                 type="button"
                 aria-expanded={false}
@@ -515,7 +554,10 @@ export function SharedBackingsView({
             <button
               type="button"
               aria-expanded={true}
-              onClick={() => setOpened(false)}
+              onClick={() => {
+                setOpened(false);
+                if (!uploadFailed) setError(null);
+              }}
               className="inline-flex h-9 items-center text-sm font-semibold text-brand"
             >
               {t.backings.hide}
@@ -534,9 +576,11 @@ export function SharedBackingsView({
         </div>
       ) : (
         <div className="-mx-3 mt-3 flex snap-x scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:scroll-px-4 sm:px-4">
-          <button
-            type="button"
-            onClick={() => fileInput.current?.click()}
+          <label
+            htmlFor={inputId}
+            role="button"
+            tabIndex={0}
+            onKeyDown={onPickerKey}
             className={cn(
               "flex aspect-[9/16] w-[88px] shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed bg-background p-1.5 text-center text-[11px] font-semibold leading-tight sm:w-[100px]",
               dragging ? "border-brand" : "border-input",
@@ -544,7 +588,7 @@ export function SharedBackingsView({
           >
             <Upload className="size-5 text-brand" aria-hidden="true" />
             {t.backings.uploadNew}
-          </button>
+          </label>
           {uploads.map((item) => (
             <div key={item.id} className="relative w-[88px] shrink-0 snap-start sm:w-[100px]">
               <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg border-2 border-dashed border-input bg-stage">
@@ -555,13 +599,15 @@ export function SharedBackingsView({
                 )}
                 <div className="absolute inset-0 flex flex-col items-center justify-end gap-1 bg-black/45 p-1.5 text-center">
                   {item.status === "error" ? (
-                    <button
-                      type="button"
-                      onClick={() => retryUpload(item.id)}
-                      className="text-[11px] font-semibold leading-tight text-white underline-offset-2 hover:underline"
-                    >
-                      {t.backings.uploadRetry}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => retryUpload(item.id)}
+                        className="flex h-8 w-full items-center justify-center rounded-full bg-white px-1 text-[11px] font-semibold text-foreground"
+                      >
+                        {t.backings.uploadRetry}
+                      </button>
+                    </>
                   ) : (
                     <>
                       <LoaderCircle className="size-4 animate-spin text-white" aria-hidden="true" />
@@ -572,6 +618,16 @@ export function SharedBackingsView({
                   )}
                 </div>
               </div>
+              {item.status === "error" && (
+                <button
+                  type="button"
+                  aria-label={t.backings.dismissUpload(item.name)}
+                  onClick={() => dismissUpload(item.id)}
+                  className="absolute right-1 top-1 flex size-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           ))}
           {loading && backings.length === 0 && uploads.length === 0 && (

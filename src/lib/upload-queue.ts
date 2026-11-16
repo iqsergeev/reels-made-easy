@@ -142,3 +142,56 @@ export function partitionVideoFiles(files: readonly File[]): { videos: File[]; r
   return { videos, rejected };
 }
 
+/** Меньше этого размера видеофайл заведомо битый (нет даже заголовка контейнера). */
+export const MIN_VIDEO_BYTES = 1024;
+
+const ISO_BOXES = new Set(["ftyp", "moov", "mdat", "wide", "free", "skip", "pnot", "uuid"]);
+
+/**
+ * Узнаёт контейнер видео по первым байтам: MP4/MOV/3GP (ISO BMFF), WebM/MKV, AVI, MPEG.
+ * true - заголовок знакомый; false - нет (файл битый или это не видео).
+ */
+export function looksLikeVideoHeader(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  const ascii = (from: number, to: number) => String.fromCharCode(...bytes.slice(from, to));
+  if (ISO_BOXES.has(ascii(4, 8))) return true;
+  if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return true;
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "AVI ") return true;
+  if (bytes[0] === 0x00 && bytes[1] === 0x00 && bytes[2] === 0x01 && (bytes[3] === 0xba || bytes[3] === 0xb3)) return true;
+  if (bytes.length > 188 && bytes[0] === 0x47 && bytes[188] === 0x47) return true; // MPEG-TS
+  return false;
+}
+
+function readHead(file: Blob, n: number): Promise<Uint8Array> {
+  const part = file.slice(0, n);
+  if (typeof part.arrayBuffer === "function") return part.arrayBuffer().then((buf) => new Uint8Array(buf));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(part);
+  });
+}
+
+/**
+ * Проверка видео до загрузки, на клиенте: битый файл (например, текст с расширением .mp4)
+ * не уходит на сервер и не становится подложкой. Знакомый заголовок контейнера - сразу да,
+ * даже если браузер не умеет этот кодек (HEVC с iPhone в Chrome): воркер его прочитает.
+ * Незнакомый заголовок - да, только если браузер сам прочитал размеры кадра (probe).
+ */
+export async function isReadableVideo(
+  file: File,
+  probe: (file: File) => Promise<boolean> = () => Promise.resolve(false),
+): Promise<boolean> {
+  if (file.size < MIN_VIDEO_BYTES) return false;
+  try {
+    if (looksLikeVideoHeader(await readHead(file, 192))) return true;
+  } catch {
+    return true; // не смогли прочитать начало - не мешаем, решит сервер
+  }
+  try {
+    return await probe(file);
+  } catch {
+    return false;
+  }
+}

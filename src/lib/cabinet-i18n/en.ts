@@ -411,7 +411,9 @@ export const en: CabinetDict = {
     dropHint: "You can drop several videos at once.",
     someSkipped: (n: number) => `Not videos, skipped: ${n}.`,
     tooMany: (n: number) => `You can upload up to ${n} videos at a time, we took the first ${n}.`,
-    uploadRetry: "Retry upload",
+    uploadRetry: "Retry",
+    dismissUpload: (name: string) => `Remove ${name}`,
+    broken: (names: string) => `The file is damaged or unreadable, not uploaded: ${names}.`,
   },
 
   reach: {
