@@ -32,6 +32,7 @@ import {
   type ReachTemplateCard,
 } from "./reach-section";
 import { markBackingUsed, rememberBackings } from "./user-backings.server";
+import { filterSignedBackings } from "./reach-build";
 
 const SIGNED_URL_TTL = 3600;
 /** Свои шаблоны клиента, которые ещё разбираются или не получились: показываем статус. */
@@ -477,6 +478,22 @@ export const saveReachBacking = createServerFn({ method: "POST" })
     if (probe.error || !probe.data) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
     const saved = await rememberBackings(db, userId, [data]);
     return { ok: true as const, saved };
+  });
+
+/** Несколько новых подложек за один запрос: одна проверка файлов и одна запись в user_backings. */
+export const saveReachBackings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.array(backingSchema).min(1).max(REACH_BACKINGS_MAX).parse(data))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as AuthDb;
+    const userId = context.userId;
+    const own = data.filter((item) => isOwnBackingPath(userId, item.path));
+    if (!own.length) return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };
+    const probe = await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(own.map((item) => item.path), 60);
+    const ready = filterSignedBackings(own, probe.data ?? []);
+    if (!ready.length) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
+    const saved = await rememberBackings(db, userId, ready);
+    return { ok: true as const, saved, count: ready.length };
   });
 
 /**

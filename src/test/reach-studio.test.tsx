@@ -8,6 +8,7 @@ vi.mock("@/lib/reach-section.functions", () => ({
   startReachTemplateUpload: vi.fn(),
   finishReachTemplateUpload: vi.fn(),
   saveReachBacking: vi.fn(),
+  saveReachBackings: vi.fn(),
   deleteReachBacking: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));

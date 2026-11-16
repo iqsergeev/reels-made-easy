@@ -4,6 +4,10 @@ import { cabinetDict } from "./cabinet-i18n";
 import type { Lang } from "./i18n";
 
 export const UPLOAD_CONCURRENCY = 2;
+/** Одновременных загрузок подложек в общем блоке «Ваши подложки». */
+export const BACKING_UPLOAD_CONCURRENCY = 3;
+/** За один выбор или перетаскивание столько видео берём в работу. */
+export const BACKING_UPLOAD_MAX = 24;
 
 export type UploadStatus = "queued" | "uploading" | "uploaded" | "error";
 
@@ -126,3 +130,15 @@ export function summarizeUploads(items: readonly UploadItem[]) {
     allUploaded: total > 0 && uploaded === total,
   };
 }
+
+/** Разделяет выбранные файлы на видео и всё остальное (фото и документы не берём). */
+export function partitionVideoFiles(files: readonly File[]): { videos: File[]; rejected: File[] } {
+  const videos: File[] = [];
+  const rejected: File[] = [];
+  for (const file of files) {
+    if (videoContentType(file)) videos.push(file);
+    else rejected.push(file);
+  }
+  return { videos, rejected };
+}
+

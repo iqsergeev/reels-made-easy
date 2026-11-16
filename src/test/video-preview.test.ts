@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
+import { VIDEO_PREVIEW_TIME, captureVideoPoster, videoPreviewSrc } from "@/lib/video-preview";
 
 describe("videoPreviewSrc", () => {
   it("appends a first-frame media fragment to a plain URL", () => {
@@ -22,3 +22,11 @@ describe("videoPreviewSrc", () => {
     expect(videoPreviewSrc("")).toBe("");
   });
 });
+
+describe("captureVideoPoster", () => {
+  it("returns null quickly when the file is not a playable video", async () => {
+    const poster = await captureVideoPoster(new File(["nope"], "note.txt", { type: "text/plain" }), 80);
+    expect(poster).toBeNull();
+  });
+});
+

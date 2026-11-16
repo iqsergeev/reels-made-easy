@@ -5,7 +5,13 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn, crea
 vi.mock("@/lib/reach-section.functions", () => ({
   getUserBackings: vi.fn(),
   saveReachBacking: vi.fn(),
+  saveReachBackings: vi.fn(),
   deleteReachBacking: vi.fn(),
+}));
+vi.mock("@/lib/video-preview", () => ({
+  VIDEO_PREVIEW_TIME: 0.001,
+  videoPreviewSrc: (url: string) => url,
+  captureVideoPoster: vi.fn().mockResolvedValue("data:image/jpeg;base64,xx"),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/resumable-upload", () => ({ createVideoUpload: vi.fn() }));
@@ -19,7 +25,10 @@ import { en } from "@/lib/cabinet-i18n/en";
 const a = { path: "u/1-a.mp4", name: "a.mp4", size: 100, contentType: "video/mp4", url: "https://x/a.mp4", lastUsedAt: null };
 const b = { ...a, path: "u/2-b.mp4", name: "b.mp4", url: "https://x/b.mp4", lastUsedAt: "2026-11-09T00:00:00Z" };
 
-function renderBlock(patch: Partial<Parameters<typeof SharedBackingsView>[0]> = {}) {
+function renderBlock(
+  patch: Partial<Parameters<typeof SharedBackingsView>[0]> = {},
+  opts: { expand?: boolean } = {},
+) {
   const props = {
     backings: [b, a],
     selectedPaths: [b.path],
@@ -29,11 +38,17 @@ function renderBlock(patch: Partial<Parameters<typeof SharedBackingsView>[0]> = 
     onDelete: vi.fn().mockResolvedValue({ ok: true }),
     ...patch,
   };
+  const list = props.backings;
+  const shouldExpand = opts.expand ?? (list.length > 0 && !props.loading);
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <SharedBackingsView {...props} />
     </LangProvider>,
   );
+  if (shouldExpand) {
+    const show = screen.queryByRole("button", { name: ru.backings.show });
+    if (show) fireEvent.click(show);
+  }
   return props;
 }
 
@@ -116,6 +131,72 @@ describe("SharedBackingsView («Ваши подложки» над вкладк�
   it("picks the most recently used one as «Последняя»", () => {
     expect(lastUsedBackingPath([a, b])).toBe(b.path);
     expect(lastUsedBackingPath([a])).toBeUndefined();
+  });
+
+  it("collapses to one line when there is at least one подложка", () => {
+    renderBlock({}, { expand: false });
+    expect(screen.getByText(ru.backings.countLine(2))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ru.backings.show })).toBeInTheDocument();
+    expect(screen.queryByText(ru.backings.hint)).toBeNull();
+    expect(screen.queryByText(ru.upload.examplesTitle)).toBeNull();
+    expect(screen.getByRole("button", { name: ru.backings.open("b.mp4") })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: ru.backings.title }).className).toMatch(/min-w-0/);
+  });
+
+  it("expands on «Показать» and collapses on «Скрыть»", () => {
+    renderBlock({}, { expand: false });
+    fireEvent.click(screen.getByRole("button", { name: ru.backings.show }));
+    expect(screen.getByText(ru.backings.hint)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: ru.backings.hide }));
+    expect(screen.queryByText(ru.backings.hint)).toBeNull();
+    expect(screen.getByText(ru.backings.countLine(2))).toBeInTheDocument();
+  });
+
+  it("does not flash the full block while the list is loading", () => {
+    renderBlock({ backings: [], selectedPaths: [], loading: true }, { expand: false });
+    expect(screen.getByRole("region", { name: ru.backings.title })).toBeInTheDocument();
+    expect(screen.queryByText(ru.backings.hint)).toBeNull();
+    expect(screen.queryByText(ru.backings.none)).toBeNull();
+    expect(screen.queryByText(ru.upload.examplesTitle)).toBeNull();
+    expect(screen.queryByRole("button", { name: ru.backings.show })).toBeNull();
+  });
+
+  it("accepts several videos at once and shows a local preview with progress", async () => {
+    const onUpload = vi.fn((_file: File, onProgress: (n: number) => void) => {
+      onProgress(12);
+      return new Promise(() => undefined);
+    });
+    renderBlock({ onUpload });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.multiple).toBe(true);
+    fireEvent.change(input, {
+      target: {
+        files: [
+          new File(["a"], "one.mp4", { type: "video/mp4" }),
+          new File(["b"], "two.mp4", { type: "video/mp4" }),
+          new File(["c"], "skip.pdf", { type: "application/pdf" }),
+        ],
+      },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(ru.backings.someSkipped(1));
+    expect(screen.getAllByText(ru.backings.uploading(12))).toHaveLength(2);
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2));
+  });
+
+  it("uploads several videos dropped onto the block", async () => {
+    const onUpload = vi.fn().mockResolvedValue(undefined);
+    renderBlock({ onUpload }, { expand: false });
+    fireEvent.drop(screen.getByRole("region", { name: ru.backings.title }), {
+      dataTransfer: {
+        types: ["Files"],
+        files: [
+          new File(["a"], "one.mp4", { type: "video/mp4" }),
+          new File(["b"], "two.MOV", { type: "" }),
+        ],
+      },
+    });
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2));
+    expect(screen.getByText(ru.backings.hint)).toBeInTheDocument();
   });
 
   it("copy uses a short dash only, no «партия»", () => {
