@@ -9,6 +9,10 @@ const backingWord = (n: number) => plural(n, "clip", "clips");
 /** Server functions answer in Russian. Known messages are shown in English. */
 const SERVER_ERRORS: Record<string, string> = {
   "Публикация доступна по подписке.": "Publishing is available with a subscription.",
+  "Подключи свой Instagram, чтобы публиковать по расписанию.":
+    "Connect your Instagram to publish on schedule.",
+  "Не получилось отключить Instagram. Попробуй ещё раз.":
+    "Couldn't disconnect Instagram. Try again.",
   "Публикация ещё не настроена.": "Publishing isn't set up yet.",
   "Ролики не найдены.": "Reels not found.",
   "Сервис публикации не ответил. Попробуй позже.":
@@ -281,6 +285,8 @@ export const en: CabinetDict = {
     download: "Download",
     publish: "Publish",
     publishCalendar: "Publish via calendar",
+    calendarSlot: (stamp) => `On the calendar: ${stamp}`,
+    needInstagram: "Connect Instagram in the Calendar tab.",
   },
 
   memes: {
@@ -323,28 +329,15 @@ export const en: CabinetDict = {
 
   calendar: {
     title: "Calendar",
+    slotsNote: "07:00, 14:00 and 19:00 Moscow time",
+    empty: "No ready reels yet — they'll show up here on their own.",
+    emptyAction: "Make reels",
+    autopostHint: "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
     autopilot: "autopilot on",
-    weekDays: ["MON 11", "TUE 12", "WED 13", "THU 14", "FRI 15", "SAT 16", "SUN 17"],
-    demoHooks: [
-      "I don't film reels every day anymore",
-      "A batch of reels in two minutes. No editor",
-      "I didn't edit this reel",
-      "Editing for $0 and 0 tokens",
-      "One shot = 5 different reels",
-    ],
-    statsTitle: "Watch-through by hook",
-    statsNote: "Example view — data appears after 24 hours",
-    statHooks: [
-      "I don't film anymore…",
-      "A batch of reels in two minutes",
-      "I didn't edit this reel",
-      "Editing for $0",
-      "One shot = 5 reels",
-    ],
-    winner: "took off",
-    nextTitle: "Next batch",
-    buildNow: "Make it now",
-    disconnect: "Disconnect (prototype demo)",
+    disconnect: "Disconnect Instagram",
+    disconnectError: "Couldn't disconnect Instagram. Try again.",
+    published: "published",
+    scheduled: "scheduled",
   },
 
   paywall: {
@@ -356,9 +349,8 @@ export const en: CabinetDict = {
       `Full batches — ${n} ${reelWord(n)} without a watermark`,
       "Unlimited uploads of new clips",
       "A publishing calendar in the dashboard",
+      "Instagram autoposting · one account",
     ],
-    addonTitle: "Connecting an account for autoposting",
-    addonNote: "A separate add-on, not included in the subscription. Connect Instagram and batches go out on schedule by themselves.",
     perMonth: "a month",
     agreeStart: "I agree to the ",
     offer: "terms of service",

@@ -11,8 +11,8 @@ import {
 
 /**
  * «Подключить Instagram» через Zernio. Пароль человек вводит только на странице
- * Instagram/Zernio. Подключение не требует оплаты: по подписке закрыта только
- * публикация (publishOutputs).
+ * Instagram/Zernio. Подключение не требует оплаты: публикация в Zernio
+ * закрыта опцией автопубликации (publishOutputs).
  */
 export const startInstagramConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -128,3 +128,27 @@ export const finishInstagramConnect = createServerFn({ method: "POST" })
       };
     },
   );
+
+/**
+ * Отключает Instagram в профиле: снимает id аккаунта и @username.
+ * Профиль Zernio оставляем, чтобы подключить заново было проще.
+ * Уже созданные в Zernio отложенные посты не отменяем.
+ */
+export const disconnectInstagram = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({
+        zernio_account_id: null,
+        instagram_username: null,
+        instagram_connected_at: null,
+      })
+      .eq("user_id", context.userId);
+    if (error) {
+      console.error("instagram disconnect failed", error.message);
+      return { ok: false as const, error: "Не получилось отключить Instagram. Попробуй ещё раз." };
+    }
+    return { ok: true as const };
+  });

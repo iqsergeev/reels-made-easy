@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
   type CabinetBatch,
+  type CabinetCalendarItem,
   type CabinetOutput,
   type CabinetQueue,
 } from "@/lib/cabinet.functions";
@@ -21,7 +22,7 @@ import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { saveBrief } from "@/lib/brief.functions";
-import { finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
+import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
 import { parseConnectReturn, stripConnectParams, type ConnectReturn } from "@/lib/instagram-connect";
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
@@ -37,7 +38,6 @@ import { Eyebrow } from "@/components/cabinet/ChoiceChip";
 import { subscriptionPrice } from "@/lib/plan";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
-import { AutopostOffer } from "@/components/cabinet/AutopostOffer";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { NicheCard } from "@/components/cabinet/NicheCard";
@@ -90,15 +90,16 @@ function CabinetPage() {
   const period: PeriodId = "two";
   /** Instagram, подключённый через Zernio (@username), или null. */
   const [instagram, setInstagram] = useState<{ username: string } | null>(null);
-  /** Демо-календарь показан (подключён настоящий Instagram или нажали «Подключить» в прототипе). */
-  const [connected, setConnected] = useState(false);
+  const [autopostActive, setAutopostActive] = useState(false);
+  const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Вернулись с OAuth Instagram: из онбординга или из «Календаря». */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
   const [igBusy, setIgBusy] = useState(false);
-  const [igError, setIgError] = useState(false);
+  const [igError, setIgError] = useState<"connect" | "disconnect" | null>(null);
   const startConnect = useServerFn(startInstagramConnect);
   const finishConnect = useServerFn(finishInstagramConnect);
+  const stopConnect = useServerFn(disconnectInstagram);
   const [progress, setProgress] = useState(0);
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
@@ -154,31 +155,47 @@ function CabinetPage() {
     setIgReturn(ret);
     if (ret.from !== "calendar") return;
     if (!ret.ok) {
-      setIgError(true);
+      setIgError("connect");
       return;
     }
     // Из «Календаря»: нишу не трогаем, только сохраняем аккаунт.
     setIgBusy(true);
     void finishConnect({ data: { accountId: ret.accountId, infer: false } })
       .then((res) => {
-        if (!res.ok) return setIgError(true);
+        if (!res.ok) return setIgError("connect");
         setInstagram({ username: res.username });
-        setConnected(true);
       })
-      .catch(() => setIgError(true))
+      .catch(() => setIgError("connect"))
       .finally(() => setIgBusy(false));
   }, [finishConnect]);
 
-  /** «Подключить Instagram» в «Календаре»: оплата не нужна, по подписке — только публикация. */
+  /** «Подключить Instagram» в «Календаре»: подключение бесплатное, публикация — по подписке 1 590 ₽. */
   const connectInstagram = async () => {
-    setIgError(false);
+    setIgError(null);
     setIgBusy(true);
     try {
       const res = await startConnect({ data: { origin: window.location.origin, from: "calendar" } });
       if (!res.ok) throw new Error(res.error);
       window.location.assign(res.url);
     } catch {
-      setIgError(true);
+      setIgError("connect");
+      setIgBusy(false);
+    }
+  };
+
+  const disconnectAccount = async () => {
+    setIgError(null);
+    setIgBusy(true);
+    try {
+      const res = await stopConnect();
+      if (!res.ok) {
+        setIgError("disconnect");
+        return;
+      }
+      setInstagram(null);
+    } catch {
+      setIgError("disconnect");
+    } finally {
       setIgBusy(false);
     }
   };
@@ -246,10 +263,9 @@ function CabinetPage() {
       setDemoRemaining(st.remainingDemoVideos);
       setQueue(st.queue);
       setActiveBatches(st.activeBatches);
-      if (st.instagram) {
-        setInstagram(st.instagram);
-        setConnected(true);
-      }
+      setInstagram(st.instagram);
+      setAutopostActive(st.autopostActive);
+      setCalendarItems(st.calendar);
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
@@ -566,6 +582,8 @@ function CabinetPage() {
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}
               demoRemaining={demoRemaining}
+              autopostActive={autopostActive}
+              instagramConnected={Boolean(instagram)}
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
             />
@@ -597,12 +615,18 @@ function CabinetPage() {
             </div>
           )}
 
-          {screen === "calendar" &&
-            (connected ? (
-              <AutopostCalendar username={instagram?.username ?? ""} onDisconnect={() => setConnected(false)} />
-            ) : (
-              <AutopostOffer busy={igBusy} error={igError} onConnect={() => void connectInstagram()} />
-            ))}
+          {loaded && screen === "calendar" && (
+            <AutopostCalendar
+              items={calendarItems}
+              autopostActive={autopostActive}
+              username={instagram?.username ?? ""}
+              busy={igBusy}
+              error={igError}
+              onDisconnect={() => void disconnectAccount()}
+              onConnect={() => void connectInstagram()}
+              onCreate={() => go("start")}
+            />
+          )}
 
           {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 

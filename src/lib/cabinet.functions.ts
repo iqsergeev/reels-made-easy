@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { scheduleSlots } from "./cabinet-content";
+import { assignCalendarSlots } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
 import { captionWord, hookForVideo, reelCaption } from "./hook-text";
@@ -36,6 +36,14 @@ export type CabinetOutput = {
   scheduledFor: string | null;
 };
 
+export type CabinetCalendarItem = {
+  id: string;
+  hook: string;
+  scheduledFor: string;
+  publishStatus: string;
+  url: string;
+};
+
 export type CabinetBatch = { id: string; status: string; createdAt: string; sourceCount: number };
 
 /** Сколько партий пользователя в каждом статусе (по последним BATCH_WINDOW партиям). */
@@ -65,6 +73,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       throw new Error("Не удалось загрузить профиль.");
     }
     const active = hasActiveSubscription(profile);
+    // Автопубликация входит в ту же подписку 1 590 ₽, что и остальной платный доступ.
+    const autopostActive = active;
     // Кодовое слово и бриф читаем отдельно: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
     const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
     const { data: saved } = await db
@@ -105,36 +115,70 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
+    let calendar: CabinetCalendarItem[] = [];
     const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-    if (ready) {
-      // RLS confirms the rows belong to this user before we sign anything.
-      const { data: rows, error: rowsError } = await db
+    const readyBatches = (batches ?? []).filter((b) => b.status === "ready");
+    // Для слотов — от старых партий к новым, чтобы новые ролики дописывались в конец.
+    const readyChrono = [...readyBatches].reverse();
+    if (readyChrono.length) {
+      const readyIds = readyChrono.map((b) => b.id);
+      const { data: allRows, error: allRowsError } = await db
         .from("reel_batch_outputs")
-        .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
-        .eq("batch_id", ready.id)
-        .order("sequence");
-      const { data: readyBatch } = await db.from("reel_batches").select("lang").eq("id", ready.id).maybeSingle();
-      const { data: assetWords } = await db
-        .from("reel_batch_assets")
-        .select("code_word")
-        .eq("batch_id", ready.id)
-        .order("created_at")
-        .order("id");
-      const batchLang: HookLang = readyBatch?.lang === "en" ? "en" : "ru";
-      if (rowsError) console.error("cabinet outputs failed", rowsError);
-      totalOutputs = rows?.length ?? 0;
-      const visible = (rows ?? []).slice(0, active ? undefined : DEMO_REELS);
+        .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for")
+        .in("batch_id", readyIds);
+      if (allRowsError) console.error("cabinet all outputs failed", allRowsError);
+      const batchOrder = new Map(readyIds.map((id, i) => [id, i]));
+      const ordered = [...(allRows ?? [])].sort((a, b) => {
+        const da = batchOrder.get(a.batch_id) ?? 0;
+        const dbn = batchOrder.get(b.batch_id) ?? 0;
+        return da - dbn || a.sequence - b.sequence;
+      });
+      // scheduled_for пишет только service_role (у пользователя на outputs — SELECT).
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const assigned = assignCalendarSlots(
+        ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for })),
+      );
+      const fresh = assigned.filter((s) => s.assigned);
+      if (fresh.length) {
+        const results = await Promise.all(
+          fresh.map((s) =>
+            supabaseAdmin.from("reel_batch_outputs").update({ scheduled_for: s.scheduledFor }).eq("id", s.id),
+          ),
+        );
+        for (const res of results) {
+          if (res.error) console.error("calendar assign failed", res.error);
+        }
+      }
+      const slotById = new Map(assigned.map((s) => [s.id, s.scheduledFor]));
+      const withSlots = ordered.map((r) => ({ ...r, scheduled_for: slotById.get(r.id) ?? r.scheduled_for }));
+
+      const ready = readyBatches[0] ?? null;
+      const studioRows = ready ? withSlots.filter((r) => r.batch_id === ready.id) : [];
+      totalOutputs = studioRows.length;
+      const visible = studioRows.slice(0, active ? undefined : DEMO_REELS);
+      const calendarRows = withSlots.filter((r) => r.scheduled_for);
+      const signPaths = [...new Set([...visible, ...calendarRows].map((r) => r.object_path))];
+      const bucket = supabaseAdmin.storage.from(READY_BUCKET);
+      const view = signPaths.length ? await bucket.createSignedUrls(signPaths, SIGNED_URL_TTL) : { data: [], error: null };
+      if (view.error) console.error("cabinet sign failed", view.error);
+      const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
+
       if (visible.length) {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const bucket = supabaseAdmin.storage.from(READY_BUCKET);
-        const paths = visible.map((r) => r.object_path);
-        const [view, download] = await Promise.all([
-          bucket.createSignedUrls(paths, SIGNED_URL_TTL),
-          bucket.createSignedUrls(paths, SIGNED_URL_TTL, { download: true }),
-        ]);
-        if (view.error || download.error) console.error("cabinet sign failed", view.error ?? download.error);
-        const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
+        const download = await bucket.createSignedUrls(
+          visible.map((r) => r.object_path),
+          SIGNED_URL_TTL,
+          { download: true },
+        );
+        if (download.error) console.error("cabinet sign failed", download.error);
         const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
+        const { data: readyBatch } = await db.from("reel_batches").select("lang").eq("id", ready!.id).maybeSingle();
+        const { data: assetWords } = await db
+          .from("reel_batch_assets")
+          .select("code_word")
+          .eq("batch_id", ready!.id)
+          .order("created_at")
+          .order("id");
+        const batchLang: HookLang = readyBatch?.lang === "en" ? "en" : "ru";
         outputs = visible.map((r, i) => {
           const word = captionWord(r.hook_text, assetWords?.[i]?.code_word);
           return {
@@ -149,6 +193,13 @@ export const getCabinetState = createServerFn({ method: "GET" })
           };
         });
       }
+      calendar = calendarRows.map((r) => ({
+        id: r.id,
+        hook: hookForVideo(r.hook_text),
+        scheduledFor: r.scheduled_for!,
+        publishStatus: r.publish_status,
+        url: viewUrl.get(r.object_path) ?? "",
+      }));
     }
     const toBatch = (b: { id: string; status: string; created_at: string; source_count: number }): CabinetBatch => ({
       id: b.id,
@@ -170,6 +221,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       codeWord: brief?.code_word ?? null,
       codeWordMode: parseCodeWordMode(saved?.code_word_mode),
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
+      autopostActive,
+      calendar,
       /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
       brief: {
         about: saved?.about ?? "",
@@ -195,7 +248,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     };
   });
 
-/** Публикация через Zernio: сразу или по слотам выбранного периода. Только по подписке. */
+/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своим Instagram. */
 export const publishOutputs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -210,19 +263,19 @@ export const publishOutputs = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    const { data: profile } = await db
+    const { data: sub } = await db
       .from("profiles")
       .select("subscription_status, subscription_expires_at")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!hasActiveSubscription(profile))
+    if (!hasActiveSubscription(sub ?? null))
       return { ok: false as const, error: "Публикация доступна по подписке." };
     const key = process.env["ZERNIO_API_KEY"];
     if (!key) return { ok: false as const, error: "Публикация ещё не настроена." };
 
     const { data: rows, error } = await db
       .from("reel_batch_outputs")
-      .select("id, sequence, hook_text, object_path, publish_status")
+      .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
       .eq("batch_id", data.batchId)
       .in("id", data.outputIds)
       .order("sequence");
@@ -246,30 +299,27 @@ export const publishOutputs = createServerFn({ method: "POST" })
     const todo = rows.filter((r) => r.publish_status !== "published" && r.publish_status !== "scheduled");
     if (!todo.length) return { ok: true as const, published: 0, failed: 0 };
 
-    const { firstAccount, createVideoPost } = await import("./zernio.server");
+    const { createVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Свой Instagram пользователя (подключён через Zernio) — в приоритете; иначе общий аккаунт.
+    // Только свой Instagram: общий аккаунт Zernio для календарной публикации не используем.
     const { data: own } = await supabaseAdmin
       .from("profiles")
       .select("zernio_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    let account: { id: string; platform: string } | null = own?.zernio_account_id
-      ? { id: own.zernio_account_id, platform: "instagram" }
-      : null;
-    try {
-      account ??= await firstAccount(key);
-    } catch (e) {
-      console.error("zernio accounts failed", e);
-      return { ok: false as const, error: "Сервис публикации не ответил. Попробуй позже." };
-    }
-    if (!account) return { ok: false as const, error: "Нет подключённого аккаунта TikTok или Instagram." };
+    if (!own?.zernio_account_id)
+      return { ok: false as const, error: "Подключи свой Instagram, чтобы публиковать по расписанию." };
+    const account = { id: own.zernio_account_id, platform: "instagram" };
 
-    const slots = data.mode === "schedule" ? scheduleSlots(todo.length, data.periodDays) : [];
     let published = 0;
     let failed = 0;
-    for (const [i, row] of todo.entries()) {
-      const when = slots[i];
+    for (const row of todo) {
+      const stored = row.scheduled_for && Date.parse(row.scheduled_for) > Date.now() ? row.scheduled_for : null;
+      const when = data.mode === "schedule" ? stored ?? undefined : undefined;
+      if (data.mode === "schedule" && !when) {
+        failed += 1;
+        continue;
+      }
       // The link must stay valid until the scheduled publish time.
       const ttl = when ? Math.ceil((Date.parse(when) - Date.now()) / 1000) + 86400 : 3600;
       const { data: signed } = await supabaseAdmin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
@@ -284,7 +334,11 @@ export const publishOutputs = createServerFn({ method: "POST" })
         });
         await supabaseAdmin
           .from("reel_batch_outputs")
-          .update({ zernio_post_id: post.id, publish_status: when ? "scheduled" : "published", scheduled_for: when ?? null })
+          .update({
+            zernio_post_id: post.id,
+            publish_status: when ? "scheduled" : "published",
+            scheduled_for: when ?? row.scheduled_for ?? null,
+          })
           .eq("id", row.id);
         published += 1;
       } catch (e) {

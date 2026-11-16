@@ -6,6 +6,7 @@ import { Eyebrow } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { type Period } from "@/lib/cabinet-content";
+import { formatSlotStamp } from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
@@ -20,6 +21,8 @@ export function BatchReady({
   totalOutputs,
   nicheLabel,
   demoRemaining = 0,
+  autopostActive = false,
+  instagramConnected = false,
   onChanged,
   onNewBatch,
 }: {
@@ -32,6 +35,9 @@ export function BatchReady({
   nicheLabel: string;
   /** Сколько подложек ещё можно добавить в демо. Пейвол — когда лимит исчерпан. */
   demoRemaining?: number;
+  /** Аддон автопубликации: без него кнопки публикации в Zernio скрыты. */
+  autopostActive?: boolean;
+  instagramConnected?: boolean;
   onChanged: () => void;
   /** «Создать ещё»: открыть загрузку новой партии. */
   onNewBatch: () => void;
@@ -70,16 +76,21 @@ export function BatchReady({
 
       {!demo && (
         <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
-          <Button
-            variant="hero"
-            size="xl"
-            className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
-            disabled={!pending.length || busy !== null}
-            onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
-          >
-            {busy === "all" && <LoaderCircle className="animate-spin" />}
-            {t.ready.publishAll}
-          </Button>
+          {autopostActive && instagramConnected && (
+            <Button
+              variant="hero"
+              size="xl"
+              className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
+              disabled={!pending.length || busy !== null}
+              onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
+            >
+              {busy === "all" && <LoaderCircle className="animate-spin" />}
+              {t.ready.publishAll}
+            </Button>
+          )}
+          {autopostActive && !instagramConnected && (
+            <p className="self-center text-sm text-muted-foreground">{t.ready.needInstagram}</p>
+          )}
           <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={onNewBatch}>
             {t.ready.next}
           </Button>
@@ -124,13 +135,13 @@ export function BatchReady({
               <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t.ready.done}
             </div>
             <div className="whitespace-pre-line px-1 text-sm font-medium leading-snug">{o.caption || o.hook}</div>
-            {STATUS[o.publishStatus] && (
+            {o.scheduledFor && (
               <div className="px-1 text-xs text-muted-foreground">
-                {STATUS[o.publishStatus]}
-                {o.scheduledFor && o.publishStatus === "scheduled"
-                  ? ` · ${new Date(o.scheduledFor).toLocaleString(t.locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
-                  : ""}
+                {t.ready.calendarSlot(formatSlotStamp(o.scheduledFor, t.locale))}
               </div>
+            )}
+            {STATUS[o.publishStatus] && (
+              <div className="px-1 text-xs text-muted-foreground">{STATUS[o.publishStatus]}</div>
             )}
             <div className="flex flex-wrap gap-2">
               <Button asChild variant="outline" size="sm" className="flex-1">
@@ -138,7 +149,7 @@ export function BatchReady({
                   <Download /> {t.ready.download}
                 </a>
               </Button>
-              {!demo && o.publishStatus !== "published" && o.publishStatus !== "scheduled" && (
+              {autopostActive && instagramConnected && o.publishStatus !== "published" && o.publishStatus !== "scheduled" && (
                 <Button
                   size="sm"
                   className="flex-1"

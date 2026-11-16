@@ -84,17 +84,6 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
         ))}
       </ul>
 
-      <div className="mt-4 rounded-lg border border-border bg-card/80 px-4 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <div className="text-sm font-semibold">{t.paywall.addonTitle}</div>
-          <div className="whitespace-nowrap text-sm font-semibold">
-            {t.autopost.price}{" "}
-            <span className="font-medium text-muted-foreground">{t.autopost.perMonth}</span>
-          </div>
-        </div>
-        <p className="mt-1 text-[13px] text-muted-foreground">{t.paywall.addonNote}</p>
-      </div>
-
       <div className="mt-4 flex flex-wrap gap-2">
         {methods.map((id) => {
           const m = PAY_METHODS.find((x) => x.id === id);
