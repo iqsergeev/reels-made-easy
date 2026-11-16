@@ -1,20 +1,24 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Download, LoaderCircle, Lock, Send, Upload } from "lucide-react";
+import { CalendarCheck, CalendarDays, Download, LoaderCircle, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "./ChoiceChip";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileSection } from "@/lib/profile-sections";
 import { ReadyReelPreview } from "./ReadyReelPreview";
-import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { type Period } from "@/lib/cabinet-content";
-import { formatSlotStamp } from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
 import { SOURCE_ACCEPT } from "@/lib/upload-queue";
+import { readySummary } from "@/lib/ready-summary";
 
-/** Готовая партия: настоящие ролики текущей партии. В демо сервер отдаёт только три. */
+/**
+ * Готовая партия. Ролики сами встают в свободные слоты календаря (assignCalendarSlots,
+ * время пользователя из profiles.posting_slots), поэтому карточек здесь нет: одна строка
+ * «N роликов добавлено в календарь» и кнопка «Открыть календарь». Смотреть, скачать
+ * и удалить ролик можно в дне календаря. В демо сервер отдаёт только три ролика.
+ */
 export function BatchReady({
   plan,
   period,
@@ -27,6 +31,7 @@ export function BatchReady({
   onChanged,
   onNewBatch,
   onOpenProfile,
+  onOpenCalendar,
   renderUpload,
 }: {
   plan: Plan;
@@ -45,6 +50,8 @@ export function BatchReady({
   onNewBatch: () => void;
   /** Instagram и тарифы — во вкладке «Настройки профиля»: открыть нужный раздел. */
   onOpenProfile: (section: ProfileSection) => void;
+  /** «Открыть календарь». */
+  onOpenCalendar: () => void;
   /**
    * Встроенная загрузка: кнопка «Выбрать файл» открывает системный выбор файлов,
    * и выбранные файлы грузятся прямо здесь (тот же StartStep, те же проверки и лимиты).
@@ -52,7 +59,6 @@ export function BatchReady({
   renderUpload?: (files: File[], onCancel: () => void) => ReactNode;
 }) {
   const t = useT();
-  const STATUS = t.ready.status;
   const demo = plan !== "active";
   const publish = useServerFn(publishOutputs);
   const [busy, setBusy] = useState<string | null>(null);
@@ -89,14 +95,15 @@ export function BatchReady({
       </div>
     ) : null;
 
-  async function run(ids: string[], key: string, mode: "now" | "schedule") {
-    setBusy(key);
+  /** «Опубликовать все по расписанию»: отправить в Instagram на уже назначенные слоты. */
+  async function run(ids: string[]) {
+    setBusy("all");
     setMessage("");
     try {
-      const res = await publish({ data: { batchId, outputIds: ids, mode, periodDays: period.days as 7 | 14 | 30 } });
+      const res = await publish({ data: { batchId, outputIds: ids, mode: "schedule", periodDays: period.days as 7 | 14 | 30 } });
       if (!res.ok) setMessage(t.serverError(res.error));
       else if (res.failed) setMessage(t.ready.failedSome(res.failed));
-      else setMessage(mode === "now" ? t.ready.sentNow : t.ready.scheduled(t.periods[period.id].short));
+      else setMessage(t.ready.scheduled(t.periods[period.id].short));
       onChanged();
     } catch {
       setMessage(t.ready.errSend);
@@ -106,6 +113,7 @@ export function BatchReady({
   }
 
   const pending = outputs.filter((o) => o.publishStatus !== "published" && o.publishStatus !== "scheduled");
+  const summary = readySummary(outputs);
 
   return (
     <>
@@ -113,17 +121,69 @@ export function BatchReady({
       {demo && <Eyebrow>{t.ready.eyebrowDemo}</Eyebrow>}
       <h1 className={`${demo ? "mt-2 " : ""}text-[32px] leading-tight`}>{t.ready.title}</h1>
 
+      {/* Готовые ролики сами встают в свободные слоты календаря: здесь только итог и путь в календарь. */}
+      {outputs.length === 0 ? (
+        <p className="mt-6 text-sm text-muted-foreground" role="status">
+          {t.ready.noOutputs}
+        </p>
+      ) : (
+        <div className="mt-6 w-full max-w-[520px] rounded-lg border border-border bg-card p-4" role="status">
+          {summary.added > 0 && (
+            <p className="flex items-start gap-2 text-[15px] font-semibold leading-snug">
+              <CalendarCheck className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+              {t.ready.addedToCalendar(summary.added)}
+            </p>
+          )}
+          {summary.unslotted.length > 0 && (
+            <p className={`${summary.added > 0 ? "mt-2 " : ""}text-sm leading-snug text-muted-foreground`}>
+              {t.ready.noSlot(summary.unslotted.length)}
+            </p>
+          )}
+          <Button variant="hero" size="xl" className="mt-4 w-full sm:w-auto" onClick={onOpenCalendar}>
+            <CalendarDays aria-hidden="true" />
+            {t.ready.openCalendar}
+          </Button>
+          {summary.added > 0 && <p className="mt-3 text-[13px] text-muted-foreground">{t.ready.calendarHint}</p>}
+        </div>
+      )}
+
+      {/* Без слота (календарь заполнен на 90 роликов вперёд) — ролики не теряем: превью и «Скачать». */}
+      {summary.unslotted.length > 0 && (
+        <div className="mt-4 grid max-w-[520px] grid-cols-3 gap-2">
+          {summary.unslotted.map((o) => (
+            <div key={o.id} className="flex flex-col gap-1.5">
+              <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
+                {o.url ? (
+                  <ReadyReelPreview src={o.url} />
+                ) : (
+                  <div className="flex size-full items-center justify-center p-2 text-center text-[11px] text-muted-foreground">
+                    {t.ready.noPreview}
+                  </div>
+                )}
+              </div>
+              {(o.downloadUrl || o.url) && (
+                <Button asChild variant="outline" size="sm" className="h-8 text-[12px]">
+                  <a href={o.downloadUrl || o.url} download={`reel-${o.sequence}.mp4`} target="_blank" rel="noreferrer">
+                    <Download aria-hidden="true" /> {t.ready.download}
+                  </a>
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {!demo && (
         <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {autopostActive && instagramConnected && (
+          {autopostActive && instagramConnected && pending.length > 0 && summary.added > 0 && (
             <Button
-              variant="hero"
+              variant="outline"
               size="xl"
               className="h-auto min-h-14 w-full min-w-0 max-w-full whitespace-normal px-4 text-center text-[13px] leading-snug sm:w-auto sm:px-8 sm:text-sm"
-              disabled={!pending.length || busy !== null}
-              onClick={() => run(pending.map((o) => o.id), "all", "schedule")}
+              disabled={busy !== null}
+              onClick={() => run(pending.map((o) => o.id))}
             >
-              {busy === "all" && <LoaderCircle className="animate-spin" />}
+              {busy && <LoaderCircle className="animate-spin" />}
               {t.ready.publishAll}
             </Button>
           )}
@@ -143,89 +203,6 @@ export function BatchReady({
       )}
       {!demo && inlineUpload}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
-
-      {outputs.length === 0 && (
-        <p className="mt-6 text-sm text-muted-foreground" role="status">
-          {t.ready.noOutputs}
-        </p>
-      )}
-
-      <div className="mt-8 grid max-w-[900px] grid-cols-2 gap-4 sm:grid-cols-3">
-        {outputs.map((o) => (
-          <div key={o.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2">
-            <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
-              {o.url ? (
-                <ReadyReelPreview src={o.url} />
-              ) : (
-                <div className="flex size-full items-center justify-center p-3 text-center text-xs text-muted-foreground">
-                  {t.ready.noPreview}
-                </div>
-              )}
-              {/* Хук и знак уже выжжены в готовом ролике — CSS-оверлей только на заглушке без видео. */}
-              {!o.url && o.hook && (
-                <span className="pointer-events-none absolute inset-x-[8%] top-1/2 -translate-y-1/2 text-center text-xs font-bold leading-snug text-white">
-                  <span className="inline-block rounded-md bg-black/45 px-2 py-1 shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
-                    {o.hook}
-                  </span>
-                </span>
-              )}
-              {!o.url && demo && (
-                <span className="pointer-events-none absolute inset-x-[8%] bottom-[11%] text-center text-[10px] font-bold uppercase tracking-wider text-white">
-                  <span className="inline-block rounded-sm bg-black/40 px-1.5 py-0.5 shadow-[0_1px_6px_rgba(0,0,0,0.8)]">
-                    {t.ready.watermark}
-                  </span>
-                </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs font-semibold text-brand">
-              <span className="flex items-center gap-1">
-                <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t.ready.done}
-              </span>
-              {o.kind === "reach" && (
-                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${calendarReelChipClass("reach")}`}>
-                  {t.calendar.typeReach}
-                </span>
-              )}
-            </div>
-            <div className="whitespace-pre-line px-1 text-sm font-medium leading-snug">{o.caption || o.hook}</div>
-            {o.scheduledFor && (
-              <div className="px-1 text-xs text-muted-foreground">
-                {t.ready.calendarSlot(formatSlotStamp(o.scheduledFor, t.locale))}
-              </div>
-            )}
-            {STATUS[o.publishStatus] && (
-              <div className="px-1 text-xs text-muted-foreground">{STATUS[o.publishStatus]}</div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="outline" size="sm" className="flex-1">
-                <a href={o.downloadUrl || o.url} download={`reel-${o.sequence}.mp4`} target="_blank" rel="noreferrer">
-                  <Download /> {t.ready.download}
-                </a>
-              </Button>
-              {autopostActive && instagramConnected && o.publishStatus !== "published" && o.publishStatus !== "scheduled" && (
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  disabled={busy !== null}
-                  onClick={() => run([o.id], o.id, "now")}
-                >
-                  {busy === o.id ? <LoaderCircle className="animate-spin" /> : <Send />} {t.ready.publish}
-                </Button>
-              )}
-              {demo && demoRemaining <= 0 && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="h-auto min-h-8 w-full basis-full whitespace-normal py-1.5 text-xs"
-                  onClick={() => onOpenProfile("plan")}
-                >
-                  <Lock aria-hidden="true" /> {t.ready.publishCalendar}
-                </Button>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
 
       {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
       {demo && demoRemaining > 0 && (
@@ -247,3 +224,4 @@ export function BatchReady({
     </>
   );
 }
+

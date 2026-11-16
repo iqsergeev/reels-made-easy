@@ -1,11 +1,9 @@
-import { CreditCard, Gift } from "lucide-react";
+import { ChevronRight, CreditCard, Gift, Settings } from "lucide-react";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { InstagramAccountCard } from "./InstagramAccountCard";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { PaywallCard } from "./PaywallCard";
-import { LanguageSettings } from "./LanguageSettings";
-import { AccountSettings } from "./AccountSettings";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
@@ -36,16 +34,16 @@ export type ProfileSettingsProps = {
   /** Сколько роликов в партии по подписке (для карточки оплаты). */
   total: number;
   demoRemaining: number;
-  /** Пришли по ссылке из письма о сбросе пароля. */
-  passwordReset?: boolean;
+  /** Ссылка внизу вкладки: «Настройки аккаунта» (язык, почта, пароль, документы). */
+  onOpenAccountSettings?: () => void;
   /** Для скриншотов и тестов. */
   now?: Date;
 };
 
 /**
- * Вкладка «Настройки профиля»: ниша, Instagram, тариф и остаток, реферальная ссылка,
- * язык и аккаунт (почта, пароль, документы). «Студия» — только сборка роликов,
- * «Календарь» — готовые ролики и время публикации.
+ * Вкладка «Профиль»: только ниша, Instagram, тариф и остаток, реферальная ссылка.
+ * Язык, почта, пароль и документы — в «Настройках аккаунта» (CabinetSettings), сюда
+ * ведёт только ссылка внизу. «Студия» — сборка роликов, «Календарь» — готовые ролики.
  */
 export function ProfileSettings(p: ProfileSettingsProps) {
   const t = useT();
@@ -110,13 +108,20 @@ export function ProfileSettings(p: ProfileSettingsProps) {
         </div>
       </section>
 
-      <div id={profileAnchor("language")} className="scroll-mt-20">
-        <LanguageSettings />
-      </div>
-
-      <div id={profileAnchor("account")} className="mt-2 scroll-mt-20">
-        <AccountSettings passwordReset={p.passwordReset ?? false} />
-      </div>
+      {p.onOpenAccountSettings && (
+        <button
+          type="button"
+          onClick={p.onOpenAccountSettings}
+          className={`flex w-full max-w-[720px] cursor-pointer items-center gap-3 text-left transition-colors hover:border-input ${card}`}
+        >
+          <Settings className="size-5 shrink-0 text-brand" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold">{t.settings.title}</span>
+            <span className="block text-sm text-muted-foreground">{t.settings.lead}</span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </button>
+      )}
     </>
   );
 }

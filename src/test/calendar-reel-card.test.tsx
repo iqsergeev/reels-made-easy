@@ -22,6 +22,7 @@ function item(over: Partial<CabinetCalendarItem> = {}): CabinetCalendarItem {
     scheduledFor: "2026-11-16T18:00:00+03:00",
     publishStatus: "none",
     url: "",
+    downloadUrl: "",
     ...over,
   };
 }

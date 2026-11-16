@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { accountInfo, changeEmail, changePassword, sendPasswordReset } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
+import { settingsAnchor } from "@/lib/profile-sections";
 import {
   MIN_PASSWORD_LENGTH,
   hasEmailIdentity,
@@ -51,7 +52,10 @@ function Field({
 
 const card = "mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:p-5";
 
-/** Почта для входа, пароль и документы. Бэкенд — только через src/lib/auth.ts. */
+/**
+ * Почта для входа, пароль и документы («Настройки аккаунта»). Бэкенд — только через src/lib/auth.ts.
+ * Политика конфиденциальности на сайте есть только здесь, в «Документах».
+ */
 export function AccountSettings({ passwordReset = false }: { passwordReset?: boolean }) {
   const { lang } = useLang();
   const t = useT();
@@ -150,7 +154,9 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
 
   return (
     <>
-      <h2 className="mt-7 text-[17px]">{t.settings.emailTitle}</h2>
+      <h2 id={settingsAnchor("email")} className="mt-7 scroll-mt-20 text-[17px]">
+        {t.settings.emailTitle}
+      </h2>
       <form className={card} onSubmit={(event) => void submitEmail(event)} noValidate>
         <p className="text-sm text-muted-foreground">
           {t.settings.current}{" "}
@@ -185,7 +191,7 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
         <NoticeLine notice={emailNotice} />
       </form>
 
-      <h2 className="mt-8 text-[17px]">
+      <h2 id={settingsAnchor("password")} className="mt-8 scroll-mt-20 text-[17px]">
         {requireCurrent ? t.settings.passwordTitle : t.settings.setPasswordTitle}
       </h2>
       <form className={card} onSubmit={(event) => void submitPassword(event)} noValidate>
@@ -251,7 +257,9 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
         <NoticeLine notice={passwordNotice} />
       </form>
 
-      <h2 className="mt-8 text-[17px]">{t.settings.documents}</h2>
+      <h2 id={settingsAnchor("documents")} className="mt-8 scroll-mt-20 text-[17px]">
+        {t.settings.documents}
+      </h2>
       <ul className={`${card} flex flex-col gap-3`}>
         <li>
           <Link

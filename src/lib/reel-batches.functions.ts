@@ -94,7 +94,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
       console.error("create reel batch failed", batchError);
       return {
         ok: false as const,
-        error: "Не удалось поставить партию в очередь. Попробуй ещё раз.",
+        error: "Не удалось поставить ролики в очередь. Попробуй ещё раз.",
       };
     }
 
@@ -137,7 +137,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
       await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", context.userId);
       return {
         ok: false as const,
-        error: "Видео загружены, но не удалось создать партию. Попробуй ещё раз.",
+        error: "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.",
       };
     }
     return { ok: true as const, id: batch.id };

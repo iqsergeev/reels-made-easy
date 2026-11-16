@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
-import { LoaderCircle } from "lucide-react";
+import { Download, LoaderCircle, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,6 +15,8 @@ import {
 } from "@/lib/calendar-caption";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward } from "@/lib/hook-text";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 
@@ -30,6 +32,8 @@ export type CalendarCaptionSaveResult =
     }
   | { ok: false; error: CalendarEditBlock | "save" | "notReady" };
 
+export type CalendarDeleteResult = { ok: true } | { ok: false; error: "scheduled" | "notFound" | "delete" };
+
 export function CalendarReelCard({
   item,
   nowMs,
@@ -39,6 +43,7 @@ export function CalendarReelCard({
   tone = "ty",
   onSave,
   onSaved,
+  onDelete,
 }: {
   item: CabinetCalendarItem;
   nowMs: number;
@@ -51,6 +56,8 @@ export function CalendarReelCard({
   tone?: "ty" | "vy";
   onSave: (p: { id: string; caption: string; codeWord: string; reward: string }) => Promise<CalendarCaptionSaveResult>;
   onSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
+  /** Удалить ролик (строка и файл). Без него кнопки «Удалить» нет. */
+  onDelete?: (id: string) => Promise<CalendarDeleteResult>;
 }) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -71,6 +78,29 @@ export function CalendarReelCard({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const clampRef = useRef<HTMLDivElement>(null);
+  const [watching, setWatching] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
+  const deleteBlocked = calendarDeleteBlock(item.publishStatus);
+
+  async function removeReel() {
+    if (!onDelete) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      const res = await onDelete(item.id);
+      if (!res.ok) {
+        setDeleteError(res.error === "scheduled" ? t.calendar.deleteLockedScheduled : t.calendar.deleteError);
+        setConfirmDelete(false);
+      }
+    } catch {
+      setDeleteError(t.calendar.deleteError);
+      setConfirmDelete(false);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   useEffect(() => {
     setCaptionDraft(item.caption);
@@ -331,7 +361,87 @@ export function CalendarReelCard({
             {published ? t.calendar.published : t.calendar.scheduled}
           </div>
         )}
+
+        {/* Смотреть, скачать и удалить ролик — здесь, в дне календаря. */}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={stop}>
+          {item.url && (
+            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => setWatching(true)}>
+              <Play aria-hidden="true" /> {t.calendar.watch}
+            </Button>
+          )}
+          {(item.downloadUrl || item.url) && (
+            <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[12px]">
+              <a href={item.downloadUrl || item.url} download="reel.mp4" target="_blank" rel="noreferrer">
+                <Download aria-hidden="true" /> {t.calendar.download}
+              </a>
+            </Button>
+          )}
+          {onDelete && !deleteBlocked && !confirmDelete && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 px-2.5 text-[12px] text-muted-foreground hover:text-destructive"
+              onClick={() => {
+                setConfirmDelete(true);
+                setDeleteError("");
+              }}
+            >
+              <Trash2 aria-hidden="true" /> {t.calendar.delete}
+            </Button>
+          )}
+        </div>
+        {confirmDelete && (
+          <div className="mt-2 rounded-md border border-border bg-muted/40 p-2" onClick={stop} role="group">
+            <p className="text-[12px] leading-snug text-foreground">{t.calendar.deleteConfirm}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="h-8 px-2.5 text-[12px]"
+                disabled={deleting}
+                onClick={() => void removeReel()}
+              >
+                {deleting && <LoaderCircle className="size-4 animate-spin" />}
+                {t.calendar.deleteYes}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 text-[12px]"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
+              >
+                {t.calendar.deleteNo}
+              </Button>
+            </div>
+          </div>
+        )}
+        {deleteError && (
+          <p role="alert" className="mt-1.5 text-[12px] text-destructive" onClick={stop}>
+            {deleteError}
+          </p>
+        )}
       </div>
+
+      {item.url && (
+        <div className="contents" onClick={stop}>
+        <Dialog open={watching} onOpenChange={setWatching}>
+          <DialogContent
+            className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10"
+            onClick={stop}
+            aria-describedby={undefined}
+          >
+            <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
+            <div className="aspect-[9/16] max-h-[78vh] w-full overflow-hidden rounded-md bg-black">
+              {watching && <ReadyReelPreview src={item.url} />}
+            </div>
+          </DialogContent>
+        </Dialog>
+        </div>
+      )}
     </div>
   );
 }

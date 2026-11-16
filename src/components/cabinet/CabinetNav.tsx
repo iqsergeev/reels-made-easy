@@ -23,7 +23,8 @@ export function isReelsScreen(screen: Screen) {
 }
 
 /** Три раздела: «Студия» (сборка роликов), «Календарь» (готовые ролики и публикация)
- *  и «Настройки профиля» (ниша, Instagram, тариф, рефералка, язык, аккаунт).
+ *  и «Профиль» (ниша, Instagram, тариф, рефералка). «Настройки аккаунта» не вкладка:
+ *  их открывает меню аккаунта, а в панели при этом подсвечен «Профиль».
  *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
 export const SECTIONS: { id: Screen; key: "reels" | "calendar" | "profile"; icon: LucideIcon }[] = [
   { id: REELS_TAB, key: "reels", icon: Wand2 },
@@ -34,6 +35,7 @@ export const SECTIONS: { id: Screen; key: "reels" | "calendar" | "profile"; icon
 /** «Студия» подсвечена и пока идёт монтаж, и когда ролики готовы. */
 function isActive(section: Screen, screen: Screen) {
   if (section === screen) return true;
+  if (section === "profile" && screen === "settings") return true;
   return section === REELS_TAB && isReelsScreen(screen);
 }
 

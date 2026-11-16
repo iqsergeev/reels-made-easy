@@ -65,12 +65,12 @@ afterEach(() => {
 });
 
 describe("cabinet navigation", () => {
-  it("has three tabs: Studio, Calendar and Profile settings", () => {
+  it("has three tabs: Studio, Calendar and Profile", () => {
     expect(SECTIONS.map((s) => s.id)).toEqual(["start", "calendar", "profile"]);
     const onGo = vi.fn();
     wrap(<CabinetTabBar screen="profile" onGo={onGo} queue={null} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Студия", "Календарь", "Настройки профиля"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Студия", "Календарь", "Профиль"]);
     expect(buttons[2]).toHaveAttribute("aria-current", "page");
     fireEvent.click(buttons[1]!);
     expect(onGo).toHaveBeenCalledWith("calendar");
@@ -78,9 +78,9 @@ describe("cabinet navigation", () => {
 });
 
 describe("ProfileSettings", () => {
-  it("holds niche, Instagram, plan, referral, language and account in that order", () => {
+  it("holds only niche, Instagram, plan and referral in that order", () => {
     profile();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки профиля");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
     const ids = PROFILE_SECTIONS.map((s) => document.getElementById(profileAnchor(s)));
     expect(ids.every(Boolean)).toBe(true);
     for (let i = 1; i < ids.length; i++) {
@@ -91,7 +91,11 @@ describe("ProfileSettings", () => {
     expect(screen.getByText("Ниша")).toBeInTheDocument();
     expect(screen.getByText("Instagram-аккаунт")).toBeInTheDocument();
     expect(screen.getByText("Реферальная ссылка")).toBeInTheDocument();
-    expect(screen.getByLabelText("account-settings")).toBeInTheDocument();
+    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "plan", "referral"]);
+    // Язык, почта, пароль и документы переехали в «Настройки аккаунта».
+    expect(screen.queryByLabelText("account-settings")).toBeNull();
+    expect(screen.queryByText("Язык / Language")).toBeNull();
+    expect(screen.queryByText("Документы")).toBeNull();
   });
 
   it("shows demo status, what is left and plan cards for users without a subscription", () => {
@@ -132,9 +136,11 @@ describe("ProfileSettings", () => {
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
 
-  it("passes the password-reset flag to account settings", () => {
-    profile({ passwordReset: true });
-    expect(screen.getByLabelText("account-settings")).toHaveAttribute("data-reset", "true");
+  it("links to account settings at the bottom", () => {
+    const onOpenAccountSettings = vi.fn();
+    profile({ onOpenAccountSettings });
+    fireEvent.click(screen.getByRole("button", { name: /Аккаунт/ }));
+    expect(onOpenAccountSettings).toHaveBeenCalledTimes(1);
   });
 
   it("renders in English", () => {
@@ -156,7 +162,7 @@ describe("ProfileSettings", () => {
       />,
       "en",
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Profile settings");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Profile");
     expect(screen.getByText("The demo is used up.")).toBeInTheDocument();
   });
 });
@@ -166,7 +172,7 @@ describe("Studio gates to profile settings", () => {
     const onOpenPlan = vi.fn();
     wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    expect(screen.getByText("Тарифы и оплата в настройках профиля.")).toBeInTheDocument();
+    expect(screen.getByText("Тарифы и оплата во вкладке «Профиль».")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
     expect(onOpenPlan).toHaveBeenCalledTimes(1);
   });
@@ -184,6 +190,7 @@ describe("Studio gates to profile settings", () => {
         onChanged={() => undefined}
         onNewBatch={() => undefined}
         onOpenProfile={onOpenProfile}
+        onOpenCalendar={() => undefined}
         {...props}
       />,
     );
@@ -206,9 +213,9 @@ describe("Studio gates to profile settings", () => {
 });
 
 describe("profile sections helpers", () => {
-  it("maps old ?settings= links to the account section", () => {
-    expect(settingsLinkSection("password")).toEqual({ section: "account", link: "password" });
-    expect(settingsLinkSection("email")).toEqual({ section: "account", link: "email" });
+  it("maps ?settings= links to account settings sections", () => {
+    expect(settingsLinkSection("password")).toBe("password");
+    expect(settingsLinkSection("email")).toBe("email");
     expect(settingsLinkSection("other")).toBeNull();
     expect(settingsLinkSection(null)).toBeNull();
   });
@@ -234,6 +241,9 @@ describe("profile sections helpers", () => {
     for (const d of [ru, en]) {
       walk(d.profile);
       walk(d.nav.profile);
+      walk(d.settings.title);
+      walk(d.settings.lead);
+      walk(d.settings.back);
       walk([
         d.studio.regular,
         d.studio.regularOne,

@@ -23,6 +23,7 @@ function item(over: Partial<CabinetCalendarItem> & { kind: CalendarReelKind; sch
     lang: "ru",
     publishStatus: over.publishStatus ?? "none",
     url: "",
+    downloadUrl: "",
     ...over,
   };
 }

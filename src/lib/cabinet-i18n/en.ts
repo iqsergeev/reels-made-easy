@@ -28,10 +28,10 @@ const SERVER_ERRORS: Record<string, string> = {
   "Не удалось подтвердить владельца загруженных видео.":
     "Couldn't verify the owner of the uploaded videos.",
   "Не удалось проверить тариф. Попробуй ещё раз.": "Couldn't check your plan. Please try again.",
-  "Не удалось поставить партию в очередь. Попробуй ещё раз.":
-    "Couldn't queue the batch. Please try again.",
-  "Видео загружены, но не удалось создать партию. Попробуй ещё раз.":
-    "Videos are uploaded, but the batch couldn't be created. Please try again.",
+  "Не удалось поставить ролики в очередь. Попробуй ещё раз.":
+    "Couldn't queue the reels. Please try again.",
+  "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.":
+    "Videos are uploaded, but the build couldn't be started. Please try again.",
   [DEMO_LIMIT_MESSAGE]:
     "Your demo is over: the three free clips have been used. Subscribe to keep making reels.",
   "Оплата временно недоступна": "Payments are temporarily unavailable",
@@ -65,10 +65,9 @@ export const en: CabinetDict = {
     reel: reelWord,
     backing: backingWord,
     backingGen: backingWord,
-    batch: (n) => plural(n, "batch", "batches"),
   },
   meta: {
-    title: "Clever Reels — your dashboard",
+    title: "Clever Reels - your dashboard",
   },
   niches: {
     expert: {
@@ -79,7 +78,7 @@ export const en: CabinetDict = {
     beauty: {
       label: "Beauty & skincare",
       sampleHook: "This skincare mistake adds five years",
-      placeholders: ["Skincare and treatments", "Women 30–45 who…"],
+      placeholders: ["Skincare and treatments", "Women 30-45 who…"],
     },
     realty: {
       label: "Real estate",
@@ -102,7 +101,7 @@ export const en: CabinetDict = {
       placeholders: ["Coffee shop by the station", "People who work nearby"],
     },
   },
-  defaultPlaceholders: ["For example: nutrition coaching", "For example: women 30–45"],
+  defaultPlaceholders: ["For example: nutrition coaching", "For example: women 30-45"],
   periods: {
     week: { label: "1 week", short: "a week" },
     two: { label: "2 weeks", short: "2 weeks" },
@@ -116,10 +115,10 @@ export const en: CabinetDict = {
     loadErrorTitle: "Couldn't load your dashboard.",
     loadErrorText: "Check your connection and try again.",
     retry: "Retry",
-    lastFailed: "The last batch failed. Please upload the videos again.",
+    lastFailed: "Your last reels failed to build. Please upload the videos again.",
     inWork: (n) => `In progress: ${n}`,
     toReady: "← To ready reels",
-    stillInWork: (n) => `Still in progress: ${n}. Reels will appear here when the batch is done.`,
+    stillInWork: (n) => `Still in progress: ${n}. When the reels are done, they'll land on the calendar automatically.`,
     look: "View",
     emptyQueueTitle: "Queue is empty",
     uploadVideo: "Upload videos",
@@ -131,12 +130,12 @@ export const en: CabinetDict = {
     sections: "Dashboard sections",
     reels: "Studio",
     calendar: "Calendar",
-    profile: "Profile settings",
+    profile: "Profile",
     inWorkTitle: "In progress",
     loading: "Loading…",
     queueEmpty: "Queue is empty.",
-    readyCount: (n) => ` Ready: ${n} ${plural(n, "batch", "batches")}.`,
-    batchesInWork: (n) => `${plural(n, "batch", "batches")} in progress`,
+    readyCount: (n) => ` Ready: ${n} ${plural(n, "build", "builds")}.`,
+    batchesInWork: (n) => `${plural(n, "build", "builds")} in progress`,
     queued: (n) => `Queued: ${n}`,
     processing: (n) => `Editing: ${n}`,
     ready: (n) => `Ready: ${n}`,
@@ -154,25 +153,20 @@ export const en: CabinetDict = {
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
     expertTitle: "Expert reels",
     expertBody:
-      "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon — this section is on the way.",
+      "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon - this section is on the way.",
   },
 
   account: {
     trigger: "Account",
     loading: "Loading…",
-    settings: "Account settings",
+    settings: "Account",
     signOut: "Sign out",
-  },
-
-  footer: {
-    offer: "Terms of service",
-    privacy: "Privacy policy",
   },
 
   onboard: {
     eyebrow: "Step 1 of 3",
     title: "What's your account about?",
-    subtitle: "Pick one way — or skip this step.",
+    subtitle: "Pick one way - or skip this step.",
     igConnect: "Connect Instagram",
     igOpening: "Opening Instagram…",
     igReading: "Looking at your profile…",
@@ -187,8 +181,8 @@ export const en: CabinetDict = {
     thinking: "Working it out…",
     skip: "Skip",
     errAbout: "Write at least a couple of words",
-    errSite: "That doesn't look like a website link — check it or leave the field empty",
-    instaLink: "An Instagram link can't be read — connect Instagram or upload a screenshot",
+    errSite: "That doesn't look like a website link - check it or leave the field empty",
+    instaLink: "An Instagram link can't be read - connect Instagram or upload a screenshot",
   },
 
   scan: {
@@ -261,7 +255,7 @@ export const en: CabinetDict = {
     errNotSupported: "Use photos (JPG, PNG, WebP) or videos (MP4, MOV)",
     errTooLarge: "Each file can be up to 500 MB.",
     errSession: "Your session has expired. Sign in again and retry the upload.",
-    errCreate: "Couldn't create the batch. Check your connection and try again.",
+    errCreate: "Couldn't start the build. Check your connection and try again.",
     bytesOf: (loaded, total) => `${loaded} of ${total} MB`,
     errorsCount: (n) => ` · errors: ${n}`,
     addMore: "Add more",
@@ -275,10 +269,10 @@ export const en: CabinetDict = {
     fileError: "Error",
     fileQueued: (mb) => `Queued · ${mb} MB`,
     notAllUploaded: "Some files didn't upload. Click Retry next to the failed files or remove them.",
-    creating: "Creating the batch…",
+    creating: "Starting the build…",
     uploading: (done, total) => `Uploading ${done}/${total}…`,
     makeHooks: "Write hooks",
-    build: "Build the batch",
+    build: "Make videos",
     limitMax: (n) => `Up to ${n} files at a time`,
   },
 
@@ -286,7 +280,7 @@ export const en: CabinetDict = {
     eyebrow: "Step 3 of 3 · hooks",
     title: "Hooks for your clips",
     regenerateAll: "Regenerate all",
-    templates: "Generation is unavailable right now — we used proven templates for your niche.",
+    templates: "Generation is unavailable right now - we used proven templates for your niche.",
     writing: "Writing a hook…",
     clipLabel: (i, name) => `Clip ${i} · ${name}`,
     captionHint: (call) => `In the post caption: ${call}`,
@@ -299,8 +293,8 @@ export const en: CabinetDict = {
 
   queue: {
     building: "Making your reels",
-    queued: "Batch is queued",
-    batchFrom: (time, n) => `Batch from ${time} · ${n} ${backingWord(n)}`,
+    queued: "Reels are queued",
+    batchFrom: (time, n) => `Build from ${time} · ${n} ${backingWord(n)}`,
     montage: "Editing",
     inQueue: (pos) => `Queued${pos > 1 ? ` · #${pos}` : ""}`,
     refresh: "Refresh",
@@ -308,8 +302,8 @@ export const en: CabinetDict = {
   },
 
   magic: {
-    title: "Making your batch",
-    aria: "Batch progress",
+    title: "Making your reels",
+    aria: "Reels progress",
     sorting: "Sorting clips",
     sortingNote: (n) => `${n} ${backingWord(n)} picked out of 47 files`,
     writing: "Writing niche hooks",
@@ -322,30 +316,24 @@ export const en: CabinetDict = {
   },
 
   ready: {
-    status: {
-      published: "Published",
-      scheduled: "Scheduled",
-      failed: "Not published",
-    },
-    eyebrowDemo: "Demo batch",
+    eyebrowDemo: "Demo reels",
     title: "Ready reels",
     scheduleFor: "Schedule for:",
     publishAll: "Publish all on schedule",
     pickFile: "Choose file",
     addMoreDemo: (n) => (n === 1 ? "Add one more demo clip" : `Add ${n} more demo clips`),
     failedSome: (n) => `Couldn't send ${n} ${reelWord(n)}. Please try again.`,
-    sentNow: "Sent for publishing.",
     scheduled: (period) => `Scheduled over ${period}.`,
     errSend: "Couldn't send. Please try again.",
-    noOutputs: "The batch is done, but the reels didn't load. Click «Refresh» or reload the page.",
+    noOutputs: "The reels are done, but they didn't load. Click «Refresh» or reload the page.",
     noPreview: "Preview didn't load. Reload the page.",
-    watermark: "Clever Reels · demo",
-    done: "Ready",
     download: "Download",
-    publish: "Publish",
-    publishCalendar: "Publish via calendar",
-    calendarSlot: (stamp) => `On the calendar: ${stamp}`,
-    needInstagram: "To publish, connect Instagram in your profile settings.",
+    needInstagram: "Your reels are already on the calendar. To have them go out on Instagram, connect it in the Profile tab.",
+    addedToCalendar: (n) => `${n} ${reelWord(n)} added to the calendar`,
+    noSlot: (n) =>
+      `${n} ${reelWord(n)} without a date yet: the calendar is full for the next 90 reels. ${n === 1 ? "It will be" : "They will be"} added automatically once a slot frees up. You can download ${n === 1 ? "it" : "them"} now.`,
+    openCalendar: "Open calendar",
+    calendarHint: "Watch, download or delete a reel in the calendar.",
   },
 
   memes: {
@@ -471,7 +459,7 @@ export const en: CabinetDict = {
     slotsNotReady: "You'll be able to set your own posting times soon. Default slots are used for now.",
     slotsClose: "Close",
     slotsDay: (times) => `Slots: ${times}`,
-    empty: "No ready reels yet — they'll show up here on their own.",
+    empty: "No ready reels yet - they'll show up here on their own.",
     emptyAction: "Make reels",
     autopostHint: "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
     autopilot: "autopilot on",
@@ -503,6 +491,14 @@ export const en: CabinetDict = {
     typeReach: "Reach",
     typeRegular: REGULAR_KIND_SHORT,
     typeExpert: "Expert",
+    watch: "Watch",
+    download: "Download",
+    delete: "Delete",
+    deleteConfirm: "Delete this reel from the calendar? This can't be undone.",
+    deleteYes: "Yes, delete",
+    deleteNo: "Cancel",
+    deleteError: "Couldn't delete. Please try again.",
+    deleteLockedScheduled: "This reel is already queued on Instagram and can't be deleted.",
   },
 
   paywall: {
@@ -511,17 +507,14 @@ export const en: CabinetDict = {
     subscriptionLabel: "Subscription",
     includes: (n) => [
       "Reels from your clips, with hooks for your niche",
-      `Full batches — ${n} ${reelWord(n)} without a watermark`,
+      `${n} ${reelWord(n)} per build without a watermark`,
       "Unlimited uploads of new clips",
       "A publishing calendar in the dashboard",
       "Instagram autoposting · one account",
     ],
     perMonth: "a month",
-    agreeStart: "I agree to the ",
-    offer: "terms of service",
-    privacy: "privacy policy",
-    agreeEnd: (price) => ` and a monthly charge of ${price}. Cancel any time.`,
-    errAgree: "Please agree to the terms and the monthly charge",
+    agree: (price) => `I agree to a monthly charge of ${price}. Cancel any time.`,
+    errAgree: "Please agree to the monthly charge",
     errEmail: "We can't see your account email. Reload the page and try again.",
     customer: "Customer",
     opening: "Opening payment…",
@@ -532,7 +525,7 @@ export const en: CabinetDict = {
 
   demoEnded: {
     eyebrow: "Demo is over",
-    title: "The next batch comes with a subscription",
+    title: "Your next reels come with a subscription",
   },
 
   subscribeBar: {
@@ -544,18 +537,18 @@ export const en: CabinetDict = {
   },
 
   payment: {
-    checking: "Payment received. Unlocking access — this takes a few seconds.",
-    ok: "Payment succeeded, your subscription is active. You can make the next batch — in full and without a watermark.",
-    next: "Make the next batch",
-    failed: "Payment failed — you weren't charged. Try again or choose another method.",
+    checking: "Payment received. Unlocking access - this takes a few seconds.",
+    ok: "Payment succeeded, your subscription is active. You can make new reels - all of them, without a watermark.",
+    next: "Make new reels",
+    failed: "Payment failed - you weren't charged. Try again or choose another method.",
     stuck: (email) =>
       `Payment went through, but access hasn't opened yet. Usually this means you paid with a different email and signed in as ${email ?? "this one"}. Sign in with the email you paid with`,
     support: (contact) => `, or contact us: ${contact}`,
   },
 
   profile: {
-    title: "Profile settings",
-    lead: "Niche, Instagram, plan, invites, language and account.",
+    title: "Profile",
+    lead: "Niche, Instagram, plan and invites.",
     planTitle: "Plan",
     planActive: "Full access",
     planDemo: "Demo",
@@ -566,14 +559,15 @@ export const en: CabinetDict = {
     accountTitle: "Account",
     toInstagram: "Connect Instagram",
     toPlan: "Choose a plan",
-    instagramGate: "Instagram is connected in your profile settings.",
-    planGate: "Plans and payment are in your profile settings.",
+    instagramGate: "Instagram is connected in the Profile tab.",
+    planGate: "Plans and payment are in the Profile tab.",
     renewGate: (n) => (n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today."),
   },
 
   settings: {
-    title: "Settings",
+    title: "Account",
     lead: "Language, sign-in email, password and documents.",
+    back: "Profile",
     language: "Язык / Language",
     languageNote: "Applies to the whole dashboard and is saved to your account.",
     russian: "Русский",
@@ -588,7 +582,7 @@ export const en: CabinetDict = {
     passwordTitle: "Password",
     setPasswordTitle: "Set a password",
     noPassword: "You sign in without a password. Set one to sign in with email and password.",
-    fromReset: "You came from the email link — choose a new password.",
+    fromReset: "You came from the email link - choose a new password.",
     currentPassword: "Current password",
     newPassword: "New password",
     passwordPlaceholder: (n) => `At least ${n} characters`,
@@ -598,7 +592,7 @@ export const en: CabinetDict = {
     forgot: "Forgot my password or never set one",
     passwordSaved: "Password saved. Sign in with your email and the new password from now on.",
     resetSent: (email) =>
-      `We sent a link to ${email ?? "your email"}. Open it — settings will open and you can set a new password without the current one.`,
+      `We sent a link to ${email ?? "your email"}. Open it - settings will open and you can set a new password without the current one.`,
     documents: "Documents",
     offer: "Terms of service",
     privacy: "Privacy policy",
@@ -615,8 +609,8 @@ export const en: CabinetDict = {
 
   auth: {
     invalidLogin: "Wrong email or password",
-    notConfirmed: "Confirm your email — the link is in your inbox",
-    alreadyRegistered: "An account with this email already exists — sign in",
+    notConfirmed: "Confirm your email - the link is in your inbox",
+    alreadyRegistered: "An account with this email already exists - sign in",
     rateLimit: "Too many attempts, try again in a minute",
     weak: "This password is too simple, choose another",
     emailTaken: "This email is already used by another account",
@@ -634,12 +628,12 @@ export const en: CabinetDict = {
     reset: "Test mode",
     resetTitle: "Reset the cabinet?",
     resetText:
-      "All batches, clips and finished reels, the niche and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
+      "All clips and finished reels, the niche and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
     resetConfirm: "Reset",
     cancel: "Cancel",
     processingTitle: "Rendering in progress",
     processingText: (n: number) =>
-      `Batches being rendered: ${n}. If you reset now, the worker won't be able to finish them, and the next reset will remove its files.`,
+      `Builds being rendered: ${n}. If you reset now, the worker won't be able to finish them, and the next reset will remove its files.`,
     forceConfirm: "Reset anyway",
     subOn: "Activate subscription",
     subOff: "Turn off subscription",

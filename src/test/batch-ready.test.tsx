@@ -25,6 +25,7 @@ function renderReady(
         onChanged={() => undefined}
         onNewBatch={onNewBatch}
         onOpenProfile={() => undefined}
+        onOpenCalendar={() => undefined}
         renderUpload={renderUpload}
       />
     </LangProvider>,
