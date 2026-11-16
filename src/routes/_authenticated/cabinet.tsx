@@ -16,7 +16,7 @@ import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
-import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
+import { CabinetNav, CabinetTabBar, isReelsScreen } from "@/components/cabinet/CabinetNav";
 import { OnboardStep, type OnboardResult } from "@/components/cabinet/OnboardStep";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
@@ -28,7 +28,9 @@ import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
-import { MemesCard, MemesStep } from "@/components/cabinet/MemesStep";
+import { MemesStep } from "@/components/cabinet/MemesStep";
+import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
+import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { PaywallCard } from "@/components/cabinet/PaywallCard";
@@ -45,6 +47,12 @@ import { NicheCard } from "@/components/cabinet/NicheCard";
 import { InstagramAccountCard, INSTAGRAM_ACCOUNT_ANCHOR } from "@/components/cabinet/InstagramAccountCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
+import {
+  DEFAULT_STUDIO_KIND,
+  parseStudioKind,
+  studioSearch,
+  type StudioKind,
+} from "@/lib/studio-kind";
 import {
   EMPTY_BRIEF,
   NICHES,
@@ -132,6 +140,8 @@ function CabinetPage() {
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки». */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
   const openSettings = useRef(false);
+  /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
+  const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
 
   const stopTimer = () => {
     if (timer.current) clearInterval(timer.current);
@@ -151,6 +161,16 @@ function CabinetPage() {
     const rest = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
   }, []);
+
+  useEffect(() => {
+    setStudioKind(parseStudioKind(window.location.search));
+  }, []);
+
+  const changeStudioKind = (kind: StudioKind) => {
+    setStudioKind(kind);
+    const next = studioSearch(window.location.search, kind);
+    window.history.replaceState({}, "", window.location.pathname + next);
+  };
 
   /** Возврат с OAuth Instagram (Zernio): разбираем адрес и сразу чистим его. */
   useEffect(() => {
@@ -208,9 +228,12 @@ function CabinetPage() {
 
   /** Возврат со страницы оплаты: подписку открывает вебхук, поэтому ждём его. */
   useEffect(() => {
-    const result = new URLSearchParams(window.location.search).get("payment");
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("payment");
     if (!result) return;
-    window.history.replaceState({}, "", window.location.pathname);
+    params.delete("payment");
+    const rest = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
     if (result === "failed") {
       setPayment("failed");
       return;
@@ -502,19 +525,6 @@ function CabinetPage() {
               </Button>
             </div>
           )}
-          {loaded && screen === "start" && (batch || latest?.status === "failed") && (
-            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-              {latest?.status === "failed" && (
-                <span className="text-destructive">{t.page.lastFailed}</span>
-              )}
-              {activeBatches.length > 0 && (
-                <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.inWork(activeBatches.length)}</Button>
-              )}
-              {batch && (
-                <Button variant="outline" size="sm" onClick={() => go("done")}>{t.page.toReady}</Button>
-              )}
-            </div>
-          )}
           {loaded && screen === "onboard" && (
             <OnboardStep
               igReturn={igReturn?.from === "onboard" ? igReturn : null}
@@ -536,9 +546,27 @@ function CabinetPage() {
             />
           )}
 
-          {loaded && screen === "start" && locked && <DemoPaywall email={email} total={total} />}
+          {loaded && isReelsScreen(screen) && (
+            <StudioTypeTabs value={studioKind} onChange={changeStudioKind} />
+          )}
 
-          {loaded && screen === "start" && !locked && (
+          {studioKind === "regular" && loaded && screen === "start" && (batch || latest?.status === "failed") && (
+            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+              {latest?.status === "failed" && (
+                <span className="text-destructive">{t.page.lastFailed}</span>
+              )}
+              {activeBatches.length > 0 && (
+                <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.inWork(activeBatches.length)}</Button>
+              )}
+              {batch && (
+                <Button variant="outline" size="sm" onClick={() => go("done")}>{t.page.toReady}</Button>
+              )}
+            </div>
+          )}
+
+          {studioKind === "regular" && loaded && screen === "start" && locked && <DemoPaywall email={email} total={total} />}
+
+          {studioKind === "regular" && loaded && screen === "start" && !locked && (
             <StartStep
               niche={brief.niche}
               mode={plan === "active" ? "full" : "demo"}
@@ -554,7 +582,7 @@ function CabinetPage() {
             />
           )}
 
-          {loaded && screen === "hooks" && clips.length > 0 && (
+          {studioKind === "regular" && loaded && screen === "hooks" && clips.length > 0 && (
             <HookPreview
               clips={clips}
               brief={brief}
@@ -569,7 +597,7 @@ function CabinetPage() {
               }}
             />
           )}
-          {loaded && screen === "hooks" && clips.length === 0 && (
+          {studioKind === "regular" && loaded && screen === "hooks" && clips.length === 0 && (
             <StartStep
               niche={brief.niche}
               mode="demo"
@@ -579,7 +607,7 @@ function CabinetPage() {
             />
           )}
 
-          {loaded && screen === "queued" &&
+          {studioKind === "regular" && loaded && screen === "queued" &&
             (activeBatches.length ? (
               <BatchQueued
                 batches={activeBatches}
@@ -594,9 +622,9 @@ function CabinetPage() {
               </section>
             ))}
 
-          {screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
+          {studioKind === "regular" && screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
-          {screen === "done" && batch && (
+          {studioKind === "regular" && screen === "done" && batch && (
             <BatchReady
               plan={plan}
               email={email}
@@ -613,40 +641,41 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "memes" && <MemesStep plan={plan} nicheLabel={nicheLabel} onBack={() => openSection("start")} />}
+          {studioKind === "reach" && loaded && isReelsScreen(screen) && (
+            <MemesStep plan={plan} nicheLabel={nicheLabel} embedded />
+          )}
 
-          {/* Вкладка «Студия»: сначала готовые ролики или загрузка, ниже статус и настройки. */}
-          {loaded && (screen === "start" || screen === "queued" || screen === "done" || screen === "memes") && (
+          {studioKind === "expert" && loaded && isReelsScreen(screen) && <ExpertReelsStub />}
+
+          {/* «Настройки ниши» и Instagram — общие для всех типов роликов, под вкладками. */}
+          {loaded && isReelsScreen(screen) && (
+            studioKind !== "regular" || screen === "start" || screen === "queued" || screen === "done" || screen === "memes"
+          ) && (
             <div className="mt-10">
-              {screen === "done" && activeBatches.length > 0 && (
+              {studioKind === "regular" && screen === "done" && activeBatches.length > 0 && (
                 <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
                   <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
                   <span>{t.page.stillInWork(activeBatches.length)}</span>
                   <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
                 </div>
               )}
-              {(screen === "start" || screen === "queued" || screen === "done") && (
-                <>
-                  <div className="mb-5 max-w-[720px]">
-                    <h2 className="text-[22px] leading-tight">{t.niche.sectionTitle}</h2>
-                    <p className="mt-2 text-sm text-muted-foreground">{t.niche.sectionLead}</p>
-                  </div>
-                  <NicheCard
-                    brief={brief}
-                    onChange={patchBrief}
-                    onSave={() => persistBrief(brief)}
-                  />
-                  <InstagramAccountCard
-                    username={instagram?.username ?? ""}
-                    autopostActive={autopostActive}
-                    busy={igBusy}
-                    error={igError}
-                    onConnect={() => void connectInstagram("studio")}
-                    onDisconnect={() => void disconnectAccount()}
-                  />
-                  <MemesCard onOpen={() => go("memes")} />
-                </>
-              )}
+              <div className="mb-5 max-w-[720px]">
+                <h2 className="text-[22px] leading-tight">{t.niche.sectionTitle}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{t.niche.sectionLead}</p>
+              </div>
+              <NicheCard
+                brief={brief}
+                onChange={patchBrief}
+                onSave={() => persistBrief(brief)}
+              />
+              <InstagramAccountCard
+                username={instagram?.username ?? ""}
+                autopostActive={autopostActive}
+                busy={igBusy}
+                error={igError}
+                onConnect={() => void connectInstagram("studio")}
+                onDisconnect={() => void disconnectAccount()}
+              />
             </div>
           )}
 
