@@ -48,4 +48,15 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = "Button";
 
+/**
+ * Широкие CTA кабинета на узком экране: кнопка занимает всю ширину,
+ * текст переносится, высота растёт, шрифт и отступы чуть меньше.
+ * С md и выше внешний вид как у обычной size xl / lg. Лендинг этот класс не использует.
+ */
+export const cabinetCtaClass =
+  "h-auto min-h-14 w-full min-w-0 max-w-full px-3 py-2 text-center text-[13px] leading-tight tracking-tight whitespace-normal sm:px-8 sm:text-sm md:h-14 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap";
+
+export const cabinetCtaLgClass =
+  "h-auto min-h-10 w-full min-w-0 max-w-full px-3 py-2 text-center text-[13px] leading-tight tracking-tight whitespace-normal sm:px-4 sm:text-sm md:h-10 md:px-8 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap";
+
 export { Button, buttonVariants };

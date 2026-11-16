@@ -33,7 +33,7 @@ export function ProfileGate({
       <Button
         variant={tone === "accent" ? "hero" : "outline"}
         size="sm"
-        className="w-full shrink-0 sm:w-auto"
+        className="h-auto min-h-8 w-full min-w-0 max-w-full shrink-0 whitespace-normal px-3 py-1.5 leading-tight sm:w-auto"
         onClick={onAction}
       >
         {action}

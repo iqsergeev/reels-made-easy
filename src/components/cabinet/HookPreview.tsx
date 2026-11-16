@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass, cabinetCtaLgClass } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Eyebrow } from "./ChoiceChip";
 import { isImageType } from "@/lib/upload-queue";
@@ -201,7 +201,7 @@ export function HookPreview({
         <Button
           variant="outline"
           size="lg"
-          className="h-12"
+          className={`h-12 sm:w-auto ${cabinetCtaLgClass}`}
           disabled={busy}
           onClick={() => void regenerate("all", applyWords())}
         >
@@ -304,13 +304,14 @@ export function HookPreview({
         <Button
           variant="hero"
           size="xl"
+          className={`sm:w-auto ${cabinetCtaClass}`}
           disabled={busy || hooks.some((h) => !h.trim())}
           onClick={() => void confirm()}
         >
           {submitting ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
           {t.hooks.confirm(clips.length)}
         </Button>
-        <Button variant="outline" size="xl" disabled={submitting} onClick={onBack}>
+        <Button variant="outline" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} disabled={submitting} onClick={onBack}>
           {t.hooks.replace}
         </Button>
       </div>

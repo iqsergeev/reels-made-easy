@@ -60,4 +60,30 @@ describe("BatchReady", () => {
     expect(renderUpload).toHaveBeenCalled();
     expect(screen.getByText("upload:clip.mp4")).toBeInTheDocument();
   });
+
+  it("keeps the add-another-backing button shrinkable on a narrow screen", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <BatchReady
+          plan="demo"
+          period={PERIODS[0]!}
+          batchId="00000000-0000-0000-0000-000000000000"
+          outputs={[]}
+          totalOutputs={1}
+          nicheLabel="Эксперт"
+          demoRemaining={1}
+          onChanged={() => undefined}
+          onNewBatch={() => undefined}
+          onOpenProfile={() => undefined}
+          onOpenCalendar={() => undefined}
+        />
+      </LangProvider>,
+    );
+    const button = screen.getByRole("button", { name: "Добавить ещё одну подложку" });
+    expect(button.className).toMatch(/whitespace-normal/);
+    expect(button.className).toMatch(/min-w-0/);
+    expect(button.className).toMatch(/max-w-full/);
+    expect(button.className).toMatch(/w-full/);
+    expect(button.className).toMatch(/h-auto/);
+  });
 });

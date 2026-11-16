@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, LoaderCircle, Sparkles, Trash2, Upload, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -464,7 +464,7 @@ export function ReachStudioView({
         <Button
           variant="hero"
           size="xl"
-          className="w-full sm:w-auto"
+          className={`sm:w-auto ${cabinetCtaClass}`}
           disabled={busy || locked || uploadPct !== null || templates.length === 0}
           onClick={() => void build()}
         >

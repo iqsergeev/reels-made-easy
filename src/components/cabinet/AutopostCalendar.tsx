@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_SLOT_TIMES,
@@ -193,7 +193,7 @@ export function AutopostCalendar({
       {items.length === 0 ? (
         <div className="mt-8 max-w-[760px]">
           <p className="text-sm text-muted-foreground">{t.calendar.empty}</p>
-          <Button variant="hero" size="lg" className="mt-4" onClick={onCreate}>
+          <Button variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaLgClass}`} onClick={onCreate}>
             {t.calendar.emptyAction}
           </Button>
         </div>
@@ -325,7 +325,7 @@ export function AutopostCalendar({
             )}
             {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
             {selectedItems.length === 0 && onAddReels && selected >= today && (
-              <Button variant="hero" size="lg" className="mt-1 w-full sm:w-auto" onClick={onAddReels}>
+              <Button variant="hero" size="lg" className={`mt-1 sm:w-auto ${cabinetCtaLgClass}`} onClick={onAddReels}>
                 {t.calendar.dayAdd}
               </Button>
             )}

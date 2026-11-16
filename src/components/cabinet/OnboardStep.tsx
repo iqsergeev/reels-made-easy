@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, ArrowRight, ImageUp, Instagram, LoaderCircle, PenLine, RotateCcw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Eyebrow } from "./ChoiceChip";
@@ -109,7 +109,7 @@ export function OnboardStep({
           <Button
             variant="hero"
             size="xl"
-            className="mt-8 w-full"
+            className={`mt-8 ${cabinetCtaClass}`}
             disabled={locked}
             onClick={() => void connect()}
           >
@@ -139,7 +139,7 @@ export function OnboardStep({
               type="button"
               variant="outline"
               size="xl"
-              className="flex-1"
+              className={`flex-1 ${cabinetCtaClass}`}
               disabled={locked}
               onClick={() => scanRef.current?.open()}
             >
@@ -154,7 +154,7 @@ export function OnboardStep({
               type="button"
               variant="outline"
               size="xl"
-              className="flex-1"
+              className={`flex-1 ${cabinetCtaClass}`}
               disabled={locked}
               onClick={() => setMode("write")}
             >
@@ -226,7 +226,7 @@ export function OnboardStep({
             onChange={(e) => setSite(e.target.value)}
             className="mt-2 h-12 text-base"
           />
-          <Button type="submit" variant="hero" size="xl" className="mt-4 w-full" disabled={locked}>
+          <Button type="submit" variant="hero" size="xl" className={`mt-4 ${cabinetCtaClass}`} disabled={locked}>
             {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <ArrowRight aria-hidden="true" />}
             {busy ? t.onboard.thinking : t.onboard.next}
           </Button>
