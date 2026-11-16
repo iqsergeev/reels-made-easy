@@ -26,6 +26,13 @@ describe("cabinet dictionaries", () => {
   it("ru and en have identical keys and value kinds", () => {
     expect(keyPaths(en).sort()).toEqual(keyPaths(ru).sort());
   });
+  it("posting-time editor texts live in the calendar, not in settings", () => {
+    expect(ru.calendar.slotsTitle).toBe("Время публикации");
+    expect(ru.calendar.slotsDay("09:00, 13:00 и 18:00")).toBe("Слоты: 09:00, 13:00 и 18:00");
+    expect("slotsTitle" in ru.settings).toBe(false);
+    expect("slotsTitle" in en.settings).toBe(false);
+    expect(ru.settings.lead).not.toMatch(/время публикации/i);
+  });
   it("list arrays have the same length", () => {
     expect(en.paywall.includes(3)).toHaveLength(ru.paywall.includes(3).length);
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);

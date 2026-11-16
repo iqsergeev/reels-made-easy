@@ -18,6 +18,7 @@ import {
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { PostingSlotsEditor } from "./PostingSlotsEditor";
 
 function parseYearMonth(key: string): { year: number; month: number } {
   const [year, month] = key.split("-").map(Number);
@@ -35,7 +36,8 @@ export function AutopostCalendar({
   error = null,
   now,
   slots = DEFAULT_SLOT_TIMES,
-  onChangeSlots,
+  slotsEditable = false,
+  onSlotsSaved,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -49,8 +51,10 @@ export function AutopostCalendar({
   now?: Date;
   /** Три времени публикации пользователя по Москве. */
   slots?: SlotTimes;
-  /** Ссылка «Изменить время» → блок в «Настройках». */
-  onChangeSlots?: () => void;
+  /** false — колонки posting_slots ещё нет (до миграции 0015), время не сохранить. */
+  slotsEditable?: boolean;
+  /** Новое время сохранено (ролики уже перенесены на сервере). Без него редактор не показываем. */
+  onSlotsSaved?: (slots: string[]) => void;
 }) {
   const t = useT();
   const nowMs = now?.getTime() ?? Date.now();
@@ -70,6 +74,20 @@ export function AutopostCalendar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [selected, setSelected] = useState(initialDay);
+  /** Где открыт редактор времени: под заголовком или в карточке дня. */
+  const [slotsEditor, setSlotsEditor] = useState<"header" | "day" | null>(null);
+  const slotList = formatSlotList(slots, t.calendar.slotsAnd);
+  const editor = (place: "header" | "day", className: string) =>
+    onSlotsSaved && slotsEditor === place ? (
+      <PostingSlotsEditor
+        slots={slots}
+        editable={slotsEditable}
+        onSaved={onSlotsSaved}
+        onClose={() => setSlotsEditor(null)}
+        className={className}
+      />
+    ) : null;
+  const toggleEditor = (place: "header" | "day") => setSlotsEditor((cur) => (cur === place ? null : place));
   const [cursor, setCursor] = useState(() => parseYearMonth(initialDay));
 
   const cells = monthCells(cursor.year, cursor.month, today);
@@ -92,13 +110,14 @@ export function AutopostCalendar({
         <div>
           <h1 className="text-[32px] leading-tight">{t.calendar.title}</h1>
           <p className="mt-2 text-[13px] text-muted-foreground">
-            {t.calendar.slotsNote(formatSlotList(slots, t.calendar.slotsAnd))}
-            {onChangeSlots && (
+            {t.calendar.slotsNote(slotList)}
+            {onSlotsSaved && (
               <>
                 {" · "}
                 <button
                   type="button"
-                  onClick={onChangeSlots}
+                  aria-expanded={slotsEditor === "header"}
+                  onClick={() => toggleEditor("header")}
                   className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
                 >
                   {t.calendar.changeSlots}
@@ -114,6 +133,8 @@ export function AutopostCalendar({
           </span>
         )}
       </div>
+
+      {editor("header", "mt-4 w-full max-w-[420px]")}
 
       {!autopostActive && (
         <p className="mt-5 max-w-[760px] text-sm text-muted-foreground">{t.calendar.autopostHint}</p>
@@ -236,6 +257,20 @@ export function AutopostCalendar({
             <div className="text-[13px] font-semibold text-muted-foreground first-letter:uppercase">
               {formatSlotDay(`${selected}T12:00:00+03:00`, t.locale)}
             </div>
+            {onSlotsSaved && (
+              <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+                <span>{t.calendar.slotsDay(slotList)}</span>
+                <button
+                  type="button"
+                  aria-expanded={slotsEditor === "day"}
+                  onClick={() => toggleEditor("day")}
+                  className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
+                >
+                  {t.calendar.changeSlots}
+                </button>
+              </div>
+            )}
+            {editor("day", "")}
             {selectedItems.length === 0 && (
               <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
             )}
@@ -261,7 +296,18 @@ export function AutopostCalendar({
                           published || past ? "text-brand" : "text-muted-foreground",
                         )}
                       >
-                        {formatSlotTime(item.scheduledFor, t.locale)}
+                        {onSlotsSaved && !published && !scheduled && !past ? (
+                          <button
+                            type="button"
+                            onClick={() => setSlotsEditor("day")}
+                            aria-label={`${formatSlotTime(item.scheduledFor, t.locale)} · ${t.calendar.changeSlots}`}
+                            className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-foreground"
+                          >
+                            {formatSlotTime(item.scheduledFor, t.locale)}
+                          </button>
+                        ) : (
+                          formatSlotTime(item.scheduledFor, t.locale)
+                        )}
                       </div>
                       <div className="mt-1 text-[13px] leading-snug text-foreground">{item.hook}</div>
                       {(published || scheduled) && (

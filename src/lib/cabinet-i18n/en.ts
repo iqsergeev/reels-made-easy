@@ -332,6 +332,20 @@ export const en: CabinetDict = {
     slotsNote: (times) => `${times} Moscow time`,
     slotsAnd: "and",
     changeSlots: "Change times",
+    slotsTitle: "Posting times",
+    slotsHelp:
+      "New reels land on these slots automatically. Upcoming reels that haven't been sent to Instagram yet move to the new time on the same day.",
+    slotLabel: (n) => `Slot ${n}`,
+    slotsSave: "Save times",
+    slotsReset: (times) => `Reset to ${times}`,
+    slotsSaved: (moved) =>
+      moved ? `Saved. Moved ${moved} ${moved === 1 ? "reel" : "reels"} to the new times.` : "Saved.",
+    slotsErrorFormat: "Use the HH:MM format.",
+    slotsErrorDuplicate: "Slot times must not repeat.",
+    slotsErrorSave: "Couldn't save the times. Please try again.",
+    slotsNotReady: "You'll be able to set your own posting times soon. Default slots are used for now.",
+    slotsClose: "Close",
+    slotsDay: (times) => `Slots: ${times}`,
     empty: "No ready reels yet — they'll show up here on their own.",
     emptyAction: "Make reels",
     autopostHint: "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
@@ -397,19 +411,7 @@ export const en: CabinetDict = {
 
   settings: {
     title: "Settings",
-    lead: "Language, posting times, sign-in email, password and documents. You can change your niche in the «Studio» tab.",
-    slotsTitle: "Posting times",
-    slotsNote:
-      "Three slots a day, Moscow time. New reels land on them automatically; upcoming reels that haven't been sent to Instagram yet move to the new time on the same day.",
-    slotLabel: (n) => `Slot ${n}`,
-    slotsSave: "Save times",
-    slotsReset: (times) => `Reset to ${times}`,
-    slotsSaved: (moved) =>
-      moved ? `Saved. Moved ${moved} ${moved === 1 ? "reel" : "reels"} to the new times.` : "Saved.",
-    slotsErrorFormat: "Use the HH:MM format.",
-    slotsErrorDuplicate: "Slot times must not repeat.",
-    slotsErrorSave: "Couldn't save the times. Please try again.",
-    slotsNotReady: "You'll be able to set your own posting times here soon. Default slots are used for now.",
+    lead: "Language, sign-in email, password and documents. You can change your niche in the «Studio» tab.",
     language: "Язык / Language",
     languageNote: "Applies to the whole dashboard and is saved to your account.",
     russian: "Русский",
