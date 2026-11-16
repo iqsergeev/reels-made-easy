@@ -10,11 +10,14 @@ export function ReadyReelPreview({
   src,
   className,
   controls = true,
+  autoPlay = false,
 }: {
   src: string;
   className?: string;
   /** В Студии — с пультиком; в сетке календаря только превью. */
   controls?: boolean;
+  /** Окно просмотра: сразу запустить (без звука - так iPhone разрешает автозапуск, звук включается на пульте). */
+  autoPlay?: boolean;
 }) {
   const showFirstFrame = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const video = event.currentTarget;
@@ -45,8 +48,9 @@ export function ReadyReelPreview({
       playsInline
       preload="metadata"
       controls={controls}
-      onLoadedMetadata={showFirstFrame}
-      onPlay={controls ? unmuteOnPlay : undefined}
+      autoPlay={autoPlay}
+      onLoadedMetadata={autoPlay ? undefined : showFirstFrame}
+      onPlay={controls && !autoPlay ? unmuteOnPlay : undefined}
       onClick={controls ? undefined : togglePlay}
       loop={!controls}
       className={cn("size-full object-cover", className)}

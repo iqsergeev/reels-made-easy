@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, LoaderCircle, Sparkles, Trash2, Upload, UserRound } from "lucide-react";
+import { Check, LoaderCircle, Play, Sparkles, Trash2, Upload, UserRound } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { ChoiceChip } from "./ChoiceChip";
 import { BackingExamples } from "./BackingExamples";
 import { DemoPaywall } from "./DemoEnded";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { createVideoUpload } from "@/lib/resumable-upload";
 import { uploadPercent, videoContentType } from "@/lib/upload-queue";
@@ -76,6 +77,46 @@ type ViewProps = {
   onOpenCalendar: () => void;
   onOpenPlan: () => void;
 };
+
+/**
+ * Карточка готового охватного ролика. В плитке - только первый кадр без системного
+ * пульта: на iPhone пульт в маленькой плитке закрывал метку и не запускал ролик.
+ * Смотреть - по кнопке, в окне с полноценным плеером (как «Смотреть» в «Календаре»).
+ */
+export function ReachReadyTile({ item }: { item: CabinetCalendarItem }) {
+  const t = useT();
+  const [watching, setWatching] = useState(false);
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-1.5">
+      <button
+        type="button"
+        className="group relative block aspect-[9/16] w-full overflow-hidden rounded-md bg-muted text-left"
+        onClick={() => setWatching(true)}
+        aria-label={`${t.calendar.watch}: ${item.hook}`}
+      >
+        <ReadyReelPreview key={item.url} src={item.url} controls={false} className="pointer-events-none" />
+        <span className={cn("pointer-events-none absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold", calendarReelChipClass("reach"))}>
+          {t.calendar.typeReach}
+        </span>
+        <span
+          className="pointer-events-none absolute inset-0 m-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white transition group-hover:bg-black/70"
+          aria-hidden="true"
+        >
+          <Play className="ml-0.5 size-5 fill-current" />
+        </span>
+      </button>
+      <span className="line-clamp-2 px-0.5 text-[12px] font-medium leading-snug">{item.hook}</span>
+      <Dialog open={watching} onOpenChange={setWatching}>
+        <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
+          <div className="aspect-[9/16] max-h-[78vh] w-full overflow-hidden rounded-md bg-black">
+            {watching && <ReadyReelPreview src={item.url} autoPlay />}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
 /** Раздел «Охватные ролики» без сети: шаблоны, подложка, кодовое слово, сборка. */
 export function ReachStudioView({
@@ -480,15 +521,7 @@ export function ReachStudioView({
           <h2 className="mt-10 text-[17px] font-semibold">{t.reach.readyTitle}</h2>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {ready.slice(0, 8).map((item) => (
-              <div key={item.id} className="flex flex-col gap-2 rounded-lg border border-border bg-card p-1.5">
-                <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
-                  {item.url && <ReadyReelPreview src={item.url} />}
-                  <span className={cn("pointer-events-none absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold", calendarReelChipClass("reach"))}>
-                    {t.calendar.typeReach}
-                  </span>
-                </div>
-                <span className="line-clamp-2 px-0.5 text-[12px] font-medium leading-snug">{item.hook}</span>
-              </div>
+              <ReachReadyTile key={item.id} item={item} />
             ))}
           </div>
           <Button variant="outline" size="sm" className="mt-3" onClick={onOpenCalendar}>{t.reach.toCalendar}</Button>
