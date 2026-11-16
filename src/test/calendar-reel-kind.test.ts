@@ -18,7 +18,7 @@ describe("parseCalendarReelKind", () => {
   });
 
   it("gives each type its own color class, including expert in the legend set", () => {
-    expect(CALENDAR_REEL_KINDS).toEqual(["reach", "regular", "expert"]);
+    expect(CALENDAR_REEL_KINDS).toEqual(["regular", "reach", "expert"]);
     const dots = CALENDAR_REEL_KINDS.map(calendarReelDotClass);
     const chips = CALENDAR_REEL_KINDS.map(calendarReelChipClass);
     expect(new Set(dots).size).toBe(3);

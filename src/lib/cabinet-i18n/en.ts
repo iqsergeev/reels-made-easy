@@ -7,8 +7,10 @@ const reelWord = (n: number) => plural(n, "reel", "reels");
 const backingWord = (n: number) => plural(n, "clip", "clips");
 
 /** Name of regular reels (a reel on the client's own video): one place for the whole dashboard. */
-const REGULAR_KIND = "On your video";
-const REGULAR_KIND_ONE = "Reel on your video";
+const REGULAR_KIND = "Gallery reels";
+const REGULAR_KIND_ONE = "Gallery reel";
+/** Short name for the calendar chip and legend. */
+const REGULAR_KIND_SHORT = "From gallery";
 
 /** Server functions answer in Russian. Known messages are shown in English. */
 const SERVER_ERRORS: Record<string, string> = {
@@ -40,6 +42,20 @@ const SERVER_ERRORS: Record<string, string> = {
   "Сервис сейчас занят, попробуй через минуту": "The service is busy, try again in a minute",
   "Не получилось разобрать скриншоты. Попробуй другие или выбери нишу вручную.":
     "Couldn't read the screenshots. Try other ones or pick a niche manually.",
+  "Не удалось подтвердить владельца подложки.": "Couldn't verify the owner of the clip.",
+  "Шаблоны охватных роликов пока недоступны.": "Reach reel templates aren't available yet.",
+  "Шаблон больше недоступен. Обнови страницу и выбери другой.":
+    "This template is no longer available. Refresh the page and pick another one.",
+  "Пока нет готовых шаблонов охватных роликов.": "There are no ready reach reel templates yet.",
+  "Подложка не найдена. Загрузи видео ещё раз.": "The clip wasn't found. Please upload the video again.",
+  "Не удалось поставить охватные ролики в очередь. Попробуй ещё раз.":
+    "Couldn't queue the reach reels. Please try again.",
+  "Дождись, пока разберутся прошлые ролики.": "Wait until your previous reels are analysed.",
+  "Не удалось начать загрузку. Попробуй ещё раз.": "Couldn't start the upload. Please try again.",
+  "Файл не дошёл. Загрузи ещё раз.": "The file didn't arrive. Please upload it again.",
+  "Не удалось сохранить шаблон.": "Couldn't save the template.",
+  "Шаблон не найден.": "Template not found.",
+  "Доступ запрещён.": "Access denied.",
 };
 
 export const en: CabinetDict = {
@@ -132,8 +148,8 @@ export const en: CabinetDict = {
     regularOne: REGULAR_KIND_ONE,
     expert: "Expert reels",
     soon: "Soon",
-    reachLead: "Your backdrop and a hook on a reach-reel template.",
-    regularLead: "A reel on your own video: your backdrop, a hook, and a short description of the offer.",
+    reachLead: "We take a trending reel and put your clip and the same headline into it. The ending and music stay.",
+    regularLead: "A reel from a video in your gallery: your backdrop, a hook, and a short description of the offer.",
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
     expertTitle: "Expert reels",
     expertBody:
@@ -349,6 +365,70 @@ export const en: CabinetDict = {
     demoNote: "The demo makes one reel with a watermark.",
   },
 
+  reach: {
+    title: "Reach reels",
+    templatesTitle: "1. Trending reels",
+    templatesHint: "The headline stays as in the original: that is what brings the reach. Pick one or several reels.",
+    auto: "Pick for me",
+    autoHint: (n: number) => `We'll take ${n} ${plural(n, "reel", "reels")} you haven't made yet`,
+    selected: (n: number) => `Selected: ${n}`,
+    selectTemplate: (hook: string) => `Pick reel "${hook}"`,
+    person: "Person in frame",
+    insertStart: "Your clip at the start",
+    insertMiddle: "Your clip in the middle",
+    used: "Made before",
+    own: "Yours",
+    noPreview: "No preview",
+    emptyTitle: "No templates yet",
+    emptyText: "We're still filling the library of trending reels. Meanwhile you can upload your own trending reel: we'll analyse it and make a template just for you.",
+    backingTitle: "2. Your clip",
+    backingHint: "A vertical video with you in frame. It goes to the start or the middle of the trending reel.",
+    backingNone: "No clips yet. Upload a video, see the examples below.",
+    backingUse: (name: string) => `Clip ${name}`,
+    uploadNew: "Upload video",
+    uploading: (p: number) => `Uploading video… ${p}%`,
+    uploadError: "Couldn't upload the video. Please try again.",
+    uploadVideoOnly: "A video is needed: MP4 or MOV.",
+    codeTitle: "3. Code word",
+    codeNone: "No code word",
+    codeWith: "With a word",
+    build: (n: number) => `Make ${n} reach ${plural(n, "reel", "reels")}`,
+    needTemplate: "Pick at least one reel or \"Pick for me\".",
+    needBacking: "First pick or upload a clip.",
+    demoLeft: (n: number) => `${n} more in the demo`,
+    limit: (n: number) => `You can pick up to ${n} at a time`,
+    queued: (n: number) => `${n} reach ${plural(n, "reel is", "reels are")} in progress. Ready ones appear in "Ready reels" and in the Calendar marked "Reach".`,
+    inWork: (n: number) => `Reach reels in progress: ${n}`,
+    readyTitle: "Ready reach reels",
+    toCalendar: "Open calendar",
+    ownTitle: "Your own trending reel",
+    ownHint: "Upload a reel that took off and copy its headline word for word. We'll analyse it and make a template just for you.",
+    ownOpen: "Upload your trending reel",
+    ownFile: "Reel video (MP4 or MOV, up to 200 MB)",
+    ownPick: "Choose video",
+    ownHook: "Headline from the reel",
+    ownHookPlaceholder: "For example: 3 mistakes that cost you clients",
+    ownPerson: "A person is in frame at the start",
+    ownRights: "The reel is mine or I have the right to use it",
+    ownSubmit: "Upload and analyse",
+    ownDone: "Reel uploaded. Analysis takes a few minutes.",
+    ownStatusTitle: "Your reels being analysed",
+    ownStatus: {
+      pending: "Waiting",
+      analyzing: "Analysing",
+      ready: "Ready",
+      needs_review: "Needs review",
+      failed: "Failed",
+      rejected: "Rejected",
+    } as Record<string, string>,
+    libraryToggle: "To the shared library (owner only)",
+    librarySource: "Link to the original (optional)",
+    libraryRights: "We have the rights: our own reel or a licence. Other people's Instagram reels don't go into the library.",
+    unavailable: "Reach reels aren't available yet. Please try later.",
+    loadError: "Couldn't load templates.",
+    retry: "Retry",
+  },
+
   autopost: {
     title: "Autoposting",
     connectNeeded: "Connect Instagram to turn autoposting on",
@@ -409,7 +489,7 @@ export const en: CabinetDict = {
     dayLabel: (day, count) => (count ? `${day}, ${count} ${reelWord(count)}` : String(day)),
     typeLegend: "Reel type",
     typeReach: "Reach",
-    typeRegular: REGULAR_KIND,
+    typeRegular: REGULAR_KIND_SHORT,
     typeExpert: "Expert",
     watch: "Watch",
     download: "Download",

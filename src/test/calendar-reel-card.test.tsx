@@ -154,7 +154,7 @@ describe("CalendarReelCard", () => {
     });
   });
 
-  it("shows a type chip: Охватный, На вашем видео or Экспертный", () => {
+  it("shows a type chip: Охватный, Из галереи or Экспертный", () => {
     const { unmount } = render(
       <LangProvider initialLang="ru" initialSource="saved">
         <CalendarReelCard item={item({ kind: "reach" })} nowMs={nowMs} timeControl="09:00" onSave={vi.fn()} />
@@ -172,6 +172,6 @@ describe("CalendarReelCard", () => {
 
   it("defaults the fixture to the ordinary type chip", () => {
     renderCard();
-    expect(screen.getByText("На вашем видео")).toBeInTheDocument();
+    expect(screen.getByText("Из галереи")).toBeInTheDocument();
   });
 });

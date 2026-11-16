@@ -37,6 +37,8 @@ export type CabinetOutput = {
   downloadUrl: string;
   publishStatus: string;
   scheduledFor: string | null;
+  /** Тип ролика: reach — охватный (метка «Охватный» в «Готовых роликах»). */
+  kind: CalendarReelKind;
 };
 
 export type CabinetCalendarItem = {
@@ -332,6 +334,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
             downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
             publishStatus: r.publish_status,
             scheduledFor: r.scheduled_for,
+            kind: kindByBatch.get(r.batch_id) ?? "regular",
           };
         });
       }

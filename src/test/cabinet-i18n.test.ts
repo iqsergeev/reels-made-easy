@@ -34,10 +34,10 @@ describe("cabinet dictionaries", () => {
     expect(ru.calendar.captionShowMore).toBe("Показать полностью");
     expect(ru.calendar.codeWordLabel).toBe("Кодовое слово");
     expect(ru.calendar.typeReach).toBe("Охватный");
-    expect(ru.calendar.typeRegular).toBe("На вашем видео");
+    expect(ru.calendar.typeRegular).toBe("Из галереи");
     expect(ru.calendar.typeExpert).toBe("Экспертный");
     expect(en.calendar.typeReach).toBe("Reach");
-    expect(en.calendar.typeRegular).toBe("On your video");
+    expect(en.calendar.typeRegular).toBe("From gallery");
     expect(en.calendar.typeExpert).toBe("Expert");
     expect(en.calendar.captionLabel).toBe("Caption");
     expect("slotsTitle" in ru.settings).toBe(false);
@@ -72,12 +72,12 @@ describe("cabinet dictionaries", () => {
     expect(enStrings.filter((s) => /\bmemes?\b/i.test(s))).toEqual([]);
 
     expect(ru.studio.reach).toBe("Охватные ролики");
-    expect(ru.studio.regular).toBe("На вашем видео");
-    expect(ru.studio.regularOne).toBe("Рилс на вашем видео");
-    expect(en.studio.regular).toBe("On your video");
-    // Одно название на весь кабинет: вкладка «Студии» и метка «Календаря» совпадают.
-    expect(ru.calendar.typeRegular).toBe(ru.studio.regular);
-    expect(en.calendar.typeRegular).toBe(en.studio.regular);
+    expect(ru.studio.regular).toBe("Ролики из галереи");
+    expect(ru.studio.regularOne).toBe("Ролик из галереи");
+    expect(en.studio.regular).toBe("Gallery reels");
+    // Вкладка «Студии» — полное название, метка «Календаря» — короткое (там мало места).
+    expect(ru.calendar.typeRegular).toBe("Из галереи");
+    expect(en.calendar.typeRegular).toBe("From gallery");
     expect(ru.studio.expert).toBe("Экспертные ролики");
     expect(ru.studio.soon).toBe("Скоро");
     expect("recommend" in ru.studio).toBe(false);

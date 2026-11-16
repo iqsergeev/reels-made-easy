@@ -1,6 +1,7 @@
 /** Тип ролика в «Календаре»: из reel_batches.kind, без новой миграции. */
 
-export const CALENDAR_REEL_KINDS = ["reach", "regular", "expert"] as const;
+/** Порядок как во вкладках «Студии»: из галереи, охватные, экспертные. */
+export const CALENDAR_REEL_KINDS = ["regular", "reach", "expert"] as const;
 export type CalendarReelKind = (typeof CALENDAR_REEL_KINDS)[number];
 
 /**

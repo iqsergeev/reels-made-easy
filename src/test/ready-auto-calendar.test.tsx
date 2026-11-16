@@ -29,6 +29,7 @@ function out(i: number, scheduledFor: string | null = "2026-11-17T06:00:00.000Z"
     downloadUrl: `https://example.test/${i}.mp4?download`,
     publishStatus: "none",
     scheduledFor,
+    kind: "regular",
   };
 }
 
