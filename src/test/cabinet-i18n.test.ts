@@ -33,6 +33,12 @@ describe("cabinet dictionaries", () => {
     expect(ru.calendar.captionLabel).toBe("Описание");
     expect(ru.calendar.captionShowMore).toBe("Показать полностью");
     expect(ru.calendar.codeWordLabel).toBe("Кодовое слово");
+    expect(ru.calendar.typeReach).toBe("Охватный");
+    expect(ru.calendar.typeRegular).toBe("Обычный");
+    expect(ru.calendar.typeExpert).toBe("Экспертный");
+    expect(en.calendar.typeReach).toBe("Reach");
+    expect(en.calendar.typeRegular).toBe("Regular");
+    expect(en.calendar.typeExpert).toBe("Expert");
     expect(en.calendar.captionLabel).toBe("Caption");
     expect("slotsTitle" in ru.settings).toBe(false);
     expect("slotsTitle" in en.settings).toBe(false);

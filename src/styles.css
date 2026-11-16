@@ -96,6 +96,13 @@
   --peach: #d4ff3a;
   --peach-foreground: #0e0f12;
   --brand: #d4ff3a;
+  /* Типы роликов в календаре: охватный / обычный / экспертный. */
+  --reel-reach: #d4ff3a;
+  --reel-reach-foreground: #0e0f12;
+  --reel-regular: #7eb6ff;
+  --reel-regular-foreground: #0e0f12;
+  --reel-expert: #d4a0ff;
+  --reel-expert-foreground: #0e0f12;
   --ink: #0e0f12;
   --ink-foreground: var(--foreground);
   --destructive: oklch(0.577 0.245 27.325);
@@ -185,6 +192,12 @@
   --peach: #d4ff3a;
   --peach-foreground: #15171a;
   --brand: #4a6a00;
+  --reel-reach: #4a6a00;
+  --reel-reach-foreground: #f4f3ee;
+  --reel-regular: #1d5ec7;
+  --reel-regular-foreground: #ffffff;
+  --reel-expert: #7c3aed;
+  --reel-expert-foreground: #ffffff;
   --ink: #15171a;
   --ink-foreground: #f4f3ee;
   --gradient-stage: linear-gradient(145deg, #ffffff, #f1f3ea);

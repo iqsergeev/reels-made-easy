@@ -16,6 +16,7 @@ import {
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { CODE_WORD_MAX } from "@/lib/hook-text";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 
 export type CalendarCaptionSaveResult =
   | { ok: true; caption: string; codeWord: string; captionSaved?: boolean; error?: "notReady" }
@@ -150,14 +151,24 @@ export function CalendarReelCard({
         {item.url ? <ReadyReelPreview key={item.url} src={item.url} controls={false} /> : null}
       </div>
       <div className="min-w-0 flex-1 py-0.5">
-        <div
-          className={cn(
-            "text-[13px] font-bold",
-            published || past ? "text-brand" : "text-muted-foreground",
-          )}
-          onClick={stop}
-        >
-          {timeControl}
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className={cn(
+              "text-[13px] font-bold",
+              published || past ? "text-brand" : "text-muted-foreground",
+            )}
+            onClick={stop}
+          >
+            {timeControl}
+          </div>
+          <span
+            className={cn(
+              "inline-flex shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold leading-none",
+              calendarReelChipClass(item.kind),
+            )}
+          >
+            {item.kind === "reach" ? t.calendar.typeReach : item.kind === "expert" ? t.calendar.typeExpert : t.calendar.typeRegular}
+          </span>
         </div>
         <div className="mt-1 text-[13px] leading-snug text-foreground">{item.hook}</div>
 

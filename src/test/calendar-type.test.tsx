@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
+import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
+import { calendarReelDotClass, type CalendarReelKind } from "@/lib/calendar-reel-kind";
+import { LangProvider } from "@/lib/i18n";
+
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+  return { ...actual, useServerFn: (fn: unknown) => fn };
+});
+vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
+
+const now = new Date("2026-11-16T12:00:00+03:00");
+
+function item(over: Partial<CabinetCalendarItem> & { kind: CalendarReelKind; scheduledFor: string }): CabinetCalendarItem {
+  return {
+    id: over.id ?? `id-${over.scheduledFor}`,
+    hook: over.hook ?? "Хук ролика",
+    caption: over.caption ?? "Описание ролика",
+    codeWord: over.codeWord ?? "",
+    lang: "ru",
+    publishStatus: over.publishStatus ?? "none",
+    url: "",
+    ...over,
+  };
+}
+
+function renderCal(items: CabinetCalendarItem[]) {
+  render(
+    <LangProvider initialLang="ru" initialSource="saved">
+      <AutopostCalendar
+        items={items}
+        autopostActive
+        username="demo"
+        onDisconnect={() => {}}
+        onConnect={() => {}}
+        onCreate={() => {}}
+        now={now}
+      />
+    </LangProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("calendar reel types", () => {
+  it("colors month-grid dots by type and shows a legend including expert", () => {
+    renderCal([
+      item({ kind: "reach", scheduledFor: "2026-11-16T09:00:00+03:00", hook: "Охватный хук" }),
+      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Обычный хук" }),
+      item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
+    ]);
+
+    const legend = screen.getByRole("list", { name: "Тип ролика" });
+    expect(legend).toHaveTextContent("Охватный");
+    expect(legend).toHaveTextContent("Обычный");
+    expect(legend).toHaveTextContent("Экспертный");
+    expect(legend.querySelectorAll("li")).toHaveLength(3);
+
+    const day = screen.getByRole("button", { name: "16, 3 ролика" });
+    const dots = day.querySelectorAll("span.rounded-full");
+    // first span is the day number circle; the three dots follow
+    const mark = [...dots].filter((el) => el.className.includes("size-[5px]"));
+    expect(mark).toHaveLength(3);
+    expect(mark[0]?.className).toContain(calendarReelDotClass("reach").split(" ")[0] ?? "reach");
+    expect(mark[0]?.className).toContain("--reel-reach");
+    expect(mark[1]?.className).toContain("--reel-regular");
+    expect(mark[2]?.className).toContain("--reel-expert");
+  });
+
+  it("puts a type chip on each reel card in the day list", () => {
+    renderCal([
+      item({ kind: "reach", scheduledFor: "2026-11-16T09:00:00+03:00", hook: "Охватный хук" }),
+      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Обычный хук" }),
+      item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
+    ]);
+    const chips = screen.getAllByText(/^(Охватный|Обычный|Экспертный)$/);
+    // 3 legend labels + 3 card chips
+    expect(chips).toHaveLength(6);
+    const cardOf = (hook: string) => screen.getByText(hook).closest(".flex.cursor-pointer");
+    expect(cardOf("Охватный хук")).toHaveTextContent("Охватный");
+    expect(cardOf("Обычный хук")).toHaveTextContent("Обычный");
+    expect(cardOf("Экспертный хук")).toHaveTextContent("Экспертный");
+  });
+});
