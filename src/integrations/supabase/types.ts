@@ -19,68 +19,68 @@ export type Database = {
           about: string | null
           brief_audience: string | null
           brief_notes: string[] | null
-          instagram_connected_at: string | null
-          instagram_username: string | null
-          zernio_account_id: string | null
-          zernio_profile_id: string | null
           brief_product: string | null
           brief_tone: string | null
-          code_word_mode: string
-          site_url: string | null
           code_word: string | null
+          code_word_mode: string
+          instagram_connected_at: string | null
+          instagram_username: string | null
           lava_contract_id: string | null
           lava_event_at: string | null
           niche: string | null
+          site_url: string | null
           subscription_expires_at: string | null
           subscription_status: string
           user_id: string
+          zernio_account_id: string | null
+          zernio_profile_id: string | null
         }
         Insert: {
           about?: string | null
           brief_audience?: string | null
           brief_notes?: string[] | null
-          instagram_connected_at?: string | null
-          instagram_username?: string | null
-          zernio_account_id?: string | null
-          zernio_profile_id?: string | null
           brief_product?: string | null
           brief_tone?: string | null
-          code_word_mode?: string
-          site_url?: string | null
           code_word?: string | null
+          code_word_mode?: string
+          instagram_connected_at?: string | null
+          instagram_username?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
           niche?: string | null
+          site_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
           user_id: string
+          zernio_account_id?: string | null
+          zernio_profile_id?: string | null
         }
         Update: {
           about?: string | null
           brief_audience?: string | null
           brief_notes?: string[] | null
-          instagram_connected_at?: string | null
-          instagram_username?: string | null
-          zernio_account_id?: string | null
-          zernio_profile_id?: string | null
           brief_product?: string | null
           brief_tone?: string | null
-          code_word_mode?: string
-          site_url?: string | null
           code_word?: string | null
+          code_word_mode?: string
+          instagram_connected_at?: string | null
+          instagram_username?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
           niche?: string | null
+          site_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
           user_id?: string
+          zernio_account_id?: string | null
+          zernio_profile_id?: string | null
         }
         Relationships: []
       }
       reel_batch_assets: {
         Row: {
-          code_word: string | null
           batch_id: string
+          code_word: string | null
           content_type: string
           created_at: string
           file_name: string
@@ -91,25 +91,27 @@ export type Database = {
           object_path: string
         }
         Insert: {
-          code_word?: string | null
           batch_id: string
+          code_word?: string | null
           content_type: string
           created_at?: string
           file_name: string
           file_size: number
           hook_text?: string | null
           id?: string
+          kind?: string | null
           object_path: string
         }
         Update: {
-          code_word?: string | null
           batch_id?: string
+          code_word?: string | null
           content_type?: string
           created_at?: string
           file_name?: string
           file_size?: number
           hook_text?: string | null
           id?: string
+          kind?: string | null
           object_path?: string
         }
         Relationships: [
@@ -222,6 +224,7 @@ export type Database = {
         Args: { p_batch_id: string; p_outputs: Json }
         Returns: boolean
       }
+      demo_counted_video_count: { Args: { p_user_id: string }; Returns: number }
       set_profile_brief: {
         Args: {
           p_about: string
@@ -237,7 +240,10 @@ export type Database = {
         Args: { p_code_word: string }
         Returns: undefined
       }
-      set_profile_code_word_mode: { Args: { p_mode: string }; Returns: undefined }
+      set_profile_code_word_mode: {
+        Args: { p_mode: string }
+        Returns: undefined
+      }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
     }
     Enums: {
