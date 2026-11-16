@@ -342,11 +342,13 @@ export const en: CabinetDict = {
 
   autopost: {
     title: "Autoposting",
-    price: "590 ₽",
-    perMonth: "/ mo per account",
+    connectNeeded: "Connect Instagram to turn autoposting on",
     requirement: "Requires a professional Instagram account (Creator or Business)",
     connect: "Connect Instagram",
     error: "Couldn't open Instagram. Try again.",
+    paidUntil: (date) => `Plan active until ${date}`,
+    daysLeft: (n) => (n > 0 ? `${n} ${n === 1 ? "day" : "days"} left` : "Expires today"),
+    renew: "Renew",
   },
 
   calendar: {

@@ -329,11 +329,13 @@ export const ru = {
 
   autopost: {
     title: "Автопубликация",
-    price: "590 ₽",
-    perMonth: "/ мес за аккаунт",
+    connectNeeded: "Подключите Instagram, чтобы автопубликация заработала",
     requirement: "Нужен профессиональный аккаунт Instagram (Автор или Бизнес)",
     connect: "Подключить Instagram",
     error: "Не получилось открыть Instagram. Попробуй ещё раз.",
+    paidUntil: (date: string) => `Тариф действует до ${date}`,
+    daysLeft: (n: number) => (n > 0 ? `Осталось ${n} ${pluralRu(n, "день", "дня", "дней")}` : "Срок истекает сегодня"),
+    renew: "Продлить",
   },
 
   calendar: {

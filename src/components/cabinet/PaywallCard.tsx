@@ -140,7 +140,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
         </p>
       )}
 
-      <Button variant="hero" size="xl" className="mt-5" onClick={() => void pay()} disabled={busy}>
+      <Button variant="hero" size="xl" className="mt-5 h-auto min-h-14 w-full whitespace-normal text-center sm:w-auto" onClick={() => void pay()} disabled={busy}>
         {busy && <LoaderCircle className="animate-spin" />}
         {busy ? t.paywall.opening : t.paywall.subscribeFor(price)}
       </Button>
