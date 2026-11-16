@@ -33,18 +33,13 @@ import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
-import { PaywallCard } from "@/components/cabinet/PaywallCard";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
 import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
-import { Eyebrow } from "@/components/cabinet/ChoiceChip";
-import { subscriptionPrice } from "@/lib/plan";
-import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
-import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
+import { profileAnchor, settingsLinkSection, type ProfileSection } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
-import { NicheCard } from "@/components/cabinet/NicheCard";
-import { InstagramAccountCard, INSTAGRAM_ACCOUNT_ANCHOR } from "@/components/cabinet/InstagramAccountCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
@@ -90,7 +85,6 @@ const PROGRESS_STEP = 3;
 const PROGRESS_TICK = 160;
 
 function CabinetPage() {
-  const { lang } = useLang();
   const t = useT();
   const [screen, setScreen] = useState<Screen>("onboard");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
@@ -103,7 +97,7 @@ function CabinetPage() {
   const [autopostActive, setAutopostActive] = useState(false);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
-  /** «Продлить»: платный открыл экран оплаты сам — не уводим его оттуда. */
+  /** «Продлить»: платный открыл оплату в разделе «Тариф» — показываем карточку оплаты. */
   const [renewing, setRenewing] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
@@ -111,10 +105,11 @@ function CabinetPage() {
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
   const [calendarCaptionEditable, setCalendarCaptionEditable] = useState(false);
   const [calendarRewardEditable, setCalendarRewardEditable] = useState(false);
-  /** Вернулись с OAuth Instagram: из онбординга, «Календаря» или настроек ниши. */
+  /** Вернулись с OAuth Instagram: из онбординга или «Настроек профиля». */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
-  const scrollToIg = useRef(false);
+  /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
+  const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
   const [igBusy, setIgBusy] = useState(false);
   const [igError, setIgError] = useState<"connect" | "disconnect" | null>(null);
   const startConnect = useServerFn(startInstagramConnect);
@@ -143,7 +138,7 @@ function CabinetPage() {
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки». */
+  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки профиля», раздел «Аккаунт». */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
   const openSettings = useRef(false);
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
@@ -158,11 +153,12 @@ function CabinetPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const target = params.get("settings");
-    if (target !== "email" && target !== "password") return;
+    const target = settingsLinkSection(params.get("settings"));
+    if (!target) return;
     openSettings.current = true;
-    setSettingsLink(target);
-    setScreen("settings");
+    setSettingsLink(target.link);
+    setScreen("profile");
+    setProfileFocus(target.section);
     params.delete("settings");
     const rest = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
@@ -190,7 +186,7 @@ function CabinetPage() {
       setIgError("connect");
       return;
     }
-    // Из «Календаря» или настроек ниши: нишу не трогаем, только сохраняем аккаунт.
+    // Из «Настроек профиля» (или старых адресов «Календаря»/«Студии»): нишу не трогаем, только сохраняем аккаунт.
     setIgBusy(true);
     void finishConnect({ data: { accountId: ret.accountId, infer: false } })
       .then((res) => {
@@ -201,8 +197,8 @@ function CabinetPage() {
       .finally(() => setIgBusy(false));
   }, [finishConnect]);
 
-  /** «Подключить Instagram» в «Календаре» и настройках ниши: подключение бесплатное, публикация — по подписке 1 590 ₽. */
-  const connectInstagram = async (from: ConnectFrom = "calendar") => {
+  /** «Подключить Instagram» в «Настройках профиля»: подключение бесплатное, публикация по подписке. */
+  const connectInstagram = async (from: ConnectFrom = "profile") => {
     setIgError(null);
     setIgBusy(true);
     try {
@@ -323,15 +319,13 @@ function CabinetPage() {
       }));
       const ig = igReturnRef.current;
       if (pickScreen && ig) {
-        // Только что вернулись с Instagram — показываем экран, с которого уходили.
+        // Только что вернулись с Instagram: онбординг или раздел Instagram в «Настройках профиля».
         igReturnRef.current = null;
-        if (ig.from === "calendar") setScreen("calendar");
-        else if (ig.from === "studio") {
-          scrollToIg.current = true;
-          if (st.activeBatches.length) setScreen("queued");
-          else if (st.readyBatch) setScreen("done");
-          else setScreen("start");
-        } else setScreen("onboard");
+        if (ig.from === "onboard") setScreen("onboard");
+        else {
+          setScreen("profile");
+          setProfileFocus("instagram");
+        }
       } else if (pickScreen && !openSettings.current) {
         if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
@@ -357,15 +351,13 @@ function CabinetPage() {
     void refresh(true);
   }, [refresh]);
 
-  /** После возврата с OAuth из настроек ниши прокручиваем к блоку Instagram. */
+  /** Открыли «Настройки профиля» на разделе (Instagram, тариф, аккаунт) — прокручиваем к нему. */
   useEffect(() => {
-    if (!loaded || !scrollToIg.current) return;
-    if (screen !== "start" && screen !== "queued" && screen !== "done") return;
-    scrollToIg.current = false;
-    requestAnimationFrame(() =>
-      document.getElementById(INSTAGRAM_ACCOUNT_ANCHOR)?.scrollIntoView({ block: "start" }),
-    );
-  }, [loaded, screen]);
+    if (!loaded || screen !== "profile" || !profileFocus) return;
+    const id = profileAnchor(profileFocus);
+    setProfileFocus(null);
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+  }, [loaded, screen, profileFocus]);
 
   /** На экране очереди обновление само переключает на готовые ролики. */
   const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
@@ -433,6 +425,13 @@ function CabinetPage() {
     setScreen(next);
   };
 
+  /** «Настройки профиля» сразу на нужном разделе: из «Студии», «Календаря», меню аккаунта. */
+  const openProfile = (section: ProfileSection | null = null) => {
+    go("profile");
+    if (section) setProfileFocus(section);
+    else window.scrollTo({ top: 0 });
+  };
+
   /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
     if (next === "start" && screen !== "queued" && screen !== "done") {
@@ -480,31 +479,21 @@ function CabinetPage() {
     document.title = t.meta.title;
   }, [t]);
 
-  /** Подписка открылась, пока человек стоял на экране оплаты, — уводим к загрузке. */
+  /** Ушли из «Настроек профиля» — карточку продления больше не держим открытой. */
   useEffect(() => {
-    if (plan === "active" && screen === "subscribe" && !renewing) setScreen("start");
-    if (screen !== "subscribe" && renewing) setRenewing(false);
-  }, [plan, screen, renewing]);
+    if (screen !== "profile" && renewing) setRenewing(false);
+  }, [screen, renewing]);
 
-  /** «Продлить» у даты окончания тарифа — та же оплата подписки. */
+  /** «Продлить» у даты окончания тарифа — та же оплата подписки, в разделе «Тариф». */
   const renewSubscription = () => {
     setRenewing(true);
-    go("subscribe");
-    window.scrollTo({ top: 0 });
+    openProfile("plan");
   };
 
-  /** «Оформить подписку»: к карточке оплаты на этом экране, а если её нет — на экран оплаты. */
+  /** «Оформить подписку»: тарифы и оплата — в «Настройках профиля», раздел «Тариф». */
   const openPaywall = () => {
     if (!showSubscribeCta) return;
-    const card = document.getElementById("paywall");
-    if (card) {
-      card.scrollIntoView({ behavior: "smooth", block: "start" });
-      return;
-    }
-    go("subscribe");
-    requestAnimationFrame(() =>
-      document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-    );
+    openProfile("plan");
   };
 
   return (
@@ -517,7 +506,7 @@ function CabinetPage() {
             {t.page.nicheHeader(nicheLabel)}
           </span>
           <ThemeToggle />
-          <AccountMenu onSettings={screen === "onboard" ? undefined : () => go("settings")} />
+          <AccountMenu onSettings={screen === "onboard" ? undefined : () => openProfile("account")} />
         </div>
       </header>
       <OwnerTestBar
@@ -584,7 +573,9 @@ function CabinetPage() {
             </div>
           )}
 
-          {studioKind === "regular" && loaded && screen === "start" && locked && <DemoPaywall email={email} total={total} />}
+          {studioKind === "regular" && loaded && screen === "start" && locked && (
+            <DemoPaywall onOpenPlan={() => openProfile("plan")} />
+          )}
 
           {studioKind === "regular" && loaded && screen === "start" && !locked && (
             <StartStep
@@ -650,7 +641,6 @@ function CabinetPage() {
           {studioKind === "regular" && screen === "done" && batch && (
             <BatchReady
               plan={plan}
-              email={email}
               period={activePeriod}
               batchId={batch.id}
               outputs={outputs}
@@ -661,6 +651,7 @@ function CabinetPage() {
               instagramConnected={Boolean(instagram)}
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
+              onOpenProfile={openProfile}
               renderUpload={(files) => (
                 <StartStep
                   inline
@@ -689,37 +680,12 @@ function CabinetPage() {
 
           {studioKind === "expert" && loaded && isReelsScreen(screen) && <ExpertReelsStub />}
 
-          {/* «Настройки ниши» и Instagram — общие для всех типов роликов, под вкладками. */}
-          {loaded && isReelsScreen(screen) && (
-            studioKind !== "regular" || screen === "start" || screen === "queued" || screen === "done" || screen === "memes"
-          ) && (
-            <div className="mt-10">
-              {studioKind === "regular" && screen === "done" && activeBatches.length > 0 && (
-                <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-                  <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
-                  <span>{t.page.stillInWork(activeBatches.length)}</span>
-                  <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
-                </div>
-              )}
-              <div className="mb-5 max-w-[720px]">
-                <h2 className="text-[22px] leading-tight">{t.niche.sectionTitle}</h2>
-                <p className="mt-2 text-sm text-muted-foreground">{t.niche.sectionLead}</p>
-              </div>
-              <NicheCard
-                brief={brief}
-                onChange={patchBrief}
-                onSave={() => persistBrief(brief)}
-              />
-              <InstagramAccountCard
-                username={instagram?.username ?? ""}
-                autopostActive={autopostActive}
-                busy={igBusy}
-                error={igError}
-                onConnect={() => void connectInstagram("studio")}
-                onDisconnect={() => void disconnectAccount()}
-                subscriptionExpiresAt={subscriptionExpiresAt}
-                onRenew={renewSubscription}
-              />
+          {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
+          {studioKind === "regular" && loaded && screen === "done" && activeBatches.length > 0 && (
+            <div className="mt-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+              <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
+              <span>{t.page.stillInWork(activeBatches.length)}</span>
+              <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
             </div>
           )}
 
@@ -728,12 +694,8 @@ function CabinetPage() {
               items={calendarItems}
               autopostActive={autopostActive}
               subscriptionExpiresAt={subscriptionExpiresAt}
-              onRenew={renewSubscription}
               username={instagram?.username ?? ""}
-              busy={igBusy}
-              error={igError}
-              onDisconnect={() => void disconnectAccount()}
-              onConnect={() => void connectInstagram()}
+              onOpenProfile={openProfile}
               onCreate={() => go("start")}
               onAddReels={() => {
                 // Пустой день в календаре → «Студия», вкладка «Обычные ролики» (по умолчанию).
@@ -758,19 +720,31 @@ function CabinetPage() {
             />
           )}
 
-          {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
-
-          {screen === "subscribe" && (showSubscribeCta || renewing) && (
-            <section className="max-w-[760px]">
-              <Eyebrow>{t.page.subscribeEyebrow}</Eyebrow>
-              <h1 className="mt-2 text-[32px] leading-tight">{t.page.subscribeTitle(subscriptionPrice(lang))}</h1>
-              <PaywallCard email={email} total={total} />
-            </section>
+          {loaded && screen === "profile" && (
+            <ProfileSettings
+              brief={brief}
+              onBriefChange={patchBrief}
+              onBriefSave={() => persistBrief(brief)}
+              username={instagram?.username ?? ""}
+              autopostActive={autopostActive}
+              igBusy={igBusy}
+              igError={igError}
+              onConnect={() => void connectInstagram("profile")}
+              onDisconnect={() => void disconnectAccount()}
+              plan={plan}
+              subscriptionExpiresAt={subscriptionExpiresAt}
+              onRenew={renewSubscription}
+              renewing={renewing}
+              email={email}
+              total={total}
+              demoRemaining={demoRemaining}
+              passwordReset={settingsLink === "password"}
+            />
           )}
 
           <CabinetFooter />
 
-          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && (
+          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && screen !== "profile" && (
             <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
           )}
         </main>

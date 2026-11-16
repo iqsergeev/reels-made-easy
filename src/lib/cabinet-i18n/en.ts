@@ -6,6 +6,10 @@ const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? on
 const reelWord = (n: number) => plural(n, "reel", "reels");
 const backingWord = (n: number) => plural(n, "clip", "clips");
 
+/** Name of regular reels (a reel on the client's own video): one place for the whole dashboard. */
+const REGULAR_KIND = "On your video";
+const REGULAR_KIND_ONE = "Reel on your video";
+
 /** Server functions answer in Russian. Known messages are shown in English. */
 const SERVER_ERRORS: Record<string, string> = {
   "Публикация доступна по подписке.": "Publishing is available with a subscription.",
@@ -111,6 +115,7 @@ export const en: CabinetDict = {
     sections: "Dashboard sections",
     reels: "Studio",
     calendar: "Calendar",
+    profile: "Profile settings",
     inWorkTitle: "In progress",
     loading: "Loading…",
     queueEmpty: "Queue is empty.",
@@ -124,11 +129,12 @@ export const en: CabinetDict = {
   studio: {
     aria: "Reel type",
     reach: "Reach reels",
-    regular: "Regular reels",
+    regular: REGULAR_KIND,
+    regularOne: REGULAR_KIND_ONE,
     expert: "Expert reels",
     soon: "Soon",
     reachLead: "Your backdrop and a hook on a reach-reel template.",
-    regularLead: "A backdrop, a hook, and a short description of the offer.",
+    regularLead: "A reel on your own video: your backdrop, a hook, and a short description of the offer.",
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
     expertTitle: "Expert reels",
     expertBody:
@@ -219,6 +225,16 @@ export const en: CabinetDict = {
   },
 
   upload: {
+    examplesTitle: "Backdrop examples",
+    examplesHint:
+      "A vertical 5-15 second video with you in the frame, no text, and free space at the top and bottom for the headline.",
+    examples: [
+      "In the car, gesturing at the camera",
+      "Driving in the evening",
+      "By the car in nature",
+      "Emotions on camera",
+      "In a cafe, looking at the camera",
+    ],
     demoEyebrow: "Step 2 of 3",
     demoTitle: "Upload your clips",
     demoTitleMore: (n) => (n === 1 ? "Add one more clip" : `Add ${n} more clips`),
@@ -313,7 +329,7 @@ export const en: CabinetDict = {
     publish: "Publish",
     publishCalendar: "Publish via calendar",
     calendarSlot: (stamp) => `On the calendar: ${stamp}`,
-    needInstagram: "Connect Instagram in the niche settings below.",
+    needInstagram: "To publish, connect Instagram in your profile settings.",
   },
 
   memes: {
@@ -405,7 +421,7 @@ export const en: CabinetDict = {
     dayLabel: (day, count) => (count ? `${day}, ${count} ${reelWord(count)}` : String(day)),
     typeLegend: "Reel type",
     typeReach: "Reach",
-    typeRegular: "Regular",
+    typeRegular: REGULAR_KIND,
     typeExpert: "Expert",
   },
 
@@ -457,9 +473,27 @@ export const en: CabinetDict = {
     support: (contact) => `, or contact us: ${contact}`,
   },
 
+  profile: {
+    title: "Profile settings",
+    lead: "Niche, Instagram, plan, invites, language and account.",
+    planTitle: "Plan",
+    planActive: "Full access",
+    planDemo: "Demo",
+    demoLeft: (n) =>
+      n > 0 ? `${n} watermarked demo ${reelWord(n)} left.` : "The demo is used up.",
+    referralTitle: "Referral link",
+    referralSoon: "Your link for inviting friends will appear here soon.",
+    accountTitle: "Account",
+    toInstagram: "Connect Instagram",
+    toPlan: "Choose a plan",
+    instagramGate: "Instagram is connected in your profile settings.",
+    planGate: "Plans and payment are in your profile settings.",
+    renewGate: (n) => (n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today."),
+  },
+
   settings: {
     title: "Settings",
-    lead: "Language, sign-in email, password and documents. You can change your niche in the «Studio» tab.",
+    lead: "Language, sign-in email, password and documents.",
     language: "Язык / Language",
     languageNote: "Applies to the whole dashboard and is saved to your account.",
     russian: "Русский",

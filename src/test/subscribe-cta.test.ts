@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { Screen } from "@/lib/cabinet-content";
 import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
 
-const BEFORE_HOOKS: Screen[] = ["onboard", "start", "memes", "calendar", "settings"];
-const FROM_HOOKS: Screen[] = ["hooks", "queued", "magic", "done", "subscribe"];
+const BEFORE_HOOKS: Screen[] = ["onboard", "start", "memes", "calendar", "profile"];
+const FROM_HOOKS: Screen[] = ["hooks", "queued", "magic", "done"];
 
 describe("canShowSubscribeCta", () => {
   it("hides the subscribe CTA on onboarding and the upload step when there is no batch yet", () => {

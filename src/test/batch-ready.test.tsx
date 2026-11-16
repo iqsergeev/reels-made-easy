@@ -17,7 +17,6 @@ function renderReady(
     <LangProvider initialLang="ru" initialSource="saved">
       <BatchReady
         plan="active"
-        email={null}
         period={PERIODS[0]!}
         batchId="00000000-0000-0000-0000-000000000000"
         outputs={[]}
@@ -25,6 +24,7 @@ function renderReady(
         nicheLabel="Эксперт"
         onChanged={() => undefined}
         onNewBatch={onNewBatch}
+        onOpenProfile={() => undefined}
         renderUpload={renderUpload}
       />
     </LangProvider>,

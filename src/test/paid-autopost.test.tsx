@@ -24,21 +24,18 @@ function wrap(node: React.ReactNode) {
 }
 
 function calendar(props: Partial<React.ComponentProps<typeof AutopostCalendar>> = {}) {
-  const onRenew = vi.fn();
-  const onConnect = vi.fn();
+  const onOpenProfile = vi.fn();
   wrap(
     <AutopostCalendar
       items={[]}
       autopostActive
-      onConnect={onConnect}
-      onDisconnect={() => undefined}
+      onOpenProfile={onOpenProfile}
       onCreate={() => undefined}
-      onRenew={onRenew}
       now={now}
       {...props}
     />,
   );
-  return { onRenew, onConnect };
+  return { onOpenProfile };
 }
 
 afterEach(() => {
@@ -58,35 +55,38 @@ describe("subscription end helpers", () => {
 });
 
 describe("Calendar for a paid user", () => {
-  it("hides the price, asks to connect Instagram and shows the plan end", () => {
-    const { onConnect } = calendar({ subscriptionExpiresAt: "2026-12-16T07:00:00.000Z" });
+  it("hides the price and sends to the Instagram section of profile settings", () => {
+    const { onOpenProfile } = calendar({ subscriptionExpiresAt: "2026-12-16T07:00:00.000Z" });
     expect(screen.queryByText(HINT)).toBeNull();
     expect(
       screen.getByText("Подключите Instagram, чтобы автопубликация заработала"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Тариф действует до 16 декабря 2026 г.")).toBeInTheDocument();
+    // Срок тарифа теперь в «Настройках профиля», в календаре его нет, пока до конца далеко.
+    expect(screen.queryByText(/Тариф действует до/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Продлить" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Подключить Instagram" }));
-    expect(onConnect).toHaveBeenCalledTimes(1);
+    expect(onOpenProfile).toHaveBeenCalledWith("instagram");
   });
 
-  it("highlights the end date with «Продлить» in the last five days", () => {
-    const { onRenew } = calendar({
+  it("reminds to renew in the last five days and opens the plan section", () => {
+    const { onOpenProfile } = calendar({
       subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
       username: "coffee.spb",
     });
-    expect(screen.getByRole("status")).toHaveTextContent("Тариф действует до 19 ноября 2026 г.");
-    expect(screen.getByText("Осталось 3 дня")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Продлить" }));
-    expect(onRenew).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Тариф заканчивается через 3 дня.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Продлить/ }));
+    expect(onOpenProfile).toHaveBeenCalledWith("plan");
     expect(screen.queryByText("Подключите Instagram, чтобы автопубликация заработала")).toBeNull();
+    // Отключение Instagram тоже переехало в профиль.
+    expect(screen.queryByRole("button", { name: "Отключить Instagram" })).toBeNull();
   });
 
-  it("keeps the price hint for users without a subscription", () => {
-    calendar({ autopostActive: false });
+  it("keeps the price hint for users without a subscription, with a button to plans", () => {
+    const { onOpenProfile } = calendar({ autopostActive: false });
     expect(screen.getByText(HINT)).toBeInTheDocument();
-    expect(screen.queryByText(/Тариф действует до/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Подключить Instagram" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
+    expect(onOpenProfile).toHaveBeenCalledWith("plan");
   });
 });
 

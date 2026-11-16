@@ -7,6 +7,7 @@ import type { Screen } from "./cabinet-content";
  * В текущей сессии достаточно экрана «hooks»; после перезагрузки — уже существующая
  * партия или подложка в базе. Лендинг и /pricing правило не трогает.
  * Активную подписку вызывающие места по-прежнему скрывают сами.
+ * Во вкладке «Настройки профиля» тарифы видны всегда: туда человек приходит сам, плашка там не нужна.
  */
 export function canShowSubscribeCta(args: { screen: Screen; hasBatch: boolean }): boolean {
   if (args.hasBatch) return true;
@@ -15,7 +16,6 @@ export function canShowSubscribeCta(args: { screen: Screen; hasBatch: boolean })
     case "queued":
     case "magic":
     case "done":
-    case "subscribe":
       return true;
     default:
       return false;
