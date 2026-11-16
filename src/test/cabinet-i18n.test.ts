@@ -60,6 +60,22 @@ describe("cabinet dictionaries", () => {
     walkEn(en.memes);
     walkEn(CONTENT.en);
     expect(enStrings.filter((s) => /\bmemes?\b/i.test(s))).toEqual([]);
+
+    expect(ru.studio.reach).toBe("Охватные ролики");
+    expect(ru.studio.regular).toBe("Обычные ролики");
+    expect(ru.studio.expert).toBe("Экспертные ролики");
+    expect(ru.studio.soon).toBe("Скоро");
+    expect(ru.studio.recommend).toMatch(/охватные ролики/i);
+    expect(ru.studio.recommend).toMatch(/экспертным/i);
+    expect(en.studio.reach).toBe("Reach reels");
+    expect(en.studio.expert).toBe("Expert reels");
+    const studioRu: string[] = [];
+    const walkStudio = (v: unknown) => {
+      if (typeof v === "string") studioRu.push(v);
+      else if (v && typeof v === "object") Object.values(v).forEach(walkStudio);
+    };
+    walkStudio(ru.studio);
+    expect(studioRu.filter((s) => /мем/i.test(s))).toEqual([]);
   });
   it("list arrays have the same length", () => {
     expect(en.paywall.includes(3)).toHaveLength(ru.paywall.includes(3).length);
