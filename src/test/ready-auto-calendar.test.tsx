@@ -17,6 +17,7 @@ import { PERIODS } from "@/lib/cabinet-content";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
+import { AUTH_COPY } from "@/lib/auth-copy";
 
 function out(i: number, scheduledFor: string | null = "2026-11-17T06:00:00.000Z"): CabinetOutput {
   return {
@@ -203,5 +204,43 @@ describe("calendar day: watch, download, delete", () => {
     fireEvent.click(screen.getByRole("button", { name: /Удалить/ }));
     fireEvent.click(screen.getByRole("button", { name: /Да, удалить/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(ru.calendar.deleteLockedScheduled);
+  });
+});
+
+describe("no «партия» in the cabinet copy", () => {
+  /** Все строки словаря: функции вызываем с разными числами и строками. */
+  function texts(v: unknown, out: string[] = []): string[] {
+    if (typeof v === "string") out.push(v);
+    else if (typeof v === "function") {
+      for (const n of [1, 2, 5]) {
+        try {
+          texts((v as (...a: unknown[]) => unknown)(n, n), out);
+          texts((v as (...a: unknown[]) => unknown)("12:00", n), out);
+        } catch {
+          // Функция с другими аргументами: пропускаем этот вызов.
+        }
+      }
+    } else if (Array.isArray(v)) v.forEach((x) => texts(x, out));
+    else if (v && typeof v === "object") Object.values(v).forEach((x) => texts(x, out));
+    return out;
+  }
+
+  it("ru cabinet strings do not contain «парти»", () => {
+    const ruTexts = texts(ru);
+    expect(ruTexts.length).toBeGreaterThan(100);
+    expect(ruTexts.filter((s) => /парти/i.test(s))).toEqual([]);
+    expect(texts(AUTH_COPY.ru).filter((s) => /парти/i.test(s))).toEqual([]);
+  });
+
+  it("en cabinet strings do not say «batch»", () => {
+    expect(texts(en).filter((s) => /batch/i.test(s))).toEqual([]);
+    expect(texts(AUTH_COPY.en).filter((s) => /batch/i.test(s))).toEqual([]);
+  });
+
+  it("the upload button says «Собрать видео»", () => {
+    expect(ru.upload.build).toBe("Собрать видео");
+    expect(ru.page.stillInWork(2)).toBe(
+      "Ещё в работе: 2. Когда ролики соберутся, они сами встанут в календарь.",
+    );
   });
 });

@@ -66,14 +66,14 @@ export const Route = createFileRoute("/_authenticated/cabinet")({
       { property: "og:title", content: "Хитрые Reels — личный кабинет" },
       {
         property: "og:description",
-        content: "Твоя ниша, подложки и партия Reels на выбранный период.",
+        content: "Твоя ниша, подложки и готовые Reels на выбранный период.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:
-          "Загружаешь подложки — кабинет сам сортирует их, пишет хуки под твою нишу и монтирует партию Reels на выбранный период.",
+          "Загружаешь подложки - кабинет сам сортирует их, пишет хуки под твою нишу и монтирует Reels на выбранный период.",
       },
       { name: "robots", content: "noindex" },
     ],

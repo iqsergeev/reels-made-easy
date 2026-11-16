@@ -144,7 +144,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const batchError = batchesResult.error;
     if (batchError) {
       console.error("cabinet batches failed", batchError);
-      throw new Error("Не удалось загрузить партии.");
+      throw new Error("Не удалось загрузить ролики.");
     }
     const kindByBatch = new Map(
       ((batches ?? []) as BatchRow[]).map((b) => [b.id, parseCalendarReelKind(b.kind)]),

@@ -26,10 +26,10 @@ const SERVER_ERRORS: Record<string, string> = {
   "Не удалось подтвердить владельца загруженных видео.":
     "Couldn't verify the owner of the uploaded videos.",
   "Не удалось проверить тариф. Попробуй ещё раз.": "Couldn't check your plan. Please try again.",
-  "Не удалось поставить партию в очередь. Попробуй ещё раз.":
-    "Couldn't queue the batch. Please try again.",
-  "Видео загружены, но не удалось создать партию. Попробуй ещё раз.":
-    "Videos are uploaded, but the batch couldn't be created. Please try again.",
+  "Не удалось поставить ролики в очередь. Попробуй ещё раз.":
+    "Couldn't queue the reels. Please try again.",
+  "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.":
+    "Videos are uploaded, but the build couldn't be started. Please try again.",
   [DEMO_LIMIT_MESSAGE]:
     "Your demo is over: the three free clips have been used. Subscribe to keep making reels.",
   "Оплата временно недоступна": "Payments are temporarily unavailable",
@@ -49,7 +49,6 @@ export const en: CabinetDict = {
     reel: reelWord,
     backing: backingWord,
     backingGen: backingWord,
-    batch: (n) => plural(n, "batch", "batches"),
   },
   meta: {
     title: "Clever Reels — your dashboard",
@@ -100,10 +99,10 @@ export const en: CabinetDict = {
     loadErrorTitle: "Couldn't load your dashboard.",
     loadErrorText: "Check your connection and try again.",
     retry: "Retry",
-    lastFailed: "The last batch failed. Please upload the videos again.",
+    lastFailed: "Your last reels failed to build. Please upload the videos again.",
     inWork: (n) => `In progress: ${n}`,
     toReady: "← To ready reels",
-    stillInWork: (n) => `Still in progress: ${n}. When the batch is done, the reels will land on the calendar automatically.`,
+    stillInWork: (n) => `Still in progress: ${n}. When the reels are done, they'll land on the calendar automatically.`,
     look: "View",
     emptyQueueTitle: "Queue is empty",
     uploadVideo: "Upload videos",
@@ -119,8 +118,8 @@ export const en: CabinetDict = {
     inWorkTitle: "In progress",
     loading: "Loading…",
     queueEmpty: "Queue is empty.",
-    readyCount: (n) => ` Ready: ${n} ${plural(n, "batch", "batches")}.`,
-    batchesInWork: (n) => `${plural(n, "batch", "batches")} in progress`,
+    readyCount: (n) => ` Ready: ${n} ${plural(n, "build", "builds")}.`,
+    batchesInWork: (n) => `${plural(n, "build", "builds")} in progress`,
     queued: (n) => `Queued: ${n}`,
     processing: (n) => `Editing: ${n}`,
     ready: (n) => `Ready: ${n}`,
@@ -245,7 +244,7 @@ export const en: CabinetDict = {
     errNotSupported: "Use photos (JPG, PNG, WebP) or videos (MP4, MOV)",
     errTooLarge: "Each file can be up to 500 MB.",
     errSession: "Your session has expired. Sign in again and retry the upload.",
-    errCreate: "Couldn't create the batch. Check your connection and try again.",
+    errCreate: "Couldn't start the build. Check your connection and try again.",
     bytesOf: (loaded, total) => `${loaded} of ${total} MB`,
     errorsCount: (n) => ` · errors: ${n}`,
     addMore: "Add more",
@@ -259,10 +258,10 @@ export const en: CabinetDict = {
     fileError: "Error",
     fileQueued: (mb) => `Queued · ${mb} MB`,
     notAllUploaded: "Some files didn't upload. Click Retry next to the failed files or remove them.",
-    creating: "Creating the batch…",
+    creating: "Starting the build…",
     uploading: (done, total) => `Uploading ${done}/${total}…`,
     makeHooks: "Write hooks",
-    build: "Build the batch",
+    build: "Make videos",
     limitMax: (n) => `Up to ${n} files at a time`,
   },
 
@@ -283,8 +282,8 @@ export const en: CabinetDict = {
 
   queue: {
     building: "Making your reels",
-    queued: "Batch is queued",
-    batchFrom: (time, n) => `Batch from ${time} · ${n} ${backingWord(n)}`,
+    queued: "Reels are queued",
+    batchFrom: (time, n) => `Build from ${time} · ${n} ${backingWord(n)}`,
     montage: "Editing",
     inQueue: (pos) => `Queued${pos > 1 ? ` · #${pos}` : ""}`,
     refresh: "Refresh",
@@ -292,8 +291,8 @@ export const en: CabinetDict = {
   },
 
   magic: {
-    title: "Making your batch",
-    aria: "Batch progress",
+    title: "Making your reels",
+    aria: "Reels progress",
     sorting: "Sorting clips",
     sortingNote: (n) => `${n} ${backingWord(n)} picked out of 47 files`,
     writing: "Writing niche hooks",
@@ -306,7 +305,7 @@ export const en: CabinetDict = {
   },
 
   ready: {
-    eyebrowDemo: "Demo batch",
+    eyebrowDemo: "Demo reels",
     title: "Ready reels",
     scheduleFor: "Schedule for:",
     publishAll: "Publish all on schedule",
@@ -315,7 +314,7 @@ export const en: CabinetDict = {
     failedSome: (n) => `Couldn't send ${n} ${reelWord(n)}. Please try again.`,
     scheduled: (period) => `Scheduled over ${period}.`,
     errSend: "Couldn't send. Please try again.",
-    noOutputs: "The batch is done, but the reels didn't load. Click «Refresh» or reload the page.",
+    noOutputs: "The reels are done, but they didn't load. Click «Refresh» or reload the page.",
     noPreview: "Preview didn't load. Reload the page.",
     download: "Download",
     needInstagram: "Your reels are already on the calendar. To have them go out on Instagram, connect it in profile settings.",
@@ -433,7 +432,7 @@ export const en: CabinetDict = {
     subscriptionLabel: "Subscription",
     includes: (n) => [
       "Reels from your clips, with hooks for your niche",
-      `Full batches — ${n} ${reelWord(n)} without a watermark`,
+      `${n} ${reelWord(n)} per build without a watermark`,
       "Unlimited uploads of new clips",
       "A publishing calendar in the dashboard",
       "Instagram autoposting · one account",
@@ -454,7 +453,7 @@ export const en: CabinetDict = {
 
   demoEnded: {
     eyebrow: "Demo is over",
-    title: "The next batch comes with a subscription",
+    title: "Your next reels come with a subscription",
   },
 
   subscribeBar: {
@@ -467,8 +466,8 @@ export const en: CabinetDict = {
 
   payment: {
     checking: "Payment received. Unlocking access — this takes a few seconds.",
-    ok: "Payment succeeded, your subscription is active. You can make the next batch — in full and without a watermark.",
-    next: "Make the next batch",
+    ok: "Payment succeeded, your subscription is active. You can make new reels - all of them, without a watermark.",
+    next: "Make new reels",
     failed: "Payment failed — you weren't charged. Try again or choose another method.",
     stuck: (email) =>
       `Payment went through, but access hasn't opened yet. Usually this means you paid with a different email and signed in as ${email ?? "this one"}. Sign in with the email you paid with`,
@@ -556,12 +555,12 @@ export const en: CabinetDict = {
     reset: "Test mode",
     resetTitle: "Reset the cabinet?",
     resetText:
-      "All batches, clips and finished reels, the niche and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
+      "All clips and finished reels, the niche and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
     resetConfirm: "Reset",
     cancel: "Cancel",
     processingTitle: "Rendering in progress",
     processingText: (n: number) =>
-      `Batches being rendered: ${n}. If you reset now, the worker won't be able to finish them, and the next reset will remove its files.`,
+      `Builds being rendered: ${n}. If you reset now, the worker won't be able to finish them, and the next reset will remove its files.`,
     forceConfirm: "Reset anyway",
     subOn: "Activate subscription",
     subOff: "Turn off subscription",
