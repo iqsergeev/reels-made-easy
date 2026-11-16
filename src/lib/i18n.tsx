@@ -9,22 +9,19 @@ import {
 
 export type { Lang, LangSource } from "./lang-detect";
 export {
-  CIS_COUNTRIES,
   LANG_KEY,
   RU_LANGS,
-  RU_ZONES,
-  countryFromHeaders,
-  countryFromRequest,
   detectLang,
   parseAcceptLanguage,
   parseLangCookie,
   persistLang,
+  preferredSupportedLang,
   readSavedLang,
   resolveLang,
 } from "./lang-detect";
 
 const Ctx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({
-  lang: "en",
+  lang: "ru",
   setLang: () => {},
 });
 
@@ -37,7 +34,7 @@ export function LangProvider({
   initialLang?: Lang;
   initialSource?: LangSource;
 }) {
-  const [lang, setLangState] = useState<Lang>(initialLang ?? "en");
+  const [lang, setLangState] = useState<Lang>(initialLang ?? "ru");
 
   useEffect(() => {
     const saved = readSavedLang();
@@ -46,12 +43,10 @@ export function LangProvider({
       if (saved !== lang) setLangState(saved);
       return;
     }
-    // Часовой пояс — только если сервер не нашёл ни выбора, ни страны, ни языка.
+    // Язык системы на клиенте — только если сервер не нашёл ни выбора, ни Accept-Language.
     if (initialSource && initialSource !== "default") return;
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
     const next = detectLang({
       languages: navigator.languages ?? [navigator.language],
-      timeZone: tz,
     });
     if (next !== lang) setLangState(next);
     // Только при монтировании: дальше язык меняет сам человек.

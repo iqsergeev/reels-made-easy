@@ -2,7 +2,6 @@ import { createIsomorphicFn } from "@tanstack/react-start";
 import { getCookie, getRequest } from "@tanstack/react-start/server";
 import {
   LANG_KEY,
-  countryFromRequest,
   parseAcceptLanguage,
   parseLangCookie,
   readSavedLang,
@@ -10,13 +9,12 @@ import {
   type LangResolution,
 } from "./lang-detect";
 
-/** Язык текущего запроса: на сервере — cookie, geo-заголовок и Accept-Language. */
+/** Язык текущего запроса: на сервере — cookie и Accept-Language, в браузере — cookie и язык системы. */
 export const resolveRequestLang = createIsomorphicFn()
   .server((): LangResolution => {
     const request = getRequest();
     return resolveLang({
       saved: getCookie(LANG_KEY) ?? parseLangCookie(request.headers.get("cookie")),
-      country: countryFromRequest(request),
       languages: parseAcceptLanguage(request.headers.get("accept-language")),
     });
   })
@@ -24,6 +22,5 @@ export const resolveRequestLang = createIsomorphicFn()
     resolveLang({
       saved: readSavedLang(),
       languages: navigator.languages ?? [navigator.language],
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone ?? "",
     }),
   );
