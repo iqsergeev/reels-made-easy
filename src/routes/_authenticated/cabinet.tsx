@@ -40,7 +40,6 @@ import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
-import { POSTING_SLOTS_ANCHOR } from "@/components/cabinet/PostingSlotsSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { NicheCard } from "@/components/cabinet/NicheCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
@@ -632,27 +631,16 @@ function CabinetPage() {
               onConnect={() => void connectInstagram()}
               onCreate={() => go("start")}
               slots={postingSlots}
-              onChangeSlots={() => {
-                go("settings");
-                requestAnimationFrame(() =>
-                  document.getElementById(POSTING_SLOTS_ANCHOR)?.scrollIntoView({ block: "start" }),
-                );
-              }}
-            />
-          )}
-
-          {screen === "settings" && (
-            <CabinetSettings
-              passwordReset={settingsLink === "password"}
-              postingSlots={postingSlots}
-              postingSlotsEditable={postingSlotsEditable}
-              onPostingSlotsSaved={(slots) => {
+              slotsEditable={postingSlotsEditable}
+              onSlotsSaved={(slots) => {
                 setPostingSlots(slots);
                 // Перенесённые ролики — сразу в «Календарь» и «Студию».
                 void refresh(false);
               }}
             />
           )}
+
+          {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
           {screen === "subscribe" && showSubscribeCta && (
             <section className="max-w-[760px]">
