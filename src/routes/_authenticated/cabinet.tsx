@@ -51,6 +51,7 @@ import {
 } from "@/lib/profile-sections";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
+import { parseCalendarDay } from "@/lib/calendar-day";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
   DEFAULT_STUDIO_KIND,
@@ -354,7 +355,13 @@ function CabinetPage() {
           setProfileFocus("instagram");
         }
       } else if (pickScreen && !openSettings.current) {
-        if (st.activeBatches.length) setScreen("queued");
+        // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
+        const openDay = parseCalendarDay(window.location.search);
+        const canOpenCabinet = Boolean(
+          st.niche || st.batch || st.readyBatch || st.calendar.length || st.activeBatches.length,
+        );
+        if (openDay && canOpenCabinet) setScreen("calendar");
+        else if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
         else if (st.niche || st.batch) setScreen("start");
         else setScreen("onboard");
