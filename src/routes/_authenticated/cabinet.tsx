@@ -101,6 +101,10 @@ function CabinetPage() {
   /** Instagram, подключённый через Zernio (@username), или null. */
   const [instagram, setInstagram] = useState<{ username: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
+  /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
+  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  /** «Продлить»: платный открыл экран оплаты сам — не уводим его оттуда. */
+  const [renewing, setRenewing] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
@@ -295,6 +299,7 @@ function CabinetPage() {
       setActiveBatches(st.activeBatches);
       setInstagram(st.instagram);
       setAutopostActive(st.autopostActive);
+      setSubscriptionExpiresAt(st.subscriptionExpiresAt);
       setCalendarItems(st.calendar);
       setPostingSlots(st.postingSlots);
       setPostingSlotsEditable(st.postingSlotsEditable);
@@ -472,8 +477,16 @@ function CabinetPage() {
 
   /** Подписка открылась, пока человек стоял на экране оплаты, — уводим к загрузке. */
   useEffect(() => {
-    if (plan === "active" && screen === "subscribe") setScreen("start");
-  }, [plan, screen]);
+    if (plan === "active" && screen === "subscribe" && !renewing) setScreen("start");
+    if (screen !== "subscribe" && renewing) setRenewing(false);
+  }, [plan, screen, renewing]);
+
+  /** «Продлить» у даты окончания тарифа — та же оплата подписки. */
+  const renewSubscription = () => {
+    setRenewing(true);
+    go("subscribe");
+    window.scrollTo({ top: 0 });
+  };
 
   /** «Оформить подписку»: к карточке оплаты на этом экране, а если её нет — на экран оплаты. */
   const openPaywall = () => {
@@ -694,6 +707,8 @@ function CabinetPage() {
                 error={igError}
                 onConnect={() => void connectInstagram("studio")}
                 onDisconnect={() => void disconnectAccount()}
+                subscriptionExpiresAt={subscriptionExpiresAt}
+                onRenew={renewSubscription}
               />
             </div>
           )}
@@ -702,6 +717,8 @@ function CabinetPage() {
             <AutopostCalendar
               items={calendarItems}
               autopostActive={autopostActive}
+              subscriptionExpiresAt={subscriptionExpiresAt}
+              onRenew={renewSubscription}
               username={instagram?.username ?? ""}
               busy={igBusy}
               error={igError}
@@ -727,7 +744,7 @@ function CabinetPage() {
 
           {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
-          {screen === "subscribe" && showSubscribeCta && (
+          {screen === "subscribe" && (showSubscribeCta || renewing) && (
             <section className="max-w-[760px]">
               <Eyebrow>{t.page.subscribeEyebrow}</Eyebrow>
               <h1 className="mt-2 text-[32px] leading-tight">{t.page.subscribeTitle(subscriptionPrice(lang))}</h1>
