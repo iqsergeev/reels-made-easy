@@ -23,6 +23,7 @@ export type Database = {
           brief_tone: string | null
           code_word: string | null
           code_word_mode: string
+          code_word_reward: string | null
           instagram_connected_at: string | null
           instagram_username: string | null
           lava_contract_id: string | null
@@ -44,6 +45,7 @@ export type Database = {
           brief_tone?: string | null
           code_word?: string | null
           code_word_mode?: string
+          code_word_reward?: string | null
           instagram_connected_at?: string | null
           instagram_username?: string | null
           lava_contract_id?: string | null
@@ -65,6 +67,7 @@ export type Database = {
           brief_tone?: string | null
           code_word?: string | null
           code_word_mode?: string
+          code_word_reward?: string | null
           instagram_connected_at?: string | null
           instagram_username?: string | null
           lava_contract_id?: string | null
@@ -84,6 +87,7 @@ export type Database = {
         Row: {
           batch_id: string
           code_word: string | null
+          code_word_reward: string | null
           content_type: string
           created_at: string
           file_name: string
@@ -97,6 +101,7 @@ export type Database = {
         Insert: {
           batch_id: string
           code_word?: string | null
+          code_word_reward?: string | null
           content_type: string
           created_at?: string
           file_name: string
@@ -110,6 +115,7 @@ export type Database = {
         Update: {
           batch_id?: string
           code_word?: string | null
+          code_word_reward?: string | null
           content_type?: string
           created_at?: string
           file_name?: string
@@ -444,6 +450,10 @@ export type Database = {
       }
       set_profile_code_word_mode: {
         Args: { p_mode: string }
+        Returns: undefined
+      }
+      set_profile_code_word_reward: {
+        Args: { p_reward: string | null }
         Returns: undefined
       }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }

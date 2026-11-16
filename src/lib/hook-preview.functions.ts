@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { CODE_WORD_MAX, finalizeHooks, normalizeCodeWord, templateHooks } from "./hook-text";
+import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, finalizeHooks, normalizeCodeWord, optionalReward, templateHooks } from "./hook-text";
+import { isMissingRpc } from "./reel-batches.functions";
 import { applyCodeWords } from "./code-words";
 import { ABOUT_MAX } from "./brief-infer";
 
@@ -63,6 +64,8 @@ export const saveCodeWord = createServerFn({ method: "POST" })
       .object({
         codeWord: z.string().max(CODE_WORD_MAX * 2).optional(),
         mode: z.enum(["single", "per_reel", "none"]).optional(),
+        /** Что получит подписчик; пустая строка — убрать оффер. Колонка — 0018. */
+        reward: z.string().max(CODE_WORD_REWARD_MAX * 2).optional(),
       })
       .parse(d),
   )
@@ -79,6 +82,19 @@ export const saveCodeWord = createServerFn({ method: "POST" })
       const { error } = await context.supabase.rpc("set_profile_code_word_mode", { p_mode: data.mode });
       if (error) console.error("save code word mode failed", error.message);
       ok &&= !error;
+    }
+    if (data.reward !== undefined) {
+      const { error } = await context.supabase.rpc("set_profile_code_word_reward", {
+        p_reward: optionalReward(data.reward) || null,
+      });
+      if (error) {
+        if (isMissingRpc(error) || /code_word_reward/i.test(error.message ?? "")) {
+          console.error("save code word reward skipped, migration 0018 missing", error.message);
+        } else {
+          console.error("save code word reward failed", error.message);
+          ok = false;
+        }
+      }
     }
     return { ok };
   });

@@ -127,6 +127,8 @@ export type Brief = {
   codeWord: string;
   /** Одно слово на все ролики или своё у каждого — выбирается при создании партии. */
   codeWordMode: "single" | "per_reel" | "none";
+  /** Что получит подписчик за слово (оффер в подписи); по умолчанию — из профиля. */
+  codeWordReward: string;
   tone: "ty" | "vy";
   /** Пара слов о себе и сайт из онбординга (если не было скриншота). */
   about: string;
@@ -141,6 +143,7 @@ export const EMPTY_BRIEF: Brief = {
   audience: "",
   codeWord: "",
   codeWordMode: "single",
+  codeWordReward: "",
   tone: "ty",
   about: "",
   site: "",

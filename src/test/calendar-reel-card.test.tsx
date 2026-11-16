@@ -16,6 +16,7 @@ function item(over: Partial<CabinetCalendarItem> = {}): CabinetCalendarItem {
     hook,
     caption,
     codeWord: "ГАЙД",
+    reward: "прайс-лист",
     lang: "ru",
     kind: "regular",
     scheduledFor: "2026-11-16T18:00:00+03:00",
@@ -26,7 +27,13 @@ function item(over: Partial<CabinetCalendarItem> = {}): CabinetCalendarItem {
 }
 
 function renderCard(props: Partial<ComponentProps<typeof CalendarReelCard>> = {}) {
-  const onSave = props.onSave ?? vi.fn(async ({ caption, codeWord, id }) => ({ ok: true as const, caption, codeWord, id }));
+  const onSave = props.onSave ?? vi.fn(async ({ caption, codeWord, reward, id }) => ({
+    ok: true as const,
+    caption,
+    codeWord,
+    reward,
+    id,
+  }));
   const onSaved = props.onSaved ?? vi.fn();
   render(
     <LangProvider initialLang="ru" initialSource="saved">
@@ -56,7 +63,14 @@ describe("CalendarReelCard", () => {
     expect(screen.getByText("Описание")).toBeInTheDocument();
     expect(screen.getByText("Показать полностью")).toBeInTheDocument();
     expect(screen.getByText("ГАЙД")).toBeInTheDocument();
+    expect(screen.getByText("прайс-лист")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Сохранить" })).toBeNull();
+  });
+
+  it("always shows the code word, or «без кодового слова»", () => {
+    renderCard({ item: item({ codeWord: "", reward: "", caption: "Напиши «ГАЙД» в комментариях" }) });
+    expect(screen.getByText("без кодового слова")).toBeInTheDocument();
+    expect(screen.queryByText("прайс-лист")).toBeNull();
   });
 
   it("opens an editor on card click and saves caption and code word", async () => {
@@ -65,8 +79,10 @@ describe("CalendarReelCard", () => {
     expect(screen.getByRole("button", { name: "Сохранить" })).toBeInTheDocument();
     const captionField = screen.getByRole("textbox", { name: "Описание" });
     const wordField = screen.getByRole("textbox", { name: "Кодовое слово" });
+    const rewardField = screen.getByRole("textbox", { name: "Что получит подписчик" });
     fireEvent.change(captionField, { target: { value: "Новое описание поста" } });
     fireEvent.change(wordField, { target: { value: "урок" } });
+    fireEvent.change(rewardField, { target: { value: "чек-лист" } });
     expect((wordField as HTMLInputElement).value).toBe("УРОК");
     fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
     await waitFor(() => {
@@ -74,6 +90,7 @@ describe("CalendarReelCard", () => {
         id: "11111111-1111-1111-1111-111111111111",
         caption: "Новое описание поста",
         codeWord: "УРОК",
+        reward: "чек-лист",
       });
       expect(onSaved).toHaveBeenCalled();
     });

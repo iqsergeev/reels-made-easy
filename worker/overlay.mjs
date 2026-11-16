@@ -2,6 +2,7 @@ import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
 import { textExtent } from "./font-metrics.mjs";
 import { BASE_STYLES, drawtextColors } from "./contrast.mjs";
+import { sanitizeDashes } from "./sanitize-dashes.mjs";
 
 /** Раскладка текста на ролике: хук по центру на весь хронометраж, демо-знак снизу. */
 
@@ -103,7 +104,7 @@ export const MAX_HOOK_LINES = 8;
 
 /** Строки хука после переноса: каждую рисуем отдельным drawtext, чтобы центрировать без text_align. */
 export function hookLines(text, maxChars = HOOK_WRAP_CHARS) {
-  const lines = wrapHook(text, maxChars).split("\n").filter(Boolean);
+  const lines = wrapHook(sanitizeDashes(text), maxChars).split("\n").filter(Boolean);
   if (lines.length <= MAX_HOOK_LINES) return lines;
   const kept = lines.slice(0, MAX_HOOK_LINES);
   kept[MAX_HOOK_LINES - 1] = `${kept[MAX_HOOK_LINES - 1].slice(0, Math.max(1, maxChars - 1))}…`;

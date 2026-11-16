@@ -110,6 +110,7 @@ function CabinetPage() {
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
   const [calendarCaptionEditable, setCalendarCaptionEditable] = useState(false);
+  const [calendarRewardEditable, setCalendarRewardEditable] = useState(false);
   /** Вернулись с OAuth Instagram: из онбординга, «Календаря» или настроек ниши. */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
@@ -304,9 +305,11 @@ function CabinetPage() {
       setPostingSlots(st.postingSlots);
       setPostingSlotsEditable(st.postingSlotsEditable);
       setCalendarCaptionEditable(st.calendarCaptionEditable);
+      setCalendarRewardEditable(st.calendarRewardEditable);
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
+      if (st.codeWordReward) setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
       // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
       setBrief((b) => ({
         ...b,
@@ -412,13 +415,15 @@ function CabinetPage() {
   };
 
   /** Кодовое слово и режим выбраны при создании партии — запоминаем в профиле. */
-  const persistCodeWord = (patch: Pick<Brief, "codeWord" | "codeWordMode">) => {
+  const persistCodeWord = (patch: Pick<Brief, "codeWord" | "codeWordMode" | "codeWordReward">) => {
     const codeWord = patch.codeWordMode === "none" ? "" : normalizeCodeWord(patch.codeWord);
-    patchBrief({ codeWord, codeWordMode: patch.codeWordMode });
+    const codeWordReward = patch.codeWordReward ?? brief.codeWordReward;
+    patchBrief({ codeWord, codeWordMode: patch.codeWordMode, codeWordReward });
     void storeCodeWord({
       data: {
         ...(codeWord ? { codeWord } : {}),
         mode: patch.codeWordMode,
+        reward: codeWordReward,
       },
     }).catch(() => undefined);
   };
@@ -588,6 +593,8 @@ function CabinetPage() {
               demoRemaining={plan === "active" ? undefined : demoRemaining}
               codeWord={brief.codeWord}
               codeWordMode={brief.codeWordMode}
+              codeWordReward={brief.codeWordReward}
+              rewardPersistable={calendarRewardEditable}
               onCodeWord={persistCodeWord}
               onQueued={() => void refresh(true)}
               onUploaded={(next) => {
@@ -601,6 +608,7 @@ function CabinetPage() {
             <HookPreview
               clips={clips}
               brief={brief}
+              rewardPersistable={calendarRewardEditable}
               onCodeWord={(patch) => patchBrief(patch)}
               onQueued={() => {
                 setClips([]);
@@ -662,6 +670,8 @@ function CabinetPage() {
                   demoRemaining={plan === "active" ? undefined : demoRemaining}
                   codeWord={brief.codeWord}
                   codeWordMode={brief.codeWordMode}
+                  codeWordReward={brief.codeWordReward}
+                  rewardPersistable={calendarRewardEditable}
                   onCodeWord={persistCodeWord}
                   onQueued={() => void refresh(true)}
                   onUploaded={(next) => {
@@ -733,10 +743,11 @@ function CabinetPage() {
               slots={postingSlots}
               slotsEditable={postingSlotsEditable}
               captionEditable={calendarCaptionEditable}
+              rewardEditable={calendarRewardEditable}
               captionTone={brief.tone}
-              onCaptionSaved={({ id, caption, codeWord }) => {
+              onCaptionSaved={({ id, caption, codeWord, reward }) => {
                 setCalendarItems((items) =>
-                  items.map((it) => (it.id === id ? { ...it, caption, codeWord } : it)),
+                  items.map((it) => (it.id === id ? { ...it, caption, codeWord, reward } : it)),
                 );
               }}
               onSlotsSaved={(slots) => {

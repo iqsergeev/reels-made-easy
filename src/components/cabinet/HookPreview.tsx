@@ -8,9 +8,9 @@ import { isImageType } from "@/lib/upload-queue";
 import type { UploadedClip } from "./StartStep";
 import { generateHookPreview, saveCodeWord } from "@/lib/hook-preview.functions";
 import { createReelBatch } from "@/lib/reel-batches.functions";
-import { HOOK_TEXT_MAX, codeWordCall, hookForVideo, normalizeCodeWord } from "@/lib/hook-text";
-import { resolveCodeWords, retargetHook, type CodeWordMode } from "@/lib/code-words";
-import { CodeWordInput, CodeWordPicker } from "./CodeWordPicker";
+import { HOOK_TEXT_MAX, codeWordCall, hookForVideo, normalizeCodeWord, optionalReward } from "@/lib/hook-text";
+import { resolveCodeWords, resolveRewards, retargetHook, type CodeWordMode } from "@/lib/code-words";
+import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
 import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -27,12 +27,15 @@ export function HookPreview({
   onCodeWord,
   onQueued,
   onBack,
+  rewardPersistable = true,
 }: {
   clips: UploadedClip[];
   brief: Brief;
-  onCodeWord: (patch: Pick<Brief, "codeWord" | "codeWordMode">) => void;
+  onCodeWord: (patch: Pick<Brief, "codeWord" | "codeWordMode" | "codeWordReward">) => void;
   onQueued: () => void;
   onBack: () => void;
+  /** false — колонки code_word_reward ещё нет (до миграции 0018). */
+  rewardPersistable?: boolean;
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -41,8 +44,11 @@ export function HookPreview({
   const storeCodeWord = useServerFn(saveCodeWord);
   const [mode, setMode] = useState<CodeWordMode>(brief.codeWordMode);
   const [codeWord, setCodeWord] = useState(brief.codeWordMode === "none" ? "" : normalizeCodeWord(brief.codeWord));
+  const [reward, setReward] = useState(() => optionalReward(brief.codeWordReward));
   /** Слова роликов в режиме «своё на каждый»; пустое — слово «на все». */
   const [words, setWords] = useState<string[]>(() => clips.map(() => ""));
+  /** Офферы роликов в том же режиме; пустое — оффер «на все». */
+  const [rewards, setRewards] = useState<string[]>(() => clips.map(() => ""));
   const [hooks, setHooks] = useState<string[]>(() => clips.map(() => ""));
   const [loading, setLoading] = useState<number | "all" | null>("all");
   const [source, setSource] = useState<"ai" | "templates" | null>(null);
@@ -111,6 +117,7 @@ export function HookPreview({
     onCodeWord({
       codeWord: nextMode === "none" ? "" : normalizeCodeWord(nextWord),
       codeWordMode: nextMode,
+      codeWordReward: reward,
     });
     return eff;
   }
@@ -124,8 +131,11 @@ export function HookPreview({
     setError("");
     try {
       const word = mode === "none" ? "" : normalizeCodeWord(codeWord);
-      void storeCodeWord({ data: { ...(word ? { codeWord: word } : {}), mode } }).catch(() => undefined);
-      onCodeWord({ codeWord: word, codeWordMode: mode });
+      const gifts = resolveRewards(mode, reward, rewards, clips.length);
+      void storeCodeWord({
+        data: { ...(word ? { codeWord: word } : {}), mode, reward },
+      }).catch(() => undefined);
+      onCodeWord({ codeWord: word, codeWordMode: mode, codeWordReward: reward });
       const result = await queueBatch({
         data: {
           assets: clips.map((c, i) => ({
@@ -135,6 +145,7 @@ export function HookPreview({
             contentType: c.contentType,
             hookText: final[i]!,
             ...(eff[i] ? { codeWord: eff[i] } : {}),
+            ...(gifts[i] ? { codeWordReward: gifts[i] } : {}),
           })),
           niche: brief.niche || null,
           lang,
@@ -174,6 +185,18 @@ export function HookPreview({
             setCodeWord(next);
             applyWords(mode, next);
           }}
+          reward={reward}
+          onReward={setReward}
+          onRewardBlur={() => {
+            const next = optionalReward(reward);
+            setReward(next);
+            onCodeWord({
+              codeWord: mode === "none" ? "" : normalizeCodeWord(codeWord),
+              codeWordMode: mode,
+              codeWordReward: next,
+            });
+          }}
+          rewardPersistable={rewardPersistable}
         />
         <Button
           variant="outline"
@@ -227,18 +250,35 @@ export function HookPreview({
               className="text-sm"
             />
             {mode === "per_reel" && (
-              <CodeWordInput
-                index={i}
-                value={words[i] ?? ""}
-                fallback={codeWord}
-                disabled={submitting}
-                onChange={(value) => setWords((cur) => cur.map((w, j) => (j === i ? value : w)))}
-                onBlur={() => applyWords()}
-              />
+              <div className="grid gap-2">
+                <CodeWordInput
+                  index={i}
+                  value={words[i] ?? ""}
+                  fallback={codeWord}
+                  disabled={submitting}
+                  onChange={(value) => setWords((cur) => cur.map((w, j) => (j === i ? value : w)))}
+                  onBlur={() => applyWords()}
+                />
+                <CodeWordRewardInput
+                  index={i}
+                  value={rewards[i] ?? ""}
+                  fallback={reward}
+                  disabled={submitting}
+                  persistable={rewardPersistable}
+                  onChange={(value) => setRewards((cur) => cur.map((w, j) => (j === i ? value : w)))}
+                />
+              </div>
             )}
             {mode !== "none" && effective[i] && hooks[i] && (
               <p className="px-1 text-xs text-muted-foreground">
-                {t.hooks.captionHint(codeWordCall(effective[i]!, lang, brief.tone))}
+                {t.hooks.captionHint(
+                  codeWordCall(
+                    effective[i]!,
+                    lang,
+                    brief.tone,
+                    resolveRewards(mode, reward, rewards, hooks.length)[i],
+                  ),
+                )}
               </p>
             )}
             <Button

@@ -5,7 +5,7 @@ import { hasActiveSubscription } from "./subscription";
 import { CALENDAR_MAX_REELS, DEFAULT_SLOT_TIMES, LEGACY_SLOT_TIMES, assignCalendarSlots, parsePostingSlots, reslotCalendar } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
-import { assetWordAt, displayReelCaption, groupAssetsByBatch } from "./calendar-caption";
+import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch } from "./calendar-caption";
 import { captionWord, hookForVideo } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
@@ -29,7 +29,7 @@ export type CabinetOutput = {
   sequence: number;
   /** Текст на видео — без призыва с кодовым словом. */
   hook: string;
-  /** Подпись к ролику: хук и призыв написать кодовое слово в комментариях. */
+  /** Подпись к ролику: оффер и призыв, без повтора хука. */
   caption: string;
   /** Ссылка для просмотра в плеере (подписана на 1 час). */
   url: string;
@@ -46,6 +46,8 @@ export type CabinetCalendarItem = {
   caption: string;
   /** Кодовое слово ролика (пустое — без слова). */
   codeWord: string;
+  /** Что получит подписчик за слово (пустое — оффера нет). */
+  reward: string;
   /** Язык подписи (язык партии). */
   lang: HookLang;
   /** Тип ролика: reach — охватный, expert — экспертный, иначе обычный. */
@@ -88,6 +90,20 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const autopostActive = active;
     // Кодовое слово и бриф читаем отдельно: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
     const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
+    let codeWordReward = "";
+    let rewardPersistable = true;
+    const { data: rewardRow, error: rewardError } = await db
+      .from("profiles")
+      .select("code_word_reward")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (rewardError && isMissingColumn(rewardError)) {
+      rewardPersistable = false;
+    } else if (rewardError) {
+      console.error("cabinet code word reward failed", rewardError);
+    } else {
+      codeWordReward = rewardRow?.code_word_reward ?? "";
+    }
     const { data: saved } = await db
       .from("profiles")
       .select("code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes")
@@ -151,6 +167,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     let calendar: CabinetCalendarItem[] = [];
     /** false — миграции 0017 ещё нет, свою подпись сохранить нельзя. */
     let calendarCaptionEditable = false;
+    let calendarRewardEditable = rewardPersistable;
     const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     const readyBatches = (batches ?? []).filter((b) => b.status === "ready");
     // Для слотов — от старых партий к новым, чтобы новые ролики дописывались в конец.
@@ -189,15 +206,36 @@ export const getCabinetState = createServerFn({ method: "GET" })
       if (allRowsError) console.error("cabinet all outputs failed", allRowsError);
       calendarCaptionEditable = captionColumn && !allRowsError;
       const langByBatch = new Map((readyChrono as { id: string; lang?: string }[]).map((b) => [b.id, b.lang === "en" ? "en" : "ru"]));
-      const { data: assetRows } = await db
+      type AssetWordRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
+      let assetRows: AssetWordRow[] | null = null;
+      let { data: firstAssets, error: assetError } = await db
         .from("reel_batch_assets")
-        .select("batch_id, code_word")
+        .select("batch_id, code_word, code_word_reward")
         .in("batch_id", readyIds)
         .order("created_at")
         .order("id");
+      if (assetError && isMissingColumn(assetError)) {
+        calendarRewardEditable = false;
+        const retry = await db
+          .from("reel_batch_assets")
+          .select("batch_id, code_word")
+          .in("batch_id", readyIds)
+          .order("created_at")
+          .order("id");
+        assetRows = retry.data;
+        assetError = retry.error;
+      } else {
+        assetRows = firstAssets;
+      }
+      if (assetError) {
+        console.error("cabinet assets failed", assetError);
+        calendarRewardEditable = false;
+      }
       const assetsByBatch = groupAssetsByBatch(assetRows ?? []);
       const wordForRow = (r: { batch_id: string; hook_text: string; sequence: number }) =>
         captionWord(r.hook_text, assetWordAt(assetsByBatch.get(r.batch_id), r.sequence));
+      const rewardForRow = (r: { batch_id: string; sequence: number }) =>
+        assetRewardAt(assetsByBatch.get(r.batch_id), r.sequence);
       const captionForRow = (r: { batch_id: string; hook_text: string; sequence: number; caption?: string | null }) =>
         displayReelCaption(
           r.hook_text,
@@ -205,6 +243,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           captionColumn ? r.caption : null,
           (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
           tone,
+          rewardForRow(r),
         );
       const batchOrder = new Map(readyIds.map((id, i) => [id, i]));
       const ordered = [...(allRows ?? [])].sort((a, b) => {
@@ -290,6 +329,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           hook: hookForVideo(r.hook_text),
           caption: captionForRow(row),
           codeWord: wordForRow(r),
+          reward: rewardForRow(r),
           lang: (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
           kind: kindByBatch.get(r.batch_id) ?? "regular",
           scheduledFor: r.scheduled_for!,
@@ -317,6 +357,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
       niche: profile?.niche ?? null,
       codeWord: brief?.code_word ?? null,
       codeWordMode: parseCodeWordMode(saved?.code_word_mode),
+      codeWordReward,
+      /** false — миграции 0018 ещё нет, оффер не сохранить. */
+      calendarRewardEditable,
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
       autopostActive,
       /** Конец оплаченного периода (profiles.subscription_expires_at) — только при активной подписке. */
@@ -410,12 +453,27 @@ export const publishOutputs = createServerFn({ method: "POST" })
     }
     if (error || !rows?.length) return { ok: false as const, error: "Ролики не найдены." };
     const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", data.batchId).maybeSingle();
-    const { data: assetWords } = await db
+    type PublishAssetRow = { code_word: string | null; code_word_reward?: string | null };
+    let assetWords: PublishAssetRow[] | null = null;
+    let { data: firstAssetWords, error: assetWordsError } = await db
       .from("reel_batch_assets")
-      .select("code_word")
+      .select("code_word, code_word_reward")
       .eq("batch_id", data.batchId)
       .order("created_at")
       .order("id");
+    if (assetWordsError && isMissingColumn(assetWordsError)) {
+      const retry = await db
+        .from("reel_batch_assets")
+        .select("code_word")
+        .eq("batch_id", data.batchId)
+        .order("created_at")
+        .order("id");
+      assetWords = retry.data;
+      assetWordsError = retry.error;
+    } else {
+      assetWords = firstAssetWords;
+    }
+    if (assetWordsError) console.error("publish assets failed", assetWordsError);
     const { data: brief } = await db
       .from("profiles")
       .select("code_word, brief_tone")
@@ -425,6 +483,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
     const publishTone = brief?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     const wordFor = (row: (typeof rows)[number]) =>
       captionWord(row.hook_text, assetWords?.[(row.sequence ?? 1) - 1]?.code_word);
+    const rewardFor = (row: (typeof rows)[number]) =>
+      assetRewardAt(assetWords, row.sequence ?? 1);
     const todo = rows.filter((r) => r.publish_status !== "published" && r.publish_status !== "scheduled");
     if (!todo.length) return { ok: true as const, published: 0, failed: 0 };
 
@@ -463,6 +523,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
             publishCaptionColumn ? (row as { caption?: string | null }).caption : null,
             publishLang,
             publishTone,
+            rewardFor(row),
           ),
           scheduledFor: when,
           idempotencyKey: `${row.id}-${when ?? "now"}`,
