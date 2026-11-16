@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CheckCircle2, Download, LoaderCircle, Lock, Send } from "lucide-react";
+import { CheckCircle2, Download, LoaderCircle, Lock, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "./ChoiceChip";
 import { PaywallCard } from "./PaywallCard";
@@ -10,6 +10,7 @@ import { formatSlotStamp } from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
+import { SOURCE_ACCEPT } from "@/lib/upload-queue";
 
 /** Готовая партия: настоящие ролики текущей партии. В демо сервер отдаёт только три. */
 export function BatchReady({
@@ -25,6 +26,7 @@ export function BatchReady({
   instagramConnected = false,
   onChanged,
   onNewBatch,
+  renderUpload,
 }: {
   plan: Plan;
   email: string | null;
@@ -39,8 +41,13 @@ export function BatchReady({
   autopostActive?: boolean;
   instagramConnected?: boolean;
   onChanged: () => void;
-  /** «Создать ещё»: открыть загрузку новой партии. */
+  /** Запасной путь без встроенной загрузки: открыть экран загрузки. */
   onNewBatch: () => void;
+  /**
+   * Встроенная загрузка: кнопка «Выбрать файл» открывает системный выбор файлов,
+   * и выбранные файлы грузятся прямо здесь (тот же StartStep, те же проверки и лимиты).
+   */
+  renderUpload?: (files: File[], onCancel: () => void) => ReactNode;
 }) {
   const t = useT();
   const STATUS = t.ready.status;
@@ -48,6 +55,37 @@ export function BatchReady({
   const publish = useServerFn(publishOutputs);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
+  /** Файлы, выбранные кнопкой «Выбрать файл», и ключ, чтобы новый выбор начинал загрузку заново. */
+  const [picked, setPicked] = useState<{ key: number; files: File[] } | null>(null);
+
+  function pickFiles() {
+    if (!renderUpload) return onNewBatch();
+    picker.current?.click();
+  }
+
+  const pickerInput = (
+    <input
+      ref={picker}
+      type="file"
+      accept={SOURCE_ACCEPT}
+      multiple
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden="true"
+      onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
+        event.target.value = "";
+        if (files.length) setPicked((cur) => ({ key: (cur?.key ?? 0) + 1, files }));
+      }}
+    />
+  );
+  const inlineUpload =
+    picked && renderUpload ? (
+      <div key={picked.key} className="mt-5 max-w-[720px] rounded-lg border border-border bg-card p-4">
+        {renderUpload(picked.files, () => setPicked(null))}
+      </div>
+    ) : null;
 
   async function run(ids: string[], key: string, mode: "now" | "schedule") {
     setBusy(key);
@@ -69,10 +107,9 @@ export function BatchReady({
 
   return (
     <>
-      <Eyebrow>{demo ? t.ready.eyebrowDemo : t.ready.eyebrow}</Eyebrow>
-      <h1 className="mt-2 text-[32px] leading-tight">
-        {t.ready.title(outputs.length)}
-      </h1>
+      {pickerInput}
+      {demo && <Eyebrow>{t.ready.eyebrowDemo}</Eyebrow>}
+      <h1 className={`${demo ? "mt-2 " : ""}text-[32px] leading-tight`}>{t.ready.title}</h1>
 
       {!demo && (
         <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
@@ -91,11 +128,13 @@ export function BatchReady({
           {autopostActive && !instagramConnected && (
             <p className="self-center text-sm text-muted-foreground">{t.ready.needInstagram}</p>
           )}
-          <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={onNewBatch}>
-            {t.ready.next}
+          <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={pickFiles}>
+            <Upload aria-hidden="true" />
+            {t.ready.pickFile}
           </Button>
         </div>
       )}
+      {!demo && inlineUpload}
       {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
       {outputs.length === 0 && (
@@ -179,9 +218,10 @@ export function BatchReady({
       {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
       {demo && demoRemaining > 0 && (
         <div className="mt-8">
-          <Button variant="hero" size="xl" onClick={onNewBatch}>
+          <Button variant="hero" size="xl" onClick={pickFiles}>
             {t.ready.addMoreDemo(demoRemaining)}
           </Button>
+          {inlineUpload}
         </div>
       )}
       {demo && demoRemaining <= 0 && <PaywallCard email={email} total={totalOutputs} />}

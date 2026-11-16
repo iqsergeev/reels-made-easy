@@ -1,0 +1,33 @@
+/** Тип ролика во вкладке «Студия»: обычные, охватные или экспертные (пока заглушка). */
+
+export const STUDIO_KINDS = ["reach", "regular", "expert"] as const;
+export type StudioKind = (typeof STUDIO_KINDS)[number];
+
+/**
+ * По умолчанию открываем «Обычные ролики»: это единственный рабочий генератор.
+ * Охватные пока в заглушке интерфейса, экспертные — «Скоро».
+ */
+export const DEFAULT_STUDIO_KIND: StudioKind = "regular";
+
+export const STUDIO_PARAM = "studio";
+
+export function isStudioKind(value: string | null | undefined): value is StudioKind {
+  return value === "reach" || value === "regular" || value === "expert";
+}
+
+/** Читает ?studio=reach|regular|expert. Неизвестное значение и пустой адрес — обычные. */
+export function parseStudioKind(search: string): StudioKind {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  const value = new URLSearchParams(raw).get(STUDIO_PARAM);
+  return isStudioKind(value) ? value : DEFAULT_STUDIO_KIND;
+}
+
+/** Собирает новый search: для значения по умолчанию параметр убираем. */
+export function studioSearch(search: string, kind: StudioKind): string {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  const q = new URLSearchParams(raw);
+  if (kind === DEFAULT_STUDIO_KIND) q.delete(STUDIO_PARAM);
+  else q.set(STUDIO_PARAM, kind);
+  const rest = q.toString();
+  return rest ? `?${rest}` : "";
+}

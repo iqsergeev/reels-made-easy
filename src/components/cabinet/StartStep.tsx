@@ -67,6 +67,8 @@ export function StartStep({
   codeWord = "",
   codeWordMode = "single",
   onCodeWord,
+  inline = false,
+  initialFiles,
 }: {
   onQueued: () => void;
   niche: NicheId | "";
@@ -79,6 +81,10 @@ export function StartStep({
   codeWord?: string;
   codeWordMode?: CodeWordMode;
   onCodeWord?: (patch: { codeWord: string; codeWordMode: CodeWordMode }) => void;
+  /** Встроенный режим (экран готовых роликов): без заголовка и зоны загрузки, файлы уже выбраны. */
+  inline?: boolean;
+  /** Файлы, выбранные кнопкой «Выбрать файл»: сразу проходят ту же проверку и загрузку. */
+  initialFiles?: File[];
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -105,7 +111,7 @@ export function StartStep({
   const full = files.length >= limits.max;
 
   /** Проверяет выбор: тип и размер. null — если что-то не так (ошибка уже показана). */
-  function typedFiles(fileList: FileList | null) {
+  function typedFiles(fileList: FileList | File[] | null | undefined) {
     if (!fileList || fileList.length === 0) return null;
     const all = Array.from(fileList);
     const typed = all.map((file) => ({ file, contentType: sourceContentType(file) }));
@@ -124,7 +130,7 @@ export function StartStep({
     return { file, id: crypto.randomUUID(), status: "queued", contentType, size: file.size, loaded: 0 };
   }
 
-  function addFiles(fileList: FileList | null) {
+  function addFiles(fileList: FileList | File[] | null | undefined) {
     const typed = typedFiles(fileList);
     if (!typed) return;
     setFiles((current) => {
@@ -259,6 +265,15 @@ export function StartStep({
     setFiles((current) => current.filter((entry) => entry.id !== item.id));
   }
 
+  // Файлы, выбранные снаружи (кнопка «Выбрать файл»), — в ту же очередь с теми же проверками.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (seeded.current || !initialFiles?.length) return;
+    seeded.current = true;
+    addFiles(initialFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   /** От одного до трёх файлов, всё загружено — можно дальше. */
   const ready = summary.allUploaded && canStart(files.length, limits);
 
@@ -312,7 +327,7 @@ export function StartStep({
 
   return (
     <>
-      {demo ? (
+      {inline ? null : demo ? (
         <>
           <Eyebrow>{t.upload.demoEyebrow}</Eyebrow>
           <h1 className="mt-2 text-[32px] leading-tight">
@@ -347,52 +362,55 @@ export function StartStep({
         }}
       />
 
-      <div
-        className={`mt-6 flex flex-col items-center gap-3 rounded-lg border-2 border-dashed bg-stage px-6 py-10 text-center transition-colors ${
-          dragging ? "border-brand" : "border-input"
-        }`}
-        onDragEnter={(event) => {
-          event.preventDefault();
-          setDragging(true);
-        }}
-        onDragOver={(event) => event.preventDefault()}
-        onDragLeave={(event) => {
-          if (event.currentTarget === event.target) setDragging(false);
-        }}
-        onDrop={(event) => {
-          event.preventDefault();
-          setDragging(false);
-          addFiles(event.dataTransfer.files);
-        }}
-      >
-        <svg
-          width="44"
-          height="44"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className="text-brand"
+      {/* Встроенный режим: файлы уже выбраны, «Добавить ещё» есть в списке ниже. */}
+      {inline ? null : (
+        <div
+          className={`mt-6 flex flex-col items-center gap-3 rounded-lg border-2 border-dashed bg-stage px-6 py-10 text-center transition-colors ${
+            dragging ? "border-brand" : "border-input"
+          }`}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragOver={(event) => event.preventDefault()}
+          onDragLeave={(event) => {
+            if (event.currentTarget === event.target) setDragging(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            addFiles(event.dataTransfer.files);
+          }}
         >
-          <path d="M12 16V4" />
-          <path d="M7 9l5-5 5 5" />
-          <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
-        </svg>
-        <div className="font-display text-[19px] font-semibold">{t.upload.caption}</div>
-        <Button
-          variant="hero"
-          size="xl"
-          className="mt-2 w-full sm:w-auto"
-          disabled={full || submitting}
-          onClick={() => input.current?.click()}
-        >
-          <Upload aria-hidden="true" />
-          {t.upload.pickFiles}
-        </Button>
-      </div>
+          <svg
+            width="44"
+            height="44"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="text-brand"
+          >
+            <path d="M12 16V4" />
+            <path d="M7 9l5-5 5 5" />
+            <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          <div className="font-display text-[19px] font-semibold">{t.upload.caption}</div>
+          <Button
+            variant="hero"
+            size="xl"
+            className="mt-2 w-full sm:w-auto"
+            disabled={full || submitting}
+            onClick={() => input.current?.click()}
+          >
+            <Upload aria-hidden="true" />
+            {t.upload.pickFiles}
+          </Button>
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="mt-3 text-sm text-destructive">

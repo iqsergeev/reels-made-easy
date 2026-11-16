@@ -10,7 +10,7 @@ import type { CabinetQueue } from "@/lib/cabinet.functions";
  */
 export const REELS_TAB = "start" satisfies Screen;
 
-/** Экраны, которые относятся к вкладке «Студия»: загрузка, хуки, очередь, монтаж, готовые ролики и мемы. */
+/** Экраны, которые относятся к вкладке «Студия»: загрузка, хуки, очередь, монтаж, готовые и охватные ролики. */
 export function isReelsScreen(screen: Screen) {
   return (
     screen === REELS_TAB ||

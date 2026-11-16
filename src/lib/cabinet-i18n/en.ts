@@ -121,6 +121,22 @@ export const en: CabinetDict = {
     ready: (n) => `Ready: ${n}`,
   },
 
+  studio: {
+    aria: "Reel type",
+    reach: "Reach reels",
+    regular: "Regular reels",
+    expert: "Expert reels",
+    soon: "Soon",
+    reachLead: "Your backdrop and a hook on a reach-reel template.",
+    regularLead: "A backdrop, a hook, and a short description of the offer.",
+    expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
+    recommend:
+      "Start with reach reels to grow your reach. Then add regular reels with a backdrop. In weeks two or three, once you have an audience, move on to expert reels — they help you monetize.",
+    expertTitle: "Expert reels",
+    expertBody:
+      "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon — this section is on the way.",
+  },
+
   account: {
     trigger: "Account",
     loading: "Loading…",
@@ -277,11 +293,10 @@ export const en: CabinetDict = {
       failed: "Not published",
     },
     eyebrowDemo: "Demo batch",
-    eyebrow: "Batch ready",
-    title: (n) => `${n} ${reelWord(n)} ready`,
+    title: "Ready reels",
     scheduleFor: "Schedule for:",
     publishAll: "Publish all on schedule",
-    next: "Make the next batch",
+    pickFile: "Choose file",
     addMoreDemo: (n) => (n === 1 ? "Add one more demo clip" : `Add ${n} more demo clips`),
     failedSome: (n) => `Couldn't send ${n} ${reelWord(n)}. Please try again.`,
     sentNow: "Sent for publishing.",
