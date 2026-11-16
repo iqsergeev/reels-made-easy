@@ -33,11 +33,14 @@ export function MemesStep({
   plan,
   nicheLabel,
   onBack,
+  embedded = false,
 }: {
   plan: Plan;
   nicheLabel: string;
   /** Назад во вкладку «Студия». */
   onBack?: (() => void) | undefined;
+  /** Вкладка «Охватные ролики»: без кнопки «назад» и без повторного заголовка. */
+  embedded?: boolean;
 }) {
   const t = useT();
   const demo = plan !== "active";
@@ -53,15 +56,19 @@ export function MemesStep({
 
   return (
     <>
-      {onBack && (
+      {!embedded && onBack && (
         <Button variant="ghost" size="sm" className="-ml-3 mb-3" onClick={onBack}>
           <ArrowLeft aria-hidden="true" /> {t.memes.back}
         </Button>
       )}
-      <Eyebrow>{t.memes.eyebrow}</Eyebrow>
-      <h1 className="mt-2 text-[32px] leading-tight">{t.memes.title}</h1>
+      {!embedded && (
+        <>
+          <Eyebrow>{t.memes.eyebrow}</Eyebrow>
+          <h1 className="mt-2 text-[32px] leading-tight">{t.memes.title}</h1>
+        </>
+      )}
 
-      <h2 className="mt-9 text-[17px]">{t.memes.shotTitle}</h2>
+      <h2 className={cn(embedded ? "mt-1" : "mt-9", "text-[17px]")}>{t.memes.shotTitle}</h2>
       <div className="mt-3 grid max-w-[640px] grid-cols-3 gap-2.5 sm:grid-cols-6">
         {THUMB_GRADIENTS.concat(THUMB_GRADIENTS[0] ?? "").map((bg, i) => (
           <button
