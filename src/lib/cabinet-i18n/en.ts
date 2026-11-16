@@ -210,7 +210,12 @@ export const en: CabinetDict = {
     none: "No code word",
     placeholder: "GUIDE",
     forReel: (i) => `Code word for reel ${i}`,
-    sameAsAll: (w) => `Empty — ${w}`,
+    sameAsAll: (w) => `Empty - ${w}`,
+    rewardLabel: "What the subscriber gets",
+    rewardPlaceholder: "price list",
+    rewardHelp: "Goes into the caption: Comment “WORD” - I'll send …",
+    rewardForReel: (i) => `What the subscriber gets for reel ${i}`,
+    rewardNotReady: "You'll be able to save this field soon.",
   },
 
   upload: {
@@ -342,11 +347,13 @@ export const en: CabinetDict = {
 
   autopost: {
     title: "Autoposting",
-    price: "590 ₽",
-    perMonth: "/ mo per account",
+    connectNeeded: "Connect Instagram to turn autoposting on",
     requirement: "Requires a professional Instagram account (Creator or Business)",
     connect: "Connect Instagram",
     error: "Couldn't open Instagram. Try again.",
+    paidUntil: (date) => `Plan active until ${date}`,
+    daysLeft: (n) => (n > 0 ? `${n} ${n === 1 ? "day" : "days"} left` : "Expires today"),
+    renew: "Renew",
   },
 
   calendar: {
@@ -380,6 +387,8 @@ export const en: CabinetDict = {
     captionShowMore: "Show more",
     captionShowLess: "Show less",
     codeWordLabel: "Code word",
+    codeWordNone: "no code word",
+    rewardLabel: "What the subscriber gets",
     captionSave: "Save",
     captionSaving: "Saving…",
     captionSaved: "Saved.",

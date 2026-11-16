@@ -9,8 +9,11 @@ import {
   hookForVideo,
   normalizeCodeWord,
   optionalCodeWord,
+  optionalReward,
   reelCaption,
+  sanitizeDashes,
   stripCodeWordCall,
+  stripLeadingHook,
   templateHooks,
 } from "@/lib/hook-text";
 
@@ -38,17 +41,21 @@ describe("hook for video and caption", () => {
     expect(stripCodeWordCall("Напиши «ГАЙД» в комментариях")).toBe("");
   });
   it("does not strip an ordinary sentence that is not the comment call", () => {
-    expect(hookForVideo("Пиши ГАЙД — пришлю чек-лист")).toBe("Пиши ГАЙД — пришлю чек-лист");
+    expect(hookForVideo("Пиши ГАЙД — пришлю чек-лист")).toBe("Пиши ГАЙД - пришлю чек-лист");
     expect(hookForVideo("Напиши мне в директ")).toBe("Напиши мне в директ");
   });
-  it("builds a caption with the call only when a code word is present", () => {
-    expect(reelCaption("Эта ошибка старит на пять лет", "уход")).toBe(
-      "Эта ошибка старит на пять лет\n\nНапиши «УХОД» в комментариях",
+  it("builds a caption from the offer and call, without repeating the hook", () => {
+    expect(reelCaption("Эта ошибка старит на пять лет", "уход")).toBe("Напиши «УХОД» в комментариях");
+    expect(reelCaption("Ошибка", "уход", "ru", "vy")).toBe("Напишите «УХОД» в комментариях");
+    expect(reelCaption("Fresh hook", "guide", "en")).toBe("Comment “GUIDE”");
+    expect(reelCaption("Просто хук", "")).toBe("");
+    expect(reelCaption("Хук. Напиши «ГАЙД» в комментариях", "")).toBe("");
+    expect(reelCaption("Хук", "гайд", "ru", "ty", "прайс-лист")).toBe(
+      "Напиши «ГАЙД» в комментарии - пришлю прайс-лист",
     );
-    expect(reelCaption("Ошибка", "уход", "ru", "vy")).toBe("Ошибка\n\nНапишите «УХОД» в комментариях");
-    expect(reelCaption("Fresh hook", "guide", "en")).toBe("Fresh hook\n\nComment “GUIDE”");
-    expect(reelCaption("Просто хук", "")).toBe("Просто хук");
-    expect(reelCaption("Хук. Напиши «ГАЙД» в комментариях", "")).toBe("Хук.");
+    expect(reelCaption("Hook", "guide", "en", "ty", "the price list")).toBe(
+      "Comment “GUIDE” - I'll send the price list",
+    );
   });
   it("takes the word for the caption from the asset or from an old hook that still has the call", () => {
     expect(captionWord("Хук", "план")).toBe("ПЛАН");
@@ -66,6 +73,22 @@ describe("hook for video and caption", () => {
     expect(codeWordCall("гайд")).toBe("Напиши «ГАЙД» в комментариях");
     expect(codeWordCall("гайд", "ru", "vy")).toBe("Напишите «ГАЙД» в комментариях");
     expect(codeWordCall("guide", "en")).toBe("Comment “GUIDE”");
+    expect(codeWordCall("гайд", "ru", "ty", "прайс-лист")).toBe(
+      "Напиши «ГАЙД» в комментарии - пришлю прайс-лист",
+    );
+  });
+  it("replaces em and en dashes but keeps a hyphen inside a word", () => {
+    expect(sanitizeDashes("клиенту — решение")).toBe("клиенту - решение");
+    expect(sanitizeDashes("wait–see")).toBe("wait - see");
+    expect(sanitizeDashes("прайс-лист")).toBe("прайс-лист");
+    expect(optionalReward("  прайс-лист — чек  ")).toBe("прайс-лист - чек");
+  });
+  it("strips a leading hook from a stored caption", () => {
+    const hook = "Клиенту не нужна твоя консультация — ему нужно решение";
+    expect(stripLeadingHook(`${hook}\n\nНапиши «ГАЙД» в комментариях`, hook)).toBe(
+      "Напиши «ГАЙД» в комментариях",
+    );
+    expect(stripLeadingHook("Напиши «ГАЙД» в комментариях", hook)).toBe("Напиши «ГАЙД» в комментариях");
   });
 });
 

@@ -8,6 +8,7 @@ import {
   storedCaptionValue,
   syncCaptionWord,
   assetWordAt,
+  assetRewardAt,
 } from "@/lib/calendar-caption";
 import { reelCaption } from "@/lib/hook-text";
 
@@ -30,13 +31,20 @@ describe("calendarEditBlock", () => {
 
 describe("display and stored caption", () => {
   const hook = "Клиенту не нужна твоя консультация — ему нужно решение";
-  it("falls back to hook plus the code-word call", () => {
+  it("falls back to the offer and the code-word call, without the hook", () => {
     expect(displayReelCaption(hook, "ГАЙД", null)).toBe(reelCaption(hook, "ГАЙД"));
-    expect(displayReelCaption(hook, "", "  ")).toBe(reelCaption(hook, ""));
+    expect(displayReelCaption(hook, "ГАЙД", null)).toBe("Напиши «ГАЙД» в комментариях");
+    expect(displayReelCaption(hook, "ГАЙД", null, "ru", "ty", "прайс-лист")).toBe(
+      "Напиши «ГАЙД» в комментарии - пришлю прайс-лист",
+    );
+    expect(displayReelCaption(hook, "", "  ")).toBe("");
   });
-  it("prefers a stored custom caption", () => {
+  it("prefers a stored custom caption and strips a leading hook", () => {
     expect(displayReelCaption(hook, "ГАЙД", "Свой текст\n\nНапиши «ГАЙД» в комментариях")).toBe(
       "Свой текст\n\nНапиши «ГАЙД» в комментариях",
+    );
+    expect(displayReelCaption(hook, "ГАЙД", `${hook}\n\nНапиши «ГАЙД» в комментариях`)).toBe(
+      "Напиши «ГАЙД» в комментариях",
     );
   });
   it("stores null when the draft matches the computed caption", () => {
@@ -50,7 +58,10 @@ describe("syncCaptionWord", () => {
   const hook = "Клиенту не нужна твоя консультация — ему нужно решение";
   it("rebuilds a computed caption when the code word changes", () => {
     expect(syncCaptionWord(reelCaption(hook, "ГАЙД"), hook, "ГАЙД", "УРОК")).toBe(reelCaption(hook, "УРОК"));
-    expect(syncCaptionWord(reelCaption(hook, "ГАЙД"), hook, "ГАЙД", "")).toBe(hook);
+    expect(syncCaptionWord(reelCaption(hook, "ГАЙД"), hook, "ГАЙД", "")).toBe("");
+    expect(syncCaptionWord(reelCaption(hook, "ГАЙД", "ru", "ty", "прайс-лист"), hook, "ГАЙД", "ГАЙД", "ru", "ty", "прайс-лист", "чек-лист")).toBe(
+      "Напиши «ГАЙД» в комментарии - пришлю чек-лист",
+    );
   });
   it("replaces the call inside a custom caption and leaves other text alone", () => {
     const custom = "Свой текст\n\nНапиши «ГАЙД» в комментариях";
@@ -76,5 +87,9 @@ describe("captionNeedsExpand and assets", () => {
     expect(assetWordAt(groups.get("a"), 1)).toBe("ГАЙД");
     expect(assetWordAt(groups.get("a"), 2)).toBe("ЧЕК");
     expect(assetWordAt(groups.get("b"), 1)).toBe("УРОК");
+  });
+  it("reads the reward by sequence", () => {
+    expect(assetRewardAt([{ code_word_reward: "прайс-лист" }, { code_word_reward: "чек-лист" }], 2)).toBe("чек-лист");
+    expect(assetRewardAt([], 1)).toBe("");
   });
 });

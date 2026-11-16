@@ -101,11 +101,16 @@ function CabinetPage() {
   /** Instagram, подключённый через Zernio (@username), или null. */
   const [instagram, setInstagram] = useState<{ username: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
+  /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
+  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
+  /** «Продлить»: платный открыл экран оплаты сам — не уводим его оттуда. */
+  const [renewing, setRenewing] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
   const [calendarCaptionEditable, setCalendarCaptionEditable] = useState(false);
+  const [calendarRewardEditable, setCalendarRewardEditable] = useState(false);
   /** Вернулись с OAuth Instagram: из онбординга, «Календаря» или настроек ниши. */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
@@ -295,13 +300,16 @@ function CabinetPage() {
       setActiveBatches(st.activeBatches);
       setInstagram(st.instagram);
       setAutopostActive(st.autopostActive);
+      setSubscriptionExpiresAt(st.subscriptionExpiresAt);
       setCalendarItems(st.calendar);
       setPostingSlots(st.postingSlots);
       setPostingSlotsEditable(st.postingSlotsEditable);
       setCalendarCaptionEditable(st.calendarCaptionEditable);
+      setCalendarRewardEditable(st.calendarRewardEditable);
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
+      if (st.codeWordReward) setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
       // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
       setBrief((b) => ({
         ...b,
@@ -407,13 +415,15 @@ function CabinetPage() {
   };
 
   /** Кодовое слово и режим выбраны при создании партии — запоминаем в профиле. */
-  const persistCodeWord = (patch: Pick<Brief, "codeWord" | "codeWordMode">) => {
+  const persistCodeWord = (patch: Pick<Brief, "codeWord" | "codeWordMode" | "codeWordReward">) => {
     const codeWord = patch.codeWordMode === "none" ? "" : normalizeCodeWord(patch.codeWord);
-    patchBrief({ codeWord, codeWordMode: patch.codeWordMode });
+    const codeWordReward = patch.codeWordReward ?? brief.codeWordReward;
+    patchBrief({ codeWord, codeWordMode: patch.codeWordMode, codeWordReward });
     void storeCodeWord({
       data: {
         ...(codeWord ? { codeWord } : {}),
         mode: patch.codeWordMode,
+        reward: codeWordReward,
       },
     }).catch(() => undefined);
   };
@@ -472,8 +482,16 @@ function CabinetPage() {
 
   /** Подписка открылась, пока человек стоял на экране оплаты, — уводим к загрузке. */
   useEffect(() => {
-    if (plan === "active" && screen === "subscribe") setScreen("start");
-  }, [plan, screen]);
+    if (plan === "active" && screen === "subscribe" && !renewing) setScreen("start");
+    if (screen !== "subscribe" && renewing) setRenewing(false);
+  }, [plan, screen, renewing]);
+
+  /** «Продлить» у даты окончания тарифа — та же оплата подписки. */
+  const renewSubscription = () => {
+    setRenewing(true);
+    go("subscribe");
+    window.scrollTo({ top: 0 });
+  };
 
   /** «Оформить подписку»: к карточке оплаты на этом экране, а если её нет — на экран оплаты. */
   const openPaywall = () => {
@@ -575,6 +593,8 @@ function CabinetPage() {
               demoRemaining={plan === "active" ? undefined : demoRemaining}
               codeWord={brief.codeWord}
               codeWordMode={brief.codeWordMode}
+              codeWordReward={brief.codeWordReward}
+              rewardPersistable={calendarRewardEditable}
               onCodeWord={persistCodeWord}
               onQueued={() => void refresh(true)}
               onUploaded={(next) => {
@@ -588,6 +608,7 @@ function CabinetPage() {
             <HookPreview
               clips={clips}
               brief={brief}
+              rewardPersistable={calendarRewardEditable}
               onCodeWord={(patch) => patchBrief(patch)}
               onQueued={() => {
                 setClips([]);
@@ -649,6 +670,8 @@ function CabinetPage() {
                   demoRemaining={plan === "active" ? undefined : demoRemaining}
                   codeWord={brief.codeWord}
                   codeWordMode={brief.codeWordMode}
+                  codeWordReward={brief.codeWordReward}
+                  rewardPersistable={calendarRewardEditable}
                   onCodeWord={persistCodeWord}
                   onQueued={() => void refresh(true)}
                   onUploaded={(next) => {
@@ -694,6 +717,8 @@ function CabinetPage() {
                 error={igError}
                 onConnect={() => void connectInstagram("studio")}
                 onDisconnect={() => void disconnectAccount()}
+                subscriptionExpiresAt={subscriptionExpiresAt}
+                onRenew={renewSubscription}
               />
             </div>
           )}
@@ -702,6 +727,8 @@ function CabinetPage() {
             <AutopostCalendar
               items={calendarItems}
               autopostActive={autopostActive}
+              subscriptionExpiresAt={subscriptionExpiresAt}
+              onRenew={renewSubscription}
               username={instagram?.username ?? ""}
               busy={igBusy}
               error={igError}
@@ -716,10 +743,11 @@ function CabinetPage() {
               slots={postingSlots}
               slotsEditable={postingSlotsEditable}
               captionEditable={calendarCaptionEditable}
+              rewardEditable={calendarRewardEditable}
               captionTone={brief.tone}
-              onCaptionSaved={({ id, caption, codeWord }) => {
+              onCaptionSaved={({ id, caption, codeWord, reward }) => {
                 setCalendarItems((items) =>
-                  items.map((it) => (it.id === id ? { ...it, caption, codeWord } : it)),
+                  items.map((it) => (it.id === id ? { ...it, caption, codeWord, reward } : it)),
                 );
               }}
               onSlotsSaved={(slots) => {
@@ -732,7 +760,7 @@ function CabinetPage() {
 
           {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
 
-          {screen === "subscribe" && showSubscribeCta && (
+          {screen === "subscribe" && (showSubscribeCta || renewing) && (
             <section className="max-w-[760px]">
               <Eyebrow>{t.page.subscribeEyebrow}</Eyebrow>
               <h1 className="mt-2 text-[32px] leading-tight">{t.page.subscribeTitle(subscriptionPrice(lang))}</h1>

@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { HOOK_POSITIONS, buildRenderArgs, buildVideoFilter, hookFor, hookLines, imageExtension, isImageSource, overlayRegions, resolveFontFile } from "./overlay.mjs";
+import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure } from "./failure.mjs";
@@ -169,7 +170,7 @@ async function processReachBatch(claimed) {
     await downloadToFile(reach.tail_download_url, tailFile);
     await downloadToFile(reach.audio_download_url, audioFile);
     const probe = await runFfprobe(backingFile);
-    const hook = typeof assets[0]?.hook_text === "string" ? assets[0].hook_text.trim() : "";
+    const hook = sanitizeDashes(typeof assets[0]?.hook_text === "string" ? assets[0].hook_text.trim() : "");
     await renderReachReel({
       backing: backingFile,
       ...(segment.position === "middle"
@@ -234,7 +235,7 @@ async function processBatch(claimed) {
       const hookFile = join(folder, `hook-${sequence}.txt`);
       const output = join(folder, `reel-${sequence}.mp4`);
       // The site sends the approved/generated hook per asset; older API versions did not.
-      const hook = (typeof asset.hook_text === "string" && asset.hook_text.trim()) || hookFor(sequence);
+      const hook = sanitizeDashes((typeof asset.hook_text === "string" && asset.hook_text.trim()) || hookFor(sequence));
 
       await downloadToFile(asset.download_url, input);
       // Фото: ffmpeg читает кадр через image2, ему нужно правильное расширение.

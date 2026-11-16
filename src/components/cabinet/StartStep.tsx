@@ -29,8 +29,9 @@ import {
 } from "@/lib/upload-queue";
 import { applyPickLimit, canStart, uploadLimits } from "@/lib/upload-limits";
 import { Eyebrow } from "./ChoiceChip";
-import { CodeWordInput, CodeWordPicker } from "./CodeWordPicker";
-import { resolveCodeWords, type CodeWordMode } from "@/lib/code-words";
+import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
+import { resolveCodeWords, resolveRewards, type CodeWordMode } from "@/lib/code-words";
+import { optionalReward } from "@/lib/hook-text";
 import type { NicheId } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -66,7 +67,9 @@ export function StartStep({
   onUploaded,
   codeWord = "",
   codeWordMode = "single",
+  codeWordReward = "",
   onCodeWord,
+  rewardPersistable = true,
   inline = false,
   initialFiles,
 }: {
@@ -80,7 +83,11 @@ export function StartStep({
   /** Кодовое слово «на все» и режим — для платной партии, где нет экрана хуков. */
   codeWord?: string;
   codeWordMode?: CodeWordMode;
-  onCodeWord?: (patch: { codeWord: string; codeWordMode: CodeWordMode }) => void;
+  /** Что получит подписчик за слово — значение «на все». */
+  codeWordReward?: string;
+  onCodeWord?: (patch: { codeWord: string; codeWordMode: CodeWordMode; codeWordReward: string }) => void;
+  /** false — колонки code_word_reward ещё нет (до миграции 0018). */
+  rewardPersistable?: boolean;
   /** Встроенный режим (экран готовых роликов): без заголовка и зоны загрузки, файлы уже выбраны. */
   inline?: boolean;
   /** Файлы, выбранные кнопкой «Выбрать файл»: сразу проходят ту же проверку и загрузку. */
@@ -101,8 +108,10 @@ export function StartStep({
   const [submitting, setSubmitting] = useState(false);
   const [wordMode, setWordMode] = useState<CodeWordMode>(codeWordMode);
   const [word, setWord] = useState(codeWord);
+  const [reward, setReward] = useState(() => optionalReward(codeWordReward));
   /** Слова роликов в режиме «своё на каждый», по id файла. */
   const [words, setWords] = useState<Record<string, string>>({});
+  const [rewards, setRewards] = useState<Record<string, string>>({});
   const uploads = useRef(new Map<string, VideoUpload>());
   const running = useRef(new Set<string>());
   const userId = useRef<string | null>(null);
@@ -298,7 +307,8 @@ export function StartStep({
     setSubmitting(true);
     try {
       const eff = resolveCodeWords(wordMode, word, files.map((item) => words[item.id]), files.length);
-      onCodeWord?.({ codeWord: word, codeWordMode: wordMode });
+      const gifts = resolveRewards(wordMode, reward, files.map((item) => rewards[item.id]), files.length);
+      onCodeWord?.({ codeWord: word, codeWordMode: wordMode, codeWordReward: reward });
       const result = await queueBatch({
         data: {
           assets: files.map((item, i) => ({
@@ -307,6 +317,7 @@ export function StartStep({
             size: item.file.size,
             contentType: item.contentType,
             ...(eff[i] ? { codeWord: eff[i] } : {}),
+            ...(gifts[i] ? { codeWordReward: gifts[i] } : {}),
           })),
           niche: niche || null,
           lang,
@@ -501,13 +512,22 @@ export function StartStep({
                   </Button>
                 </div>
                 {!demo && wordMode === "per_reel" && (
-                  <div className="mt-1.5 pl-7 sm:pl-8">
+                  <div className="mt-1.5 grid gap-2 pl-7 sm:pl-8">
                     <CodeWordInput
                       index={files.indexOf(item)}
                       value={words[item.id] ?? ""}
                       fallback={word}
                       disabled={submitting}
                       onChange={(value) => setWords((cur) => ({ ...cur, [item.id]: value }))}
+                      className="max-w-[260px]"
+                    />
+                    <CodeWordRewardInput
+                      index={files.indexOf(item)}
+                      value={rewards[item.id] ?? ""}
+                      fallback={reward}
+                      disabled={submitting}
+                      persistable={rewardPersistable}
+                      onChange={(value) => setRewards((cur) => ({ ...cur, [item.id]: value }))}
                       className="max-w-[260px]"
                     />
                   </div>
@@ -544,8 +564,20 @@ export function StartStep({
                 mode={wordMode}
                 word={word}
                 disabled={submitting}
-                onMode={setWordMode}
+                onMode={(next) => {
+                  setWordMode(next);
+                  onCodeWord?.({ codeWord: word, codeWordMode: next, codeWordReward: reward });
+                }}
                 onWord={setWord}
+                onWordBlur={() => onCodeWord?.({ codeWord: word, codeWordMode: wordMode, codeWordReward: reward })}
+                reward={reward}
+                onReward={setReward}
+                onRewardBlur={() => {
+                  const next = optionalReward(reward);
+                  setReward(next);
+                  onCodeWord?.({ codeWord: word, codeWordMode: wordMode, codeWordReward: next });
+                }}
+                rewardPersistable={rewardPersistable}
               />
             </div>
           )}

@@ -1,13 +1,14 @@
 import { Instagram, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
+import { SubscriptionUntil } from "./SubscriptionUntil";
 
 /** Якорь блока: после возврата с OAuth сразу прокручиваем сюда. */
 export const INSTAGRAM_ACCOUNT_ANCHOR = "instagram-account";
 
 /**
  * «Instagram-аккаунт» в настройках ниши. Тот же OAuth Zernio, что в «Календаре»:
- * подключение бесплатное, публикация — по подписке 1 590 ₽ (один аккаунт).
+ * платным — сразу подключение и срок тарифа, остальным — что автопубликация входит в подписку.
  */
 export function InstagramAccountCard({
   username = "",
@@ -16,6 +17,8 @@ export function InstagramAccountCard({
   error = null,
   onConnect,
   onDisconnect,
+  subscriptionExpiresAt = null,
+  onRenew,
 }: {
   username?: string;
   /** hasActiveSubscription: кнопка «Подключить» как в календаре. */
@@ -24,6 +27,9 @@ export function InstagramAccountCard({
   error?: "connect" | "disconnect" | null;
   onConnect: () => void;
   onDisconnect: () => void;
+  /** Конец оплаченного тарифа (только у платных). */
+  subscriptionExpiresAt?: string | null;
+  onRenew?: () => void;
 }) {
   const t = useT();
   const connected = Boolean(username);
@@ -54,11 +60,17 @@ export function InstagramAccountCard({
             ) : (
               <>
                 <div className="text-[15px] font-semibold">{t.igAccount.notConnected}</div>
-                <p className="mt-1.5 text-muted-foreground">{t.calendar.autopostHint}</p>
+                <p className="mt-1.5 text-muted-foreground">
+                  {autopostActive ? t.autopost.connectNeeded : t.calendar.autopostHint}
+                </p>
               </>
             )}
           </div>
         </div>
+
+        {autopostActive && subscriptionExpiresAt && (
+          <SubscriptionUntil expiresAt={subscriptionExpiresAt} onRenew={onRenew} className="mt-4" />
+        )}
 
         {autopostActive && !connected && (
           <div className="mt-5">

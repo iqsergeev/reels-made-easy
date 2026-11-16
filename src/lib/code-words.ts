@@ -5,7 +5,7 @@
  *  Функции чистые: ими пользуются экран хуков, загрузка и сервер.
  */
 import type { HookLang } from "./cabinet-content";
-import { hookForVideo, normalizeCodeWord, optionalCodeWord } from "./hook-text";
+import { hookForVideo, normalizeCodeWord, optionalCodeWord, optionalReward } from "./hook-text";
 
 export type CodeWordMode = "single" | "per_reel" | "none";
 export const CODE_WORD_MODES: readonly CodeWordMode[] = ["single", "per_reel", "none"];
@@ -62,6 +62,25 @@ export function retargetHook(
 }
 
 /** Хуки, написанные под одно слово, переводит на слова конкретных роликов. */
+/**
+ * Оффер «что получит подписчик» для каждого ролика.
+ * none — пустые строки; single — одно значение на все;
+ * per_reel — своё, а если пусто — значение «на все».
+ */
+export function resolveRewards(
+  mode: CodeWordMode,
+  single: string,
+  perReel: readonly (string | null | undefined)[],
+  count: number,
+): string[] {
+  if (mode === "none") return Array.from({ length: count }, () => "");
+  const base = optionalReward(single);
+  return Array.from({ length: count }, (_, i) => {
+    if (mode === "single") return base;
+    return optionalReward(perReel[i]) || base;
+  });
+}
+
 export function applyCodeWords(
   hooks: readonly string[],
   base: string,

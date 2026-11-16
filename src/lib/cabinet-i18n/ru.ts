@@ -195,7 +195,12 @@ export const ru = {
     none: "Без кодового слова",
     placeholder: "ГАЙД",
     forReel: (i: number) => `Кодовое слово ролика ${i}`,
-    sameAsAll: (w: string) => `Пусто — ${w}`,
+    sameAsAll: (w: string) => `Пусто - ${w}`,
+    rewardLabel: "Что получит подписчик",
+    rewardPlaceholder: "прайс-лист",
+    rewardHelp: "Попадёт в подпись: Напиши «слово» в комментарии - пришлю …",
+    rewardForReel: (i: number) => `Что получит подписчик за ролик ${i}`,
+    rewardNotReady: "Это поле скоро можно будет сохранить.",
   },
 
   upload: {
@@ -329,11 +334,13 @@ export const ru = {
 
   autopost: {
     title: "Автопубликация",
-    price: "590 ₽",
-    perMonth: "/ мес за аккаунт",
+    connectNeeded: "Подключите Instagram, чтобы автопубликация заработала",
     requirement: "Нужен профессиональный аккаунт Instagram (Автор или Бизнес)",
     connect: "Подключить Instagram",
     error: "Не получилось открыть Instagram. Попробуй ещё раз.",
+    paidUntil: (date: string) => `Тариф действует до ${date}`,
+    daysLeft: (n: number) => (n > 0 ? `Осталось ${n} ${pluralRu(n, "день", "дня", "дней")}` : "Срок истекает сегодня"),
+    renew: "Продлить",
   },
 
   calendar: {
@@ -367,6 +374,8 @@ export const ru = {
     captionShowMore: "Показать полностью",
     captionShowLess: "Свернуть",
     codeWordLabel: "Кодовое слово",
+    codeWordNone: "без кодового слова",
+    rewardLabel: "Что получит подписчик",
     captionSave: "Сохранить",
     captionSaving: "Сохраняем…",
     captionSaved: "Сохранили.",

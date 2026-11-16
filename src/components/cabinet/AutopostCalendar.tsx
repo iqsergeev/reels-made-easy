@@ -21,6 +21,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard } from "./CalendarReelCard";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
+import { SubscriptionUntil } from "./SubscriptionUntil";
 import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-kind";
 
 function parseYearMonth(key: string): { year: number; month: number } {
@@ -43,11 +44,18 @@ export function AutopostCalendar({
   slotsEditable = false,
   onSlotsSaved,
   captionEditable = false,
+  rewardEditable = false,
   captionTone = "ty",
   onCaptionSaved,
+  subscriptionExpiresAt = null,
+  onRenew,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
+  /** Конец оплаченного тарифа (только у платных): «Тариф действует до …». */
+  subscriptionExpiresAt?: string | null;
+  /** «Продлить» за пять дней до конца тарифа — к оплате подписки. */
+  onRenew?: () => void;
   username?: string;
   onDisconnect: () => void;
   onConnect: () => void;
@@ -66,8 +74,10 @@ export function AutopostCalendar({
   onSlotsSaved?: (slots: string[]) => void;
   /** false — колонки caption ещё нет (до миграции 0017), свою подпись не сохранить. */
   captionEditable?: boolean;
+  /** false — колонки code_word_reward ещё нет (до миграции 0018). */
+  rewardEditable?: boolean;
   captionTone?: "ty" | "vy";
-  onCaptionSaved?: (p: { id: string; caption: string; codeWord: string }) => void;
+  onCaptionSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -154,8 +164,15 @@ export function AutopostCalendar({
         <p className="mt-5 max-w-[760px] text-sm text-muted-foreground">{t.calendar.autopostHint}</p>
       )}
 
+      {autopostActive && subscriptionExpiresAt && (
+        <SubscriptionUntil expiresAt={subscriptionExpiresAt} onRenew={onRenew} now={now} className="mt-4 max-w-[420px]" />
+      )}
+
+      {/* Платным — без цены: сразу подключение Instagram. */}
       {autopostActive && !username && (
-        <div className="mt-5">
+        <div className="mt-5 max-w-[420px]">
+          <p className="text-sm font-semibold">{t.autopost.connectNeeded}</p>
+          <p className="mb-3 mt-1 text-[13px] text-muted-foreground">{t.autopost.requirement}</p>
           <Button variant="hero" size="lg" disabled={busy} onClick={onConnect}>
             {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Instagram aria-hidden="true" />}
             {t.autopost.connect}
@@ -327,10 +344,11 @@ export function AutopostCalendar({
                     nowMs={nowMs}
                     timeControl={timeControl}
                     captionPersistable={captionEditable}
+                    rewardPersistable={rewardEditable}
                     tone={captionTone}
                     {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
-                    onSave={async ({ id, caption, codeWord }) => {
-                      const res = await saveCaption({ data: { outputId: id, caption, codeWord } });
+                    onSave={async ({ id, caption, codeWord, reward }) => {
+                      const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
                       if (!res.ok) return { ok: false as const, error: res.error };
                       return res;
                     }}

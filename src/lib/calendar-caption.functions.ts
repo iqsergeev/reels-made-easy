@@ -10,7 +10,7 @@ import {
   displayReelCaption,
   storedCaptionValue,
 } from "./calendar-caption";
-import { captionWord, optionalCodeWord, reelCaption } from "./hook-text";
+import { CODE_WORD_REWARD_MAX, captionWord, optionalCodeWord, optionalReward, reelCaption } from "./hook-text";
 import { isMissingColumn } from "./reel-batches.functions";
 
 /**
@@ -27,6 +27,7 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
         outputId: z.string().uuid(),
         caption: z.string().max(CAPTION_MAX),
         codeWord: z.string().max(40),
+        reward: z.string().max(CODE_WORD_REWARD_MAX * 2).optional(),
       })
       .parse(d),
   )
@@ -48,12 +49,29 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
 
     const word = optionalCodeWord(data.codeWord);
     const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", row.batch_id).maybeSingle();
-    const { data: assets } = await db
+    let rewardColumn = true;
+    type AssetRow = { id: string; code_word: string | null; code_word_reward?: string | null };
+    let assets: AssetRow[] | null = null;
+    let { data: firstAssets, error: assetsError } = await db
       .from("reel_batch_assets")
-      .select("id, code_word")
+      .select("id, code_word, code_word_reward")
       .eq("batch_id", row.batch_id)
       .order("created_at")
       .order("id");
+    if (assetsError && isMissingColumn(assetsError)) {
+      rewardColumn = false;
+      const retry = await db
+        .from("reel_batch_assets")
+        .select("id, code_word")
+        .eq("batch_id", row.batch_id)
+        .order("created_at")
+        .order("id");
+      assets = retry.data;
+      assetsError = retry.error;
+    } else {
+      assets = firstAssets;
+    }
+    if (assetsError) console.error("calendar assets read failed", assetsError.message);
     const { data: brief } = await db
       .from("profiles")
       .select("brief_tone")
@@ -61,11 +79,13 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
       .maybeSingle();
     const lang: HookLang = batchInfo?.lang === "en" ? "en" : "ru";
     const tone = brief?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-    const toStore = storedCaptionValue(data.caption, row.hook_text, word, lang, tone);
-    const shown = displayReelCaption(row.hook_text, word, toStore, lang, tone);
+    const gift = optionalReward(data.reward);
+    const toStore = storedCaptionValue(data.caption, row.hook_text, word, lang, tone, gift);
+    const shown = displayReelCaption(row.hook_text, word, toStore, lang, tone, gift);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const asset = assets?.[(row.sequence ?? 1) - 1];
+    let rewardSaved = rewardColumn;
     if (asset) {
       const current = captionWord(row.hook_text, assetWordAt(assets, row.sequence ?? 1));
       if (current !== word) {
@@ -78,6 +98,20 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
           return { ok: false as const, error: "save" as const };
         }
       }
+      if (rewardColumn) {
+        const { error: rewardError } = await supabaseAdmin
+          .from("reel_batch_assets")
+          .update({ code_word_reward: gift || null })
+          .eq("id", asset.id);
+        if (rewardError && isMissingColumn(rewardError)) {
+          rewardSaved = false;
+        } else if (rewardError) {
+          console.error("calendar code word reward save failed", rewardError.message);
+          return { ok: false as const, error: "save" as const };
+        }
+      } else {
+        rewardSaved = false;
+      }
     }
 
     const { error: capError } = await supabaseAdmin
@@ -88,22 +122,26 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
       if (toStore) {
         return {
           ok: true as const,
-          caption: reelCaption(row.hook_text, word, lang, tone),
+          caption: reelCaption(row.hook_text, word, lang, tone, gift),
           codeWord: word,
+          reward: gift,
           captionSaved: false as const,
+          rewardSaved,
           error: "notReady" as const,
         };
       }
       return {
         ok: true as const,
-        caption: reelCaption(row.hook_text, word, lang, tone),
+        caption: reelCaption(row.hook_text, word, lang, tone, gift),
         codeWord: word,
+        reward: gift,
         captionSaved: false as const,
+        rewardSaved,
       };
     }
     if (capError) {
       console.error("calendar caption save failed", capError.message);
       return { ok: false as const, error: "save" as const };
     }
-    return { ok: true as const, caption: shown, codeWord: word, captionSaved: true as const };
+    return { ok: true as const, caption: shown, codeWord: word, reward: gift, captionSaved: true as const, rewardSaved };
   });

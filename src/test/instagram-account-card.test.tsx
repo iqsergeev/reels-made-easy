@@ -42,6 +42,14 @@ describe("InstagramAccountCard", () => {
     renderCard({ autopostActive: true, username: "" });
     expect(screen.getByRole("button", { name: "Подключить Instagram" })).toBeInTheDocument();
     expect(screen.getByText(/профессиональный аккаунт Instagram/)).toBeInTheDocument();
+    expect(screen.getByText("Подключите Instagram, чтобы автопубликация заработала")).toBeInTheDocument();
+    expect(screen.queryByText(/1 590 ₽/)).toBeNull();
+  });
+
+  it("with a subscription shows when the plan ends", () => {
+    renderCard({ autopostActive: true, username: "coffee.spb", subscriptionExpiresAt: "2099-12-16T09:00:00.000Z" });
+    expect(screen.getByText("Тариф действует до 16 декабря 2099 г.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Продлить" })).toBeNull();
   });
 
   it("shows the connected handle and a disconnect button", () => {

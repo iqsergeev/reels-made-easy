@@ -14,13 +14,14 @@ const items = [
   {
     id: "1",
     hook: "Хук",
+    kind: "regular" as const,
     caption: "Хук",
     codeWord: "",
+    reward: "",
     lang: "ru" as const,
     scheduledFor: "2026-11-17T06:00:00.000Z",
     publishStatus: "draft",
     url: "",
-    kind: "regular" as const,
   },
 ];
 

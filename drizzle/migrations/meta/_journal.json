@@ -129,6 +129,13 @@
       "breakpoints": true
     },
     {
+      "idx": 18,
+      "version": "7",
+      "when": 1794700000012,
+      "tag": "0018_code_word_reward",
+      "breakpoints": true
+    },
+    {
       "idx": 19,
       "version": "7",
       "when": 1794700000013,

@@ -1,13 +1,14 @@
 /** Подпись и кодовое слово ролика в календаре.
 
- *  Подпись к посту (описание) по умолчанию собирается из хука и кодового слова
- *  (reelCaption). Своя подпись — колонка reel_batch_outputs.caption (миграция 0017).
- *  Кодовое слово уже хранится в reel_batch_assets.code_word (0013).
+ *  Подпись к посту (описание) — оффер и призыв, без повтора хука (reelCaption).
+ *  Своя подпись — колонка reel_batch_outputs.caption (миграция 0017).
+ *  Кодовое слово — reel_batch_assets.code_word (0013).
+ *  Оффер «что получит подписчик» — reel_batch_assets.code_word_reward (0018).
  *  Менять можно только будущие ролики, ещё не отправленные в Zernio.
  */
 import { LOCKED_PUBLISH_STATUSES } from "./calendar-slots";
 import type { HookLang } from "./cabinet-content";
-import { codeWordCall, optionalCodeWord, reelCaption } from "./hook-text";
+import { codeWordCall, optionalCodeWord, optionalReward, reelCaption, sanitizeDashes, stripLeadingHook } from "./hook-text";
 
 /** Лимит Instagram на подпись к посту. */
 export const CAPTION_MAX = 2200;
@@ -34,20 +35,22 @@ export function isCalendarReelEditable(
   return calendarEditBlock(item, now) === null;
 }
 
-/** Подпись для карточки и публикации: своя, если есть, иначе хук + призыв. */
+/** Подпись для карточки и публикации: своя (без хука в начале) или оффер + призыв. */
 export function displayReelCaption(
   hook: string,
   codeWord: string,
   stored: string | null | undefined,
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
+  reward?: string | null,
 ): string {
-  const custom = (stored ?? "").trim();
-  return custom || reelCaption(hook, codeWord, lang, tone);
+  const custom = sanitizeDashes((stored ?? "").trim());
+  const body = custom ? stripLeadingHook(custom, hook) : reelCaption(hook, codeWord, lang, tone, reward);
+  return sanitizeDashes(body);
 }
 
 /**
- * Что писать в reel_batch_outputs.caption: null — подпись как из хука и слова
+ * Что писать в reel_batch_outputs.caption: null — подпись как из слова и оффера
  * (пустое поле или текст совпал с вычисленным), иначе свой текст.
  */
 export function storedCaptionValue(
@@ -56,10 +59,12 @@ export function storedCaptionValue(
   codeWord: string,
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
+  reward?: string | null,
 ): string | null {
-  const caption = draft.trim().slice(0, CAPTION_MAX);
+  const caption = sanitizeDashes(draft.trim()).slice(0, CAPTION_MAX);
   if (!caption) return null;
-  return caption === reelCaption(hook, codeWord, lang, tone) ? null : caption;
+  const computed = reelCaption(hook, codeWord, lang, tone, reward);
+  return stripLeadingHook(caption, hook) === computed || caption === computed ? null : caption;
 }
 
 /**
@@ -73,19 +78,27 @@ export function syncCaptionWord(
   nextWord: string,
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
+  previousReward?: string | null,
+  nextReward?: string | null,
 ): string {
   const from = optionalCodeWord(previousWord);
   const to = optionalCodeWord(nextWord);
-  const current = caption.trim();
-  const previousComputed = reelCaption(hook, from, lang, tone);
-  if (!current || current === previousComputed) return reelCaption(hook, to, lang, tone);
-  const oldCall = from ? codeWordCall(from, lang, tone) : "";
-  const newCall = to ? codeWordCall(to, lang, tone) : "";
-  if (oldCall && current.includes(oldCall)) {
-    const next = (newCall ? current.replace(oldCall, newCall) : current.replace(oldCall, "")).trim();
-    return next.replace(/\n{3,}/g, "\n\n");
+  const fromGift = optionalReward(previousReward);
+  const toGift = optionalReward(nextReward);
+  const current = sanitizeDashes(caption).trim();
+  const stripped = stripLeadingHook(current, hook);
+  const previousComputed = reelCaption(hook, from, lang, tone, fromGift);
+  const nextComputed = reelCaption(hook, to, lang, tone, toGift);
+  if (!current || current === previousComputed || stripped === previousComputed || !stripped) {
+    return nextComputed;
   }
-  return caption;
+  const oldCall = from ? codeWordCall(from, lang, tone, fromGift) : "";
+  const newCall = to ? codeWordCall(to, lang, tone, toGift) : "";
+  if (oldCall && (current.includes(oldCall) || stripped.includes(oldCall))) {
+    const next = (newCall ? current.replace(oldCall, newCall) : current.replace(oldCall, "")).trim();
+    return sanitizeDashes(next.replace(/\n{3,}/g, "\n\n"));
+  }
+  return sanitizeDashes(caption);
 }
 
 /** Когда в карточке показывать «Показать полностью»: больше трёх строк или длинный текст. */
@@ -111,4 +124,11 @@ export function assetWordAt(
   sequence: number,
 ): string | null {
   return assets?.[(sequence || 1) - 1]?.code_word ?? null;
+}
+
+export function assetRewardAt(
+  assets: readonly { code_word_reward?: string | null }[] | null | undefined,
+  sequence: number,
+): string {
+  return optionalReward(assets?.[(sequence || 1) - 1]?.code_word_reward);
 }
