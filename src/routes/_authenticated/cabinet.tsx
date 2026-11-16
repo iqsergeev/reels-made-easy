@@ -16,7 +16,7 @@ import { Wordmark } from "@/components/Wordmark";
 import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
-import { CabinetNav, CabinetTabBar, QueueStatus } from "@/components/cabinet/CabinetNav";
+import { CabinetNav, CabinetTabBar } from "@/components/cabinet/CabinetNav";
 import { OnboardStep, type OnboardResult } from "@/components/cabinet/OnboardStep";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
@@ -601,7 +601,6 @@ function CabinetPage() {
                   <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
                 </div>
               )}
-              <QueueStatus queue={queue} />
               {(screen === "start" || screen === "queued" || screen === "done") && (
                 <>
                   <NicheCard
