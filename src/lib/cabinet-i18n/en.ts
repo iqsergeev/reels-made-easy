@@ -170,6 +170,8 @@ export const en: CabinetDict = {
 
   niche: {
     aria: "Niche",
+    sectionTitle: "Niche settings",
+    sectionLead: "The niche for your next reels and the Instagram account for publishing.",
     title: "Niche",
     none: "Not selected",
     saved: "Saved. The next reels will be made for this niche.",
@@ -178,6 +180,13 @@ export const en: CabinetDict = {
     productPlaceholder: "For example: nutrition coaching",
     save: "Save",
     cancel: "Cancel",
+  },
+
+  igAccount: {
+    title: "Instagram account",
+    connected: "Connected",
+    notConnected: "Not connected",
+    connectedNote: "Autoposting goes to this account. The subscription includes one Instagram account.",
   },
 
   codeWords: {
@@ -286,7 +295,7 @@ export const en: CabinetDict = {
     publish: "Publish",
     publishCalendar: "Publish via calendar",
     calendarSlot: (stamp) => `On the calendar: ${stamp}`,
-    needInstagram: "Connect Instagram in the Calendar tab.",
+    needInstagram: "Connect Instagram in the niche settings below.",
   },
 
   memes: {

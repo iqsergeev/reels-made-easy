@@ -23,7 +23,7 @@ import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
-import { parseConnectReturn, stripConnectParams, type ConnectReturn } from "@/lib/instagram-connect";
+import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
@@ -42,6 +42,7 @@ import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { NicheCard } from "@/components/cabinet/NicheCard";
+import { InstagramAccountCard, INSTAGRAM_ACCOUNT_ANCHOR } from "@/components/cabinet/InstagramAccountCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
@@ -96,9 +97,10 @@ function CabinetPage() {
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
-  /** Вернулись с OAuth Instagram: из онбординга или из «Календаря». */
+  /** Вернулись с OAuth Instagram: из онбординга, «Календаря» или настроек ниши. */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
+  const scrollToIg = useRef(false);
   const [igBusy, setIgBusy] = useState(false);
   const [igError, setIgError] = useState<"connect" | "disconnect" | null>(null);
   const startConnect = useServerFn(startInstagramConnect);
@@ -157,12 +159,12 @@ function CabinetPage() {
     window.history.replaceState({}, "", window.location.pathname + stripConnectParams(window.location.search));
     igReturnRef.current = ret;
     setIgReturn(ret);
-    if (ret.from !== "calendar") return;
+    if (ret.from === "onboard") return;
     if (!ret.ok) {
       setIgError("connect");
       return;
     }
-    // Из «Календаря»: нишу не трогаем, только сохраняем аккаунт.
+    // Из «Календаря» или настроек ниши: нишу не трогаем, только сохраняем аккаунт.
     setIgBusy(true);
     void finishConnect({ data: { accountId: ret.accountId, infer: false } })
       .then((res) => {
@@ -173,12 +175,12 @@ function CabinetPage() {
       .finally(() => setIgBusy(false));
   }, [finishConnect]);
 
-  /** «Подключить Instagram» в «Календаре»: подключение бесплатное, публикация — по подписке 1 590 ₽. */
-  const connectInstagram = async () => {
+  /** «Подключить Instagram» в «Календаре» и настройках ниши: подключение бесплатное, публикация — по подписке 1 590 ₽. */
+  const connectInstagram = async (from: ConnectFrom = "calendar") => {
     setIgError(null);
     setIgBusy(true);
     try {
-      const res = await startConnect({ data: { origin: window.location.origin, from: "calendar" } });
+      const res = await startConnect({ data: { origin: window.location.origin, from } });
       if (!res.ok) throw new Error(res.error);
       window.location.assign(res.url);
     } catch {
@@ -290,7 +292,13 @@ function CabinetPage() {
       if (pickScreen && ig) {
         // Только что вернулись с Instagram — показываем экран, с которого уходили.
         igReturnRef.current = null;
-        setScreen(ig.from === "calendar" ? "calendar" : "onboard");
+        if (ig.from === "calendar") setScreen("calendar");
+        else if (ig.from === "studio") {
+          scrollToIg.current = true;
+          if (st.activeBatches.length) setScreen("queued");
+          else if (st.readyBatch) setScreen("done");
+          else setScreen("start");
+        } else setScreen("onboard");
       } else if (pickScreen && !openSettings.current) {
         if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
@@ -315,6 +323,16 @@ function CabinetPage() {
   useEffect(() => {
     void refresh(true);
   }, [refresh]);
+
+  /** После возврата с OAuth из настроек ниши прокручиваем к блоку Instagram. */
+  useEffect(() => {
+    if (!loaded || !scrollToIg.current) return;
+    if (screen !== "start" && screen !== "queued" && screen !== "done") return;
+    scrollToIg.current = false;
+    requestAnimationFrame(() =>
+      document.getElementById(INSTAGRAM_ACCOUNT_ANCHOR)?.scrollIntoView({ block: "start" }),
+    );
+  }, [loaded, screen]);
 
   /** На экране очереди обновление само переключает на готовые ролики. */
   const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
@@ -609,10 +627,22 @@ function CabinetPage() {
               )}
               {(screen === "start" || screen === "queued" || screen === "done") && (
                 <>
+                  <div className="mb-5 max-w-[720px]">
+                    <h2 className="text-[22px] leading-tight">{t.niche.sectionTitle}</h2>
+                    <p className="mt-2 text-sm text-muted-foreground">{t.niche.sectionLead}</p>
+                  </div>
                   <NicheCard
                     brief={brief}
                     onChange={patchBrief}
                     onSave={() => persistBrief(brief)}
+                  />
+                  <InstagramAccountCard
+                    username={instagram?.username ?? ""}
+                    autopostActive={autopostActive}
+                    busy={igBusy}
+                    error={igError}
+                    onConnect={() => void connectInstagram("studio")}
+                    onDisconnect={() => void disconnectAccount()}
                   />
                   <MemesCard onOpen={() => go("memes")} />
                 </>
