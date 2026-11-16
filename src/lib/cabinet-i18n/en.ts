@@ -9,12 +9,10 @@ const backingWord = (n: number) => plural(n, "clip", "clips");
 /** Server functions answer in Russian. Known messages are shown in English. */
 const SERVER_ERRORS: Record<string, string> = {
   "Публикация доступна по подписке.": "Publishing is available with a subscription.",
-  "Автопубликация доступна по отдельной опции.": "Autoposting is a paid add-on.",
   "Подключи свой Instagram, чтобы публиковать по расписанию.":
     "Connect your Instagram to publish on schedule.",
   "Не получилось отключить Instagram. Попробуй ещё раз.":
     "Couldn't disconnect Instagram. Try again.",
-  "Не удалось изменить автопубликацию.": "Couldn't update autoposting.",
   "Публикация ещё не настроена.": "Publishing isn't set up yet.",
   "Ролики не найдены.": "Reels not found.",
   "Сервис публикации не ответил. Попробуй позже.":
@@ -334,7 +332,7 @@ export const en: CabinetDict = {
     slotsNote: "07:00, 14:00 and 19:00 Moscow time",
     empty: "No ready reels yet — they'll show up here on their own.",
     emptyAction: "Make reels",
-    autopostHint: "Autoposting is 590 ₽/mo. Without it, reels just sit on the calendar.",
+    autopostHint: "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
     autopilot: "autopilot on",
     disconnect: "Disconnect Instagram",
     disconnectError: "Couldn't disconnect Instagram. Try again.",
@@ -351,9 +349,8 @@ export const en: CabinetDict = {
       `Full batches — ${n} ${reelWord(n)} without a watermark`,
       "Unlimited uploads of new clips",
       "A publishing calendar in the dashboard",
+      "Instagram autoposting · one account",
     ],
-    addonTitle: "Connecting an account for autoposting",
-    addonNote: "A separate add-on, not included in the subscription. Connect Instagram and batches go out on schedule by themselves.",
     perMonth: "a month",
     agreeStart: "I agree to the ",
     offer: "terms of service",
@@ -463,8 +460,6 @@ export const en: CabinetDict = {
     forceConfirm: "Reset anyway",
     subOn: "Activate subscription",
     subOff: "Turn off subscription",
-    autopostOn: "Turn on autoposting",
-    autopostOff: "Turn off autoposting",
     failed: "Something went wrong, please try again.",
     forbidden: "Access denied.",
   },

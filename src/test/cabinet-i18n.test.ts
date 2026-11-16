@@ -5,7 +5,7 @@ import { pluralRu, ru } from "@/lib/cabinet-i18n/ru";
 import { formatUploadProgress } from "@/lib/upload-queue";
 import { applyPickLimit, uploadLimits } from "@/lib/upload-limits";
 import { validateNewEmail, validatePasswordChange } from "@/lib/account-settings";
-import { AUTOPOST_PRICE, SUBSCRIPTION_PRICE, subscriptionPrice } from "@/lib/plan";
+import { SUBSCRIPTION_PRICE, subscriptionPrice } from "@/lib/plan";
 
 /** Пути всех ключей словаря: функции и строки — листья, массивы сравниваем по форме элементов. */
 function keyPaths(value: unknown, prefix = ""): string[] {
@@ -31,6 +31,12 @@ describe("cabinet dictionaries", () => {
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
     expect(en.calendar.slotsNote).toBeTruthy();
     expect(ru.calendar.slotsNote).toBeTruthy();
+    expect(ru.calendar.autopostHint).toBe(
+      "Автопубликация входит в подписку 1 590 ₽ · один аккаунт Instagram",
+    );
+    expect(en.calendar.autopostHint).toBe(
+      "Autoposting is included in the 1,590 ₽ subscription · one Instagram account",
+    );
     expect(Object.keys(en.memes.clips).sort()).toEqual(Object.keys(ru.memes.clips).sort());
   });
   it("en has no Cyrillic outside the language switch labels", () => {
@@ -91,12 +97,11 @@ describe("localized helpers", () => {
     expect(subscriptionPrice("en")).toBe("$19.40");
     expect(SUBSCRIPTION_PRICE).toBe("1 590 ₽");
   });
-  it("autopost add-on price is 590 ₽ in both languages", () => {
-    expect(AUTOPOST_PRICE).toBe("590 ₽");
-    expect(ru.autopost.price).toBe(AUTOPOST_PRICE);
-    expect(en.autopost.price).toBe(AUTOPOST_PRICE);
+  it("subscription checkout names the 1 590 ₽ price", () => {
     expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 590 ₽");
     expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for $19.40");
+    expect(ru.paywall.includes(3)).toContain("Автопубликация в Instagram · один аккаунт");
+    expect(en.paywall.includes(3)).toContain("Instagram autoposting · one account");
   });
   it("server errors are shown in the selected language", () => {
     expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");

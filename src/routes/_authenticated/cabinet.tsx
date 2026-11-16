@@ -169,7 +169,7 @@ function CabinetPage() {
       .finally(() => setIgBusy(false));
   }, [finishConnect]);
 
-  /** «Подключить Instagram» в «Календаре»: подключение бесплатное, публикация — по аддону. */
+  /** «Подключить Instagram» в «Календаре»: подключение бесплатное, публикация — по подписке 1 590 ₽. */
   const connectInstagram = async () => {
     setIgError(null);
     setIgBusy(true);
@@ -455,7 +455,6 @@ function CabinetPage() {
       </header>
       <OwnerTestBar
         plan={plan}
-        autopostActive={autopostActive}
         onReset={() => window.location.reload()}
         onSubscription={() => void refresh(false)}
       />

@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { hasActiveAutopost, hasActiveSubscription } from "./subscription";
+import { hasActiveSubscription } from "./subscription";
 import { assignCalendarSlots } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
@@ -73,6 +73,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       throw new Error("Не удалось загрузить профиль.");
     }
     const active = hasActiveSubscription(profile);
+    // Автопубликация входит в ту же подписку 1 590 ₽, что и остальной платный доступ.
+    const autopostActive = active;
     // Кодовое слово и бриф читаем отдельно: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
     const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
     const { data: saved } = await db
@@ -86,13 +88,6 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .select("instagram_username, zernio_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    // Аддон автопубликации (0015): до миграции колонок нет — аддон считается выключенным.
-    const { data: autopostRow } = await db
-      .from("profiles")
-      .select("autopost_status, autopost_expires_at")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    const autopostActive = hasActiveAutopost(autopostRow ?? null);
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
       .select("id, status, created_at, source_count")
@@ -253,7 +248,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     };
   });
 
-/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с аддоном автопубликации и своим Instagram. */
+/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своим Instagram. */
 export const publishOutputs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -268,13 +263,13 @@ export const publishOutputs = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const db = context.supabase;
-    const { data: autopost } = await db
+    const { data: sub } = await db
       .from("profiles")
-      .select("autopost_status, autopost_expires_at")
+      .select("subscription_status, subscription_expires_at")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!hasActiveAutopost(autopost ?? null))
-      return { ok: false as const, error: "Автопубликация доступна по отдельной опции." };
+    if (!hasActiveSubscription(sub ?? null))
+      return { ok: false as const, error: "Публикация доступна по подписке." };
     const key = process.env["ZERNIO_API_KEY"];
     if (!key) return { ok: false as const, error: "Публикация ещё не настроена." };
 
