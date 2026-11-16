@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { calendarReelDotClass, type CalendarReelKind } from "@/lib/calendar-reel-kind";
@@ -45,6 +45,7 @@ function renderCal(items: CabinetCalendarItem[]) {
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState({ calendarDay: null }, "", window.location.pathname);
 });
 
 describe("calendar reel types", () => {
@@ -78,9 +79,10 @@ describe("calendar reel types", () => {
       item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
+    fireEvent.click(screen.getByRole("button", { name: "16, 3 ролика" }));
     const chips = screen.getAllByText(/^(Охватный|Из галереи|Экспертный)$/);
-    // 3 legend labels + 3 card chips
-    expect(chips).toHaveLength(6);
+    // На экране дня легенда сетки скрыта: остаются только чипы на карточках.
+    expect(chips).toHaveLength(3);
     const cardOf = (hook: string) => screen.getByText(hook).closest(".flex.cursor-pointer");
     expect(cardOf("Охватный хук")).toHaveTextContent("Охватный");
     expect(cardOf("Хук на видео клиента")).toHaveTextContent("Из галереи");

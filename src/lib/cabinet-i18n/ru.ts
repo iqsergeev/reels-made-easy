@@ -511,6 +511,7 @@ export const ru = {
     weekdays: ["П", "В", "С", "Ч", "П", "С", "В"],
     dayEmpty: "В этот день роликов нет.",
     dayAdd: "Добавить ролики",
+    dayBack: "Назад",
     prevMonth: "Предыдущий месяц",
     nextMonth: "Следующий месяц",
     dayLabel: (day: number, count: number) =>

@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button, cabinetCtaLgClass } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   DEFAULT_SLOT_TIMES,
@@ -15,6 +15,7 @@ import {
   slotIndexOf,
   type SlotTimes,
 } from "@/lib/calendar-slots";
+import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -29,6 +30,12 @@ import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-k
 function parseYearMonth(key: string): { year: number; month: number } {
   const [year, month] = key.split("-").map(Number);
   return { year: year!, month: month! };
+}
+
+function historyDay(state: unknown): string | null {
+  if (!state || typeof state !== "object") return null;
+  const day = (state as { calendarDay?: unknown }).calendarDay;
+  return typeof day === "string" ? day : null;
 }
 
 export function AutopostCalendar({
@@ -90,16 +97,14 @@ export function AutopostCalendar({
     return map;
   }, [items]);
 
-  // Открываем сегодняшний день, а если на сегодня ничего нет — ближайший день с роликами.
-  const initialDay = useMemo(() => {
-    if (byDate.has(today)) return today;
-    const dates = [...byDate.keys()].sort();
-    return dates.find((d) => d >= today) ?? dates.at(-1) ?? today;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [selected, setSelected] = useState(initialDay);
-  /** Где открыт редактор времени: под заголовком или в карточке дня. */
+  const [openDay, setOpenDay] = useState<string | null>(() =>
+    typeof window === "undefined" ? null : parseCalendarDay(window.location.search),
+  );
   const [slotsEditor, setSlotsEditor] = useState<"header" | "day" | null>(null);
+  const [cursor, setCursor] = useState(() => parseYearMonth(openDay ?? today));
+  /** Этот день мы сами положили в историю — «Назад» в браузере его закроет. */
+  const dayHistoryRef = useRef(false);
+
   const slotList = formatSlotList(slots, t.calendar.slotsAnd);
   const editor = (place: "header" | "day", className: string) =>
     onSlotsSaved && slotsEditor === place ? (
@@ -112,21 +117,141 @@ export function AutopostCalendar({
       />
     ) : null;
   const toggleEditor = (place: "header" | "day") => setSlotsEditor((cur) => (cur === place ? null : place));
-  const [cursor, setCursor] = useState(() => parseYearMonth(initialDay));
 
   const cells = monthCells(cursor.year, cursor.month, today);
-  const selectedItems = byDate.get(selected) ?? [];
+  const selectedItems = openDay ? (byDate.get(openDay) ?? []) : [];
   const title = formatMonthTitle(cursor.year, cursor.month, t.locale);
+
+  const showMonth = (date: string) => {
+    const parsed = parseYearMonth(date);
+    setCursor((c) => (c.year === parsed.year && c.month === parsed.month ? c : parsed));
+  };
+
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const day = parseCalendarDay(window.location.search);
+      setOpenDay(day);
+      setSlotsEditor(null);
+      dayHistoryRef.current = historyDay(window.history.state) === day;
+      if (day) showMonth(day);
+    };
+
+    // Прямая ссылка ?day=: «Назад» должен закрыть день, а не уйти из кабинета.
+    const day = parseCalendarDay(window.location.search);
+    if (day && historyDay(window.history.state) !== day) {
+      const path = window.location.pathname;
+      const search = window.location.search;
+      window.history.replaceState(
+        { calendarDay: null },
+        "",
+        path + calendarDaySearch(search, null),
+      );
+      window.history.pushState({ calendarDay: day }, "", path + calendarDaySearch(search, day));
+      dayHistoryRef.current = true;
+    }
+
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const goMonth = (delta: number) => {
     setCursor((c) => addCalendarMonths(c.year, c.month, delta));
   };
 
-  const selectDay = (date: string) => {
-    setSelected(date);
-    const parsed = parseYearMonth(date);
-    setCursor((c) => (c.year === parsed.year && c.month === parsed.month ? c : parsed));
+  const openDayScreen = (date: string) => {
+    setSlotsEditor(null);
+    showMonth(date);
+    setOpenDay(date);
+    window.scrollTo({ top: 0 });
+    if (typeof window === "undefined") return;
+    if (parseCalendarDay(window.location.search) === date) return;
+    window.history.pushState(
+      { calendarDay: date },
+      "",
+      window.location.pathname + calendarDaySearch(window.location.search, date),
+    );
+    dayHistoryRef.current = true;
   };
+
+  const closeDayScreen = () => {
+    setSlotsEditor(null);
+    setOpenDay(null);
+    if (typeof window === "undefined") return;
+    const next = window.location.pathname + calendarDaySearch(window.location.search, null);
+    const canPop = dayHistoryRef.current && historyDay(window.history.state) === openDay;
+    dayHistoryRef.current = false;
+    if (canPop) window.history.back();
+    // Если «Назад» в истории не снял ?day= (тест или необычный стек) — уберём параметр сами.
+    if (parseCalendarDay(window.location.search)) {
+      window.history.replaceState({ calendarDay: null }, "", next);
+    }
+  };
+
+  const dayList = (date: string) => (
+    <div className="mt-4 flex flex-col gap-2">
+      {onSlotsSaved && (
+        <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+          <span>{t.calendar.slotsDay(slotList)}</span>
+          <button
+            type="button"
+            aria-expanded={slotsEditor === "day"}
+            onClick={() => toggleEditor("day")}
+            className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
+          >
+            {t.calendar.changeSlots}
+          </button>
+        </div>
+      )}
+      {editor("day", "")}
+      {selectedItems.length === 0 && (
+        <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
+      )}
+      {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
+      {selectedItems.length === 0 && onAddReels && date >= today && (
+        <Button variant="hero" size="lg" className={`mt-1 sm:w-auto ${cabinetCtaClass}`} onClick={onAddReels}>
+          {t.calendar.dayAdd}
+        </Button>
+      )}
+      {selectedItems.map((item) => {
+        const past = Date.parse(item.scheduledFor) <= nowMs;
+        const published = item.publishStatus === "published";
+        const scheduled = item.publishStatus === "scheduled";
+        const timeLabel = formatSlotTime(item.scheduledFor, t.locale);
+        const timeControl =
+          onSlotsSaved && !published && !scheduled && !past ? (
+            <button
+              type="button"
+              onClick={() => setSlotsEditor("day")}
+              aria-label={`${timeLabel} · ${t.calendar.changeSlots}`}
+              className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-foreground"
+            >
+              {timeLabel}
+            </button>
+          ) : (
+            timeLabel
+          );
+        return (
+          <CalendarReelCard
+            key={item.id}
+            item={item}
+            nowMs={nowMs}
+            timeControl={timeControl}
+            captionPersistable={captionEditable}
+            rewardPersistable={rewardEditable}
+            tone={captionTone}
+            {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
+            {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
+            onSave={async ({ id, caption, codeWord, reward }) => {
+              const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
+              if (!res.ok) return { ok: false as const, error: res.error };
+              return res;
+            }}
+          />
+        );
+      })}
+    </div>
+  );
 
   return (
     <>
@@ -180,7 +305,6 @@ export function AutopostCalendar({
         />
       )}
 
-      {/* Платным — без цены: только подключить Instagram. */}
       {autopostActive && !username && (
         <ProfileGate
           className="mt-4"
@@ -190,15 +314,33 @@ export function AutopostCalendar({
         />
       )}
 
-      {items.length === 0 ? (
-        <div className="mt-8 max-w-[760px]">
-          <p className="text-sm text-muted-foreground">{t.calendar.empty}</p>
-          <Button variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaLgClass}`} onClick={onCreate}>
-            {t.calendar.emptyAction}
-          </Button>
+      {openDay ? (
+        <div className="mt-6 w-full max-w-[420px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto min-h-11 min-w-0 max-w-full px-3"
+              onClick={closeDayScreen}
+            >
+              {t.calendar.dayBack}
+            </Button>
+            <h2 className="min-w-0 flex-1 text-[15px] font-semibold first-letter:uppercase">
+              {formatSlotDay(`${openDay}T12:00:00+03:00`, t.locale)}
+            </h2>
+          </div>
+          {dayList(openDay)}
         </div>
       ) : (
         <div className="mt-6 w-full max-w-[420px]">
+          {items.length === 0 && (
+            <div className="mb-6">
+              <p className="text-sm text-muted-foreground">{t.calendar.empty}</p>
+              <Button variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaClass}`} onClick={onCreate}>
+                {t.calendar.emptyAction}
+              </Button>
+            </div>
+          )}
           <div className="rounded-2xl border border-border bg-card p-3">
             <div className="flex items-center justify-between gap-2">
               <Button
@@ -238,20 +380,17 @@ export function AutopostCalendar({
             <div className="grid grid-cols-7 gap-px">
               {cells.map((cell) => {
                 const dayItems = byDate.get(cell.date) ?? [];
-                const isSelected = cell.date === selected;
                 return (
                   <button
                     key={cell.date}
                     type="button"
-                    onClick={() => selectDay(cell.date)}
+                    onClick={() => openDayScreen(cell.date)}
                     aria-current={cell.isToday ? "date" : undefined}
-                    aria-pressed={isSelected}
                     aria-label={t.calendar.dayLabel(cell.day, dayItems.length)}
                     className={cn(
-                      "flex min-h-[58px] flex-col items-center rounded-md px-0.5 pb-1 pt-1 text-center transition-colors",
+                      "flex min-h-[58px] w-full min-w-0 flex-col items-center rounded-md px-0.5 pb-1 pt-1 text-center transition-colors",
                       !cell.inMonth && "opacity-40",
-                      isSelected && !cell.isToday && "bg-accent",
-                      cell.isToday && !isSelected && "bg-accent/50",
+                      cell.isToday && "bg-accent/50",
                     )}
                   >
                     <span
@@ -301,72 +440,6 @@ export function AutopostCalendar({
               </li>
             ))}
           </ul>
-
-          <div className="mt-4 flex flex-col gap-2">
-            <div className="text-[13px] font-semibold text-muted-foreground first-letter:uppercase">
-              {formatSlotDay(`${selected}T12:00:00+03:00`, t.locale)}
-            </div>
-            {onSlotsSaved && (
-              <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
-                <span>{t.calendar.slotsDay(slotList)}</span>
-                <button
-                  type="button"
-                  aria-expanded={slotsEditor === "day"}
-                  onClick={() => toggleEditor("day")}
-                  className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
-                >
-                  {t.calendar.changeSlots}
-                </button>
-              </div>
-            )}
-            {editor("day", "")}
-            {selectedItems.length === 0 && (
-              <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
-            )}
-            {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
-            {selectedItems.length === 0 && onAddReels && selected >= today && (
-              <Button variant="hero" size="lg" className={`mt-1 sm:w-auto ${cabinetCtaLgClass}`} onClick={onAddReels}>
-                {t.calendar.dayAdd}
-              </Button>
-            )}
-              {selectedItems.map((item) => {
-                const past = Date.parse(item.scheduledFor) <= nowMs;
-                const published = item.publishStatus === "published";
-                const scheduled = item.publishStatus === "scheduled";
-                const timeLabel = formatSlotTime(item.scheduledFor, t.locale);
-                const timeControl =
-                  onSlotsSaved && !published && !scheduled && !past ? (
-                    <button
-                      type="button"
-                      onClick={() => setSlotsEditor("day")}
-                      aria-label={`${timeLabel} · ${t.calendar.changeSlots}`}
-                      className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-foreground"
-                    >
-                      {timeLabel}
-                    </button>
-                  ) : (
-                    timeLabel
-                  );
-                return (
-                  <CalendarReelCard
-                    key={item.id}
-                    item={item}
-                    nowMs={nowMs}
-                    timeControl={timeControl}
-                    captionPersistable={captionEditable}
-                    rewardPersistable={rewardEditable}
-                    tone={captionTone}
-                    {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
-                    {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
-                    onSave={async ({ id, caption, codeWord, reward }) => {
-                      const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
-                      if (!res.ok) return { ok: false as const, error: res.error };
-                      return res;
-                    }}
-                  />
-                );
-              })}
-          </div>
         </div>
       )}
 

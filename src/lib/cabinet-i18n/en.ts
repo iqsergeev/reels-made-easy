@@ -537,6 +537,7 @@ export const en: CabinetDict = {
     weekdays: ["M", "T", "W", "T", "F", "S", "S"],
     dayEmpty: "No reels on this day.",
     dayAdd: "Add reels",
+    dayBack: "Back",
     prevMonth: "Previous month",
     nextMonth: "Next month",
     dayLabel: (day, count) => (count ? `${day}, ${count} ${reelWord(count)}` : String(day)),

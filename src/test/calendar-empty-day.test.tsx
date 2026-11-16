@@ -55,6 +55,7 @@ const day = (n: number) =>
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  window.history.replaceState({ calendarDay: null }, "", window.location.pathname);
 });
 
 describe("AutopostCalendar empty day", () => {
