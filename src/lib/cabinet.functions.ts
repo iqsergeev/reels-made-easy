@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { assignCalendarSlots } from "./calendar-slots";
+import { CALENDAR_MAX_REELS, DEFAULT_SLOT_TIMES, LEGACY_SLOT_TIMES, assignCalendarSlots, parsePostingSlots, reslotCalendar } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
 import { captionWord, hookForVideo, reelCaption } from "./hook-text";
@@ -88,6 +88,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .select("instagram_username, zernio_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
+    // Своё время слотов (0015): до миграции колонки нет — слоты по умолчанию, сохранять нельзя.
+    const { data: slotRow, error: slotError } = await db
+      .from("profiles")
+      .select("posting_slots")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const customSlots = !slotError && Array.isArray(slotRow?.posting_slots);
+    const postingSlots = parsePostingSlots(slotError ? null : slotRow?.posting_slots);
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
       .select("id, status, created_at, source_count")
@@ -135,8 +143,27 @@ export const getCabinetState = createServerFn({ method: "GET" })
       });
       // scheduled_for пишет только service_role (у пользователя на outputs — SELECT).
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      // Слоты по умолчанию сменились с 07:00/14:00/19:00 на 09:00/13:00/18:00: будущие,
+      // ещё не отправленные ролики со старой сетки переносим (день и порядок те же).
+      if (!customSlots) {
+        const legacy = reslotCalendar(
+          ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
+          LEGACY_SLOT_TIMES,
+          DEFAULT_SLOT_TIMES,
+        );
+        const { applyReslotChanges } = await import("./posting-slots.server");
+        const moved = await applyReslotChanges(legacy);
+        for (const c of legacy) {
+          if (!moved.has(c.id)) continue;
+          const row = ordered.find((r) => r.id === c.id);
+          if (row) row.scheduled_for = c.to;
+        }
+      }
       const assigned = assignCalendarSlots(
         ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for })),
+        new Date(),
+        CALENDAR_MAX_REELS,
+        postingSlots,
       );
       const fresh = assigned.filter((s) => s.assigned);
       if (fresh.length) {
@@ -223,6 +250,10 @@ export const getCabinetState = createServerFn({ method: "GET" })
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
       autopostActive,
       calendar,
+      /** Три времени публикации по Москве (свои или по умолчанию). */
+      postingSlots,
+      /** false — миграции 0015 ещё нет, своё время сохранить нельзя. */
+      postingSlotsEditable: !slotError,
       /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
       brief: {
         about: saved?.about ?? "",

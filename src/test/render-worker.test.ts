@@ -193,12 +193,12 @@ describe("render worker API", () => {
 });
 import { scheduleSlots } from "@/lib/cabinet-content";
 describe("publish schedule", () => {
-  it("puts 3 reels a day at 07:00, 14:00, 19:00 Moscow time from tomorrow", () => {
+  it("puts 3 reels a day at 09:00, 13:00, 18:00 Moscow time from tomorrow", () => {
     const slots = scheduleSlots(4, 7, new Date("2026-11-13T18:00:00Z"));
-    expect(slots).toEqual(["2026-11-14T04:00:00.000Z", "2026-11-14T11:00:00.000Z", "2026-11-14T16:00:00.000Z", "2026-11-15T04:00:00.000Z"]);
+    expect(slots).toEqual(["2026-11-14T06:00:00.000Z", "2026-11-14T10:00:00.000Z", "2026-11-14T15:00:00.000Z", "2026-11-15T06:00:00.000Z"]);
   });
   it("never schedules past the chosen period", () => {
     const slots = scheduleSlots(30, 7, new Date("2026-11-13T18:00:00Z"));
-    expect(slots.every((s) => s <= "2026-11-20T16:00:00.000Z")).toBe(true);
+    expect(slots.every((s) => s <= "2026-11-20T15:00:00.000Z")).toBe(true);
   });
 });

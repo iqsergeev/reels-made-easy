@@ -40,6 +40,8 @@ import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { POSTING_SLOTS_ANCHOR } from "@/components/cabinet/PostingSlotsSettings";
+import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { NicheCard } from "@/components/cabinet/NicheCard";
 import { CabinetFooter } from "@/components/cabinet/CabinetFooter";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
@@ -92,6 +94,9 @@ function CabinetPage() {
   const [instagram, setInstagram] = useState<{ username: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
+  /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
+  const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
+  const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
   /** Вернулись с OAuth Instagram: из онбординга или из «Календаря». */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
@@ -266,6 +271,8 @@ function CabinetPage() {
       setInstagram(st.instagram);
       setAutopostActive(st.autopostActive);
       setCalendarItems(st.calendar);
+      setPostingSlots(st.postingSlots);
+      setPostingSlotsEditable(st.postingSlotsEditable);
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
@@ -624,10 +631,28 @@ function CabinetPage() {
               onDisconnect={() => void disconnectAccount()}
               onConnect={() => void connectInstagram()}
               onCreate={() => go("start")}
+              slots={postingSlots}
+              onChangeSlots={() => {
+                go("settings");
+                requestAnimationFrame(() =>
+                  document.getElementById(POSTING_SLOTS_ANCHOR)?.scrollIntoView({ block: "start" }),
+                );
+              }}
             />
           )}
 
-          {screen === "settings" && <CabinetSettings passwordReset={settingsLink === "password"} />}
+          {screen === "settings" && (
+            <CabinetSettings
+              passwordReset={settingsLink === "password"}
+              postingSlots={postingSlots}
+              postingSlotsEditable={postingSlotsEditable}
+              onPostingSlotsSaved={(slots) => {
+                setPostingSlots(slots);
+                // Перенесённые ролики — сразу в «Календарь» и «Студию».
+                void refresh(false);
+              }}
+            />
+          )}
 
           {screen === "subscribe" && showSubscribeCta && (
             <section className="max-w-[760px]">

@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight, Instagram, LoaderCircle } from "lucide-react
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
-  CALENDAR_SLOT_TIMES,
+  DEFAULT_SLOT_TIMES,
+  formatSlotList,
   addCalendarMonths,
   formatMonthTitle,
   formatSlotDay,
@@ -12,6 +13,7 @@ import {
   monthCells,
   moscowDateKey,
   slotIndexOf,
+  type SlotTimes,
 } from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
@@ -32,6 +34,8 @@ export function AutopostCalendar({
   busy = false,
   error = null,
   now,
+  slots = DEFAULT_SLOT_TIMES,
+  onChangeSlots,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -43,6 +47,10 @@ export function AutopostCalendar({
   error?: "connect" | "disconnect" | null;
   /** Для скриншотов и тестов; по умолчанию текущий момент. */
   now?: Date;
+  /** Три времени публикации пользователя по Москве. */
+  slots?: SlotTimes;
+  /** Ссылка «Изменить время» → блок в «Настройках». */
+  onChangeSlots?: () => void;
 }) {
   const t = useT();
   const nowMs = now?.getTime() ?? Date.now();
@@ -83,7 +91,21 @@ export function AutopostCalendar({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[32px] leading-tight">{t.calendar.title}</h1>
-          <p className="mt-2 text-[13px] text-muted-foreground">{t.calendar.slotsNote}</p>
+          <p className="mt-2 text-[13px] text-muted-foreground">
+            {t.calendar.slotsNote(formatSlotList(slots, t.calendar.slotsAnd))}
+            {onChangeSlots && (
+              <>
+                {" · "}
+                <button
+                  type="button"
+                  onClick={onChangeSlots}
+                  className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
+                >
+                  {t.calendar.changeSlots}
+                </button>
+              </>
+            )}
+          </p>
           {username && <p className="mt-1 text-muted-foreground">@{username}</p>}
         </div>
         {autopostActive && username && (
@@ -182,8 +204,13 @@ export function AutopostCalendar({
                     </span>
                     {dayItems.length > 0 && (
                       <span className="mt-1.5 flex justify-center gap-[3px]" aria-hidden="true">
-                        {CALENDAR_SLOT_TIMES.map((time, slot) => {
-                          const item = dayItems.find((it) => slotIndexOf(it.scheduledFor) === slot);
+                        {slots.map((time, slot) => {
+                          // Ролик вне текущей сетки (уже в Zernio по старому времени) — точка по порядку в дне.
+                          const item =
+                            dayItems.find((it) => slotIndexOf(it.scheduledFor, slots) === slot) ??
+                            (dayItems.some((it) => slotIndexOf(it.scheduledFor, slots) === null)
+                              ? dayItems[slot]
+                              : undefined);
                           const done = item && (item.publishStatus === "published" || Date.parse(item.scheduledFor) <= nowMs);
                           return (
                             <span
