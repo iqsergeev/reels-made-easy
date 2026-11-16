@@ -42,7 +42,10 @@ export const savePostingSlots = createServerFn({ method: "POST" })
     }
     const previous = before?.posting_slots ? parsePostingSlots(before.posting_slots) : null;
 
-    const { error } = await db.rpc("set_profile_posting_slots", { p_slots: next });
+    const { error } = await db.rpc("set_profile_posting_slots", {
+      // NULL в SQL = вернуть слоты по умолчанию; сгенерированные типы не помечают аргумент как nullable.
+      p_slots: next as string[],
+    });
     if (error) {
       console.error("posting slots save failed", error.message);
       return { ok: false as const, error: "notReady" as const };

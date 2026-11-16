@@ -85,7 +85,8 @@ export const saveCodeWord = createServerFn({ method: "POST" })
     }
     if (data.reward !== undefined) {
       const { error } = await context.supabase.rpc("set_profile_code_word_reward", {
-        p_reward: optionalReward(data.reward) || null,
+        // Пустая строка в SQL = убрать оффер (как NULL).
+        p_reward: optionalReward(data.reward) || "",
       });
       if (error) {
         if (isMissingRpc(error) || /code_word_reward/i.test(error.message ?? "")) {
