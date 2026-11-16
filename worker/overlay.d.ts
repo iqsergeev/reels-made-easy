@@ -19,20 +19,22 @@ export type HookPosition = "center" | "top";
 export const HOOK_POSITIONS: HookPosition[];
 export const HOOK_TOP_CENTER_RATIO: number;
 export const WATERMARK_BOX_PADDING: number;
-export function hookCenterRatio(position?: HookPosition): number;
+export function hookCenterRatio(position?: HookPosition | number): number;
+export function hookLineHeight(fontsize?: number): number;
 export type Region = { x: number; y: number; w: number; h: number };
 export function overlayRegions(opts: {
   lines?: string[];
   metrics?: FontMetrics | null;
-  position?: HookPosition;
+  position?: HookPosition | number;
   watermark?: boolean;
+  fontsize?: number;
 }): { hook: Region; watermark?: Region };
 export function hookLayout(
   lines: string[],
   metrics?: FontMetrics | null,
   fontsize?: number,
   lineHeight?: number,
-  position?: HookPosition,
+  position?: HookPosition | number,
 ): { lineSpacing: number; pitch: number; blockHeight: number; lineY: string[]; boxY: string };
 export function buildVideoFilter(opts: {
   fontFile: string;
@@ -43,8 +45,10 @@ export function buildVideoFilter(opts: {
   lines?: string[];
   metrics?: FontMetrics | null;
   watermarkTextFile?: string;
-  /** center (по умолчанию) или top — верхняя треть. */
-  position?: HookPosition;
+  /** center (по умолчанию), top — верхняя треть, или центр блока в пикселях (раскладка вокруг лица). */
+  position?: HookPosition | number;
+  /** Кегль хука; по умолчанию HOOK_FONT_SIZE. */
+  fontsize?: number;
   /** Стили из contrast.mjs; без них — нынешний вид. */
   styles?: { hook?: import("./contrast.mjs").TextStyle; watermark?: import("./contrast.mjs").TextStyle };
 }): string;
