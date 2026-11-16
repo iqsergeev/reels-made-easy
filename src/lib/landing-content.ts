@@ -115,16 +115,16 @@ const ru = {
     ", пробными Reels. Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты.",
   ],
   memesEyebrow: "Отдельный раздел",
-  memesTitle: "Мемы, которые дают охват.",
+  memesTitle: "Охватные ролики, которые залетают.",
   memesText: [
-    "Кадр, где ты просто смотришь в камеру, фраза поверх — и резкий переход на мем. ",
+    "Кадр, где ты просто смотришь в камеру, фраза поверх — и резкий переход на второй кадр. ",
     "Этот стык и держит досмотры",
     ". В кабинете такие ролики собираются сами.",
   ],
-  memesDemoNote: "Примеры из нашей базы мемов — эти ролики сняты и собраны нами.",
+  memesDemoNote: "Примеры из нашей базы охватных роликов — сняты и собраны нами.",
   memesItems: [
     {
-      t: "Своя база мемов",
+      t: "Своя база охватных роликов",
       d: "Подборки роликов, снятых и собранных нами. Их можно выкладывать без спроса и без претензий.",
     },
     { t: "Твой кадр", d: "Берём из галереи кадр, где ты смотришь в камеру. Говорить не нужно." },
@@ -356,16 +356,16 @@ const en: Content = {
     ", as trial reels. Only people who don't follow you see them, so hooks can be tested without touching your followers' feed.",
   ],
   memesEyebrow: "A section of its own",
-  memesTitle: "Memes that bring reach.",
+  memesTitle: "Reach reels that take off.",
   memesText: [
-    "A clip where you just look at the camera, a line over it — then a hard cut to a meme. ",
+    "A clip where you just look at the camera, a line over it — then a hard cut to the second shot. ",
     "That cut is what keeps people watching",
     ". The cabinet builds these on its own.",
   ],
-  memesDemoNote: "Examples from our own meme library — these clips were filmed and cut by us.",
+  memesDemoNote: "Examples from our own reach-reel library — filmed and cut by us.",
   memesItems: [
     {
-      t: "Our own meme library",
+      t: "Our own reach-reel library",
       d: "Clips we filmed and put together ourselves. You can post them without asking anyone.",
     },
     {
