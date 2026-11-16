@@ -140,6 +140,9 @@ export const createReelBatch = createServerFn({ method: "POST" })
         error: "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.",
       };
     }
+    // Загруженные видео сохраняются в «Ваши подложки» для «Охватных» (0021; без таблицы - ничего).
+    const { rememberBackings } = await import("./user-backings.server");
+    await rememberBackings(context.supabase, context.userId, data.assets);
     return { ok: true as const, id: batch.id };
   });
 
