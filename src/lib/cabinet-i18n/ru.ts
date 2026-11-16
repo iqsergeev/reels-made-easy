@@ -383,6 +383,10 @@ export const ru = {
     nextMonth: "Следующий месяц",
     dayLabel: (day: number, count: number) =>
       count ? `${day}, ${count} ${reelWord(count)}` : String(day),
+    typeLegend: "Тип ролика",
+    typeReach: "Охватный",
+    typeRegular: "Обычный",
+    typeExpert: "Экспертный",
   },
 
   paywall: {

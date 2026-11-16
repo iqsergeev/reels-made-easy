@@ -21,6 +21,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard } from "./CalendarReelCard";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
+import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-kind";
 
 function parseYearMonth(key: string): { year: number; month: number } {
   const [year, month] = key.split("-").map(Number);
@@ -242,15 +243,12 @@ export function AutopostCalendar({
                             (dayItems.some((it) => slotIndexOf(it.scheduledFor, slots) === null)
                               ? dayItems[slot]
                               : undefined);
-                          const done = item && (item.publishStatus === "published" || Date.parse(item.scheduledFor) <= nowMs);
                           return (
                             <span
                               key={time}
                               className={cn(
                                 "size-[5px] rounded-full",
-                                !item && "bg-transparent",
-                                item && done && "bg-brand",
-                                item && !done && "bg-peach",
+                                item ? calendarReelDotClass(item.kind) : "bg-transparent",
                               )}
                             />
                           );
@@ -262,6 +260,17 @@ export function AutopostCalendar({
               })}
             </div>
           </div>
+          <ul
+            className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground"
+            aria-label={t.calendar.typeLegend}
+          >
+            {CALENDAR_REEL_KINDS.map((kind) => (
+              <li key={kind} className="inline-flex items-center gap-1.5">
+                <span className={cn("size-[7px] rounded-full", calendarReelDotClass(kind))} aria-hidden="true" />
+                {kind === "reach" ? t.calendar.typeReach : kind === "expert" ? t.calendar.typeExpert : t.calendar.typeRegular}
+              </li>
+            ))}
+          </ul>
 
           <div className="mt-4 flex flex-col gap-2">
             <div className="text-[13px] font-semibold text-muted-foreground first-letter:uppercase">

@@ -9,6 +9,7 @@ import { assetWordAt, displayReelCaption, groupAssetsByBatch } from "./calendar-
 import { captionWord, hookForVideo } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
+import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -47,6 +48,8 @@ export type CabinetCalendarItem = {
   codeWord: string;
   /** Язык подписи (язык партии). */
   lang: HookLang;
+  /** Тип ролика: reach — охватный, expert — экспертный, иначе обычный. */
+  kind: CalendarReelKind;
   scheduledFor: string;
   publishStatus: string;
   url: string;
@@ -104,16 +107,30 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .maybeSingle();
     const customSlots = !slotError && Array.isArray(slotRow?.posting_slots);
     const postingSlots = parsePostingSlots(slotError ? null : slotRow?.posting_slots);
-    const { data: batches, error: batchError } = await db
+    type BatchRow = { id: string; status: string; created_at: string; source_count: number; lang?: string | null; kind?: string | null };
+    const withKind = await db
       .from("reel_batches")
-      .select("id, status, created_at, source_count, lang")
+      .select("id, status, created_at, source_count, lang, kind")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
       .limit(BATCH_WINDOW);
+    const batchesResult = withKind.error && isMissingColumn(withKind.error)
+      ? await db
+          .from("reel_batches")
+          .select("id, status, created_at, source_count, lang")
+          .eq("user_id", context.userId)
+          .order("created_at", { ascending: false })
+          .limit(BATCH_WINDOW)
+      : withKind;
+    const batches = (batchesResult.data ?? null) as BatchRow[] | null;
+    const batchError = batchesResult.error;
     if (batchError) {
       console.error("cabinet batches failed", batchError);
       throw new Error("Не удалось загрузить партии.");
     }
+    const kindByBatch = new Map(
+      ((batches ?? []) as BatchRow[]).map((b) => [b.id, parseCalendarReelKind(b.kind)]),
+    );
     const latest = batches?.[0] ?? null;
     const ready = batches?.find((b) => b.status === "ready") ?? null;
 
@@ -274,6 +291,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           caption: captionForRow(row),
           codeWord: wordForRow(r),
           lang: (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
+          kind: kindByBatch.get(r.batch_id) ?? "regular",
           scheduledFor: r.scheduled_for!,
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",

@@ -395,6 +395,10 @@ export const en: CabinetDict = {
     prevMonth: "Previous month",
     nextMonth: "Next month",
     dayLabel: (day, count) => (count ? `${day}, ${count} ${reelWord(count)}` : String(day)),
+    typeLegend: "Reel type",
+    typeReach: "Reach",
+    typeRegular: "Regular",
+    typeExpert: "Expert",
   },
 
   paywall: {
