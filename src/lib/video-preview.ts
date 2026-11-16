@@ -9,3 +9,80 @@ export function videoPreviewSrc(url: string, time = VIDEO_PREVIEW_TIME): string 
   if (!url || url.includes("#")) return url;
   return `${url}#t=${time}`;
 }
+
+/**
+ * Первый кадр видео на клиенте, без ожидания сервера: object URL + canvas.
+ * Если браузер не смог прочитать файл, возвращает null - тогда показываем само видео.
+ */
+export function captureVideoPoster(file: File, timeoutMs = 4000): Promise<string | null> {
+  if (typeof document === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (value: string | null) => {
+      if (settled) return;
+      settled = true;
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    const snap = () => {
+      try {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        if (!width || !height) {
+          window.clearTimeout(timer);
+          finish(null);
+          return;
+        }
+        const max = 360;
+        const scale = Math.min(1, max / Math.max(width, height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          window.clearTimeout(timer);
+          finish(null);
+          return;
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        window.clearTimeout(timer);
+        finish(canvas.toDataURL("image/jpeg", 0.7));
+      } catch {
+        window.clearTimeout(timer);
+        finish(null);
+      }
+    };
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.addEventListener("seeked", snap, { once: true });
+    video.addEventListener(
+      "loadeddata",
+      () => {
+        try {
+          if (video.currentTime > 0) snap();
+          else {
+            const duration = Number.isFinite(video.duration) ? video.duration : VIDEO_PREVIEW_TIME;
+            video.currentTime = Math.min(VIDEO_PREVIEW_TIME, Math.max(duration, 0));
+          }
+        } catch {
+          snap();
+        }
+      },
+      { once: true },
+    );
+    video.addEventListener(
+      "error",
+      () => {
+        window.clearTimeout(timer);
+        finish(null);
+      },
+      { once: true },
+    );
+    video.src = url;
+  });
+}

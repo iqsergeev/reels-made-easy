@@ -11,6 +11,7 @@ export function ReadyReelPreview({
   className,
   controls = true,
   autoPlay = false,
+  poster,
 }: {
   src: string;
   className?: string;
@@ -18,6 +19,8 @@ export function ReadyReelPreview({
   controls?: boolean;
   /** Окно просмотра: сразу запустить (без звука - так iPhone разрешает автозапуск, звук включается на пульте). */
   autoPlay?: boolean;
+  /** Локальный первый кадр, пока видео ещё грузится. */
+  poster?: string | undefined;
 }) {
   const showFirstFrame = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const video = event.currentTarget;
@@ -44,6 +47,7 @@ export function ReadyReelPreview({
   return (
     <video
       src={videoPreviewSrc(src)}
+      poster={poster}
       muted
       playsInline
       preload="metadata"

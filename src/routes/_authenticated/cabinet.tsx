@@ -32,6 +32,8 @@ import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
+import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
+import { nextReachWaveTotal } from "@/lib/reach-build";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { BatchReady } from "@/components/cabinet/BatchReady";
@@ -161,6 +163,8 @@ function CabinetPage() {
   }, [loaded, screen]);
   const backingStore = useBackingLibrary(studioSeen);
   const reloadBackings = backingStore.reload;
+  const [optimisticReach, setOptimisticReach] = useState(0);
+  const [reachWave, setReachWave] = useState(0);
   /** Ролики из галереи поставлены в очередь: их видео уже сохранены в «Ваши подложки». */
   const queuedFromGallery = () => {
     void refresh(true);
@@ -395,11 +399,22 @@ function CabinetPage() {
 
   /** Пока есть партии в работе, раз в 15 секунд сверяемся с базой (запасной путь к realtime). */
   const hasActive = activeBatches.length > 0;
+  const reachActive = activeBatches.filter((b) => b.kind === "reach");
+  const reachInWork = Math.max(reachActive.length, optimisticReach);
+  const reachProcessing = reachActive.filter((b) => b.status === "processing").length;
   useEffect(() => {
     if (!hasActive) return;
     const id = setInterval(refreshAuto, 15000);
     return () => clearInterval(id);
   }, [hasActive, refreshAuto]);
+
+  useEffect(() => {
+    setReachWave((prev) => nextReachWaveTotal(prev, reachInWork));
+  }, [reachInWork]);
+
+  useEffect(() => {
+    if (reachActive.length >= optimisticReach) setOptimisticReach(0);
+  }, [reachActive.length, optimisticReach]);
 
   /** Realtime: воркер меняет статус партии — кабинет обновляется сразу. */
   useEffect(() => {
@@ -563,6 +578,9 @@ function CabinetPage() {
           style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
         >
           <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
+          {loaded && (
+            <ReachBuildProgress inWork={reachInWork} processing={reachProcessing} waveTotal={reachWave || null} />
+          )}
           {!loaded && !loadError && (
             <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
               <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> {t.page.loading}
@@ -720,7 +738,10 @@ function CabinetPage() {
               codeWordReward={brief.codeWordReward}
               rewardPersistable={calendarRewardEditable}
               onCodeWord={persistCodeWord}
-              onQueued={() => void refresh(false)}
+              onQueued={(count) => {
+                if (count) setOptimisticReach((n) => n + count);
+                void refresh(false);
+              }}
               backings={backingStore.backings}
               defaultBacking={backingStore.primary}
               captionTone={brief.tone}

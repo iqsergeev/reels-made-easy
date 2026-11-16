@@ -61,7 +61,7 @@ export type CabinetCalendarItem = {
   downloadUrl: string;
 };
 
-export type CabinetBatch = { id: string; status: string; createdAt: string; sourceCount: number };
+export type CabinetBatch = { id: string; status: string; createdAt: string; sourceCount: number; kind: CalendarReelKind };
 
 /** Сколько партий пользователя в каждом статусе (по последним BATCH_WINDOW партиям). */
 export type CabinetQueue = { queued: number; processing: number; ready: number; failed: number };
@@ -356,11 +356,12 @@ export const getCabinetState = createServerFn({ method: "GET" })
         };
       });
     }
-    const toBatch = (b: { id: string; status: string; created_at: string; source_count: number }): CabinetBatch => ({
+    const toBatch = (b: BatchRow): CabinetBatch => ({
       id: b.id,
       status: b.status,
       createdAt: b.created_at,
       sourceCount: b.source_count,
+      kind: parseCalendarReelKind(b.kind),
     });
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
     for (const b of batches ?? []) {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   formatUploadProgress,
+  BACKING_UPLOAD_CONCURRENCY,
   nextUploadsToStart,
+  partitionVideoFiles,
   summarizeUploads,
   uploadPercent,
   videoContentType,
@@ -98,3 +100,27 @@ describe("upload queue", () => {
     expect(summarizeUploads([]).allUploaded).toBe(false);
   });
 });
+
+describe("backing uploads", () => {
+  it("starts up to 3 подложки at once", () => {
+    const item = (id: string): UploadItem => ({ id, status: "queued", size: 1, loaded: 0 });
+    expect(nextUploadsToStart([item("a"), item("b"), item("c"), item("d")], BACKING_UPLOAD_CONCURRENCY)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("splits videos from other files", () => {
+    const files = [
+      new File(["a"], "one.mp4", { type: "video/mp4" }),
+      new File(["b"], "pic.jpg", { type: "image/jpeg" }),
+      new File(["c"], "clip.MOV", { type: "" }),
+      new File(["d"], "doc.pdf", { type: "application/pdf" }),
+    ];
+    const { videos, rejected } = partitionVideoFiles(files);
+    expect(videos.map((f) => f.name)).toEqual(["one.mp4", "clip.MOV"]);
+    expect(rejected.map((f) => f.name)).toEqual(["pic.jpg", "doc.pdf"]);
+  });
+});
+

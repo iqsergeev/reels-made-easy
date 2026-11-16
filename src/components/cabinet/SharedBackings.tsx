@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, LoaderCircle, Play, Trash2, Upload } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
@@ -7,12 +7,20 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/cabinet-i18n";
 import { createVideoUpload } from "@/lib/resumable-upload";
-import { uploadPercent, videoContentType } from "@/lib/upload-queue";
+import {
+  BACKING_UPLOAD_CONCURRENCY,
+  BACKING_UPLOAD_MAX,
+  nextUploadsToStart,
+  partitionVideoFiles,
+  uploadPercent,
+  videoContentType,
+} from "@/lib/upload-queue";
+import { captureVideoPoster } from "@/lib/video-preview";
 import { REACH_SOURCE_BUCKET, safeFileName } from "@/lib/reach-section";
 import {
   deleteReachBacking,
   getUserBackings,
-  saveReachBacking,
+  saveReachBackings,
   type ReachBacking,
 } from "@/lib/reach-section.functions";
 import { BackingExamples } from "./BackingExamples";
@@ -25,6 +33,8 @@ export function lastUsedBackingPath(backings: readonly ReachBacking[]): string |
     null,
   )?.path;
 }
+
+type BackingInput = { path: string; name: string; size: number; contentType: string };
 
 export type BackingLibrary = {
   loaded: boolean;
@@ -51,7 +61,7 @@ export type BackingLibrary = {
  */
 export function useBackingLibrary(enabled: boolean): BackingLibrary {
   const load = useServerFn(getUserBackings);
-  const save = useServerFn(saveReachBacking);
+  const saveMany = useServerFn(saveReachBackings);
   const drop = useServerFn(deleteReachBacking);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -62,6 +72,37 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
   const userId = useRef<string | null>(null);
   const backingsRef = useRef<ReachBacking[]>([]);
   backingsRef.current = backings;
+  const pendingSave = useRef<BackingInput[]>([]);
+  const saving = useRef(false);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inFlight = useRef(0);
+
+  const flushSaves = useCallback(async () => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      while (pendingSave.current.length) {
+        const batch = pendingSave.current.splice(0);
+        try {
+          const res = await saveMany({ data: batch });
+          if (!res.ok) console.error("save backings failed", res.error);
+        } catch (e) {
+          console.error("save backings failed", e);
+        }
+      }
+    } finally {
+      saving.current = false;
+      if (pendingSave.current.length) void flushSaves();
+    }
+  }, [saveMany]);
+
+  const scheduleFlush = useCallback(() => {
+    if (flushTimer.current) return;
+    flushTimer.current = setTimeout(() => {
+      flushTimer.current = null;
+      void flushSaves();
+    }, 80);
+  }, [flushSaves]);
 
   const reload = useCallback(async () => {
     try {
@@ -90,6 +131,10 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
     if (enabled) void reload();
   }, [enabled, reload]);
 
+  useEffect(() => () => {
+    if (flushTimer.current) clearTimeout(flushTimer.current);
+  }, []);
+
   const upload = useCallback(
     async (file: File, onProgress: (percent: number) => void) => {
       if (!userId.current) {
@@ -99,29 +144,44 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
       if (!userId.current) throw new Error("No session");
       const contentType = videoContentType(file) ?? "video/mp4";
       const path = `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
-      await createVideoUpload({
-        bucket: REACH_SOURCE_BUCKET,
-        path,
-        file,
-        contentType,
-        onProgress: (loadedBytes, total) => onProgress(uploadPercent(loadedBytes, total)),
-      }).start();
-      const saved = { path, name: file.name.slice(0, 255), size: file.size, contentType };
-      // Сохраняем в «Ваши подложки». Не вышло - подложка всё равно доступна сейчас
-      // и сохранится при сборке ролика.
+      inFlight.current += 1;
       try {
-        const res = await save({ data: saved });
-        if (!res.ok) console.error("save backing failed", res.error);
-      } catch (e) {
-        console.error("save backing failed", e);
+        await createVideoUpload({
+          bucket: REACH_SOURCE_BUCKET,
+          path,
+          file,
+          contentType,
+          onProgress: (loadedBytes, total) => onProgress(uploadPercent(loadedBytes, total)),
+        }).start();
+        const saved = { path, name: file.name.slice(0, 255), size: file.size, contentType };
+        // Список не перечитываем: добавляем локально, запись в базу - пачкой.
+        pendingSave.current.push(saved);
+        if (inFlight.current <= 1) {
+          if (flushTimer.current) {
+            clearTimeout(flushTimer.current);
+            flushTimer.current = null;
+          }
+          void flushSaves();
+        } else {
+          scheduleFlush();
+        }
+        const next: ReachBacking = { ...saved, url: URL.createObjectURL(file), lastUsedAt: null };
+        setBackings((prev) => [next, ...prev.filter((b) => b.path !== next.path)]);
+        touched.current = true;
+        setSelectedPaths((cur) => [...cur.filter((p) => p !== next.path), next.path]);
+        return next;
+      } finally {
+        inFlight.current = Math.max(0, inFlight.current - 1);
+        if (inFlight.current === 0 && pendingSave.current.length) {
+          if (flushTimer.current) {
+            clearTimeout(flushTimer.current);
+            flushTimer.current = null;
+          }
+          void flushSaves();
+        }
       }
-      const next: ReachBacking = { ...saved, url: URL.createObjectURL(file), lastUsedAt: null };
-      setBackings((prev) => [next, ...prev.filter((b) => b.path !== next.path)]);
-      touched.current = true;
-      setSelectedPaths((cur) => [...cur.filter((p) => p !== next.path), next.path]);
-      return next;
     },
-    [save],
+    [flushSaves, scheduleFlush],
   );
 
   const remove = useCallback(
@@ -168,10 +228,21 @@ type ViewProps = {
   className?: string | undefined;
 };
 
+type LocalUpload = {
+  id: string;
+  file: File;
+  name: string;
+  previewUrl: string;
+  posterUrl: string | null;
+  percent: number;
+  status: "queued" | "uploading" | "error";
+};
+
 /**
  * Общий компактный блок «Ваши подложки» над вкладками «Студии»: загрузка, обложки
  * сохранённых подложек (тап - просмотр в окне), выбор, удаление с подтверждением
  * и примеры подложек. Подложки подходят и к роликам из галереи, и к охватным.
+ * Если подложка уже есть, блок свёрнут в одну строку, чтобы не занимать экран.
  */
 export function SharedBackingsView({
   backings,
@@ -186,33 +257,121 @@ export function SharedBackingsView({
   className,
 }: ViewProps) {
   const t = useT();
-  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [watching, setWatching] = useState<ReachBacking | null>(null);
+  const [watching, setWatching] = useState<ReachBacking | { name: string; url: string; path?: string } | null>(null);
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [uploads, setUploads] = useState<LocalUpload[]>([]);
+  const uploadsRef = useRef<LocalUpload[]>([]);
+  const fileInput = useRef<HTMLInputElement>(null);
   const lastUsedPath = lastUsedBackingPath(backings);
   const allowDelete = canDelete && Boolean(onDelete);
-  const empty = !loading && !failed && backings.length === 0;
+  const empty = !loading && !failed && backings.length === 0 && uploads.length === 0;
+  const busy = uploads.some((u) => u.status === "queued" || u.status === "uploading");
+  const waiting = loading && backings.length === 0 && !failed && uploads.length === 0;
+  const collapsed = !failed && backings.length > 0 && !opened && !busy;
+  const thumb =
+    backings.find((b) => b.path === selectedPaths[0]) ??
+    backings.find((b) => b.path === lastUsedPath) ??
+    backings[0] ??
+    null;
 
-  const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!videoContentType(file)) {
+  const setUploadList = (next: LocalUpload[] | ((prev: LocalUpload[]) => LocalUpload[])) => {
+    const resolved = typeof next === "function" ? next(uploadsRef.current) : next;
+    uploadsRef.current = resolved;
+    setUploads(resolved);
+  };
+
+  const patchUpload = (id: string, patch: Partial<LocalUpload>) => {
+    setUploadList((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
+  const kickUploads = useCallback(() => {
+    const ids = nextUploadsToStart(uploadsRef.current, BACKING_UPLOAD_CONCURRENCY);
+    for (const id of ids) {
+      const item = uploadsRef.current.find((u) => u.id === id);
+      if (!item) continue;
+      patchUpload(id, { status: "uploading", percent: 0 });
+      void onUpload(item.file, (percent) => patchUpload(id, { percent }))
+        .then(() => {
+          setUploadList((prev) => {
+            const gone = prev.find((u) => u.id === id);
+            if (gone) URL.revokeObjectURL(gone.previewUrl);
+            return prev.filter((u) => u.id !== id);
+          });
+        })
+        .catch(() => {
+          patchUpload(id, { status: "error" });
+          setError(t.backings.uploadError);
+        })
+        .finally(() => kickUploads());
+    }
+  }, [onUpload, t.backings.uploadError]);
+
+  useEffect(() => () => {
+    uploadsRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+  }, []);
+
+  const addFiles = (list: FileList | File[] | null) => {
+    if (!list || list.length === 0) return;
+    const split = partitionVideoFiles(Array.from(list));
+    let videos = split.videos;
+    const messages: string[] = [];
+    if (split.rejected.length && !videos.length) {
       setError(t.backings.videoOnly);
       return;
     }
-    setError(null);
-    setUploadPct(0);
-    try {
-      await onUpload(file, setUploadPct);
-    } catch {
-      setError(t.backings.uploadError);
-    } finally {
-      setUploadPct(null);
+    if (split.rejected.length) messages.push(t.backings.someSkipped(split.rejected.length));
+    if (videos.length > BACKING_UPLOAD_MAX) {
+      videos = videos.slice(0, BACKING_UPLOAD_MAX);
+      messages.push(t.backings.tooMany(BACKING_UPLOAD_MAX));
     }
+    setError(messages.join(" ") || null);
+    if (!videos.length) return;
+    if (backings.length > 0) setOpened(true);
+    const incoming: LocalUpload[] = videos.map((file) => ({
+      id: crypto.randomUUID(),
+      file,
+      name: file.name,
+      previewUrl: URL.createObjectURL(file),
+      posterUrl: null,
+      percent: 0,
+      status: "queued",
+    }));
+    setUploadList((prev) => [...prev, ...incoming]);
+    for (const item of incoming) {
+      void captureVideoPoster(item.file).then((poster) => {
+        if (poster) patchUpload(item.id, { posterUrl: poster });
+      });
+    }
+    queueMicrotask(() => kickUploads());
+  };
+
+  const pickFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    e.target.value = "";
+    addFiles(files);
+  };
+
+  const onDragOver = (e: DragEvent) => {
+    if (![...e.dataTransfer.types].includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    setDragging(true);
+  };
+
+  const onDragLeave = (e: DragEvent) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setDragging(false);
+  };
+
+  const onDrop = (e: DragEvent) => {
+    e.preventDefault();
+    setDragging(false);
+    addFiles(e.dataTransfer.files);
   };
 
   const removeBacking = async (path: string) => {
@@ -230,21 +389,143 @@ export function SharedBackingsView({
     }
   };
 
-  const watchingOn = watching ? selectedPaths.includes(watching.path) : false;
+  const retryUpload = (id: string) => {
+    setError(null);
+    patchUpload(id, { status: "queued", percent: 0 });
+    queueMicrotask(() => kickUploads());
+  };
+
+  const watchingOn = watching && "path" in watching && watching.path ? selectedPaths.includes(watching.path) : false;
+  const fileInputEl = (
+    <input
+      ref={fileInput}
+      type="file"
+      accept="video/*,.mov,.mp4"
+      multiple
+      className="sr-only"
+      onChange={pickFile}
+    />
+  );
+
+  const previewDialog = (
+    <Dialog open={watching !== null} onOpenChange={(open) => !open && setWatching(null)}>
+      <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
+        <DialogTitle className="truncate px-1 text-sm font-semibold">
+          {t.backings.previewTitle}{watching ? `: ${watching.name}` : ""}
+        </DialogTitle>
+        <div className="aspect-[9/16] max-h-[64vh] w-full overflow-hidden rounded-md bg-black">
+          {watching && <ReadyReelPreview src={watching.url} autoPlay className="object-contain" />}
+        </div>
+        {watching && "path" in watching && watching.path && (
+          <Button
+            variant={watchingOn ? "outline" : "hero"}
+            size="xl"
+            className={cabinetCtaClass}
+            onClick={() => {
+              onToggle(watching.path!);
+              setWatching(null);
+            }}
+          >
+            {watchingOn ? t.backings.unpick : (
+              <>
+                <Check aria-hidden="true" /> {t.backings.use}
+              </>
+            )}
+          </Button>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+
+  if (waiting || collapsed) {
+    return (
+      <section
+        aria-label={t.backings.title}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        className={cn(
+          "mb-6 w-full min-w-0 max-w-[900px] rounded-xl border bg-card px-3 py-2 sm:px-4",
+          dragging ? "border-brand" : "border-border",
+          className,
+        )}
+      >
+        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+          {waiting ? (
+            <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+          ) : thumb ? (
+            <button
+              type="button"
+              aria-label={t.backings.open(thumb.name)}
+              onClick={() => setWatching(thumb)}
+              className="size-9 shrink-0 overflow-hidden rounded-md bg-stage"
+            >
+              <ReadyReelPreview src={thumb.url} controls={false} className="pointer-events-none" />
+            </button>
+          ) : null}
+          <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+            {waiting ? t.backings.title : t.backings.countLine(backings.length)}
+          </p>
+          {!waiting && (
+            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                aria-label={t.backings.uploadNew}
+                onClick={() => fileInput.current?.click()}
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-brand hover:bg-secondary"
+              >
+                <Upload className="size-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-expanded={false}
+                onClick={() => setOpened(true)}
+                className="inline-flex h-8 shrink-0 items-center rounded-full px-1.5 text-[13px] font-semibold text-brand"
+              >
+                {t.backings.show}
+              </button>
+            </div>
+          )}
+        </div>
+        {fileInputEl}
+        {previewDialog}
+      </section>
+    );
+  }
 
   return (
     <section
       aria-label={t.backings.title}
-      className={cn("mb-6 w-full min-w-0 max-w-[900px] rounded-xl border border-border bg-card p-3 sm:p-4", className)}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      className={cn(
+        "mb-6 w-full min-w-0 max-w-[900px] rounded-xl border bg-card p-3 sm:p-4",
+        dragging ? "border-brand" : "border-border",
+        className,
+      )}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h2 className="text-[17px] font-semibold">{t.backings.title}</h2>
-        {backings.length > 0 && (
-          <span className="text-xs text-muted-foreground" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
-        )}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          {backings.length > 0 && (
+            <span className="text-xs text-muted-foreground" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
+          )}
+          {backings.length > 0 && (
+            <button
+              type="button"
+              aria-expanded={true}
+              onClick={() => setOpened(false)}
+              className="inline-flex h-9 items-center text-sm font-semibold text-brand"
+            >
+              {t.backings.hide}
+            </button>
+          )}
+        </div>
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
-      {failed && backings.length === 0 ? (
+      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.dropHint}</p>
+      {failed && backings.length === 0 && uploads.length === 0 ? (
         <div className="mt-3" role="alert">
           <p className="text-sm">{t.backings.loadError}</p>
           {onRetry && (
@@ -253,26 +534,47 @@ export function SharedBackingsView({
         </div>
       ) : (
         <div className="-mx-3 mt-3 flex snap-x scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:scroll-px-4 sm:px-4">
-          <label
+          <button
+            type="button"
+            onClick={() => fileInput.current?.click()}
             className={cn(
-              "flex aspect-[9/16] w-[88px] shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-input bg-background p-1.5 text-center text-[11px] font-semibold leading-tight sm:w-[100px]",
-              uploadPct !== null && "pointer-events-none opacity-70",
+              "flex aspect-[9/16] w-[88px] shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed bg-background p-1.5 text-center text-[11px] font-semibold leading-tight sm:w-[100px]",
+              dragging ? "border-brand" : "border-input",
             )}
           >
-            {uploadPct !== null ? (
-              <>
-                <LoaderCircle className="size-5 animate-spin text-brand" aria-hidden="true" />
-                <span role="status">{t.backings.uploading(uploadPct)}</span>
-              </>
-            ) : (
-              <>
-                <Upload className="size-5 text-brand" aria-hidden="true" />
-                {t.backings.uploadNew}
-              </>
-            )}
-            <input type="file" accept="video/*,.mov,.mp4" className="sr-only" onChange={(e) => void pickFile(e)} disabled={uploadPct !== null} />
-          </label>
-          {loading && backings.length === 0 && (
+            <Upload className="size-5 text-brand" aria-hidden="true" />
+            {t.backings.uploadNew}
+          </button>
+          {uploads.map((item) => (
+            <div key={item.id} className="relative w-[88px] shrink-0 snap-start sm:w-[100px]">
+              <div className="relative aspect-[9/16] w-full overflow-hidden rounded-lg border-2 border-dashed border-input bg-stage">
+                {item.posterUrl ? (
+                  <img src={item.posterUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  <ReadyReelPreview src={item.previewUrl} controls={false} className="pointer-events-none" />
+                )}
+                <div className="absolute inset-0 flex flex-col items-center justify-end gap-1 bg-black/45 p-1.5 text-center">
+                  {item.status === "error" ? (
+                    <button
+                      type="button"
+                      onClick={() => retryUpload(item.id)}
+                      className="text-[11px] font-semibold leading-tight text-white underline-offset-2 hover:underline"
+                    >
+                      {t.backings.uploadRetry}
+                    </button>
+                  ) : (
+                    <>
+                      <LoaderCircle className="size-4 animate-spin text-white" aria-hidden="true" />
+                      <span className="text-[11px] font-semibold text-white" role="status">
+                        {t.backings.uploading(item.percent)}
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+          {loading && backings.length === 0 && uploads.length === 0 && (
             <div className="flex aspect-[9/16] w-[88px] shrink-0 items-center justify-center rounded-lg bg-stage sm:w-[100px]" role="status">
               <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
             </div>
@@ -366,7 +668,7 @@ export function SharedBackingsView({
       {/* Примеры подложек живут в этом блоке: без своих подложек - сразу, иначе по кнопке. */}
       {empty || examplesOpen ? (
         <BackingExamples className="mt-4" />
-      ) : (
+      ) : backings.length > 0 ? (
         <button
           type="button"
           className="mt-2 inline-flex min-h-9 items-center gap-1 text-left text-sm font-semibold text-brand underline-offset-4 hover:underline"
@@ -375,35 +677,10 @@ export function SharedBackingsView({
         >
           {t.backings.showExamples}
         </button>
-      )}
+      ) : null}
 
-      <Dialog open={watching !== null} onOpenChange={(open) => !open && setWatching(null)}>
-        <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
-          <DialogTitle className="truncate px-1 text-sm font-semibold">
-            {t.backings.previewTitle}{watching ? `: ${watching.name}` : ""}
-          </DialogTitle>
-          <div className="aspect-[9/16] max-h-[64vh] w-full overflow-hidden rounded-md bg-black">
-            {watching && <ReadyReelPreview src={watching.url} autoPlay className="object-contain" />}
-          </div>
-          {watching && (
-            <Button
-              variant={watchingOn ? "outline" : "hero"}
-              size="xl"
-              className={cabinetCtaClass}
-              onClick={() => {
-                onToggle(watching.path);
-                setWatching(null);
-              }}
-            >
-              {watchingOn ? t.backings.unpick : (
-                <>
-                  <Check aria-hidden="true" /> {t.backings.use}
-                </>
-              )}
-            </Button>
-          )}
-        </DialogContent>
-      </Dialog>
+      {fileInputEl}
+      {previewDialog}
     </section>
   );
 }

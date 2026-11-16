@@ -590,7 +590,7 @@ export function ReachStudio({
   onBackingUsed,
 }: Omit<ViewProps, "data" | "onBuild" | "onUploadTemplate"> & {
   niche: string | null;
-  onQueued: () => void;
+  onQueued: (count?: number) => void;
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -661,7 +661,7 @@ export function ReachStudio({
           },
         });
         if (!res.ok) return { ok: false, error: res.error };
-        onQueued();
+        onQueued(res.ids.length);
         void reload();
         return { ok: true, count: res.ids.length };
       }}

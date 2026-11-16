@@ -405,6 +405,13 @@ export const en: CabinetDict = {
     videoOnly: "A video is needed: MP4 or MOV.",
     loadError: "Couldn't load your clips.",
     retry: "Retry",
+    countLine: (n: number) => `Your clips: ${n}`,
+    show: "Show",
+    hide: "Hide",
+    dropHint: "You can drop several videos at once.",
+    someSkipped: (n: number) => `Not videos, skipped: ${n}.`,
+    tooMany: (n: number) => `You can upload up to ${n} videos at a time, we took the first ${n}.`,
+    uploadRetry: "Retry upload",
   },
 
   reach: {
@@ -442,6 +449,9 @@ export const en: CabinetDict = {
     limit: (n: number) => `You can pick up to ${n} at a time`,
     queued: (n: number) => `${n} reach ${plural(n, "reel is", "reels are")} in progress. Ready ones appear in "Ready reels" and in the Calendar marked "Reach".`,
     inWork: (n: number) => `Reach reels in progress: ${n}`,
+    processingBar: "Processing",
+    building: (n: number) => `Making ${n} reach ${plural(n, "reel", "reels")}`,
+    buildProgress: (done: number, total: number) => `${done} of ${total}`,
     readyTitle: "Ready reach reels",
     toCalendar: "Open calendar",
     ownTitle: "Your own trending reel",
