@@ -8,6 +8,7 @@ import {
   assetWordAt,
   calendarEditBlock,
   displayReelCaption,
+  reelCaptionFallback,
   storedCaptionValue,
 } from "./calendar-caption";
 import { CODE_WORD_REWARD_MAX, captionWord, optionalCodeWord, optionalReward, reelCaption } from "./hook-text";
@@ -48,7 +49,7 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
     if (block) return { ok: false as const, error: block };
 
     const word = optionalCodeWord(data.codeWord);
-    const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", row.batch_id).maybeSingle();
+    const { data: batchInfo } = await db.from("reel_batches").select("lang, kind").eq("id", row.batch_id).maybeSingle();
     let rewardColumn = true;
     type AssetRow = { id: string; code_word: string | null; code_word_reward?: string | null };
     let assets: AssetRow[] | null = null;
@@ -81,7 +82,7 @@ export const saveCalendarReelCaption = createServerFn({ method: "POST" })
     const tone = brief?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     const gift = optionalReward(data.reward);
     const toStore = storedCaptionValue(data.caption, row.hook_text, word, lang, tone, gift);
-    const shown = displayReelCaption(row.hook_text, word, toStore, lang, tone, gift);
+    const shown = displayReelCaption(row.hook_text, word, toStore, lang, tone, gift, reelCaptionFallback(batchInfo?.kind, row.hook_text));
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const asset = assets?.[(row.sequence ?? 1) - 1];

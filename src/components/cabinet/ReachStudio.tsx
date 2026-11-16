@@ -1,35 +1,31 @@
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, LoaderCircle, Play, Sparkles, Trash2, Upload, UserRound } from "lucide-react";
-import { Button, cabinetCtaClass } from "@/components/ui/button";
+import { Check, LoaderCircle, Play, Sparkles, Upload, UserRound } from "lucide-react";
+import { Button, cabinetCtaClass, cabinetStickyBarClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { ChoiceChip } from "./ChoiceChip";
-import { BackingExamples } from "./BackingExamples";
+import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
 import { DemoPaywall } from "./DemoEnded";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
-import { createVideoUpload } from "@/lib/resumable-upload";
-import { uploadPercent, videoContentType } from "@/lib/upload-queue";
-import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, normalizeCodeWord, sanitizeDashes } from "@/lib/hook-text";
+import { videoContentType } from "@/lib/upload-queue";
+import { CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, normalizeCodeWord, reelCaption, sanitizeDashes } from "@/lib/hook-text";
+import { resolveCodeWords, resolveRewards } from "@/lib/code-words";
 import {
-  REACH_SOURCE_BUCKET,
   REACH_TEMPLATE_BUCKET,
   REACH_TEMPLATE_MAX_BYTES,
   autoPickCount,
-  safeFileName,
   type ReachTemplateCard,
 } from "@/lib/reach-section";
 import {
   createReachBatches,
-  deleteReachBacking,
   finishReachTemplateUpload,
   getReachStudio,
-  saveReachBacking,
   startReachTemplateUpload,
   type ReachBacking,
   type ReachOwnUpload,
@@ -41,9 +37,6 @@ export type ReachStudioData = {
   available: boolean;
   templates: ReachTemplateCard[];
   ownUploads: ReachOwnUpload[];
-  backings: ReachBacking[];
-  /** «Ваши подложки» хранятся в user_backings (0021): можно удалять. Без миграции - только выбор. */
-  backingLibrary?: boolean;
   allowance: number;
   active: boolean;
   inWork: number;
@@ -62,11 +55,23 @@ type ViewProps = {
   rewardPersistable?: boolean | undefined;
   onCodeWord?: ((patch: CodeWordPatch) => void) | undefined;
   /** Поставить в очередь: шаблоны (пусто = автоподбор) и подложка. */
-  onBuild: (args: { templateIds: string[]; auto: boolean; backing: ReachBacking; codeWord: string; reward: string }) => Promise<{ ok: boolean; error?: string; count?: number }>;
-  /** Загрузить новую подложку; она сохраняется в «Ваши подложки» и возвращается для выбора. */
-  onUploadBacking: (file: File, onProgress: (percent: number) => void) => Promise<ReachBacking>;
-  /** Удалить свою подложку из «Ваших подложек» вместе с файлом. */
-  onDeleteBacking?: ((path: string) => Promise<{ ok: boolean; error?: string }>) | undefined;
+  onBuild: (args: {
+    templateIds: string[];
+    auto: boolean;
+    backing: ReachBacking;
+    codeWord: string;
+    reward: string;
+    /** «Своё на каждый»: слово и оффер для каждого выбранного ролика. */
+    perTemplate?: { templateId: string; codeWord: string; reward: string }[];
+  }) => Promise<{ ok: boolean; error?: string; count?: number }>;
+  /** Сохранённые подложки из общего блока «Ваши подложки» над вкладками. */
+  backings: ReachBacking[];
+  /** Подложка по умолчанию: выбранная в общем блоке или «Последняя». */
+  defaultBacking?: ReachBacking | null | undefined;
+  /** Обращение в описании: на «ты» или на «вы». */
+  captionTone?: "ty" | "vy" | undefined;
+  /** Подложка ушла в охватный ролик: в общем блоке она становится «Последней». */
+  onBackingUsed?: ((path: string) => void) | undefined;
   onUploadTemplate: (args: {
     file: File;
     hookText: string;
@@ -128,69 +133,46 @@ export function ReachStudioView({
   rewardPersistable = true,
   onCodeWord,
   onBuild,
-  onUploadBacking,
-  onDeleteBacking,
+  backings,
+  defaultBacking = null,
+  captionTone = "ty",
+  onBackingUsed,
   onUploadTemplate,
   onOpenCalendar,
   onOpenPlan,
 }: ViewProps) {
   const t = useT();
+  const { lang } = useLang();
   const [selected, setSelected] = useState<string[]>([]);
   const [auto, setAuto] = useState(false);
-  const [backings, setBackings] = useState<ReachBacking[]>(data.backings);
-  const [backingPath, setBackingPath] = useState<string | null>(data.backings[0]?.path ?? null);
-  const [uploadPct, setUploadPct] = useState<number | null>(null);
-  const [withWord, setWithWord] = useState(codeWordMode !== "none");
+  const [wordMode, setWordMode] = useState<CodeWordMode>(codeWordMode);
   const [word, setWord] = useState(initialWord);
   const [reward, setReward] = useState(initialReward);
+  /** «Своё на каждый»: слово и оффер по id шаблона. */
+  const [words, setWords] = useState<Record<string, string>>({});
+  const [rewards, setRewards] = useState<Record<string, string>>({});
+  /** Подложка для охватных: из общего блока, по умолчанию выбранная там или «Последняя». */
+  const [backingPath, setBackingPath] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<number | null>(null);
   const [ownOpen, setOwnOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
-
-  useEffect(() => {
-    setBackings((prev) => {
-      const known = new Set(data.backings.map((b) => b.path));
-      return [...data.backings, ...prev.filter((b) => !known.has(b.path))];
-    });
-    setBackingPath((p) => p ?? data.backings[0]?.path ?? null);
-  }, [data.backings]);
-
   const locked = !data.active && data.allowance <= 0;
   const templates = data.templates;
   const max = data.allowance;
   const autoCount = autoPickCount(max, templates.length);
   const count = auto ? autoCount : selected.length;
-  const backing = backings.find((b) => b.path === backingPath) ?? null;
-  const canDelete = Boolean(data.backingLibrary && onDeleteBacking);
-  // «Последняя» - подложка, которая позже всех ушла в охватный ролик (она же выбрана по умолчанию).
-  const lastUsedPath = backings.reduce<ReachBacking | null>(
-    (best, b) => (b.lastUsedAt && (!best?.lastUsedAt || b.lastUsedAt > best.lastUsedAt) ? b : best),
-    null,
-  )?.path;
-
-  const removeBacking = async (path: string) => {
-    if (!onDeleteBacking) return;
-    setError(null);
-    setDeleting(path);
-    try {
-      const res = await onDeleteBacking(path);
-      if (!res.ok) {
-        setError(res.error ? t.serverError(res.error) : t.reach.backingDeleteError);
-        return;
-      }
-      const rest = backings.filter((b) => b.path !== path);
-      setBackings(rest);
-      if (backingPath === path) setBackingPath(rest[0]?.path ?? null);
-    } catch {
-      setError(t.reach.backingDeleteError);
-    } finally {
-      setDeleting(null);
-      setConfirmDelete(null);
-    }
-  };
+  const backing =
+    backings.find((b) => b.path === backingPath) ??
+    (defaultBacking && backings.some((b) => b.path === defaultBacking.path) ? defaultBacking : backings[0] ?? null);
+  // Автоподбор: какие ролики выйдут, заранее не знаем - слово только «одно на все».
+  const mode: CodeWordMode = auto && wordMode === "per_reel" ? "single" : wordMode;
+  const hookOf = new Map(templates.map((tpl) => [tpl.id, sanitizeDashes(tpl.hook)]));
+  const effWords = resolveCodeWords(mode, word, selected.map((id) => words[id]), selected.length);
+  const effRewards = resolveRewards(mode, reward, selected.map((id) => rewards[id]), selected.length);
+  /** Описание к посту: призыв со словом, а без слова - заголовок ролика. Пустым не бывает. */
+  const describe = (hook: string, w: string, gift: string) =>
+    (w ? reelCaption(hook, w, lang, captionTone, gift) : "") || hook;
 
   const toggle = (id: string) => {
     setAuto(false);
@@ -205,33 +187,12 @@ export function ReachStudioView({
     });
   };
 
-  const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!videoContentType(file)) {
-      setError(t.reach.uploadVideoOnly);
-      return;
-    }
-    setError(null);
-    setUploadPct(0);
-    try {
-      const next = await onUploadBacking(file, setUploadPct);
-      setBackings((prev) => [next, ...prev.filter((b) => b.path !== next.path)]);
-      setBackingPath(next.path);
-    } catch {
-      setError(t.reach.uploadError);
-    } finally {
-      setUploadPct(null);
-    }
-  };
-
   const build = async () => {
     setError(null);
     if (!count) return setError(t.reach.needTemplate);
     if (!backing) return setError(t.reach.needBacking);
-    const cleanWord = withWord ? normalizeCodeWord(word) : "";
-    onCodeWord?.({ codeWord: cleanWord, codeWordMode: withWord ? "single" : "none", codeWordReward: reward });
+    const cleanWord = mode === "none" ? "" : normalizeCodeWord(word);
+    onCodeWord?.({ codeWord: cleanWord, codeWordMode: mode, codeWordReward: reward });
     setBusy(true);
     try {
       const res = await onBuild({
@@ -239,7 +200,10 @@ export function ReachStudioView({
         auto,
         backing,
         codeWord: cleanWord,
-        reward: withWord ? reward : "",
+        reward: mode === "none" ? "" : reward,
+        ...(mode === "per_reel" && !auto
+          ? { perTemplate: selected.map((id, i) => ({ templateId: id, codeWord: effWords[i] ?? "", reward: effRewards[i] ?? "" })) }
+          : {}),
       });
       if (!res.ok) {
         setError(res.error ? t.serverError(res.error) : t.reach.uploadError);
@@ -247,12 +211,10 @@ export function ReachStudioView({
       }
       setQueued(res.count ?? count);
       // Эта подложка теперь последняя: в следующий раз она выбрана первой.
-      const usedAt = new Date().toISOString();
-      setBackings((prev) => {
-        const used = prev.find((b) => b.path === backing.path);
-        return used ? [{ ...used, lastUsedAt: usedAt }, ...prev.filter((b) => b.path !== backing.path)] : prev;
-      });
+      onBackingUsed?.(backing.path);
       setSelected([]);
+      setWords({});
+      setRewards({});
       setAuto(false);
     } finally {
       setBusy(false);
@@ -372,149 +334,111 @@ export function ReachStudioView({
 
       <h2 className="mt-9 text-[17px] font-semibold">{t.reach.backingTitle}</h2>
       <p className="mt-1 text-sm text-muted-foreground">{t.reach.backingHint}</p>
-      <div className="-mx-6 mt-3 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 sm:mx-0 sm:px-0">
-        {backings.map((b) => {
-          const on = b.path === backingPath;
-          const asking = confirmDelete === b.path;
-          return (
-            <div key={b.path} className="relative w-[104px] shrink-0 snap-start sm:w-[120px]">
+      {backings.length > 0 ? (
+        <div className="-mx-6 mt-3 flex snap-x scroll-px-6 gap-2.5 overflow-x-auto px-6 pb-1 sm:mx-0 sm:px-0" role="radiogroup" aria-label={t.reach.backingTitle}>
+          {backings.map((b) => {
+            const on = b.path === backing?.path;
+            return (
               <button
+                key={b.path}
                 type="button"
-                aria-pressed={on}
-                aria-label={t.reach.backingUse(b.name)}
-                onClick={() => setBackingPath(b.path)}
+                role="radio"
+                aria-checked={on}
+                aria-label={t.reach.backingPick(b.name)}
+                onClick={() => {
+                  setError(null);
+                  setBackingPath(b.path);
+                }}
                 className={cn(
-                  "relative block w-full overflow-hidden rounded-lg border-2 bg-stage",
+                  "relative block aspect-[9/16] w-[76px] shrink-0 snap-start overflow-hidden rounded-lg border-2 bg-stage sm:w-[88px]",
                   on ? "border-peach" : "border-transparent hover:border-input",
                 )}
               >
-                <video src={`${b.url}#t=0.5`} muted playsInline preload="metadata" className="aspect-[9/16] w-full object-cover" />
+                <ReadyReelPreview key={b.url} src={b.url} controls={false} className="pointer-events-none" />
                 {on && (
-                  <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
+                  <span className="pointer-events-none absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
                     <Check className="size-4" aria-hidden="true" />
                   </span>
                 )}
-                {b.path === lastUsedPath && (
-                  <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/60 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">
-                    {t.reach.backingLast}
-                  </span>
-                )}
               </button>
-              {canDelete && !asking && (
-                <button
-                  type="button"
-                  aria-label={t.reach.backingDelete(b.name)}
-                  disabled={deleting !== null || busy}
-                  onClick={() => setConfirmDelete(b.path)}
-                  className="absolute left-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 disabled:opacity-50"
-                >
-                  <Trash2 className="size-3.5" aria-hidden="true" />
-                </button>
-              )}
-              {canDelete && asking && (
-                <div
-                  role="group"
-                  aria-label={t.reach.backingDeleteAsk}
-                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg bg-black/75 p-2 text-center text-xs font-semibold text-white"
-                >
-                  <span>{t.reach.backingDeleteAsk}</span>
-                  <button
-                    type="button"
-                    disabled={deleting !== null}
-                    onClick={() => void removeBacking(b.path)}
-                    className="flex h-8 w-full items-center justify-center gap-1 rounded-full bg-destructive px-2 text-destructive-foreground disabled:opacity-60"
-                  >
-                    {deleting === b.path && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-                    {t.reach.backingDeleteYes}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleting !== null}
-                    onClick={() => setConfirmDelete(null)}
-                    className="h-8 w-full rounded-full bg-white/15 px-2 disabled:opacity-60"
-                  >
-                    {t.reach.backingDeleteNo}
-                  </button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-        <label
-          className={cn(
-            "flex aspect-[9/16] w-[104px] shrink-0 cursor-pointer snap-start flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-input bg-card p-2 text-center text-xs font-semibold sm:w-[120px]",
-            uploadPct !== null && "pointer-events-none opacity-70",
-          )}
-        >
-          {uploadPct !== null ? (
-            <>
-              <LoaderCircle className="size-5 animate-spin text-brand" aria-hidden="true" />
-              <span role="status">{t.reach.uploading(uploadPct)}</span>
-            </>
-          ) : (
-            <>
-              <Upload className="size-5 text-brand" aria-hidden="true" />
-              {t.reach.uploadNew}
-            </>
-          )}
-          <input type="file" accept="video/*,.mov,.mp4" className="sr-only" onChange={(e) => void pickFile(e)} disabled={uploadPct !== null} />
-        </label>
-      </div>
-      {backings.length === 0 && (
-        <>
-          <p className="mt-2 text-sm text-muted-foreground">{t.reach.backingNone}</p>
-          <BackingExamples className="mt-4" />
-        </>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mt-3 rounded-lg border border-dashed border-input p-3 text-sm text-muted-foreground">{t.reach.backingEmpty}</p>
       )}
 
       <h2 className="mt-9 text-[17px] font-semibold">{t.reach.codeTitle}</h2>
-      <div className="mt-3 grid max-w-[560px] grid-cols-2 gap-2">
-        <ChoiceChip active={withWord} onClick={() => setWithWord(true)} className="h-11 py-0 text-center text-sm">
-          {t.reach.codeWith}
-        </ChoiceChip>
-        <ChoiceChip active={!withWord} onClick={() => setWithWord(false)} className="h-11 py-0 text-center text-sm">
-          {t.reach.codeNone}
-        </ChoiceChip>
+      <p className="mt-1 text-sm text-muted-foreground">{t.reach.codeHint}</p>
+      <div className="mt-3">
+        <CodeWordPicker
+          mode={mode}
+          word={word}
+          disabled={busy}
+          onMode={(next) => {
+            if (next === "per_reel" && auto) setAuto(false);
+            setWordMode(next);
+          }}
+          onWord={setWord}
+          reward={reward}
+          onReward={(v) => setReward(v.slice(0, CODE_WORD_REWARD_MAX))}
+          rewardPersistable={rewardPersistable}
+        />
       </div>
-      {withWord && (
-        <div className="mt-2 grid max-w-[560px] gap-2">
-          <Input
-            aria-label={t.codeWords.title}
-            value={word}
-            maxLength={CODE_WORD_MAX}
-            placeholder={t.codeWords.placeholder}
-            onChange={(e) => setWord(e.target.value)}
-            className="h-12 uppercase"
-          />
-          <label className="block">
-            <span className="text-sm font-semibold">{t.codeWords.rewardLabel}</span>
-            <Input
-              aria-label={t.codeWords.rewardLabel}
-              value={reward}
-              maxLength={CODE_WORD_REWARD_MAX}
-              placeholder={t.codeWords.rewardPlaceholder}
-              disabled={!rewardPersistable}
-              onChange={(e) => setReward(e.target.value.slice(0, CODE_WORD_REWARD_MAX))}
-              className="mt-2 h-12"
-            />
-          </label>
-        </div>
+      {!auto && selected.length > 0 && (
+        <ul className="mt-4 grid max-w-[760px] gap-3" aria-label={t.reach.reelsTitle}>
+          {selected.map((id, i) => {
+            const hook = hookOf.get(id) ?? "";
+            return (
+              <li key={id} className="min-w-0 rounded-lg border border-border bg-card p-3">
+                <p className="line-clamp-2 text-sm font-semibold">{t.reach.reelLabel(i + 1, hook)}</p>
+                {mode === "per_reel" && (
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    <CodeWordInput
+                      index={i}
+                      value={words[id] ?? ""}
+                      fallback={word}
+                      disabled={busy}
+                      onChange={(value) => setWords((cur) => ({ ...cur, [id]: value }))}
+                    />
+                    <CodeWordRewardInput
+                      index={i}
+                      value={rewards[id] ?? ""}
+                      fallback={reward}
+                      disabled={busy}
+                      persistable={rewardPersistable}
+                      onChange={(value) => setRewards((cur) => ({ ...cur, [id]: value.slice(0, CODE_WORD_REWARD_MAX) }))}
+                    />
+                  </div>
+                )}
+                <p className="mt-2 break-words text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">{t.reach.captionLabel}:</span>{" "}
+                  {describe(hook, effWords[i] ?? "", effRewards[i] ?? "")}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
       )}
+      {auto && <p className="mt-3 text-xs text-muted-foreground">{t.reach.captionAuto}</p>}
 
-      <div className="mt-8 flex flex-col gap-2 sm:flex-row sm:items-center">
+      <div className={cabinetStickyBarClass}>
         <Button
           variant="hero"
           size="xl"
           className={`sm:w-auto ${cabinetCtaClass}`}
-          disabled={busy || locked || uploadPct !== null || templates.length === 0}
+          disabled={busy || locked || templates.length === 0}
           onClick={() => void build()}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
           {count > 0 ? t.reach.build(count) : t.memes.cardButton}
         </Button>
-        {!data.active && !locked && <span className="text-sm text-muted-foreground">{t.reach.demoLeft(max)}</span>}
+        <p className="mt-1.5 truncate px-1 text-xs text-muted-foreground" aria-live="polite">
+          {backing ? t.reach.backingChosen(backing.name) : t.reach.needBacking}
+          {!data.active && !locked ? ` · ${t.reach.demoLeft(max)}` : ""}
+        </p>
+        {error && <p className="mt-1.5 px-1 text-sm text-destructive" role="alert">{error}</p>}
       </div>
-      {error && <p className="mt-3 text-sm text-destructive" role="alert">{error}</p>}
 
       {ready.length > 0 && (
         <>
@@ -660,7 +584,11 @@ export function ReachStudio({
   onQueued,
   onOpenCalendar,
   onOpenPlan,
-}: Omit<ViewProps, "data" | "onBuild" | "onUploadBacking" | "onDeleteBacking" | "onUploadTemplate"> & {
+  backings,
+  defaultBacking,
+  captionTone,
+  onBackingUsed,
+}: Omit<ViewProps, "data" | "onBuild" | "onUploadTemplate"> & {
   niche: string | null;
   onQueued: () => void;
 }) {
@@ -670,12 +598,8 @@ export function ReachStudio({
   const create = useServerFn(createReachBatches);
   const startUpload = useServerFn(startReachTemplateUpload);
   const finishUpload = useServerFn(finishReachTemplateUpload);
-  const saveBacking = useServerFn(saveReachBacking);
-  const removeBacking = useServerFn(deleteReachBacking);
   const [data, setData] = useState<ReachStudioData | null>(null);
   const [failed, setFailed] = useState(false);
-  const userId = useRef<string | null>(null);
-
   const reload = useCallback(async () => {
     try {
       setFailed(false);
@@ -719,7 +643,11 @@ export function ReachStudio({
       onCodeWord={onCodeWord}
       onOpenCalendar={onOpenCalendar}
       onOpenPlan={onOpenPlan}
-      onBuild={async ({ templateIds, auto, backing, codeWord: word, reward }) => {
+      backings={backings}
+      defaultBacking={defaultBacking}
+      captionTone={captionTone}
+      onBackingUsed={onBackingUsed}
+      onBuild={async ({ templateIds, auto, backing, codeWord: word, reward, perTemplate }) => {
         const res = await create({
           data: {
             templateIds,
@@ -727,6 +655,7 @@ export function ReachStudio({
             backing: { path: backing.path, name: backing.name, size: backing.size, contentType: backing.contentType },
             ...(word ? { codeWord: word } : {}),
             ...(reward ? { codeWordReward: reward } : {}),
+            ...(perTemplate?.length ? { perTemplate } : {}),
             niche: nicheId,
             lang,
           },
@@ -735,37 +664,6 @@ export function ReachStudio({
         onQueued();
         void reload();
         return { ok: true, count: res.ids.length };
-      }}
-      onUploadBacking={async (file, onProgress) => {
-        if (!userId.current) {
-          const { data: session } = await supabase.auth.getSession();
-          userId.current = session.session?.user.id ?? null;
-        }
-        if (!userId.current) throw new Error("No session");
-        const contentType = videoContentType(file) ?? "video/mp4";
-        const path = `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
-        const upload = createVideoUpload({
-          bucket: REACH_SOURCE_BUCKET,
-          path,
-          file,
-          contentType,
-          onProgress: (loaded, total) => onProgress(uploadPercent(loaded, total)),
-        });
-        await upload.start();
-        const saved = { path, name: file.name.slice(0, 255), size: file.size, contentType };
-        // Сохраняем в «Ваши подложки». Не вышло - подложка всё равно доступна сейчас
-        // и сохранится при сборке охватного ролика.
-        try {
-          const res = await saveBacking({ data: saved });
-          if (!res.ok) console.error("save backing failed", res.error);
-        } catch (e) {
-          console.error("save backing failed", e);
-        }
-        return { ...saved, url: URL.createObjectURL(file), lastUsedAt: null };
-      }}
-      onDeleteBacking={async (path) => {
-        const res = await removeBacking({ data: { path } });
-        return res.ok ? { ok: true } : { ok: false, error: res.error };
       }}
       onUploadTemplate={async ({ file, hookText, person, library, sourceUrl }) => {
         const contentType = /\.mov$/i.test(file.name) || file.type === "video/quicktime" ? "video/quicktime" : "video/mp4";

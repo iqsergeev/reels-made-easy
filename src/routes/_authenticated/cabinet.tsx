@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
@@ -31,6 +31,8 @@ import { MagicStep } from "@/components/cabinet/MagicStep";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
+import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
+import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
@@ -152,6 +154,18 @@ function CabinetPage() {
   const openSettings = useRef(false);
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
   const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
+  /** Общий блок «Ваши подложки» над вкладками: грузим, как только открыли «Студию». */
+  const [studioSeen, setStudioSeen] = useState(false);
+  useEffect(() => {
+    if (loaded && isReelsScreen(screen)) setStudioSeen(true);
+  }, [loaded, screen]);
+  const backingStore = useBackingLibrary(studioSeen);
+  const reloadBackings = backingStore.reload;
+  /** Ролики из галереи поставлены в очередь: их видео уже сохранены в «Ваши подложки». */
+  const queuedFromGallery = () => {
+    void refresh(true);
+    void reloadBackings();
+  };
 
   const stopTimer = () => {
     if (timer.current) clearInterval(timer.current);
@@ -496,6 +510,8 @@ function CabinetPage() {
     screen,
     hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
   });
+  const subscribeBarShown =
+    loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && screen !== "profile" && screen !== "settings";
 
 
   useEffect(() => {
@@ -541,7 +557,11 @@ function CabinetPage() {
       <div className="flex flex-col lg:flex-row lg:items-start">
         {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}
 
-        <main className="min-w-0 max-w-[1080px] flex-1 px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 lg:pb-16">
+        <main
+          className="min-w-0 max-w-[1080px] flex-1 px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 lg:pb-16"
+          // Липкая кнопка «Собрать» встаёт над плашкой «Оформить подписку», а не под неё.
+          style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
+        >
           <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
           {!loaded && !loadError && (
             <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
@@ -578,6 +598,11 @@ function CabinetPage() {
             />
           )}
 
+          {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками. */}
+          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && (
+            <SharedBackings store={backingStore} />
+          )}
+
           {loaded && isReelsScreen(screen) && (
             <StudioTypeTabs value={studioKind} onChange={changeStudioKind} />
           )}
@@ -600,18 +625,15 @@ function CabinetPage() {
             <DemoPaywall onOpenPlan={() => openProfile("plan")} />
           )}
 
-          {studioKind === "regular" && loaded && screen === "start" && !locked && (
-            <StartStep
-              niche={brief.niche}
-              mode={plan === "active" ? "full" : "demo"}
+          {/* «Ролики из галереи»: подложки из общего блока, тут только ниша и «Наложить хуки». */}
+          {studioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
+            <GalleryHooksStep
+              nicheLabel={nicheLabel}
+              hasNiche={Boolean(brief.niche)}
+              selected={backingStore.selected}
               demoRemaining={plan === "active" ? undefined : demoRemaining}
-              codeWord={brief.codeWord}
-              codeWordMode={brief.codeWordMode}
-              codeWordReward={brief.codeWordReward}
-              rewardPersistable={calendarRewardEditable}
-              onCodeWord={persistCodeWord}
-              onQueued={() => void refresh(true)}
-              onUploaded={(next) => {
+              onOpenNiche={() => openProfile("niche")}
+              onApply={(next) => {
                 setClips(next);
                 go("hooks");
               }}
@@ -626,21 +648,12 @@ function CabinetPage() {
               onCodeWord={(patch) => patchBrief(patch)}
               onQueued={() => {
                 setClips([]);
-                void refresh(true);
+                queuedFromGallery();
               }}
               onBack={() => {
                 setClips([]);
                 go("start");
               }}
-            />
-          )}
-          {studioKind === "regular" && loaded && screen === "hooks" && clips.length === 0 && (
-            <StartStep
-              niche={brief.niche}
-              mode="demo"
-              demoRemaining={demoRemaining}
-              onQueued={() => void refresh(true)}
-              onUploaded={(next) => setClips(next)}
             />
           )}
 
@@ -688,7 +701,7 @@ function CabinetPage() {
                   codeWordReward={brief.codeWordReward}
                   rewardPersistable={calendarRewardEditable}
                   onCodeWord={persistCodeWord}
-                  onQueued={() => void refresh(true)}
+                  onQueued={queuedFromGallery}
                   onUploaded={(next) => {
                     setClips(next);
                     go("hooks");
@@ -708,6 +721,10 @@ function CabinetPage() {
               rewardPersistable={calendarRewardEditable}
               onCodeWord={persistCodeWord}
               onQueued={() => void refresh(false)}
+              backings={backingStore.backings}
+              defaultBacking={backingStore.primary}
+              captionTone={brief.tone}
+              onBackingUsed={backingStore.markUsed}
               onOpenCalendar={() => go("calendar")}
               onOpenPlan={() => openProfile("plan")}
             />
@@ -794,7 +811,7 @@ function CabinetPage() {
 
           {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
 
-          {loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && screen !== "profile" && screen !== "settings" && (
+          {subscribeBarShown && (
             <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
           )}
         </main>

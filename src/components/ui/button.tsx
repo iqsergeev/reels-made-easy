@@ -60,3 +60,11 @@ export const cabinetCtaLgClass =
   "h-auto min-h-10 w-full min-w-0 max-w-full px-3 py-2 text-center text-[13px] leading-tight tracking-tight whitespace-normal sm:px-4 sm:text-sm md:h-10 md:px-8 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap";
 
 export { Button, buttonVariants };
+
+/**
+ * Липкая панель с главной кнопкой раздела (собрать ролики) внизу экрана: на телефоне
+ * над нижней панелью вкладок, на компьютере у нижнего края. --cta-stack - высота
+ * плашки «Оформить подписку», если она тоже прилипла снизу (ставит кабинет).
+ */
+export const cabinetStickyBarClass =
+  "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-[calc(68px+var(--cta-stack,0px)+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+var(--cta-stack,0px))]";

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
-import { Button, cabinetCtaClass, cabinetCtaLgClass } from "@/components/ui/button";
+import { Button, cabinetCtaClass, cabinetCtaLgClass, cabinetStickyBarClass } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Eyebrow } from "./ChoiceChip";
 import { isImageType } from "@/lib/upload-queue";
@@ -300,7 +300,8 @@ export function HookPreview({
         </p>
       )}
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+      {/* «Собрать готовые ролики» прилипает к низу экрана, как «Собрать» в охватных. */}
+      <div className={cabinetStickyBarClass}>
         <Button
           variant="hero"
           size="xl"
@@ -311,10 +312,10 @@ export function HookPreview({
           {submitting ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
           {t.hooks.confirm(clips.length)}
         </Button>
-        <Button variant="outline" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} disabled={submitting} onClick={onBack}>
-          {t.hooks.replace}
-        </Button>
       </div>
+      <Button variant="outline" size="xl" className={`mt-3 sm:w-auto ${cabinetCtaClass}`} disabled={submitting} onClick={onBack}>
+        {t.hooks.replace}
+      </Button>
     </section>
   );
 }

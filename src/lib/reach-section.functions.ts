@@ -173,6 +173,37 @@ async function loadSavedBackings(db: AuthDb, userId: string): Promise<{ library:
   };
 }
 
+/** Карточки «Ваших подложек» с подписанными ссылками (RLS: только свои; ссылки не логируем). */
+async function loadBackingCards(db: AuthDb, userId: string): Promise<{ library: boolean; backings: ReachBacking[] }> {
+  const { library, rows: picks } = await loadSavedBackings(db, userId);
+  const backingSigned = picks.length
+    ? await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(picks.map((b) => b.object_path), SIGNED_URL_TTL)
+    : { data: [], error: null };
+  const backingUrl = new Map((backingSigned.data ?? []).map((s) => [s.path, s.signedUrl]));
+  const backings: ReachBacking[] = picks
+    .filter((b) => backingUrl.get(b.object_path))
+    .map((b) => ({
+      path: b.object_path,
+      name: b.file_name,
+      size: Number(b.file_size ?? 0),
+      contentType: b.content_type ?? "video/mp4",
+      url: backingUrl.get(b.object_path) ?? "",
+      lastUsedAt: b.last_used_at,
+    }));
+  return { library, backings };
+}
+
+/**
+ * Общий блок «Ваши подложки» над вкладками «Студии»: одни и те же подложки для
+ * «Роликов из галереи» и охватных роликов. Не зависит от таблицы шаблонов.
+ */
+export const getUserBackings = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as AuthDb;
+    return loadBackingCards(db, context.userId);
+  });
+
 /**
  * Экран «Охватные ролики»: готовые шаблоны с превью и хуком, свои загрузки в разборе,
  * прошлые подложки клиента, сколько роликов можно заказать, охватные в работе.
@@ -191,8 +222,6 @@ export const getReachStudio = createServerFn({ method: "GET" })
         available: false as const,
         templates: [] as ReachTemplateCard[],
         ownUploads: [] as ReachOwnUpload[],
-        backings: [] as ReachBacking[],
-        backingLibrary: false,
         allowance: 0,
         active: false,
         inWork: 0,
@@ -240,23 +269,6 @@ export const getReachStudio = createServerFn({ method: "GET" })
         createdAt: r.created_at,
       }));
 
-    // «Ваши подложки» (RLS: только свои). Ссылки подписывает сам клиент Supabase пользователя.
-    const { library: backingLibrary, rows: picks } = await loadSavedBackings(db, userId);
-    const backingSigned = picks.length
-      ? await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(picks.map((b) => b.object_path), SIGNED_URL_TTL)
-      : { data: [], error: null };
-    const backingUrl = new Map((backingSigned.data ?? []).map((s) => [s.path, s.signedUrl]));
-    const backings: ReachBacking[] = picks
-      .filter((b) => backingUrl.get(b.object_path))
-      .map((b) => ({
-        path: b.object_path,
-        name: b.file_name,
-        size: Number(b.file_size ?? 0),
-        contentType: b.content_type ?? "video/mp4",
-        url: backingUrl.get(b.object_path) ?? "",
-        lastUsedAt: b.last_used_at,
-      }));
-
     const { data: work } = await db
       .from("reel_batches")
       .select("id")
@@ -276,8 +288,6 @@ export const getReachStudio = createServerFn({ method: "GET" })
       available: true as const,
       templates,
       ownUploads,
-      backings,
-      backingLibrary,
       allowance: plan.allowance,
       active: plan.active,
       inWork: work?.length ?? 0,
@@ -299,6 +309,17 @@ const createSchema = z.object({
   backing: backingSchema,
   codeWord: z.string().trim().max(CODE_WORD_MAX * 2).optional(),
   codeWordReward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).optional(),
+  /** «Своё на каждый»: слово и оффер для конкретного шаблона (пустое слово - без слова). */
+  perTemplate: z
+    .array(
+      z.object({
+        templateId: z.string().uuid(),
+        codeWord: z.string().trim().max(CODE_WORD_MAX * 2).default(""),
+        reward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).default(""),
+      }),
+    )
+    .max(REACH_MAX_PER_REQUEST)
+    .optional(),
   niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
   lang: z.enum(["ru", "en"]),
 });
@@ -363,7 +384,15 @@ export const createReachBatches = createServerFn({ method: "POST" })
 
     const codeWord = data.codeWord ? normalizeCodeWord(data.codeWord) : "";
     const reward = codeWord ? optionalReward(data.codeWordReward) : "";
+    const perTemplate = new Map(
+      (data.perTemplate ?? []).map((p) => {
+        const word = p.codeWord ? normalizeCodeWord(p.codeWord) : "";
+        return [p.templateId.toLowerCase(), { word, gift: word ? optionalReward(p.reward) : "" }] as const;
+      }),
+    );
     const hookById = new Map(ready.map((r) => [r.id, loaded.hookOf(r)]));
+    const wordFor = (id: string) => perTemplate.get(id)?.word ?? codeWord;
+    const giftFor = (id: string) => (perTemplate.has(id) ? perTemplate.get(id)!.gift : reward);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const bucket = db.storage.from(REACH_SOURCE_BUCKET);
     const created: string[] = [];
@@ -410,8 +439,8 @@ export const createReachBatches = createServerFn({ method: "POST" })
         file_size: backing.size,
         content_type: backing.contentType,
         ...(hook ? { hook_text: hookForVideo(hook).slice(0, HOOK_TEXT_MAX) } : {}),
-        ...(codeWord ? { code_word: codeWord } : {}),
-        ...(reward ? { code_word_reward: reward } : {}),
+        ...(wordFor(templateId) ? { code_word: wordFor(templateId) } : {}),
+        ...(giftFor(templateId) ? { code_word_reward: giftFor(templateId) } : {}),
       };
       let { error: assetError } = await db.from("reel_batch_assets").insert(row);
       if (assetError && isMissingColumn(assetError) && "code_word_reward" in row) {
