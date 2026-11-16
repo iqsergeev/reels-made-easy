@@ -638,6 +638,23 @@ function CabinetPage() {
               instagramConnected={Boolean(instagram)}
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
+              renderUpload={(files) => (
+                <StartStep
+                  inline
+                  initialFiles={files}
+                  niche={brief.niche}
+                  mode={plan === "active" ? "full" : "demo"}
+                  demoRemaining={plan === "active" ? undefined : demoRemaining}
+                  codeWord={brief.codeWord}
+                  codeWordMode={brief.codeWordMode}
+                  onCodeWord={persistCodeWord}
+                  onQueued={() => void refresh(true)}
+                  onUploaded={(next) => {
+                    setClips(next);
+                    go("hooks");
+                  }}
+                />
+              )}
             />
           )}
 
