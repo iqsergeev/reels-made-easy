@@ -14,6 +14,7 @@ const items = [
   {
     id: "1",
     hook: "Хук",
+    kind: "regular" as const,
     caption: "Хук",
     codeWord: "",
     reward: "",

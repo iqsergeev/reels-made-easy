@@ -362,6 +362,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       calendarRewardEditable,
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
       autopostActive,
+      /** Конец оплаченного периода (profiles.subscription_expires_at) — только при активной подписке. */
+      subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
       calendar,
       /** Три времени публикации по Москве (свои или по умолчанию). */
       postingSlots,
