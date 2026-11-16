@@ -20,6 +20,8 @@ import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/la
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
 import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
+import { Route as ApiPublicWorkerReachClaimAnalysisRouteImport } from './routes/api/public/worker/reach-claim-analysis'
+import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './routes/api/public/worker/reach-complete-analysis'
 import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
 
 const IndexRoute = IndexRouteImport.update({
@@ -76,6 +78,18 @@ const ApiPublicWorkerFailRoute = ApiPublicWorkerFailRouteImport.update({
   path: '/api/public/worker/fail',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerReachClaimAnalysisRoute =
+  ApiPublicWorkerReachClaimAnalysisRouteImport.update({
+    id: '/api/public/worker/reach-claim-analysis',
+    path: '/api/public/worker/reach-claim-analysis',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWorkerReachCompleteAnalysisRoute =
+  ApiPublicWorkerReachCompleteAnalysisRouteImport.update({
+    id: '/api/public/worker/reach-complete-analysis',
+    path: '/api/public/worker/reach-complete-analysis',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerUploadUrlRoute =
   ApiPublicWorkerUploadUrlRouteImport.update({
     id: '/api/public/worker/upload-url',
@@ -94,6 +108,8 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
+  '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRoutesByTo {
@@ -107,6 +123,8 @@ export interface FileRoutesByTo {
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
+  '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRoutesById {
@@ -122,6 +140,8 @@ export interface FileRoutesById {
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
+  '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
+  '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRouteTypes {
@@ -137,6 +157,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/fail'
+    | '/api/public/worker/reach-claim-analysis'
+    | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/upload-url'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -150,6 +172,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/fail'
+    | '/api/public/worker/reach-claim-analysis'
+    | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/upload-url'
   id:
     | '__root__'
@@ -164,6 +188,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/fail'
+    | '/api/public/worker/reach-claim-analysis'
+    | '/api/public/worker/reach-complete-analysis'
     | '/api/public/worker/upload-url'
   fileRoutesById: FileRoutesById
 }
@@ -178,6 +204,8 @@ export interface RootRouteChildren {
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
   ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
+  ApiPublicWorkerReachClaimAnalysisRoute: typeof ApiPublicWorkerReachClaimAnalysisRoute
+  ApiPublicWorkerReachCompleteAnalysisRoute: typeof ApiPublicWorkerReachCompleteAnalysisRoute
   ApiPublicWorkerUploadUrlRoute: typeof ApiPublicWorkerUploadUrlRoute
 }
 
@@ -260,6 +288,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerFailRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/reach-claim-analysis': {
+      id: '/api/public/worker/reach-claim-analysis'
+      path: '/api/public/worker/reach-claim-analysis'
+      fullPath: '/api/public/worker/reach-claim-analysis'
+      preLoaderRoute: typeof ApiPublicWorkerReachClaimAnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/reach-complete-analysis': {
+      id: '/api/public/worker/reach-complete-analysis'
+      path: '/api/public/worker/reach-complete-analysis'
+      fullPath: '/api/public/worker/reach-complete-analysis'
+      preLoaderRoute: typeof ApiPublicWorkerReachCompleteAnalysisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/upload-url': {
       id: '/api/public/worker/upload-url'
       path: '/api/public/worker/upload-url'
@@ -292,6 +334,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,
   ApiPublicWorkerFailRoute: ApiPublicWorkerFailRoute,
+  ApiPublicWorkerReachClaimAnalysisRoute:
+    ApiPublicWorkerReachClaimAnalysisRoute,
+  ApiPublicWorkerReachCompleteAnalysisRoute:
+    ApiPublicWorkerReachCompleteAnalysisRoute,
   ApiPublicWorkerUploadUrlRoute: ApiPublicWorkerUploadUrlRoute,
 }
 export const routeTree = rootRouteImport

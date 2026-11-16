@@ -45,3 +45,7 @@ contrast is ≥ 4.5. Any analysis error falls back to the old look.
 - `REELS_AUTO_CONTRAST=0` disables the analysis.
 - `REELS_HOOK_POSITION=top` moves the hook to the top third (block centered at 22% of the height);
   the default is `center`. The analysis always measures the region actually used.
+
+## Охватные ролики
+
+The worker also polls `/reach-claim-analysis` and renders `kind=reach` batches from `/claim`. New modules: `cut-detect.mjs`, `reach-render.mjs`, `reach-vision.mjs`, `reach-pipeline.mjs`. Copy them into the image (see Dockerfile). Analysis and render still use ffmpeg 5.1 only. Do not deploy this worker to the VPS from this PR until the migration, the `reach-templates` bucket and a legal source of tails are in place.

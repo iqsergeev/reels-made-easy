@@ -8,7 +8,7 @@ import { MEME_CLIPS, THUMB_GRADIENTS } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { type Plan } from "@/lib/plan";
 
-/** Мемы во вкладке «Студия»: короткая карточка с переходом в раздел мемов. */
+/** Охватные ролики во вкладке «Студия»: короткая карточка с переходом в раздел. */
 export function MemesCard({ onOpen }: { onOpen: () => void }) {
   const t = useT();
   return (
@@ -151,6 +151,8 @@ export function MemesStep({
         </button>
       </div>
 
+      {/* TODO: кнопка пока не вызывает API. Сборка охватных роликов пойдёт
+          через reach_templates + воркер (миграция 0016), без разбора исходника каждый раз. */}
       <div className="mt-8 flex flex-wrap items-center gap-3">
         <Button variant="hero" size="xl" disabled={total === 0}>
           {t.memes.build(total)}

@@ -10,6 +10,7 @@ import { HOOK_POSITIONS, buildRenderArgs, buildVideoFilter, hookFor, hookLines, 
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure } from "./failure.mjs";
+import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe } from "./reach-pipeline.mjs";
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
@@ -58,6 +59,122 @@ async function downloadToFile(url, filePath) {
   }
   if (!response.body) throw new Error("Download failed: response has no body.");
   await pipeline(Readable.fromWeb(response.body), createWriteStream(filePath));
+}
+
+
+async function uploadFile(url, filePath, contentType) {
+  const response = await fetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: await readFile(filePath),
+  });
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(`Upload failed with ${response.status}: ${text}`);
+  }
+}
+
+async function claimAnalysisJob() {
+  try {
+    const data = await api("/reach-claim-analysis");
+    if (!data.template) return null;
+    return data;
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    // Старая версия сайта ещё без эндпоинтов охватных роликов.
+    if (/failed with 404/.test(text)) return null;
+    throw error;
+  }
+}
+
+async function processAnalysis(claimed) {
+  const template = claimed.template;
+  if (!template?.download_url || !template.uploads) throw new Error("Reach analysis claim is incomplete.");
+  const folder = await mkdtemp(join(tmpdir(), "reels-reach-analysis-"));
+  try {
+    const input = join(folder, "source.mp4");
+    await downloadToFile(template.download_url, input);
+    const analysis = await analyzeReachSource(input, {
+      workdir: join(folder, "out"),
+      manualLayers: template.manual_layers,
+      manualHookType: template.hook_type,
+    });
+    await uploadFile(template.uploads.tail.upload_url, analysis.tail_path, "video/mp4");
+    await uploadFile(template.uploads.audio.upload_url, analysis.audio_path, "audio/mp4");
+    await uploadFile(template.uploads.preview.upload_url, analysis.preview_path, "image/png");
+    await api("/reach-complete-analysis", {
+      template_id: template.id,
+      status: analysis.status,
+      cut_point_sec: analysis.cut_point_sec,
+      cut_frame: analysis.cut_frame,
+      duration_sec: analysis.probe.duration,
+      fps: analysis.probe.fps,
+      width: analysis.probe.width,
+      height: analysis.probe.height,
+      hook_type: analysis.hook_type,
+      hook_duration_sec: analysis.hook_duration_sec,
+      tail_path: template.uploads.tail.object_path,
+      audio_path: template.uploads.audio.object_path,
+      preview_path: template.uploads.preview.object_path,
+      text_layers: analysis.text_layers,
+    });
+    console.log(`Reach template ${template.id} analyzed (${analysis.status}).`);
+  } catch (error) {
+    const message = formatFailure(error);
+    try {
+      await api("/reach-complete-analysis", {
+        template_id: template.id,
+        status: "failed",
+        error: message.slice(0, 2000),
+      });
+    } catch (reportError) {
+      console.error(`Could not report reach analysis failure for ${template.id}`, reportError);
+    }
+    throw error;
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
+async function processReachBatch(claimed) {
+  const { batch, assets, reach } = claimed;
+  if (!reach?.tail_download_url || !reach.audio_download_url) throw new Error("Reach claim is missing tail or audio.");
+  const backing = pickBackingAsset(assets, reach.hook_type);
+  if (!backing?.download_url) throw new Error("The reach batch has no подложка.");
+  const watermark = watermarkFromClaim(claimed);
+  const folder = await mkdtemp(join(tmpdir(), "reels-reach-"));
+  const outputs = [];
+  try {
+    const backingFile = join(folder, "backing.mp4");
+    const tailFile = join(folder, "tail.mp4");
+    const audioFile = join(folder, "audio.m4a");
+    const output = join(folder, "reel-1.mp4");
+    await downloadToFile(backing.download_url, backingFile);
+    await downloadToFile(reach.tail_download_url, tailFile);
+    await downloadToFile(reach.audio_download_url, audioFile);
+    const probe = await runFfprobe(backingFile);
+    const hook = typeof assets[0]?.hook_text === "string" ? assets[0].hook_text.trim() : "";
+    await renderReachReel({
+      backing: backingFile,
+      tail: tailFile,
+      audio: audioFile,
+      output,
+      cutFrame: reach.cut_frame,
+      cutPointSec: reach.cut_point_sec,
+      backingDuration: probe.duration,
+      layers: reach.text_layers ?? [],
+      workdir: join(folder, "layers"),
+    });
+    // Водяной знак демо для охватных роликов в этом PR не рисуем: слои шаблона уже на хуке.
+    void watermark;
+    const { object_path: objectPath, upload_url: uploadUrl } = await api("/upload-url", { batch_id: batch.id, sequence: 1 });
+    await uploadFile(uploadUrl, output, "video/mp4");
+    outputs.push({ sequence: 1, object_path: objectPath, hook_text: hook || " " });
+    await api("/complete", { batch_id: batch.id, outputs });
+    console.log(`Reach batch ${batch.id} is ready.`);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 async function readHead(filePath, bytes = 16) {
@@ -181,16 +298,22 @@ async function tick() {
   working = true;
   let batch = null;
   try {
+    const analysis = await claimAnalysisJob();
+    if (analysis) {
+      await processAnalysis(analysis);
+      return;
+    }
     const claimed = await claimNextBatch();
     if (!claimed) return;
     batch = claimed.batch;
-    await processBatch(claimed);
+    if (claimed.reach) await processReachBatch(claimed);
+    else await processBatch(claimed);
   } catch (error) {
     if (batch) {
       console.error(`Batch ${batch.id} failed`, error);
       await reportFailure(batch.id, formatFailure(error));
     } else {
-      console.error("Could not claim a batch", error);
+      console.error("Could not claim a reach job or batch", error);
     }
   } finally {
     working = false;

@@ -91,6 +91,7 @@ export type Database = {
           hook_text: string | null
           id: string
           kind: string | null
+          backing_kind: string | null
           object_path: string
         }
         Insert: {
@@ -103,6 +104,7 @@ export type Database = {
           hook_text?: string | null
           id?: string
           kind?: string | null
+          backing_kind?: string | null
           object_path: string
         }
         Update: {
@@ -115,6 +117,7 @@ export type Database = {
           hook_text?: string | null
           id?: string
           kind?: string | null
+          backing_kind?: string | null
           object_path?: string
         }
         Relationships: [
@@ -175,31 +178,197 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          kind: string
           lang: string
           niche: string | null
           source_count: number
           status: string
+          template_id: string | null
           user_id: string
         }
         Insert: {
           created_at?: string
           id?: string
+          kind?: string
           lang?: string
           niche?: string | null
           source_count: number
           status?: string
+          template_id?: string | null
           user_id: string
         }
         Update: {
           created_at?: string
           id?: string
+          kind?: string
           lang?: string
           niche?: string | null
           source_count?: number
           status?: string
+          template_id?: string | null
           user_id?: string
         }
+        Relationships: [
+          {
+            foreignKeyName: "reel_batches_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "reach_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reach_templates: {
+        Row: {
+          analyzed_at: string | null
+          audio_path: string | null
+          created_at: string
+          cut_frame: number | null
+          cut_point_sec: number | null
+          duration_sec: number | null
+          error: string | null
+          fps: number | null
+          height: number | null
+          hook_duration_sec: number | null
+          hook_type: string | null
+          id: string
+          manual_layers: Json | null
+          origin: string
+          owner_user_id: string | null
+          preview_path: string | null
+          source_key: string
+          source_path: string | null
+          source_url: string | null
+          status: string
+          tail_path: string | null
+          width: number | null
+        }
+        Insert: {
+          analyzed_at?: string | null
+          audio_path?: string | null
+          created_at?: string
+          cut_frame?: number | null
+          cut_point_sec?: number | null
+          duration_sec?: number | null
+          error?: string | null
+          fps?: number | null
+          height?: number | null
+          hook_duration_sec?: number | null
+          hook_type?: string | null
+          id?: string
+          manual_layers?: Json | null
+          origin: string
+          owner_user_id?: string | null
+          preview_path?: string | null
+          source_key: string
+          source_path?: string | null
+          source_url?: string | null
+          status?: string
+          tail_path?: string | null
+          width?: number | null
+        }
+        Update: {
+          analyzed_at?: string | null
+          audio_path?: string | null
+          created_at?: string
+          cut_frame?: number | null
+          cut_point_sec?: number | null
+          duration_sec?: number | null
+          error?: string | null
+          fps?: number | null
+          height?: number | null
+          hook_duration_sec?: number | null
+          hook_type?: string | null
+          id?: string
+          manual_layers?: Json | null
+          origin?: string
+          owner_user_id?: string | null
+          preview_path?: string | null
+          source_key?: string
+          source_path?: string | null
+          source_url?: string | null
+          status?: string
+          tail_path?: string | null
+          width?: number | null
+        }
         Relationships: []
+      }
+      reach_template_text_layers: {
+        Row: {
+          align: string
+          box_alpha: number | null
+          box_color: string | null
+          content: string
+          created_at: string
+          end_sec: number | null
+          font_color: string | null
+          font_size: number | null
+          font_weight: string | null
+          height: number | null
+          id: string
+          region: string
+          start_sec: number
+          stroke_color: string | null
+          stroke_width: number | null
+          template_id: string
+          width: number | null
+          x: number
+          y: number
+          z_index: number
+        }
+        Insert: {
+          align?: string
+          box_alpha?: number | null
+          box_color?: string | null
+          content: string
+          created_at?: string
+          end_sec?: number | null
+          font_color?: string | null
+          font_size?: number | null
+          font_weight?: string | null
+          height?: number | null
+          id?: string
+          region?: string
+          start_sec?: number
+          stroke_color?: string | null
+          stroke_width?: number | null
+          template_id: string
+          width?: number | null
+          x: number
+          y: number
+          z_index?: number
+        }
+        Update: {
+          align?: string
+          box_alpha?: number | null
+          box_color?: string | null
+          content?: string
+          created_at?: string
+          end_sec?: number | null
+          font_color?: string | null
+          font_size?: number | null
+          font_weight?: string | null
+          height?: number | null
+          id?: string
+          region?: string
+          start_sec?: number
+          stroke_color?: string | null
+          stroke_width?: number | null
+          template_id?: string
+          width?: number | null
+          x?: number
+          y?: number
+          z_index?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reach_template_text_layers_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "reach_templates"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -215,6 +384,33 @@ export type Database = {
           p_status: string
         }
         Returns: string
+      }
+      claim_reach_analysis: {
+        Args: never
+        Returns: {
+          analyzed_at: string | null
+          audio_path: string | null
+          created_at: string
+          cut_frame: number | null
+          cut_point_sec: number | null
+          duration_sec: number | null
+          error: string | null
+          fps: number | null
+          height: number | null
+          hook_duration_sec: number | null
+          hook_type: string | null
+          id: string
+          manual_layers: Json | null
+          origin: string
+          owner_user_id: string | null
+          preview_path: string | null
+          source_key: string
+          source_path: string | null
+          source_url: string | null
+          status: string
+          tail_path: string | null
+          width: number | null
+        }[]
       }
       claim_reel_batch: {
         Args: never
