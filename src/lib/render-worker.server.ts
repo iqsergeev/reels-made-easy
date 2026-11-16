@@ -4,7 +4,7 @@ import { fallbackHooks, type HookLang } from "./cabinet-content";
 import { hookForVideo } from "./hook-text";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
-export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null };
+export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null; kind?: string | null; template_id?: string | null };
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
 export const DEMO_WATERMARK = {
   ru: "Хитрые Reels · демо",
@@ -20,9 +20,26 @@ export function demoWatermarkText(lang: string | null | undefined): string {
   return lang === "en" ? DEMO_WATERMARK.en : DEMO_WATERMARK.ru;
 }
 
+export type WorkerReachTemplate = {
+  id: string;
+  hook_type: string | null;
+  cut_point_sec: number | null;
+  cut_frame: number | null;
+  duration_sec: number | null;
+  fps: number | null;
+  hook_duration_sec: number | null;
+  tail_path: string | null;
+  audio_path: string | null;
+  text_layers: Array<Record<string, unknown>>;
+};
+
 export interface WorkerStore {
+
   claim(): Promise<WorkerBatch | null>;
-  assets(batchId: string): Promise<{ object_path: string; file_name: string; content_type?: string | null; hook_text?: string | null; code_word?: string | null }[]>;
+  assets(batchId: string): Promise<{ object_path: string; file_name: string; content_type?: string | null; hook_text?: string | null; code_word?: string | null; backing_kind?: string | null }[]>;
+  /** Шаблон охватного ролика (хвост, аудио, слои текста) — только для kind=reach. */
+  reachTemplate?(templateId: string): Promise<WorkerReachTemplate | null>;
+  downloadReach?(path: string, seconds: number): Promise<string>;
   download(path: string, seconds: number): Promise<string>;
   batch(id: string): Promise<WorkerBatch | null>;
   upload(path: string): Promise<string>;
@@ -44,6 +61,32 @@ const failInput = batchInput.extend({
   error: z.string().transform((text) => text.trim().slice(0, 2000) || "Render failed"),
 }).strict();
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+
+
+async function loadReachClaim(store: WorkerStore, info: WorkerBatch | null) {
+  if ((info?.kind ?? "standard") !== "reach") return null;
+  if (!info?.template_id || !store.reachTemplate || !store.downloadReach) {
+    throw new Error("Reach batch is missing a template");
+  }
+  const template = await store.reachTemplate(info.template_id);
+  if (!template?.tail_path || !template.audio_path) throw new Error("Reach template is not ready");
+  const [tail_download_url, audio_download_url] = await Promise.all([
+    store.downloadReach(template.tail_path, 3600),
+    store.downloadReach(template.audio_path, 3600),
+  ]);
+  return {
+    template_id: template.id,
+    hook_type: template.hook_type ?? "unknown",
+    cut_point_sec: template.cut_point_sec == null ? null : Number(template.cut_point_sec),
+    cut_frame: template.cut_frame,
+    duration_sec: template.duration_sec == null ? null : Number(template.duration_sec),
+    fps: template.fps == null ? null : Number(template.fps),
+    hook_duration_sec: template.hook_duration_sec == null ? null : Number(template.hook_duration_sec),
+    tail_download_url,
+    audio_download_url,
+    text_layers: template.text_layers,
+  };
+}
 
 export async function handleRenderWorker(
   request: Request,
@@ -99,13 +142,16 @@ export async function handleRenderWorker(
           sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: hookFor(index) || hooks[index]!,
           // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
           kind: sourceKind(asset.content_type),
+          ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
         })));
         // Optional field: older workers ignore it. Paid batches omit it so the video stays clean.
         const paid = store.hasActivePlan ? await store.hasActivePlan(batch.user_id) : true;
+        const reach = await loadReachClaim(store, info);
         return json({
-          batch: { id: batch.id, user_id: batch.user_id },
+          batch: { id: batch.id, user_id: batch.user_id, ...(reach ? { kind: "reach", template_id: reach.template_id } : {}) },
           assets: signed,
           ...(paid ? {} : { watermark_text: demoWatermarkText(info?.lang) }),
+          ...(reach ? { reach } : {}),
         });
       } catch {
         await store.fail(batch.id);
