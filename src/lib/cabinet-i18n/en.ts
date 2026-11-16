@@ -338,6 +338,11 @@ export const en: CabinetDict = {
     disconnectError: "Couldn't disconnect Instagram. Try again.",
     published: "published",
     scheduled: "scheduled",
+    weekdays: ["M", "T", "W", "T", "F", "S", "S"],
+    dayEmpty: "No reels on this day.",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    dayLabel: (day, count) => (count ? `${day}, ${count} ${reelWord(count)}` : String(day)),
   },
 
   paywall: {

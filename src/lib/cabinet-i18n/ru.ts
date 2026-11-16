@@ -325,6 +325,12 @@ export const ru = {
     disconnectError: "Не получилось отключить Instagram. Попробуй ещё раз.",
     published: "опубликован",
     scheduled: "запланирован",
+    weekdays: ["П", "В", "С", "Ч", "П", "С", "В"],
+    dayEmpty: "В этот день роликов нет.",
+    prevMonth: "Предыдущий месяц",
+    nextMonth: "Следующий месяц",
+    dayLabel: (day: number, count: number) =>
+      count ? `${day}, ${count} ${reelWord(count)}` : String(day),
   },
 
   paywall: {

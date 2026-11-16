@@ -1,8 +1,21 @@
 import { useCallback, type SyntheticEvent } from "react";
 import { VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
+import { cn } from "@/lib/utils";
 
-/** Ready-reel card preview: first frame on iOS Safari and desktop Chrome, no worker poster. */
-export function ReadyReelPreview({ src }: { src: string }) {
+/**
+ * Первый кадр готового ролика: фрагмент #t= и seek после metadata.
+ * Без этого Safari на телефоне часто оставляет чёрный кадр.
+ */
+export function ReadyReelPreview({
+  src,
+  className,
+  controls = true,
+}: {
+  src: string;
+  className?: string;
+  /** В Студии — с пультиком; в сетке календаря только превью. */
+  controls?: boolean;
+}) {
   const showFirstFrame = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const video = event.currentTarget;
     if (video.currentTime < VIDEO_PREVIEW_TIME) {
@@ -12,6 +25,13 @@ export function ReadyReelPreview({ src }: { src: string }) {
         // Not seekable yet in some browsers; the #t= fragment still applies.
       }
     }
+  }, []);
+
+  // Без пульта (календарь): тап по превью — пуск/пауза без звука.
+  const togglePlay = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const video = event.currentTarget;
+    if (video.paused) void video.play().catch(() => {});
+    else video.pause();
   }, []);
 
   const unmuteOnPlay = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
@@ -24,10 +44,12 @@ export function ReadyReelPreview({ src }: { src: string }) {
       muted
       playsInline
       preload="metadata"
-      controls
+      controls={controls}
       onLoadedMetadata={showFirstFrame}
-      onPlay={unmuteOnPlay}
-      className="size-full object-cover"
+      onPlay={controls ? unmuteOnPlay : undefined}
+      onClick={controls ? undefined : togglePlay}
+      loop={!controls}
+      className={cn("size-full object-cover", className)}
     />
   );
 }
