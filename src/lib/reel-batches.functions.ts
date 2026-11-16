@@ -5,6 +5,8 @@ import { hasActiveSubscription } from "./subscription";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
 import { UPLOAD_MAX } from "./upload-limits";
 import { IMAGE_TYPES } from "./upload-queue";
+import { REACH_SOURCE_BUCKET } from "./reach-section";
+import { pathsNeedingCopy, sourceCopyPath } from "./source-reuse";
 import {
   COUNTED_BATCH_STATUSES,
   DEMO_LIMIT_MESSAGE,
@@ -98,9 +100,40 @@ export const createReelBatch = createServerFn({ method: "POST" })
       };
     }
 
-    const rows = data.assets.map((asset) => ({
+    // Подложка уже была в ролике: object_path уникален, поэтому берём копию файла.
+    const { data: usedRows, error: usedError } = await context.supabase
+      .from("reel_batch_assets")
+      .select("object_path")
+      .in("object_path", data.assets.map((asset) => asset.path));
+    if (usedError) console.error("read used sources failed", usedError);
+    const needCopy = pathsNeedingCopy(
+      data.assets.map((asset) => asset.path),
+      (usedRows ?? []).map((row) => row.object_path),
+    );
+    const bucket = context.supabase.storage.from(REACH_SOURCE_BUCKET);
+    const copies: string[] = [];
+    const objectPaths: string[] = [];
+    for (const [i, asset] of data.assets.entries()) {
+      if (!needCopy.has(i)) {
+        objectPaths.push(asset.path);
+        continue;
+      }
+      const copyPath = sourceCopyPath(context.userId, asset.name);
+      const { error: copyError } = await bucket.copy(asset.path, copyPath);
+      if (copyError) {
+        console.error("gallery source copy failed", copyError);
+        if (copies.length) await bucket.remove(copies);
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", context.userId);
+        return { ok: false as const, error: "Не нашли одну из подложек. Загрузи её ещё раз." };
+      }
+      copies.push(copyPath);
+      objectPaths.push(copyPath);
+    }
+
+    const rows = data.assets.map((asset, i) => ({
       batch_id: batch.id,
-      object_path: asset.path,
+      object_path: objectPaths[i]!,
       file_name: asset.name,
       file_size: asset.size,
       content_type: asset.contentType,
@@ -135,6 +168,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
       // Пустая партия не должна съедать демо: удаляем её, чтобы можно было повторить.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", context.userId);
+      if (copies.length) await bucket.remove(copies);
       return {
         ok: false as const,
         error: "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.",
