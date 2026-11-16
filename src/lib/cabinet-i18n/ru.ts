@@ -13,6 +13,13 @@ export function pluralRu(n: number, one: string, few: string, many: string) {
 }
 
 const reelWord = (n: number) => pluralRu(n, "ролик", "ролика", "роликов");
+
+/**
+ * Название обычных роликов (ролик на видео клиента) — одно место на весь кабинет:
+ * вкладка «Студии», метка и легенда «Календаря». Поменять название — только здесь.
+ */
+const REGULAR_KIND = "На вашем видео";
+const REGULAR_KIND_ONE = "Рилс на вашем видео";
 const backingWord = (n: number) => pluralRu(n, "подложка", "подложки", "подложек");
 
 export const ru = {
@@ -96,6 +103,7 @@ export const ru = {
     sections: "Разделы кабинета",
     reels: "Студия",
     calendar: "Календарь",
+    profile: "Настройки профиля",
     inWorkTitle: "Сейчас в работе",
     loading: "Загружаем…",
     queueEmpty: "Очередь пуста.",
@@ -109,11 +117,12 @@ export const ru = {
   studio: {
     aria: "Тип роликов",
     reach: "Охватные ролики",
-    regular: "Обычные ролики",
+    regular: REGULAR_KIND,
+    regularOne: REGULAR_KIND_ONE,
     expert: "Экспертные ролики",
     soon: "Скоро",
     reachLead: "Подложка клиента и заголовок на шаблоне охватного ролика.",
-    regularLead: "Подложка, заголовок и описание того, что получает зритель.",
+    regularLead: "Рилс на вашем видео: ваша подложка, заголовок и описание того, что получает зритель.",
     expertLead: "Вы в кадре рассказываете как эксперт. Озвучку и аватар добавим позже.",
     expertTitle: "Экспертные ролики",
     expertBody:
@@ -204,12 +213,22 @@ export const ru = {
   },
 
   upload: {
+    examplesTitle: "Примеры подложек",
+    examplesHint:
+      "Вертикальное видео 5-15 секунд, вы в кадре, без текста, сверху и снизу свободное место для заголовка.",
+    examples: [
+      "В машине, жест в камеру",
+      "За рулём",
+      "У машины на природе",
+      "Эмоции в кадре",
+      "Вечером, взгляд в камеру",
+    ],
     demoEyebrow: "Шаг 2 из 3",
     demoTitle: "Загрузи подложки",
     demoTitleMore: (n: number) => (n === 1 ? "Добавь ещё одну подложку" : `Добавь ещё ${n} подложки`),
     title: "Новые Reels",
     /** Единственная подпись на зоне загрузки — по ТЗ, без пояснений. */
-    caption: "Любые фотки, свои видео — неважно",
+    caption: "Загрузите вертикальное видео, где вы в кадре",
     pickFiles: "Выбрать файлы",
     count: (n: number, max: number) => `${n} из ${max}`,
     errNotSupported: "Нужны фото (JPG, PNG, WebP) или видео (MP4, MOV)",
@@ -300,7 +319,7 @@ export const ru = {
     publish: "Опубликовать",
     publishCalendar: "Опубликовать через календарь",
     calendarSlot: (stamp: string) => `В календаре: ${stamp}`,
-    needInstagram: "Подключи Instagram в настройках ниши ниже.",
+    needInstagram: "Чтобы публиковать, подключите Instagram в настройках профиля.",
   },
 
   memes: {
@@ -393,7 +412,7 @@ export const ru = {
       count ? `${day}, ${count} ${reelWord(count)}` : String(day),
     typeLegend: "Тип ролика",
     typeReach: "Охватный",
-    typeRegular: "Обычный",
+    typeRegular: REGULAR_KIND,
     typeExpert: "Экспертный",
   },
 
@@ -447,9 +466,28 @@ export const ru = {
     support: (contact: string) => `, или напишите нам: ${contact}`,
   },
 
+  profile: {
+    title: "Настройки профиля",
+    lead: "Ниша, Instagram, тариф, приглашения, язык и аккаунт.",
+    planTitle: "Тариф",
+    planActive: "Полный доступ",
+    planDemo: "Демо",
+    demoLeft: (n: number) =>
+      n > 0 ? `В демо осталось ${n} ${reelWord(n)} с водяным знаком.` : "Демо израсходовано.",
+    referralTitle: "Реферальная ссылка",
+    referralSoon: "Скоро здесь появится ваша ссылка для приглашения друзей.",
+    accountTitle: "Аккаунт",
+    toInstagram: "Подключить Instagram",
+    toPlan: "Выбрать тариф",
+    instagramGate: "Instagram подключается в настройках профиля.",
+    planGate: "Тарифы и оплата в настройках профиля.",
+    renewGate: (n: number) =>
+      n > 0 ? `Тариф заканчивается через ${n} ${pluralRu(n, "день", "дня", "дней")}.` : "Тариф заканчивается сегодня.",
+  },
+
   settings: {
     title: "Настройки",
-    lead: "Язык, почта для входа, пароль и документы. Нишу можно перенастроить во вкладке «Студия».",
+    lead: "Язык, почта для входа, пароль и документы.",
     language: "Язык / Language",
     languageNote: "Применяется ко всему кабинету и сохраняется в аккаунте.",
     russian: "Русский",

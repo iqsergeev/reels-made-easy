@@ -34,10 +34,10 @@ describe("cabinet dictionaries", () => {
     expect(ru.calendar.captionShowMore).toBe("Показать полностью");
     expect(ru.calendar.codeWordLabel).toBe("Кодовое слово");
     expect(ru.calendar.typeReach).toBe("Охватный");
-    expect(ru.calendar.typeRegular).toBe("Обычный");
+    expect(ru.calendar.typeRegular).toBe("На вашем видео");
     expect(ru.calendar.typeExpert).toBe("Экспертный");
     expect(en.calendar.typeReach).toBe("Reach");
-    expect(en.calendar.typeRegular).toBe("Regular");
+    expect(en.calendar.typeRegular).toBe("On your video");
     expect(en.calendar.typeExpert).toBe("Expert");
     expect(en.calendar.captionLabel).toBe("Caption");
     expect("slotsTitle" in ru.settings).toBe(false);
@@ -72,7 +72,12 @@ describe("cabinet dictionaries", () => {
     expect(enStrings.filter((s) => /\bmemes?\b/i.test(s))).toEqual([]);
 
     expect(ru.studio.reach).toBe("Охватные ролики");
-    expect(ru.studio.regular).toBe("Обычные ролики");
+    expect(ru.studio.regular).toBe("На вашем видео");
+    expect(ru.studio.regularOne).toBe("Рилс на вашем видео");
+    expect(en.studio.regular).toBe("On your video");
+    // Одно название на весь кабинет: вкладка «Студии» и метка «Календаря» совпадают.
+    expect(ru.calendar.typeRegular).toBe(ru.studio.regular);
+    expect(en.calendar.typeRegular).toBe(en.studio.regular);
     expect(ru.studio.expert).toBe("Экспертные ролики");
     expect(ru.studio.soon).toBe("Скоро");
     expect("recommend" in ru.studio).toBe(false);
@@ -135,8 +140,8 @@ describe("plurals and numbers", () => {
   it("upload progress in both languages", () => {
     expect(ru.upload.count(2, 3)).toBe("2 из 3");
     expect(en.upload.count(2, 3)).toBe("2 of 3");
-    expect(ru.upload.caption).toBe("Любые фотки, свои видео — неважно");
-    expect(en.upload.caption).toBe("Any photos, your own videos — doesn't matter");
+    expect(ru.upload.caption).toBe("Загрузите вертикальное видео, где вы в кадре");
+    expect(en.upload.caption).toBe("Upload a vertical video with you in the frame");
     expect(formatUploadProgress(4.1 * MB, 9.8 * MB)).toBe("41% · 4.1 из 9.8 МБ");
     expect(formatUploadProgress(4.1 * MB, 9.8 * MB, "en")).toBe("41% · 4.1 of 9.8 MB");
   });

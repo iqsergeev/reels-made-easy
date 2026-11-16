@@ -1,0 +1,247 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
+vi.mock("@/components/cabinet/PaywallCard", () => ({
+  PaywallCard: () => <section aria-label="paywall-card" />,
+}));
+vi.mock("@/components/cabinet/AccountSettings", () => ({
+  AccountSettings: ({ passwordReset }: { passwordReset?: boolean }) => (
+    <section aria-label="account-settings" data-reset={String(Boolean(passwordReset))} />
+  ),
+}));
+vi.mock("@/lib/auth", () => ({ saveLocale: vi.fn(), savedLocale: vi.fn(async () => null) }));
+
+import { ProfileSettings, type ProfileSettingsProps } from "@/components/cabinet/ProfileSettings";
+import { CabinetTabBar, SECTIONS } from "@/components/cabinet/CabinetNav";
+import { BatchReady } from "@/components/cabinet/BatchReady";
+import { DemoPaywall } from "@/components/cabinet/DemoEnded";
+import { EMPTY_BRIEF, PERIODS } from "@/lib/cabinet-content";
+import { LangProvider } from "@/lib/i18n";
+import { ru } from "@/lib/cabinet-i18n/ru";
+import { en } from "@/lib/cabinet-i18n/en";
+import { PROFILE_SECTIONS, profileAnchor, settingsLinkSection } from "@/lib/profile-sections";
+import { parseConnectReturn } from "@/lib/instagram-connect";
+
+// 16 Nov 2026, 10:00 MSK.
+const now = new Date("2026-11-16T07:00:00.000Z");
+
+function wrap(node: React.ReactNode, lang: "ru" | "en" = "ru") {
+  return render(
+    <LangProvider initialLang={lang} initialSource="saved">
+      {node}
+    </LangProvider>,
+  );
+}
+
+function profile(props: Partial<ProfileSettingsProps> = {}) {
+  const onRenew = vi.fn();
+  const onConnect = vi.fn();
+  wrap(
+    <ProfileSettings
+      brief={{ ...EMPTY_BRIEF, niche: "expert" }}
+      onBriefChange={() => undefined}
+      onBriefSave={() => undefined}
+      username=""
+      autopostActive={false}
+      onConnect={onConnect}
+      onDisconnect={() => undefined}
+      plan="demo"
+      onRenew={onRenew}
+      email="a@b.c"
+      total={42}
+      demoRemaining={1}
+      now={now}
+      {...props}
+    />,
+  );
+  return { onRenew, onConnect };
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+describe("cabinet navigation", () => {
+  it("has three tabs: Studio, Calendar and Profile settings", () => {
+    expect(SECTIONS.map((s) => s.id)).toEqual(["start", "calendar", "profile"]);
+    const onGo = vi.fn();
+    wrap(<CabinetTabBar screen="profile" onGo={onGo} queue={null} />);
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Студия", "Календарь", "Настройки профиля"]);
+    expect(buttons[2]).toHaveAttribute("aria-current", "page");
+    fireEvent.click(buttons[1]!);
+    expect(onGo).toHaveBeenCalledWith("calendar");
+  });
+});
+
+describe("ProfileSettings", () => {
+  it("holds niche, Instagram, plan, referral, language and account in that order", () => {
+    profile();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки профиля");
+    const ids = PROFILE_SECTIONS.map((s) => document.getElementById(profileAnchor(s)));
+    expect(ids.every(Boolean)).toBe(true);
+    for (let i = 1; i < ids.length; i++) {
+      expect(
+        ids[i - 1]!.compareDocumentPosition(ids[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+    expect(screen.getByText("Ниша")).toBeInTheDocument();
+    expect(screen.getByText("Instagram-аккаунт")).toBeInTheDocument();
+    expect(screen.getByText("Реферальная ссылка")).toBeInTheDocument();
+    expect(screen.getByLabelText("account-settings")).toBeInTheDocument();
+  });
+
+  it("shows demo status, what is left and plan cards for users without a subscription", () => {
+    profile({ plan: "demo", demoRemaining: 2 });
+    const plan = document.getElementById(profileAnchor("plan"))!;
+    expect(plan).toHaveTextContent("Демо");
+    expect(plan).toHaveTextContent("В демо осталось 2 ролика с водяным знаком.");
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+  });
+
+  it("shows the plan end for paid users and «Продлить» in the last five days", () => {
+    const { onRenew } = profile({
+      plan: "active",
+      autopostActive: true,
+      subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
+    });
+    const plan = document.getElementById(profileAnchor("plan"))!;
+    expect(plan).toHaveTextContent("Полный доступ");
+    expect(plan).toHaveTextContent("Тариф действует до 19 ноября 2026 г.");
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Продлить" }));
+    expect(onRenew).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the payment card when a paid user is renewing", () => {
+    profile({
+      plan: "active",
+      autopostActive: true,
+      renewing: true,
+      subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
+    });
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+  });
+
+  it("connects Instagram from the profile tab for paid users", () => {
+    const { onConnect } = profile({ plan: "active", autopostActive: true });
+    fireEvent.click(screen.getByRole("button", { name: "Подключить Instagram" }));
+    expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("passes the password-reset flag to account settings", () => {
+    profile({ passwordReset: true });
+    expect(screen.getByLabelText("account-settings")).toHaveAttribute("data-reset", "true");
+  });
+
+  it("renders in English", () => {
+    cleanup();
+    wrap(
+      <ProfileSettings
+        brief={EMPTY_BRIEF}
+        onBriefChange={() => undefined}
+        onBriefSave={() => undefined}
+        username=""
+        autopostActive={false}
+        onConnect={() => undefined}
+        onDisconnect={() => undefined}
+        plan="demo"
+        onRenew={() => undefined}
+        email={null}
+        total={42}
+        demoRemaining={0}
+      />,
+      "en",
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Profile settings");
+    expect(screen.getByText("The demo is used up.")).toBeInTheDocument();
+  });
+});
+
+describe("Studio gates to profile settings", () => {
+  it("demo-ended screen sends to the plan section instead of showing plan cards", () => {
+    const onOpenPlan = vi.fn();
+    wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
+    expect(screen.getByText("Тарифы и оплата в настройках профиля.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
+    expect(onOpenPlan).toHaveBeenCalledTimes(1);
+  });
+
+  function ready(props: Partial<React.ComponentProps<typeof BatchReady>>) {
+    const onOpenProfile = vi.fn();
+    wrap(
+      <BatchReady
+        plan="active"
+        period={PERIODS[0]!}
+        batchId="00000000-0000-0000-0000-000000000000"
+        outputs={[]}
+        totalOutputs={1}
+        nicheLabel="Эксперт"
+        onChanged={() => undefined}
+        onNewBatch={() => undefined}
+        onOpenProfile={onOpenProfile}
+        {...props}
+      />,
+    );
+    return onOpenProfile;
+  }
+
+  it("ready reels without Instagram: a line and a button to the Instagram section", () => {
+    const onOpenProfile = ready({ autopostActive: true, instagramConnected: false });
+    expect(screen.getByText(ru.ready.needInstagram)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Подключить Instagram/ }));
+    expect(onOpenProfile).toHaveBeenCalledWith("instagram");
+  });
+
+  it("used-up demo: no plan cards in Studio, a button to the plan section", () => {
+    const onOpenProfile = ready({ plan: "demo", demoRemaining: 0 });
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
+    expect(onOpenProfile).toHaveBeenCalledWith("plan");
+  });
+});
+
+describe("profile sections helpers", () => {
+  it("maps old ?settings= links to the account section", () => {
+    expect(settingsLinkSection("password")).toEqual({ section: "account", link: "password" });
+    expect(settingsLinkSection("email")).toEqual({ section: "account", link: "email" });
+    expect(settingsLinkSection("other")).toBeNull();
+    expect(settingsLinkSection(null)).toBeNull();
+  });
+
+  it("accepts the new profile OAuth return and keeps the old ones", () => {
+    expect(parseConnectReturn("?ig=profile&connected=instagram&accountId=a1&username=x")).toEqual({
+      from: "profile",
+      ok: true,
+      accountId: "a1",
+      username: "x",
+    });
+    expect(parseConnectReturn("?ig=studio&error=x")?.from).toBe("studio");
+    expect(parseConnectReturn("?ig=evil")).toBeNull();
+  });
+
+  it("new copy uses no long dash", () => {
+    const strings: string[] = [];
+    const walk = (v: unknown) => {
+      if (typeof v === "string") strings.push(v);
+      else if (typeof v === "function") strings.push(String((v as (n: number) => string)(3)));
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    for (const d of [ru, en]) {
+      walk(d.profile);
+      walk(d.nav.profile);
+      walk([
+        d.studio.regular,
+        d.studio.regularOne,
+        d.studio.regularLead,
+        d.calendar.typeRegular,
+        d.ready.needInstagram,
+      ]);
+    }
+    expect(strings.filter((s) => s.includes("—"))).toEqual([]);
+  });
+});

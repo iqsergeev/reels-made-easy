@@ -18,7 +18,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
-      .object({ origin: z.string().max(200), from: z.enum(["onboard", "calendar", "studio"]).default("onboard") })
+      .object({ origin: z.string().max(200), from: z.enum(["onboard", "profile", "calendar", "studio"]).default("onboard") })
       .parse(d),
   )
   .handler(async ({ data, context }) => {

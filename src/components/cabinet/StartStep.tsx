@@ -29,6 +29,7 @@ import {
 } from "@/lib/upload-queue";
 import { applyPickLimit, canStart, uploadLimits } from "@/lib/upload-limits";
 import { Eyebrow } from "./ChoiceChip";
+import { BackingExamples } from "./BackingExamples";
 import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
 import { resolveCodeWords, resolveRewards, type CodeWordMode } from "@/lib/code-words";
 import { optionalReward } from "@/lib/hook-text";
@@ -428,6 +429,9 @@ export function StartStep({
           {error}
         </p>
       )}
+
+      {/* Какое видео нужно: примеры подложек рядом с загрузкой, пока файлы не выбраны. */}
+      {!inline && files.length === 0 && <BackingExamples className="mt-6" />}
 
       {files.length > 0 && (
         <section className="mt-4 max-w-[820px] rounded-lg border border-border bg-card p-3 sm:p-4">

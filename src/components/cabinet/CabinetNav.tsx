@@ -1,4 +1,4 @@
-import { CalendarDays, Wand2, type LucideIcon } from "lucide-react";
+import { CalendarDays, UserCog, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Screen } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -22,11 +22,13 @@ export function isReelsScreen(screen: Screen) {
   );
 }
 
-/** «Настройки» в меню нет: они открываются кнопкой аккаунта вверху (и по ссылкам ?settings=).
+/** Три раздела: «Студия» (сборка роликов), «Календарь» (готовые ролики и публикация)
+ *  и «Настройки профиля» (ниша, Instagram, тариф, рефералка, язык, аккаунт).
  *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
-const SECTIONS: { id: Screen; key: "reels" | "calendar"; icon: LucideIcon }[] = [
+export const SECTIONS: { id: Screen; key: "reels" | "calendar" | "profile"; icon: LucideIcon }[] = [
   { id: REELS_TAB, key: "reels", icon: Wand2 },
   { id: "calendar", key: "calendar", icon: CalendarDays },
+  { id: "profile", key: "profile", icon: UserCog },
 ];
 
 /** «Студия» подсвечена и пока идёт монтаж, и когда ролики готовы. */
@@ -84,7 +86,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      {/* Два раздела: держим их по центру, чтобы на планшете не разъезжались по краям. */}
+      {/* Три раздела: держим их по центру, чтобы на планшете не разъезжались по краям. */}
       <div className="mx-auto flex max-w-[480px]">
         {SECTIONS.map((s) => {
           const active = isActive(s.id, screen);
@@ -95,7 +97,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
               onClick={() => onGo(s.id)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-[60px] flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
+                "flex min-h-[60px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-center text-[11px] font-semibold leading-tight transition-colors",
                 active ? "text-brand" : "text-muted-foreground",
               )}
             >

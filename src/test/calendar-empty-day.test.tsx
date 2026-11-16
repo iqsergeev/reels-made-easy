@@ -32,8 +32,7 @@ function renderCalendar() {
       <AutopostCalendar
         items={items}
         autopostActive={false}
-        onConnect={() => undefined}
-        onDisconnect={() => undefined}
+        onOpenProfile={() => undefined}
         onCreate={() => undefined}
         onAddReels={onAddReels}
         now={now}

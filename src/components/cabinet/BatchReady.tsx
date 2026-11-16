@@ -3,7 +3,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Download, LoaderCircle, Lock, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Eyebrow } from "./ChoiceChip";
-import { PaywallCard } from "./PaywallCard";
+import { ProfileGate } from "./ProfileGate";
+import type { ProfileSection } from "@/lib/profile-sections";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { type Period } from "@/lib/cabinet-content";
 import { formatSlotStamp } from "@/lib/calendar-slots";
@@ -15,21 +16,19 @@ import { SOURCE_ACCEPT } from "@/lib/upload-queue";
 /** Готовая партия: настоящие ролики текущей партии. В демо сервер отдаёт только три. */
 export function BatchReady({
   plan,
-  email,
   period,
   batchId,
   outputs,
-  totalOutputs,
   nicheLabel,
   demoRemaining = 0,
   autopostActive = false,
   instagramConnected = false,
   onChanged,
   onNewBatch,
+  onOpenProfile,
   renderUpload,
 }: {
   plan: Plan;
-  email: string | null;
   period: Period;
   batchId: string;
   outputs: CabinetOutput[];
@@ -43,6 +42,8 @@ export function BatchReady({
   onChanged: () => void;
   /** Запасной путь без встроенной загрузки: открыть экран загрузки. */
   onNewBatch: () => void;
+  /** Instagram и тарифы — во вкладке «Настройки профиля»: открыть нужный раздел. */
+  onOpenProfile: (section: ProfileSection) => void;
   /**
    * Встроенная загрузка: кнопка «Выбрать файл» открывает системный выбор файлов,
    * и выбранные файлы грузятся прямо здесь (тот же StartStep, те же проверки и лимиты).
@@ -126,7 +127,12 @@ export function BatchReady({
             </Button>
           )}
           {autopostActive && !instagramConnected && (
-            <p className="self-center text-sm text-muted-foreground">{t.ready.needInstagram}</p>
+            <ProfileGate
+              className="w-full basis-full"
+              text={t.ready.needInstagram}
+              action={t.profile.toInstagram}
+              onAction={() => onOpenProfile("instagram")}
+            />
           )}
           <Button variant="outline" size="xl" className="w-full min-w-0 max-w-full sm:w-auto" onClick={pickFiles}>
             <Upload aria-hidden="true" />
@@ -203,9 +209,7 @@ export function BatchReady({
                   variant="secondary"
                   size="sm"
                   className="h-auto min-h-8 w-full basis-full whitespace-normal py-1.5 text-xs"
-                  onClick={() =>
-                    document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "start" })
-                  }
+                  onClick={() => onOpenProfile("plan")}
                 >
                   <Lock aria-hidden="true" /> {t.ready.publishCalendar}
                 </Button>
@@ -224,7 +228,14 @@ export function BatchReady({
           {inlineUpload}
         </div>
       )}
-      {demo && demoRemaining <= 0 && <PaywallCard email={email} total={totalOutputs} />}
+      {demo && demoRemaining <= 0 && (
+        <ProfileGate
+          className="mt-7"
+          text={t.profile.planGate}
+          action={t.profile.toPlan}
+          onAction={() => onOpenProfile("plan")}
+        />
+      )}
     </>
   );
 }

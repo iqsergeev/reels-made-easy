@@ -2,12 +2,13 @@ import { Instagram, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { SubscriptionUntil } from "./SubscriptionUntil";
+import { profileAnchor } from "@/lib/profile-sections";
 
 /** Якорь блока: после возврата с OAuth сразу прокручиваем сюда. */
-export const INSTAGRAM_ACCOUNT_ANCHOR = "instagram-account";
+export const INSTAGRAM_ACCOUNT_ANCHOR = profileAnchor("instagram");
 
 /**
- * «Instagram-аккаунт» в настройках ниши. Тот же OAuth Zernio, что в «Календаре»:
+ * «Instagram-аккаунт» во вкладке «Настройки профиля». OAuth Zernio:
  * платным — сразу подключение и срок тарифа, остальным — что автопубликация входит в подписку.
  */
 export function InstagramAccountCard({

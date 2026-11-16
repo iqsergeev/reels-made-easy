@@ -19,8 +19,13 @@ export function isUserProfile(profile: { name?: unknown; externalId?: unknown } 
   );
 }
 
-/** Куда вернуться после OAuth: из онбординга, «Календаря» или настроек ниши в «Студии». */
-export type ConnectFrom = "onboard" | "calendar" | "studio";
+/**
+ * Куда вернуться после OAuth: из онбординга или из «Настроек профиля».
+ * calendar и studio — старые адреса возврата (до вкладки профиля): их тоже принимаем
+ * и открываем раздел Instagram в «Настройках профиля».
+ */
+export type ConnectFrom = "onboard" | "profile" | "calendar" | "studio";
+export const CONNECT_FROM: readonly ConnectFrom[] = ["onboard", "profile", "calendar", "studio"];
 export const IG_PARAM = "ig";
 
 /**
@@ -62,8 +67,8 @@ const RETURN_PARAMS = [IG_PARAM, "connected", "profileId", "accountId", "usernam
 export function parseConnectReturn(search: string): ConnectReturn | null {
   const q = new URLSearchParams(search);
   const raw = q.get(IG_PARAM);
-  if (raw !== "onboard" && raw !== "calendar" && raw !== "studio") return null;
-  const from: ConnectFrom = raw;
+  if (!raw || !(CONNECT_FROM as readonly string[]).includes(raw)) return null;
+  const from = raw as ConnectFrom;
   const accountId = q.get("accountId") ?? "";
   if (q.get("connected") === "instagram" && /^[A-Za-z0-9_-]{1,64}$/.test(accountId)) {
     const username = (q.get("username") ?? "").replace(/^@/, "").slice(0, 60);

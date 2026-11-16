@@ -152,7 +152,7 @@ export const EMPTY_BRIEF: Brief = {
 
 /** Экраны кабинета. Онбординг показывается один раз, пока ниша не выбрана. */
 export type Screen =
-  "onboard" | "start" | "hooks" | "queued" | "magic" | "done" | "memes" | "calendar" | "settings" | "subscribe";
+  "onboard" | "start" | "hooks" | "queued" | "magic" | "done" | "memes" | "calendar" | "profile";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {

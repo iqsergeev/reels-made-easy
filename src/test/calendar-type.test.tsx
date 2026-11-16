@@ -34,8 +34,7 @@ function renderCal(items: CabinetCalendarItem[]) {
         items={items}
         autopostActive
         username="demo"
-        onDisconnect={() => {}}
-        onConnect={() => {}}
+        onOpenProfile={() => {}}
         onCreate={() => {}}
         now={now}
       />
@@ -51,13 +50,13 @@ describe("calendar reel types", () => {
   it("colors month-grid dots by type and shows a legend including expert", () => {
     renderCal([
       item({ kind: "reach", scheduledFor: "2026-11-16T09:00:00+03:00", hook: "Охватный хук" }),
-      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Обычный хук" }),
+      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
 
     const legend = screen.getByRole("list", { name: "Тип ролика" });
     expect(legend).toHaveTextContent("Охватный");
-    expect(legend).toHaveTextContent("Обычный");
+    expect(legend).toHaveTextContent("На вашем видео");
     expect(legend).toHaveTextContent("Экспертный");
     expect(legend.querySelectorAll("li")).toHaveLength(3);
 
@@ -75,15 +74,15 @@ describe("calendar reel types", () => {
   it("puts a type chip on each reel card in the day list", () => {
     renderCal([
       item({ kind: "reach", scheduledFor: "2026-11-16T09:00:00+03:00", hook: "Охватный хук" }),
-      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Обычный хук" }),
+      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
-    const chips = screen.getAllByText(/^(Охватный|Обычный|Экспертный)$/);
+    const chips = screen.getAllByText(/^(Охватный|На вашем видео|Экспертный)$/);
     // 3 legend labels + 3 card chips
     expect(chips).toHaveLength(6);
     const cardOf = (hook: string) => screen.getByText(hook).closest(".flex.cursor-pointer");
     expect(cardOf("Охватный хук")).toHaveTextContent("Охватный");
-    expect(cardOf("Обычный хук")).toHaveTextContent("Обычный");
+    expect(cardOf("Хук на видео клиента")).toHaveTextContent("На вашем видео");
     expect(cardOf("Экспертный хук")).toHaveTextContent("Экспертный");
   });
 });

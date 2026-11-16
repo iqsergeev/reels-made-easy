@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Instagram, LoaderCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -21,7 +21,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard } from "./CalendarReelCard";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
-import { SubscriptionUntil } from "./SubscriptionUntil";
+import { ProfileGate } from "./ProfileGate";
+import type { ProfileSection } from "@/lib/profile-sections";
+import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
 import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-kind";
 
 function parseYearMonth(key: string): { year: number; month: number } {
@@ -33,12 +35,9 @@ export function AutopostCalendar({
   items,
   autopostActive,
   username = "",
-  onDisconnect,
-  onConnect,
+  onOpenProfile,
   onCreate,
   onAddReels,
-  busy = false,
-  error = null,
   now,
   slots = DEFAULT_SLOT_TIMES,
   slotsEditable = false,
@@ -48,22 +47,20 @@ export function AutopostCalendar({
   captionTone = "ty",
   onCaptionSaved,
   subscriptionExpiresAt = null,
-  onRenew,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
-  /** Конец оплаченного тарифа (только у платных): «Тариф действует до …». */
+  /** Конец оплаченного тарифа (только у платных): за пять дней до конца напоминаем продлить. */
   subscriptionExpiresAt?: string | null;
-  /** «Продлить» за пять дней до конца тарифа — к оплате подписки. */
-  onRenew?: () => void;
   username?: string;
-  onDisconnect: () => void;
-  onConnect: () => void;
+  /**
+   * Instagram, тариф и продление живут в «Настройках профиля». Здесь — только строка
+   * с кнопкой, которая открывает нужный раздел вкладки.
+   */
+  onOpenProfile: (section: ProfileSection) => void;
   onCreate: () => void;
   /** «Добавить ролики» в пустом дне (сегодня или позже): открыть «Студию». */
   onAddReels?: () => void;
-  busy?: boolean;
-  error?: "connect" | "disconnect" | null;
   /** Для скриншотов и тестов; по умолчанию текущий момент. */
   now?: Date;
   /** Три времени публикации пользователя по Москве. */
@@ -160,24 +157,34 @@ export function AutopostCalendar({
 
       {editor("header", "mt-4 w-full max-w-[420px]")}
 
+      {/* Тариф и Instagram — во вкладке «Настройки профиля»; здесь строка и кнопка к разделу. */}
       {!autopostActive && (
-        <p className="mt-5 max-w-[760px] text-sm text-muted-foreground">{t.calendar.autopostHint}</p>
+        <ProfileGate
+          className="mt-5"
+          text={t.calendar.autopostHint}
+          action={t.profile.toPlan}
+          onAction={() => onOpenProfile("plan")}
+        />
       )}
 
-      {autopostActive && subscriptionExpiresAt && (
-        <SubscriptionUntil expiresAt={subscriptionExpiresAt} onRenew={onRenew} now={now} className="mt-4 max-w-[420px]" />
+      {autopostActive && subscriptionExpiresAt && subscriptionRenewSoon(subscriptionExpiresAt, nowMs) && (
+        <ProfileGate
+          className="mt-4"
+          tone="accent"
+          text={t.profile.renewGate(subscriptionDaysLeft(subscriptionExpiresAt, nowMs))}
+          action={t.autopost.renew}
+          onAction={() => onOpenProfile("plan")}
+        />
       )}
 
-      {/* Платным — без цены: сразу подключение Instagram. */}
+      {/* Платным — без цены: только подключить Instagram. */}
       {autopostActive && !username && (
-        <div className="mt-5 max-w-[420px]">
-          <p className="text-sm font-semibold">{t.autopost.connectNeeded}</p>
-          <p className="mb-3 mt-1 text-[13px] text-muted-foreground">{t.autopost.requirement}</p>
-          <Button variant="hero" size="lg" disabled={busy} onClick={onConnect}>
-            {busy ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <Instagram aria-hidden="true" />}
-            {t.autopost.connect}
-          </Button>
-        </div>
+        <ProfileGate
+          className="mt-4"
+          text={t.autopost.connectNeeded}
+          action={t.profile.toInstagram}
+          onAction={() => onOpenProfile("instagram")}
+        />
       )}
 
       {items.length === 0 ? (
@@ -359,16 +366,6 @@ export function AutopostCalendar({
         </div>
       )}
 
-      {username && (
-        <Button variant="ghost" size="lg" className="mt-6" disabled={busy} onClick={onDisconnect}>
-          {t.calendar.disconnect}
-        </Button>
-      )}
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error === "disconnect" ? t.calendar.disconnectError : t.autopost.error}
-        </p>
-      )}
     </>
   );
 }
