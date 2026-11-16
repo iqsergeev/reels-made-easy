@@ -33,7 +33,7 @@ describe("StudioTypeTabs", () => {
     expect(tabs[2]).toHaveTextContent("Скоро");
     expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Обычные ролики");
     expect(screen.getByText(ru.studio.regularLead)).toBeInTheDocument();
-    expect(screen.getByText(ru.studio.recommend)).toBeInTheDocument();
+    expect(screen.queryByText(/Сначала выкладывайте охватные ролики/)).toBeNull();
   });
 
   it("switches to reach and shows its description", () => {
