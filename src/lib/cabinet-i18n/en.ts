@@ -130,8 +130,6 @@ export const en: CabinetDict = {
     reachLead: "Your backdrop and a hook on a reach-reel template.",
     regularLead: "A backdrop, a hook, and a short description of the offer.",
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
-    recommend:
-      "Start with reach reels to grow your reach. Then add regular reels with a backdrop. In weeks two or three, once you have an audience, move on to expert reels — they help you monetize.",
     expertTitle: "Expert reels",
     expertBody:
       "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon — this section is on the way.",
@@ -380,6 +378,7 @@ export const en: CabinetDict = {
     scheduled: "scheduled",
     weekdays: ["M", "T", "W", "T", "F", "S", "S"],
     dayEmpty: "No reels on this day.",
+    dayAdd: "Add reels",
     prevMonth: "Previous month",
     nextMonth: "Next month",
     dayLabel: (day, count) => (count ? `${day}, ${count} ${reelWord(count)}` : String(day)),

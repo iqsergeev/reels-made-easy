@@ -706,6 +706,11 @@ function CabinetPage() {
               onDisconnect={() => void disconnectAccount()}
               onConnect={() => void connectInstagram()}
               onCreate={() => go("start")}
+              onAddReels={() => {
+                // Пустой день в календаре → «Студия», вкладка «Обычные ролики» (по умолчанию).
+                changeStudioKind(DEFAULT_STUDIO_KIND);
+                openSection("start");
+              }}
               slots={postingSlots}
               slotsEditable={postingSlotsEditable}
               onSlotsSaved={(slots) => {

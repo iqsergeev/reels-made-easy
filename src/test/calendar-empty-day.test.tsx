@@ -1,0 +1,81 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/posting-slots.functions", () => ({ savePostingSlots: vi.fn() }));
+
+import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
+import { LangProvider } from "@/lib/i18n";
+
+// 16 Nov 2026, 10:00 MSK. One reel on 17 Nov 09:00 MSK.
+const now = new Date("2026-11-16T07:00:00.000Z");
+const items = [
+  {
+    id: "1",
+    hook: "Хук",
+    scheduledFor: "2026-11-17T06:00:00.000Z",
+    publishStatus: "draft",
+    url: "",
+  },
+];
+
+function renderCalendar() {
+  const onAddReels = vi.fn();
+  render(
+    <LangProvider initialLang="ru" initialSource="saved">
+      <AutopostCalendar
+        items={items}
+        autopostActive={false}
+        onConnect={() => undefined}
+        onDisconnect={() => undefined}
+        onCreate={() => undefined}
+        onAddReels={onAddReels}
+        now={now}
+      />
+    </LangProvider>,
+  );
+  return onAddReels;
+}
+
+const day = (n: number) =>
+  screen
+    .getAllByRole("button")
+    .find(
+      (b) =>
+        b.getAttribute("aria-label")?.split(",")[0] === String(n) &&
+        b.textContent?.startsWith(String(n)),
+    )!;
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+describe("AutopostCalendar empty day", () => {
+  it("offers «Добавить ролики» on an empty future day and opens the Studio", () => {
+    const onAddReels = renderCalendar();
+    fireEvent.click(day(20));
+    expect(screen.getByText("В этот день роликов нет.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Добавить ролики" }));
+    expect(onAddReels).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers it on an empty today too", () => {
+    renderCalendar();
+    fireEvent.click(day(16));
+    expect(screen.getByRole("button", { name: "Добавить ролики" })).toBeInTheDocument();
+  });
+
+  it("shows nothing new on a past empty day", () => {
+    renderCalendar();
+    fireEvent.click(day(10));
+    expect(screen.getByText("В этот день роликов нет.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Добавить ролики" })).toBeNull();
+  });
+
+  it("does not show it on a day with reels", () => {
+    renderCalendar();
+    fireEvent.click(day(17));
+    expect(screen.queryByRole("button", { name: "Добавить ролики" })).toBeNull();
+  });
+});

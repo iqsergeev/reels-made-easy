@@ -65,8 +65,10 @@ describe("cabinet dictionaries", () => {
     expect(ru.studio.regular).toBe("Обычные ролики");
     expect(ru.studio.expert).toBe("Экспертные ролики");
     expect(ru.studio.soon).toBe("Скоро");
-    expect(ru.studio.recommend).toMatch(/охватные ролики/i);
-    expect(ru.studio.recommend).toMatch(/экспертным/i);
+    expect("recommend" in ru.studio).toBe(false);
+    expect("recommend" in en.studio).toBe(false);
+    expect(ru.calendar.dayAdd).toBe("Добавить ролики");
+    expect(en.calendar.dayAdd).toBe("Add reels");
     expect(en.studio.reach).toBe("Reach reels");
     expect(en.studio.expert).toBe("Expert reels");
     const studioRu: string[] = [];

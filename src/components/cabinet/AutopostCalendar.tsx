@@ -32,6 +32,7 @@ export function AutopostCalendar({
   onDisconnect,
   onConnect,
   onCreate,
+  onAddReels,
   busy = false,
   error = null,
   now,
@@ -45,6 +46,8 @@ export function AutopostCalendar({
   onDisconnect: () => void;
   onConnect: () => void;
   onCreate: () => void;
+  /** «Добавить ролики» в пустом дне (сегодня или позже): открыть «Студию». */
+  onAddReels?: () => void;
   busy?: boolean;
   error?: "connect" | "disconnect" | null;
   /** Для скриншотов и тестов; по умолчанию текущий момент. */
@@ -273,6 +276,12 @@ export function AutopostCalendar({
             {editor("day", "")}
             {selectedItems.length === 0 && (
               <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
+            )}
+            {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
+            {selectedItems.length === 0 && onAddReels && selected >= today && (
+              <Button variant="hero" size="lg" className="mt-1 w-full sm:w-auto" onClick={onAddReels}>
+                {t.calendar.dayAdd}
+              </Button>
             )}
               {selectedItems.map((item) => {
                 const past = Date.parse(item.scheduledFor) <= nowMs;
