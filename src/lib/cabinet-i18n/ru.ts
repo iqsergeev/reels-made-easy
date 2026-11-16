@@ -286,10 +286,10 @@ export const ru = {
   },
 
   memes: {
-    cardButton: "Собрать мем-ролик",
+    cardButton: "Собрать охватный ролик",
     back: "К Студии",
     eyebrow: "Формат, который залетает",
-    title: "Мемы",
+    title: "Охватные ролики",
     shotTitle: "Кадр, где ты смотришь в камеру",
     shot: (i: number) => `кадр ${i}`,
     lineTitle: "Фраза на первом кадре",
@@ -300,7 +300,7 @@ export const ru = {
       "Когда снял сторис, а звук не записался",
     ],
     ownLine: "Или напиши свою",
-    clipTitle: "Мем для второго кадра",
+    clipTitle: "Ролик для второго кадра",
     clips: {
       door: { title: "Хлопок дверью", mood: "резкий финал" },
       sigh: { title: "Тяжёлый вздох", mood: "«ну опять»" },
@@ -309,7 +309,7 @@ export const ru = {
       phone: { title: "Залипание в телефон", mood: "прокрастинация" },
       joy: { title: "Внезапный восторг", mood: "получилось" },
     } as Record<string, { title: string; mood: string }>,
-    uploadOwn: "Загрузить свой мем",
+    uploadOwn: "Загрузить свой ролик",
     build: (n: number) => `Собрать ${n} ${reelWord(n)}`,
     demoNote: "В демо собирается один ролик с водяным знаком.",
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CABINET_DICTS } from "@/lib/cabinet-i18n";
 import { en } from "@/lib/cabinet-i18n/en";
 import { pluralRu, ru } from "@/lib/cabinet-i18n/ru";
+import { CONTENT } from "@/lib/landing-content";
 import { formatUploadProgress } from "@/lib/upload-queue";
 import { applyPickLimit, uploadLimits } from "@/lib/upload-limits";
 import { validateNewEmail, validatePasswordChange } from "@/lib/account-settings";
@@ -32,6 +33,33 @@ describe("cabinet dictionaries", () => {
     expect("slotsTitle" in ru.settings).toBe(false);
     expect("slotsTitle" in en.settings).toBe(false);
     expect(ru.settings.lead).not.toMatch(/время публикации/i);
+  });
+  it("shows «охватные ролики» / «reach reels» instead of «мемы» in the UI copy", () => {
+    expect(ru.memes.title).toBe("Охватные ролики");
+    expect(ru.memes.cardButton).toBe("Собрать охватный ролик");
+    expect(en.memes.title).toBe("Reach reels");
+    expect(en.memes.cardButton).toBe("Make a reach reel");
+    expect(CONTENT.ru.memesTitle).toBe("Охватные ролики, которые залетают.");
+    expect(CONTENT.en.memesTitle).toBe("Reach reels that take off.");
+
+    const strings: string[] = [];
+    const walk = (v: unknown) => {
+      if (typeof v === "string") strings.push(v);
+      else if (typeof v === "function") strings.push(String((v as (...a: number[]) => string)(2)));
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    walk(ru.memes);
+    walk(CONTENT.ru);
+    expect(strings.filter((s) => /мем/i.test(s))).toEqual([]);
+    const enStrings: string[] = [];
+    const walkEn = (v: unknown) => {
+      if (typeof v === "string") enStrings.push(v);
+      else if (typeof v === "function") enStrings.push(String((v as (...a: number[]) => string)(2)));
+      else if (v && typeof v === "object") Object.values(v).forEach(walkEn);
+    };
+    walkEn(en.memes);
+    walkEn(CONTENT.en);
+    expect(enStrings.filter((s) => /\bmemes?\b/i.test(s))).toEqual([]);
   });
   it("list arrays have the same length", () => {
     expect(en.paywall.includes(3)).toHaveLength(ru.paywall.includes(3).length);

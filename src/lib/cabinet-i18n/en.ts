@@ -299,10 +299,10 @@ export const en: CabinetDict = {
   },
 
   memes: {
-    cardButton: "Make a meme reel",
+    cardButton: "Make a reach reel",
     back: "Back to Studio",
     eyebrow: "A format that takes off",
-    title: "Memes",
+    title: "Reach reels",
     shotTitle: "A shot of you looking at the camera",
     shot: (i) => `shot ${i}`,
     lineTitle: "Line on the first frame",
@@ -313,7 +313,7 @@ export const en: CabinetDict = {
       "When you filmed a story and the sound didn't record",
     ],
     ownLine: "Or write your own",
-    clipTitle: "Meme for the second shot",
+    clipTitle: "Clip for the second shot",
     clips: {
       door: { title: "Door slam", mood: "sharp ending" },
       sigh: { title: "Heavy sigh", mood: "“here we go again”" },
@@ -322,7 +322,7 @@ export const en: CabinetDict = {
       phone: { title: "Phone scrolling", mood: "procrastination" },
       joy: { title: "Sudden joy", mood: "it worked" },
     },
-    uploadOwn: "Upload your own meme",
+    uploadOwn: "Upload your own clip",
     build: (n) => `Make ${n} ${reelWord(n)}`,
     demoNote: "The demo makes one reel with a watermark.",
   },
