@@ -385,7 +385,9 @@ export const ru = {
     dropHint: "Можно перетащить сразу несколько видео.",
     someSkipped: (n: number) => `Не видео, пропустили: ${n}.`,
     tooMany: (n: number) => `За раз можно загрузить до ${n} видео, взяли первые ${n}.`,
-    uploadRetry: "Повторить загрузку",
+    uploadRetry: "Повторить",
+    dismissUpload: (name: string) => `Убрать ${name}`,
+    broken: (names: string) => `Файл повреждён или не читается, не загрузили: ${names}.`,
   },
 
   reach: {

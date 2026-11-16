@@ -12,6 +12,7 @@ vi.mock("@/lib/video-preview", () => ({
   VIDEO_PREVIEW_TIME: 0.001,
   videoPreviewSrc: (url: string) => url,
   captureVideoPoster: vi.fn().mockResolvedValue("data:image/jpeg;base64,xx"),
+  probeVideoMetadata: vi.fn().mockResolvedValue(false),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/resumable-upload", () => ({ createVideoUpload: vi.fn() }));
@@ -21,6 +22,13 @@ import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
+
+/** Похожее на настоящее видео: заголовок ftyp и размер больше порога битого файла. */
+function vid(name: string, type = "video/mp4") {
+  const head = new Uint8Array(2048);
+  head.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
+  return new File([head], name, { type });
+}
 
 const a = { path: "u/1-a.mp4", name: "a.mp4", size: 100, contentType: "video/mp4", url: "https://x/a.mp4", lastUsedAt: null };
 const b = { ...a, path: "u/2-b.mp4", name: "b.mp4", url: "https://x/b.mp4", lastUsedAt: "2026-11-09T00:00:00Z" };
@@ -124,8 +132,77 @@ describe("SharedBackingsView («Ваши подложки» над вкладк�
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File(["x"], "doc.pdf", { type: "application/pdf" })] } });
     expect(await screen.findByRole("alert")).toHaveTextContent(ru.backings.videoOnly);
-    fireEvent.change(input, { target: { files: [new File(["x"], "clip.mp4", { type: "video/mp4" })] } });
+    fireEvent.change(input, { target: { files: [vid("clip.mp4", "video/mp4")] } });
     await waitFor(() => expect(onUpload).toHaveBeenCalled());
+  });
+
+  it("opens the file picker through a label, not click() on a hidden input", () => {
+    renderBlock();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(input.id).toBeTruthy();
+    expect(input.className).toMatch(/sr-only/);
+    expect(input.style.display).not.toBe("none");
+    const picker = screen.getByRole("button", { name: ru.backings.uploadNew });
+    expect(picker.tagName).toBe("LABEL");
+    expect(picker.getAttribute("for")).toBe(input.id);
+    cleanup();
+    renderBlock({}, { expand: false });
+    const collapsedPicker = screen.getByRole("button", { name: ru.backings.uploadNew });
+    expect(collapsedPicker.tagName).toBe("LABEL");
+    expect(collapsedPicker.getAttribute("for")).toBe((document.querySelector('input[type="file"]') as HTMLInputElement).id);
+  });
+
+  it("keeps the picked files although Chrome empties the live FileList on value reset", async () => {
+    const { onUpload } = renderBlock();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const live: File[] = [vid("clip.mp4")];
+    Object.defineProperty(input, "files", { configurable: true, get: () => live });
+    Object.defineProperty(input, "value", {
+      configurable: true,
+      get: () => "",
+      set: () => {
+        live.length = 0;
+      },
+    });
+    fireEvent.change(input);
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not upload a broken video and says which file", async () => {
+    const { onUpload } = renderBlock();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(["hello!"], "fake.mp4", { type: "video/mp4" }), vid("good.mp4")] },
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(ru.backings.broken("fake.mp4"));
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(1));
+    expect(((onUpload as ReturnType<typeof vi.fn>).mock.calls[0]![0] as File).name).toBe("good.mp4");
+  });
+
+  it("stays open with «Повторить» when an upload fails, then retries", async () => {
+    let calls = 0;
+    const onUpload = vi.fn(() => (++calls === 1 ? Promise.reject(new Error("net")) : Promise.resolve(undefined)));
+    renderBlock({ backings: [], selectedPaths: [], onUpload });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [vid("one.mp4")] } });
+    const retry = await screen.findByRole("button", { name: ru.backings.uploadRetry });
+    expect(screen.getByRole("alert")).toHaveTextContent(ru.backings.uploadError);
+    expect(screen.queryByRole("button", { name: ru.backings.show })).toBeNull();
+    fireEvent.click(retry);
+    await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2));
+  });
+
+  it("does not collapse while a failed upload is on screen", async () => {
+    const onUpload = vi.fn().mockRejectedValue(new Error("net"));
+    renderBlock({ onUpload });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [vid("one.mp4"), vid("two.mp4")] } });
+    expect(await screen.findAllByRole("button", { name: ru.backings.uploadRetry })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: ru.backings.hide }));
+    expect(screen.getAllByRole("button", { name: ru.backings.uploadRetry })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: ru.backings.dismissUpload("one.mp4") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.backings.dismissUpload("two.mp4") }));
+    expect(screen.getByText(ru.backings.countLine(2))).toBeInTheDocument();
   });
 
   it("picks the most recently used one as «Последняя»", () => {
@@ -172,8 +249,8 @@ describe("SharedBackingsView («Ваши подложки» над вкладк�
     fireEvent.change(input, {
       target: {
         files: [
-          new File(["a"], "one.mp4", { type: "video/mp4" }),
-          new File(["b"], "two.mp4", { type: "video/mp4" }),
+          vid("one.mp4", "video/mp4"),
+          vid("two.mp4", "video/mp4"),
           new File(["c"], "skip.pdf", { type: "application/pdf" }),
         ],
       },
@@ -190,8 +267,8 @@ describe("SharedBackingsView («Ваши подложки» над вкладк�
       dataTransfer: {
         types: ["Files"],
         files: [
-          new File(["a"], "one.mp4", { type: "video/mp4" }),
-          new File(["b"], "two.MOV", { type: "" }),
+          vid("one.mp4", "video/mp4"),
+          vid("two.MOV", ""),
         ],
       },
     });

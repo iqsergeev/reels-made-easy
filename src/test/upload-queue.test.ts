@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   formatUploadProgress,
   BACKING_UPLOAD_CONCURRENCY,
@@ -9,6 +9,7 @@ import {
   videoContentType,
   sourceContentType,
   isImageType,
+  isReadableVideo,
   type UploadItem,
 } from "../lib/upload-queue";
 
@@ -124,3 +125,25 @@ describe("backing uploads", () => {
   });
 });
 
+
+describe("isReadableVideo (битые файлы до загрузки)", () => {
+  const withHead = (bytes: number[], size = 4096) => {
+    const buf = new Uint8Array(size);
+    buf.set(bytes);
+    return new File([buf], "x.mp4", { type: "video/mp4" });
+  };
+  it("accepts MP4/MOV, WebM and AVI headers without asking the browser", async () => {
+    const probe = vi.fn().mockResolvedValue(false);
+    expect(await isReadableVideo(withHead([0, 0, 0, 0x18, ...Array.from("ftypqt  ", (c) => c.charCodeAt(0))]), probe)).toBe(true);
+    expect(await isReadableVideo(withHead([0x1a, 0x45, 0xdf, 0xa3]), probe)).toBe(true);
+    expect(await isReadableVideo(withHead(Array.from("RIFF\0\0\0\0AVI ", (c) => c.charCodeAt(0))), probe)).toBe(true);
+    expect(probe).not.toHaveBeenCalled();
+  });
+  it("rejects tiny files and text renamed to .mp4", async () => {
+    expect(await isReadableVideo(new File(["hello!"], "fake.mp4", { type: "video/mp4" }))).toBe(false);
+    expect(await isReadableVideo(new File(["x".repeat(5000)], "fake.mp4", { type: "video/mp4" }))).toBe(false);
+  });
+  it("falls back to the browser probe for unknown headers", async () => {
+    expect(await isReadableVideo(new File(["x".repeat(5000)], "odd.mp4"), () => Promise.resolve(true))).toBe(true);
+  });
+});

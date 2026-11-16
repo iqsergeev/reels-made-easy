@@ -86,3 +86,28 @@ export function captureVideoPoster(file: File, timeoutMs = 4000): Promise<string
     video.src = url;
   });
 }
+
+/** Браузер смог прочитать метаданные видео (размер кадра). Тайм-аут - считаем, что смог. */
+export function probeVideoMetadata(file: File, timeoutMs = 4000): Promise<boolean> {
+  if (typeof document === "undefined") return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(true), timeoutMs);
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.addEventListener("loadedmetadata", () => finish(video.videoWidth > 0 && video.videoHeight > 0), { once: true });
+    video.addEventListener("error", () => finish(false), { once: true });
+    video.src = url;
+  });
+}
