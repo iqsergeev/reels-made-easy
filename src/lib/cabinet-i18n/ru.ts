@@ -155,6 +155,8 @@ export const ru = {
 
   niche: {
     aria: "Ниша",
+    sectionTitle: "Настройки ниши",
+    sectionLead: "Ниша для следующих роликов и аккаунт Instagram для публикации.",
     title: "Ниша",
     none: "Не выбрана",
     saved: "Сохранили. Следующие ролики соберём под эту нишу.",
@@ -163,6 +165,13 @@ export const ru = {
     productPlaceholder: "Например: консультации по питанию",
     save: "Сохранить",
     cancel: "Отмена",
+  },
+
+  igAccount: {
+    title: "Instagram-аккаунт",
+    connected: "Подключён",
+    notConnected: "Не подключён",
+    connectedNote: "Автопубликация идёт в этот аккаунт. В подписку входит один аккаунт Instagram.",
   },
 
   codeWords: {
@@ -273,7 +282,7 @@ export const ru = {
     publish: "Опубликовать",
     publishCalendar: "Опубликовать через календарь",
     calendarSlot: (stamp: string) => `В календаре: ${stamp}`,
-    needInstagram: "Подключи Instagram во вкладке «Календарь».",
+    needInstagram: "Подключи Instagram в настройках ниши ниже.",
   },
 
   memes: {

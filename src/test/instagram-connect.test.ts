@@ -24,6 +24,7 @@ describe("instagram connect helpers", () => {
   });
   it("builds the return url and parses Zernio's answer", () => {
     expect(connectReturnUrl("https://trygrowig.com", "onboard")).toBe("https://trygrowig.com/cabinet?ig=onboard");
+    expect(connectReturnUrl("https://trygrowig.com", "studio")).toBe("https://trygrowig.com/cabinet?ig=studio");
     expect(
       parseConnectReturn("?ig=onboard&connected=instagram&profileId=p1&accountId=acc_1&username=coffee.spb"),
     ).toEqual({ from: "onboard", ok: true, accountId: "acc_1", username: "coffee.spb" });
@@ -32,6 +33,9 @@ describe("instagram connect helpers", () => {
       ok: false,
       error: "access_denied",
     });
+    expect(
+      parseConnectReturn("?ig=studio&connected=instagram&accountId=acc_2&username=baker.msk"),
+    ).toEqual({ from: "studio", ok: true, accountId: "acc_2", username: "baker.msk" });
     expect(parseConnectReturn("?ig=onboard&connected=instagram&accountId=../x")).toMatchObject({ ok: false });
     expect(parseConnectReturn("?payment=success")).toBeNull();
   });
