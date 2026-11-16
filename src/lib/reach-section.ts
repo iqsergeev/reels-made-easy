@@ -25,8 +25,8 @@ export const REACH_TEMPLATE_BUCKET = "reach-templates";
 export const REACH_TEMPLATE_MAX_BYTES = 200 * 1024 * 1024;
 /** Сколько своих шаблонов клиент может держать в разборе одновременно. */
 export const REACH_PENDING_UPLOADS_MAX = 3;
-/** Сколько прошлых подложек показываем на выбор. */
-export const REACH_BACKINGS_MAX = 6;
+/** Сколько сохранённых подложек («Ваши подложки») показываем на выбор. */
+export const REACH_BACKINGS_MAX = 24;
 
 export type ReachLayerLike = {
   content: string;
@@ -173,6 +173,47 @@ export function reusableBackings(rows: readonly BackingRow[], userId: string, ma
     if (out.length >= max) break;
   }
   return out;
+}
+
+/**
+ * Путь подложки, который можно сохранить в «Ваши подложки» (user_backings, 0021):
+ * своя папка в reel-source-videos, без «..» и не служебная копия из reach/.
+ */
+export function isOwnBackingPath(userId: string, path: string): boolean {
+  return (
+    !!userId &&
+    path.length > userId.length + 1 &&
+    path.length <= 700 &&
+    path.startsWith(`${userId}/`) &&
+    !path.includes("..") &&
+    !path.startsWith(`${userId}/reach/`)
+  );
+}
+
+export type SavedBackingRow = BackingRow & { last_used_at: string | null };
+
+/**
+ * «Ваши подложки» по порядку: сначала последняя использованная в охватном ролике,
+ * потом остальные использованные, потом никогда не использованные; среди равных - свежие.
+ * Первая в списке выбрана по умолчанию.
+ */
+export function sortSavedBackings<T extends SavedBackingRow>(rows: readonly T[], userId: string, max = REACH_BACKINGS_MAX): T[] {
+  return rows
+    .filter((r) => isOwnBackingPath(userId, r.object_path) && (r.content_type ?? "").startsWith("video/"))
+    .sort(
+      (a, b) =>
+        (b.last_used_at ?? "").localeCompare(a.last_used_at ?? "") ||
+        b.created_at.localeCompare(a.created_at) ||
+        a.object_path.localeCompare(b.object_path),
+    )
+    .slice(0, max);
+}
+
+/** Таблицы ещё нет (миграция не применена): PostgREST PGRST205 или Postgres 42P01. */
+export function isMissingRelation(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === "PGRST205" || error.code === "42P01") return true;
+  return /relation .* does not exist|could not find the table/i.test(error.message ?? "");
 }
 
 /** Путь своего шаблона клиента в бакете reach-templates (совпадает с reachObjectPaths воркера). */

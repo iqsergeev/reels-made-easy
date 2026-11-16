@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, LoaderCircle, Sparkles, Upload, UserRound } from "lucide-react";
+import { Check, LoaderCircle, Sparkles, Trash2, Upload, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -25,8 +25,10 @@ import {
 } from "@/lib/reach-section";
 import {
   createReachBatches,
+  deleteReachBacking,
   finishReachTemplateUpload,
   getReachStudio,
+  saveReachBacking,
   startReachTemplateUpload,
   type ReachBacking,
   type ReachOwnUpload,
@@ -39,6 +41,8 @@ export type ReachStudioData = {
   templates: ReachTemplateCard[];
   ownUploads: ReachOwnUpload[];
   backings: ReachBacking[];
+  /** «Ваши подложки» хранятся в user_backings (0021): можно удалять. Без миграции - только выбор. */
+  backingLibrary?: boolean;
   allowance: number;
   active: boolean;
   inWork: number;
@@ -58,8 +62,10 @@ type ViewProps = {
   onCodeWord?: ((patch: CodeWordPatch) => void) | undefined;
   /** Поставить в очередь: шаблоны (пусто = автоподбор) и подложка. */
   onBuild: (args: { templateIds: string[]; auto: boolean; backing: ReachBacking; codeWord: string; reward: string }) => Promise<{ ok: boolean; error?: string; count?: number }>;
-  /** Загрузить новую подложку; возвращает её для выбора. */
+  /** Загрузить новую подложку; она сохраняется в «Ваши подложки» и возвращается для выбора. */
   onUploadBacking: (file: File, onProgress: (percent: number) => void) => Promise<ReachBacking>;
+  /** Удалить свою подложку из «Ваших подложек» вместе с файлом. */
+  onDeleteBacking?: ((path: string) => Promise<{ ok: boolean; error?: string }>) | undefined;
   onUploadTemplate: (args: {
     file: File;
     hookText: string;
@@ -82,6 +88,7 @@ export function ReachStudioView({
   onCodeWord,
   onBuild,
   onUploadBacking,
+  onDeleteBacking,
   onUploadTemplate,
   onOpenCalendar,
   onOpenPlan,
@@ -99,6 +106,8 @@ export function ReachStudioView({
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<number | null>(null);
   const [ownOpen, setOwnOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
 
   useEffect(() => {
     setBackings((prev) => {
@@ -114,6 +123,33 @@ export function ReachStudioView({
   const autoCount = autoPickCount(max, templates.length);
   const count = auto ? autoCount : selected.length;
   const backing = backings.find((b) => b.path === backingPath) ?? null;
+  const canDelete = Boolean(data.backingLibrary && onDeleteBacking);
+  // «Последняя» - подложка, которая позже всех ушла в охватный ролик (она же выбрана по умолчанию).
+  const lastUsedPath = backings.reduce<ReachBacking | null>(
+    (best, b) => (b.lastUsedAt && (!best?.lastUsedAt || b.lastUsedAt > best.lastUsedAt) ? b : best),
+    null,
+  )?.path;
+
+  const removeBacking = async (path: string) => {
+    if (!onDeleteBacking) return;
+    setError(null);
+    setDeleting(path);
+    try {
+      const res = await onDeleteBacking(path);
+      if (!res.ok) {
+        setError(res.error ? t.serverError(res.error) : t.reach.backingDeleteError);
+        return;
+      }
+      const rest = backings.filter((b) => b.path !== path);
+      setBackings(rest);
+      if (backingPath === path) setBackingPath(rest[0]?.path ?? null);
+    } catch {
+      setError(t.reach.backingDeleteError);
+    } finally {
+      setDeleting(null);
+      setConfirmDelete(null);
+    }
+  };
 
   const toggle = (id: string) => {
     setAuto(false);
@@ -169,6 +205,12 @@ export function ReachStudioView({
         return;
       }
       setQueued(res.count ?? count);
+      // Эта подложка теперь последняя: в следующий раз она выбрана первой.
+      const usedAt = new Date().toISOString();
+      setBackings((prev) => {
+        const used = prev.find((b) => b.path === backing.path);
+        return used ? [{ ...used, lastUsedAt: usedAt }, ...prev.filter((b) => b.path !== backing.path)] : prev;
+      });
       setSelected([]);
       setAuto(false);
     } finally {
@@ -292,25 +334,69 @@ export function ReachStudioView({
       <div className="-mx-6 mt-3 flex snap-x scroll-px-6 gap-3 overflow-x-auto px-6 pb-2 sm:mx-0 sm:px-0">
         {backings.map((b) => {
           const on = b.path === backingPath;
+          const asking = confirmDelete === b.path;
           return (
-            <button
-              key={b.path}
-              type="button"
-              aria-pressed={on}
-              aria-label={t.reach.backingUse(b.name)}
-              onClick={() => setBackingPath(b.path)}
-              className={cn(
-                "relative w-[104px] shrink-0 snap-start overflow-hidden rounded-lg border-2 bg-stage sm:w-[120px]",
-                on ? "border-peach" : "border-transparent hover:border-input",
+            <div key={b.path} className="relative w-[104px] shrink-0 snap-start sm:w-[120px]">
+              <button
+                type="button"
+                aria-pressed={on}
+                aria-label={t.reach.backingUse(b.name)}
+                onClick={() => setBackingPath(b.path)}
+                className={cn(
+                  "relative block w-full overflow-hidden rounded-lg border-2 bg-stage",
+                  on ? "border-peach" : "border-transparent hover:border-input",
+                )}
+              >
+                <video src={`${b.url}#t=0.5`} muted playsInline preload="metadata" className="aspect-[9/16] w-full object-cover" />
+                {on && (
+                  <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
+                    <Check className="size-4" aria-hidden="true" />
+                  </span>
+                )}
+                {b.path === lastUsedPath && (
+                  <span className="absolute inset-x-1.5 bottom-1.5 truncate rounded-full bg-black/60 px-1.5 py-0.5 text-center text-[10px] font-semibold text-white">
+                    {t.reach.backingLast}
+                  </span>
+                )}
+              </button>
+              {canDelete && !asking && (
+                <button
+                  type="button"
+                  aria-label={t.reach.backingDelete(b.name)}
+                  disabled={deleting !== null || busy}
+                  onClick={() => setConfirmDelete(b.path)}
+                  className="absolute left-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 disabled:opacity-50"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                </button>
               )}
-            >
-              <video src={`${b.url}#t=0.5`} muted playsInline preload="metadata" className="aspect-[9/16] w-full object-cover" />
-              {on && (
-                <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
-                  <Check className="size-4" aria-hidden="true" />
-                </span>
+              {canDelete && asking && (
+                <div
+                  role="group"
+                  aria-label={t.reach.backingDeleteAsk}
+                  className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg bg-black/75 p-2 text-center text-xs font-semibold text-white"
+                >
+                  <span>{t.reach.backingDeleteAsk}</span>
+                  <button
+                    type="button"
+                    disabled={deleting !== null}
+                    onClick={() => void removeBacking(b.path)}
+                    className="flex h-8 w-full items-center justify-center gap-1 rounded-full bg-destructive px-2 text-destructive-foreground disabled:opacity-60"
+                  >
+                    {deleting === b.path && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                    {t.reach.backingDeleteYes}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting !== null}
+                    onClick={() => setConfirmDelete(null)}
+                    className="h-8 w-full rounded-full bg-white/15 px-2 disabled:opacity-60"
+                  >
+                    {t.reach.backingDeleteNo}
+                  </button>
+                </div>
               )}
-            </button>
+            </div>
           );
         })}
         <label
@@ -541,7 +627,7 @@ export function ReachStudio({
   onQueued,
   onOpenCalendar,
   onOpenPlan,
-}: Omit<ViewProps, "data" | "onBuild" | "onUploadBacking" | "onUploadTemplate"> & {
+}: Omit<ViewProps, "data" | "onBuild" | "onUploadBacking" | "onDeleteBacking" | "onUploadTemplate"> & {
   niche: string | null;
   onQueued: () => void;
 }) {
@@ -551,6 +637,8 @@ export function ReachStudio({
   const create = useServerFn(createReachBatches);
   const startUpload = useServerFn(startReachTemplateUpload);
   const finishUpload = useServerFn(finishReachTemplateUpload);
+  const saveBacking = useServerFn(saveReachBacking);
+  const removeBacking = useServerFn(deleteReachBacking);
   const [data, setData] = useState<ReachStudioData | null>(null);
   const [failed, setFailed] = useState(false);
   const userId = useRef<string | null>(null);
@@ -631,7 +719,20 @@ export function ReachStudio({
           onProgress: (loaded, total) => onProgress(uploadPercent(loaded, total)),
         });
         await upload.start();
-        return { path, name: file.name.slice(0, 255), size: file.size, contentType, url: URL.createObjectURL(file) };
+        const saved = { path, name: file.name.slice(0, 255), size: file.size, contentType };
+        // Сохраняем в «Ваши подложки». Не вышло - подложка всё равно доступна сейчас
+        // и сохранится при сборке охватного ролика.
+        try {
+          const res = await saveBacking({ data: saved });
+          if (!res.ok) console.error("save backing failed", res.error);
+        } catch (e) {
+          console.error("save backing failed", e);
+        }
+        return { ...saved, url: URL.createObjectURL(file), lastUsedAt: null };
+      }}
+      onDeleteBacking={async (path) => {
+        const res = await removeBacking({ data: { path } });
+        return res.ok ? { ok: true } : { ok: false, error: res.error };
       }}
       onUploadTemplate={async ({ file, hookText, person, library, sourceUrl }) => {
         const contentType = /\.mov$/i.test(file.name) || file.type === "video/quicktime" ? "video/quicktime" : "video/mp4";

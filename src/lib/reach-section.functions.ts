@@ -11,26 +11,40 @@ import { isOwnerTestUser } from "./owner-test";
 import { isMissingColumn } from "./reel-batches.functions";
 import {
   REACH_MAX_PER_REQUEST,
+  REACH_BACKINGS_MAX,
   REACH_PENDING_UPLOADS_MAX,
   REACH_SOURCE_BUCKET,
   REACH_TEMPLATE_BUCKET,
   REACH_TEMPLATE_MAX_BYTES,
   autoPickCount,
+  isMissingRelation,
+  isOwnBackingPath,
   manualHookLayers,
   ownTemplateSourcePath,
   pickAutoTemplates,
   reachAllowance,
   reachBackingCopyPath,
   reusableBackings,
+  sortSavedBackings,
   templateHookText,
   type BackingRow,
+  type SavedBackingRow,
   type ReachTemplateCard,
 } from "./reach-section";
+import { markBackingUsed, rememberBackings } from "./user-backings.server";
 
 const SIGNED_URL_TTL = 3600;
 /** Свои шаблоны клиента, которые ещё разбираются или не получились: показываем статус. */
 export type ReachOwnUpload = { id: string; hook: string; status: "pending" | "analyzing" | "ready" | "needs_review" | "failed" | "rejected"; createdAt: string };
-export type ReachBacking = { path: string; name: string; size: number; contentType: string; url: string };
+export type ReachBacking = {
+  path: string;
+  name: string;
+  size: number;
+  contentType: string;
+  url: string;
+  /** Когда подложка последний раз ушла в охватный ролик (null - ещё не уходила). */
+  lastUsedAt?: string | null;
+};
 
 type AuthContext = {
   supabase: { auth: { getUser: (jwt: string) => Promise<{ data: { user: unknown }; error: unknown }> } };
@@ -135,6 +149,31 @@ async function usage(db: AuthDb, userId: string) {
 }
 
 /**
+ * «Ваши подложки»: из user_backings (0021), свежие использованные первыми.
+ * Пока миграции нет - прошлые подложки из партий, как раньше (без удаления).
+ */
+async function loadSavedBackings(db: AuthDb, userId: string): Promise<{ library: boolean; rows: SavedBackingRow[] }> {
+  const saved = await db
+    .from("user_backings")
+    .select("object_path, file_name, file_size, content_type, created_at, last_used_at")
+    .eq("user_id", userId)
+    .order("last_used_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(REACH_BACKINGS_MAX);
+  if (!saved.error) return { library: true, rows: sortSavedBackings((saved.data ?? []) as SavedBackingRow[], userId) };
+  if (!isMissingRelation(saved.error)) console.error("user backings read failed", saved.error.message);
+  const { data: assetRows } = await db
+    .from("reel_batch_assets")
+    .select("object_path, file_name, file_size, content_type, created_at")
+    .order("created_at", { ascending: false })
+    .limit(60);
+  return {
+    library: false,
+    rows: reusableBackings((assetRows ?? []) as BackingRow[], userId).map((r) => ({ ...r, last_used_at: null })),
+  };
+}
+
+/**
  * Экран «Охватные ролики»: готовые шаблоны с превью и хуком, свои загрузки в разборе,
  * прошлые подложки клиента, сколько роликов можно заказать, охватные в работе.
  */
@@ -153,6 +192,7 @@ export const getReachStudio = createServerFn({ method: "GET" })
         templates: [] as ReachTemplateCard[],
         ownUploads: [] as ReachOwnUpload[],
         backings: [] as ReachBacking[],
+        backingLibrary: false,
         allowance: 0,
         active: false,
         inWork: 0,
@@ -200,13 +240,8 @@ export const getReachStudio = createServerFn({ method: "GET" })
         createdAt: r.created_at,
       }));
 
-    // Прошлые подложки (RLS: только свои партии). Ссылки подписывает сам клиент Supabase пользователя.
-    const { data: assetRows } = await db
-      .from("reel_batch_assets")
-      .select("object_path, file_name, file_size, content_type, created_at")
-      .order("created_at", { ascending: false })
-      .limit(60);
-    const picks = reusableBackings((assetRows ?? []) as BackingRow[], userId);
+    // «Ваши подложки» (RLS: только свои). Ссылки подписывает сам клиент Supabase пользователя.
+    const { library: backingLibrary, rows: picks } = await loadSavedBackings(db, userId);
     const backingSigned = picks.length
       ? await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(picks.map((b) => b.object_path), SIGNED_URL_TTL)
       : { data: [], error: null };
@@ -219,6 +254,7 @@ export const getReachStudio = createServerFn({ method: "GET" })
         size: Number(b.file_size ?? 0),
         contentType: b.content_type ?? "video/mp4",
         url: backingUrl.get(b.object_path) ?? "",
+        lastUsedAt: b.last_used_at,
       }));
 
     const { data: work } = await db
@@ -241,6 +277,7 @@ export const getReachStudio = createServerFn({ method: "GET" })
       templates,
       ownUploads,
       backings,
+      backingLibrary,
       allowance: plan.allowance,
       active: plan.active,
       inWork: work?.length ?? 0,
@@ -394,7 +431,63 @@ export const createReachBatches = createServerFn({ method: "POST" })
     if (!created.length) {
       return { ok: false as const, error: "Не удалось поставить охватные ролики в очередь. Попробуй ещё раз." };
     }
+    await markBackingUsed(db, userId, backing);
     return { ok: true as const, ids: created, requested: chosen.length };
+  });
+
+/** Новая подложка загружена: сохраняем её в «Ваши подложки», чтобы выбирать без повторной загрузки. */
+export const saveReachBacking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => backingSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as AuthDb;
+    const userId = context.userId;
+    if (!isOwnBackingPath(userId, data.path)) return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };
+    // Файл должен лежать в своей папке бакета (RLS хранилища). Ссылку не логируем и не отдаём.
+    const probe = await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrl(data.path, 60);
+    if (probe.error || !probe.data) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
+    const saved = await rememberBackings(db, userId, [data]);
+    return { ok: true as const, saved };
+  });
+
+/**
+ * Удаляет подложку из «Ваших подложек» и сам файл. Подложку, которая сейчас в работе
+ * (партия в очереди или собирается), не трогаем: воркеру нужен исходник.
+ */
+export const deleteReachBacking = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ path: z.string().min(1).max(700) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as AuthDb;
+    const userId = context.userId;
+    if (!isOwnBackingPath(userId, data.path)) return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };
+    const { data: assets, error: assetsError } = await db
+      .from("reel_batch_assets")
+      .select("batch_id")
+      .eq("object_path", data.path);
+    if (assetsError) return { ok: false as const, error: "Не удалось удалить подложку. Попробуй ещё раз." };
+    const batchIds = [...new Set((assets ?? []).map((a) => a.batch_id))];
+    if (batchIds.length) {
+      const { data: busyRows, error: busyError } = await db
+        .from("reel_batches")
+        .select("id")
+        .in("id", batchIds)
+        .in("status", ["queued", "processing"]);
+      if (busyError) return { ok: false as const, error: "Не удалось удалить подложку. Попробуй ещё раз." };
+      if (busyRows?.length) return { ok: false as const, error: "Эта подложка сейчас в работе. Удалите её, когда ролик будет готов." };
+    }
+    const { error: deleteError } = await db
+      .from("user_backings")
+      .delete()
+      .eq("user_id", userId)
+      .eq("object_path", data.path);
+    if (deleteError) {
+      console.error("user backing delete failed", deleteError.message);
+      return { ok: false as const, error: "Не удалось удалить подложку. Попробуй ещё раз." };
+    }
+    const { error: storageError } = await db.storage.from(REACH_SOURCE_BUCKET).remove([data.path]);
+    if (storageError) console.error("user backing file delete failed", storageError.message);
+    return { ok: true as const };
   });
 
 const uploadSchema = z.object({

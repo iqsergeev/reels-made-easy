@@ -7,6 +7,8 @@ vi.mock("@/lib/reach-section.functions", () => ({
   createReachBatches: vi.fn(),
   startReachTemplateUpload: vi.fn(),
   finishReachTemplateUpload: vi.fn(),
+  saveReachBacking: vi.fn(),
+  deleteReachBacking: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/resumable-upload", () => ({ createVideoUpload: vi.fn() }));
@@ -44,7 +46,11 @@ function data(patch: Partial<ReachStudioData> = {}): ReachStudioData {
   };
 }
 
-function renderView(d: ReachStudioData, onBuild = vi.fn().mockResolvedValue({ ok: true, count: 1 })) {
+function renderView(
+  d: ReachStudioData,
+  onBuild = vi.fn().mockResolvedValue({ ok: true, count: 1 }),
+  onDeleteBacking = vi.fn().mockResolvedValue({ ok: true }),
+) {
   const onOpenPlan = vi.fn();
   render(
     <LangProvider initialLang="ru" initialSource="saved">
@@ -56,13 +62,14 @@ function renderView(d: ReachStudioData, onBuild = vi.fn().mockResolvedValue({ ok
         codeWordReward="прайс-лист"
         onBuild={onBuild}
         onUploadBacking={vi.fn()}
+        onDeleteBacking={onDeleteBacking}
         onUploadTemplate={vi.fn()}
         onOpenCalendar={vi.fn()}
         onOpenPlan={onOpenPlan}
       />
     </LangProvider>,
   );
-  return { onBuild, onOpenPlan };
+  return { onBuild, onOpenPlan, onDeleteBacking };
 }
 
 afterEach(() => {
@@ -115,6 +122,45 @@ describe("ReachStudioView", () => {
     renderView(data({ backings: [] }));
     expect(screen.getByText(ru.reach.backingNone)).toBeInTheDocument();
     expect(screen.getByText(ru.upload.examplesTitle)).toBeInTheDocument();
+  });
+
+  it("«Ваши подложки»: the last used one is selected by default and marked", async () => {
+    const older = { ...backing, path: "u/2-b.mp4", name: "b.mp4", lastUsedAt: "2026-11-01T00:00:00Z" };
+    const last = { ...backing, path: "u/3-c.mp4", name: "c.mp4", lastUsedAt: "2026-11-09T00:00:00Z" };
+    const { onBuild } = renderView(data({ backings: [last, older, backing], backingLibrary: true }));
+    expect(screen.getByText(ru.reach.backingTitle)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ru.reach.backingUse("c.mp4") })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByText(ru.reach.backingLast)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingUse("b.mp4") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.selectTemplate("3 ошибки новичка") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.build(1) }));
+    await waitFor(() => expect(onBuild).toHaveBeenCalled());
+    expect(onBuild.mock.calls[0]![0]).toMatchObject({ backing: { path: "u/2-b.mp4" } });
+  });
+
+  it("deletes an own подложка after confirmation and selects the next one", async () => {
+    const other = { ...backing, path: "u/2-b.mp4", name: "b.mp4" };
+    const { onDeleteBacking } = renderView(data({ backings: [backing, other], backingLibrary: true }));
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDelete("a.mp4") }));
+    expect(onDeleteBacking).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDeleteYes }));
+    await waitFor(() => expect(onDeleteBacking).toHaveBeenCalledWith("u/1-a.mp4"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: ru.reach.backingUse("a.mp4") })).toBeNull());
+    expect(screen.getByRole("button", { name: ru.reach.backingUse("b.mp4") })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("keeps a подложка and shows the reason when deleting is refused", async () => {
+    const refuse = vi.fn().mockResolvedValue({ ok: false, error: "Эта подложка сейчас в работе. Удалите её, когда ролик будет готов." });
+    renderView(data({ backingLibrary: true }), undefined, refuse);
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDelete("a.mp4") }));
+    fireEvent.click(screen.getByRole("button", { name: ru.reach.backingDeleteYes }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("сейчас в работе");
+    expect(screen.getByRole("button", { name: ru.reach.backingUse("a.mp4") })).toBeInTheDocument();
+  });
+
+  it("hides delete until the подложки library migration is applied", () => {
+    renderView(data({ backingLibrary: false }));
+    expect(screen.queryByRole("button", { name: ru.reach.backingDelete("a.mp4") })).toBeNull();
   });
 
   it("shows the paywall instead of building when the demo is used up", () => {
