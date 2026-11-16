@@ -91,7 +91,7 @@ export const ru = {
     inWork: (n: number) => `В работе: ${n}`,
     toReady: "← К готовым роликам",
     stillInWork: (n: number) =>
-      `Ещё в работе: ${n}. Ролики появятся здесь, когда партия соберётся.`,
+      `Ещё в работе: ${n}. Когда партия соберётся, ролики сами встанут в календарь.`,
     look: "Посмотреть",
     emptyQueueTitle: "Очередь пуста",
     uploadVideo: "Загрузить видео",
@@ -296,11 +296,6 @@ export const ru = {
   },
 
   ready: {
-    status: {
-      published: "Опубликован",
-      scheduled: "Запланирован",
-      failed: "Не опубликован",
-    } as Record<string, string>,
     eyebrowDemo: "Демо-партия",
     title: "Готовые ролики",
     scheduleFor: "Расписание на:",
@@ -308,18 +303,18 @@ export const ru = {
     pickFile: "Выбрать файл",
     addMoreDemo: (n: number) => (n === 1 ? "Добавить ещё одну подложку" : `Добавить ещё ${n} подложки`),
     failedSome: (n: number) => `Не получилось отправить ${n} ${reelWord(n)}. Попробуй ещё раз.`,
-    sentNow: "Отправили на публикацию.",
     scheduled: (period: string) => `Разложили по расписанию на ${period}.`,
     errSend: "Не получилось отправить. Попробуй ещё раз.",
     noOutputs: "Партия собрана, но ролики не загрузились. Нажми «Обновить» или обнови страницу.",
     noPreview: "Превью не загрузилось. Обнови страницу.",
-    watermark: "Хитрые Reels · демо",
-    done: "Готово",
     download: "Скачать",
-    publish: "Опубликовать",
-    publishCalendar: "Опубликовать через календарь",
-    calendarSlot: (stamp: string) => `В календаре: ${stamp}`,
-    needInstagram: "Чтобы публиковать, подключите Instagram в настройках профиля.",
+    needInstagram: "Ролики уже в календаре. Чтобы они выходили в Instagram, подключите его в настройках профиля.",
+    addedToCalendar: (n: number) =>
+      `${n} ${reelWord(n)} ${pluralRu(n, "добавлен", "добавлено", "добавлено")} в календарь`,
+    noSlot: (n: number) =>
+      `${n} ${reelWord(n)} пока без даты: календарь занят на 90 роликов вперёд. Как только место освободится, ${n === 1 ? "ролик встанет в календарь сам" : "ролики встанут в календарь сами"}. Скачать можно уже сейчас.`,
+    openCalendar: "Открыть календарь",
+    calendarHint: "Посмотреть, скачать или удалить ролик можно в календаре.",
   },
 
   memes: {
@@ -414,6 +409,14 @@ export const ru = {
     typeReach: "Охватный",
     typeRegular: REGULAR_KIND,
     typeExpert: "Экспертный",
+    watch: "Смотреть",
+    download: "Скачать",
+    delete: "Удалить",
+    deleteConfirm: "Удалить ролик из календаря? Вернуть его будет нельзя.",
+    deleteYes: "Да, удалить",
+    deleteNo: "Отмена",
+    deleteError: "Не получилось удалить. Попробуй ещё раз.",
+    deleteLockedScheduled: "Ролик уже стоит в очереди Instagram, удалить его нельзя.",
   },
 
   paywall: {

@@ -55,6 +55,8 @@ export type CabinetCalendarItem = {
   scheduledFor: string;
   publishStatus: string;
   url: string;
+  /** Та же запись с Content-Disposition: attachment — кнопка «Скачать» в дне календаря. */
+  downloadUrl: string;
 };
 
 export type CabinetBatch = { id: string; status: string; createdAt: string; sourceCount: number };
@@ -269,24 +271,36 @@ export const getCabinetState = createServerFn({ method: "GET" })
           if (row) row.scheduled_for = c.to;
         }
       }
+      // Новые ролики и пропущенные (время прошло, в Instagram не ушли) — на ближайшие
+      // свободные слоты пользователя (profiles.posting_slots, по умолчанию 09:00/13:00/18:00).
       const assigned = assignCalendarSlots(
-        ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for })),
+        ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
         new Date(),
         CALENDAR_MAX_REELS,
         postingSlots,
       );
-      const fresh = assigned.filter((s) => s.assigned);
+      const fresh = assigned.filter((s) => s.assigned && !s.movedFrom);
       if (fresh.length) {
         const results = await Promise.all(
           fresh.map((s) =>
-            supabaseAdmin.from("reel_batch_outputs").update({ scheduled_for: s.scheduledFor }).eq("id", s.id),
+            supabaseAdmin
+              .from("reel_batch_outputs")
+              .update({ scheduled_for: s.scheduledFor })
+              .eq("id", s.id)
+              .is("scheduled_for", null),
           ),
         );
         for (const res of results) {
           if (res.error) console.error("calendar assign failed", res.error);
         }
       }
-      const slotById = new Map(assigned.map((s) => [s.id, s.scheduledFor]));
+      // Перенос пропущенных — условный: если ролик тем временем ушёл в Zernio, не трогаем.
+      const missed = assigned.filter((s) => s.movedFrom).map((s) => ({ id: s.id, from: s.movedFrom!, to: s.scheduledFor }));
+      const { applyReslotChanges: applyMissed } = await import("./posting-slots.server");
+      const movedMissed = await applyMissed(missed);
+      const slotById = new Map(
+        assigned.filter((s) => !s.movedFrom || movedMissed.has(s.id)).map((s) => [s.id, s.scheduledFor]),
+      );
       const withSlots = ordered.map((r) => ({ ...r, scheduled_for: slotById.get(r.id) ?? r.scheduled_for }));
 
       const ready = readyBatches[0] ?? null;
@@ -300,14 +314,13 @@ export const getCabinetState = createServerFn({ method: "GET" })
       if (view.error) console.error("cabinet sign failed", view.error);
       const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
 
+      // Ссылки «Скачать» (Content-Disposition: attachment) — и для «Готовых роликов», и для дня в «Календаре».
+      const download = signPaths.length
+        ? await bucket.createSignedUrls(signPaths, SIGNED_URL_TTL, { download: true })
+        : { data: [], error: null };
+      if (download.error) console.error("cabinet sign failed", download.error);
+      const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
       if (visible.length) {
-        const download = await bucket.createSignedUrls(
-          visible.map((r) => r.object_path),
-          SIGNED_URL_TTL,
-          { download: true },
-        );
-        if (download.error) console.error("cabinet sign failed", download.error);
-        const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
         outputs = visible.map((r) => {
           const row = r as typeof r & { caption?: string | null };
           return {
@@ -335,6 +348,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           scheduledFor: r.scheduled_for!,
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",
+          downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
         };
       });
     }

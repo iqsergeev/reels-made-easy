@@ -19,7 +19,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
-import { CalendarReelCard } from "./CalendarReelCard";
+import { CalendarReelCard, type CalendarDeleteResult } from "./CalendarReelCard";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileSection } from "@/lib/profile-sections";
@@ -47,6 +47,7 @@ export function AutopostCalendar({
   captionTone = "ty",
   onCaptionSaved,
   subscriptionExpiresAt = null,
+  onDeleteReel,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -75,6 +76,8 @@ export function AutopostCalendar({
   rewardEditable?: boolean;
   captionTone?: "ty" | "vy";
   onCaptionSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
+  /** «Удалить» в карточке ролика: сервер удаляет ролик, родитель убирает его из списка. */
+  onDeleteReel?: (id: string) => Promise<CalendarDeleteResult>;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -354,6 +357,7 @@ export function AutopostCalendar({
                     rewardPersistable={rewardEditable}
                     tone={captionTone}
                     {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
+                    {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
                     onSave={async ({ id, caption, codeWord, reward }) => {
                       const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
                       if (!res.ok) return { ok: false as const, error: res.error };

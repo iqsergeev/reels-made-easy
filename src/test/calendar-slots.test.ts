@@ -362,3 +362,79 @@ describe("planSlotChange", () => {
     expect(changes).toEqual([{ id: "a", from: "2026-11-17T05:00:00.000Z", to: "2026-11-17T06:00:00.000Z" }]);
   });
 });
+
+describe("assignCalendarSlots: missed reels and the cap", () => {
+  // 16 Nov 2026, 22:27 MSK = 19:27 UTC.
+  const evening = new Date("2026-11-16T19:27:00.000Z");
+  // Old-grid slot 19:00 MSK today: already in the past at 22:27.
+  const legacy1900 = "2026-11-16T16:00:00.000Z";
+
+  it("moves an unsent reel whose time has passed to the next free slot on the user's grid", () => {
+    const next = assignCalendarSlots([{ id: "1", scheduledFor: legacy1900, publishStatus: "none" }], evening);
+    expect(next).toEqual([
+      { id: "1", scheduledFor: "2026-11-17T06:00:00.000Z", assigned: true, movedFrom: legacy1900 },
+    ]);
+  });
+
+  it("uses custom posting slots for moved reels", () => {
+    const next = assignCalendarSlots(
+      [{ id: "1", scheduledFor: legacy1900, publishStatus: "failed" }],
+      evening,
+      CALENDAR_MAX_REELS,
+      ["10:30", "15:00", "20:00"],
+    );
+    // 10:30 MSK = 07:30 UTC tomorrow.
+    expect(next[0]).toMatchObject({ scheduledFor: "2026-11-17T07:30:00.000Z", movedFrom: legacy1900 });
+  });
+
+  it("never moves published or Zernio-scheduled reels", () => {
+    const next = assignCalendarSlots(
+      [
+        { id: "1", scheduledFor: legacy1900, publishStatus: "published" },
+        { id: "2", scheduledFor: "2026-11-16T15:00:00.000Z", publishStatus: "scheduled" },
+      ],
+      evening,
+    );
+    expect(next.every((s) => !s.assigned && !s.movedFrom)).toBe(true);
+  });
+
+  it("keeps old behaviour when the publish status is unknown", () => {
+    const next = assignCalendarSlots([{ id: "1", scheduledFor: legacy1900 }], evening);
+    expect(next[0]).toEqual({ id: "1", scheduledFor: legacy1900, assigned: false });
+  });
+
+  it("appends a missed reel after the reels already waiting in the future", () => {
+    const next = assignCalendarSlots(
+      [
+        { id: "old", scheduledFor: legacy1900, publishStatus: "none" },
+        { id: "a", scheduledFor: "2026-11-17T06:00:00.000Z", publishStatus: "none" },
+        { id: "b", scheduledFor: null, publishStatus: "none" },
+      ],
+      evening,
+    );
+    expect(next.map((s) => [s.id, s.scheduledFor])).toEqual([
+      ["old", "2026-11-17T10:00:00.000Z"],
+      ["a", "2026-11-17T06:00:00.000Z"],
+      ["b", "2026-11-17T15:00:00.000Z"],
+    ]);
+  });
+
+  it("counts only reels still ahead toward the 90 cap, so a second month gets slots", () => {
+    const pastMonth = Array.from({ length: 90 }, (_, i) => ({
+      id: `p${i}`,
+      scheduledFor: new Date(Date.parse("2026-10-01T06:00:00.000Z") + i * 8 * 3600_000).toISOString(),
+      publishStatus: "published",
+    }));
+    const next = assignCalendarSlots([...pastMonth, { id: "new", scheduledFor: null, publishStatus: "none" }], evening);
+    expect(next.find((s) => s.id === "new")).toMatchObject({ scheduledFor: "2026-11-17T06:00:00.000Z", assigned: true });
+  });
+
+  it("leaves a missed reel on its old time when 90 reels are already ahead", () => {
+    const ahead = assignCalendarSlots(ids(90), evening).map((s) => ({ ...s, publishStatus: "none" }));
+    const next = assignCalendarSlots(
+      [...ahead.map((s) => ({ id: s.id, scheduledFor: s.scheduledFor, publishStatus: "none" })), { id: "old", scheduledFor: legacy1900, publishStatus: "none" }],
+      evening,
+    );
+    expect(next.find((s) => s.id === "old")).toEqual({ id: "old", scheduledFor: legacy1900, assigned: false });
+  });
+});

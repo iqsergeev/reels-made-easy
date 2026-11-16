@@ -21,6 +21,7 @@ import { OnboardStep, type OnboardResult } from "@/components/cabinet/OnboardSte
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
+import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
 import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
@@ -137,6 +138,7 @@ function CabinetPage() {
   const loadState = useServerFn(getCabinetState);
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
+  const removeCalendarReel = useServerFn(deleteCalendarReel);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки профиля», раздел «Аккаунт». */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
@@ -652,6 +654,7 @@ function CabinetPage() {
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
               onOpenProfile={openProfile}
+              onOpenCalendar={() => openSection("calendar")}
               renderUpload={(files) => (
                 <StartStep
                   inline
@@ -711,6 +714,14 @@ function CabinetPage() {
                 setCalendarItems((items) =>
                   items.map((it) => (it.id === id ? { ...it, caption, codeWord, reward } : it)),
                 );
+              }}
+              onDeleteReel={async (id) => {
+                const res = await removeCalendarReel({ data: { outputId: id } });
+                if (res.ok) {
+                  setCalendarItems((items) => items.filter((it) => it.id !== id));
+                  setOutputs((list) => list.filter((o) => o.id !== id));
+                }
+                return res;
               }}
               onSlotsSaved={(slots) => {
                 setPostingSlots(slots);

@@ -103,7 +103,7 @@ export const en: CabinetDict = {
     lastFailed: "The last batch failed. Please upload the videos again.",
     inWork: (n) => `In progress: ${n}`,
     toReady: "← To ready reels",
-    stillInWork: (n) => `Still in progress: ${n}. Reels will appear here when the batch is done.`,
+    stillInWork: (n) => `Still in progress: ${n}. When the batch is done, the reels will land on the calendar automatically.`,
     look: "View",
     emptyQueueTitle: "Queue is empty",
     uploadVideo: "Upload videos",
@@ -306,11 +306,6 @@ export const en: CabinetDict = {
   },
 
   ready: {
-    status: {
-      published: "Published",
-      scheduled: "Scheduled",
-      failed: "Not published",
-    },
     eyebrowDemo: "Demo batch",
     title: "Ready reels",
     scheduleFor: "Schedule for:",
@@ -318,18 +313,17 @@ export const en: CabinetDict = {
     pickFile: "Choose file",
     addMoreDemo: (n) => (n === 1 ? "Add one more demo clip" : `Add ${n} more demo clips`),
     failedSome: (n) => `Couldn't send ${n} ${reelWord(n)}. Please try again.`,
-    sentNow: "Sent for publishing.",
     scheduled: (period) => `Scheduled over ${period}.`,
     errSend: "Couldn't send. Please try again.",
     noOutputs: "The batch is done, but the reels didn't load. Click «Refresh» or reload the page.",
     noPreview: "Preview didn't load. Reload the page.",
-    watermark: "Clever Reels · demo",
-    done: "Ready",
     download: "Download",
-    publish: "Publish",
-    publishCalendar: "Publish via calendar",
-    calendarSlot: (stamp) => `On the calendar: ${stamp}`,
-    needInstagram: "To publish, connect Instagram in your profile settings.",
+    needInstagram: "Your reels are already on the calendar. To have them go out on Instagram, connect it in profile settings.",
+    addedToCalendar: (n) => `${n} ${reelWord(n)} added to the calendar`,
+    noSlot: (n) =>
+      `${n} ${reelWord(n)} without a date yet: the calendar is full for the next 90 reels. ${n === 1 ? "It will be" : "They will be"} added automatically once a slot frees up. You can download ${n === 1 ? "it" : "them"} now.`,
+    openCalendar: "Open calendar",
+    calendarHint: "Watch, download or delete a reel in the calendar.",
   },
 
   memes: {
@@ -423,6 +417,14 @@ export const en: CabinetDict = {
     typeReach: "Reach",
     typeRegular: REGULAR_KIND,
     typeExpert: "Expert",
+    watch: "Watch",
+    download: "Download",
+    delete: "Delete",
+    deleteConfirm: "Delete this reel from the calendar? This can't be undone.",
+    deleteYes: "Yes, delete",
+    deleteNo: "Cancel",
+    deleteError: "Couldn't delete. Please try again.",
+    deleteLockedScheduled: "This reel is already queued on Instagram and can't be deleted.",
   },
 
   paywall: {

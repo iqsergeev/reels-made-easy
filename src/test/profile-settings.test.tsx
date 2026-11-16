@@ -184,6 +184,7 @@ describe("Studio gates to profile settings", () => {
         onChanged={() => undefined}
         onNewBatch={() => undefined}
         onOpenProfile={onOpenProfile}
+        onOpenCalendar={() => undefined}
         {...props}
       />,
     );
