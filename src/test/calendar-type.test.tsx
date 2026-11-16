@@ -56,7 +56,7 @@ describe("calendar reel types", () => {
 
     const legend = screen.getByRole("list", { name: "Тип ролика" });
     expect(legend).toHaveTextContent("Охватный");
-    expect(legend).toHaveTextContent("На вашем видео");
+    expect(legend).toHaveTextContent("Из галереи");
     expect(legend).toHaveTextContent("Экспертный");
     expect(legend.querySelectorAll("li")).toHaveLength(3);
 
@@ -77,12 +77,12 @@ describe("calendar reel types", () => {
       item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
-    const chips = screen.getAllByText(/^(Охватный|На вашем видео|Экспертный)$/);
+    const chips = screen.getAllByText(/^(Охватный|Из галереи|Экспертный)$/);
     // 3 legend labels + 3 card chips
     expect(chips).toHaveLength(6);
     const cardOf = (hook: string) => screen.getByText(hook).closest(".flex.cursor-pointer");
     expect(cardOf("Охватный хук")).toHaveTextContent("Охватный");
-    expect(cardOf("Хук на видео клиента")).toHaveTextContent("На вашем видео");
+    expect(cardOf("Хук на видео клиента")).toHaveTextContent("Из галереи");
     expect(cardOf("Экспертный хук")).toHaveTextContent("Экспертный");
   });
 });

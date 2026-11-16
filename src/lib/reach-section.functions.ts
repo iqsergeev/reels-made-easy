@@ -1,0 +1,499 @@
+import { createServerFn } from "@tanstack/react-start";
+import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { hasActiveSubscription } from "./subscription";
+import { COUNTED_BATCH_STATUSES, DEMO_LIMIT_MESSAGE, isDemoLimitError, usedVideosFromBatches } from "./demo-limit";
+import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
+import { isOwnerTestUser } from "./owner-test";
+import { isMissingColumn } from "./reel-batches.functions";
+import {
+  REACH_MAX_PER_REQUEST,
+  REACH_PENDING_UPLOADS_MAX,
+  REACH_SOURCE_BUCKET,
+  REACH_TEMPLATE_BUCKET,
+  REACH_TEMPLATE_MAX_BYTES,
+  autoPickCount,
+  manualHookLayers,
+  ownTemplateSourcePath,
+  pickAutoTemplates,
+  reachAllowance,
+  reachBackingCopyPath,
+  reusableBackings,
+  templateHookText,
+  type BackingRow,
+  type ReachTemplateCard,
+} from "./reach-section";
+
+const SIGNED_URL_TTL = 3600;
+/** Свои шаблоны клиента, которые ещё разбираются или не получились: показываем статус. */
+export type ReachOwnUpload = { id: string; hook: string; status: "pending" | "analyzing" | "ready" | "needs_review" | "failed" | "rejected"; createdAt: string };
+export type ReachBacking = { path: string; name: string; size: number; contentType: string; url: string };
+
+type AuthContext = {
+  supabase: { auth: { getUser: (jwt: string) => Promise<{ data: { user: unknown }; error: unknown }> } };
+  userId: string;
+};
+
+/** Владелец проекта (импорт шаблонов в общую библиотеку). Почту проверяет Supabase Auth, не браузер. */
+async function isProjectOwner(context: AuthContext): Promise<boolean> {
+  const token = getRequest()?.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+  if (!token) return false;
+  const { data, error } = await context.supabase.auth.getUser(token);
+  const user = data.user as { id?: string; email?: string | null; email_confirmed_at?: string | null } | null;
+  return !error && !!user && user.id === context.userId && isOwnerTestUser(user);
+}
+
+type TemplateRow = {
+  id: string;
+  origin: string;
+  owner_user_id: string | null;
+  status: string;
+  hook_type: string | null;
+  duration_sec: number | string | null;
+  preview_path: string | null;
+  insert_position?: string | null;
+  manual_layers: unknown;
+  created_at: string;
+};
+
+const TEMPLATE_COLS = "id, origin, owner_user_id, status, hook_type, duration_sec, preview_path, manual_layers, created_at";
+
+/** Шаблоны, которые видит клиент (RLS: готовые из библиотеки и свои), с текстом хука и счётчиком использований. */
+async function loadTemplates(db: AuthDb, userId: string) {
+  let res = await db
+    .from("reach_templates")
+    .select(`${TEMPLATE_COLS}, insert_position`)
+    .order("created_at", { ascending: false })
+    .limit(80);
+  if (res.error && isMissingColumn(res.error)) {
+    // До 0019 нет insert_position — считаем «начало».
+    res = (await db.from("reach_templates").select(TEMPLATE_COLS).order("created_at", { ascending: false }).limit(80)) as typeof res;
+  }
+  if (res.error) return { ok: false as const, error: res.error };
+  const rows = (res.data ?? []) as unknown as TemplateRow[];
+  const visibleReady = rows.filter(
+    (r) => r.status === "ready" && (r.origin === "library" || r.owner_user_id === userId),
+  );
+  const ids = visibleReady.map((r) => r.id);
+  const layersByTemplate = new Map<string, { content: string; region: string | null; z_index: number | null; start_sec: number | null }[]>();
+  if (ids.length) {
+    const { data: layers, error } = await db
+      .from("reach_template_text_layers")
+      .select("template_id, content, region, z_index, start_sec")
+      .in("template_id", ids);
+    if (error) console.error("reach layers failed", error);
+    for (const l of layers ?? []) {
+      const list = layersByTemplate.get(l.template_id) ?? [];
+      list.push(l);
+      layersByTemplate.set(l.template_id, list);
+    }
+  }
+  const used = new Map<string, number>();
+  const { data: batches, error: batchError } = await db
+    .from("reel_batches")
+    .select("template_id, status")
+    .eq("user_id", userId)
+    .eq("kind", "reach");
+  if (batchError && !isMissingColumn(batchError)) console.error("reach batches failed", batchError);
+  for (const b of batches ?? []) {
+    if (!b.template_id || b.status === "failed") continue;
+    used.set(b.template_id, (used.get(b.template_id) ?? 0) + 1);
+  }
+  const hookOf = (r: TemplateRow) => {
+    const fromLayers = templateHookText(layersByTemplate.get(r.id));
+    if (fromLayers) return fromLayers;
+    return templateHookText(Array.isArray(r.manual_layers) ? (r.manual_layers as { content: string }[]) : []);
+  };
+  return { ok: true as const, rows, visibleReady, hookOf, used };
+}
+
+/** Клиент Supabase из requireSupabaseAuth (RLS текущего пользователя). */
+type AuthDb = SupabaseClient<Database>;
+
+/** Подложки клиента и остаток демо — общие для экрана и создания партий. */
+async function usage(db: AuthDb, userId: string) {
+  const { data: profile } = await db
+    .from("profiles")
+    .select("subscription_status, subscription_expires_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const active = hasActiveSubscription(profile);
+  let usedVideos = 0;
+  if (!active) {
+    const { data: counted, error } = await db
+      .from("reel_batches")
+      .select("source_count, status")
+      .eq("user_id", userId)
+      .in("status", [...COUNTED_BATCH_STATUSES]);
+    if (error) throw new Error("count reel batches failed");
+    usedVideos = usedVideosFromBatches(counted);
+  }
+  return { active, usedVideos, allowance: reachAllowance({ active, usedVideos }) };
+}
+
+/**
+ * Экран «Охватные ролики»: готовые шаблоны с превью и хуком, свои загрузки в разборе,
+ * прошлые подложки клиента, сколько роликов можно заказать, охватные в работе.
+ */
+export const getReachStudio = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase as AuthDb;
+    const userId = context.userId;
+    const owner = await isProjectOwner(context);
+    const loaded = await loadTemplates(db, userId);
+    if (!loaded.ok) {
+      // Таблицы нет (миграция 0016 не применена) или сбой чтения — раздел честно пустой.
+      console.error("reach templates failed", loaded.error);
+      return {
+        available: false as const,
+        templates: [] as ReachTemplateCard[],
+        ownUploads: [] as ReachOwnUpload[],
+        backings: [] as ReachBacking[],
+        allowance: 0,
+        active: false,
+        inWork: 0,
+        owner,
+      };
+    }
+    const { rows, visibleReady, hookOf, used } = loaded;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    // Превью лежат в приватном бакете. Подписываем только то, что клиент уже увидел через RLS,
+    // и только пути из папки этого шаблона.
+    const previewPaths = visibleReady
+      .map((r) => r.preview_path)
+      .filter((p): p is string => Boolean(p) && !p!.includes(".."));
+    const signed = previewPaths.length
+      ? await supabaseAdmin.storage.from(REACH_TEMPLATE_BUCKET).createSignedUrls(previewPaths, SIGNED_URL_TTL)
+      : { data: [], error: null };
+    if (signed.error) console.error("reach preview sign failed", signed.error);
+    const previewUrl = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
+
+    const templates: ReachTemplateCard[] = visibleReady.map((r) => {
+      const folderOk = r.preview_path
+        ? r.preview_path.startsWith(r.owner_user_id ? `${r.owner_user_id}/${r.id}/` : `library/${r.id}/`)
+        : false;
+      return {
+        id: r.id,
+        hook: hookOf(r),
+        hookType: r.hook_type === "person" || r.hook_type === "other" ? r.hook_type : "unknown",
+        insertPosition: r.insert_position === "middle" ? "middle" : "start",
+        durationSec: r.duration_sec == null ? null : Number(r.duration_sec),
+        previewUrl: folderOk && r.preview_path ? previewUrl.get(r.preview_path) ?? "" : "",
+        own: r.origin === "user_upload",
+        used: used.get(r.id) ?? 0,
+        createdAt: r.created_at,
+      };
+    });
+
+    const ownUploads: ReachOwnUpload[] = rows
+      .filter((r) => r.owner_user_id === userId && r.status !== "ready")
+      .slice(0, 10)
+      .map((r) => ({
+        id: r.id,
+        hook: hookOf(r),
+        status: r.status as ReachOwnUpload["status"],
+        createdAt: r.created_at,
+      }));
+
+    // Прошлые подложки (RLS: только свои партии). Ссылки подписывает сам клиент Supabase пользователя.
+    const { data: assetRows } = await db
+      .from("reel_batch_assets")
+      .select("object_path, file_name, file_size, content_type, created_at")
+      .order("created_at", { ascending: false })
+      .limit(60);
+    const picks = reusableBackings((assetRows ?? []) as BackingRow[], userId);
+    const backingSigned = picks.length
+      ? await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(picks.map((b) => b.object_path), SIGNED_URL_TTL)
+      : { data: [], error: null };
+    const backingUrl = new Map((backingSigned.data ?? []).map((s) => [s.path, s.signedUrl]));
+    const backings: ReachBacking[] = picks
+      .filter((b) => backingUrl.get(b.object_path))
+      .map((b) => ({
+        path: b.object_path,
+        name: b.file_name,
+        size: Number(b.file_size ?? 0),
+        contentType: b.content_type ?? "video/mp4",
+        url: backingUrl.get(b.object_path) ?? "",
+      }));
+
+    const { data: work } = await db
+      .from("reel_batches")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("kind", "reach")
+      .in("status", ["queued", "processing"]);
+
+    let plan = { active: false, allowance: 0 };
+    try {
+      const u = await usage(db, userId);
+      plan = { active: u.active, allowance: u.allowance };
+    } catch (e) {
+      console.error("reach usage failed", e);
+    }
+
+    return {
+      available: true as const,
+      templates,
+      ownUploads,
+      backings,
+      allowance: plan.allowance,
+      active: plan.active,
+      inWork: work?.length ?? 0,
+      owner,
+    };
+  });
+
+const backingSchema = z.object({
+  path: z.string().min(1).max(700),
+  name: z.string().min(1).max(255),
+  size: z.number().int().positive().max(500 * 1024 * 1024),
+  contentType: z.string().max(100).refine((t) => t.startsWith("video/"), "Video only"),
+});
+
+const createSchema = z.object({
+  /** Выбранные шаблоны. Пусто и auto=true — подбираем сами. */
+  templateIds: z.array(z.string().uuid()).max(REACH_MAX_PER_REQUEST).default([]),
+  auto: z.boolean().default(false),
+  backing: backingSchema,
+  codeWord: z.string().trim().max(CODE_WORD_MAX * 2).optional(),
+  codeWordReward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).optional(),
+  niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
+  lang: z.enum(["ru", "en"]),
+});
+
+/**
+ * Ставит охватные ролики в очередь: по партии kind=reach на каждый шаблон, в каждой —
+ * подложка клиента (копия файла, если подложка уже где-то использована). Воркер
+ * собирает их по /claim, готовые ролики приходят в «Готовые ролики» и «Календарь».
+ */
+export const createReachBatches = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => createSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as AuthDb;
+    const userId = context.userId;
+    const backing = data.backing;
+    if (!backing.path.startsWith(`${userId}/`) || backing.path.includes("..")) {
+      return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };
+    }
+
+    let plan: Awaited<ReturnType<typeof usage>>;
+    try {
+      plan = await usage(db, userId);
+    } catch {
+      return { ok: false as const, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+    }
+    if (plan.allowance <= 0) {
+      return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
+    }
+
+    const loaded = await loadTemplates(db, userId);
+    if (!loaded.ok) return { ok: false as const, error: "Шаблоны охватных роликов пока недоступны." };
+    const ready = loaded.visibleReady;
+    const cards = ready.map((r) => ({ id: r.id, used: loaded.used.get(r.id) ?? 0, createdAt: r.created_at }));
+    let chosen: string[];
+    if (data.auto || data.templateIds.length === 0) {
+      chosen = pickAutoTemplates(cards, autoPickCount(plan.allowance, cards.length));
+    } else {
+      const known = new Set(ready.map((r) => r.id));
+      chosen = [...new Set(data.templateIds.map((id) => id.toLowerCase()))];
+      if (chosen.some((id) => !known.has(id))) {
+        return { ok: false as const, error: "Шаблон больше недоступен. Обнови страницу и выбери другой." };
+      }
+    }
+    if (!chosen.length) return { ok: false as const, error: "Пока нет готовых шаблонов охватных роликов." };
+    if (chosen.length > plan.allowance) {
+      return {
+        ok: false as const,
+        error: plan.active
+          ? `За раз можно собрать до ${REACH_MAX_PER_REQUEST} охватных роликов.`
+          : `В демо можно собрать ещё ${plan.allowance}. Убери лишние шаблоны или оформи подписку.`,
+      };
+    }
+
+    // Подложка должна существовать в бакете клиента (RLS: своя папка).
+    const probe = await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrl(backing.path, 60);
+    if (probe.error || !probe.data) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
+
+    // object_path в reel_batch_assets уникален: уже использованную подложку копируем.
+    const { data: usedRows } = await db.from("reel_batch_assets").select("id").eq("object_path", backing.path).limit(1);
+    let originalFree = !usedRows?.length;
+
+    const codeWord = data.codeWord ? normalizeCodeWord(data.codeWord) : "";
+    const reward = codeWord ? optionalReward(data.codeWordReward) : "";
+    const hookById = new Map(ready.map((r) => [r.id, loaded.hookOf(r)]));
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const bucket = db.storage.from(REACH_SOURCE_BUCKET);
+    const created: string[] = [];
+
+    for (const templateId of chosen) {
+      let objectPath = backing.path;
+      let copied = false;
+      if (!originalFree) {
+        objectPath = reachBackingCopyPath(userId, crypto.randomUUID().slice(0, 8), backing.name);
+        const { error: copyError } = await bucket.copy(backing.path, objectPath);
+        if (copyError) {
+          console.error("reach backing copy failed", copyError);
+          break;
+        }
+        copied = true;
+      }
+      const { data: batch, error: batchError } = await db
+        .from("reel_batches")
+        .insert({
+          user_id: userId,
+          source_count: 1,
+          status: "queued",
+          niche: data.niche,
+          lang: data.lang,
+          kind: "reach",
+          template_id: templateId,
+        })
+        .select("id")
+        .single();
+      if (batchError || !batch) {
+        if (copied) await bucket.remove([objectPath]);
+        if (isDemoLimitError(batchError)) {
+          if (!created.length) return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
+          break;
+        }
+        console.error("create reach batch failed", batchError);
+        break;
+      }
+      const hook = hookById.get(templateId) ?? "";
+      const row = {
+        batch_id: batch.id,
+        object_path: objectPath,
+        file_name: backing.name,
+        file_size: backing.size,
+        content_type: backing.contentType,
+        ...(hook ? { hook_text: hookForVideo(hook).slice(0, HOOK_TEXT_MAX) } : {}),
+        ...(codeWord ? { code_word: codeWord } : {}),
+        ...(reward ? { code_word_reward: reward } : {}),
+      };
+      let { error: assetError } = await db.from("reel_batch_assets").insert(row);
+      if (assetError && isMissingColumn(assetError) && "code_word_reward" in row) {
+        const { code_word_reward: _skip, ...rest } = row;
+        ({ error: assetError } = await db.from("reel_batch_assets").insert(rest));
+      }
+      if (assetError) {
+        console.error("create reach asset failed", assetError);
+        await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", userId);
+        if (copied) await bucket.remove([objectPath]);
+        break;
+      }
+      if (!copied) originalFree = false;
+      created.push(batch.id);
+    }
+
+    if (!created.length) {
+      return { ok: false as const, error: "Не удалось поставить охватные ролики в очередь. Попробуй ещё раз." };
+    }
+    return { ok: true as const, ids: created, requested: chosen.length };
+  });
+
+const uploadSchema = z.object({
+  fileName: z.string().min(1).max(255),
+  size: z.number().int().positive().max(REACH_TEMPLATE_MAX_BYTES),
+  contentType: z.enum(["video/mp4", "video/quicktime"]),
+  /** Заголовок с трендового ролика, один в один. По нему воркер перерисует текст на подложке. */
+  hookText: z.string().trim().min(2).max(HOOK_TEXT_MAX),
+  hookType: z.enum(["person", "other", "unknown"]).default("unknown"),
+  sourceUrl: z.string().trim().url().max(2000).optional(),
+  /** true — общая библиотека (только владелец проекта), иначе свой шаблон клиента. */
+  library: z.boolean().default(false),
+  /** Клиент (или владелец для библиотеки) подтверждает права на ролик. */
+  rightsConfirmed: z.literal(true),
+});
+
+/**
+ * Свой трендовый ролик как шаблон: запись reach_templates (pending, без source_path,
+ * поэтому воркер её ещё не возьмёт) и подписанная ссылка на загрузку в reach-templates.
+ * Запись — только через service_role после проверки пользователя.
+ */
+export const startReachTemplateUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => uploadSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    const userId = context.userId;
+    if (data.library && !(await isProjectOwner(context))) {
+      setResponseStatus(403);
+      return { ok: false as const, error: "Доступ запрещён." };
+    }
+    const db = context.supabase as AuthDb;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!data.library) {
+      const { data: pending } = await db
+        .from("reach_templates")
+        .select("id")
+        .eq("owner_user_id", userId)
+        .in("status", ["pending", "analyzing"]);
+      if ((pending?.length ?? 0) >= REACH_PENDING_UPLOADS_MAX) {
+        return { ok: false as const, error: "Дождись, пока разберутся прошлые ролики." };
+      }
+    }
+    const id = crypto.randomUUID();
+    const ownerId = data.library ? null : userId;
+    const path = ownTemplateSourcePath(ownerId, id, data.fileName);
+    const { error: insertError } = await supabaseAdmin.from("reach_templates").insert({
+      id,
+      source_key: `${data.library ? "library" : "upload"}:${id}`,
+      source_url: data.sourceUrl ?? null,
+      origin: data.library ? "library" : "user_upload",
+      owner_user_id: ownerId,
+      status: "pending",
+      hook_type: data.hookType,
+      manual_layers: manualHookLayers(data.hookText),
+    });
+    if (insertError) {
+      console.error("reach template insert failed", insertError);
+      return { ok: false as const, error: "Не удалось начать загрузку. Попробуй ещё раз." };
+    }
+    const { data: signed, error: signError } = await supabaseAdmin.storage
+      .from(REACH_TEMPLATE_BUCKET)
+      .createSignedUploadUrl(path);
+    if (signError || !signed) {
+      await supabaseAdmin.from("reach_templates").delete().eq("id", id);
+      return { ok: false as const, error: "Не удалось начать загрузку. Попробуй ещё раз." };
+    }
+    return { ok: true as const, templateId: id, path, token: signed.token };
+  });
+
+/** Файл загружен: проверяем, что он на месте, и отдаём шаблон воркеру на разбор. */
+export const finishReachTemplateUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ templateId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const userId = context.userId;
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("reach_templates")
+      .select("id, origin, owner_user_id, status, source_path")
+      .eq("id", data.templateId)
+      .maybeSingle();
+    if (!row || row.status !== "pending" || row.source_path) return { ok: false as const, error: "Шаблон не найден." };
+    if (row.origin === "library" ? !(await isProjectOwner(context)) : row.owner_user_id !== userId) {
+      setResponseStatus(403);
+      return { ok: false as const, error: "Доступ запрещён." };
+    }
+    const folder = row.owner_user_id ? `${row.owner_user_id}/${row.id}` : `library/${row.id}`;
+    const { data: files } = await supabaseAdmin.storage.from(REACH_TEMPLATE_BUCKET).list(folder, { limit: 10 });
+    const file = files?.find((f) => /^source\.(mp4|mov)$/.test(f.name));
+    if (!file) return { ok: false as const, error: "Файл не дошёл. Загрузи ещё раз." };
+    const { error } = await supabaseAdmin
+      .from("reach_templates")
+      .update({ source_path: `${folder}/${file.name}` })
+      .eq("id", row.id)
+      .eq("status", "pending")
+      .is("source_path", null);
+    if (error) {
+      console.error("reach template finish failed", error);
+      return { ok: false as const, error: "Не удалось сохранить шаблон." };
+    }
+    return { ok: true as const };
+  });

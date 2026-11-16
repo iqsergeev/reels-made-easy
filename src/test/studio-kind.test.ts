@@ -8,7 +8,7 @@ import {
 
 describe("studio kind", () => {
   it("shows the growth path: reach, then regular, then expert", () => {
-    expect(STUDIO_KINDS).toEqual(["reach", "regular", "expert"]);
+    expect(STUDIO_KINDS).toEqual(["regular", "reach", "expert"]);
   });
 
   it("defaults to regular reels — the only working generator today", () => {

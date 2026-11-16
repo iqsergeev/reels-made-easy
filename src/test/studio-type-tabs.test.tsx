@@ -27,11 +27,11 @@ describe("StudioTypeTabs", () => {
     renderTabs();
     const tabs = screen.getAllByRole("tab");
     expect(tabs).toHaveLength(3);
-    expect(tabs[0]).toHaveTextContent("Охватные ролики");
-    expect(tabs[1]).toHaveTextContent("На вашем видео");
+    expect(tabs[0]).toHaveTextContent("Ролики из галереи");
+    expect(tabs[1]).toHaveTextContent("Охватные ролики");
     expect(tabs[2]).toHaveTextContent("Экспертные ролики");
     expect(tabs[2]).toHaveTextContent("Скоро");
-    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("На вашем видео");
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Ролики из галереи");
     expect(screen.getByText(ru.studio.regularLead)).toBeInTheDocument();
     expect(screen.queryByText(/Сначала выкладывайте охватные ролики/)).toBeNull();
   });

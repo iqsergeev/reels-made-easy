@@ -6,6 +6,7 @@ import { Eyebrow } from "./ChoiceChip";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileSection } from "@/lib/profile-sections";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { type Period } from "@/lib/cabinet-content";
 import { formatSlotStamp } from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
@@ -176,8 +177,15 @@ export function BatchReady({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 px-1 text-xs font-semibold text-brand">
-              <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t.ready.done}
+            <div className="flex flex-wrap items-center gap-1.5 px-1 text-xs font-semibold text-brand">
+              <span className="flex items-center gap-1">
+                <CheckCircle2 className="size-3.5" aria-hidden="true" /> {t.ready.done}
+              </span>
+              {o.kind === "reach" && (
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${calendarReelChipClass("reach")}`}>
+                  {t.calendar.typeReach}
+                </span>
+              )}
             </div>
             <div className="whitespace-pre-line px-1 text-sm font-medium leading-snug">{o.caption || o.hook}</div>
             {o.scheduledFor && (

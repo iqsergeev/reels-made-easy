@@ -28,7 +28,7 @@ import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
-import { MemesStep } from "@/components/cabinet/MemesStep";
+import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { BatchReady } from "@/components/cabinet/BatchReady";
@@ -675,7 +675,18 @@ function CabinetPage() {
           )}
 
           {studioKind === "reach" && loaded && isReelsScreen(screen) && (
-            <MemesStep plan={plan} nicheLabel={nicheLabel} embedded />
+            <ReachStudio
+              niche={brief.niche || null}
+              ready={calendarItems.filter((it) => it.kind === "reach" && it.url)}
+              codeWord={brief.codeWord}
+              codeWordMode={brief.codeWordMode}
+              codeWordReward={brief.codeWordReward}
+              rewardPersistable={calendarRewardEditable}
+              onCodeWord={persistCodeWord}
+              onQueued={() => void refresh(false)}
+              onOpenCalendar={() => go("calendar")}
+              onOpenPlan={() => openProfile("plan")}
+            />
           )}
 
           {studioKind === "expert" && loaded && isReelsScreen(screen) && <ExpertReelsStub />}

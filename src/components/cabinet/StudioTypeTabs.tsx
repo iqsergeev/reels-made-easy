@@ -3,7 +3,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import { STUDIO_KINDS, type StudioKind } from "@/lib/studio-kind";
 
 /**
- * Переключатель типа роликов в «Студии»: охватные → обычные → экспертные.
+ * Переключатель типа роликов в «Студии»: из галереи → охватные → экспертные.
  * Порядок показывает путь роста. Под вкладками — описание выбранного типа.
  */
 export function StudioTypeTabs({
