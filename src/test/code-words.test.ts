@@ -3,6 +3,7 @@ import {
   applyCodeWords,
   parseCodeWordMode,
   resolveCodeWords,
+  resolveRewards,
   retargetHook,
 } from "@/lib/code-words";
 import { DEFAULT_CODE_WORD } from "@/lib/hook-text";
@@ -39,7 +40,7 @@ describe("code word modes", () => {
 describe("retargeting hooks to another code word", () => {
   it("swaps the old word in the hook and strips a trailing comment call", () => {
     expect(retargetHook("Пиши ГАЙД — пришлю чек-лист. Напиши «ГАЙД» в комментариях", "ГАЙД", "меню")).toBe(
-      "Пиши МЕНЮ — пришлю чек-лист.",
+      "Пиши МЕНЮ - пришлю чек-лист.",
     );
   });
   it("does not touch the same word written in lowercase or inside another word", () => {
@@ -61,5 +62,21 @@ describe("retargeting hooks to another code word", () => {
   });
   it("applyCodeWords without per-reel words only sanitizes hooks", () => {
     expect(applyCodeWords(["x ГАЙД. Напиши «ГАЙД» в комментариях"], "ГАЙД", undefined)).toEqual(["x ГАЙД."]);
+  });
+});
+
+describe("resolveRewards", () => {
+  it("uses the shared offer, a per-reel fallback, or nothing in none mode", () => {
+    expect(resolveRewards("single", "прайс-лист", ["чек", "x"], 3)).toEqual([
+      "прайс-лист",
+      "прайс-лист",
+      "прайс-лист",
+    ]);
+    expect(resolveRewards("per_reel", "прайс-лист", ["чек-лист", "", "  "], 3)).toEqual([
+      "чек-лист",
+      "прайс-лист",
+      "прайс-лист",
+    ]);
+    expect(resolveRewards("none", "прайс-лист", ["чек"], 2)).toEqual(["", ""]);
   });
 });

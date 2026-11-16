@@ -68,7 +68,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number): Promi
     .join("\n");
   const res = await generateResponse({
     model: "openai/gpt-6-astra",
-    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence — that belongs only in the post caption, not on the video. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
+    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
     input: `${context}\nПримеры стиля:\n${NICHE_HOOKS[id][brief.lang].join("\n")}\nWrite exactly ${count} hooks. Return JSON.`,
     text: {
       format: {

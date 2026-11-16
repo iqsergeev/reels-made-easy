@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { CODE_WORD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord } from "./hook-text";
+import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
 import { UPLOAD_MAX } from "./upload-limits";
 import { IMAGE_TYPES } from "./upload-queue";
 import {
@@ -36,6 +36,8 @@ const inputSchema = z.object({
         hookText: z.string().trim().min(1).max(HOOK_TEXT_MAX).optional(),
         /** Кодовое слово этого ролика, если выбрано. Без слова призыв в подпись не попадает. */
         codeWord: z.string().trim().min(1).max(CODE_WORD_MAX * 2).optional(),
+        /** Что получит подписчик за слово (оффер в подписи). Колонка — миграция 0018. */
+        codeWordReward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).optional(),
       }),
     )
     .min(1)
@@ -104,8 +106,16 @@ export const createReelBatch = createServerFn({ method: "POST" })
       content_type: asset.contentType,
       ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText) } : {}),
       ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
+      ...(optionalReward(asset.codeWordReward) ? { code_word_reward: optionalReward(asset.codeWordReward) } : {}),
     }));
     let { error: assetsError } = await context.supabase.from("reel_batch_assets").insert(rows);
+    if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word_reward" in row)) {
+      // Миграция 0018 ещё не применена: партию создаём без оффера, поле в кабинете будет недоступно.
+      console.error("reel_batch_assets.code_word_reward missing, retrying without rewards");
+      ({ error: assetsError } = await context.supabase
+        .from("reel_batch_assets")
+        .insert(rows.map(({ code_word_reward: _skip, ...row }) => row)));
+    }
     if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word" in row)) {
       // Миграция 0013 ещё не применена: слово уже есть в утверждённых хуках, без колонки обойдёмся.
       console.error("reel_batch_assets.code_word missing, retrying without code words");
@@ -136,4 +146,9 @@ export const createReelBatch = createServerFn({ method: "POST" })
 /** Колонки нет в базе (PostgREST PGRST204 / Postgres 42703). */
 export function isMissingColumn(error: { code?: string | null; message?: string | null }): boolean {
   return error.code === "PGRST204" || error.code === "42703" || /column .* does not exist|Could not find the .* column/i.test(error.message ?? "");
+}
+
+/** RPC ещё нет в базе (PostgREST PGRST202 / Postgres 42883). */
+export function isMissingRpc(error: { code?: string | null; message?: string | null }): boolean {
+  return error.code === "PGRST202" || error.code === "42883" || /function .* does not exist|Could not find the function/i.test(error.message ?? "");
 }

@@ -43,6 +43,7 @@ export function AutopostCalendar({
   slotsEditable = false,
   onSlotsSaved,
   captionEditable = false,
+  rewardEditable = false,
   captionTone = "ty",
   onCaptionSaved,
 }: {
@@ -66,8 +67,10 @@ export function AutopostCalendar({
   onSlotsSaved?: (slots: string[]) => void;
   /** false — колонки caption ещё нет (до миграции 0017), свою подпись не сохранить. */
   captionEditable?: boolean;
+  /** false — колонки code_word_reward ещё нет (до миграции 0018). */
+  rewardEditable?: boolean;
   captionTone?: "ty" | "vy";
-  onCaptionSaved?: (p: { id: string; caption: string; codeWord: string }) => void;
+  onCaptionSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -327,10 +330,11 @@ export function AutopostCalendar({
                     nowMs={nowMs}
                     timeControl={timeControl}
                     captionPersistable={captionEditable}
+                    rewardPersistable={rewardEditable}
                     tone={captionTone}
                     {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
-                    onSave={async ({ id, caption, codeWord }) => {
-                      const res = await saveCaption({ data: { outputId: id, caption, codeWord } });
+                    onSave={async ({ id, caption, codeWord, reward }) => {
+                      const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
                       if (!res.ok) return { ok: false as const, error: res.error };
                       return res;
                     }}

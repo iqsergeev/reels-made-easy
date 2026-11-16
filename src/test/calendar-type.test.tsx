@@ -19,6 +19,7 @@ function item(over: Partial<CabinetCalendarItem> & { kind: CalendarReelKind; sch
     hook: over.hook ?? "Хук ролика",
     caption: over.caption ?? "Описание ролика",
     codeWord: over.codeWord ?? "",
+    reward: over.reward ?? "",
     lang: "ru",
     publishStatus: over.publishStatus ?? "none",
     url: "",

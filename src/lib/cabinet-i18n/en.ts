@@ -210,7 +210,12 @@ export const en: CabinetDict = {
     none: "No code word",
     placeholder: "GUIDE",
     forReel: (i) => `Code word for reel ${i}`,
-    sameAsAll: (w) => `Empty — ${w}`,
+    sameAsAll: (w) => `Empty - ${w}`,
+    rewardLabel: "What the subscriber gets",
+    rewardPlaceholder: "price list",
+    rewardHelp: "Goes into the caption: Comment “WORD” - I'll send …",
+    rewardForReel: (i) => `What the subscriber gets for reel ${i}`,
+    rewardNotReady: "You'll be able to save this field soon.",
   },
 
   upload: {
@@ -380,6 +385,8 @@ export const en: CabinetDict = {
     captionShowMore: "Show more",
     captionShowLess: "Show less",
     codeWordLabel: "Code word",
+    codeWordNone: "no code word",
+    rewardLabel: "What the subscriber gets",
     captionSave: "Save",
     captionSaving: "Saving…",
     captionSaved: "Saved.",

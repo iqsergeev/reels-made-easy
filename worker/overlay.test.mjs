@@ -126,6 +126,8 @@ describe("worker overlay layout", () => {
 
   it("splits a hook into a bounded number of lines", () => {
     expect(hookLines("Это меняет всё")).toEqual(["Это меняет всё"]);
+    expect(hookLines("Пиши ГАЙД — пришлю чек-лист", 40)).toEqual(["Пиши ГАЙД - пришлю чек-лист"]);
+    expect(hookLines("прайс-лист и гайд", 40)).toEqual(["прайс-лист и гайд"]);
     expect(hookLines("Напиши ГАЙД в комментариях прямо сейчас", 12)).toEqual(["Напиши ГАЙД", "в", "комментариях", "прямо сейчас"]);
     const many = hookLines(Array.from({ length: 40 }, () => "слово").join(" "));
     expect(many).toHaveLength(MAX_HOOK_LINES);

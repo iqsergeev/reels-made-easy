@@ -14,12 +14,20 @@ import {
   type CalendarEditBlock,
 } from "@/lib/calendar-caption";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
-import { CODE_WORD_MAX } from "@/lib/hook-text";
+import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward } from "@/lib/hook-text";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 
 export type CalendarCaptionSaveResult =
-  | { ok: true; caption: string; codeWord: string; captionSaved?: boolean; error?: "notReady" }
+  | {
+      ok: true;
+      caption: string;
+      codeWord: string;
+      reward?: string;
+      captionSaved?: boolean;
+      rewardSaved?: boolean;
+      error?: "notReady";
+    }
   | { ok: false; error: CalendarEditBlock | "save" | "notReady" };
 
 export function CalendarReelCard({
@@ -27,6 +35,7 @@ export function CalendarReelCard({
   nowMs,
   timeControl,
   captionPersistable = true,
+  rewardPersistable = true,
   tone = "ty",
   onSave,
   onSaved,
@@ -37,9 +46,11 @@ export function CalendarReelCard({
   timeControl?: ReactNode;
   /** false — колонки caption ещё нет (до миграции 0017). */
   captionPersistable?: boolean;
+  /** false — колонки code_word_reward ещё нет (до миграции 0018). */
+  rewardPersistable?: boolean;
   tone?: "ty" | "vy";
-  onSave: (p: { id: string; caption: string; codeWord: string }) => Promise<CalendarCaptionSaveResult>;
-  onSaved?: (p: { id: string; caption: string; codeWord: string }) => void;
+  onSave: (p: { id: string; caption: string; codeWord: string; reward: string }) => Promise<CalendarCaptionSaveResult>;
+  onSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
 }) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -49,12 +60,14 @@ export function CalendarReelCard({
   const editable = isCalendarReelEditable(item, nowMs);
   const canEditCaption = editable && captionPersistable;
   const canEditWord = editable;
+  const canEditReward = editable && rewardPersistable;
 
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(item.caption);
   const [wordDraft, setWordDraft] = useState(item.codeWord);
+  const [rewardDraft, setRewardDraft] = useState(item.reward ?? "");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const clampRef = useRef<HTMLDivElement>(null);
@@ -62,7 +75,8 @@ export function CalendarReelCard({
   useEffect(() => {
     setCaptionDraft(item.caption);
     setWordDraft(item.codeWord);
-  }, [item.caption, item.codeWord]);
+    setRewardDraft(item.reward ?? "");
+  }, [item.caption, item.codeWord, item.reward]);
 
   useLayoutEffect(() => {
     setExpanded(false);
@@ -85,8 +99,19 @@ export function CalendarReelCard({
 
   function onWordChange(value: string) {
     const next = value.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, "").slice(0, CODE_WORD_MAX);
-    setCaptionDraft((c) => syncCaptionWord(c, item.hook, wordDraft, next, item.lang, tone));
+    setCaptionDraft((c) =>
+      syncCaptionWord(c, item.hook, wordDraft, next, item.lang, tone, rewardDraft, rewardDraft),
+    );
     setWordDraft(next);
+    setNotice(null);
+  }
+
+  function onRewardChange(value: string) {
+    const next = value.slice(0, CODE_WORD_REWARD_MAX);
+    setCaptionDraft((c) =>
+      syncCaptionWord(c, item.hook, wordDraft, wordDraft, item.lang, tone, rewardDraft, next),
+    );
+    setRewardDraft(next);
     setNotice(null);
   }
 
@@ -102,6 +127,7 @@ export function CalendarReelCard({
         id: item.id,
         caption: canEditCaption ? captionDraft : item.caption,
         codeWord: wordDraft,
+        reward: canEditReward ? optionalReward(rewardDraft) : (item.reward ?? ""),
       });
       if (!res.ok) {
         const text =
@@ -119,9 +145,19 @@ export function CalendarReelCard({
       }
       setCaptionDraft(res.caption);
       setWordDraft(res.codeWord);
-      onSaved?.({ id: item.id, caption: res.caption, codeWord: res.codeWord });
+      setRewardDraft(res.reward ?? rewardDraft);
+      onSaved?.({
+        id: item.id,
+        caption: res.caption,
+        codeWord: res.codeWord,
+        reward: res.reward ?? optionalReward(rewardDraft),
+      });
       if (res.error === "notReady") {
         setNotice({ kind: "error", text: t.calendar.captionNotReady });
+        return;
+      }
+      if (res.rewardSaved === false && optionalReward(rewardDraft)) {
+        setNotice({ kind: "error", text: t.codeWords.rewardNotReady });
         return;
       }
       setNotice({ kind: "ok", text: t.calendar.captionSaved });
@@ -200,11 +236,22 @@ export function CalendarReelCard({
                 )}
               </div>
             ) : null}
-            {item.codeWord ? (
-              <span className="mt-1.5 inline-flex w-fit rounded-full border border-border bg-muted/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground">
-                {item.codeWord}
+            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+              <span
+                className={
+                  item.codeWord
+                    ? "inline-flex w-fit rounded-full border border-border bg-muted/70 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-foreground"
+                    : "inline-flex w-fit rounded-full border border-dashed border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+                }
+              >
+                {item.codeWord || t.calendar.codeWordNone}
               </span>
-            ) : null}
+              {item.codeWord && item.reward ? (
+                <span className="inline-flex w-fit rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-foreground">
+                  {item.reward}
+                </span>
+              ) : null}
+            </div>
           </>
         )}
 
@@ -236,11 +283,28 @@ export function CalendarReelCard({
                 className="mt-1 h-10 uppercase"
               />
             </label>
+            {wordDraft ? (
+              <label className="block">
+                <span className="text-[11px] font-semibold text-muted-foreground">{t.calendar.rewardLabel}</span>
+                <Input
+                  value={rewardDraft}
+                  maxLength={CODE_WORD_REWARD_MAX}
+                  placeholder={t.codeWords.rewardPlaceholder}
+                  disabled={!canEditReward || busy}
+                  aria-label={t.calendar.rewardLabel}
+                  onChange={(e) => onRewardChange(e.target.value)}
+                  className="mt-1 h-10"
+                />
+              </label>
+            ) : null}
             {lockedText && !editable && (
               <p className="text-[12px] text-muted-foreground">{lockedText}</p>
             )}
             {editable && !captionPersistable && (
               <p className="text-[12px] text-muted-foreground">{t.calendar.captionNotReady}</p>
+            )}
+            {editable && wordDraft && !rewardPersistable && (
+              <p className="text-[12px] text-muted-foreground">{t.codeWords.rewardNotReady}</p>
             )}
             {notice && (
               <p role="alert" className={cn("text-[12px]", notice.kind === "ok" ? "text-brand" : "text-destructive")}>

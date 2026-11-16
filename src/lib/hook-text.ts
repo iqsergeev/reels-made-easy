@@ -1,7 +1,9 @@
 /** Хук и подпись с кодовым словом.
- *
- *  Хук — текст на первом кадре. Призыв написать кодовое слово в комментариях
- *  живёт только в подписи к ролику (caption), на видео его нет.
+
+ *  Хук — текст на первом кадре (заголовок ролика). Призыв написать кодовое слово
+ *  живёт только в подписи к ролику (описание), на видео его нет.
+ *  Подпись — оффер («что получит подписчик») и призыв, без повтора хука.
+ *  В хуках, заголовках и описаниях только короткое тире (-), не длинное (—) и не среднее (–).
  *  Функции чистые: ими пользуются сервер (генерация, запасные заготовки, публикация)
  *  и экран предпросмотра (правка руками).
  */
@@ -10,7 +12,19 @@ import { fallbackHooks, type HookLang } from "./cabinet-content";
 /** Длина хука на видео. Воркер переносит строки сам. */
 export const HOOK_TEXT_MAX = 140;
 export const CODE_WORD_MAX = 20;
+export const CODE_WORD_REWARD_MAX = 80;
 export const DEFAULT_CODE_WORD = "ГАЙД";
+
+/** Длинное (em), среднее (en) и родственные тире — в пользовательском тексте заменяем на короткое. */
+const LONG_DASHES = /[\u2012\u2013\u2014\u2015]/g;
+
+/** Заменяет длинное и среднее тире на « - », не трогая дефис в словах вроде «прайс-лист». */
+export function sanitizeDashes(text: string): string {
+  return (text ?? "")
+    .replace(LONG_DASHES, " - ")
+    .replace(/[ \t]+-[ \t]+/g, " - ")
+    .replace(/[ \t]{2,}/g, " ");
+}
 
 /** Нормализует слово, не подставляя значение по умолчанию. Пустая строка — слова нет. */
 export function optionalCodeWord(raw: string | null | undefined): string {
@@ -26,28 +40,39 @@ export function normalizeCodeWord(raw: string | null | undefined): string {
   return optionalCodeWord(raw) || DEFAULT_CODE_WORD;
 }
 
+/** «Что получит подписчик»: обрезаем, тире короткие. Пустая строка — оффера нет. */
+export function optionalReward(raw: string | null | undefined): string {
+  return sanitizeDashes((raw ?? "").replace(/\s+/g, " ").trim()).slice(0, CODE_WORD_REWARD_MAX);
+}
+
 export function hasCodeWord(hook: string, codeWord: string): boolean {
   return hook.toUpperCase().includes(normalizeCodeWord(codeWord));
 }
 
-/** Призыв со словом: «Напиши «ГАЙД» в комментариях». Только для подписи, не для видео. */
+/** Призыв со словом. С оффером: «Напиши «ГАЙД» в комментарии - пришлю прайс-лист». Только для подписи. */
 export function codeWordCall(
   codeWord: string,
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
+  reward?: string | null,
 ): string {
   const word = normalizeCodeWord(codeWord);
-  if (lang === "en") return `Comment “${word}”`;
-  return tone === "vy" ? `Напишите «${word}» в комментариях` : `Напиши «${word}» в комментариях`;
+  const gift = optionalReward(reward);
+  if (lang === "en") {
+    return gift ? `Comment “${word}” - I'll send ${gift}` : `Comment “${word}”`;
+  }
+  const write = tone === "vy" ? "Напишите" : "Напиши";
+  if (gift) return `${write} «${word}» в комментарии - пришлю ${gift}`;
+  return `${write} «${word}» в комментариях`;
 }
 
-/** Хвостовой призыв, который модель иногда дописывает в хук. */
+/** Хвостовой призыв, который модель иногда дописывает в хук (старый и новый вид). */
 const TRAILING_CALL =
-  /(?:(?<=[.!?…])\s*)?(?:Напиши(?:те)?\s+[«""“”']([\p{L}\p{N}]+)[»""“”']\s+в\s+комментариях|Comment\s+[“”""«']([\p{L}\p{N}]+)[”""»'])\s*[.!?…]*$/iu;
+  /(?:(?<=[.!?…])\s*)?(?:Напиши(?:те)?\s+[«""“”']([\p{L}\p{N}]+)[»""“”']\s+в\s+комментари(?:ях|и)(?:\s+-\s+пришлю\s+[^\n]+)?|Comment\s+[“”""«']([\p{L}\p{N}]+)[”""»'](?:\s+-\s+I'll send\s+[^\n]+)?)\s*[.!?…]*$/iu;
 
 /** Кодовое слово из хвостового призыва, если он уже есть в тексте хука. */
 export function extractTrailingCallWord(hook: string): string {
-  const m = hook.replace(/\s+/g, " ").trim().match(TRAILING_CALL);
+  const m = sanitizeDashes(hook).replace(/\s+/g, " ").trim().match(TRAILING_CALL);
   return (m?.[1] || m?.[2] || "").toUpperCase();
 }
 
@@ -58,28 +83,41 @@ export function captionWord(hook: string, assetWord?: string | null): string {
 
 /** Убирает хвостовой призыв «напиши слово в комментариях», если он уже есть в тексте. */
 export function stripCodeWordCall(hook: string): string {
-  return hook.replace(/\s+/g, " ").trim().replace(TRAILING_CALL, "").trim();
+  return sanitizeDashes(hook).replace(/\s+/g, " ").trim().replace(TRAILING_CALL, "").trim();
 }
 
-/** Текст для наложения на видео: без призыва, в пределах лимита. */
+/** Текст для наложения на видео: без призыва, короткие тире, в пределах лимита. */
 export function hookForVideo(hook: string): string {
   const text = stripCodeWordCall(hook);
   if (text.length <= HOOK_TEXT_MAX) return text;
   return `${text.slice(0, HOOK_TEXT_MAX - 1).trimEnd()}…`;
 }
 
-/** Подпись к ролику: хук и ниже призыв с кодовым словом. */
+/** Убирает хук из начала сохранённой подписи, чтобы на карточке и в Zernio не повторять заголовок. */
+export function stripLeadingHook(caption: string, hook: string): string {
+  const text = sanitizeDashes(caption).trim();
+  const heads = [hookForVideo(hook), sanitizeDashes(hook).trim(), (hook ?? "").trim()].filter(Boolean);
+  if (!text) return text;
+  for (const head of heads) {
+    if (text === head) return "";
+    if (text.startsWith(head)) return text.slice(head.length).replace(/^\s+/u, "").trim();
+  }
+  return text;
+}
+
+/** Подпись к ролику: оффер и призыв, без хука. */
 export function reelCaption(
   hook: string,
   codeWord: string,
   lang: HookLang = "ru",
   tone: "ty" | "vy" = "ty",
+  reward?: string | null,
 ): string {
-  const head = hookForVideo(hook);
+  void hook;
   const word = optionalCodeWord(codeWord);
-  if (!word) return head;
-  const call = codeWordCall(word, lang, tone);
-  return head ? `${head}\n\n${call}` : call;
+  const gift = optionalReward(reward);
+  if (!word) return gift;
+  return sanitizeDashes(codeWordCall(word, lang, tone, gift));
 }
 
 /** Заготовки под нишу — когда генерация недоступна. Без призыва: он уйдёт в подпись. */
@@ -93,7 +131,7 @@ export function templateHooks(
   return fallbackHooks(niche, lang, count).map((h) => hookForVideo(h));
 }
 
-/** Чистит ответ модели: строки, без кавычек по краям, без призыва, нужное количество. */
+/** Чистит ответ модели: строки, без кавычек по краям, без призыва, короткие тире, нужное количество. */
 export function finalizeHooks(
   raw: unknown[],
   opts: {
