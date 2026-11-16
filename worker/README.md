@@ -49,3 +49,22 @@ contrast is ≥ 4.5. Any analysis error falls back to the old look.
 ## Охватные ролики
 
 The worker also polls `/reach-claim-analysis` and renders `kind=reach` batches from `/claim`. New modules: `cut-detect.mjs`, `reach-render.mjs`, `reach-vision.mjs`, `reach-pipeline.mjs`. Copy them into the image (see Dockerfile). Analysis and render still use ffmpeg 5.1 only. Do not deploy this worker to the VPS from this PR until the migration, the `reach-templates` bucket and a legal source of tails are in place.
+
+## Хук не закрывает лицо (обычные ролики)
+
+Перед рендером обычного ролика воркер ищет лица (`face-detect.mjs`): ffmpeg берёт 5 кадров по ролику
+(у фото один), приводит их к кадру 1080×1920 и уменьшает до 360×640, детектор YuNet
+(`models/face_detection_yunet_2023mar.onnx`, OpenCV Zoo, MIT, 227 КБ) работает через `onnxruntime-web`
+(WebAssembly, CPU, один поток, ~50–100 мс на кадр). Нативных библиотек, Python и OpenCV не нужно;
+`onnxruntime-node` не взят, он весит ~570 МБ. В образе от пакета остаются три файла (~27 МБ с зависимостями).
+
+`face-placement.mjs` выбирает место хука: обычное (center/top из `REELS_HOOK_POSITION`) → верх → низ →
+середина → свободный промежуток между лицами. Безопасная зона Instagram: 12% сверху, 20% снизу.
+Лицо берётся с запасом (лоб и волосы сверху), лица мельче 60 px не учитываются. Если не влезает,
+кегль уменьшается 64 → 56 → 48 с новым переносом; если без пересечения нельзя совсем — положение
+с наименьшим перекрытием. Лиц нет или детектор упал — прежнее место и кегль. Охватные ролики не меняются.
+
+- `REELS_FACE_AWARE=0` выключает поиск лиц.
+- Тесты: `face-placement.test.mjs` (раскладка), `face-detect.test.mjs` (расшифровка YuNet),
+  `face-e2e.test.mjs` (портрет из `fixtures/face-center.jpg` → детектор → ffmpeg; нужен
+  `npm install` в `worker/`), `dockerfile.test.mjs` (все импортируемые модули и модель есть в COPY).

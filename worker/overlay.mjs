@@ -31,8 +31,18 @@ export const HOOK_POSITIONS = ["center", "top"];
 export const HOOK_TOP_CENTER_RATIO = 0.22;
 export const WATERMARK_BOX_PADDING = 14;
 
+/**
+ * Центр блока хука в долях высоты. position — "center", "top" или число: центр блока в пикселях
+ * кадра 1080×1920 (так его выбирает раскладка вокруг лица, face-placement.mjs).
+ */
 export function hookCenterRatio(position = "center") {
+  if (typeof position === "number" && Number.isFinite(position)) return position / FRAME_HEIGHT;
   return position === "top" ? HOOK_TOP_CENTER_RATIO : 0.5;
+}
+
+/** Межстрочный шаг для кегля: 1.3 кегля, как у основного HOOK_LINE_HEIGHT. */
+export function hookLineHeight(fontsize = HOOK_FONT_SIZE) {
+  return Math.round(fontsize * 1.3);
 }
 
 export const FONT_CANDIDATES = [
@@ -135,6 +145,7 @@ function drawtext(options) {
 
 /** Верх блока высотой height (число или "text_h") для позиции хука, выражение ffmpeg. */
 function blockTop(position, height) {
+  if (typeof position === "number" && Number.isFinite(position)) return `${Math.round(position)}-${height}/2`;
   return position === "top" ? `h*${HOOK_TOP_CENTER_RATIO}-${height}/2` : `(h-${height})/2`;
 }
 
@@ -142,11 +153,11 @@ function blockTop(position, height) {
  * Регионы кадра 1080×1920 (после scale+crop), где будет текст: по ним меряется яркость фона.
  * Ширина хука заранее неизвестна (зависит от строк), берём центральные 80% — там почти всегда текст.
  */
-export function overlayRegions({ lines, metrics, position = "center", watermark = false }) {
+export function overlayRegions({ lines, metrics, position = "center", watermark = false, fontsize = HOOK_FONT_SIZE }) {
   const count = Math.max(1, lines?.length ?? 1);
-  const { blockHeight } = hookLayout(lines?.length ? lines : [""], metrics, HOOK_FONT_SIZE, HOOK_LINE_HEIGHT, position);
+  const { blockHeight } = hookLayout(lines?.length ? lines : [""], metrics, fontsize, hookLineHeight(fontsize), position);
   const centerY = FRAME_HEIGHT * hookCenterRatio(position);
-  const hookHeight = (count > 0 ? blockHeight : HOOK_FONT_SIZE) + HOOK_BOX_PADDING * 2;
+  const hookHeight = (count > 0 ? blockHeight : fontsize) + HOOK_BOX_PADDING * 2;
   const regions = {
     hook: {
       x: Math.round(FRAME_WIDTH * 0.1),
@@ -195,11 +206,12 @@ export function hookLayout(lines, metrics, fontsize = HOOK_FONT_SIZE, lineHeight
  */
 export function buildVideoFilter({
   fontFile, hookTextFile, hookLineFiles, lines, metrics, watermarkTextFile, position = "center", styles = {},
+  fontsize = HOOK_FONT_SIZE,
 }) {
   const lineFiles = hookLineFiles?.length ? hookLineFiles : [hookTextFile];
   const layout = hookLayout(
     lines?.length === lineFiles.length ? lines : lineFiles.map(() => ""),
-    metrics, HOOK_FONT_SIZE, HOOK_LINE_HEIGHT, position,
+    metrics, fontsize, hookLineHeight(fontsize), position,
   );
   // Без стилей (анализ выключен/не удался) — нынешний вид: белый текст на тёмной подложке.
   const hook = drawtextColors(styles.hook ?? BASE_STYLES.dark);
@@ -211,7 +223,7 @@ export function buildVideoFilter({
     drawtext({
       fontFile,
       textFile: hookTextFile,
-      fontsize: HOOK_FONT_SIZE,
+      fontsize,
       fontcolor: "white@0",
       lineSpacing: layout.lineSpacing,
       y: layout.boxY,
@@ -221,7 +233,7 @@ export function buildVideoFilter({
       drawtext({
         fontFile,
         textFile,
-        fontsize: HOOK_FONT_SIZE,
+        fontsize,
         fontcolor: hook.fontcolor,
         borderw: hook.borderw,
         bordercolor: hook.bordercolor,

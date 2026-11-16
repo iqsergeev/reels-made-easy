@@ -6,9 +6,11 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { HOOK_POSITIONS, buildRenderArgs, buildVideoFilter, hookFor, hookLines, imageExtension, isImageSource, overlayRegions, resolveFontFile } from "./overlay.mjs";
+import { HOOK_POSITIONS, buildRenderArgs, buildVideoFilter, hookFor, imageExtension, isImageSource, overlayRegions, resolveFontFile } from "./overlay.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
+import { detectFaces } from "./face-detect.mjs";
+import { chooseHookPlacement } from "./face-placement.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure } from "./failure.mjs";
 import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segmentFromClaim } from "./reach-pipeline.mjs";
@@ -27,6 +29,8 @@ let working = false;
 const hookPosition = HOOK_POSITIONS.includes(process.env.REELS_HOOK_POSITION) ? process.env.REELS_HOOK_POSITION : "center";
 // Автоконтраст текста по фону; REELS_AUTO_CONTRAST=0 возвращает нынешний вид.
 const autoContrast = process.env.REELS_AUTO_CONTRAST !== "0";
+// Хук обходит лицо (только обычные ролики); REELS_FACE_AWARE=0 возвращает прежнее место.
+const faceAware = process.env.REELS_FACE_AWARE !== "0";
 const fontFile = await resolveFontFile();
 // Границы глифов нужны для подложки хука; без них раскладка берёт типовые значения.
 const fontMetrics = await readFontMetrics(fontFile).catch((error) => {
@@ -244,7 +248,13 @@ async function processBatch(claimed) {
       const extension = image ? imageExtension(head) ?? ".jpg" : ".mp4";
       await rename(input, `${input}${extension}`);
       input = `${input}${extension}`;
-      const lines = hookLines(hook);
+      // Лица на кадрах ролика → место и кегль хука. Ошибка или лиц нет — прежнее место.
+      const detection = faceAware ? await detectFaces(input, { image }) : null;
+      const placement = chooseHookPlacement({ hook, detection, preferred: hookPosition, metrics: fontMetrics });
+      if (placement.faces) {
+        console.log(`Batch ${batch.id} reel ${sequence}: face-aware hook ${placement.zone} at ${placement.position}, ${placement.fontsize}px, overlap ${placement.cost}`);
+      }
+      const { lines, position, fontsize } = placement;
       await writeFile(hookFile, lines.join("\n"), "utf8");
       // ffmpeg 5.1 (Debian 12) не знает text_align: каждую строку рисуем отдельно по центру.
       const hookLineFiles = [];
@@ -263,7 +273,7 @@ async function processBatch(claimed) {
       // У фото один кадр: анализ читает его без поиска по времени.
       const styles = autoContrast
         ? stylesFromAnalysis(await analyzeRegions(input, overlayRegions({
-          lines, metrics: fontMetrics, position: hookPosition, watermark: Boolean(watermarkTextFile),
+          lines, metrics: fontMetrics, position, fontsize, watermark: Boolean(watermarkTextFile),
         }), { image }))
         : {};
       if (styles.hook) {
@@ -271,7 +281,7 @@ async function processBatch(claimed) {
       }
 
       const filter = buildVideoFilter({
-        fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile, position: hookPosition, styles,
+        fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile, position, fontsize, styles,
       });
       await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
 

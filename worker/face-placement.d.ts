@@ -1,0 +1,30 @@
+import type { FontMetrics, HookPosition, Region } from "./overlay.mjs";
+export type FaceBox = Region & { score?: number };
+export type FaceDetection = { frames: number; faces: FaceBox[][] };
+export const SAFE_TOP: number;
+export const SAFE_BOTTOM: number;
+export const FONT_STEPS: number[];
+export const MIN_FACE_SIZE: number;
+export const CHAR_WIDTH_RATIO: number;
+export const SCAN_STEP: number;
+export function wrapCharsFor(fontsize: number): number;
+export function padFace(face: Region): Region;
+export function textRect(opts: { lines: string[]; fontsize: number; centerY: number; metrics?: FontMetrics | null }): Region;
+export function overlapCost(rect: Region, frames: Region[][]): number;
+export function relevantFaces(detection: FaceDetection | null | undefined): Region[][];
+export function freeGaps(frames: Region[][], band: Region): Array<[number, number]>;
+export function zoneCenters(h: number, preferred?: HookPosition): Array<{ zone: string; centerY: number }>;
+export type HookPlacement = {
+  position: HookPosition | number;
+  fontsize: number;
+  lines: string[];
+  zone: "default" | "center" | "top" | "bottom" | "gap" | "scan";
+  cost: number;
+  faces: number;
+};
+export function chooseHookPlacement(opts: {
+  hook: string;
+  detection: FaceDetection | null | undefined;
+  preferred?: HookPosition;
+  metrics?: FontMetrics | null;
+}): HookPlacement;
