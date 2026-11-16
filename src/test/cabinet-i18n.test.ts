@@ -33,6 +33,12 @@ describe("cabinet dictionaries", () => {
     expect(ru.calendar.captionLabel).toBe("Описание");
     expect(ru.calendar.captionShowMore).toBe("Показать полностью");
     expect(ru.calendar.codeWordLabel).toBe("Кодовое слово");
+    expect(ru.calendar.typeReach).toBe("Охватный");
+    expect(ru.calendar.typeRegular).toBe("Обычный");
+    expect(ru.calendar.typeExpert).toBe("Экспертный");
+    expect(en.calendar.typeReach).toBe("Reach");
+    expect(en.calendar.typeRegular).toBe("Regular");
+    expect(en.calendar.typeExpert).toBe("Expert");
     expect(en.calendar.captionLabel).toBe("Caption");
     expect("slotsTitle" in ru.settings).toBe(false);
     expect("slotsTitle" in en.settings).toBe(false);
@@ -69,8 +75,10 @@ describe("cabinet dictionaries", () => {
     expect(ru.studio.regular).toBe("Обычные ролики");
     expect(ru.studio.expert).toBe("Экспертные ролики");
     expect(ru.studio.soon).toBe("Скоро");
-    expect(ru.studio.recommend).toMatch(/охватные ролики/i);
-    expect(ru.studio.recommend).toMatch(/экспертным/i);
+    expect("recommend" in ru.studio).toBe(false);
+    expect("recommend" in en.studio).toBe(false);
+    expect(ru.calendar.dayAdd).toBe("Добавить ролики");
+    expect(en.calendar.dayAdd).toBe("Add reels");
     expect(en.studio.reach).toBe("Reach reels");
     expect(en.studio.expert).toBe("Expert reels");
     const studioRu: string[] = [];

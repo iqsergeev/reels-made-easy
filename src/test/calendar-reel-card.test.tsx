@@ -17,6 +17,7 @@ function item(over: Partial<CabinetCalendarItem> = {}): CabinetCalendarItem {
     caption,
     codeWord: "ГАЙД",
     lang: "ru",
+    kind: "regular",
     scheduledFor: "2026-11-16T18:00:00+03:00",
     publishStatus: "none",
     url: "",
@@ -133,5 +134,26 @@ describe("CalendarReelCard", () => {
     await waitFor(() => {
       expect(onSave).toHaveBeenCalled();
     });
+  });
+
+  it("shows a type chip: Охватный, Обычный or Экспертный", () => {
+    const { unmount } = render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CalendarReelCard item={item({ kind: "reach" })} nowMs={nowMs} timeControl="09:00" onSave={vi.fn()} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Охватный")).toBeInTheDocument();
+    unmount();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CalendarReelCard item={item({ kind: "expert" })} nowMs={nowMs} timeControl="13:00" onSave={vi.fn()} />
+      </LangProvider>,
+    );
+    expect(screen.getByText("Экспертный")).toBeInTheDocument();
+  });
+
+  it("defaults the fixture to the ordinary type chip", () => {
+    renderCard();
+    expect(screen.getByText("Обычный")).toBeInTheDocument();
   });
 });

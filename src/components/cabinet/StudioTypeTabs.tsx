@@ -4,8 +4,7 @@ import { STUDIO_KINDS, type StudioKind } from "@/lib/studio-kind";
 
 /**
  * Переключатель типа роликов в «Студии»: охватные → обычные → экспертные.
- * Порядок показывает путь роста. Под вкладками — описание выбранного типа
- * и короткая рекомендация, что выкладывать сначала.
+ * Порядок показывает путь роста. Под вкладками — описание выбранного типа.
  */
 export function StudioTypeTabs({
   value,
@@ -52,9 +51,6 @@ export function StudioTypeTabs({
         })}
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lead}</p>
-      <p className="mt-3 rounded-lg border border-border bg-card px-3.5 py-3 text-sm leading-relaxed text-muted-foreground">
-        {t.studio.recommend}
-      </p>
     </div>
   );
 }
