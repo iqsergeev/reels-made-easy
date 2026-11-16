@@ -62,6 +62,7 @@ export async function recognizeReachHook({
       layers,
       status: "ready",
       source: "manual",
+      person_start_sec: null,
     };
   }
 
@@ -73,6 +74,7 @@ export async function recognizeReachHook({
       layers: [],
       status: "needs_review",
       source: "none",
+      person_start_sec: null,
     };
   }
 
@@ -88,14 +90,18 @@ export async function recognizeReachHook({
       layers: [],
       status: "needs_review",
       source: "vision_error",
+      person_start_sec: null,
     };
   }
   const data = await response.json();
   const recognized = normalizeLayers(data?.layers ?? data?.text_layers);
+  const personStart = Number(data?.person_start_sec);
   return {
     hook_type: hookTypeFrom(data?.hook_type) ?? "unknown",
     layers: recognized,
     status: recognized.length ? "ready" : "needs_review",
     source: "vision",
+    // Когда в кадре появляется человек (если vision это отдаёт) — сигнал для «середины».
+    person_start_sec: data?.person_start_sec != null && Number.isFinite(personStart) && personStart >= 0 ? personStart : null,
   };
 }

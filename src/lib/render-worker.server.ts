@@ -30,8 +30,32 @@ export type WorkerReachTemplate = {
   hook_duration_sec: number | null;
   tail_path: string | null;
   audio_path: string | null;
+  /** 0019: какой кусок заменяет подложка. Нет поля — «начало». */
+  insert_position?: string | null;
+  insert_start_sec?: number | null;
+  insert_end_sec?: number | null;
+  head_path?: string | null;
   text_layers: Array<Record<string, unknown>>;
 };
+
+export type ReachInsertSegment = { position: "start" | "middle"; start_sec: number; end_sec: number | null };
+
+/**
+ * Заменяемый кусок шаблона для воркера. Пустое поле, «середина» без head или
+ * кривые времена — «начало» (как у шаблонов, разобранных до 0019).
+ */
+export function reachInsertSegment(template: Pick<WorkerReachTemplate, "insert_position" | "insert_start_sec" | "insert_end_sec" | "head_path" | "cut_point_sec">): ReachInsertSegment {
+  const num = (value: unknown) => (value == null || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null);
+  const cut = num(template.cut_point_sec);
+  if (template.insert_position === "middle") {
+    const start = num(template.insert_start_sec);
+    const end = num(template.insert_end_sec);
+    if (template.head_path && start != null && end != null && start > 0 && end > start) {
+      return { position: "middle", start_sec: start, end_sec: end };
+    }
+  }
+  return { position: "start", start_sec: 0, end_sec: cut };
+}
 
 export interface WorkerStore {
 
@@ -70,9 +94,11 @@ async function loadReachClaim(store: WorkerStore, info: WorkerBatch | null) {
   }
   const template = await store.reachTemplate(info.template_id);
   if (!template?.tail_path || !template.audio_path) throw new Error("Reach template is not ready");
-  const [tail_download_url, audio_download_url] = await Promise.all([
+  const segment = reachInsertSegment(template);
+  const [tail_download_url, audio_download_url, head_download_url] = await Promise.all([
     store.downloadReach(template.tail_path, 3600),
     store.downloadReach(template.audio_path, 3600),
+    segment.position === "middle" && template.head_path ? store.downloadReach(template.head_path, 3600) : Promise.resolve(null),
   ]);
   return {
     template_id: template.id,
@@ -82,6 +108,10 @@ async function loadReachClaim(store: WorkerStore, info: WorkerBatch | null) {
     duration_sec: template.duration_sec == null ? null : Number(template.duration_sec),
     fps: template.fps == null ? null : Number(template.fps),
     hook_duration_sec: template.hook_duration_sec == null ? null : Number(template.hook_duration_sec),
+    insert_position: segment.position,
+    insert_start_sec: segment.start_sec,
+    insert_end_sec: segment.end_sec,
+    ...(head_download_url ? { head_download_url } : {}),
     tail_download_url,
     audio_download_url,
     text_layers: template.text_layers,

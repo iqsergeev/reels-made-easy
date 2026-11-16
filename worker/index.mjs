@@ -10,7 +10,7 @@ import { HOOK_POSITIONS, buildRenderArgs, buildVideoFilter, hookFor, hookLines, 
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure } from "./failure.mjs";
-import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe } from "./reach-pipeline.mjs";
+import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segmentFromClaim } from "./reach-pipeline.mjs";
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
@@ -98,7 +98,15 @@ async function processAnalysis(claimed) {
       workdir: join(folder, "out"),
       manualLayers: template.manual_layers,
       manualHookType: template.hook_type,
+      // Ручной кусок из шаблона (если задан) важнее автоматического разбора.
+      manualSegment: template.insert_position
+        ? { position: template.insert_position, start_sec: template.insert_start_sec, end_sec: template.insert_end_sec }
+        : null,
+      // Старый сайт не выдаёт upload для head — тогда только «начало».
+      allowMiddle: Boolean(template.uploads.head?.upload_url),
     });
+    const middle = analysis.insert_position === "middle" && analysis.head_path;
+    if (middle) await uploadFile(template.uploads.head.upload_url, analysis.head_path, "video/mp4");
     await uploadFile(template.uploads.tail.upload_url, analysis.tail_path, "video/mp4");
     await uploadFile(template.uploads.audio.upload_url, analysis.audio_path, "audio/mp4");
     await uploadFile(template.uploads.preview.upload_url, analysis.preview_path, "image/png");
@@ -117,8 +125,12 @@ async function processAnalysis(claimed) {
       audio_path: template.uploads.audio.object_path,
       preview_path: template.uploads.preview.object_path,
       text_layers: analysis.text_layers,
+      insert_position: analysis.insert_position,
+      insert_start_sec: analysis.insert_start_sec,
+      insert_end_sec: analysis.insert_end_sec,
+      ...(middle ? { head_path: template.uploads.head.object_path } : {}),
     });
-    console.log(`Reach template ${template.id} analyzed (${analysis.status}).`);
+    console.log(`Reach template ${template.id} analyzed (${analysis.status}, ${analysis.insert_position} ${analysis.insert_start_sec}-${analysis.insert_end_sec}s, ${analysis.insert_reason}).`);
   } catch (error) {
     const message = formatFailure(error);
     try {
@@ -148,14 +160,21 @@ async function processReachBatch(claimed) {
     const backingFile = join(folder, "backing.mp4");
     const tailFile = join(folder, "tail.mp4");
     const audioFile = join(folder, "audio.m4a");
+    const headFile = join(folder, "head.mp4");
     const output = join(folder, "reel-1.mp4");
+    // Нет insert_position (шаблон до этого PR) или нет head — подложка в начало, как раньше.
+    const segment = segmentFromClaim(reach, { hasHead: Boolean(reach.head_download_url) });
     await downloadToFile(backing.download_url, backingFile);
+    if (segment.position === "middle") await downloadToFile(reach.head_download_url, headFile);
     await downloadToFile(reach.tail_download_url, tailFile);
     await downloadToFile(reach.audio_download_url, audioFile);
     const probe = await runFfprobe(backingFile);
     const hook = typeof assets[0]?.hook_text === "string" ? assets[0].hook_text.trim() : "";
     await renderReachReel({
       backing: backingFile,
+      ...(segment.position === "middle"
+        ? { head: headFile, insertPosition: "middle", insertStartSec: segment.start_sec, insertEndSec: segment.end_sec }
+        : {}),
       tail: tailFile,
       audio: audioFile,
       output,

@@ -2,6 +2,27 @@ import type { CompleteReachAnalysisInput, ReachLayerRow, ReachTemplateRow, Reach
 
 const BUCKET = "reach-templates";
 
+/** PostgREST / Postgres: колонки ещё нет (миграция 0019 не применена). */
+export function isMissingColumnError(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  return /column .* does not exist|could not find the .* column/i.test(error.message ?? "");
+}
+
+/**
+ * Поля куска для update. «Середина» требует head_path; без миграции 0019 их писать
+ * некуда — тогда шаблон сохраняется в старом виде (подложка в начало).
+ */
+export function insertSegmentUpdate(input: CompleteReachAnalysisInput) {
+  if (input.insert_position == null) return {};
+  return {
+    insert_position: input.insert_position,
+    insert_start_sec: input.insert_position === "middle" ? input.insert_start_sec ?? null : 0,
+    insert_end_sec: input.insert_end_sec ?? input.cut_point_sec ?? null,
+    head_path: input.insert_position === "middle" ? input.head_path ?? null : null,
+  };
+}
+
 function asTemplate(row: Record<string, unknown> | null): ReachTemplateRow | null {
   if (!row) return null;
   return row as unknown as ReachTemplateRow;
@@ -61,28 +82,37 @@ export async function createReachWorkerStore(): Promise<ReachWorkerStore> {
     },
     async completeAnalysis(input: CompleteReachAnalysisInput) {
       const analyzedAt = input.status === "failed" ? null : new Date().toISOString();
-      const { data, error } = await db
+      const base = {
+        status: input.status,
+        cut_point_sec: input.cut_point_sec ?? null,
+        cut_frame: input.cut_frame ?? null,
+        duration_sec: input.duration_sec ?? null,
+        fps: input.fps ?? null,
+        width: input.width ?? null,
+        height: input.height ?? null,
+        hook_type: input.hook_type ?? null,
+        hook_duration_sec: input.hook_duration_sec ?? null,
+        source_path: input.source_path ?? null,
+        tail_path: input.tail_path ?? null,
+        audio_path: input.audio_path ?? null,
+        preview_path: input.preview_path ?? null,
+        error: input.error ?? null,
+        analyzed_at: analyzedAt,
+      };
+      const segment = insertSegmentUpdate(input);
+      const update = (values: Record<string, unknown>) => db
         .from("reach_templates")
-        .update({
-          status: input.status,
-          cut_point_sec: input.cut_point_sec ?? null,
-          cut_frame: input.cut_frame ?? null,
-          duration_sec: input.duration_sec ?? null,
-          fps: input.fps ?? null,
-          width: input.width ?? null,
-          height: input.height ?? null,
-          hook_type: input.hook_type ?? null,
-          hook_duration_sec: input.hook_duration_sec ?? null,
-          source_path: input.source_path ?? null,
-          tail_path: input.tail_path ?? null,
-          audio_path: input.audio_path ?? null,
-          preview_path: input.preview_path ?? null,
-          error: input.error ?? null,
-          analyzed_at: analyzedAt,
-        })
+        .update(values as never)
         .eq("id", input.template_id)
         .eq("status", "analyzing")
         .select("id");
+      let { data, error } = await update({ ...base, ...segment });
+      if (error && Object.keys(segment).length && isMissingColumnError(error)) {
+        // До 0019: сохраняем без куска. «Середина» тогда не собрать — хвост уже после куска,
+        // поэтому подложка ляжет на всё начало до insert_end_sec (cut_point_sec).
+        console.warn("reach_templates insert_* columns are missing; migration 0019 is not applied");
+        ({ data, error } = await update(base));
+      }
       if (error) throw new Error("Reach analysis complete failed");
       if ((data?.length ?? 0) !== 1) return false;
       const { error: clearError } = await db.from("reach_template_text_layers").delete().eq("template_id", input.template_id);
