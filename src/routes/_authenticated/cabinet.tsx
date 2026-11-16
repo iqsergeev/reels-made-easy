@@ -105,6 +105,7 @@ function CabinetPage() {
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
+  const [calendarCaptionEditable, setCalendarCaptionEditable] = useState(false);
   /** Вернулись с OAuth Instagram: из онбординга, «Календаря» или настроек ниши. */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
@@ -297,6 +298,7 @@ function CabinetPage() {
       setCalendarItems(st.calendar);
       setPostingSlots(st.postingSlots);
       setPostingSlotsEditable(st.postingSlotsEditable);
+      setCalendarCaptionEditable(st.calendarCaptionEditable);
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
@@ -713,6 +715,13 @@ function CabinetPage() {
               }}
               slots={postingSlots}
               slotsEditable={postingSlotsEditable}
+              captionEditable={calendarCaptionEditable}
+              captionTone={brief.tone}
+              onCaptionSaved={({ id, caption, codeWord }) => {
+                setCalendarItems((items) =>
+                  items.map((it) => (it.id === id ? { ...it, caption, codeWord } : it)),
+                );
+              }}
               onSlotsSaved={(slots) => {
                 setPostingSlots(slots);
                 // Перенесённые ролики — сразу в «Календарь» и «Студию».

@@ -17,7 +17,9 @@ import {
 } from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
-import { ReadyReelPreview } from "./ReadyReelPreview";
+import { useServerFn } from "@tanstack/react-start";
+import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
+import { CalendarReelCard } from "./CalendarReelCard";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 
 function parseYearMonth(key: string): { year: number; month: number } {
@@ -39,6 +41,9 @@ export function AutopostCalendar({
   slots = DEFAULT_SLOT_TIMES,
   slotsEditable = false,
   onSlotsSaved,
+  captionEditable = false,
+  captionTone = "ty",
+  onCaptionSaved,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -58,8 +63,13 @@ export function AutopostCalendar({
   slotsEditable?: boolean;
   /** Новое время сохранено (ролики уже перенесены на сервере). Без него редактор не показываем. */
   onSlotsSaved?: (slots: string[]) => void;
+  /** false — колонки caption ещё нет (до миграции 0017), свою подпись не сохранить. */
+  captionEditable?: boolean;
+  captionTone?: "ty" | "vy";
+  onCaptionSaved?: (p: { id: string; caption: string; codeWord: string }) => void;
 }) {
   const t = useT();
+  const saveCaption = useServerFn(saveCalendarReelCaption);
   const nowMs = now?.getTime() ?? Date.now();
   const today = moscowDateKey(now);
 
@@ -287,45 +297,35 @@ export function AutopostCalendar({
                 const past = Date.parse(item.scheduledFor) <= nowMs;
                 const published = item.publishStatus === "published";
                 const scheduled = item.publishStatus === "scheduled";
+                const timeLabel = formatSlotTime(item.scheduledFor, t.locale);
+                const timeControl =
+                  onSlotsSaved && !published && !scheduled && !past ? (
+                    <button
+                      type="button"
+                      onClick={() => setSlotsEditor("day")}
+                      aria-label={`${timeLabel} · ${t.calendar.changeSlots}`}
+                      className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-foreground"
+                    >
+                      {timeLabel}
+                    </button>
+                  ) : (
+                    timeLabel
+                  );
                 return (
-                  <div
+                  <CalendarReelCard
                     key={item.id}
-                    className={cn(
-                      "flex gap-3 rounded-lg border p-2",
-                      published || past ? "border-peach bg-accent" : "border-border bg-card",
-                    )}
-                  >
-                    <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted">
-                      {item.url ? <ReadyReelPreview key={item.url} src={item.url} controls={false} /> : null}
-                    </div>
-                    <div className="min-w-0 flex-1 py-0.5">
-                      <div
-                        className={cn(
-                          "text-[13px] font-bold",
-                          published || past ? "text-brand" : "text-muted-foreground",
-                        )}
-                      >
-                        {onSlotsSaved && !published && !scheduled && !past ? (
-                          <button
-                            type="button"
-                            onClick={() => setSlotsEditor("day")}
-                            aria-label={`${formatSlotTime(item.scheduledFor, t.locale)} · ${t.calendar.changeSlots}`}
-                            className="cursor-pointer underline decoration-dotted underline-offset-4 hover:text-foreground"
-                          >
-                            {formatSlotTime(item.scheduledFor, t.locale)}
-                          </button>
-                        ) : (
-                          formatSlotTime(item.scheduledFor, t.locale)
-                        )}
-                      </div>
-                      <div className="mt-1 text-[13px] leading-snug text-foreground">{item.hook}</div>
-                      {(published || scheduled) && (
-                        <div className="mt-1 text-[11px] font-semibold text-brand">
-                          {published ? t.calendar.published : t.calendar.scheduled}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                    item={item}
+                    nowMs={nowMs}
+                    timeControl={timeControl}
+                    captionPersistable={captionEditable}
+                    tone={captionTone}
+                    {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
+                    onSave={async ({ id, caption, codeWord }) => {
+                      const res = await saveCaption({ data: { outputId: id, caption, codeWord } });
+                      if (!res.ok) return { ok: false as const, error: res.error };
+                      return res;
+                    }}
+                  />
                 );
               })}
           </div>

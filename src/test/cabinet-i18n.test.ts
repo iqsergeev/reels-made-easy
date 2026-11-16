@@ -30,6 +30,10 @@ describe("cabinet dictionaries", () => {
   it("posting-time editor texts live in the calendar, not in settings", () => {
     expect(ru.calendar.slotsTitle).toBe("Время публикации");
     expect(ru.calendar.slotsDay("09:00, 13:00 и 18:00")).toBe("Слоты: 09:00, 13:00 и 18:00");
+    expect(ru.calendar.captionLabel).toBe("Описание");
+    expect(ru.calendar.captionShowMore).toBe("Показать полностью");
+    expect(ru.calendar.codeWordLabel).toBe("Кодовое слово");
+    expect(en.calendar.captionLabel).toBe("Caption");
     expect("slotsTitle" in ru.settings).toBe(false);
     expect("slotsTitle" in en.settings).toBe(false);
     expect(ru.settings.lead).not.toMatch(/время публикации/i);

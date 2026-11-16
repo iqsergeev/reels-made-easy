@@ -5,8 +5,10 @@ import { hasActiveSubscription } from "./subscription";
 import { CALENDAR_MAX_REELS, DEFAULT_SLOT_TIMES, LEGACY_SLOT_TIMES, assignCalendarSlots, parsePostingSlots, reslotCalendar } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
-import { captionWord, hookForVideo, reelCaption } from "./hook-text";
+import { assetWordAt, displayReelCaption, groupAssetsByBatch } from "./calendar-caption";
+import { captionWord, hookForVideo } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
+import { isMissingColumn } from "./reel-batches.functions";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -39,6 +41,12 @@ export type CabinetOutput = {
 export type CabinetCalendarItem = {
   id: string;
   hook: string;
+  /** Подпись к посту: сохранённая или собранная из хука и кодового слова. */
+  caption: string;
+  /** Кодовое слово ролика (пустое — без слова). */
+  codeWord: string;
+  /** Язык подписи (язык партии). */
+  lang: HookLang;
   scheduledFor: string;
   publishStatus: string;
   url: string;
@@ -98,7 +106,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const postingSlots = parsePostingSlots(slotError ? null : slotRow?.posting_slots);
     const { data: batches, error: batchError } = await db
       .from("reel_batches")
-      .select("id, status, created_at, source_count")
+      .select("id, status, created_at, source_count, lang")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false })
       .limit(BATCH_WINDOW);
@@ -124,17 +132,63 @@ export const getCabinetState = createServerFn({ method: "GET" })
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
     let calendar: CabinetCalendarItem[] = [];
+    /** false — миграции 0017 ещё нет, свою подпись сохранить нельзя. */
+    let calendarCaptionEditable = false;
     const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     const readyBatches = (batches ?? []).filter((b) => b.status === "ready");
     // Для слотов — от старых партий к новым, чтобы новые ролики дописывались в конец.
     const readyChrono = [...readyBatches].reverse();
     if (readyChrono.length) {
       const readyIds = readyChrono.map((b) => b.id);
-      const { data: allRows, error: allRowsError } = await db
+      // caption — миграция 0017: до неё колонки нет, подпись считаем из хука и слова.
+      type OutputRow = {
+        id: string;
+        batch_id: string;
+        sequence: number;
+        hook_text: string;
+        object_path: string;
+        publish_status: string;
+        scheduled_for: string | null;
+        caption?: string | null;
+      };
+      const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, caption";
+      let allRows: OutputRow[] | null = null;
+      let { data: firstRows, error: allRowsError } = await db
         .from("reel_batch_outputs")
-        .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for")
+        .select(outputCols)
         .in("batch_id", readyIds);
+      let captionColumn = true;
+      if (allRowsError && isMissingColumn(allRowsError)) {
+        captionColumn = false;
+        const retry = await db
+          .from("reel_batch_outputs")
+          .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for")
+          .in("batch_id", readyIds);
+        allRows = retry.data;
+        allRowsError = retry.error;
+      } else {
+        allRows = firstRows;
+      }
       if (allRowsError) console.error("cabinet all outputs failed", allRowsError);
+      calendarCaptionEditable = captionColumn && !allRowsError;
+      const langByBatch = new Map((readyChrono as { id: string; lang?: string }[]).map((b) => [b.id, b.lang === "en" ? "en" : "ru"]));
+      const { data: assetRows } = await db
+        .from("reel_batch_assets")
+        .select("batch_id, code_word")
+        .in("batch_id", readyIds)
+        .order("created_at")
+        .order("id");
+      const assetsByBatch = groupAssetsByBatch(assetRows ?? []);
+      const wordForRow = (r: { batch_id: string; hook_text: string; sequence: number }) =>
+        captionWord(r.hook_text, assetWordAt(assetsByBatch.get(r.batch_id), r.sequence));
+      const captionForRow = (r: { batch_id: string; hook_text: string; sequence: number; caption?: string | null }) =>
+        displayReelCaption(
+          r.hook_text,
+          wordForRow(r),
+          captionColumn ? r.caption : null,
+          (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
+          tone,
+        );
       const batchOrder = new Map(readyIds.map((id, i) => [id, i]));
       const ordered = [...(allRows ?? [])].sort((a, b) => {
         const da = batchOrder.get(a.batch_id) ?? 0;
@@ -198,21 +252,13 @@ export const getCabinetState = createServerFn({ method: "GET" })
         );
         if (download.error) console.error("cabinet sign failed", download.error);
         const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
-        const { data: readyBatch } = await db.from("reel_batches").select("lang").eq("id", ready!.id).maybeSingle();
-        const { data: assetWords } = await db
-          .from("reel_batch_assets")
-          .select("code_word")
-          .eq("batch_id", ready!.id)
-          .order("created_at")
-          .order("id");
-        const batchLang: HookLang = readyBatch?.lang === "en" ? "en" : "ru";
-        outputs = visible.map((r, i) => {
-          const word = captionWord(r.hook_text, assetWords?.[i]?.code_word);
+        outputs = visible.map((r) => {
+          const row = r as typeof r & { caption?: string | null };
           return {
             id: r.id,
             sequence: r.sequence,
             hook: hookForVideo(r.hook_text),
-            caption: reelCaption(r.hook_text, word, batchLang, tone),
+            caption: captionForRow(row),
             url: viewUrl.get(r.object_path) ?? "",
             downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
             publishStatus: r.publish_status,
@@ -220,13 +266,19 @@ export const getCabinetState = createServerFn({ method: "GET" })
           };
         });
       }
-      calendar = calendarRows.map((r) => ({
-        id: r.id,
-        hook: hookForVideo(r.hook_text),
-        scheduledFor: r.scheduled_for!,
-        publishStatus: r.publish_status,
-        url: viewUrl.get(r.object_path) ?? "",
-      }));
+      calendar = calendarRows.map((r) => {
+        const row = r as typeof r & { caption?: string | null };
+        return {
+          id: r.id,
+          hook: hookForVideo(r.hook_text),
+          caption: captionForRow(row),
+          codeWord: wordForRow(r),
+          lang: (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
+          scheduledFor: r.scheduled_for!,
+          publishStatus: r.publish_status,
+          url: viewUrl.get(r.object_path) ?? "",
+        };
+      });
     }
     const toBatch = (b: { id: string; status: string; created_at: string; source_count: number }): CabinetBatch => ({
       id: b.id,
@@ -254,6 +306,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       postingSlots,
       /** false — миграции 0015 ещё нет, своё время сохранить нельзя. */
       postingSlotsEditable: !slotError,
+      /** false — миграции 0017 ещё нет, свою подпись сохранить нельзя. */
+      calendarCaptionEditable,
       /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
       brief: {
         about: saved?.about ?? "",
@@ -304,12 +358,36 @@ export const publishOutputs = createServerFn({ method: "POST" })
     const key = process.env["ZERNIO_API_KEY"];
     if (!key) return { ok: false as const, error: "Публикация ещё не настроена." };
 
-    const { data: rows, error } = await db
+    type PublishRow = {
+      id: string;
+      sequence: number;
+      hook_text: string;
+      object_path: string;
+      publish_status: string;
+      scheduled_for: string | null;
+      caption?: string | null;
+    };
+    let rows: PublishRow[] | null = null;
+    let { data: firstPublish, error } = await db
       .from("reel_batch_outputs")
-      .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
+      .select("id, sequence, hook_text, object_path, publish_status, scheduled_for, caption")
       .eq("batch_id", data.batchId)
       .in("id", data.outputIds)
       .order("sequence");
+    let publishCaptionColumn = true;
+    if (error && isMissingColumn(error)) {
+      publishCaptionColumn = false;
+      const retry = await db
+        .from("reel_batch_outputs")
+        .select("id, sequence, hook_text, object_path, publish_status, scheduled_for")
+        .eq("batch_id", data.batchId)
+        .in("id", data.outputIds)
+        .order("sequence");
+      rows = retry.data;
+      error = retry.error;
+    } else {
+      rows = firstPublish;
+    }
     if (error || !rows?.length) return { ok: false as const, error: "Ролики не найдены." };
     const { data: batchInfo } = await db.from("reel_batches").select("lang").eq("id", data.batchId).maybeSingle();
     const { data: assetWords } = await db
@@ -359,7 +437,13 @@ export const publishOutputs = createServerFn({ method: "POST" })
         const post = await createVideoPost(key, {
           account,
           videoUrl: signed.signedUrl,
-          caption: reelCaption(row.hook_text, wordFor(row), publishLang, publishTone),
+          caption: displayReelCaption(
+            row.hook_text,
+            wordFor(row),
+            publishCaptionColumn ? (row as { caption?: string | null }).caption : null,
+            publishLang,
+            publishTone,
+          ),
           scheduledFor: when,
           idempotencyKey: `${row.id}-${when ?? "now"}`,
         });

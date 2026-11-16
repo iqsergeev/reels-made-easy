@@ -133,6 +133,7 @@ export type Database = {
       reel_batch_outputs: {
         Row: {
           batch_id: string
+          caption: string | null
           created_at: string
           hook_text: string
           id: string
@@ -144,6 +145,7 @@ export type Database = {
         }
         Insert: {
           batch_id: string
+          caption?: string | null
           created_at?: string
           hook_text: string
           id?: string
@@ -155,6 +157,7 @@ export type Database = {
         }
         Update: {
           batch_id?: string
+          caption?: string | null
           created_at?: string
           hook_text?: string
           id?: string
