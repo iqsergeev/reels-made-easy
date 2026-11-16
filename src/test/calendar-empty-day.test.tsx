@@ -19,7 +19,6 @@ const items = [
     codeWord: "",
     reward: "",
     lang: "ru" as const,
-    kind: "regular" as const,
     scheduledFor: "2026-11-17T06:00:00.000Z",
     publishStatus: "draft",
     url: "",
