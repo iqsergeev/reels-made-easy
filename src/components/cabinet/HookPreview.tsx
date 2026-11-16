@@ -301,7 +301,7 @@ export function HookPreview({
       )}
 
       {/* «Собрать готовые ролики» прилипает к низу экрана, как «Собрать» в охватных. */}
-      <div className={cabinetStickyBarClass}>
+      <div className={cabinetStickyBarClass} data-sticky-cta="">
         <Button
           variant="hero"
           size="xl"

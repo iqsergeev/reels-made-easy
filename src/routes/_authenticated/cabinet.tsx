@@ -39,6 +39,7 @@ import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
+import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
 import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
@@ -532,8 +533,18 @@ function CabinetPage() {
     screen,
     hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
   });
+  const mainRef = useRef<HTMLElement | null>(null);
+  // Пока на экране своя липкая кнопка («Собрать…», «Наложить хуки»), вторую плашку не ставим.
+  const stickyCtaShown = useStickyCtaPresent(mainRef);
   const subscribeBarShown =
-    loaded && plan !== "active" && payment !== "ok" && payment !== "checking" && showSubscribeCta && screen !== "profile" && screen !== "settings";
+    loaded &&
+    plan !== "active" &&
+    payment !== "ok" &&
+    payment !== "checking" &&
+    showSubscribeCta &&
+    screen !== "profile" &&
+    screen !== "settings" &&
+    !stickyCtaShown;
 
 
   useEffect(() => {
@@ -580,6 +591,7 @@ function CabinetPage() {
         {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}
 
         <main
+          ref={mainRef}
           className="min-w-0 max-w-[1080px] flex-1 px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 lg:pb-16"
           // Липкая кнопка «Собрать» встаёт над плашкой «Оформить подписку», а не под неё.
           style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
