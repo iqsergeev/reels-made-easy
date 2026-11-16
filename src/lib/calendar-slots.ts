@@ -162,3 +162,76 @@ export function formatSlotTime(iso: string, locale: string): string {
 export function formatSlotStamp(iso: string, locale: string): string {
   return `${formatSlotDay(iso, locale)}, ${formatSlotTime(iso, locale)}`;
 }
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+/** Гражданская дата в Москве, YYYY-MM-DD. */
+export function moscowDateKey(instant = new Date()): string {
+  const d = mskDate(instant);
+  return `${d.year}-${pad2(d.month)}-${pad2(d.day)}`;
+}
+
+export function addCalendarMonths(year: number, month: number, delta: number): { year: number; month: number } {
+  const d = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };
+}
+
+export function formatMonthTitle(year: number, month: number, locale: string): string {
+  const raw = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  const trimmed = raw.replace(/\s*г\.?\s*$/u, "").trim();
+  return trimmed ? trimmed[0]!.toLocaleUpperCase(locale) + trimmed.slice(1) : raw;
+}
+
+export type MonthCell = {
+  /** YYYY-MM-DD в Москве. */
+  date: string;
+  day: number;
+  inMonth: boolean;
+  isToday: boolean;
+  isWeekend: boolean;
+};
+
+/**
+ * Сетка месяца, неделя с понедельника. Ячейки соседних месяцев добивают первую
+ * и последнюю недели, как в виджете календаря iOS.
+ */
+export function monthCells(year: number, month: number, today = moscowDateKey()): MonthCell[] {
+  const firstWeekday = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const mondayOffset = (firstWeekday + 6) % 7;
+  const start = addDays({ year, month, day: 1 }, -mondayOffset);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const lastWeekday = new Date(Date.UTC(year, month - 1, lastDay)).getUTCDay();
+  const sundayOffset = lastWeekday === 0 ? 0 : 7 - lastWeekday;
+  const total = mondayOffset + lastDay + sundayOffset;
+  const cells: MonthCell[] = [];
+  for (let i = 0; i < total; i += 1) {
+    const d = addDays(start, i);
+    const date = `${d.year}-${pad2(d.month)}-${pad2(d.day)}`;
+    const weekday = new Date(Date.UTC(d.year, d.month - 1, d.day)).getUTCDay();
+    cells.push({
+      date,
+      day: d.day,
+      inMonth: d.year === year && d.month === month,
+      isToday: date === today,
+      isWeekend: weekday === 0 || weekday === 6,
+    });
+  }
+  return cells;
+}
+
+/** Номер слота (0 — 07:00, 1 — 14:00, 2 — 19:00) по времени публикации; null, если время не из сетки. */
+export function slotIndexOf(iso: string): number | null {
+  const instant = new Date(iso);
+  if (Number.isNaN(instant.getTime())) return null;
+  const minutes = mskMinutes(instant);
+  for (let i = 0; i < CALENDAR_POSTS_PER_DAY; i += 1) {
+    if (slotMinutes(i) === minutes) return i;
+  }
+  return null;
+}

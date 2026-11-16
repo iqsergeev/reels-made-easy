@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   CALENDAR_MAX_REELS,
+  addCalendarMonths,
   assignCalendarSlots,
+  formatMonthTitle,
   formatSlotTime,
   groupSlotsByDay,
+  monthCells,
+  moscowDateKey,
   nextSlotAfter,
+  slotIndexOf,
   slotAfter,
 } from "@/lib/calendar-slots";
 
@@ -136,5 +141,46 @@ describe("formatSlotTime", () => {
   it("prints Moscow hours", () => {
     expect(formatSlotTime("2026-11-16T04:00:00.000Z", "ru-RU")).toMatch(/07:00/);
     expect(formatSlotTime("2026-11-16T16:00:00.000Z", "ru-RU")).toMatch(/19:00/);
+  });
+});
+
+describe("month grid", () => {
+  it("prints the Moscow civil date", () => {
+    expect(moscowDateKey(new Date("2026-11-16T04:00:00.000Z"))).toBe("2026-11-16");
+    // 15 Nov 21:30 UTC = 16 Nov 00:30 MSK.
+    expect(moscowDateKey(new Date("2026-11-15T21:30:00.000Z"))).toBe("2026-11-16");
+  });
+
+  it("builds a Monday-first November 2026 grid", () => {
+    const cells = monthCells(2026, 11, "2026-11-16");
+    expect(cells).toHaveLength(42);
+    expect(cells[0]).toMatchObject({ date: "2026-10-26", day: 26, inMonth: false, isWeekend: false, isToday: false });
+    // 1 Nov 2026 is Sunday — last cell of the first week.
+    expect(cells[6]).toMatchObject({ date: "2026-11-01", day: 1, inMonth: true, isWeekend: true });
+    const today = cells.find((c) => c.date === "2026-11-16");
+    expect(today).toMatchObject({ day: 16, inMonth: true, isToday: true, isWeekend: false });
+    expect(cells.at(-1)).toMatchObject({ date: "2026-12-06", day: 6, inMonth: false, isWeekend: true });
+    expect(cells.filter((c) => c.inMonth)).toHaveLength(30);
+    expect(cells.filter((c) => c.isWeekend && c.inMonth).map((c) => c.day)).toEqual([1, 7, 8, 14, 15, 21, 22, 28, 29]);
+  });
+
+  it("steps months across the year boundary", () => {
+    expect(addCalendarMonths(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
+    expect(addCalendarMonths(2027, 1, -1)).toEqual({ year: 2026, month: 12 });
+  });
+
+  it("titles the month in both languages", () => {
+    expect(formatMonthTitle(2026, 11, "ru-RU")).toBe("Ноябрь 2026");
+    expect(formatMonthTitle(2026, 11, "en-US")).toBe("November 2026");
+  });
+});
+
+describe("slotIndexOf", () => {
+  it("maps Moscow slot times to 0/1/2", () => {
+    expect(slotIndexOf("2026-11-16T04:00:00.000Z")).toBe(0);
+    expect(slotIndexOf("2026-11-16T11:00:00.000Z")).toBe(1);
+    expect(slotIndexOf("2026-11-16T16:00:00.000Z")).toBe(2);
+    expect(slotIndexOf("2026-11-16T16:30:00.000Z")).toBeNull();
+    expect(slotIndexOf("nope")).toBeNull();
   });
 });

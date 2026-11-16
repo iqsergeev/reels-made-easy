@@ -31,6 +31,8 @@ describe("cabinet dictionaries", () => {
     expect(en.memes.lines).toHaveLength(ru.memes.lines.length);
     expect(en.calendar.slotsNote).toBeTruthy();
     expect(ru.calendar.slotsNote).toBeTruthy();
+    expect(ru.calendar.weekdays).toEqual(["П", "В", "С", "Ч", "П", "С", "В"]);
+    expect(en.calendar.weekdays).toEqual(["M", "T", "W", "T", "F", "S", "S"]);
     expect(ru.calendar.autopostHint).toBe(
       "Автопубликация входит в подписку 1 590 ₽ · один аккаунт Instagram",
     );

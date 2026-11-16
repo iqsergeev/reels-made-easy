@@ -1,9 +1,26 @@
-import { Instagram, LoaderCircle } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Instagram, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatSlotDay, formatSlotTime, groupSlotsByDay } from "@/lib/calendar-slots";
+import {
+  CALENDAR_SLOT_TIMES,
+  addCalendarMonths,
+  formatMonthTitle,
+  formatSlotDay,
+  formatSlotTime,
+  groupSlotsByDay,
+  monthCells,
+  moscowDateKey,
+  slotIndexOf,
+} from "@/lib/calendar-slots";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
+import { ReadyReelPreview } from "./ReadyReelPreview";
+
+function parseYearMonth(key: string): { year: number; month: number } {
+  const [year, month] = key.split("-").map(Number);
+  return { year: year!, month: month! };
+}
 
 export function AutopostCalendar({
   items,
@@ -14,6 +31,7 @@ export function AutopostCalendar({
   onCreate,
   busy = false,
   error = null,
+  now,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -23,10 +41,42 @@ export function AutopostCalendar({
   onCreate: () => void;
   busy?: boolean;
   error?: "connect" | "disconnect" | null;
+  /** Для скриншотов и тестов; по умолчанию текущий момент. */
+  now?: Date;
 }) {
   const t = useT();
-  const days = groupSlotsByDay(items);
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Moscow" });
+  const nowMs = now?.getTime() ?? Date.now();
+  const today = moscowDateKey(now);
+
+  const byDate = useMemo(() => {
+    const map = new Map<string, CabinetCalendarItem[]>();
+    for (const day of groupSlotsByDay(items)) map.set(day.date, day.items);
+    return map;
+  }, [items]);
+
+  // Открываем сегодняшний день, а если на сегодня ничего нет — ближайший день с роликами.
+  const initialDay = useMemo(() => {
+    if (byDate.has(today)) return today;
+    const dates = [...byDate.keys()].sort();
+    return dates.find((d) => d >= today) ?? dates.at(-1) ?? today;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [selected, setSelected] = useState(initialDay);
+  const [cursor, setCursor] = useState(() => parseYearMonth(initialDay));
+
+  const cells = monthCells(cursor.year, cursor.month, today);
+  const selectedItems = byDate.get(selected) ?? [];
+  const title = formatMonthTitle(cursor.year, cursor.month, t.locale);
+
+  const goMonth = (delta: number) => {
+    setCursor((c) => addCalendarMonths(c.year, c.month, delta));
+  };
+
+  const selectDay = (date: string) => {
+    setSelected(date);
+    const parsed = parseYearMonth(date);
+    setCursor((c) => (c.year === parsed.year && c.month === parsed.month ? c : parsed));
+  };
 
   return (
     <>
@@ -56,7 +106,7 @@ export function AutopostCalendar({
         </div>
       )}
 
-      {days.length === 0 ? (
+      {items.length === 0 ? (
         <div className="mt-8 max-w-[760px]">
           <p className="text-sm text-muted-foreground">{t.calendar.empty}</p>
           <Button variant="hero" size="lg" className="mt-4" onClick={onCreate}>
@@ -64,62 +114,139 @@ export function AutopostCalendar({
           </Button>
         </div>
       ) : (
-        <div className="mt-6 grid max-w-[900px] grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(126px,1fr))]">
-          {days.map((day) => {
-            const isToday = day.date === today;
-            return (
-              <div key={day.date} className="flex flex-col gap-2">
+        <div className="mt-6 w-full max-w-[420px]">
+          <div className="rounded-2xl border border-border bg-card p-3">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label={t.calendar.prevMonth}
+                onClick={() => goMonth(-1)}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Button>
+              <div className="text-center text-[15px] font-semibold capitalize">{title}</div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="shrink-0"
+                aria-label={t.calendar.nextMonth}
+                onClick={() => goMonth(1)}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-7 gap-px text-center text-[11px] font-semibold">
+              {t.calendar.weekdays.map((label, i) => (
                 <div
-                  className={cn(
-                    "text-center text-[13px] font-semibold",
-                    isToday ? "text-brand" : "text-muted-foreground",
-                  )}
+                  key={`${label}-${i}`}
+                  className={cn("py-1", i >= 5 ? "text-muted-foreground/70" : "text-muted-foreground")}
                 >
-                  {formatSlotDay(day.items[0]!.scheduledFor, t.locale)}
+                  {label}
                 </div>
-                {day.items.map((item) => {
-                  const past = Date.parse(item.scheduledFor) <= Date.now();
-                  const published = item.publishStatus === "published";
-                  const scheduled = item.publishStatus === "scheduled";
-                  return (
-                    <div
-                      key={item.id}
+              ))}
+            </div>
+
+            <div className="grid grid-cols-7 gap-px">
+              {cells.map((cell) => {
+                const dayItems = byDate.get(cell.date) ?? [];
+                const isSelected = cell.date === selected;
+                return (
+                  <button
+                    key={cell.date}
+                    type="button"
+                    onClick={() => selectDay(cell.date)}
+                    aria-current={cell.isToday ? "date" : undefined}
+                    aria-pressed={isSelected}
+                    aria-label={t.calendar.dayLabel(cell.day, dayItems.length)}
+                    className={cn(
+                      "flex min-h-[58px] flex-col items-center rounded-md px-0.5 pb-1 pt-1 text-center transition-colors",
+                      !cell.inMonth && "opacity-40",
+                      isSelected && !cell.isToday && "bg-accent",
+                      cell.isToday && !isSelected && "bg-accent/50",
+                    )}
+                  >
+                    <span
                       className={cn(
-                        "rounded-md border px-2 pb-2.5 pt-2",
-                        published || past ? "border-peach bg-accent" : "border-border bg-card",
+                        "flex size-6 items-center justify-center rounded-full text-[13px] font-semibold leading-none",
+                        cell.isToday && "bg-peach text-peach-foreground",
+                        !cell.isToday && cell.isWeekend && "text-muted-foreground",
+                        !cell.isToday && !cell.isWeekend && "text-foreground",
                       )}
                     >
+                      {cell.day}
+                    </span>
+                    {dayItems.length > 0 && (
+                      <span className="mt-1.5 flex justify-center gap-[3px]" aria-hidden="true">
+                        {CALENDAR_SLOT_TIMES.map((time, slot) => {
+                          const item = dayItems.find((it) => slotIndexOf(it.scheduledFor) === slot);
+                          const done = item && (item.publishStatus === "published" || Date.parse(item.scheduledFor) <= nowMs);
+                          return (
+                            <span
+                              key={time}
+                              className={cn(
+                                "size-[5px] rounded-full",
+                                !item && "bg-transparent",
+                                item && done && "bg-brand",
+                                item && !done && "bg-peach",
+                              )}
+                            />
+                          );
+                        })}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-col gap-2">
+            <div className="text-[13px] font-semibold text-muted-foreground first-letter:uppercase">
+              {formatSlotDay(`${selected}T12:00:00+03:00`, t.locale)}
+            </div>
+            {selectedItems.length === 0 && (
+              <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
+            )}
+              {selectedItems.map((item) => {
+                const past = Date.parse(item.scheduledFor) <= nowMs;
+                const published = item.publishStatus === "published";
+                const scheduled = item.publishStatus === "scheduled";
+                return (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      "flex gap-3 rounded-lg border p-2",
+                      published || past ? "border-peach bg-accent" : "border-border bg-card",
+                    )}
+                  >
+                    <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted">
+                      {item.url ? <ReadyReelPreview key={item.url} src={item.url} controls={false} /> : null}
+                    </div>
+                    <div className="min-w-0 flex-1 py-0.5">
                       <div
                         className={cn(
-                          "text-[11px] font-bold",
+                          "text-[13px] font-bold",
                           published || past ? "text-brand" : "text-muted-foreground",
                         )}
                       >
                         {formatSlotTime(item.scheduledFor, t.locale)}
                       </div>
-                      {item.url ? (
-                        <video
-                          src={item.url}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          className="mt-1.5 aspect-[9/13] w-full rounded-sm object-cover"
-                        />
-                      ) : (
-                        <div className="mt-1.5 aspect-[9/13] rounded-sm bg-muted" />
-                      )}
-                      <div className="mt-1.5 text-[10px] leading-tight text-muted-foreground">{item.hook}</div>
+                      <div className="mt-1 text-[13px] leading-snug text-foreground">{item.hook}</div>
                       {(published || scheduled) && (
-                        <div className="mt-1 text-[10px] font-semibold text-brand">
+                        <div className="mt-1 text-[11px] font-semibold text-brand">
                           {published ? t.calendar.published : t.calendar.scheduled}
                         </div>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-            );
-          })}
+                  </div>
+                );
+              })}
+          </div>
         </div>
       )}
 
