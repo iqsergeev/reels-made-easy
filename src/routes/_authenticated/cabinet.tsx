@@ -17,7 +17,7 @@ import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar, isReelsScreen } from "@/components/cabinet/CabinetNav";
-import { OnboardStep, type OnboardResult } from "@/components/cabinet/OnboardStep";
+import { NewUserFunnel } from "@/components/cabinet/NewUserFunnel";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
@@ -53,6 +53,15 @@ import {
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { parseCalendarDay } from "@/lib/calendar-day";
+import {
+  FUNNEL_START,
+  clearFunnel,
+  readFunnel,
+  resumeFunnel,
+  shouldEnterFunnel,
+  writeFunnel,
+  type FunnelState,
+} from "@/lib/new-user-funnel";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import {
   DEFAULT_STUDIO_KIND,
@@ -91,6 +100,15 @@ export const Route = createFileRoute("/_authenticated/cabinet")({
   }),
   component: CabinetPage,
 });
+
+/** localStorage, если он есть (SSR и приватный режим - нет). */
+function storage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 /** Один шаг прогресса «магии» в процентах и его интервал в миллисекундах. */
 const PROGRESS_STEP = 3;
@@ -161,8 +179,11 @@ function CabinetPage() {
   /** Общий блок «Ваши подложки» над вкладками: грузим, как только открыли «Студию». */
   const [studioSeen, setStudioSeen] = useState(false);
   useEffect(() => {
-    if (loaded && isReelsScreen(screen)) setStudioSeen(true);
+    if (loaded && (isReelsScreen(screen) || screen === "onboard")) setStudioSeen(true);
   }, [loaded, screen]);
+  /** Воронка нового пользователя (7 шагов): шаг и подложки, переживают перезагрузку. */
+  const [funnel, setFunnel] = useState<FunnelState>(FUNNEL_START);
+  const userIdRef = useRef<string | null>(null);
   const backingStore = useBackingLibrary(studioSeen);
   const reloadBackings = backingStore.reload;
   const [optimisticReach, setOptimisticReach] = useState(0);
@@ -313,7 +334,8 @@ function CabinetPage() {
   const refresh = useCallback(async (pickScreen: boolean) => {
     setRefreshing(true);
     try {
-      const st = await loadState();
+      const [st, session] = await Promise.all([loadState(), supabase.auth.getSession()]);
+      userIdRef.current = session.data.session?.user.id ?? null;
       setPlan(st.plan);
       setBatch(st.readyBatch);
       setLatest(st.batch);
@@ -347,25 +369,42 @@ function CabinetPage() {
         notes: b.notes.length ? b.notes : st.brief.notes,
       }));
       const ig = igReturnRef.current;
+      const savedFunnel = pickScreen ? readFunnel(storage(), userIdRef.current) : null;
+      const funnelCtx = {
+        activeBatches: st.activeBatches.length,
+        readyId: st.readyBatch?.id ?? null,
+        latestId: st.batch?.id ?? null,
+        latestStatus: st.batch?.status ?? null,
+      };
       if (pickScreen && ig) {
-        // Только что вернулись с Instagram: онбординг или раздел Instagram в «Настройках профиля».
+        // Только что вернулись с Instagram: воронка (шаг 3) или раздел Instagram в «Профиле».
         igReturnRef.current = null;
-        if (ig.from === "onboard") setScreen("onboard");
-        else {
+        if (ig.from === "onboard") {
+          setFunnel({ ...(savedFunnel ?? FUNNEL_START), step: "instagram" });
+          setScreen("onboard");
+        } else {
           setScreen("profile");
           setProfileFocus("instagram");
         }
       } else if (pickScreen && !openSettings.current) {
         // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
         const openDay = parseCalendarDay(window.location.search);
+        const enterFunnel = shouldEnterFunnel({
+          saved: savedFunnel,
+          niche: st.niche,
+          hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
+        });
         const canOpenCabinet = Boolean(
           st.niche || st.batch || st.readyBatch || st.calendar.length || st.activeBatches.length,
         );
-        if (openDay && canOpenCabinet) setScreen("calendar");
+        if (enterFunnel) {
+          // Новый пользователь или начатая воронка: продолжаем с нужного шага.
+          setFunnel(resumeFunnel(savedFunnel, funnelCtx));
+          setScreen("onboard");
+        } else if (openDay && canOpenCabinet) setScreen("calendar");
         else if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
-        else if (st.niche || st.batch) setScreen("start");
-        else setScreen("onboard");
+        else setScreen("start");
       }
       openSettings.current = false;
       setLoaded(true);
@@ -376,6 +415,21 @@ function CabinetPage() {
       setRefreshing(false);
     }
   }, [loadState]);
+
+  /** Шаг воронки пишем сразу: перезагрузка и возврат с Instagram продолжают с него. */
+  useEffect(() => {
+    if (!loaded || screen !== "onboard") return;
+    writeFunnel(storage(), userIdRef.current, funnel);
+  }, [loaded, screen, funnel]);
+
+  /** Воронка пройдена: запись убираем, дальше обычный кабинет («Календарь» с готовыми роликами). */
+  const finishFunnel = () => {
+    clearFunnel(storage(), userIdRef.current);
+    setFunnel(FUNNEL_START);
+    setIgReturn(null);
+    go("calendar");
+    window.scrollTo({ top: 0 });
+  };
 
   const refreshRef = useRef(refresh);
   useEffect(() => {
@@ -544,6 +598,8 @@ function CabinetPage() {
     showSubscribeCta &&
     screen !== "profile" &&
     screen !== "settings" &&
+    // Воронку нового пользователя ничем не перебиваем: оплата - уже в кабинете.
+    screen !== "onboard" &&
     !stickyCtaShown;
 
 
@@ -615,23 +671,28 @@ function CabinetPage() {
             </div>
           )}
           {loaded && screen === "onboard" && (
-            <OnboardStep
+            <NewUserFunnel
+              state={funnel}
+              onState={setFunnel}
+              store={backingStore}
+              brief={brief}
+              onBriefChange={patchBrief}
+              onBriefSave={persistBrief}
               igReturn={igReturn?.from === "onboard" ? igReturn : null}
-              onDone={(result: OnboardResult) => {
-                const next = { ...result, niche: result.niche || ("expert" as const) };
-                patchBrief(next);
-                persistBrief(next);
-                setIgReturn(null);
-                go("start");
+              onIgReturnHandled={() => setIgReturn(null)}
+              instagramName={instagram?.username ?? null}
+              onInstagram={(username) => setInstagram({ username })}
+              rewardPersistable={calendarRewardEditable}
+              onCodeWord={(patch) => patchBrief(patch)}
+              activeBatches={activeBatches}
+              readyBatch={batch}
+              latest={latest}
+              outputs={outputs}
+              onQueued={() => {
+                void refresh(false);
+                void reloadBackings();
               }}
-              onSkip={() => {
-                // «Пропустить»: ниша по умолчанию, чтобы кабинет не вернул на онбординг.
-                const next = { ...brief, niche: brief.niche || ("expert" as const) };
-                patchBrief({ niche: next.niche });
-                persistBrief(next);
-                setIgReturn(null);
-                go("start");
-              }}
+              onFinish={finishFunnel}
             />
           )}
 
@@ -853,7 +914,7 @@ function CabinetPage() {
           {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
 
           {subscribeBarShown && (
-            <SubscribeBar aboveTabBar={screen !== "onboard"} onSubscribe={openPaywall} />
+            <SubscribeBar aboveTabBar onSubscribe={openPaywall} />
           )}
         </main>
       </div>

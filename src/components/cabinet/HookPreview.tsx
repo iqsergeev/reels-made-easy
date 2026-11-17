@@ -28,6 +28,9 @@ export function HookPreview({
   onQueued,
   onBack,
   rewardPersistable = true,
+  eyebrow,
+  title,
+  confirmLabel,
 }: {
   clips: UploadedClip[];
   brief: Brief;
@@ -36,6 +39,10 @@ export function HookPreview({
   onBack: () => void;
   /** false — колонки code_word_reward ещё нет (до миграции 0018). */
   rewardPersistable?: boolean;
+  /** Воронка нового пользователя: свой номер шага, заголовок и «Собрать видео». */
+  eyebrow?: string | undefined;
+  title?: string | undefined;
+  confirmLabel?: string | undefined;
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -167,8 +174,8 @@ export function HookPreview({
 
   return (
     <section className="max-w-[900px]">
-      <Eyebrow>{t.hooks.eyebrow}</Eyebrow>
-      <h1 className="mt-2 text-[32px] leading-tight">{t.hooks.title}</h1>
+      <Eyebrow>{eyebrow ?? t.hooks.eyebrow}</Eyebrow>
+      <h1 className="mt-2 text-[32px] leading-tight">{title ?? t.hooks.title}</h1>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
         <CodeWordPicker
@@ -310,7 +317,7 @@ export function HookPreview({
           onClick={() => void confirm()}
         >
           {submitting ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
-          {t.hooks.confirm(clips.length)}
+          {confirmLabel ?? t.hooks.confirm(clips.length)}
         </Button>
       </div>
       <Button variant="outline" size="xl" className={`mt-3 sm:w-auto ${cabinetCtaClass}`} disabled={submitting} onClick={onBack}>
