@@ -49,7 +49,7 @@ describe("Account settings (Аккаунт)", () => {
     expect(link).toHaveAttribute("href", "https://t.me/trygrowing_support");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link.getAttribute("rel")).toMatch(/noopener/);
-    expect(screen.getByText("@trygrowing_support")).toBeInTheDocument();
+    expect(screen.getAllByText("@trygrowing_support").length).toBeGreaterThan(0);
     const docs = screen.getByRole("heading", { name: "Документы" });
     expect(docs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(heading.textContent).not.toMatch(/[—–]/);

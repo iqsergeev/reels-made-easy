@@ -25,6 +25,7 @@ import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
 import { claimReferral } from "@/lib/referral.functions";
+import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
 import { normalizeCodeWord } from "@/lib/hook-text";
@@ -178,6 +179,8 @@ function CabinetPage() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки аккаунта» на нужном разделе. */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
+  /** Токен из письма «Подтвердить почту» (?verify=…): сразу убираем из адреса. */
+  const [verifyToken, setVerifyToken] = useState<string | null>(null);
   /** К какому разделу «Настроек аккаунта» прокрутить один раз после загрузки. */
   const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | null>(null);
   const openSettings = useRef(false);
@@ -217,6 +220,9 @@ function CabinetPage() {
     setSettingsFocus(target);
     setScreen("settings");
     params.delete("settings");
+    const token = params.get(VERIFY_PARAM);
+    if (token && isEmailTokenShape(token)) setVerifyToken(token);
+    params.delete(VERIFY_PARAM);
     const rest = params.toString();
     window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
   }, []);
@@ -957,6 +963,7 @@ function CabinetPage() {
           {loaded && screen === "settings" && (
             <CabinetSettings
               passwordReset={settingsLink === "password"}
+              verifyToken={verifyToken}
               onBack={() => openProfile()}
             />
           )}

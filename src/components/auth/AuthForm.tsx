@@ -107,6 +107,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
           )}
         </label>
 
+        {mode === "signin" && (
+          <p className="mt-2 text-right text-sm">
+            <Link
+              to="/forgot-password"
+              className="inline-flex min-h-10 items-center text-brand underline underline-offset-2"
+            >
+              {copy.forgotLink}
+            </Link>
+          </p>
+        )}
+
         {mode === "signup" && (
           <label className="mt-5 flex items-start gap-3 text-[13px] text-muted-foreground">
             <Checkbox

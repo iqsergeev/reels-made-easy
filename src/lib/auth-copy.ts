@@ -28,6 +28,27 @@ export const AUTH_COPY = {
     accountsSoon: "Аккаунты сейчас подключаем. Форма уже рабочая, но войти пока нельзя.",
     emailTypo: "Похоже, в адресе почты опечатка",
     passwordShort: "Пароль от 8 символов",
+    forgotLink: "Забыл пароль?",
+    forgot: {
+      title: "Сброс пароля",
+      lead: "Напиши почту, с которой входишь, - пришлём ссылку для нового пароля.",
+      submit: "Прислать ссылку",
+      sent: (email: string) =>
+        `Если аккаунт с почтой ${email} есть, письмо со ссылкой уже в пути. Открой его и перейди по ссылке - ссылка действует 1 час. Письма нет - проверь «Спам».`,
+      back: "Вернуться ко входу",
+    },
+    reset: {
+      title: "Новый пароль",
+      lead: "Придумай новый пароль - дальше входи с ним.",
+      newPassword: "Новый пароль",
+      repeat: "Повтори пароль",
+      mismatch: "Пароли не совпадают",
+      submit: "Сохранить и войти",
+      checking: "Проверяем ссылку…",
+      invalid: "Ссылка устарела или уже использована. Запроси новую - это займёт минуту.",
+      again: "Запросить новую ссылку",
+      saved: "Пароль сохранён. Открываем кабинет…",
+    },
   },
   en: {
     signin: {
@@ -56,6 +77,27 @@ export const AUTH_COPY = {
     accountsSoon: "Accounts are being connected. The form works, but you can't sign in yet.",
     emailTypo: "That email address looks like a typo",
     passwordShort: "Password must be at least 8 characters",
+    forgotLink: "Forgot password?",
+    forgot: {
+      title: "Reset password",
+      lead: "Enter the email you sign in with - we'll send a link to set a new password.",
+      submit: "Send link",
+      sent: (email: string) =>
+        `If an account with ${email} exists, the email with a link is on its way. Open it and follow the link - it works for 1 hour. No email - check Spam.`,
+      back: "Back to sign in",
+    },
+    reset: {
+      title: "New password",
+      lead: "Choose a new password - use it to sign in from now on.",
+      newPassword: "New password",
+      repeat: "Repeat password",
+      mismatch: "Passwords don't match",
+      submit: "Save and sign in",
+      checking: "Checking the link…",
+      invalid: "This link has expired or was already used. Request a new one - it takes a minute.",
+      again: "Request a new link",
+      saved: "Password saved. Opening your account…",
+    },
   },
 } as const;
 
