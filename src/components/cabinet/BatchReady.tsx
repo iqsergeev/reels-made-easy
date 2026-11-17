@@ -1,14 +1,12 @@
 import { useRef, useState, type ReactNode } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
+import { Download, TriangleAlert, Upload } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
-import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
-import { defaultPublishTargets } from "@/lib/publish-targets";
+import { type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
 import { SOURCE_ACCEPT } from "@/lib/upload-queue";
 import { readySummary } from "@/lib/ready-summary";
@@ -64,9 +62,6 @@ export function BatchReady({
 }) {
   const t = useT();
   const demo = plan !== "active";
-  const publish = useServerFn(publishOutputs);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState("");
   const picker = useRef<HTMLInputElement>(null);
   /** Файлы, выбранные кнопкой «Выбрать файл», и ключ, чтобы новый выбор начинал загрузку заново. */
   const [picked, setPicked] = useState<{ key: number; files: File[] } | null>(null);
@@ -99,36 +94,6 @@ export function BatchReady({
       </div>
     ) : null;
 
-  /** «Опубликовать все по расписанию»: отправить в Instagram на уже назначенные слоты. */
-  async function run(ids: string[]) {
-    setBusy("all");
-    setMessage("");
-    try {
-      const platforms = defaultPublishTargets({
-        instagram: instagramConnected ? { username: "" } : null,
-        tiktok: tiktokConnected ? { username: "" } : null,
-      });
-      const res = await publish({
-        data: {
-          batchId,
-          outputIds: ids,
-          mode: "schedule",
-          periodDays: period.days as 7 | 14 | 30,
-          ...(platforms.length ? { platforms } : {}),
-        },
-      });
-      if (!res.ok) setMessage(t.serverError(res.error));
-      else if (res.failed) setMessage(t.ready.failedSome(res.failed));
-      else setMessage(t.ready.scheduled(t.periods[period.id].short));
-      onChanged();
-    } catch {
-      setMessage(t.ready.errSend);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const pending = outputs.filter((o) => o.publishStatus !== "published" && o.publishStatus !== "scheduled");
   const summary = readySummary(outputs);
 
   return (
@@ -187,18 +152,6 @@ export function BatchReady({
 
       {!demo && (
         <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {autopostActive && (instagramConnected || tiktokConnected) && pending.length > 0 && summary.added > 0 && (
-            <Button
-              variant="outline"
-              size="xl"
-              className={`sm:w-auto ${cabinetCtaClass}`}
-              disabled={busy !== null}
-              onClick={() => run(pending.map((o) => o.id))}
-            >
-              {busy && <LoaderCircle className="animate-spin" />}
-              {t.ready.publishAll}
-            </Button>
-          )}
           {autopostActive && !instagramConnected && !tiktokConnected && (
             <ProfileGate
               className="w-full basis-full"
@@ -214,7 +167,6 @@ export function BatchReady({
         </div>
       )}
       {!demo && inlineUpload}
-      {message && <p className="mt-3 text-sm text-muted-foreground" role="status">{message}</p>}
 
       {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
       {demo && demoRemaining > 0 && (

@@ -10,6 +10,9 @@ import {
   type ConnectedNetworks,
   type PublishNetwork,
 } from "@/lib/publish-targets";
+import { availablePublishTargets, type PlatformPublication } from "@/lib/publish-status";
+
+const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
 const networkTitle = (t: ReturnType<typeof useT>, network: PublishNetwork) =>
   network === "instagram" ? t.calendar.networkInstagram : t.calendar.networkTiktok;
@@ -25,12 +28,15 @@ export function PublishTargetsDialog({
   mode,
   busy = false,
   error = null,
+  publications = EMPTY_PUBLICATIONS,
   onConfirm,
   onOpenProfile,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   connected: ConnectedNetworks;
+  /** Уже занятые сети (опубликованы / в очереди) нельзя выбрать снова. */
+  publications?: PlatformPublication[];
   mode: "now" | "schedule";
   busy?: boolean;
   error?: string | null;
@@ -38,14 +44,15 @@ export function PublishTargetsDialog({
   onOpenProfile?: () => void;
 }) {
   const t = useT();
-  const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(connected));
+  const openTargets = availablePublishTargets(connected, publications);
+  const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(connected).filter((n) => openTargets.includes(n)));
 
   useEffect(() => {
-    if (open) setSelected(defaultPublishTargets(connected));
-  }, [open, connected]);
+    if (open) setSelected(availablePublishTargets(connected, publications));
+  }, [open, connected, publications]);
 
   const toggle = (network: PublishNetwork, on: boolean) => {
-    if (!connected[network]) return;
+    if (!connected[network] || !openTargets.includes(network)) return;
     setSelected((cur) => (on ? [...new Set([...cur, network])] : cur.filter((item) => item !== network)));
   };
 
@@ -58,7 +65,9 @@ export function PublishTargetsDialog({
         <div className="flex flex-col gap-3">
           {PUBLISH_NETWORKS.map((network) => {
             const account = connected[network];
-            const enabled = Boolean(account);
+            const pub = publications.find((row) => row.platform === network);
+            const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
+            const enabled = Boolean(account) && !taken;
             const checked = enabled && selected.includes(network);
             const id = `publish-${network}`;
             return (
@@ -76,7 +85,11 @@ export function PublishTargetsDialog({
                 />
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block text-[15px] font-semibold">{networkTitle(t, network)}</span>
-                  {enabled ? (
+                  {account && taken ? (
+                    <span className="mt-0.5 block text-muted-foreground">
+                      @{account.username} · {pub?.status === "published" ? t.calendar.alreadyPublished : pub?.status === "publishing" ? t.calendar.alreadyPublishing : t.calendar.alreadyScheduled}
+                    </span>
+                  ) : enabled ? (
                     <span className="mt-0.5 block break-all text-muted-foreground">@{account!.username}</span>
                   ) : (
                     <span className="mt-0.5 block text-muted-foreground">{t.calendar.publishNeedNetwork}</span>

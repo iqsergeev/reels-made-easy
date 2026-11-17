@@ -33,9 +33,9 @@ export function resolvePublishAccounts(
   return accounts;
 }
 
-/** Ролик ещё не ушёл в Zernio - его можно опубликовать. */
+/** Сводный статус: ролик ещё не ушёл целиком в Zernio. Для сетей смотри availablePublishTargets. */
 export function canPublishItem(publishStatus: string): boolean {
-  return publishStatus !== "published" && publishStatus !== "scheduled";
+  return publishStatus !== "published" && publishStatus !== "scheduled" && publishStatus !== "publishing";
 }
 
 /** Будущий слот - ставим в расписание, иначе публикуем сразу. */

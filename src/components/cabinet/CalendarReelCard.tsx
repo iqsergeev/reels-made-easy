@@ -15,7 +15,11 @@ import {
 } from "@/lib/calendar-caption";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward, stripLeadingHook } from "@/lib/hook-text";
-import { canPublishItem, publishModeForItem, type ConnectedNetworks, type PublishNetwork } from "@/lib/publish-targets";
+import { publishModeForItem, type ConnectedNetworks, type PublishNetwork } from "@/lib/publish-targets";
+import { publishButtonState, type PlatformPublication } from "@/lib/publish-status";
+
+const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
+import { formatSlotStamp } from "@/lib/calendar-slots";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -104,7 +108,9 @@ export function CalendarReelCard({
   const deleteBlocked = calendarDeleteBlock(item.publishStatus);
   const networks = connected ?? { instagram: null, tiktok: null };
   const visibleCaption = stripLeadingHook(item.caption, item.hook);
-  const canPublish = Boolean(onPublish && item.batchId && canPublishItem(item.publishStatus));
+  const publications = item.publications ?? EMPTY_PUBLICATIONS;
+  const buttonState = publishButtonState(networks, publications);
+  const canPublish = Boolean(onPublish && item.batchId && buttonState === "publish");
 
   async function removeReel() {
     if (!onDelete) return;
@@ -412,7 +418,24 @@ export function CalendarReelCard({
           </form>
         )}
 
-        {(published || scheduled) && (
+        <PlatformPublishStatusList
+          publications={publications}
+          locale={t.locale}
+          labels={{
+            instagram: t.calendar.networkInstagram,
+            tiktok: t.calendar.networkTiktok,
+            published: t.calendar.statusPublished,
+            scheduled: t.calendar.statusScheduled,
+            publishing: t.calendar.statusPublishing,
+            failed: t.calendar.statusFailed,
+            retry: t.calendar.statusRetry,
+            openPost: t.calendar.statusOpenPost,
+          }}
+          canRetry={Boolean(onPublish && item.batchId)}
+          retryBusy={publishBusy}
+          onRetry={(platform) => void sendPublish([platform])}
+        />
+        {!publications.length && (published || scheduled) && (
           <div className="mt-1 text-[11px] font-semibold text-brand">
             {published ? t.calendar.published : t.calendar.scheduled}
           </div>
@@ -423,6 +446,16 @@ export function CalendarReelCard({
           {canPublish && (
             <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => setPublishing(true)}>
               {t.calendar.publish}
+            </Button>
+          )}
+          {!canPublish && onPublish && item.batchId && buttonState === "published" && (
+            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
+              {t.calendar.publishDone}
+            </Button>
+          )}
+          {!canPublish && onPublish && item.batchId && buttonState === "scheduled" && (
+            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
+              {t.calendar.publishQueued}
             </Button>
           )}
           {(item.downloadUrl || item.url) && (
@@ -508,6 +541,7 @@ export function CalendarReelCard({
               if (!open) setPublishError(null);
             }}
             connected={networks}
+            publications={publications}
             mode={publishModeForItem(item.scheduledFor, nowMs)}
             busy={publishBusy}
             error={publishError}
@@ -520,3 +554,86 @@ export function CalendarReelCard({
   );
 }
 
+
+
+function PlatformPublishStatusList({
+  publications,
+  locale,
+  labels,
+  canRetry,
+  retryBusy,
+  onRetry,
+}: {
+  publications: PlatformPublication[];
+  locale: string;
+  labels: {
+    instagram: string;
+    tiktok: string;
+    published: string;
+    scheduled: (when: string) => string;
+    publishing: string;
+    failed: string;
+    retry: string;
+    openPost: string;
+  };
+  canRetry: boolean;
+  retryBusy: boolean;
+  onRetry: (platform: PublishNetwork) => void;
+}) {
+  const visible = publications.filter((row) => row.status !== "none");
+  if (!visible.length) return null;
+  return (
+    <ul className="mt-1.5 flex flex-col gap-1" onClick={stopBubble}>
+      {visible.map((row) => {
+        const name = row.platform === "instagram" ? labels.instagram : labels.tiktok;
+        const when = row.scheduledFor ? formatSlotStamp(row.scheduledFor, locale) : "";
+        return (
+          <li key={row.platform} className="text-[11px] leading-snug">
+            <span className="font-semibold text-foreground">{name}: </span>
+            {row.status === "published" ? (
+              row.postUrl ? (
+                <a
+                  href={row.postUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-brand underline underline-offset-2"
+                >
+                  {labels.published}
+                  <span className="sr-only">, {labels.openPost}</span>
+                </a>
+              ) : (
+                <span className="font-semibold text-brand">{labels.published}</span>
+              )
+            ) : row.status === "scheduled" ? (
+              <span className="font-semibold text-brand">{labels.scheduled(when)}</span>
+            ) : row.status === "publishing" ? (
+              <span className="font-semibold text-brand">{labels.publishing}</span>
+            ) : (
+              <span className="text-destructive">
+                <span className="font-semibold">{labels.failed}</span>
+                {row.error ? ` - ${row.error}` : ""}
+                {canRetry ? (
+                  <>
+                    {" "}
+                    <button
+                      type="button"
+                      className="font-semibold underline underline-offset-2 disabled:opacity-60"
+                      disabled={retryBusy}
+                      onClick={() => onRetry(row.platform)}
+                    >
+                      {labels.retry}
+                    </button>
+                  </>
+                ) : null}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function stopBubble(e: MouseEvent) {
+  e.stopPropagation();
+}
