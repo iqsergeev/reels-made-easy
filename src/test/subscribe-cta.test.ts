@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Screen } from "@/lib/cabinet-content";
-import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
+import { canShowSubscribeCta, hasUploadedBatch, subscribeBarAllowedOn } from "@/lib/subscribe-cta";
 
 const BEFORE_HOOKS: Screen[] = ["onboard", "start", "memes", "calendar", "profile"];
 const FROM_HOOKS: Screen[] = ["hooks", "queued", "magic", "done"];
@@ -36,5 +36,16 @@ describe("hasUploadedBatch", () => {
     expect(hasUploadedBatch({ batch: { id: "1" } })).toBe(true);
     expect(hasUploadedBatch({ latest: { id: "2" } })).toBe(true);
     expect(hasUploadedBatch({ activeBatches: [{ id: "3" }] })).toBe(true);
+  });
+});
+
+describe("subscribeBarAllowedOn", () => {
+  it("hides the sticky bar on «Подписка», «Профиль» and «Аккаунт» only", () => {
+    expect(subscribeBarAllowedOn("subscription")).toBe(false);
+    expect(subscribeBarAllowedOn("profile")).toBe(false);
+    expect(subscribeBarAllowedOn("settings")).toBe(false);
+    for (const screen of ["start", "hooks", "queued", "magic", "done", "memes", "calendar"] as Screen[]) {
+      expect(subscribeBarAllowedOn(screen), screen).toBe(true);
+    }
   });
 });

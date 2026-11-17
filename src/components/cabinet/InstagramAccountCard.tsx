@@ -9,7 +9,7 @@ export const INSTAGRAM_ACCOUNT_ANCHOR = profileAnchor("instagram");
 
 /**
  * «Instagram-аккаунт» во вкладке «Настройки профиля». OAuth Zernio:
- * платным — сразу подключение и срок тарифа, остальным — что автопубликация входит в подписку.
+ * платным — сразу подключение и срок тарифа, остальным — только «Не подключён».
  */
 export function InstagramAccountCard({
   username = "",
@@ -61,9 +61,10 @@ export function InstagramAccountCard({
             ) : (
               <>
                 <div className="text-[15px] font-semibold">{t.igAccount.notConnected}</div>
-                <p className="mt-1.5 text-muted-foreground">
-                  {autopostActive ? t.autopost.connectNeeded : t.calendar.autopostHint}
-                </p>
+                {/* Без подписки - только «Не подключён», без фразы про цену автопубликации. */}
+                {autopostActive && (
+                  <p className="mt-1.5 text-muted-foreground">{t.autopost.connectNeeded}</p>
+                )}
               </>
             )}
           </div>

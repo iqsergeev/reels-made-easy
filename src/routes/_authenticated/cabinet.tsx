@@ -40,7 +40,7 @@ import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
 import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
-import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
+import { canShowSubscribeCta, hasUploadedBatch, subscribeBarAllowedOn } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { AutopostCalendar, type LibraryTab } from "@/components/cabinet/AutopostCalendar";
@@ -621,8 +621,7 @@ function CabinetPage() {
     payment !== "ok" &&
     payment !== "checking" &&
     showSubscribeCta &&
-    screen !== "profile" &&
-    screen !== "settings" &&
+    subscribeBarAllowedOn(screen) &&
     // Воронку нового пользователя ничем не перебиваем: оплата - уже в кабинете.
     screen !== "onboard" &&
     !stickyCtaShown;

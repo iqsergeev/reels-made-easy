@@ -28,5 +28,17 @@ export function hasUploadedBatch(args: {
   latest?: unknown;
   activeBatches?: unknown[];
 }): boolean {
-  return Boolean(args.batch || args.latest || (args.activeBatches && args.activeBatches.length > 0));
+  return Boolean(
+    args.batch || args.latest || (args.activeBatches && args.activeBatches.length > 0),
+  );
+}
+
+/**
+ * Экраны без липкой плашки «Оформить подписку»: «Профиль», «Аккаунт» и «Подписка»
+ * (на «Подписке» своя карточка оплаты - плашка её только перекрывает).
+ */
+export const SUBSCRIBE_BAR_HIDDEN_ON: readonly Screen[] = ["profile", "settings", "subscription"];
+
+export function subscribeBarAllowedOn(screen: Screen): boolean {
+  return !SUBSCRIBE_BAR_HIDDEN_ON.includes(screen);
 }
