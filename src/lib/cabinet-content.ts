@@ -184,6 +184,10 @@ export const backingWord = (n: number) => plural(n, "подложка", "под�
  *  Пустая строка — контакт не показываем. Подставьте канал поддержки. */
 export const SUPPORT_CONTACT = "";
 
+/** Поддержка в Telegram: блок в «Аккаунте» (и ссылка «Сменить почту можно через поддержку»). */
+export const SUPPORT_TELEGRAM_HANDLE = "@trygrowing_support";
+export const SUPPORT_TELEGRAM_URL = "https://t.me/trygrowing_support";
+
 /** Мем-ролики: кадр с лицом → фраза поверх → резкий переход на мем.
  *  В библиотеке только наши собственные ролики: чужие мемы вырезаны из
  *  чужих фильмов и видео, раздавать их внутри платного продукта нельзя. */

@@ -713,6 +713,9 @@ export const en: CabinetDict = {
     resetSent: (email) =>
       `We sent a link to ${email ?? "your email"}. Open it - settings will open and you can set a new password without the current one.`,
     documents: "Documents",
+    supportTitle: "Questions? Message support",
+    supportText: "We reply on Telegram - about payments, reels and your account.",
+    supportButton: "Message on Telegram",
     offer: "Terms of service",
     privacy: "Privacy policy",
   },
