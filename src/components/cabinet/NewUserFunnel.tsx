@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { ChoiceChip, Eyebrow } from "./ChoiceChip";
 import { BackingExamples } from "./BackingExamples";
 import { HookPreview } from "./HookPreview";
-import { ReadyReelPreview } from "./ReadyReelPreview";
+import { BackingThumb } from "./BackingThumb";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import type { BackingLibrary } from "./SharedBackings";
 import type { UploadedClip } from "./StartStep";
@@ -315,7 +315,7 @@ function BackingsStep({
                   key={p}
                   className="relative aspect-[9/16] overflow-hidden rounded-lg border border-border bg-stage"
                 >
-                  <ReadyReelPreview src={b.url} controls={false} />
+                  <BackingThumb key={b.url} backing={b} />
                   <button
                     type="button"
                     aria-label={t.funnel.remove(b.name)}
@@ -334,13 +334,7 @@ function BackingsStep({
                 key={u.id}
                 className="relative aspect-[9/16] overflow-hidden rounded-lg border border-border bg-stage"
               >
-                <video
-                  src={u.previewUrl}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="size-full object-cover"
-                />
+                <BackingThumb backing={{ url: u.previewUrl }} save={false} />
                 {/* Тёмная подложка под белым текстом: читается и в светлой теме. */}
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 p-2 text-center text-xs font-semibold text-white">
                   {u.status === "uploading" ? (

@@ -248,6 +248,7 @@ export function HookPreview({
               ) : (
                 <video
                   src={clip.previewUrl}
+                  poster={clip.posterUrl}
                   muted
                   playsInline
                   loop

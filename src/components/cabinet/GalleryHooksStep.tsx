@@ -35,7 +35,7 @@ export function GalleryHooksStep({
   const apply = () => {
     if (!taken.length) return;
     onApply(
-      taken.map((b) => ({ path: b.path, name: b.name, size: b.size, contentType: b.contentType, previewUrl: b.url })),
+      taken.map((b) => ({ path: b.path, name: b.name, size: b.size, contentType: b.contentType, previewUrl: b.url, posterUrl: b.posterUrl })),
     );
   };
 

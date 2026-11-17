@@ -190,7 +190,7 @@ export function isOwnBackingPath(userId: string, path: string): boolean {
   );
 }
 
-export type SavedBackingRow = BackingRow & { last_used_at: string | null };
+export type SavedBackingRow = BackingRow & { last_used_at: string | null; poster_path?: string | null };
 
 /**
  * «Ваши подложки» по порядку: сначала последняя использованная в охватном ролике,
