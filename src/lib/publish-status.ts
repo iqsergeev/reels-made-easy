@@ -162,13 +162,15 @@ export function isPendingPublishState(status: string): boolean {
 }
 
 
-export const PUBLISH_ERROR_CODES = ["key", "quota", "network", "generic"] as const;
+export const PUBLISH_ERROR_CODES = ["key", "quota", "network", "music_login", "music_track", "generic"] as const;
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
 
 /** Разбор ответа Zernio и сетевых сбоев в короткий код, без сырого текста API. */
 export function publishErrorCode(raw: unknown): PublishErrorCode {
   const text = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
   const t = text.toLowerCase();
+  if (/instagram_audio_requires_facebook_login|audio catalog requires an account connected via facebook/.test(t)) return "music_login";
+  if (/track (is |became )?unavailable|audio (is )?unavailable|audio_unavailable|audio_not_found/.test(t)) return "music_track";
   if (/\b401\b|invalid, revoked or expired|unauthorized|api key/.test(t)) return "key";
   if (/\b402\b|\b429\b|payment required|quota|rate limit|plan limit/.test(t)) return "quota";
   if (/network|fetch failed|timeout|aborted|econnreset|enotfound|\b5\d\d\b/.test(t)) return "network";
@@ -176,7 +178,7 @@ export function publishErrorCode(raw: unknown): PublishErrorCode {
 }
 
 export function isPublishErrorCode(value: string | null | undefined): value is PublishErrorCode {
-  return value === "key" || value === "quota" || value === "network" || value === "generic";
+  return (PUBLISH_ERROR_CODES as readonly string[]).includes(value ?? "");
 }
 
 /** Можно ли поставить отложенный пост: слот в будущем и ролик ещё никуда не уходил. */

@@ -32,8 +32,9 @@ describe("SocialNetworksCard", () => {
     const tiktok = document.getElementById(profileAnchor("tiktok"))!;
     expect(insta).toBeTruthy();
     expect(tiktok).toBeTruthy();
-    expect(insta.className).toMatch(/flex-nowrap/);
-    expect(tiktok.className).toMatch(/flex-nowrap/);
+    // Основная строка сети - компактная, без переноса; под ней может быть строка способа входа.
+    expect(insta.querySelector(".flex-nowrap")).toBeTruthy();
+    expect(tiktok.querySelector(".flex-nowrap")).toBeTruthy();
     expect(screen.getByText("Instagram")).toBeInTheDocument();
     expect(screen.getByText("TikTok")).toBeInTheDocument();
     expect(screen.getAllByText("Не подключён")).toHaveLength(2);

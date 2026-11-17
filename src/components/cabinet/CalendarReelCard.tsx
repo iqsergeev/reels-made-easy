@@ -20,11 +20,22 @@ import { publishButtonState, publishErrorMessage, type PlatformPublication, type
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
-function errorLabels(t: { calendar: { publishErrorKey: string; publishErrorQuota: string; publishErrorNetwork: string; publishError: string } }): Record<PublishErrorCode, string> {
+function errorLabels(t: {
+  calendar: {
+    publishErrorKey: string;
+    publishErrorQuota: string;
+    publishErrorNetwork: string;
+    publishErrorMusicLogin: string;
+    publishErrorMusicTrack: string;
+    publishError: string;
+  };
+}): Record<PublishErrorCode, string> {
   return {
     key: t.calendar.publishErrorKey,
     quota: t.calendar.publishErrorQuota,
     network: t.calendar.publishErrorNetwork,
+    music_login: t.calendar.publishErrorMusicLogin,
+    music_track: t.calendar.publishErrorMusicTrack,
     generic: t.calendar.publishError,
   };
 }
@@ -32,6 +43,7 @@ function errorLabels(t: { calendar: { publishErrorKey: string; publishErrorQuota
 import { formatSlotStamp } from "@/lib/calendar-slots";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
+import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
@@ -64,6 +76,7 @@ export function CalendarReelCard({
   connected,
   onPublish,
   onOpenProfile,
+  music,
 }: {
   item: CabinetCalendarItem;
   nowMs: number;
@@ -86,8 +99,11 @@ export function CalendarReelCard({
     batchId: string;
     platforms: PublishNetwork[];
     mode: "now" | "schedule";
+    music?: MusicChoice;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
   onOpenProfile?: (section: ProfileTarget) => void;
+  /** Музыка из каталога Instagram в окне «Опубликовать». */
+  music?: InstagramMusicApi;
 }) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -115,6 +131,7 @@ export function CalendarReelCard({
   const [publishing, setPublishing] = useState(false);
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
+  const [musicNeedFacebook, setMusicNeedFacebook] = useState(false);
   const deleteBlocked = calendarDeleteBlock(item.publishStatus);
   const networks = connected ?? { instagram: null, tiktok: null };
   const visibleCaption = stripLeadingHook(item.caption, item.hook);
@@ -165,7 +182,7 @@ export function CalendarReelCard({
     e.stopPropagation();
   }
 
-  async function sendPublish(platforms: PublishNetwork[]) {
+  async function sendPublish(platforms: PublishNetwork[], track?: MusicChoice) {
     if (!onPublish || !item.batchId) return;
     if (!platforms.length) {
       setPublishError(t.calendar.publishEmpty);
@@ -179,9 +196,12 @@ export function CalendarReelCard({
         batchId: item.batchId,
         platforms,
         mode: "now",
+        ...(track ? { music: track } : {}),
       });
-      if (!res.ok) setPublishError(publishErrorMessage(res.error, errorLabels(t)));
-      else setPublishing(false);
+      if (!res.ok) {
+        setMusicNeedFacebook(res.error === "music_login");
+        setPublishError(publishErrorMessage(res.error, errorLabels(t)));
+      } else setPublishing(false);
     } catch {
       setPublishError(t.calendar.publishError);
     } finally {
@@ -549,14 +569,18 @@ export function CalendarReelCard({
             open={publishing}
             onOpenChange={(open) => {
               setPublishing(open);
-              if (!open) setPublishError(null);
+              if (!open) {
+                setPublishError(null);
+                setMusicNeedFacebook(false);
+              }
             }}
             connected={networks}
             publications={publications}
             mode="now"
             busy={publishBusy}
             error={publishError}
-            onConfirm={(platforms) => void sendPublish(platforms)}
+            onConfirm={(platforms, track) => void sendPublish(platforms, track)}
+            {...(music ? { music, musicNeedFacebook } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
           />
         </div>

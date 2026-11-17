@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
@@ -25,6 +25,8 @@ import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
+import { getInstagramLoginMethod, searchInstagramMusic } from "@/lib/instagram-music.functions";
+import type { InstagramLoginMethod, InstagramMusicApi } from "@/lib/instagram-music";
 import { claimReferral } from "@/lib/referral.functions";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
@@ -159,6 +161,10 @@ function CabinetPage() {
   const startConnect = useServerFn(startInstagramConnect);
   const finishConnect = useServerFn(finishInstagramConnect);
   const stopConnect = useServerFn(disconnectInstagram);
+  const findMusic = useServerFn(searchInstagramMusic);
+  const readLoginMethod = useServerFn(getInstagramLoginMethod);
+  /** Как подключён Instagram: вход через Instagram или Facebook (по правам токена в Zernio). */
+  const [igLoginMethod, setIgLoginMethod] = useState<InstagramLoginMethod | null>(null);
   const claimRef = useServerFn(claimReferral);
   const [progress, setProgress] = useState(0);
   const [realPlan, setPlan] = useState<Plan>("demo");
@@ -308,11 +314,11 @@ function CabinetPage() {
   }, [finishConnect]);
 
   /** «Подключить Instagram» в «Настройках профиля»: подключение бесплатное, публикация по подписке. */
-  const connectInstagram = async (from: ConnectFrom = "profile") => {
+  const connectInstagram = async (from: ConnectFrom = "profile", loginMethod: "instagram" | "facebook" = "instagram") => {
     setIgError(null);
     setIgBusy(true);
     try {
-      const res = await startConnect({ data: { origin: window.location.origin, from } });
+      const res = await startConnect({ data: { origin: window.location.origin, from, loginMethod } });
       if (!res.ok) throw new Error(res.error);
       window.location.assign(res.url);
     } catch {
@@ -320,6 +326,34 @@ function CabinetPage() {
       setIgBusy(false);
     }
   };
+
+  /** Музыка в окне «Опубликовать»: каталог Instagram и переподключение через Facebook. */
+  const musicApi = useMemo<InstagramMusicApi>(
+    () => ({
+      search: (q: string) => findMusic({ data: { q } }),
+      reconnectFacebook: () => void connectInstagram("profile", "facebook"),
+    }),
+    // connectInstagram пересоздаётся на каждом рендере, но берёт только стабильные setState/serverFn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [findMusic],
+  );
+
+  const instagramUsername = instagram?.username ?? "";
+  useEffect(() => {
+    if (!instagramUsername) {
+      setIgLoginMethod(null);
+      return;
+    }
+    let alive = true;
+    void readLoginMethod()
+      .then((res) => {
+        if (alive) setIgLoginMethod(res.method);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [instagramUsername, readLoginMethod]);
 
   const disconnectAccount = async () => {
     setIgError(null);
@@ -985,9 +1019,17 @@ function CabinetPage() {
                 void refresh(false);
               }}
               connected={{ instagram, tiktok }}
-              onPublish={async ({ id, batchId, platforms, mode }) => {
+              music={musicApi}
+              onPublish={async ({ id, batchId, platforms, mode, music }) => {
                 const res = await publishReels({
-                  data: { batchId, outputIds: [id], mode, periodDays: 7, platforms },
+                  data: {
+                    batchId,
+                    outputIds: [id],
+                    mode,
+                    periodDays: 7,
+                    platforms,
+                    ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
+                  },
                 });
                 if (res.ok) void refresh(false);
                 return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
@@ -1006,6 +1048,8 @@ function CabinetPage() {
               igBusy={igBusy}
               igError={igError}
               onConnect={() => void connectInstagram("profile")}
+              igLoginMethod={igLoginMethod}
+              onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
               onDisconnect={() => void disconnectAccount()}
               onOpenAccountSettings={openAccountSettings}
             />

@@ -11,6 +11,8 @@ import {
   type PublishNetwork,
 } from "@/lib/publish-targets";
 import { availablePublishTargets, type PlatformPublication } from "@/lib/publish-status";
+import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
+import { InstagramMusicPicker } from "./InstagramMusicPicker";
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
@@ -30,6 +32,8 @@ export function PublishTargetsDialog({
   publications = EMPTY_PUBLICATIONS,
   onConfirm,
   onOpenProfile,
+  music,
+  musicNeedFacebook = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -40,16 +44,29 @@ export function PublishTargetsDialog({
   mode: "now" | "schedule";
   busy?: boolean;
   error?: string | null;
-  onConfirm: (platforms: PublishNetwork[]) => void;
+  /** Второй аргумент - трек для Instagram, только если его выбрали. */
+  onConfirm: (platforms: PublishNetwork[], music?: MusicChoice) => void;
   onOpenProfile?: () => void;
+  /** Музыка из каталога Instagram. Без неё блока «Музыка» нет. */
+  music?: InstagramMusicApi;
+  /** Публикация ответила: для музыки нужен вход через Facebook. */
+  musicNeedFacebook?: boolean;
 }) {
   const t = useT();
   const openTargets = availablePublishTargets(connected, publications);
   const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(connected).filter((n) => openTargets.includes(n)));
 
+  const [track, setTrack] = useState<MusicChoice | null>(null);
+
   useEffect(() => {
     if (open) setSelected(availablePublishTargets(connected, publications));
   }, [open, connected, publications]);
+
+  useEffect(() => {
+    if (!open) setTrack(null);
+  }, [open]);
+
+  const withInstagram = selected.includes("instagram");
 
   const toggle = (network: PublishNetwork, on: boolean) => {
     if (!connected[network] || !openTargets.includes(network)) return;
@@ -60,7 +77,7 @@ export function PublishTargetsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[min(92vw,420px)] max-w-none gap-4 p-5" aria-describedby={undefined}>
+      <DialogContent className="max-h-[92vh] w-[min(92vw,420px)] max-w-none gap-4 overflow-y-auto p-5" aria-describedby={undefined}>
         <DialogTitle className="text-[17px] font-semibold leading-tight">{t.calendar.publishWhere}</DialogTitle>
         <div className="flex flex-col gap-3">
           {PUBLISH_NETWORKS.map((network) => {
@@ -99,6 +116,9 @@ export function PublishTargetsDialog({
             );
           })}
         </div>
+        {music && withInstagram && (
+          <InstagramMusicPicker api={music} value={track} onChange={setTrack} disabled={busy} needFacebook={musicNeedFacebook} tiktokToo={selected.includes("tiktok")} />
+        )}
         {!connected.instagram && !connected.tiktok && onOpenProfile && (
           <Button type="button" variant="outline" className="w-full" onClick={onOpenProfile}>
             {t.profile.toInstagram}
@@ -115,7 +135,7 @@ export function PublishTargetsDialog({
           size="lg"
           className={`w-full ${cabinetCtaClass}`}
           disabled={!canSubmit}
-          onClick={() => onConfirm(selected)}
+          onClick={() => (music && withInstagram && track ? onConfirm(selected, track) : onConfirm(selected))}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
           {t.calendar.publishNow}

@@ -22,6 +22,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard, type CalendarDeleteResult } from "./CalendarReelCard";
 import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
+import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
@@ -66,6 +67,7 @@ export function AutopostCalendar({
   onTab,
   connected,
   onPublish,
+  music,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -105,7 +107,10 @@ export function AutopostCalendar({
     batchId: string;
     platforms: PublishNetwork[];
     mode: "now" | "schedule";
+    music?: MusicChoice;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Музыка из каталога Instagram в окне «Опубликовать». */
+  music?: InstagramMusicApi;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -255,6 +260,7 @@ export function AutopostCalendar({
             {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
             {...(connected ? { connected } : {})}
             {...(onPublish ? { onPublish } : {})}
+            {...(music ? { music } : {})}
             onOpenProfile={onOpenProfile}
             onSave={async ({ id, caption, codeWord, reward }) => {
               const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });

@@ -1,5 +1,14 @@
 /** Zernio API: публикация роликов и подключение Instagram пользователя (OAuth). Только сервер. */
 import { isUserProfile, userProfileKey } from "./instagram-connect";
+import {
+  instagramLoginMethod,
+  isMusicLoginError,
+  normalizeAudioTrack,
+  normalizeAudioTracks,
+  type InstagramLoginMethod,
+  type MusicSearchResult,
+  type MusicTrack,
+} from "./instagram-music";
 
 const BASE = "https://zernio.com/api/v1";
 
@@ -97,9 +106,19 @@ function readPost(body: Record<string, unknown>): ZernioCreatedPost | null {
   };
 }
 
+export type InstagramAudioConfiguration = { audioId: string; audioVolume: number; videoVolume: number };
+
 export async function createVideoPost(
   key: string,
-  p: { accounts: { id: string; platform: string }[]; videoUrl: string; caption: string; scheduledFor?: string | undefined; idempotencyKey: string },
+  p: {
+    accounts: { id: string; platform: string }[];
+    videoUrl: string;
+    caption: string;
+    scheduledFor?: string | undefined;
+    idempotencyKey: string;
+    /** Трек из каталога Instagram (только запись instagram, видео не меняется). */
+    instagramAudio?: InstagramAudioConfiguration | undefined;
+  },
 ): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
   // 201 - все сети приняты, 207 - часть сетей не ушла: разбор по platforms[], без общего throw.
@@ -113,14 +132,21 @@ export async function createVideoPost(
     body: JSON.stringify({
       content: p.caption,
       mediaItems: [{ type: "video", url: p.videoUrl }],
-      platforms: p.accounts.map((account) => ({ platform: account.platform, accountId: account.id })),
+      platforms: p.accounts.map((account) => ({
+        platform: account.platform,
+        accountId: account.id,
+        ...(account.platform === "instagram" && p.instagramAudio
+          ? { platformSpecificData: { audioConfiguration: p.instagramAudio } }
+          : {}),
+      })),
       ...(p.scheduledFor ? { scheduledFor: p.scheduledFor } : { publishNow: true }),
     }),
   });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   const post = readPost(body);
   if ((res.status === 200 || res.status === 201 || res.status === 207) && post) return post;
-  throw new Error(`Zernio /posts ${res.status}: ${String(body["error"] ?? "")}`);
+  const code = typeof body["code"] === "string" ? `${body["code"]} ` : "";
+  throw new Error(`Zernio /posts ${res.status}: ${code}${String(body["error"] ?? "")}`);
 }
 
 /** Один пост Zernio: статус по сетям и ссылка на публикацию, если она уже есть. null - если запрос не удался. */
@@ -167,9 +193,19 @@ export async function ensureUserProfile(key: string, userId: string): Promise<st
   return id;
 }
 
-/** Ссылка на OAuth Instagram; после входа Zernio вернёт человека на redirectUrl. */
-export async function instagramConnectUrl(key: string, profileId: string, redirectUrl: string): Promise<string> {
+/**
+ * Ссылка на OAuth Instagram; после входа Zernio вернёт человека на redirectUrl.
+ * loginMethod=facebook_login - вход через Facebook (страница с привязанным Instagram,
+ * выбор страницы Zernio показывает сам). Нужен для музыки из каталога Instagram.
+ */
+export async function instagramConnectUrl(
+  key: string,
+  profileId: string,
+  redirectUrl: string,
+  loginMethod: "instagram" | "facebook" = "instagram",
+): Promise<string> {
   const q = new URLSearchParams({ profileId, redirect_url: redirectUrl });
+  if (loginMethod === "facebook") q.set("loginMethod", "facebook_login");
   const body = await call(key, `/connect/instagram?${q.toString()}`);
   const url = body["authUrl"];
   if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Zernio returned no authUrl");
@@ -216,4 +252,65 @@ export async function instagramDemographics(key: string, accountId: string): Pro
   const q = new URLSearchParams({ accountId });
   const { status, body } = await request(key, `/analytics/instagram/demographics?${q.toString()}`);
   return status === 200 ? body : null;
+}
+
+function musicError(status: number, body: Record<string, unknown>): "facebook_login" | "key" | "unavailable" {
+  if (isMusicLoginError(String(body["code"] ?? "")) || isMusicLoginError(String(body["error"] ?? ""))) return "facebook_login";
+  if (status === 401) return "key";
+  return "unavailable";
+}
+
+/** Каталог музыки Instagram: тренды без q или поиск по q. Только аккаунты со входом через Facebook. */
+export async function searchInstagramAudio(key: string, accountId: string, q = ""): Promise<MusicSearchResult> {
+  const query = new URLSearchParams({ audioType: "music" });
+  const term = q.trim();
+  if (term) query.set("q", term);
+  try {
+    const { status, body } = await request(key, `/accounts/${encodeURIComponent(accountId)}/instagram/audio?${query.toString()}`);
+    if (status !== 200) return { ok: false, error: musicError(status, body) };
+    return { ok: true, tracks: normalizeAudioTracks(body) };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+}
+
+/**
+ * Перепроверка трека перед публикацией (и свежая ссылка на превью).
+ * missing - трек больше недоступен (404 или пустой ответ).
+ */
+export async function getInstagramAudio(
+  key: string,
+  accountId: string,
+  audioId: string,
+): Promise<{ ok: true; track: MusicTrack } | { ok: false; error: "facebook_login" | "missing" | "key" | "unavailable" }> {
+  try {
+    const { status, body } = await request(
+      key,
+      `/accounts/${encodeURIComponent(accountId)}/instagram/audio/${encodeURIComponent(audioId)}`,
+    );
+    if (status !== 200) {
+      const error = musicError(status, body);
+      if (error === "facebook_login" || error === "key") return { ok: false, error };
+      if (status === 400 || status === 404 || status === 410) return { ok: false, error: "missing" };
+      return { ok: false, error: "unavailable" };
+    }
+    const track = normalizeAudioTrack(body["audio"] ?? body);
+    return track ? { ok: true, track } : { ok: false, error: "missing" };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+}
+
+/** Способ входа Instagram-аккаунта в профиле: по правам токена (Zernio отдельного поля не даёт). */
+export async function instagramAccountLoginMethod(
+  key: string,
+  profileId: string,
+  accountId: string,
+): Promise<InstagramLoginMethod | null> {
+  const q = new URLSearchParams({ profileId, platform: "instagram" });
+  const { status, body } = await request(key, `/accounts?${q.toString()}`);
+  if (status !== 200) return null;
+  const list = (body["accounts"] as Array<Account & { permissions?: unknown; metadata?: unknown; platformUserId?: unknown }> | undefined) ?? [];
+  const acc = list.find((a) => idOf(a) === accountId && a.platform === "instagram");
+  return acc ? instagramLoginMethod(acc) : null;
 }
