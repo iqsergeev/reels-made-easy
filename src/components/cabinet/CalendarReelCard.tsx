@@ -15,10 +15,20 @@ import {
 } from "@/lib/calendar-caption";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward, stripLeadingHook } from "@/lib/hook-text";
-import { publishModeForItem, type ConnectedNetworks, type PublishNetwork } from "@/lib/publish-targets";
-import { publishButtonState, type PlatformPublication } from "@/lib/publish-status";
+import { type ConnectedNetworks, type PublishNetwork } from "@/lib/publish-targets";
+import { publishButtonState, publishErrorMessage, type PlatformPublication, type PublishErrorCode } from "@/lib/publish-status";
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
+
+function errorLabels(t: { calendar: { publishErrorKey: string; publishErrorQuota: string; publishErrorNetwork: string; publishError: string } }): Record<PublishErrorCode, string> {
+  return {
+    key: t.calendar.publishErrorKey,
+    quota: t.calendar.publishErrorQuota,
+    network: t.calendar.publishErrorNetwork,
+    generic: t.calendar.publishError,
+  };
+}
+
 import { formatSlotStamp } from "@/lib/calendar-slots";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
@@ -168,9 +178,9 @@ export function CalendarReelCard({
         id: item.id,
         batchId: item.batchId,
         platforms,
-        mode: publishModeForItem(item.scheduledFor, nowMs),
+        mode: "now",
       });
-      if (!res.ok) setPublishError(res.error || t.calendar.publishError);
+      if (!res.ok) setPublishError(publishErrorMessage(res.error, errorLabels(t)));
       else setPublishing(false);
     } catch {
       setPublishError(t.calendar.publishError);
@@ -430,6 +440,7 @@ export function CalendarReelCard({
             failed: t.calendar.statusFailed,
             retry: t.calendar.statusRetry,
             openPost: t.calendar.statusOpenPost,
+            errors: errorLabels(t),
           }}
           canRetry={Boolean(onPublish && item.batchId)}
           retryBusy={publishBusy}
@@ -542,7 +553,7 @@ export function CalendarReelCard({
             }}
             connected={networks}
             publications={publications}
-            mode={publishModeForItem(item.scheduledFor, nowMs)}
+            mode="now"
             busy={publishBusy}
             error={publishError}
             onConfirm={(platforms) => void sendPublish(platforms)}
@@ -575,6 +586,7 @@ function PlatformPublishStatusList({
     failed: string;
     retry: string;
     openPost: string;
+    errors: Record<PublishErrorCode, string>;
   };
   canRetry: boolean;
   retryBusy: boolean;
@@ -611,7 +623,7 @@ function PlatformPublishStatusList({
             ) : (
               <span className="text-destructive">
                 <span className="font-semibold">{labels.failed}</span>
-                {row.error ? ` - ${row.error}` : ""}
+                {` - ${publishErrorMessage(row.error, labels.errors)}`}
                 {canRetry ? (
                   <>
                     {" "}

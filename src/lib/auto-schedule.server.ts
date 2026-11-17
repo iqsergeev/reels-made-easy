@@ -1,0 +1,192 @@
+/** Автопостановка свежих слотов в очередь Zernio. Не пишет failed при сбое ключа. */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { assetRewardAt, displayReelCaption, reelCaptionFallback } from "./calendar-caption";
+import { captionWord } from "./hook-text";
+import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
+import { canAutoScheduleOutput, publicationsFromZernioPost } from "./publish-status";
+import { isMissingColumn } from "./reel-batches.functions";
+import { hasActiveSubscription } from "./subscription";
+import type { HookLang } from "./cabinet-content";
+import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
+
+type OutputRow = {
+  id: string;
+  batch_id: string;
+  sequence: number;
+  hook_text: string;
+  object_path: string;
+  publish_status: string;
+  scheduled_for: string | null;
+  caption?: string | null;
+};
+
+/**
+ * Для роликов, которым только что впервые назначили слот: создаёт отложенный пост Zernio
+ * во все подключённые сети, если есть активная подписка. Идемпотентно (по строкам
+ * публикаций и Idempotency-Key). При 401 и прочих сбоях строки failed не пишет,
+ * чтобы можно было повторить, когда ключ починят.
+ */
+export async function autoScheduleFreshOutputs(p: {
+  admin: SupabaseClient;
+  userId: string;
+  outputIds: string[];
+}): Promise<{ scheduled: number; skipped: number }> {
+  let scheduled = 0;
+  let skipped = 0;
+  if (!p.outputIds.length) return { scheduled, skipped };
+  const key = process.env["ZERNIO_API_KEY"];
+  if (!key) return { scheduled, skipped: p.outputIds.length };
+
+  const { data: profile } = await p.admin
+    .from("profiles")
+    .select("subscription_status, subscription_expires_at, zernio_account_id, zernio_tiktok_account_id, brief_tone")
+    .eq("user_id", p.userId)
+    .maybeSingle();
+  if (!hasActiveSubscription(profile ?? null)) return { scheduled, skipped: p.outputIds.length };
+
+  const ids: Partial<Record<PublishNetwork, string | null>> = {
+    instagram: profile?.zernio_account_id ?? null,
+    tiktok: (profile as { zernio_tiktok_account_id?: string | null } | null)?.zernio_tiktok_account_id ?? null,
+  };
+  const connected = {
+    instagram: ids.instagram ? { username: "" } : null,
+    tiktok: ids.tiktok ? { username: "" } : null,
+  };
+  const targets = defaultPublishTargets(connected);
+  const accounts = resolvePublishAccounts(targets, ids);
+  if (!accounts.length) return { scheduled, skipped: p.outputIds.length };
+
+  let rows: OutputRow[] | null = null;
+  let captionColumn = true;
+  let { data: first, error } = await p.admin
+    .from("reel_batch_outputs")
+    .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, caption")
+    .in("id", p.outputIds);
+  if (error && isMissingColumn(error)) {
+    captionColumn = false;
+    const retry = await p.admin
+      .from("reel_batch_outputs")
+      .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for")
+      .in("id", p.outputIds);
+    rows = retry.data as OutputRow[] | null;
+    error = retry.error;
+  } else {
+    rows = first as OutputRow[] | null;
+  }
+  if (error || !rows?.length) {
+    if (error) console.error("auto-schedule load failed", error);
+    return { scheduled, skipped: p.outputIds.length };
+  }
+
+  const { byOutput } = await loadPublications(p.admin, rows.map((row) => row.id));
+  const eligible = rows.filter((row) =>
+    canAutoScheduleOutput({
+      scheduledFor: row.scheduled_for,
+      publications: byOutput.get(row.id) ?? [],
+      publishStatus: row.publish_status,
+    }),
+  );
+  skipped += rows.length - eligible.length;
+  if (!eligible.length) return { scheduled, skipped };
+
+  const batchIds = [...new Set(eligible.map((row) => row.batch_id))];
+  const { data: batches } = await p.admin.from("reel_batches").select("id, lang, kind").in("id", batchIds);
+  const batchById = new Map((batches ?? []).map((batch) => [batch.id as string, batch]));
+
+  type AssetRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
+  let assets: AssetRow[] = [];
+  let { data: firstAssets, error: assetError } = await p.admin
+    .from("reel_batch_assets")
+    .select("batch_id, code_word, code_word_reward")
+    .in("batch_id", batchIds)
+    .order("created_at")
+    .order("id");
+  if (assetError && isMissingColumn(assetError)) {
+    const retry = await p.admin
+      .from("reel_batch_assets")
+      .select("batch_id, code_word")
+      .in("batch_id", batchIds)
+      .order("created_at")
+      .order("id");
+    assets = (retry.data as AssetRow[] | null) ?? [];
+    assetError = retry.error;
+  } else {
+    assets = (firstAssets as AssetRow[] | null) ?? [];
+  }
+  if (assetError) console.error("auto-schedule assets failed", assetError);
+  const assetsByBatch = new Map<string, AssetRow[]>();
+  for (const asset of assets) {
+    const list = assetsByBatch.get(asset.batch_id) ?? [];
+    list.push(asset);
+    assetsByBatch.set(asset.batch_id, list);
+  }
+
+  const { createVideoPost } = await import("./zernio.server");
+  const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
+
+  for (const row of eligible) {
+    const when = row.scheduled_for;
+    if (!when) {
+      skipped += 1;
+      continue;
+    }
+    const ttl = Math.ceil((Date.parse(when) - Date.now()) / 1000) + 86400;
+    if (ttl <= 0) {
+      skipped += 1;
+      continue;
+    }
+    const { data: signed } = await p.admin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
+    if (!signed) {
+      skipped += 1;
+      continue;
+    }
+    const batch = batchById.get(row.batch_id);
+    const batchAssets = assetsByBatch.get(row.batch_id);
+    const lang: HookLang = batch?.lang === "en" ? "en" : "ru";
+    try {
+      const post = await createVideoPost(key, {
+        accounts,
+        videoUrl: signed.signedUrl,
+        caption: displayReelCaption(
+          row.hook_text,
+          captionWord(row.hook_text, batchAssets?.[(row.sequence ?? 1) - 1]?.code_word),
+          captionColumn ? row.caption ?? null : null,
+          lang,
+          publishTone,
+          assetRewardAt(batchAssets, row.sequence ?? 1),
+          reelCaptionFallback(batch?.kind, row.hook_text),
+        ),
+        scheduledFor: when,
+        idempotencyKey: publishIdempotencyKey(row.id, when, accounts.map((account) => account.platform)),
+      });
+      let incoming = publicationsFromZernioPost({
+        _id: post.id,
+        status: post.status,
+        scheduledFor: post.scheduledFor ?? when,
+        platforms: post.platforms,
+      });
+      if (!incoming.length) {
+        incoming = accounts.map((account) => ({
+          platform: account.platform as PublishNetwork,
+          status: "scheduled" as const,
+          scheduledFor: when,
+          zernioPostId: post.id,
+          postUrl: null,
+          error: null,
+        }));
+      }
+      const currentPubs = byOutput.get(row.id) ?? [];
+      const merged = [...currentPubs.filter((pub) => !incoming.some((rowPub) => rowPub.platform === pub.platform)), ...incoming];
+      await upsertPublications(p.admin, row.id, incoming);
+      await updateOutputPublishStatus(p.admin, row.id, merged, post.id);
+      byOutput.set(row.id, merged);
+      scheduled += 1;
+    } catch (err) {
+      // Не пишем failed: слот останется, повтор на следующей загрузке кабинета.
+      console.error("auto-schedule zernio failed", row.id, err instanceof Error ? err.message : "error");
+      skipped += 1;
+    }
+  }
+  return { scheduled, skipped };
+}
+

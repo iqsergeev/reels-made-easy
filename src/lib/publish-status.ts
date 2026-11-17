@@ -89,7 +89,7 @@ export function publicationFromZernio(entry: ZernioPlatformEntry, post: ZernioPo
     platform: entry.platform,
     status,
     postUrl: status === "published" ? safePostUrl(entry.platformPostUrl) : null,
-    error: status === "failed" ? shortPublishError(entry.errorMessage) : null,
+    error: status === "failed" ? publishErrorCode(entry.errorMessage) : null,
     scheduledFor: typeof scheduledFor === "string" ? scheduledFor : null,
     zernioPostId: idOf(post) || null,
   };
@@ -159,4 +159,64 @@ export function mergePublications(
 
 export function isPendingPublishState(status: string): boolean {
   return status === "scheduled" || status === "publishing";
+}
+
+
+export const PUBLISH_ERROR_CODES = ["key", "quota", "network", "generic"] as const;
+export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
+
+/** Разбор ответа Zernio и сетевых сбоев в короткий код, без сырого текста API. */
+export function publishErrorCode(raw: unknown): PublishErrorCode {
+  const text = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
+  const t = text.toLowerCase();
+  if (/\b401\b|invalid, revoked or expired|unauthorized|api key/.test(t)) return "key";
+  if (/\b402\b|\b429\b|payment required|quota|rate limit|plan limit/.test(t)) return "quota";
+  if (/network|fetch failed|timeout|aborted|econnreset|enotfound|\b5\d\d\b/.test(t)) return "network";
+  return "generic";
+}
+
+export function isPublishErrorCode(value: string | null | undefined): value is PublishErrorCode {
+  return value === "key" || value === "quota" || value === "network" || value === "generic";
+}
+
+/** Можно ли поставить отложенный пост: слот в будущем и ролик ещё никуда не уходил. */
+export function canAutoScheduleOutput(p: {
+  scheduledFor: string | null | undefined;
+  publications?: PlatformPublication[];
+  publishStatus?: string;
+  now?: number;
+}): boolean {
+  if (p.publishStatus === "scheduled" || p.publishStatus === "published") return false;
+  const when = p.scheduledFor ? Date.parse(p.scheduledFor) : NaN;
+  if (!Number.isFinite(when) || when <= (p.now ?? Date.now())) return false;
+  return !(p.publications ?? []).some((row) => row.status !== "none");
+}
+
+/** Посты Zernio, которые нужно снять перед публикацией «сейчас», чтобы не было дубля. */
+export function scheduledZernioPostIds(
+  publications: PlatformPublication[],
+  platforms: PublishNetwork[],
+): string[] {
+  const wanted = new Set(platforms);
+  const ids = new Set<string>();
+  for (const row of publications) {
+    if (!wanted.has(row.platform)) continue;
+    if ((row.status === "scheduled" || row.status === "publishing") && row.zernioPostId) {
+      ids.add(row.zernioPostId);
+    }
+  }
+  return [...ids];
+}
+
+/** Текст ошибки на карточке: код или сырой ответ API → понятная фраза, без Zernio/HTTP. */
+export function publishErrorMessage(
+  raw: string | null | undefined,
+  labels: Record<PublishErrorCode, string>,
+): string {
+  if (!raw?.trim()) return labels.generic;
+  if (isPublishErrorCode(raw)) return labels[raw];
+  const code = publishErrorCode(raw);
+  if (code !== "generic") return labels[code];
+  if (/zernio|\/posts|api key|sign failed|fetch |https?:|error:|invalid, revoked/i.test(raw)) return labels.generic;
+  return raw;
 }

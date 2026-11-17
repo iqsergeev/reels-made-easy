@@ -198,13 +198,13 @@ describe("CalendarReelCard", () => {
     expect(screen.getByText("Куда опубликовать")).toBeInTheDocument();
     expect(screen.getByText("@alex.sergeev_live")).toBeInTheDocument();
     expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Опубликовать по расписанию" }));
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать сейчас" }));
     await waitFor(() => {
       expect(onPublish).toHaveBeenCalledWith({
         id: "11111111-1111-1111-1111-111111111111",
         batchId: "22222222-2222-2222-2222-222222222222",
         platforms: ["instagram", "tiktok"],
-        mode: "schedule",
+        mode: "now",
       });
     });
   });
@@ -243,10 +243,34 @@ describe("CalendarReelCard", () => {
         id: "11111111-1111-1111-1111-111111111111",
         batchId: "22222222-2222-2222-2222-222222222222",
         platforms: ["tiktok"],
-        mode: "schedule",
+        mode: "now",
       });
     });
     expect(screen.getByRole("button", { name: "Опубликовать" })).toBeInTheDocument();
+  });
+
+  it("shows a human-readable Russian error instead of a raw Zernio 401", () => {
+    renderCard({
+      item: item({
+        batchId: "22222222-2222-2222-2222-222222222222",
+        publications: [
+          {
+            platform: "instagram",
+            status: "failed",
+            error: "Zernio /posts 401: Invalid, revoked or expired API key.",
+          },
+          {
+            platform: "tiktok",
+            status: "failed",
+            error: "key",
+          },
+        ],
+      }),
+      connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
+      onPublish: vi.fn(async () => ({ ok: true as const })),
+    });
+    expect(screen.getAllByText("Нет связи с сервисом публикации, мы уже чиним", { exact: false })).toHaveLength(2);
+    expect(screen.queryByText(/Zernio \/posts 401/)).toBeNull();
   });
 
   it("disables the publish button after every connected network is published", () => {

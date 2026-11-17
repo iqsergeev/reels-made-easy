@@ -8,7 +8,7 @@ import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { captionWord, hookForVideo } from "./hook-text";
 import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
-import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, shortPublishError, type PlatformPublication } from "./publish-status";
+import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, publishErrorCode, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
@@ -315,6 +315,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         postingSlots,
       );
       const fresh = assigned.filter((s) => s.assigned && !s.movedFrom);
+      const wroteFresh = new Set<string>();
       if (fresh.length) {
         const results = await Promise.all(
           fresh.map((s) =>
@@ -322,12 +323,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
               .from("reel_batch_outputs")
               .update({ scheduled_for: s.scheduledFor })
               .eq("id", s.id)
-              .is("scheduled_for", null),
+              .is("scheduled_for", null)
+              .select("id"),
           ),
         );
-        for (const res of results) {
+        results.forEach((res, i) => {
           if (res.error) console.error("calendar assign failed", res.error);
-        }
+          else if (res.data?.length) wroteFresh.add(fresh[i]!.id);
+        });
       }
       // Перенос пропущенных — условный: если ролик тем временем ушёл в Zernio, не трогаем.
       const missed = assigned.filter((s) => s.movedFrom).map((s) => ({ id: s.id, from: s.movedFrom!, to: s.scheduledFor }));
@@ -337,6 +340,19 @@ export const getCabinetState = createServerFn({ method: "GET" })
         assigned.filter((s) => !s.movedFrom || movedMissed.has(s.id)).map((s) => [s.id, s.scheduledFor]),
       );
       const withSlots = ordered.map((r) => ({ ...r, scheduled_for: slotById.get(r.id) ?? r.scheduled_for }));
+      // Только впервые назначенные слоты. Уже лежащие в календаре ролики не трогаем.
+      if (active && wroteFresh.size) {
+        try {
+          const { autoScheduleFreshOutputs } = await import("./auto-schedule.server");
+          await autoScheduleFreshOutputs({
+            admin: supabaseAdmin,
+            userId: context.userId,
+            outputIds: [...wroteFresh],
+          });
+        } catch (err) {
+          console.error("auto-schedule failed", err);
+        }
+      }
 
       const ready = readyBatches[0] ?? null;
       const studioRows = ready ? withSlots.filter((r) => r.batch_id === ready.id) : [];
@@ -606,7 +622,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
       captionWord(row.hook_text, assetWords?.[(row.sequence ?? 1) - 1]?.code_word);
     const rewardFor = (row: (typeof rows)[number]) =>
       assetRewardAt(assetWords, row.sequence ?? 1);
-    const { createVideoPost } = await import("./zernio.server");
+    const { createVideoPost, deleteVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadPublications, upsertPublications, updateOutputPublishStatus, failedPublicationsForAccounts } = await import("./publish-status.server");
     // Только аккаунты из профиля пользователя: общий аккаунт Zernio не используем.
@@ -640,6 +656,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
     let published = 0;
     let failed = 0;
     let attempted = 0;
+    let lastError: string | undefined;
     for (const row of rows) {
       const currentPubs = byOutput.get(row.id) ?? [];
       const open = availablePublishTargets(connected, currentPubs).filter((network) => requested.includes(network));
@@ -649,8 +666,30 @@ export const publishOutputs = createServerFn({ method: "POST" })
       const stored = row.scheduled_for && Date.parse(row.scheduled_for) > Date.now() ? row.scheduled_for : null;
       const when = data.mode === "schedule" ? stored ?? undefined : undefined;
       if (data.mode === "schedule" && !when) {
+        lastError = lastError ?? "generic";
         failed += 1;
         continue;
+      }
+      // «Опубликовать сейчас»: снимаем уже поставленный в очередь пост, иначе выйдет дважды.
+      if (!when) {
+        const toCancel = scheduledZernioPostIds(currentPubs, open);
+        let cancelled = true;
+        for (const postId of toCancel) {
+          const result = await deleteVideoPost(key, postId);
+          if (result === "rejected") {
+            cancelled = false;
+            break;
+          }
+        }
+        if (!cancelled) {
+          lastError = "generic";
+          const failedPubs = failedPublicationsForAccounts(accounts, "generic", row.scheduled_for);
+          const merged = [...currentPubs.filter((pub) => !failedPubs.some((rowPub) => rowPub.platform === pub.platform)), ...failedPubs];
+          await upsertPublications(supabaseAdmin, row.id, failedPubs);
+          await updateOutputPublishStatus(supabaseAdmin, row.id, merged);
+          failed += 1;
+          continue;
+        }
       }
       // The link must stay valid until the scheduled publish time.
       const ttl = when ? Math.ceil((Date.parse(when) - Date.now()) / 1000) + 86400 : 3600;
@@ -702,7 +741,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
         else published += 1;
       } catch (e) {
         console.error("zernio post failed", row.id, e);
-        const message = shortPublishError(e instanceof Error ? e.message : "Не получилось опубликовать.") ?? "Не получилось опубликовать.";
+        const message = publishErrorCode(e instanceof Error ? e.message : "");
+        lastError = message;
         const failedPubs = failedPublicationsForAccounts(accounts, message, when ?? row.scheduled_for);
         const merged = [...currentPubs.filter((pub) => !failedPubs.some((rowPub) => rowPub.platform === pub.platform)), ...failedPubs];
         await upsertPublications(supabaseAdmin, row.id, failedPubs);
@@ -711,5 +751,6 @@ export const publishOutputs = createServerFn({ method: "POST" })
       }
     }
     if (!attempted) return { ok: true as const, published: 0, failed: 0 };
+    if (published === 0 && failed > 0) return { ok: false as const, error: lastError ?? "generic" };
     return { ok: true as const, published, failed };
   });

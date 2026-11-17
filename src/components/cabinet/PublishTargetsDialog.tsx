@@ -25,7 +25,6 @@ export function PublishTargetsDialog({
   open,
   onOpenChange,
   connected,
-  mode,
   busy = false,
   error = null,
   publications = EMPTY_PUBLICATIONS,
@@ -37,6 +36,7 @@ export function PublishTargetsDialog({
   connected: ConnectedNetworks;
   /** Уже занятые сети (опубликованы / в очереди) нельзя выбрать снова. */
   publications?: PlatformPublication[];
+  /** Кнопка всегда «Опубликовать сейчас»; слот уходит в очередь сам, без этого диалога. */
   mode: "now" | "schedule";
   busy?: boolean;
   error?: string | null;
@@ -118,7 +118,7 @@ export function PublishTargetsDialog({
           onClick={() => onConfirm(selected)}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-          {mode === "schedule" ? t.calendar.publishScheduled : t.calendar.publishNow}
+          {t.calendar.publishNow}
         </Button>
       </DialogContent>
     </Dialog>
