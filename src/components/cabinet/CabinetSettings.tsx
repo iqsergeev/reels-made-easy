@@ -12,9 +12,12 @@ import { settingsAnchor } from "@/lib/profile-sections";
  */
 export function CabinetSettings({
   passwordReset = false,
+  verifyToken = null,
   onBack,
 }: {
   passwordReset?: boolean;
+  /** Токен из письма «Подтвердить почту». */
+  verifyToken?: string | null;
   /** Назад во вкладку «Профиль». */
   onBack?: (() => void) | undefined;
 }) {
@@ -37,7 +40,7 @@ export function CabinetSettings({
       <div id={settingsAnchor("language")} className="scroll-mt-20">
         <LanguageSettings />
       </div>
-      <AccountSettings passwordReset={passwordReset} />
+      <AccountSettings passwordReset={passwordReset} verifyToken={verifyToken} />
     </>
   );
 }

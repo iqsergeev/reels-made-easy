@@ -105,19 +105,6 @@ export async function accountInfo(): Promise<{
 }
 
 /**
- * Смена почты. Supabase шлёт письмо со ссылкой на новый адрес; если в проекте
- * включено «Secure email change», письмо приходит и на старый, и подтвердить надо оба.
- */
-export async function changeEmail(email: string, lang: Lang = "ru"): Promise<AuthResult> {
-  const { error } = await supabase.auth.updateUser(
-    { email: email.trim() },
-    { emailRedirectTo: `${window.location.origin}/cabinet?settings=email` },
-  );
-  if (error) return { ok: false, message: translate(error.message, lang) };
-  return { ok: true };
-}
-
-/**
  * Смена пароля. Если пароль у аккаунта уже есть, сначала проверяем текущий:
  * входим им заново по текущей почте, и только потом меняем.
  */

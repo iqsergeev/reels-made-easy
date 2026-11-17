@@ -77,12 +77,14 @@ describe("migration 0023", () => {
     expect(sql).toMatch(/ON CONFLICT \(payment_id\) DO NOTHING/);
     expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.record_referral_earning\(text, text, text, numeric, text\) TO service_role/);
   });
-  it("is the last migration in the journal", () => {
+  it("follows 0022 in the journal", () => {
     const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
       entries: { idx: number; tag: string; when: number }[];
     };
-    expect(journal.entries.at(-1)).toMatchObject({ idx: 23, tag: "0023_referrals" });
-    expect(journal.entries.at(-1)!.when).toBeGreaterThan(journal.entries.at(-2)!.when);
+    const i = journal.entries.findIndex((e) => e.tag === "0023_referrals");
+    expect(journal.entries[i]).toMatchObject({ idx: 23 });
+    expect(journal.entries[i - 1]!.tag).toBe("0022_batch_skipped_sources");
+    expect(journal.entries[i]!.when).toBeGreaterThan(journal.entries[i - 1]!.when);
   });
 });
 

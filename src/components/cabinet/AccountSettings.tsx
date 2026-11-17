@@ -3,7 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { CheckCircle2, FileText, LoaderCircle, MessageCircle } from "lucide-react";
 import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { accountInfo, changeEmail, changePassword, sendPasswordReset } from "@/lib/auth";
+import { accountInfo, changePassword, sendPasswordReset } from "@/lib/auth";
+import { EmailVerification } from "./EmailVerification";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
@@ -11,7 +12,6 @@ import { settingsAnchor } from "@/lib/profile-sections";
 import {
   MIN_PASSWORD_LENGTH,
   hasEmailIdentity,
-  validateNewEmail,
   validatePasswordChange,
   type PasswordErrors,
 } from "@/lib/account-settings";
@@ -57,17 +57,19 @@ const card = "mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:
  * Почта для входа, пароль и документы («Настройки аккаунта»). Бэкенд — только через src/lib/auth.ts.
  * Политика конфиденциальности на сайте есть только здесь, в «Документах».
  */
-export function AccountSettings({ passwordReset = false }: { passwordReset?: boolean }) {
+export function AccountSettings({
+  passwordReset = false,
+  verifyToken = null,
+}: {
+  passwordReset?: boolean;
+  /** Токен из ссылки «Подтвердить почту» (?verify=…), если пришёл по ней. */
+  verifyToken?: string | null;
+}) {
   const { lang } = useLang();
   const t = useT();
   const [email, setEmail] = useState<string | null>(null);
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [hasPassword, setHasPassword] = useState(true);
 
-  const [newEmail, setNewEmail] = useState("");
-  const [emailError, setEmailError] = useState<string>();
-  const [emailNotice, setEmailNotice] = useState<Notice>(null);
-  const [emailBusy, setEmailBusy] = useState(false);
 
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -82,7 +84,6 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
     void accountInfo().then((info) => {
       if (!alive) return;
       setEmail(info.email);
-      setPendingEmail(info.newEmail);
       setHasPassword(hasEmailIdentity(info.identities, info.provider));
     });
     return () => {
@@ -92,28 +93,6 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
 
   // Пришёл по ссылке «сбросить пароль» из письма — текущий пароль не спрашиваем.
   const requireCurrent = hasPassword && !passwordReset;
-
-  async function submitEmail(event: FormEvent) {
-    event.preventDefault();
-    setEmailNotice(null);
-    const problem = validateNewEmail(newEmail, email, lang);
-    setEmailError(problem ?? undefined);
-    if (problem) return;
-    setEmailBusy(true);
-    const result = await changeEmail(newEmail, lang);
-    setEmailBusy(false);
-    if (!result.ok) {
-      setEmailNotice({ kind: "error", text: result.message });
-      return;
-    }
-    const target = newEmail.trim();
-    setPendingEmail(target);
-    setNewEmail("");
-    setEmailNotice({
-      kind: "ok",
-      text: t.settings.emailSent(target, email),
-    });
-  }
 
   async function submitPassword(event: FormEvent) {
     event.preventDefault();
@@ -158,39 +137,24 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
       <h2 id={settingsAnchor("email")} className="mt-7 scroll-mt-20 text-[17px]">
         {t.settings.emailTitle}
       </h2>
-      <form className={card} onSubmit={(event) => void submitEmail(event)} noValidate>
+      <div className={card}>
         <p className="text-sm text-muted-foreground">
           {t.settings.current}{" "}
           <span className="break-all font-semibold text-foreground">{email ?? "…"}</span>
-          {pendingEmail && pendingEmail !== email && (
-            <>
-              <br />
-              {t.settings.pending} <span className="break-all text-foreground">{pendingEmail}</span>
-            </>
-          )}
         </p>
-        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="min-w-0 flex-1">
-            <Field label={t.settings.newEmail} error={emailError}>
-              <Input
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                value={newEmail}
-                placeholder="name@example.com"
-                onChange={(event) => setNewEmail(event.target.value)}
-                aria-invalid={Boolean(emailError)}
-                className="h-12"
-              />
-            </Field>
-          </div>
-          <Button type="submit" size="lg" className="h-12 w-full sm:w-auto" disabled={emailBusy}>
-            {emailBusy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-            {t.settings.changeEmail}
-          </Button>
-        </div>
-        <NoticeLine notice={emailNotice} />
-      </form>
+        <EmailVerification verifyToken={verifyToken} />
+        <p className="mt-4 text-sm text-muted-foreground">
+          {t.settings.emailChangeSupport}{" "}
+          <a
+            href={SUPPORT_TELEGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            {SUPPORT_TELEGRAM_HANDLE}
+          </a>
+        </p>
+      </div>
 
       <h2 id={settingsAnchor("password")} className="mt-8 scroll-mt-20 text-[17px]">
         {requireCurrent ? t.settings.passwordTitle : t.settings.setPasswordTitle}
