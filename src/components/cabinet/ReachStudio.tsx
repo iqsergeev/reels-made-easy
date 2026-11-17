@@ -12,6 +12,7 @@ import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPi
 import { SubscribeBar } from "./SubscribeBar";
 import { ReachReelsSoon } from "./ReachReelsSoon";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { BackingThumb } from "./BackingThumb";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
@@ -389,7 +390,7 @@ export function ReachStudioView({
                       on ? "border-peach" : "border-transparent hover:border-input",
                     )}
                   >
-                    <ReadyReelPreview key={b.url} src={b.url} controls={false} className="pointer-events-none" />
+                    <BackingThumb key={b.url} backing={b} className="pointer-events-none" />
                     {on && (
                       <span className="pointer-events-none absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
                         <Check className="size-4" aria-hidden="true" />

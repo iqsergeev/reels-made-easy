@@ -35,6 +35,7 @@ import {
 } from "./reach-section";
 import { markBackingUsed, rememberBackings } from "./user-backings.server";
 import { filterSignedBackings } from "./reach-build";
+import { POSTER_BUCKET } from "./reel-poster";
 
 const SIGNED_URL_TTL = 3600;
 export const REACH_SOON_MESSAGE = "Охватные ролики скоро появятся.";
@@ -49,6 +50,10 @@ export type ReachBacking = {
   url: string;
   /** Когда подложка последний раз ушла в охватный ролик (null - ещё не уходила). */
   lastUsedAt?: string | null;
+  /** Превью (0030): JPEG первого кадра по подписанной ссылке или data URL только что загруженной. */
+  posterUrl?: string | undefined;
+  /** Превью нет, но есть кадр готового ролика из этой подложки - показываем его, пока своего нет. */
+  fallbackPosterUrl?: string | undefined;
 };
 
 type AuthContext = {
@@ -158,14 +163,19 @@ async function usage(db: AuthDb, userId: string) {
  * Пока миграции нет - прошлые подложки из партий, как раньше (без удаления).
  */
 async function loadSavedBackings(db: AuthDb, userId: string): Promise<{ library: boolean; rows: SavedBackingRow[] }> {
-  const saved = await db
-    .from("user_backings")
-    .select("object_path, file_name, file_size, content_type, created_at, last_used_at")
-    .eq("user_id", userId)
-    .order("last_used_at", { ascending: false, nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .limit(REACH_BACKINGS_MAX);
-  if (!saved.error) return { library: true, rows: sortSavedBackings((saved.data ?? []) as SavedBackingRow[], userId) };
+  const readSaved = (columns: string) =>
+    db
+      .from("user_backings")
+      .select(columns)
+      .eq("user_id", userId)
+      .order("last_used_at", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false })
+      .limit(REACH_BACKINGS_MAX);
+  const base = "object_path, file_name, file_size, content_type, created_at, last_used_at";
+  let saved = await readSaved(`${base}, poster_path`);
+  // До миграции 0030 колонки poster_path нет - читаем как раньше, превью снимет браузер.
+  if (saved.error && isMissingColumn(saved.error)) saved = await readSaved(base);
+  if (!saved.error) return { library: true, rows: sortSavedBackings((saved.data ?? []) as unknown as SavedBackingRow[], userId) };
   if (!isMissingRelation(saved.error)) console.error("user backings read failed", saved.error.message);
   const { data: assetRows } = await db
     .from("reel_batch_assets")
@@ -185,6 +195,7 @@ async function loadBackingCards(db: AuthDb, userId: string): Promise<{ library: 
     ? await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(picks.map((b) => b.object_path), SIGNED_URL_TTL)
     : { data: [], error: null };
   const backingUrl = new Map((backingSigned.data ?? []).map((s) => [s.path, s.signedUrl]));
+  const posters = await loadBackingPosters(db, picks.filter((b) => backingUrl.get(b.object_path)));
   const backings: ReachBacking[] = picks
     .filter((b) => backingUrl.get(b.object_path))
     .map((b) => ({
@@ -194,8 +205,63 @@ async function loadBackingCards(db: AuthDb, userId: string): Promise<{ library: 
       contentType: b.content_type ?? "video/mp4",
       url: backingUrl.get(b.object_path) ?? "",
       lastUsedAt: b.last_used_at,
+      posterUrl: posters.own.get(b.object_path),
+      fallbackPosterUrl: posters.fallback.get(b.object_path),
     }));
   return { library, backings };
+}
+
+/**
+ * Подписанные ссылки на превью подложек (0030) одним запросом. Подложкам без своего превью -
+ * кадр готового ролика из этой подложки (0026), если он есть: плитка не остаётся пустой,
+ * даже если браузер не может прочитать сам исходник. Любой сбой - просто без превью.
+ */
+async function loadBackingPosters(
+  db: AuthDb,
+  picks: readonly SavedBackingRow[],
+): Promise<{ own: Map<string, string>; fallback: Map<string, string> }> {
+  const own = new Map<string, string>();
+  const fallback = new Map<string, string>();
+  if (!picks.length) return { own, fallback };
+  try {
+    const ownPaths = picks.filter((b) => b.poster_path).map((b) => [b.object_path, b.poster_path!] as const);
+    const missing = picks.filter((b) => !b.poster_path).map((b) => b.object_path);
+    const fromReels: (readonly [string, string])[] = [];
+    if (missing.length) {
+      // RLS клиента: только свои партии и ролики.
+      const { data: assets, error } = await db
+        .from("reel_batch_assets")
+        .select("object_path, reel_batches!inner(status, reel_batch_outputs(poster_path))")
+        .in("object_path", missing);
+      if (error) {
+        if (!isMissingColumn(error)) console.error("backing fallback posters failed", error.message);
+      } else {
+        type AssetRow = { object_path: string; reel_batches: { reel_batch_outputs: { poster_path: string | null }[] | null } | null };
+        for (const a of (assets ?? []) as unknown as AssetRow[]) {
+          if (fromReels.some(([p]) => p === a.object_path)) continue;
+          const poster = a.reel_batches?.reel_batch_outputs?.find((o) => o.poster_path)?.poster_path;
+          if (poster) fromReels.push([a.object_path, poster]);
+        }
+      }
+    }
+    const all = [...ownPaths, ...fromReels];
+    if (!all.length) return { own, fallback };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const signed = await supabaseAdmin.storage.from(POSTER_BUCKET).createSignedUrls([...new Set(all.map(([, p]) => p))], SIGNED_URL_TTL);
+    if (signed.error) console.error("backing poster sign failed", signed.error.message);
+    const byPath = new Map((signed.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+    for (const [backing, poster] of ownPaths) {
+      const url = byPath.get(poster);
+      if (url) own.set(backing, url);
+    }
+    for (const [backing, poster] of fromReels) {
+      const url = byPath.get(poster);
+      if (url) fallback.set(backing, url);
+    }
+  } catch (e) {
+    console.error("backing posters failed", e instanceof Error ? e.message : e);
+  }
+  return { own, fallback };
 }
 
 /**

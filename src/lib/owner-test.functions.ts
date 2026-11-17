@@ -3,8 +3,9 @@ import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isOwnerTestUser, processingBatchIds, testSubscriptionExpiresAt } from "./owner-test";
+import { isMissingRelation } from "./reach-section";
 
-const BUCKETS = ["reel-source-videos", "reel-ready-videos"] as const;
+const BUCKETS = ["reel-source-videos", "reel-ready-videos", "reel-posters"] as const;
 const FORBIDDEN = { ok: false as const, forbidden: true as const, error: "Доступ запрещён." };
 
 type AuthContext = {
@@ -95,6 +96,14 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
     if (delError) {
       console.error("owner reset: delete batches failed", delError.message);
       return { ok: false as const, error: "Не удалось удалить сборки." };
+    }
+
+    // «Твои подложки» (0021) указывают на файлы, которые сброс удаляет ниже: без этого
+    // остаются строки без файлов. Таблицы может не быть - тогда пропускаем.
+    const { error: backingsError } = await db.from("user_backings").delete().eq("user_id", userId);
+    if (backingsError && !isMissingRelation(backingsError)) {
+      console.error("owner reset: delete backings failed", backingsError.message);
+      return { ok: false as const, error: "Не удалось удалить подложки." };
     }
 
     let removedFiles = 0;

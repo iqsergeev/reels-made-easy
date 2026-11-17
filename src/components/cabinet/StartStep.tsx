@@ -59,6 +59,8 @@ export type UploadedClip = {
   contentType: string;
   /** Локальная ссылка на файл для превью, живёт только в этой вкладке. */
   previewUrl: string;
+  /** Превью подложки (0030), если есть: кадр виден до загрузки видео. */
+  posterUrl?: string | undefined;
 };
 
 export function StartStep({

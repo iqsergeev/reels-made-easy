@@ -62,3 +62,9 @@ export function capturePosterFrame(video: HTMLVideoElement): string | null {
     return null;
   }
 }
+
+/** Путь превью подложки (0030): папка пользователя, подпапка backings и id строки user_backings. */
+export function backingPosterPath(userId: string, backingId: string): string | null {
+  if (!UUID.test(userId) || !UUID.test(backingId)) return null;
+  return `${userId.toLowerCase()}/backings/${backingId.toLowerCase()}.jpg`;
+}

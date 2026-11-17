@@ -28,6 +28,8 @@ import { funnelBackingPath } from "@/lib/funnel-clean";
 import { isShortBacking, prepareBackingFile } from "@/lib/backing-trim";
 import { BackingExamples } from "./BackingExamples";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { BackingThumb } from "./BackingThumb";
+import { sendBackingPoster } from "@/lib/use-backing-poster";
 
 /** «Последняя» - подложка, которая позже всех ушла в ролик. */
 export function lastUsedBackingPath(backings: readonly ReachBacking[]): string | undefined {
@@ -84,6 +86,8 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
   const saving = useRef(false);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(0);
+  /** Превью только что загруженных подложек: уходит на сервер после записи подложки в базу (0030). */
+  const pendingPosters = useRef(new Map<string, Promise<string | null>>());
 
   const flushSaves = useCallback(async () => {
     if (saving.current) return;
@@ -94,6 +98,15 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
         try {
           const res = await saveMany({ data: batch });
           if (!res.ok) console.error("save backings failed", res.error);
+          else {
+            for (const item of batch) {
+              const poster = pendingPosters.current.get(item.path);
+              pendingPosters.current.delete(item.path);
+              void poster?.then((dataUrl) => {
+                if (dataUrl) sendBackingPoster(item.path, dataUrl);
+              });
+            }
+          }
         } catch (e) {
           console.error("save backings failed", e);
         }
@@ -159,6 +172,9 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
           ? funnelBackingPath(userId.current, crypto.randomUUID(), file.name)
           : `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
       inFlight.current += 1;
+      // Первый кадр - из исходного файла, пока идёт загрузка: превью есть сразу и на сервере.
+      const poster = captureVideoPoster(original).catch(() => null);
+      pendingPosters.current.set(path, poster);
       try {
         await createVideoUpload({
           bucket: REACH_SOURCE_BUCKET,
@@ -181,9 +197,15 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
         }
         const next: ReachBacking = { ...saved, url: URL.createObjectURL(file), lastUsedAt: null };
         setBackings((prev) => [next, ...prev.filter((b) => b.path !== next.path)]);
+        void poster.then((posterUrl) => {
+          if (posterUrl) setBackings((prev) => prev.map((b) => (b.path === path && !b.posterUrl ? { ...b, posterUrl } : b)));
+        });
         touched.current = true;
         setSelectedPaths((cur) => [...cur.filter((p) => p !== next.path), next.path]);
         return { ...next, durationSec: prepared.durationSec };
+      } catch (e) {
+        pendingPosters.current.delete(path);
+        throw e;
       } finally {
         inFlight.current = Math.max(0, inFlight.current - 1);
         if (inFlight.current === 0 && pendingSave.current.length) {
@@ -467,7 +489,14 @@ export function SharedBackingsView({
           {t.backings.previewTitle}{watching ? `: ${watching.name}` : ""}
         </DialogTitle>
         <div className="aspect-[9/16] max-h-[64vh] w-full overflow-hidden rounded-md bg-black">
-          {watching && <ReadyReelPreview src={watching.url} autoPlay className="object-contain" />}
+          {watching && (
+            <ReadyReelPreview
+              src={watching.url}
+              poster={("posterUrl" in watching && watching.posterUrl) || undefined}
+              autoPlay
+              className="object-contain"
+            />
+          )}
         </div>
         {watching && "path" in watching && watching.path && (
           <Button
@@ -513,7 +542,7 @@ export function SharedBackingsView({
               onClick={() => setWatching(thumb)}
               className="size-9 shrink-0 overflow-hidden rounded-md bg-stage"
             >
-              <ReadyReelPreview src={thumb.url} controls={false} className="pointer-events-none" />
+              <BackingThumb key={thumb.url} backing={thumb} className="pointer-events-none" />
             </button>
           ) : null}
           <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
@@ -612,7 +641,7 @@ export function SharedBackingsView({
                 {item.posterUrl ? (
                   <img src={item.posterUrl} alt="" className="size-full object-cover" />
                 ) : (
-                  <ReadyReelPreview src={item.previewUrl} controls={false} className="pointer-events-none" />
+                  <BackingThumb backing={{ url: item.previewUrl }} save={false} className="pointer-events-none" />
                 )}
                 <div className="absolute inset-0 flex flex-col items-center justify-end gap-1 bg-black/45 p-1.5 text-center">
                   {item.status === "error" ? (
@@ -666,7 +695,7 @@ export function SharedBackingsView({
                     on ? "border-peach" : "border-transparent hover:border-input",
                   )}
                 >
-                  <ReadyReelPreview key={b.url} src={b.url} controls={false} className="pointer-events-none" />
+                  <BackingThumb key={b.url} backing={b} className="pointer-events-none" />
                   <span
                     className="pointer-events-none absolute inset-0 m-auto flex size-9 items-center justify-center rounded-full bg-black/55 text-white transition group-hover:bg-black/70"
                     aria-hidden="true"
