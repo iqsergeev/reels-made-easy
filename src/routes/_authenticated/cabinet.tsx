@@ -935,7 +935,6 @@ function CabinetPage() {
               renewing={renewing}
               email={email}
               total={total}
-              demoRemaining={demoRemaining}
             />
           )}
 

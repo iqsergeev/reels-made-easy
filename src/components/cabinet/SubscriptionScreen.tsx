@@ -1,5 +1,4 @@
 import { CreditCard } from "lucide-react";
-import { Lead } from "./ChoiceChip";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { PaywallCard } from "./PaywallCard";
 import { useT } from "@/lib/cabinet-i18n";
@@ -17,14 +16,13 @@ export type SubscriptionScreenProps = {
   email: string | null;
   /** Сколько роликов в партии по подписке (для карточки оплаты). */
   total: number;
-  demoRemaining: number;
   /** Для скриншотов и тестов. */
   now?: Date;
 };
 
 /**
  * «Подписка»: открывается из меню аккаунта и из всех кнопок «Выбрать тариф» / «Оформить подписку».
- * Текущий тариф, срок, остаток демо и оплата (PaywallCard, lava.top) - логика оплаты не менялась,
+ * Срок тарифа с «Продлить» (у платных) и оплата (PaywallCard, lava.top) - логика оплаты не менялась,
  * раньше этот блок был разделом «Тариф» во вкладке «Профиль».
  */
 export function SubscriptionScreen(p: SubscriptionScreenProps) {
@@ -34,33 +32,29 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
   return (
     <>
       <h1 className="text-[32px] leading-tight">{t.subscriptionPage.title}</h1>
-      <Lead>{t.subscriptionPage.lead}</Lead>
 
+      {/* Без заголовка «Тариф», подзаголовка и карточки «Демо, осталось N роликов»: у демо сразу оплата. */}
       <section
         id={SUBSCRIPTION_ANCHOR}
-        aria-label={t.profile.planTitle}
-        className="mb-8 mt-7 max-w-[720px] scroll-mt-20"
+        aria-label={t.subscriptionPage.title}
+        className="mb-8 mt-5 max-w-[720px] scroll-mt-20"
       >
-        <h3 className="text-[17px] font-semibold">{t.profile.planTitle}</h3>
-        <div className="mt-3 rounded-lg border border-border bg-card p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-[15px] font-semibold">
-            <CreditCard className="size-4 shrink-0 text-brand" aria-hidden="true" />
-            {active ? t.profile.planActive : t.profile.planDemo}
+        {active && (
+          <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+            <div className="flex items-center gap-2 text-[15px] font-semibold">
+              <CreditCard className="size-4 shrink-0 text-brand" aria-hidden="true" />
+              {t.profile.planActive}
+            </div>
+            {p.subscriptionExpiresAt && (
+              <SubscriptionUntil
+                expiresAt={p.subscriptionExpiresAt}
+                onRenew={p.onRenew}
+                now={p.now}
+                className="mt-3"
+              />
+            )}
           </div>
-          {!active && (
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {t.profile.demoLeft(p.demoRemaining)}
-            </p>
-          )}
-          {active && p.subscriptionExpiresAt && (
-            <SubscriptionUntil
-              expiresAt={p.subscriptionExpiresAt}
-              onRenew={p.onRenew}
-              now={p.now}
-              className="mt-3"
-            />
-          )}
-        </div>
+        )}
         {(!active || p.renewing) && <PaywallCard email={p.email} total={p.total} />}
       </section>
     </>
