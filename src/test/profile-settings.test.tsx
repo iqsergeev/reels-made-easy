@@ -121,8 +121,10 @@ describe("ProfileSettings", () => {
     expect(screen.getByText("Оплатили").nextSibling).toHaveTextContent("1");
     expect(screen.getByText("Начислено").nextSibling).toHaveTextContent("795 ₽");
     const insta = document.getElementById(profileAnchor("instagram"))!;
+    const tiktok = document.getElementById(profileAnchor("tiktok"))!;
     const ref = document.getElementById(profileAnchor("referral"))!;
-    expect(insta.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(insta.compareDocumentPosition(tiktok) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tiktok.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     referral.summary = null;
   });
 
@@ -132,16 +134,20 @@ describe("ProfileSettings", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
     const niche = document.getElementById(profileAnchor("niche"));
     const insta = document.getElementById(profileAnchor("instagram"));
-    expect(niche && insta).toBeTruthy();
+    const tiktok = document.getElementById(profileAnchor("tiktok"));
+    expect(niche && insta && tiktok).toBeTruthy();
     expect(niche!.compareDocumentPosition(insta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(insta!.compareDocumentPosition(tiktok!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Ниша")).toBeInTheDocument();
     expect(screen.getByText("Instagram-аккаунт")).toBeInTheDocument();
+    expect(screen.getByText("TikTok-аккаунт")).toBeInTheDocument();
+    expect(screen.getAllByText("Не подключён").length).toBeGreaterThanOrEqual(2);
     // Блок «Реферальная ссылка» (и старая карточка «Скоро») у всех без флага скрыт полностью.
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("Реферальная ссылка")).toBeNull();
     expect(screen.queryByText(/Скоро здесь появится/)).toBeNull();
     expect(document.getElementById(profileAnchor("referral"))).toBeNull();
-    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "referral"]);
+    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "tiktok", "referral"]);
     // Тариф и оплата переехали в «Подписку» (меню аккаунта).
     expect(screen.queryByText("Тариф")).toBeNull();
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
@@ -149,6 +155,13 @@ describe("ProfileSettings", () => {
     expect(screen.queryByLabelText("account-settings")).toBeNull();
     expect(screen.queryByText("Язык / Language")).toBeNull();
     expect(screen.queryByText("Документы")).toBeNull();
+  });
+
+  it("shows a connected TikTok username without connect or disconnect buttons", () => {
+    profile({ tiktokUsername: "avatarsergeev" });
+    expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
+    expect(screen.getByText("Этот аккаунт виден в профиле. Автопубликация в TikTok пока не работает.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /TikTok/ })).toBeNull();
   });
 
   it("connects Instagram from the profile tab for paid users", () => {

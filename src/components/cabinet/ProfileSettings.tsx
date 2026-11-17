@@ -2,6 +2,7 @@ import { ChevronRight, Settings } from "lucide-react";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { InstagramAccountCard } from "./InstagramAccountCard";
+import { TikTokAccountCard } from "./TikTokAccountCard";
 import { ReferralCard } from "./ReferralCard";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
@@ -15,6 +16,8 @@ export type ProfileSettingsProps = {
   onBriefSave: () => void;
   /** Instagram через Zernio: @username или пусто. */
   username: string;
+  /** TikTok: только отображение @username, без подключения и автопубликации. */
+  tiktokUsername?: string;
   autopostActive: boolean;
   igBusy?: boolean;
   igError?: "connect" | "disconnect" | null;
@@ -27,7 +30,7 @@ export type ProfileSettingsProps = {
 };
 
 /**
- * Вкладка «Профиль»: только ниша, Instagram и реферальная ссылка. Тариф и оплата - экран «Подписка» (меню аккаунта).
+ * Вкладка «Профиль»: ниша, Instagram, TikTok и реферальная ссылка. Тариф и оплата - экран «Подписка» (меню аккаунта).
  * Язык, почта, пароль и документы — в «Настройках аккаунта» (CabinetSettings), сюда
  * ведёт только ссылка внизу. «Студия» — сборка роликов, «Календарь» — готовые ролики.
  */
@@ -51,6 +54,8 @@ export function ProfileSettings(p: ProfileSettingsProps) {
         onConnect={p.onConnect}
         onDisconnect={p.onDisconnect}
       />
+
+      <TikTokAccountCard username={p.tiktokUsername ?? ""} />
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
       {p.showReferral !== false && <ReferralCard />}

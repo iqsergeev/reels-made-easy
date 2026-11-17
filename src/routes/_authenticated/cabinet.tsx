@@ -132,6 +132,8 @@ function CabinetPage() {
   const period: PeriodId = "two";
   /** Instagram, подключённый через Zernio (@username), или null. */
   const [instagram, setInstagram] = useState<{ username: string } | null>(null);
+  /** TikTok в «Профиле»: только отображение, без автопубликации. */
+  const [tiktok, setTiktok] = useState<{ username: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
@@ -374,6 +376,7 @@ function CabinetPage() {
       setQueue(st.queue);
       setActiveBatches(st.activeBatches);
       setInstagram(st.instagram);
+      setTiktok(st.tiktok);
       setAutopostActive(st.autopostActive);
       setSubscriptionExpiresAt(st.subscriptionExpiresAt);
       setCalendarItems(st.calendar);
@@ -949,6 +952,7 @@ function CabinetPage() {
               onBriefChange={patchBrief}
               onBriefSave={() => persistBrief(brief)}
               username={instagram?.username ?? ""}
+              tiktokUsername={tiktok?.username ?? ""}
               autopostActive={autopostActive}
               igBusy={igBusy}
               igError={igError}

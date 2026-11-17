@@ -240,6 +240,13 @@ export const ru = {
     connectedNote: "Автопубликация идёт в этот аккаунт. В подписку входит один аккаунт Instagram.",
   },
 
+  ttAccount: {
+    title: "TikTok-аккаунт",
+    connected: "Подключён",
+    notConnected: "Не подключён",
+    connectedNote: "Этот аккаунт виден в профиле. Автопубликация в TikTok пока не работает.",
+  },
+
   codeWords: {
     title: "Кодовое слово",
     single: "Одно на все",

@@ -65,9 +65,12 @@ export type Database = {
           site_url: string | null
           subscription_expires_at: string | null
           subscription_status: string
+          tiktok_connected_at: string | null
+          tiktok_username: string | null
           user_id: string
           zernio_account_id: string | null
           zernio_profile_id: string | null
+          zernio_tiktok_account_id: string | null
         }
         Insert: {
           about?: string | null
@@ -89,9 +92,12 @@ export type Database = {
           site_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
+          tiktok_connected_at?: string | null
+          tiktok_username?: string | null
           user_id: string
           zernio_account_id?: string | null
           zernio_profile_id?: string | null
+          zernio_tiktok_account_id?: string | null
         }
         Update: {
           about?: string | null
@@ -113,9 +119,12 @@ export type Database = {
           site_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
+          tiktok_connected_at?: string | null
+          tiktok_username?: string | null
           user_id?: string
           zernio_account_id?: string | null
           zernio_profile_id?: string | null
+          zernio_tiktok_account_id?: string | null
         }
         Relationships: []
       }

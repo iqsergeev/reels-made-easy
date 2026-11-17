@@ -133,6 +133,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .select("instagram_username, zernio_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
+    // TikTok в профиле (0027): до миграции колонок нет - считаем, что не подключён.
+    const { data: tt, error: ttError } = await db
+      .from("profiles")
+      .select("tiktok_username, zernio_tiktok_account_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const tiktokRow = ttError && isMissingColumn(ttError) ? null : tt;
+    if (ttError && !isMissingColumn(ttError)) console.error("cabinet tiktok failed", ttError);
     // Своё время слотов (0015): до миграции колонки нет — слоты по умолчанию, сохранять нельзя.
     const { data: slotRow, error: slotError } = await db
       .from("profiles")
@@ -431,6 +439,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       /** false — миграции 0018 ещё нет, оффер не сохранить. */
       calendarRewardEditable,
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
+      tiktok: tiktokRow?.zernio_tiktok_account_id ? { username: tiktokRow.tiktok_username ?? "" } : null,
       autopostActive,
       /** Конец оплаченного периода (profiles.subscription_expires_at) — только при активной подписке. */
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
