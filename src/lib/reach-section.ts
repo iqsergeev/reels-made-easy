@@ -222,3 +222,11 @@ export function ownTemplateSourcePath(ownerId: string | null, templateId: string
   const ext = /\.mov$/i.test(fileName) ? "mov" : "mp4";
   return `${folder}/source.${ext}`;
 }
+
+/** Что показать по «Смотреть» в базе шаблонов: исходник, а если его уже нет - tail.mp4. Только из папки шаблона. */
+export function templateWatchPath(folder: string, sourcePath?: string | null, tailPath?: string | null): string | null {
+  for (const p of [sourcePath, tailPath]) {
+    if (p && p.startsWith(folder) && !p.includes("..")) return p;
+  }
+  return null;
+}

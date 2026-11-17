@@ -27,6 +27,7 @@ import {
   reusableBackings,
   sortSavedBackings,
   templateHookText,
+  templateWatchPath,
   type BackingRow,
   type SavedBackingRow,
   type ReachTemplateCard,
@@ -300,7 +301,7 @@ export const getReachStudio = createServerFn({ method: "GET" })
 /**
  * Видео шаблона из базы трендовых роликов - посмотреть перед выбором (и без подписки).
  * Шаблон должен быть виден клиенту через RLS и готов (ready): из общей библиотеки или свой.
- * Подписываем только source из папки этого шаблона, на короткий срок.
+ * Подписываем только файл из папки этого шаблона (исходник или tail), на короткий срок.
  */
 export const getReachTemplateVideo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -318,12 +319,13 @@ export const getReachTemplateVideo = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: full } = await supabaseAdmin
       .from("reach_templates")
-      .select("source_path")
+      .select("source_path, tail_path")
       .eq("id", row.id)
       .maybeSingle();
-    const path = full?.source_path ?? "";
     const folder = row.owner_user_id ? `${row.owner_user_id}/${row.id}/` : `library/${row.id}/`;
-    if (!path || !path.startsWith(folder) || path.includes("..")) return { ok: false as const };
+    // Исходник после разбора может быть удалён - тогда показываем основную часть ролика (tail.mp4).
+    const path = templateWatchPath(folder, full?.source_path, full?.tail_path);
+    if (!path) return { ok: false as const };
     const signed = await supabaseAdmin.storage.from(REACH_TEMPLATE_BUCKET).createSignedUrl(path, 900);
     if (signed.error || !signed.data) return { ok: false as const };
     return { ok: true as const, url: signed.data.signedUrl };
