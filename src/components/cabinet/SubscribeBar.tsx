@@ -60,13 +60,14 @@ export function SubscribeBar({
         <Button
           variant="hero"
           size="lg"
-          className="h-auto min-h-10 w-full min-w-0 max-w-full px-3 py-2 text-[13px] leading-tight tracking-tight whitespace-normal sm:px-4 sm:text-sm md:h-10 md:w-auto md:shrink-0 md:px-8 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap"
+          className="h-auto min-h-10 w-full min-w-0 max-w-full px-3 py-2 text-[12px] leading-tight min-[390px]:text-[13px] tracking-tight whitespace-normal sm:px-4 sm:text-sm md:h-10 md:w-auto md:shrink-0 md:px-8 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap"
           onClick={onSubscribe}
         >
           <Sparkles aria-hidden="true" />
           <span className="min-w-0 text-center">
             {t.subscribeBar.button}
-            <span className="md:hidden">
+            {/* Цена не рвётся («₽/мес» не уезжает на вторую строку): на 375px вся надпись в одну строку. */}
+            <span className="whitespace-nowrap md:hidden">
               {" ·\u00A0"}
               {subscriptionPrice(lang).replaceAll(" ", "\u00A0")}
               {t.subscribeBar.perMonth}

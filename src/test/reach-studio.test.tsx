@@ -183,6 +183,12 @@ describe("ReachStudioView", () => {
     const { onOpenPlan } = renderView(data({ active: false, allowance: 0 }), undefined, [backing], null, watch);
     expect(screen.getByText(ru.reach.lockedTitle)).toBeInTheDocument();
     expect(screen.getByText(ru.reach.lockedHint)).toBeInTheDocument();
+    // Шаг 2 скрыт - заголовок базы без номера.
+    expect(screen.getByRole("heading", { name: ru.reach.templatesTitleLocked })).toBeInTheDocument();
+    expect(screen.queryByText(ru.reach.templatesTitle)).toBeNull();
+    // Цена на плашке не рвётся: «₽/мес» в одной неразрывной группе.
+    const price = screen.getByText((_, el) => el?.tagName === "SPAN" && /1\u00A0590/.test(el.textContent ?? "") && el.className.includes("whitespace-nowrap"));
+    expect(price).toBeInTheDocument();
     expect(screen.queryByText(ru.reach.auto)).toBeNull();
     expect(screen.queryByRole("button", { name: ru.memes.cardButton })).toBeNull();
     expect(screen.queryByText(ru.reach.backingTitle)).toBeNull();
@@ -206,6 +212,7 @@ describe("ReachStudioView", () => {
   it("with a subscription keeps picking and building, without the lock note", () => {
     renderView(data({ active: true, allowance: 10 }));
     expect(screen.queryByText(ru.reach.lockedTitle)).toBeNull();
+    expect(screen.getByRole("heading", { name: ru.reach.templatesTitle })).toBeInTheDocument();
     expect(screen.getByText(ru.reach.auto)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ru.memes.cardButton })).not.toBeDisabled();
     expect(screen.queryByRole("button", { name: /Оформить подписку/i })).toBeNull();

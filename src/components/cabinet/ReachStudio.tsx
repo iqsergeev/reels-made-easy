@@ -273,7 +273,7 @@ export function ReachStudioView({
         </div>
       )}
 
-      <h2 className="text-[17px] font-semibold">{t.reach.templatesTitle}</h2>
+      <h2 className="text-[17px] font-semibold">{locked ? t.reach.templatesTitleLocked : t.reach.templatesTitle}</h2>
       {templates.length > 0 ? (
         <>
           <p className="mt-1 text-sm text-muted-foreground">{locked ? t.reach.lockedHint : t.reach.templatesHint}</p>
