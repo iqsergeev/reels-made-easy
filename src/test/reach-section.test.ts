@@ -7,6 +7,7 @@ import {
   ownTemplateSourcePath,
   pickAutoTemplates,
   reachAllowance,
+  templateWatchPath,
   reachBackingCopyPath,
   reusableBackings,
   safeFileName,
@@ -77,5 +78,14 @@ describe("reach section rules", () => {
       { object_path: `other/5-c.mp4`, file_name: "c.mp4", file_size: 10, content_type: "video/mp4", created_at: "2026-11-06" },
     ];
     expect(reusableBackings(rows, uid).map((r) => r.object_path)).toEqual([`${uid}/2-b.mov`, `${uid}/1-a.mp4`]);
+  });
+});
+
+describe("templateWatchPath", () => {
+  it("prefers the source, falls back to the tail, stays inside the template folder", () => {
+    expect(templateWatchPath("library/t1/", "library/t1/source.mp4", "library/t1/tail.mp4")).toBe("library/t1/source.mp4");
+    expect(templateWatchPath("library/t1/", null, "library/t1/tail.mp4")).toBe("library/t1/tail.mp4");
+    expect(templateWatchPath("library/t1/", "library/t2/source.mp4", "library/t1/../x/tail.mp4")).toBeNull();
+    expect(templateWatchPath("library/t1/", null, null)).toBeNull();
   });
 });
