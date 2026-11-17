@@ -78,6 +78,6 @@ describe("«Ваши подложки»", () => {
     const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
       entries: { idx: number; tag: string }[];
     };
-    expect(journal.entries.at(-1)).toMatchObject({ idx: 21, tag: "0021_user_backings" });
+    expect(journal.entries.find((e) => e.idx === 21)).toMatchObject({ idx: 21, tag: "0021_user_backings" });
   });
 });

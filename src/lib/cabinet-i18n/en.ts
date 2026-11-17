@@ -339,6 +339,10 @@ export const en: CabinetDict = {
       `${n} ${reelWord(n)} without a date yet: the calendar is full for the next 90 reels. ${n === 1 ? "It will be" : "They will be"} added automatically once a slot frees up. You can download ${n === 1 ? "it" : "them"} now.`,
     openCalendar: "Open calendar",
     calendarHint: "Watch, download or delete a reel in the calendar.",
+    skippedBroken: (n) =>
+      n === 1
+        ? "1 video couldn't be processed - the file is damaged. Upload it again or pick another video."
+        : `${n} videos couldn't be processed - the files are damaged. Upload them again or pick other videos.`,
   },
 
   memes: {

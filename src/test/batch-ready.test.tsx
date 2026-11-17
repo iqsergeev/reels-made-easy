@@ -11,6 +11,7 @@ import { LangProvider } from "@/lib/i18n";
 
 function renderReady(
   renderUpload = vi.fn((files: File[]) => <p>upload:{files.map((f) => f.name).join(",")}</p>),
+  skipped = 0,
 ) {
   const onNewBatch = vi.fn();
   render(
@@ -27,6 +28,7 @@ function renderReady(
         onOpenProfile={() => undefined}
         onOpenCalendar={() => undefined}
         renderUpload={renderUpload}
+        skipped={skipped}
       />
     </LangProvider>,
   );
@@ -85,5 +87,22 @@ describe("BatchReady", () => {
     expect(button.className).toMatch(/max-w-full/);
     expect(button.className).toMatch(/w-full/);
     expect(button.className).toMatch(/h-auto/);
+  });
+});
+
+describe("BatchReady: пропущенные битые видео", () => {
+  it("shows no notice when nothing was skipped", () => {
+    renderReady(undefined, 0);
+    expect(screen.queryByText(/не удалось обработать/)).toBeNull();
+  });
+  it("tells the client one video was skipped because the file is damaged", () => {
+    renderReady(undefined, 1);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "1 видео не удалось обработать - файл повреждён. Загрузите его заново или выберите другое видео.",
+    );
+  });
+  it("uses the plural for several skipped videos", () => {
+    renderReady(undefined, 3);
+    expect(screen.getByRole("alert")).toHaveTextContent("3 видео не удалось обработать - файлы повреждены.");
   });
 });

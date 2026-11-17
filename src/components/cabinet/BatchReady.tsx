@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarCheck, CalendarDays, Download, LoaderCircle, Upload } from "lucide-react";
+import { CalendarCheck, CalendarDays, Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Eyebrow } from "./ChoiceChip";
 import { ProfileGate } from "./ProfileGate";
@@ -33,6 +33,7 @@ export function BatchReady({
   onOpenProfile,
   onOpenCalendar,
   renderUpload,
+  skipped = 0,
 }: {
   plan: Plan;
   period: Period;
@@ -57,6 +58,8 @@ export function BatchReady({
    * и выбранные файлы грузятся прямо здесь (тот же StartStep, те же проверки и лимиты).
    */
   renderUpload?: (files: File[], onCancel: () => void) => ReactNode;
+  /** Сколько видео воркер пропустил в этой сборке (битый файл): плашка над итогом. */
+  skipped?: number;
 }) {
   const t = useT();
   const demo = plan !== "active";
@@ -120,6 +123,16 @@ export function BatchReady({
       {pickerInput}
       {demo && <Eyebrow>{t.ready.eyebrowDemo}</Eyebrow>}
       <h1 className={`${demo ? "mt-2 " : ""}text-[32px] leading-tight`}>{t.ready.title}</h1>
+
+      {skipped > 0 && (
+        <p
+          className="mt-6 flex w-full max-w-[520px] items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm leading-snug"
+          role="alert"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+          <span>{t.ready.skippedBroken(skipped)}</span>
+        </p>
+      )}
 
       {/* Готовые ролики сами встают в свободные слоты календаря: здесь только итог и путь в календарь. */}
       {outputs.length === 0 ? (
