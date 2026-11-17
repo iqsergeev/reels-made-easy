@@ -28,12 +28,11 @@ afterEach(() => {
 });
 
 describe("InstagramAccountCard", () => {
-  it("without a subscription shows the price hint and no connect button", () => {
+  it("without a subscription shows no price hint and no connect button", () => {
     renderCard({ autopostActive: false, username: "" });
     expect(screen.getByText("Не подключён")).toBeInTheDocument();
-    expect(
-      screen.getByText("Автопубликация входит в подписку 1 590 ₽ · один аккаунт Instagram"),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/Автопубликация входит в подписку/)).toBeNull();
+    expect(screen.queryByText(/1 590 ₽/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Подключить Instagram" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Отключить Instagram" })).toBeNull();
   });
