@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
+import { TAB_BAR_HEIGHT_PX } from "@/components/cabinet/CabinetNav";
 import { LangProvider } from "@/lib/i18n";
 
 function renderBar() {
@@ -31,5 +32,16 @@ describe("SubscribeBar", () => {
     expect(button.className).toMatch(/w-full/);
     button.click();
     expect(onSubscribe).toHaveBeenCalledOnce();
+  });
+
+  it("sits flush on the mobile tab bar (61px + safe-area), full width, no gap", () => {
+    renderBar();
+    const region = screen.getByRole("region");
+    const sticky = region.parentElement!;
+    expect(sticky.className).toContain("bottom-[calc(61px+env(safe-area-inset-bottom))]");
+    expect(sticky.className).not.toMatch(/68px/);
+    expect(sticky.className).toMatch(/-mx-6/);
+    expect(region.className).toMatch(/rounded-none/);
+    expect(TAB_BAR_HEIGHT_PX).toBe(61);
   });
 });

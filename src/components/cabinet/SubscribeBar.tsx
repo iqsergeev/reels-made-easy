@@ -8,7 +8,8 @@ import { useT } from "@/lib/cabinet-i18n";
 /**
  * Липкая плашка «Оформить подписку» внизу кабинета — для всех без активной подписки.
  * Живёт внутри <main>: на компьютере прилипает к низу области контента и не заходит
- * на боковое меню; на телефоне стоит над нижней панелью разделов с учётом safe-area.
+ * на боковое меню; на телефоне прижата вплотную к нижней панели разделов (без зазора,
+ * с учётом safe-area) и тянется на всю ширину экрана.
  * Стоит в потоке страницы, поэтому в самом низу ничего не перекрывает.
  */
 export function SubscribeBar({
@@ -25,14 +26,20 @@ export function SubscribeBar({
       className={cn(
         "sticky z-40 mt-8 w-full min-w-0 max-w-full lg:bottom-4",
         aboveTabBar
-          ? "bottom-[calc(68px+env(safe-area-inset-bottom))]"
+          ? // Ровно над панелью (TAB_BAR_HEIGHT_PX = 61px) и во всю ширину: main даёт px-6.
+            "-mx-6 w-[calc(100%+3rem)] max-w-none bottom-[calc(61px+env(safe-area-inset-bottom))] lg:mx-0 lg:w-full lg:max-w-full"
           : "bottom-[calc(8px+env(safe-area-inset-bottom))]",
       )}
     >
       <div
         role="region"
         aria-label={t.subscribeBar.aria}
-        className="flex w-full min-w-0 max-w-full items-center gap-3 rounded-xl border border-peach/60 bg-card/95 p-1.5 shadow-card backdrop-blur md:p-2.5 md:pl-4"
+        className={cn(
+          "flex w-full min-w-0 max-w-full items-center gap-3 border-peach/60 bg-card/95 backdrop-blur md:p-2.5 md:pl-4",
+          aboveTabBar
+            ? "rounded-none border-t px-3 py-2 lg:rounded-xl lg:border lg:p-2.5 lg:pl-4 lg:shadow-card"
+            : "rounded-xl border p-1.5 shadow-card",
+        )}
       >
         {/* На телефоне — только кнопка: текст не помещается рядом и съедает высоту над панелью. */}
         <div className="hidden min-w-0 flex-1 text-sm leading-tight md:block">
