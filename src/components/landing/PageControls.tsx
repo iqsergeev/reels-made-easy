@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useContent } from "@/lib/landing-content";
+import { THEME_KEY, resolveTheme } from "@/lib/theme";
 
 export function ThemeToggle() {
   const [light, setLight] = useState(true);
@@ -10,12 +11,12 @@ export function ThemeToggle() {
 
   useEffect(() => {
     try {
-      // Тёмная тема — фирменная, светлая включается вручную.
-      const saved = localStorage.getItem("reels-theme");
-      setLight(saved === "light");
-      document.documentElement.dataset["theme"] = saved === "light" ? "light" : "dark";
+      // Светлая тема по умолчанию, тёмная - только по явному выбору (src/lib/theme.ts).
+      const theme = resolveTheme(localStorage.getItem(THEME_KEY));
+      setLight(theme === "light");
+      document.documentElement.dataset["theme"] = theme;
     } catch {
-      document.documentElement.dataset["theme"] = "dark";
+      document.documentElement.dataset["theme"] = "light";
     }
   }, []);
 
@@ -33,7 +34,7 @@ export function ThemeToggle() {
         setLight(next);
         document.documentElement.dataset["theme"] = next ? "light" : "dark";
         try {
-          localStorage.setItem("reels-theme", next ? "light" : "dark");
+          localStorage.setItem(THEME_KEY, next ? "light" : "dark");
         } catch {
           /* Theme still works without storage. */
         }
