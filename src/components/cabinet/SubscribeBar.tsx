@@ -15,9 +15,12 @@ import { useT } from "@/lib/cabinet-i18n";
 export function SubscribeBar({
   aboveTabBar,
   onSubscribe,
+  stickyCta = false,
 }: {
   aboveTabBar: boolean;
   onSubscribe: () => void;
+  /** Плашка стоит вместо липкой кнопки раздела: общая плашка кабинета тогда прячется. */
+  stickyCta?: boolean;
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -31,6 +34,7 @@ export function SubscribeBar({
             "fixed inset-x-0 bottom-[calc(61px+env(safe-area-inset-bottom))] w-full lg:sticky lg:inset-x-auto lg:bottom-4 lg:mt-8 lg:max-w-full"
           : "sticky mt-8 w-full max-w-full bottom-[calc(8px+env(safe-area-inset-bottom))] lg:bottom-4",
       )}
+      {...(stickyCta ? { "data-sticky-cta": "" } : {})}
     >
       <div
         role="region"

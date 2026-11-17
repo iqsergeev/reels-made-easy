@@ -6,12 +6,11 @@
  * перерисовывается, хвост и музыка остаются. Одна партия kind=reach = один шаблон
  * и одна подложка = один ролик. Поэтому несколько шаблонов — несколько партий.
  *
- * Лимиты те же, что у «Роликов из галереи»: в демо каждая подложка в партии
- * считается одной из трёх бесплатных (src/lib/demo-limit.ts), с подпиской — до
- * REACH_MAX_PER_REQUEST за раз.
+ * Охватные ролики - только в подписке: без неё база шаблонов видна (превью и видео),
+ * но выбрать и собрать нельзя - ни в интерфейсе, ни в createReachBatches. С подпиской -
+ * до REACH_MAX_PER_REQUEST за раз. Демо (три подложки) остаётся у «Роликов из галереи».
  */
 import { HOOK_TEXT_MAX, sanitizeDashes } from "./hook-text";
-import { remainingDemoVideos } from "./demo-limit";
 
 /** Сколько охватных роликов можно заказать за одно нажатие с подпиской. */
 export const REACH_MAX_PER_REQUEST = 10;
@@ -75,9 +74,10 @@ export function pickAutoTemplates(
     .map((t) => t.id);
 }
 
-/** Сколько охватных роликов можно заказать сейчас: демо — остаток бесплатных подложек. */
-export function reachAllowance({ active, usedVideos }: { active: boolean; usedVideos: number }): number {
-  return active ? REACH_MAX_PER_REQUEST : Math.min(REACH_MAX_PER_REQUEST, remainingDemoVideos(usedVideos));
+/** Сколько охватных роликов можно заказать сейчас: без подписки - ноль. */
+export function reachAllowance({ active }: { active: boolean; usedVideos?: number }): number {
+  // Охватные ролики - только в подписке: без неё база видна, но собрать нельзя (и в демо тоже).
+  return active ? REACH_MAX_PER_REQUEST : 0;
 }
 
 /** Сколько роликов уйдёт в работу при автоподборе. */

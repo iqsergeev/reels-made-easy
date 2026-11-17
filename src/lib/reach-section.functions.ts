@@ -35,6 +35,7 @@ import { markBackingUsed, rememberBackings } from "./user-backings.server";
 import { filterSignedBackings } from "./reach-build";
 
 const SIGNED_URL_TTL = 3600;
+export const REACH_SUBSCRIPTION_MESSAGE = "Охватные ролики доступны в подписке. Оформи подписку, чтобы собрать свой.";
 /** Свои шаблоны клиента, которые ещё разбираются или не получились: показываем статус. */
 export type ReachOwnUpload = { id: string; hook: string; status: "pending" | "analyzing" | "ready" | "needs_review" | "failed" | "rejected"; createdAt: string };
 export type ReachBacking = {
@@ -296,6 +297,38 @@ export const getReachStudio = createServerFn({ method: "GET" })
     };
   });
 
+/**
+ * Видео шаблона из базы трендовых роликов - посмотреть перед выбором (и без подписки).
+ * Шаблон должен быть виден клиенту через RLS и готов (ready): из общей библиотеки или свой.
+ * Подписываем только source из папки этого шаблона, на короткий срок.
+ */
+export const getReachTemplateVideo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ templateId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as AuthDb;
+    const userId = context.userId;
+    const { data: row, error } = await db
+      .from("reach_templates")
+      .select("id, origin, owner_user_id, status")
+      .eq("id", data.templateId)
+      .maybeSingle();
+    if (error || !row || row.status !== "ready") return { ok: false as const };
+    if (!(row.origin === "library" || row.owner_user_id === userId)) return { ok: false as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: full } = await supabaseAdmin
+      .from("reach_templates")
+      .select("source_path")
+      .eq("id", row.id)
+      .maybeSingle();
+    const path = full?.source_path ?? "";
+    const folder = row.owner_user_id ? `${row.owner_user_id}/${row.id}/` : `library/${row.id}/`;
+    if (!path || !path.startsWith(folder) || path.includes("..")) return { ok: false as const };
+    const signed = await supabaseAdmin.storage.from(REACH_TEMPLATE_BUCKET).createSignedUrl(path, 900);
+    if (signed.error || !signed.data) return { ok: false as const };
+    return { ok: true as const, url: signed.data.signedUrl };
+  });
+
 const backingSchema = z.object({
   path: z.string().min(1).max(700),
   name: z.string().min(1).max(255),
@@ -348,7 +381,8 @@ export const createReachBatches = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Не удалось проверить тариф. Попробуй ещё раз." };
     }
     if (plan.allowance <= 0) {
-      return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
+      // Охватные ролики - только в подписке (база при этом видна в «Студии»).
+      return { ok: false as const, paymentRequired: true as const, error: REACH_SUBSCRIPTION_MESSAGE };
     }
 
     const loaded = await loadTemplates(db, userId);
@@ -369,9 +403,7 @@ export const createReachBatches = createServerFn({ method: "POST" })
     if (chosen.length > plan.allowance) {
       return {
         ok: false as const,
-        error: plan.active
-          ? `За раз можно собрать до ${REACH_MAX_PER_REQUEST} охватных роликов.`
-          : `В демо можно собрать ещё ${plan.allowance}. Убери лишние шаблоны или оформи подписку.`,
+        error: `За раз можно собрать до ${REACH_MAX_PER_REQUEST} охватных роликов.`,
       };
     }
 
@@ -427,6 +459,11 @@ export const createReachBatches = createServerFn({ method: "POST" })
         if (copied) await bucket.remove([objectPath]);
         if (isDemoLimitError(batchError)) {
           if (!created.length) return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
+          break;
+        }
+        // Триггер 0025: подписка закончилась между проверкой и вставкой.
+        if (batchError?.message?.includes("reach_subscription_required")) {
+          if (!created.length) return { ok: false as const, paymentRequired: true as const, error: REACH_SUBSCRIPTION_MESSAGE };
           break;
         }
         console.error("create reach batch failed", batchError);
