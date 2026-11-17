@@ -344,6 +344,7 @@ export type Database = {
           hook_text: string
           id: string
           object_path: string
+          poster_path: string | null
           publish_status: string
           scheduled_for: string | null
           sequence: number
@@ -356,6 +357,7 @@ export type Database = {
           hook_text: string
           id?: string
           object_path: string
+          poster_path?: string | null
           publish_status?: string
           scheduled_for?: string | null
           sequence: number
@@ -368,6 +370,7 @@ export type Database = {
           hook_text?: string
           id?: string
           object_path?: string
+          poster_path?: string | null
           publish_status?: string
           scheduled_for?: string | null
           sequence?: number

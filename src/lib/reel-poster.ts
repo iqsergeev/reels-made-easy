@@ -1,0 +1,64 @@
+/**
+ * Превью готового ролика (0026): JPEG первого кадра, снятый в браузере один раз.
+ * Чистые правила без сети: путь в бакете, разбор data URL и проверка размера.
+ */
+
+export const POSTER_BUCKET = "reel-posters";
+/** Сторона превью по длинной стороне: карточки в кабинете не шире ~200px (x2 на Retina). */
+export const POSTER_MAX_SIDE = 480;
+export const POSTER_QUALITY = 0.72;
+/** Предел на сервере: превью 480px весит 15-60 КБ, больше - что-то не то. */
+export const POSTER_MAX_BYTES = 300 * 1024;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Путь превью: папка пользователя и id ролика. */
+export function posterPath(userId: string, outputId: string): string | null {
+  if (!UUID.test(userId) || !UUID.test(outputId)) return null;
+  return `${userId.toLowerCase()}/${outputId.toLowerCase()}.jpg`;
+}
+
+/** data:image/jpeg;base64,... -> байты JPEG. Иначе null (не JPEG, пусто, слишком большой). */
+export function parsePosterDataUrl(dataUrl: string): Uint8Array | null {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m) return null;
+  let bytes: Uint8Array;
+  try {
+    const bin = atob(m[1]!);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  } catch {
+    return null;
+  }
+  if (bytes.length < 200 || bytes.length > POSTER_MAX_BYTES) return null;
+  // JPEG: FF D8 FF в начале.
+  if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) return null;
+  return bytes;
+}
+
+/** Размер превью под длинную сторону POSTER_MAX_SIDE, без увеличения. */
+export function posterSize(width: number, height: number, max = POSTER_MAX_SIDE): { width: number; height: number } | null {
+  if (!(width > 0) || !(height > 0)) return null;
+  const scale = Math.min(1, max / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/** Снимает текущий кадр видео в JPEG (видео с crossOrigin="anonymous"). null - не вышло. */
+export function capturePosterFrame(video: HTMLVideoElement): string | null {
+  if (typeof document === "undefined") return null;
+  const size = posterSize(video.videoWidth, video.videoHeight);
+  if (!size) return null;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(video, 0, 0, size.width, size.height);
+    const url = canvas.toDataURL("image/jpeg", POSTER_QUALITY);
+    return url.startsWith("data:image/jpeg") ? url : null;
+  } catch {
+    // Видео без CORS «пачкает» canvas - тогда превью не сохраняем, карточка работает как раньше.
+    return null;
+  }
+}

@@ -29,6 +29,7 @@ import { ChoiceChip, Eyebrow } from "./ChoiceChip";
 import { BackingExamples } from "./BackingExamples";
 import { HookPreview } from "./HookPreview";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { ReelPosterPreview } from "./ReelPosterPreview";
 import type { BackingLibrary } from "./SharedBackings";
 import type { UploadedClip } from "./StartStep";
 import { NICHES, type Brief } from "@/lib/cabinet-content";
@@ -768,7 +769,7 @@ function FinalStep({
               key={o.id}
               className="aspect-[9/16] overflow-hidden rounded-lg border border-border bg-stage"
             >
-              <ReadyReelPreview src={o.url} />
+              <ReelPosterPreview outputId={o.id} src={o.url} posterUrl={o.posterUrl} />
             </div>
           ))}
         </div>

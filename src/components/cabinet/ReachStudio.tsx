@@ -11,6 +11,7 @@ import { ChoiceChip } from "./ChoiceChip";
 import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
 import { SubscribeBar } from "./SubscribeBar";
 import { ReadyReelPreview } from "./ReadyReelPreview";
+import { ReelPosterPreview } from "./ReelPosterPreview";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { videoContentType } from "@/lib/upload-queue";
@@ -102,7 +103,7 @@ export function ReachReadyTile({ item }: { item: CabinetCalendarItem }) {
         onClick={() => setWatching(true)}
         aria-label={`${t.calendar.watch}: ${item.hook}`}
       >
-        <ReadyReelPreview key={item.url} src={item.url} controls={false} className="pointer-events-none" />
+        <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} className="pointer-events-none" />
         <span className={cn("pointer-events-none absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold", calendarReelChipClass("reach"))}>
           {t.calendar.typeReach}
         </span>
@@ -118,7 +119,7 @@ export function ReachReadyTile({ item }: { item: CabinetCalendarItem }) {
         <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
           <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
           <div className="aspect-[9/16] max-h-[78vh] w-full overflow-hidden rounded-md bg-black">
-            {watching && <ReadyReelPreview src={item.url} autoPlay />}
+            {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl} autoPlay />}
           </div>
         </DialogContent>
       </Dialog>

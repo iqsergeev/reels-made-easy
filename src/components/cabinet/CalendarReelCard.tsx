@@ -17,7 +17,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward } from "@/lib/hook-text";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
-import { ReadyReelPreview } from "./ReadyReelPreview";
+import { ReelPosterPreview } from "./ReelPosterPreview";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 
 export type CalendarCaptionSaveResult =
@@ -214,7 +214,7 @@ export function CalendarReelCard({
       }}
     >
       <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted" onClick={stop}>
-        {item.url ? <ReadyReelPreview key={item.url} src={item.url} controls={false} /> : null}
+        {item.url ? <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} /> : null}
       </div>
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-center justify-between gap-2">
@@ -436,7 +436,7 @@ export function CalendarReelCard({
           >
             <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
             <div className="aspect-[9/16] max-h-[78vh] w-full overflow-hidden rounded-md bg-black">
-              {watching && <ReadyReelPreview src={item.url} />}
+              {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl} />}
             </div>
           </DialogContent>
         </Dialog>

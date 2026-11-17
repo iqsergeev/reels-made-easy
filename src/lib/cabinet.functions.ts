@@ -13,6 +13,7 @@ import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-ki
 import { parseSkippedSources } from "./skipped-sources";
 
 const READY_BUCKET = "reel-ready-videos";
+const POSTER_BUCKET = "reel-posters";
 const DEMO_REELS = 3;
 const nicheEnum = z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]);
 
@@ -40,6 +41,8 @@ export type CabinetOutput = {
   scheduledFor: string | null;
   /** Тип ролика: reach — охватный (метка «Охватный» в «Готовых роликах»). */
   kind: CalendarReelKind;
+  /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
+  posterUrl?: string;
 };
 
 export type CabinetCalendarItem = {
@@ -60,6 +63,8 @@ export type CabinetCalendarItem = {
   url: string;
   /** Та же запись с Content-Disposition: attachment — кнопка «Скачать» в дне календаря. */
   downloadUrl: string;
+  /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
+  posterUrl?: string;
 };
 
 export type CabinetBatch = {
@@ -332,6 +337,30 @@ export const getCabinetState = createServerFn({ method: "GET" })
         : { data: [], error: null };
       if (download.error) console.error("cabinet sign failed", download.error);
       const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
+
+      // Превью (0026): маленькие JPEG первого кадра, одним запросом на подпись.
+      // До миграции колонки нет - превью просто пустые, карточки грузят видео как раньше.
+      const posterUrl = new Map<string, string>();
+      const shownIds = [...new Set([...visible, ...calendarRows].map((r) => r.id))];
+      if (shownIds.length) {
+        const { data: posterRows, error: posterError } = await db
+          .from("reel_batch_outputs")
+          .select("id, poster_path")
+          .in("id", shownIds);
+        if (posterError && !isMissingColumn(posterError)) console.error("cabinet posters failed", posterError);
+        const posterPaths = (posterRows ?? []).filter((r) => r.poster_path).map((r) => [r.id, r.poster_path!] as const);
+        if (posterPaths.length) {
+          const signedPosters = await supabaseAdmin.storage
+            .from(POSTER_BUCKET)
+            .createSignedUrls(posterPaths.map(([, p]) => p), SIGNED_URL_TTL);
+          if (signedPosters.error) console.error("cabinet poster sign failed", signedPosters.error);
+          const byPath = new Map((signedPosters.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+          for (const [id, path] of posterPaths) {
+            const url = byPath.get(path);
+            if (url) posterUrl.set(id, url);
+          }
+        }
+      }
       if (visible.length) {
         outputs = visible.map((r) => {
           const row = r as typeof r & { caption?: string | null };
@@ -345,6 +374,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
             publishStatus: r.publish_status,
             scheduledFor: r.scheduled_for,
             kind: kindByBatch.get(r.batch_id) ?? "regular",
+            posterUrl: posterUrl.get(r.id) ?? "",
           };
         });
       }
@@ -362,6 +392,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",
           downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
+          posterUrl: posterUrl.get(r.id) ?? "",
         };
       });
     }

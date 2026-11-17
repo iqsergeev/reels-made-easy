@@ -4,7 +4,7 @@ import { Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
-import { ReadyReelPreview } from "./ReadyReelPreview";
+import { ReelPosterPreview } from "./ReelPosterPreview";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
@@ -151,7 +151,7 @@ export function BatchReady({
             <div key={o.id} className="flex flex-col gap-1.5">
               <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
                 {o.url ? (
-                  <ReadyReelPreview src={o.url} />
+                  <ReelPosterPreview outputId={o.id} src={o.url} posterUrl={o.posterUrl} />
                 ) : (
                   <div className="flex size-full items-center justify-center p-2 text-center text-[11px] text-muted-foreground">
                     {t.ready.noPreview}
