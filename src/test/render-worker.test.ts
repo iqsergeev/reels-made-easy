@@ -65,6 +65,14 @@ describe("render worker API", () => {
       expect(s.store.upload).not.toHaveBeenCalled(); expect(s.store.complete).not.toHaveBeenCalled(); expect(s.store.fail).not.toHaveBeenCalled();
     });
   }
+  it("completes a batch without the broken sources the worker skipped and logs them", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [output], skipped: [{ sequence: 2, error: `moov atom not found ${token}` }] });
+    expect(await (await s.run()).json()).toEqual({ ok: true });
+    expect(s.store.complete).toHaveBeenCalledWith(id, [output]);
+    const logged = String(s.deps.log.mock.calls[0]?.[0]);
+    expect(logged).toContain("#2: moov atom not found");
+    expect(logged).not.toContain(token);
+  });
   it("completes via the atomic store operation", async () => {
     const s = setup("complete", { batch_id: id, outputs: [output] });
     expect(await (await s.run()).json()).toEqual({ ok: true });
