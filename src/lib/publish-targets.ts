@@ -43,6 +43,12 @@ export function publishModeForItem(scheduledFor: string, nowMs: number): "now" |
   return Date.parse(scheduledFor) > nowMs ? "schedule" : "now";
 }
 
-export function publishIdempotencyKey(outputId: string, when: string | undefined, platforms: PublishNetwork[]): string {
-  return `${outputId}-${when ?? "now"}-${[...platforms].sort().join(",")}`;
+export function publishIdempotencyKey(
+  outputId: string,
+  when: string | undefined,
+  platforms: PublishNetwork[],
+  audioId?: string | null,
+): string {
+  const base = `${outputId}-${when ?? "now"}-${[...platforms].sort().join(",")}`;
+  return audioId ? `${base}-m${audioId}` : base;
 }

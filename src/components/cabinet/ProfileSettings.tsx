@@ -22,6 +22,10 @@ export type ProfileSettingsProps = {
   igError?: "connect" | "disconnect" | null;
   onConnect: () => void;
   onDisconnect: () => void;
+  /** Способ входа Instagram (по данным Zernio). null - неизвестно или не подключён. */
+  igLoginMethod?: "instagram" | "facebook" | "unknown" | null;
+  /** «Переподключить через Facebook» - нужно для музыки из каталога Instagram. */
+  onReconnectFacebook?: () => void;
   /** Ссылка внизу вкладки: «Настройки аккаунта» (язык, почта, пароль, документы). */
   onOpenAccountSettings?: () => void;
   /** false - не грузить реферальный блок (тесты без сервера). */
@@ -54,6 +58,8 @@ export function ProfileSettings(p: ProfileSettingsProps) {
             onConnect: p.onConnect,
             onDisconnect: p.onDisconnect,
             connectEnabled: p.autopostActive,
+            loginMethod: p.igLoginMethod ?? null,
+            ...(p.onReconnectFacebook ? { onReconnectFacebook: p.onReconnectFacebook } : {}),
           },
           tiktok: { username: p.tiktokUsername ?? "" },
         }}

@@ -8,6 +8,7 @@ import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { captionWord, hookForVideo } from "./hook-text";
 import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
+import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
 import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, publishErrorCode, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
@@ -543,6 +544,10 @@ export const publishOutputs = createServerFn({ method: "POST" })
         mode: z.enum(["now", "schedule"]),
         periodDays: z.union([z.literal(7), z.literal(14), z.literal(30)]),
         platforms: z.array(z.enum(["instagram", "tiktok"])).min(1).max(2).optional(),
+        /** Трек из каталога Instagram: уходит только в запись instagram, видео не меняется. */
+        music: z
+          .object({ audioId: z.string().regex(AUDIO_ID_RE), keepVideoSound: z.boolean().default(true) })
+          .optional(),
       })
       .parse(d),
   )
@@ -652,6 +657,19 @@ export const publishOutputs = createServerFn({ method: "POST" })
     if (!resolvePublishAccounts(requested, ids).length)
       return { ok: false as const, error: "Подключи Instagram или TikTok в «Профиле», чтобы публиковать." };
 
+    // Музыка: перепроверяем трек перед публикацией (Meta мог его убрать), иначе пост упадёт.
+    let instagramAudio: ReturnType<typeof audioConfiguration> | undefined;
+    if (data.music && requested.includes("instagram") && ids.instagram) {
+      const { getInstagramAudio } = await import("./zernio.server");
+      const check = await getInstagramAudio(key, ids.instagram, data.music.audioId);
+      if (!check.ok) {
+        const code =
+          check.error === "facebook_login" ? "music_login" : check.error === "missing" ? "music_track" : check.error === "key" ? "key" : "network";
+        return { ok: false as const, error: code };
+      }
+      instagramAudio = audioConfiguration(data.music);
+    }
+
     const { byOutput } = await loadPublications(db, rows.map((r) => r.id));
     let published = 0;
     let failed = 0;
@@ -709,7 +727,13 @@ export const publishOutputs = createServerFn({ method: "POST" })
             reelCaptionFallback(batchInfo?.kind, row.hook_text),
           ),
           scheduledFor: when,
-          idempotencyKey: publishIdempotencyKey(row.id, when, accounts.map((a) => a.platform)),
+          instagramAudio,
+          idempotencyKey: publishIdempotencyKey(
+            row.id,
+            when,
+            accounts.map((a) => a.platform),
+            instagramAudio && accounts.some((a) => a.platform === "instagram") ? instagramAudio.audioId : null,
+          ),
         });
         let incoming = publicationsFromZernioPost({
           _id: post.id,

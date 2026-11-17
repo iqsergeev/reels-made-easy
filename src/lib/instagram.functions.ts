@@ -18,7 +18,12 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
-      .object({ origin: z.string().max(200), from: z.enum(["onboard", "profile", "calendar", "studio"]).default("onboard") })
+      .object({
+        origin: z.string().max(200),
+        from: z.enum(["onboard", "profile", "calendar", "studio"]).default("onboard"),
+        /** facebook - вход через Facebook (нужен для музыки из каталога Instagram). */
+        loginMethod: z.enum(["instagram", "facebook"]).default("instagram"),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
@@ -42,7 +47,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
           .eq("user_id", context.userId);
         if (error) console.error("save zernio profile failed", error.message);
       }
-      const url = await instagramConnectUrl(key, profileId, connectReturnUrl(data.origin, data.from));
+      const url = await instagramConnectUrl(key, profileId, connectReturnUrl(data.origin, data.from), data.loginMethod);
       return { ok: true as const, url };
     } catch (e) {
       console.error("instagram connect failed", e instanceof Error ? e.message : e);

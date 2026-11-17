@@ -4,6 +4,7 @@ import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import {
   SOCIAL_NETWORKS,
+  canReconnectViaFacebook,
   type SocialAccounts,
   type SocialNetworkId,
 } from "@/lib/social-networks";
@@ -13,7 +14,12 @@ export const TIKTOK_ACCOUNT_ANCHOR = profileAnchor("tiktok");
 
 function TikTokIcon({ className }: { className?: string | undefined }) {
   return (
-    <svg {...(className ? { className } : {})} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <svg
+      {...(className ? { className } : {})}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
       <path d="M14.5 3h2.05c.2 1.86 1.3 3.5 3.2 4.22V9.4c-1.18.12-2.25-.2-3.2-.86v6.2a6.36 6.36 0 1 1-6.36-6.36c.22 0 .44.01.65.04v2.16a4.2 4.2 0 1 0 3.66 4.16V3Z" />
     </svg>
   );
@@ -45,50 +51,85 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
           const username = account?.username?.trim() ?? "";
           const connected = Boolean(username);
           const busy = Boolean(account?.busy);
-          const showConnect = network.connectable && !connected && Boolean(account?.onConnect) && account?.connectEnabled !== false;
+          const showConnect =
+            network.connectable &&
+            !connected &&
+            Boolean(account?.onConnect) &&
+            account?.connectEnabled !== false;
           const showDisconnect = network.connectable && connected && Boolean(account?.onDisconnect);
           const title = networkTitle(t, network.id);
+          const loginMethod = connected && network.id === "instagram" ? account?.loginMethod : null;
+          const showReconnect = network.id === "instagram" && canReconnectViaFacebook(account);
           return (
             <div
               key={network.id}
               id={profileAnchor(network.id)}
-              className={`flex flex-nowrap items-center gap-2 px-3 py-2.5 sm:px-4 ${index > 0 ? "border-t border-border" : ""}`}
+              className={index > 0 ? "border-t border-border" : ""}
             >
-              <NetworkIcon id={network.id} className="size-4 shrink-0 text-brand" />
-              <span className="min-w-0 flex-1 truncate text-[13px] font-semibold sm:text-[14px]">
-                {connected ? `@${username}` : title}
-              </span>
-              <span className={`inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-bold leading-none ${connected ? "bg-peach text-peach-foreground" : "bg-muted text-muted-foreground"}`}>
-                {connected ? t.igAccount.connected : t.igAccount.notConnected}
-              </span>
-              {showConnect ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 shrink-0 px-2 text-[11px]"
-                  disabled={busy}
-                  aria-label={`${t.socials.connect} ${title}`}
-                  onClick={account?.onConnect}
+              <div className="flex flex-nowrap items-center gap-2 px-3 py-2.5 sm:px-4">
+                <NetworkIcon id={network.id} className="size-4 shrink-0 text-brand" />
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold sm:text-[14px]">
+                  {connected ? `@${username}` : title}
+                </span>
+                <span
+                  className={`inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[10px] font-bold leading-none ${connected ? "bg-peach text-peach-foreground" : "bg-muted text-muted-foreground"}`}
                 >
-                  {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-                  {t.socials.connect}
-                </Button>
-              ) : null}
-              {showDisconnect ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 shrink-0 px-2 text-[11px] text-muted-foreground"
-                  disabled={busy}
-                  aria-label={`${t.socials.disconnect} ${title}`}
-                  onClick={account?.onDisconnect}
-                >
-                  {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
-                  {t.socials.disconnect}
-                </Button>
-              ) : null}
+                  {connected ? t.igAccount.connected : t.igAccount.notConnected}
+                </span>
+                {showConnect ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 shrink-0 px-2 text-[11px]"
+                    disabled={busy}
+                    aria-label={`${t.socials.connect} ${title}`}
+                    onClick={account?.onConnect}
+                  >
+                    {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                    {t.socials.connect}
+                  </Button>
+                ) : null}
+                {showDisconnect ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-2 text-[11px] text-muted-foreground"
+                    disabled={busy}
+                    aria-label={`${t.socials.disconnect} ${title}`}
+                    onClick={account?.onDisconnect}
+                  >
+                    {busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                    {t.socials.disconnect}
+                  </Button>
+                ) : null}
+              </div>
+              {(loginMethod === "instagram" || loginMethod === "facebook" || showReconnect) && (
+                <p className="-mt-1 px-3 pb-2.5 pl-9 text-[12px] leading-snug text-muted-foreground sm:px-4 sm:pl-10">
+                  {loginMethod === "instagram" || loginMethod === "facebook" ? (
+                    <span data-testid="instagram-login-method">
+                      {loginMethod === "facebook"
+                        ? t.socials.loginFacebook
+                        : t.socials.loginInstagram}
+                    </span>
+                  ) : null}
+                  {showReconnect ? (
+                    <>
+                      {loginMethod === "instagram" ? " · " : null}
+                      <button
+                        type="button"
+                        className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-60"
+                        disabled={busy}
+                        onClick={account?.onReconnectFacebook}
+                      >
+                        {t.socials.reconnectFacebook}
+                      </button>
+                      {` - ${t.socials.reconnectHint}`}
+                    </>
+                  ) : null}
+                </p>
+              )}
             </div>
           );
         })}
