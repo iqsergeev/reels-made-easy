@@ -3,7 +3,7 @@
  * ведём сюда кнопками сразу к нужному разделу (Instagram). Тариф и оплата - отдельный экран «Подписка».
  * Язык, почта, пароль и документы живут отдельно, в «Настройках аккаунта» (экран "settings").
  */
-export const PROFILE_SECTIONS = ["niche", "instagram", "referral"] as const;
+export const PROFILE_SECTIONS = ["niche", "instagram", "tiktok", "referral"] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
 /**

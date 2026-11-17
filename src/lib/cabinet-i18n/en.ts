@@ -269,6 +269,13 @@ export const en: CabinetDict = {
     connectedNote: "Autoposting goes to this account. The subscription includes one Instagram account.",
   },
 
+  ttAccount: {
+    title: "TikTok account",
+    connected: "Connected",
+    notConnected: "Not connected",
+    connectedNote: "This account is shown in the profile. Autoposting to TikTok is not on yet.",
+  },
+
   codeWords: {
     title: "Code word",
     single: "One for all",
