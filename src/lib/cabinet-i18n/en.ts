@@ -278,6 +278,13 @@ export const en: CabinetDict = {
     connectedNote: "This account is shown in the profile. Autoposting to TikTok is not on yet.",
   },
 
+  socials: {
+    title: "Social networks",
+    connect: "Connect",
+    disconnect: "Disconnect",
+    hint: "You can publish reels to Instagram and TikTok. Instagram needs a Creator or Business account.",
+  },
+
   codeWords: {
     title: "Code word",
     single: "One for all",

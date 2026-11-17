@@ -249,6 +249,13 @@ export const ru = {
     connectedNote: "Этот аккаунт виден в профиле. Автопубликация в TikTok пока не работает.",
   },
 
+  socials: {
+    title: "Соцсети",
+    connect: "Подключить",
+    disconnect: "Отключить",
+    hint: "Публиковать ролики можно в Instagram и TikTok. Для Instagram нужен аккаунт Автор или Бизнес.",
+  },
+
   codeWords: {
     title: "Кодовое слово",
     single: "Одно на все",
