@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
-import { CheckCircle2, FileText, LoaderCircle } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CheckCircle2, FileText, LoaderCircle, MessageCircle } from "lucide-react";
+import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { accountInfo, changeEmail, changePassword, sendPasswordReset } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
+import { SUPPORT_TELEGRAM_HANDLE, SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
 import { settingsAnchor } from "@/lib/profile-sections";
 import {
   MIN_PASSWORD_LENGTH,
@@ -282,6 +283,22 @@ export function AccountSettings({ passwordReset = false }: { passwordReset?: boo
           </Link>
         </li>
       </ul>
+
+      <h2 id="settings-support" className="mt-8 scroll-mt-20 text-[17px]">
+        {t.settings.supportTitle}
+      </h2>
+      <div className={card}>
+        <p className="text-sm text-muted-foreground">
+          {t.settings.supportText}{" "}
+          <span className="font-semibold text-foreground">{SUPPORT_TELEGRAM_HANDLE}</span>
+        </p>
+        <Button asChild variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaLgClass}`}>
+          <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
+            <MessageCircle aria-hidden="true" />
+            {t.settings.supportButton}
+          </a>
+        </Button>
+      </div>
     </>
   );
 }
