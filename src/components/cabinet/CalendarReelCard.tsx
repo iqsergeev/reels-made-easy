@@ -14,7 +14,10 @@ import {
   type CalendarEditBlock,
 } from "@/lib/calendar-caption";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
-import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward } from "@/lib/hook-text";
+import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward, stripLeadingHook } from "@/lib/hook-text";
+import { canPublishItem, publishModeForItem, type ConnectedNetworks, type PublishNetwork } from "@/lib/publish-targets";
+import type { ProfileTarget } from "@/lib/profile-sections";
+import { PublishTargetsDialog } from "./PublishTargetsDialog";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
@@ -44,6 +47,9 @@ export function CalendarReelCard({
   onSave,
   onSaved,
   onDelete,
+  connected,
+  onPublish,
+  onOpenProfile,
 }: {
   item: CabinetCalendarItem;
   nowMs: number;
@@ -58,6 +64,16 @@ export function CalendarReelCard({
   onSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
   /** Удалить ролик (строка и файл). Без него кнопки «Удалить» нет. */
   onDelete?: (id: string) => Promise<CalendarDeleteResult>;
+  /** Подключённые сети для диалога «Опубликовать». */
+  connected?: ConnectedNetworks;
+  /** Публикация выбранных сетей через Zernio. Без неё кнопки «Опубликовать» нет. */
+  onPublish?: (p: {
+    id: string;
+    batchId: string;
+    platforms: PublishNetwork[];
+    mode: "now" | "schedule";
+  }) => Promise<{ ok: true } | { ok: false; error: string }>;
+  onOpenProfile?: (section: ProfileTarget) => void;
 }) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -72,7 +88,7 @@ export function CalendarReelCard({
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
-  const [captionDraft, setCaptionDraft] = useState(item.caption);
+  const [captionDraft, setCaptionDraft] = useState(() => stripLeadingHook(item.caption, item.hook));
   const [wordDraft, setWordDraft] = useState(item.codeWord);
   const [rewardDraft, setRewardDraft] = useState(item.reward ?? "");
   const [busy, setBusy] = useState(false);
@@ -82,7 +98,13 @@ export function CalendarReelCard({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [publishing, setPublishing] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const deleteBlocked = calendarDeleteBlock(item.publishStatus);
+  const networks = connected ?? { instagram: null, tiktok: null };
+  const visibleCaption = stripLeadingHook(item.caption, item.hook);
+  const canPublish = Boolean(onPublish && item.batchId && canPublishItem(item.publishStatus));
 
   async function removeReel() {
     if (!onDelete) return;
@@ -103,16 +125,16 @@ export function CalendarReelCard({
   }
 
   useEffect(() => {
-    setCaptionDraft(item.caption);
+    setCaptionDraft(stripLeadingHook(item.caption, item.hook));
     setWordDraft(item.codeWord);
     setRewardDraft(item.reward ?? "");
-  }, [item.caption, item.codeWord, item.reward]);
+  }, [item.caption, item.codeWord, item.reward, item.hook]);
 
   useLayoutEffect(() => {
     setExpanded(false);
     const el = clampRef.current;
-    setOverflow(Boolean(el && el.scrollHeight > el.clientHeight + 1) || captionNeedsExpand(item.caption));
-  }, [item.caption]);
+    setOverflow(Boolean(el && el.scrollHeight > el.clientHeight + 1) || captionNeedsExpand(visibleCaption));
+  }, [visibleCaption]);
 
   const lockedText =
     block === "published"
@@ -125,6 +147,30 @@ export function CalendarReelCard({
 
   function stop(e: MouseEvent) {
     e.stopPropagation();
+  }
+
+  async function sendPublish(platforms: PublishNetwork[]) {
+    if (!onPublish || !item.batchId) return;
+    if (!platforms.length) {
+      setPublishError(t.calendar.publishEmpty);
+      return;
+    }
+    setPublishBusy(true);
+    setPublishError(null);
+    try {
+      const res = await onPublish({
+        id: item.id,
+        batchId: item.batchId,
+        platforms,
+        mode: publishModeForItem(item.scheduledFor, nowMs),
+      });
+      if (!res.ok) setPublishError(res.error || t.calendar.publishError);
+      else setPublishing(false);
+    } catch {
+      setPublishError(t.calendar.publishError);
+    } finally {
+      setPublishBusy(false);
+    }
   }
 
   function onWordChange(value: string) {
@@ -215,6 +261,18 @@ export function CalendarReelCard({
     >
       <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted" onClick={stop}>
         {item.url ? <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} /> : null}
+        {item.url ? (
+          <button
+            type="button"
+            aria-label={t.calendar.watch}
+            className="absolute inset-0 flex items-center justify-center bg-black/25"
+            onClick={() => setWatching(true)}
+          >
+            <span className="flex size-8 items-center justify-center rounded-full bg-black/70 text-white">
+              <Play className="size-4 fill-current" aria-hidden="true" />
+            </span>
+          </button>
+        ) : null}
       </div>
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-center justify-between gap-2">
@@ -236,11 +294,9 @@ export function CalendarReelCard({
             {item.kind === "reach" ? t.calendar.typeReach : item.kind === "expert" ? t.calendar.typeExpert : t.calendar.typeRegular}
           </span>
         </div>
-        <div className="mt-1 text-[13px] leading-snug text-foreground">{item.hook}</div>
-
         {!open && (
           <>
-            {item.caption ? (
+            {visibleCaption ? (
               <div className="mt-1.5">
                 <div className="text-[11px] font-semibold text-muted-foreground">{t.calendar.captionLabel}</div>
                 <div
@@ -250,7 +306,7 @@ export function CalendarReelCard({
                     !expanded && "line-clamp-3",
                   )}
                 >
-                  {item.caption}
+                  {visibleCaption}
                 </div>
                 {showToggle && (
                   <button
@@ -362,11 +418,11 @@ export function CalendarReelCard({
           </div>
         )}
 
-        {/* Смотреть, скачать и удалить ролик — здесь, в дне календаря. */}
+        {/* Опубликовать, скачать и удалить ролик — здесь, в дне календаря. Смотреть - постер. */}
         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={stop}>
-          {item.url && (
-            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => setWatching(true)}>
-              <Play aria-hidden="true" /> {t.calendar.watch}
+          {canPublish && (
+            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => setPublishing(true)}>
+              {t.calendar.publish}
             </Button>
           )}
           {(item.downloadUrl || item.url) && (
@@ -440,6 +496,24 @@ export function CalendarReelCard({
             </div>
           </DialogContent>
         </Dialog>
+        </div>
+      )}
+
+      {canPublish && (
+        <div className="contents" onClick={stop}>
+          <PublishTargetsDialog
+            open={publishing}
+            onOpenChange={(open) => {
+              setPublishing(open);
+              if (!open) setPublishError(null);
+            }}
+            connected={networks}
+            mode={publishModeForItem(item.scheduledFor, nowMs)}
+            busy={publishBusy}
+            error={publishError}
+            onConfirm={(platforms) => void sendPublish(platforms)}
+            {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
+          />
         </div>
       )}
     </div>

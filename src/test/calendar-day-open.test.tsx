@@ -74,8 +74,10 @@ describe("AutopostCalendar day screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "16, 2 ролика" }));
 
     expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
-    expect(screen.getByText("Хук про Челентано")).toBeInTheDocument();
-    expect(screen.getByText("Хук из галереи")).toBeInTheDocument();
+    expect(screen.queryByText("Хук про Челентано")).toBeNull();
+    expect(screen.queryByText("Хук из галереи")).toBeNull();
+    expect(screen.getByText("Охватный")).toBeInTheDocument();
+    expect(screen.getByText("Из галереи")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Смотреть/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Удалить/ })).toHaveLength(2);
@@ -89,7 +91,7 @@ describe("AutopostCalendar day screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "16, 1 ролик" }));
     expect(window.location.search).toBe("?day=2026-11-16");
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
-    expect(screen.queryByText("Хук про Челентано")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
     expect(screen.getByRole("button", { name: "Предыдущий месяц" })).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
@@ -97,8 +99,8 @@ describe("AutopostCalendar day screen", () => {
   it("opens a day from ?day= and keeps other search params", () => {
     window.history.replaceState({}, "", `${window.location.pathname}?studio=reach&day=2026-11-16`);
     renderCalendar();
-    expect(screen.getByText("Хук про Челентано")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
+    expect(screen.getByText("Охватный")).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get("studio")).toBe("reach");
     expect(new URLSearchParams(window.location.search).get("day")).toBe("2026-11-16");
   });
@@ -106,12 +108,12 @@ describe("AutopostCalendar day screen", () => {
   it("closes the day when the browser fires popstate", () => {
     renderCalendar();
     fireEvent.click(screen.getByRole("button", { name: "16, 1 ролик" }));
-    expect(screen.getByText("Хук про Челентано")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
     act(() => {
       window.history.replaceState({ calendarDay: null }, "", window.location.pathname);
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
-    expect(screen.queryByText("Хук про Челентано")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
     expect(screen.getByRole("button", { name: "Предыдущий месяц" })).toBeInTheDocument();
   });
 

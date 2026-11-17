@@ -8,6 +8,7 @@ import { ReelPosterPreview } from "./ReelPosterPreview";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { publishOutputs, type CabinetOutput } from "@/lib/cabinet.functions";
+import { defaultPublishTargets } from "@/lib/publish-targets";
 import { type Plan } from "@/lib/plan";
 import { SOURCE_ACCEPT } from "@/lib/upload-queue";
 import { readySummary } from "@/lib/ready-summary";
@@ -26,6 +27,7 @@ export function BatchReady({
   demoRemaining = 0,
   autopostActive = false,
   instagramConnected = false,
+  tiktokConnected = false,
   onChanged,
   onNewBatch,
   onOpenProfile,
@@ -44,6 +46,7 @@ export function BatchReady({
   /** Аддон автопубликации: без него кнопки публикации в Zernio скрыты. */
   autopostActive?: boolean;
   instagramConnected?: boolean;
+  tiktokConnected?: boolean;
   onChanged: () => void;
   /** Запасной путь без встроенной загрузки: открыть экран загрузки. */
   onNewBatch: () => void;
@@ -101,7 +104,19 @@ export function BatchReady({
     setBusy("all");
     setMessage("");
     try {
-      const res = await publish({ data: { batchId, outputIds: ids, mode: "schedule", periodDays: period.days as 7 | 14 | 30 } });
+      const platforms = defaultPublishTargets({
+        instagram: instagramConnected ? { username: "" } : null,
+        tiktok: tiktokConnected ? { username: "" } : null,
+      });
+      const res = await publish({
+        data: {
+          batchId,
+          outputIds: ids,
+          mode: "schedule",
+          periodDays: period.days as 7 | 14 | 30,
+          ...(platforms.length ? { platforms } : {}),
+        },
+      });
       if (!res.ok) setMessage(t.serverError(res.error));
       else if (res.failed) setMessage(t.ready.failedSome(res.failed));
       else setMessage(t.ready.scheduled(t.periods[period.id].short));
@@ -172,7 +187,7 @@ export function BatchReady({
 
       {!demo && (
         <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {autopostActive && instagramConnected && pending.length > 0 && summary.added > 0 && (
+          {autopostActive && (instagramConnected || tiktokConnected) && pending.length > 0 && summary.added > 0 && (
             <Button
               variant="outline"
               size="xl"
@@ -184,7 +199,7 @@ export function BatchReady({
               {t.ready.publishAll}
             </Button>
           )}
-          {autopostActive && !instagramConnected && (
+          {autopostActive && !instagramConnected && !tiktokConnected && (
             <ProfileGate
               className="w-full basis-full"
               text={t.ready.needInstagram}

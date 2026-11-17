@@ -84,9 +84,9 @@ describe("calendar reel types", () => {
     const chips = screen.getAllByText(/^(Охватный|Из галереи|Экспертный)$/);
     // На экране дня легенда сетки скрыта: остаются только чипы на карточках.
     expect(chips).toHaveLength(3);
-    const cardOf = (hook: string) => screen.getByText(hook).closest(".flex.cursor-pointer");
-    expect(cardOf("Охватный хук")).toHaveTextContent("Охватный");
-    expect(cardOf("Хук на видео клиента")).toHaveTextContent("Из галереи");
-    expect(cardOf("Экспертный хук")).toHaveTextContent("Экспертный");
+    const cardOf = (time: string) => screen.getByText(time).closest(".flex.cursor-pointer");
+    expect(cardOf("09:00")).toHaveTextContent("Охватный");
+    expect(cardOf("13:00")).toHaveTextContent("Из галереи");
+    expect(cardOf("18:00")).toHaveTextContent("Экспертный");
   });
 });

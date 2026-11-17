@@ -7,6 +7,7 @@ import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFr
 import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { captionWord, hookForVideo } from "./hook-text";
+import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
@@ -48,6 +49,8 @@ export type CabinetOutput = {
 
 export type CabinetCalendarItem = {
   id: string;
+  /** Партия ролика: нужна, чтобы опубликовать из карточки «Библиотеки». */
+  batchId?: string;
   hook: string;
   /** Подпись к посту: сохранённая или собранная из хука и кодового слова. */
   caption: string;
@@ -391,6 +394,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         const row = r as typeof r & { caption?: string | null };
         return {
           id: r.id,
+          batchId: r.batch_id,
           hook: hookForVideo(r.hook_text),
           caption: captionForRow(row),
           codeWord: wordForRow(r),
@@ -478,7 +482,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     };
   });
 
-/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своим Instagram. */
+/** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своими подключёнными аккаунтами. */
 export const publishOutputs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -488,6 +492,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
         outputIds: z.array(z.string().uuid()).min(1).max(500),
         mode: z.enum(["now", "schedule"]),
         periodDays: z.union([z.literal(7), z.literal(14), z.literal(30)]),
+        platforms: z.array(z.enum(["instagram", "tiktok"])).min(1).max(2).optional(),
       })
       .parse(d),
   )
@@ -572,15 +577,34 @@ export const publishOutputs = createServerFn({ method: "POST" })
 
     const { createVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Только свой Instagram: общий аккаунт Zernio для календарной публикации не используем.
-    const { data: own } = await supabaseAdmin
+    // Только аккаунты из профиля пользователя: общий аккаунт Zernio не используем.
+    const { data: own, error: ownError } = await supabaseAdmin
       .from("profiles")
-      .select("zernio_account_id")
+      .select("zernio_account_id, zernio_tiktok_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (!own?.zernio_account_id)
-      return { ok: false as const, error: "Подключи свой Instagram, чтобы публиковать по расписанию." };
-    const account = { id: own.zernio_account_id, platform: "instagram" };
+    const ids: Partial<Record<PublishNetwork, string | null>> = {
+      instagram: own?.zernio_account_id ?? null,
+      tiktok: own?.zernio_tiktok_account_id ?? null,
+    };
+    if (ownError && isMissingColumn(ownError)) {
+      const retry = await supabaseAdmin
+        .from("profiles")
+        .select("zernio_account_id")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      ids.instagram = retry.data?.zernio_account_id ?? null;
+      ids.tiktok = null;
+    }
+    const requested: PublishNetwork[] =
+      data.platforms ??
+      defaultPublishTargets({
+        instagram: ids.instagram ? { username: "" } : null,
+        tiktok: ids.tiktok ? { username: "" } : null,
+      });
+    const accounts = resolvePublishAccounts(requested, ids);
+    if (!accounts.length)
+      return { ok: false as const, error: "Подключи Instagram или TikTok в «Профиле», чтобы публиковать." };
 
     let published = 0;
     let failed = 0;
@@ -597,7 +621,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
       try {
         if (!signed) throw new Error("sign failed");
         const post = await createVideoPost(key, {
-          account,
+          accounts,
           videoUrl: signed.signedUrl,
           caption: displayReelCaption(
             row.hook_text,
@@ -609,7 +633,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
             reelCaptionFallback(batchInfo?.kind, row.hook_text),
           ),
           scheduledFor: when,
-          idempotencyKey: `${row.id}-${when ?? "now"}`,
+          idempotencyKey: publishIdempotencyKey(row.id, when, accounts.map((a) => a.platform)),
         });
         await supabaseAdmin
           .from("reel_batch_outputs")

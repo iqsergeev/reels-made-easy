@@ -8,7 +8,7 @@ import { LangProvider } from "@/lib/i18n";
 
 const nowMs = new Date("2026-11-16T12:00:00+03:00").getTime();
 const hook = "Клиенту не нужна твоя консультация — ему нужно решение";
-const caption = `${hook}\n\nНапиши «ГАЙД» в комментариях\n\nДополнительный абзац, чтобы подпись не уместилась в три строки и появилась ссылка «Показать полностью».`;
+const caption = `${hook}\n\nНапиши «ГАЙД» в комментариях\n\nДополнительный абзац, чтобы подпись не уместилась в три строки и появилась ссылка «Показать полностью».\n\nЕщё одна строка про оффер, чтобы после снятия хука текст всё ещё был длинным.`;
 
 function item(over: Partial<CabinetCalendarItem> = {}): CabinetCalendarItem {
   return {
@@ -58,9 +58,9 @@ afterEach(() => {
 });
 
 describe("CalendarReelCard", () => {
-  it("shows a clamped caption and a code-word chip under the hook", () => {
+  it("shows a clamped caption and a code-word chip, and does not repeat the on-video hook", () => {
     renderCard();
-    expect(screen.getByText(hook)).toBeInTheDocument();
+    expect(screen.queryByText(hook)).toBeNull();
     expect(screen.getByText("Описание")).toBeInTheDocument();
     expect(screen.getByText("Показать полностью")).toBeInTheDocument();
     expect(screen.getByText("ГАЙД")).toBeInTheDocument();
@@ -76,7 +76,7 @@ describe("CalendarReelCard", () => {
 
   it("opens an editor on card click and saves caption and code word", async () => {
     const { onSave, onSaved } = renderCard();
-    fireEvent.click(screen.getByText(hook));
+    fireEvent.click(screen.getByText("Описание"));
     expect(screen.getByRole("button", { name: "Сохранить" })).toBeInTheDocument();
     const captionField = screen.getByRole("textbox", { name: "Описание" });
     const wordField = screen.getByRole("textbox", { name: "Кодовое слово" });
@@ -128,7 +128,7 @@ describe("CalendarReelCard", () => {
         />
       </LangProvider>,
     );
-    fireEvent.click(screen.getByText(hook));
+    fireEvent.click(screen.getByText("Описание"));
     expect(screen.queryByRole("button", { name: "Сохранить" })).toBeNull();
     expect(screen.getByText(why)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Описание" })).toBeDisabled();
@@ -143,7 +143,7 @@ describe("CalendarReelCard", () => {
       captionSaved: false as const,
     }));
     renderCard({ captionPersistable: false, onSave });
-    fireEvent.click(screen.getByText(hook));
+    fireEvent.click(screen.getByText("Описание"));
     expect(screen.getByText(/Своё описание скоро можно будет сохранить/)).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Описание" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: "Кодовое слово" })).toBeEnabled();
@@ -173,5 +173,39 @@ describe("CalendarReelCard", () => {
   it("defaults the fixture to the ordinary type chip", () => {
     renderCard();
     expect(screen.getByText("Из галереи")).toBeInTheDocument();
+  });
+
+  it("puts a play button on the thumbnail and opens the same player as before", () => {
+    renderCard({ item: item({ url: "https://example.test/r.mp4" }) });
+    expect(screen.queryByRole("button", { name: "Опубликовать" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Смотреть" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("replaces «Смотреть» with «Опубликовать» and lists connected networks, all checked", async () => {
+    const onPublish = vi.fn(async () => ({ ok: true as const }));
+    renderCard({
+      item: item({
+        url: "https://example.test/r.mp4",
+        batchId: "22222222-2222-2222-2222-222222222222",
+        scheduledFor: "2026-11-18T18:00:00+03:00",
+      }),
+      connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
+      onPublish,
+    });
+    expect(screen.getByRole("button", { name: "Смотреть" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать" }));
+    expect(screen.getByText("Куда опубликовать")).toBeInTheDocument();
+    expect(screen.getByText("@alex.sergeev_live")).toBeInTheDocument();
+    expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать по расписанию" }));
+    await waitFor(() => {
+      expect(onPublish).toHaveBeenCalledWith({
+        id: "11111111-1111-1111-1111-111111111111",
+        batchId: "22222222-2222-2222-2222-222222222222",
+        platforms: ["instagram", "tiktok"],
+        mode: "schedule",
+      });
+    });
   });
 });

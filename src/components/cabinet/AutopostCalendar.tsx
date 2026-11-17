@@ -21,6 +21,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard, type CalendarDeleteResult } from "./CalendarReelCard";
+import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
@@ -63,6 +64,8 @@ export function AutopostCalendar({
   onDeleteReel,
   tab: tabProp,
   onTab,
+  connected,
+  onPublish,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -96,6 +99,13 @@ export function AutopostCalendar({
   /** Открытая вкладка «Библиотеки». Без неё - своя: «Готовые ролики», а по ссылке на день - «Календарь». */
   tab?: LibraryTab;
   onTab?: (tab: LibraryTab) => void;
+  connected?: ConnectedNetworks;
+  onPublish?: (p: {
+    id: string;
+    batchId: string;
+    platforms: PublishNetwork[];
+    mode: "now" | "schedule";
+  }) => Promise<{ ok: true } | { ok: false; error: string }>;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -243,6 +253,9 @@ export function AutopostCalendar({
             tone={captionTone}
             {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
             {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
+            {...(connected ? { connected } : {})}
+            {...(onPublish ? { onPublish } : {})}
+            onOpenProfile={onOpenProfile}
             onSave={async ({ id, caption, codeWord, reward }) => {
               const res = await saveCaption({ data: { outputId: id, caption, codeWord, reward } });
               if (!res.ok) return { ok: false as const, error: res.error };

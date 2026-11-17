@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
+  publishOutputs,
   type CabinetBatch,
   type CabinetCalendarItem,
   type CabinetOutput,
@@ -207,6 +208,7 @@ function CabinetPage() {
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
+  const publishReels = useServerFn(publishOutputs);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки аккаунта» на нужном разделе. */
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
@@ -874,6 +876,7 @@ function CabinetPage() {
               demoRemaining={demoRemaining}
               autopostActive={autopostActive}
               instagramConnected={Boolean(instagram)}
+              tiktokConnected={Boolean(tiktok)}
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
               onOpenProfile={openProfile}
@@ -980,6 +983,14 @@ function CabinetPage() {
                 setPostingSlots(slots);
                 // Перенесённые ролики — сразу в «Календарь» и «Студию».
                 void refresh(false);
+              }}
+              connected={{ instagram, tiktok }}
+              onPublish={async ({ id, batchId, platforms, mode }) => {
+                const res = await publishReels({
+                  data: { batchId, outputIds: [id], mode, periodDays: 7, platforms },
+                });
+                if (res.ok) void refresh(false);
+                return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
               }}
             />
           )}
