@@ -10,6 +10,9 @@ const payment = base.extend({
   eventType: z.enum(["payment.success", "subscription.recurring.payment.success"]),
   status: z.string().max(100),
   timestamp: date,
+  // Сумма и валюта оплаты - только для реферальных начислений; на доступ не влияют.
+  amount: z.unknown().optional(),
+  currency: z.unknown().optional(),
 });
 const cancellation = base.extend({
   eventType: z.literal("subscription.cancelled"),
@@ -33,11 +36,35 @@ export type SubscriptionUpdate = {
   p_contract_id: string;
 };
 
+/** Успешная оплата подписки - для начисления пригласившему (50%). */
+export type PaidEvent = {
+  email: string;
+  paymentId: string;
+  eventType: "payment.success" | "subscription.recurring.payment.success";
+  amount: number;
+  currency: string;
+};
+
+/** Сумма из вебхука: число или строка с числом; иначе null (начисление пропускаем). */
+export function paidAmount(raw: unknown): number | null {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  return Number.isFinite(n) && n > 0 && n < 10_000_000 ? Math.round(n * 100) / 100 : null;
+}
+
+export function paidCurrency(raw: unknown): string {
+  return typeof raw === "string" && /^[A-Za-z]{3}$/.test(raw.trim()) ? raw.trim().toUpperCase() : "RUB";
+}
+
 type Dependencies = {
   webhookKey?: string | undefined;
   apiKey?: string | undefined;
   fetchInvoice: typeof fetch;
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
+  /**
+   * Вызывается только после успешной обработки оплаты (доступ уже выдан).
+   * Ошибка здесь не меняет ответ вебхука и логику оплаты - только пишется в лог.
+   */
+  onPaid?: ((event: PaidEvent) => Promise<unknown>) | undefined;
 };
 
 export async function handleLavaWebhook(request: Request, deps: Dependencies): Promise<Response> {
@@ -64,6 +91,7 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   if (!parsed.success) return new Response("Invalid event", { status: 400 });
   const event = parsed.data;
   let update: SubscriptionUpdate;
+  let paid: PaidEvent | null = null;
   if (event.eventType === "subscription.cancelled") {
     update = {
       p_email: event.buyer.email, p_status: "cancelled", p_expires_at: event.willExpireAt,
@@ -88,10 +116,25 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
       p_expires_at: invoice.data.subscriptionDetails.expiredAt,
       p_event_at: event.timestamp, p_contract_id: event.contractId,
     };
+    const amount = paidAmount(event.amount);
+    if (update.p_status === "active" && amount !== null) {
+      paid = {
+        email: event.buyer.email, paymentId: event.contractId, eventType: event.eventType,
+        amount, currency: paidCurrency(event.currency),
+      };
+    }
   }
   const result = await deps.apply(update);
   // Keep retries available if payment arrived before the buyer registered.
   if (result === "user_not_found") return new Response("Account not found", { status: 409 });
   if (result !== "applied" && result !== "duplicate_or_older") return new Response("Update failed", { status: 500 });
+  if (paid && deps.onPaid) {
+    // Начисление идемпотентно по id платежа (contractId), повтор вебхука второй раз не начислит.
+    try {
+      await deps.onPaid(paid);
+    } catch {
+      console.error("referral earning failed");
+    }
+  }
   return new Response("OK", { status: 200 });
 }

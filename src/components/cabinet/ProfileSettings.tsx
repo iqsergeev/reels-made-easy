@@ -1,13 +1,13 @@
-import { ChevronRight, Gift, Settings } from "lucide-react";
+import { ChevronRight, Settings } from "lucide-react";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { InstagramAccountCard } from "./InstagramAccountCard";
+import { ReferralCard } from "./ReferralCard";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
 
 const card = "rounded-lg border border-border bg-card p-4 sm:p-5";
-const section = "mb-8 max-w-[720px] scroll-mt-20";
 
 export type ProfileSettingsProps = {
   brief: Brief;
@@ -22,6 +22,8 @@ export type ProfileSettingsProps = {
   onDisconnect: () => void;
   /** Ссылка внизу вкладки: «Настройки аккаунта» (язык, почта, пароль, документы). */
   onOpenAccountSettings?: () => void;
+  /** false - не грузить реферальный блок (тесты без сервера). */
+  showReferral?: boolean;
 };
 
 /**
@@ -50,22 +52,8 @@ export function ProfileSettings(p: ProfileSettingsProps) {
         onDisconnect={p.onDisconnect}
       />
 
-      <section
-        id={profileAnchor("referral")}
-        aria-label={t.profile.referralTitle}
-        className={section}
-      >
-        <h3 className="text-[17px] font-semibold">{t.profile.referralTitle}</h3>
-        <div className={`mt-3 flex items-start gap-3 text-sm ${card}`}>
-          <Gift className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
-          <div>
-            <span className="mr-2 inline-flex min-h-5 items-center rounded-full bg-peach px-2 text-[11px] font-bold text-peach-foreground">
-              {t.studio.soon}
-            </span>
-            <span className="text-muted-foreground">{t.profile.referralSoon}</span>
-          </div>
-        </div>
-      </section>
+      {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
+      {p.showReferral !== false && <ReferralCard />}
 
       {p.onOpenAccountSettings && (
         <button
