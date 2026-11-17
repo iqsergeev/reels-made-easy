@@ -79,6 +79,9 @@ export function CabinetNav({ screen, onGo }: NavProps) {
 
 /** Нижняя панель — только на телефоне. Большим пальцем дотянуться проще,
  *  чем до меню наверху, поэтому разделы живут внизу экрана. */
+/** Высота нижней панели без safe-area: кнопки 60px + верхняя граница 1px. К ней прижата плашка «Оформить подписку». */
+export const TAB_BAR_HEIGHT_PX = 61;
+
 export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
   const t = useT();
   const count = inWork(queue);
@@ -89,7 +92,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       {/* Три раздела: держим их по центру, чтобы на планшете не разъезжались по краям. */}
-      <div className="mx-auto flex max-w-[480px]">
+      <div className="mx-auto flex h-[60px] max-w-[480px]">
         {SECTIONS.map((s) => {
           const active = isActive(s.id, screen);
           return (
@@ -99,7 +102,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
               onClick={() => onGo(s.id)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-[60px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-center text-[11px] font-semibold leading-tight transition-colors",
+                "flex h-[60px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 px-1 text-center text-[11px] font-semibold leading-tight transition-colors",
                 active ? "text-brand" : "text-muted-foreground",
               )}
             >
