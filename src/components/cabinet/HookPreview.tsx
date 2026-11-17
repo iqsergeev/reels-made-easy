@@ -31,6 +31,8 @@ export function HookPreview({
   eyebrow,
   title,
   confirmLabel,
+  codeWords = true,
+  stickyBarClassName,
 }: {
   clips: UploadedClip[];
   brief: Brief;
@@ -43,15 +45,24 @@ export function HookPreview({
   eyebrow?: string | undefined;
   title?: string | undefined;
   confirmLabel?: string | undefined;
+  /**
+   * false - воронка нового пользователя: без кодовых слов и «что получит подписчик».
+   * Ролики собираются без слова, профиль не трогаем: слова добавляют потом в кабинете.
+   */
+  codeWords?: boolean;
+  /** Своя липкая панель кнопки (в воронке нет нижних вкладок - кнопка у самого низа). */
+  stickyBarClassName?: string | undefined;
 }) {
   const { lang } = useLang();
   const t = useT();
   const generate = useServerFn(generateHookPreview);
   const queueBatch = useServerFn(createReelBatch);
   const storeCodeWord = useServerFn(saveCodeWord);
-  const [mode, setMode] = useState<CodeWordMode>(brief.codeWordMode);
-  const [codeWord, setCodeWord] = useState(brief.codeWordMode === "none" ? "" : normalizeCodeWord(brief.codeWord));
-  const [reward, setReward] = useState(() => optionalReward(brief.codeWordReward));
+  const [mode, setMode] = useState<CodeWordMode>(codeWords ? brief.codeWordMode : "none");
+  const [codeWord, setCodeWord] = useState(
+    !codeWords || brief.codeWordMode === "none" ? "" : normalizeCodeWord(brief.codeWord),
+  );
+  const [reward, setReward] = useState(() => (codeWords ? optionalReward(brief.codeWordReward) : ""));
   /** Слова роликов в режиме «своё на каждый»; пустое — слово «на все». */
   const [words, setWords] = useState<string[]>(() => clips.map(() => ""));
   /** Офферы роликов в том же режиме; пустое — оффер «на все». */
@@ -121,6 +132,7 @@ export function HookPreview({
       current.map((h, i) => (h ? retargetHook(h, prev[i] ?? eff[i]!, eff[i]!, lang, brief.tone) : h)),
     );
     applied.current = eff;
+    if (!codeWords) return eff;
     onCodeWord({
       codeWord: nextMode === "none" ? "" : normalizeCodeWord(nextWord),
       codeWordMode: nextMode,
@@ -139,10 +151,12 @@ export function HookPreview({
     try {
       const word = mode === "none" ? "" : normalizeCodeWord(codeWord);
       const gifts = resolveRewards(mode, reward, rewards, clips.length);
-      void storeCodeWord({
-        data: { ...(word ? { codeWord: word } : {}), mode, reward },
-      }).catch(() => undefined);
-      onCodeWord({ codeWord: word, codeWordMode: mode, codeWordReward: reward });
+      if (codeWords) {
+        void storeCodeWord({
+          data: { ...(word ? { codeWord: word } : {}), mode, reward },
+        }).catch(() => undefined);
+        onCodeWord({ codeWord: word, codeWordMode: mode, codeWordReward: reward });
+      }
       const result = await queueBatch({
         data: {
           assets: clips.map((c, i) => ({
@@ -178,6 +192,7 @@ export function HookPreview({
       <h1 className="mt-2 text-[32px] leading-tight">{title ?? t.hooks.title}</h1>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
+        {codeWords && (
         <CodeWordPicker
           mode={mode}
           word={codeWord}
@@ -205,6 +220,7 @@ export function HookPreview({
           }}
           rewardPersistable={rewardPersistable}
         />
+        )}
         <Button
           variant="outline"
           size="lg"
@@ -308,7 +324,7 @@ export function HookPreview({
       )}
 
       {/* «Собрать готовые ролики» прилипает к низу экрана, как «Собрать» в охватных. */}
-      <div className={cabinetStickyBarClass} data-sticky-cta="">
+      <div className={stickyBarClassName ?? cabinetStickyBarClass} data-sticky-cta="">
         <Button
           variant="hero"
           size="xl"

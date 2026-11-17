@@ -24,6 +24,7 @@ import {
   saveReachBackings,
   type ReachBacking,
 } from "@/lib/reach-section.functions";
+import { funnelBackingPath } from "@/lib/funnel-clean";
 import { BackingExamples } from "./BackingExamples";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 
@@ -50,7 +51,8 @@ export type BackingLibrary = {
   primary: ReachBacking | null;
   toggle: (path: string) => void;
   reload: () => Promise<void>;
-  upload: (file: File, onProgress: (percent: number) => void) => Promise<ReachBacking>;
+  /** folder "funnel" - подложка из воронки нового пользователя (первая сборка без водяного знака). */
+  upload: (file: File, onProgress: (percent: number) => void, opts?: { folder?: "funnel" }) => Promise<ReachBacking>;
   remove: (path: string) => Promise<{ ok: boolean; error?: string }>;
   /** Подложка ушла в ролик: она становится «Последней» и первой в списке. */
   markUsed: (path: string) => void;
@@ -137,14 +139,17 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
   }, []);
 
   const upload = useCallback(
-    async (file: File, onProgress: (percent: number) => void) => {
+    async (file: File, onProgress: (percent: number) => void, opts?: { folder?: "funnel" }) => {
       if (!userId.current) {
         const { data: session } = await supabase.auth.getSession();
         userId.current = session.session?.user.id ?? null;
       }
       if (!userId.current) throw new Error("No session");
       const contentType = videoContentType(file) ?? "video/mp4";
-      const path = `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
+      const path =
+        opts?.folder === "funnel"
+          ? funnelBackingPath(userId.current, crypto.randomUUID(), file.name)
+          : `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
       inFlight.current += 1;
       try {
         await createVideoUpload({

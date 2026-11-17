@@ -1,3 +1,4 @@
+import { funnelCopyKey, isFunnelSourcePath } from "./funnel-clean";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -118,7 +119,10 @@ export const createReelBatch = createServerFn({ method: "POST" })
         objectPaths.push(asset.path);
         continue;
       }
-      const copyPath = sourceCopyPath(context.userId, asset.name);
+      // Копия подложки из воронки сохраняет метку: первая сборка воронки - без водяного знака.
+      const copyPath = isFunnelSourcePath(context.userId, asset.path)
+        ? sourceCopyPath(context.userId, asset.name, funnelCopyKey())
+        : sourceCopyPath(context.userId, asset.name);
       const { error: copyError } = await bucket.copy(asset.path, copyPath);
       if (copyError) {
         console.error("gallery source copy failed", copyError);

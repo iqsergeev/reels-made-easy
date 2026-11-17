@@ -121,5 +121,23 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       if (error) return false;
       return hasActiveSubscription(data);
     },
+    async earlierBatches(userId, batchId) {
+      const { data: self, error: selfError } = await db
+        .from("reel_batches")
+        .select("created_at")
+        .eq("id", batchId)
+        .maybeSingle();
+      if (selfError || !self) throw new Error("Batch read failed");
+      const { count, error } = await db
+        .from("reel_batches")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .neq("id", batchId)
+        .neq("status", "failed")
+        .lte("created_at", self.created_at);
+      // Ошибка чтения - считаем, что сборки были: лучше знак, чем бесплатный чистый ролик.
+      if (error) throw new Error("Batches count failed");
+      return count ?? 0;
+    },
   };
 }

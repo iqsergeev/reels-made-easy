@@ -68,3 +68,7 @@ export { Button, buttonVariants };
  */
 export const cabinetStickyBarClass =
   "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-[calc(68px+var(--cta-stack,0px)+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+var(--cta-stack,0px))]";
+
+/** Та же липкая панель без нижних вкладок (воронка нового пользователя): у самого низа экрана. */
+export const funnelStickyBarClass =
+  "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-[calc(0.5rem+env(safe-area-inset-bottom))] lg:bottom-4";

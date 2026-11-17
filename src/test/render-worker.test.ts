@@ -220,6 +220,38 @@ describe("render worker API", () => {
     expect(hasActivePlan).toHaveBeenCalledWith(owner);
     expect(body).not.toHaveProperty("watermark_text");
   });
+  it("claim omits watermark_text for the first build from the new-user funnel", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([{ object_path: `${owner}/funnel/abc-source.mp4`, file_name: "source.mp4" }]);
+    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
+    const earlierBatches = vi.fn().mockResolvedValue(0);
+    (s.store as WorkerStore).earlierBatches = earlierBatches;
+    const body = await (await s.run()).json();
+    expect(earlierBatches).toHaveBeenCalledWith(owner, id);
+    expect(body).not.toHaveProperty("watermark_text");
+  });
+  it("claim keeps the demo watermark for funnel videos used after the first build", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([{ object_path: `${owner}/reach/funnel-ab12cd34-source.mp4`, file_name: "source.mp4" }]);
+    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
+    (s.store as WorkerStore).earlierBatches = vi.fn().mockResolvedValue(1);
+    expect((await (await s.run()).json()).watermark_text).toBe("Хитрые Reels · демо");
+  });
+  it("claim keeps the demo watermark for regular cabinet uploads and does not count batches", async () => {
+    const s = setup("claim");
+    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
+    const earlierBatches = vi.fn().mockResolvedValue(0);
+    (s.store as WorkerStore).earlierBatches = earlierBatches;
+    expect((await (await s.run()).json()).watermark_text).toBe("Хитрые Reels · демо");
+    expect(earlierBatches).not.toHaveBeenCalled();
+  });
+  it("claim keeps the demo watermark when the batch count read fails", async () => {
+    const s = setup("claim");
+    s.store.assets.mockResolvedValue([{ object_path: `${owner}/funnel/abc-source.mp4`, file_name: "source.mp4" }]);
+    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
+    (s.store as WorkerStore).earlierBatches = vi.fn().mockRejectedValue(new Error("db"));
+    expect((await (await s.run()).json()).watermark_text).toBe("Хитрые Reels · демо");
+  });
 });
 import { scheduleSlots } from "@/lib/cabinet-content";
 describe("publish schedule", () => {
