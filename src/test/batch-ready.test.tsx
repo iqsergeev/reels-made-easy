@@ -98,7 +98,7 @@ describe("BatchReady: пропущенные битые видео", () => {
   it("tells the client one video was skipped because the file is damaged", () => {
     renderReady(undefined, 1);
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "1 видео не удалось обработать - файл повреждён. Загрузите его заново или выберите другое видео.",
+      "1 видео не удалось обработать - файл повреждён. Загрузи его заново или выбери другое видео.",
     );
   });
   it("uses the plural for several skipped videos", () => {

@@ -17,7 +17,7 @@ const row = (path: string, created: string, used: string | null = null, type = "
   last_used_at: used,
 });
 
-describe("«Ваши подложки»", () => {
+describe("«Твои подложки»", () => {
   it("accepts only own paths outside reach/ copies", () => {
     expect(isOwnBackingPath(uid, `${uid}/1-a.mp4`)).toBe(true);
     expect(isOwnBackingPath(uid, `${uid}/reach/x-a.mp4`)).toBe(false);

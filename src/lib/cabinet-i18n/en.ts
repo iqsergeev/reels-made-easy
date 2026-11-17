@@ -132,7 +132,7 @@ export const en: CabinetDict = {
   nav: {
     sections: "Dashboard sections",
     reels: "Studio",
-    calendar: "Calendar",
+    library: "Library",
     profile: "Profile",
     inWorkTitle: "In progress",
     loading: "Loading…",
@@ -202,10 +202,6 @@ export const en: CabinetDict = {
     tooMany: (max: number) => `Up to ${max} videos, we took the first ones.`,
     nicheTitle: "Pick your niche",
     nicheLead: "We'll write the hooks for it.",
-    igTitle: "Instagram",
-    igLead: "Upload a screenshot of your Instagram profile or connect Instagram now - the hooks will be more precise. You can do it later in «Profile».",
-    igConnected: (name: string) => `Instagram connected: @${name}`,
-    later: "Later",
     generateTitle: "Let's generate hook titles",
     generateLead: (n: number) =>
       `The service will write a catchy title for ${n === 1 ? "your base video" : `each of your ${n} base videos`} for your niche.`,
@@ -214,6 +210,15 @@ export const en: CabinetDict = {
     hooksTitle: "Hook titles for your videos",
     build: "Build videos",
     buildTitle: "Building your reels",
+    benefitsTitle: "Also in Clever Reels",
+    benefits: [
+      "Generate as many reels with hooks and headlines as you like.",
+      "A ready library of high-reach reels that adapt to your base videos.",
+      "Expert reels on your own video.",
+      "Auto-posting to Instagram.",
+      "Content calendar: the system publishes reels on schedule by itself.",
+      "Set it up once - then everything runs without you. No more figuring out what to post or spending time on it.",
+    ] as readonly string[],
     buildLead: "It usually takes a few minutes. Keep this page open - ready reels will show up here.",
     buildQueued: "Queued",
     buildMontage: "Editing",
@@ -277,7 +282,7 @@ export const en: CabinetDict = {
   upload: {
     examplesTitle: "Backdrop examples",
     examplesHint:
-      "A vertical 5-15 second video with you in the frame, no text, and free space at the top and bottom for the headline.",
+      "A vertical 6-10 second video with you in the frame, no text, and free space at the top and bottom for the headline.",
     examples: [
       "In the car, gesturing at the camera",
       "Driving",
@@ -455,6 +460,7 @@ export const en: CabinetDict = {
     uploadRetry: "Retry",
     dismissUpload: (name: string) => `Remove ${name}`,
     broken: (names: string) => `The file is damaged or unreadable, not uploaded: ${names}.`,
+    short: "The video is shorter than 6 seconds - the reel will be short. 6-10 seconds works best, but this is fine too.",
   },
 
   reach: {
@@ -534,6 +540,16 @@ export const en: CabinetDict = {
     paidUntil: (date) => `Plan active until ${date}`,
     daysLeft: (n) => (n > 0 ? `${n} ${n === 1 ? "day" : "days"} left` : "Expires today"),
     renew: "Renew",
+  },
+
+  library: {
+    title: "Library",
+    tabs: "Library sections",
+    ready: "Ready reels",
+    calendar: "Calendar",
+    readyEmpty: "No ready reels yet - they will show up here on their own.",
+    readyCount: (n: number) => `${n} ${n === 1 ? "reel" : "reels"}`,
+    more: "Show more",
   },
 
   calendar: {

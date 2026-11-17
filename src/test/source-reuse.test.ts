@@ -8,7 +8,7 @@ describe("повторная подложка в «Роликах из гале�
     expect(pathsNeedingCopy(["u/a.mp4"], []).size).toBe(0);
   });
 
-  it("puts the copy into the service folder that «Ваши подложки» skips", () => {
+  it("puts the copy into the service folder that «Твои подложки» skips", () => {
     const path = sourceCopyPath("u1", "ex1.mp4", "abcd1234");
     expect(path).toBe("u1/reach/abcd1234-ex1.mp4");
     expect(isOwnBackingPath("u1", path)).toBe(false);

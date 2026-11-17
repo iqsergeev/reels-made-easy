@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   FUNNEL_START,
   FUNNEL_STEPS,
+  FUNNEL_TOTAL,
   backingRoom,
   buildOutcome,
   canLeaveBackings,
   clearFunnel,
   funnelStepNumber,
+  migrateStep,
   readFunnel,
   resumeFunnel,
   shouldEnterFunnel,
@@ -16,18 +18,26 @@ import {
 const idle = { activeBatches: 0, readyId: null, latestId: null, latestStatus: null };
 
 describe("new user funnel rules", () => {
-  it("has seven steps in the order Alexandr asked for", () => {
-    expect(FUNNEL_STEPS).toEqual([
-      "backings",
-      "niche",
-      "instagram",
-      "generate",
-      "hooks",
-      "build",
-      "final",
-    ]);
+  it("has six steps in the order Alexandr asked for, no Instagram step", () => {
+    expect(FUNNEL_STEPS).toEqual(["backings", "niche", "generate", "hooks", "build", "final"]);
+    expect(FUNNEL_TOTAL).toBe(6);
     expect(funnelStepNumber("backings")).toBe(1);
-    expect(funnelStepNumber("final")).toBe(7);
+    expect(funnelStepNumber("generate")).toBe(3);
+    expect(funnelStepNumber("final")).toBe(6);
+  });
+
+  it("moves a saved Instagram step to hook generation", () => {
+    expect(migrateStep("instagram")).toBe("generate");
+    expect(migrateStep("niche")).toBe("niche");
+    const mem = new Map<string, string>([
+      ["hr-funnel:u9", JSON.stringify({ step: "instagram", paths: ["a"] })],
+    ]);
+    const kv = {
+      getItem: (k: string) => mem.get(k) ?? null,
+      setItem: (k: string, v: string) => void mem.set(k, v),
+      removeItem: (k: string) => void mem.delete(k),
+    };
+    expect(readFunnel(kv, "u9")?.step).toBe("generate");
   });
 
   it("needs 1 to 3 base videos on step 1", () => {
@@ -58,9 +68,9 @@ describe("new user funnel rules", () => {
       removeItem: (k: string) => void mem.delete(k),
     };
     expect(readFunnel(kv, "u1")).toBeNull();
-    writeFunnel(kv, "u1", { step: "instagram", paths: ["a", "b", "c", "d"] });
+    writeFunnel(kv, "u1", { step: "generate", paths: ["a", "b", "c", "d"] });
     expect(readFunnel(kv, "u1")).toEqual({
-      step: "instagram",
+      step: "generate",
       paths: ["a", "b", "c"],
       readyBefore: null,
       latestBefore: null,

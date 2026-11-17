@@ -8,12 +8,9 @@ import {
   type KeyboardEvent,
   type SetStateAction,
 } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import {
   ArrowLeft,
   ArrowRight,
-  ImageUp,
-  Instagram,
   LoaderCircle,
   RotateCcw,
   Sparkles,
@@ -31,16 +28,14 @@ import { cn } from "@/lib/utils";
 import { ChoiceChip, Eyebrow } from "./ChoiceChip";
 import { BackingExamples } from "./BackingExamples";
 import { HookPreview } from "./HookPreview";
-import { ProfileScanCard, type ProfileScanHandle } from "./ProfileScanCard";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import type { BackingLibrary } from "./SharedBackings";
 import type { UploadedClip } from "./StartStep";
 import { NICHES, type Brief } from "@/lib/cabinet-content";
 import type { CabinetBatch, CabinetOutput } from "@/lib/cabinet.functions";
-import { finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
-import type { ConnectReturn } from "@/lib/instagram-connect";
 import { isReadableVideo, partitionVideoFiles } from "@/lib/upload-queue";
 import { probeVideoMetadata } from "@/lib/video-preview";
+import { isShortBacking } from "@/lib/backing-trim";
 import {
   FUNNEL_MAX_BACKINGS,
   FUNNEL_TOTAL,
@@ -51,7 +46,6 @@ import {
   type FunnelState,
   type FunnelStep,
 } from "@/lib/new-user-funnel";
-import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
 type LocalUpload = {
@@ -71,11 +65,6 @@ export type NewUserFunnelProps = {
   onBriefChange: (patch: Partial<Brief>) => void;
   /** Сохранить бриф (ниша и разбор профиля) в профиль. */
   onBriefSave: (brief: Brief) => void;
-  /** Вернулись с OAuth Instagram, начатого из воронки. */
-  igReturn: ConnectReturn | null;
-  onIgReturnHandled: () => void;
-  instagramName: string | null;
-  onInstagram: (username: string) => void;
   activeBatches: CabinetBatch[];
   readyBatch: CabinetBatch | null;
   latest: CabinetBatch | null;
@@ -88,7 +77,7 @@ export type NewUserFunnelProps = {
 
 /**
  * Воронка нового пользователя - семь экранов по порядку:
- * подложки → ниша → Instagram → «Сгенерировать хуки» → хуки → сборка → готовые ролики.
+ * подложки → ниша → «Сгенерировать хуки» → хуки → сборка → готовые ролики.
  */
 export function NewUserFunnel(props: NewUserFunnelProps) {
   const { state, onState } = props;
@@ -109,14 +98,6 @@ export function NewUserFunnel(props: NewUserFunnelProps) {
           {...props}
           eyebrow={eyebrow}
           onBack={() => go("backings")}
-          onNext={() => go("instagram")}
-        />
-      )}
-      {state.step === "instagram" && (
-        <InstagramStep
-          {...props}
-          eyebrow={eyebrow}
-          onBack={() => go("niche")}
           onNext={() => go("generate")}
         />
       )}
@@ -124,7 +105,7 @@ export function NewUserFunnel(props: NewUserFunnelProps) {
         <GenerateStep
           {...props}
           eyebrow={eyebrow}
-          onBack={() => go("instagram")}
+          onBack={() => go("niche")}
           onNext={() => go("hooks")}
           onRestart={() => go("backings")}
         />
@@ -212,6 +193,7 @@ function BackingsStep({
   const input = useRef<HTMLInputElement>(null);
   const [uploads, setUploads] = useState<LocalUpload[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const byPath = new Map(store.backings.map((b) => [b.path, b]));
   const done = state.paths.filter((p) => byPath.has(p));
   const uploading = uploads.filter((u) => u.status === "uploading").length;
@@ -226,6 +208,8 @@ function BackingsStep({
     void store
       .upload(item.file, (percent) => patch({ percent }), { folder: "funnel" })
       .then((saved) => {
+        // Короче 6 секунд - мягкое предупреждение, дальше пускаем.
+        if (isShortBacking(saved.durationSec)) setNotice(t.backings.short);
         onState((s) => ({
           ...s,
           paths: [...s.paths.filter((p) => p !== saved.path), saved.path].slice(
@@ -361,6 +345,19 @@ function BackingsStep({
                     <>
                       <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
                       {t.funnel.uploading(u.percent)}
+                      <div
+                        className="absolute inset-x-2 bottom-2 h-1.5 overflow-hidden rounded-full bg-white/25"
+                        role="progressbar"
+                        aria-label={t.upload.fileProgress(u.name)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={u.percent}
+                      >
+                        <div
+                          className="h-full rounded-full bg-peach transition-[width] duration-300"
+                          style={{ width: `${Math.max(3, u.percent)}%` }}
+                        />
+                      </div>
                     </>
                   ) : (
                     <>
@@ -402,20 +399,27 @@ function BackingsStep({
         </p>
       )}
 
-      {canLeaveBackings(done.length) && (
+      {notice && (
+        <p role="status" className="mt-3 text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
+
+      <BackingExamples className="mt-8" />
+
+      {/* «Дальше» всегда на виду у низа экрана: активна, когда загружено хотя бы одно видео и ничего не грузится. */}
+      <div className={funnelStickyBarClass} data-sticky-cta="">
         <Button
           variant="hero"
           size="xl"
-          className={`mt-6 sm:w-auto ${cabinetCtaClass}`}
-          disabled={uploading > 0}
+          className={`sm:w-auto ${cabinetCtaClass}`}
+          disabled={!canLeaveBackings(done.length) || uploading > 0}
           onClick={onNext}
         >
           {t.funnel.next}
           <ArrowRight aria-hidden="true" />
         </Button>
-      )}
-
-      <BackingExamples className="mt-8" />
+      </div>
     </section>
   );
 }
@@ -469,161 +473,6 @@ function NicheStep({
   );
 }
 
-/** Шаг 3: скриншот профиля, подключение Instagram или «Позже». */
-function InstagramStep({
-  brief,
-  onBriefChange,
-  onBriefSave,
-  igReturn,
-  onIgReturnHandled,
-  instagramName,
-  onInstagram,
-  eyebrow,
-  onBack,
-  onNext,
-}: NewUserFunnelProps & { eyebrow: string; onBack: () => void; onNext: () => void }) {
-  const t = useT();
-  const { lang } = useLang();
-  const startConnect = useServerFn(startInstagramConnect);
-  const finishConnect = useServerFn(finishInstagramConnect);
-  const scanRef = useRef<ProfileScanHandle>(null);
-  const [scanning, setScanning] = useState(false);
-  const [ig, setIg] = useState<"idle" | "opening" | "reading" | "error">(
-    igReturn ? (igReturn.ok ? "reading" : "error") : "idle",
-  );
-  const handled = useRef(false);
-  const locked = scanning || ig === "opening" || ig === "reading";
-
-  // Вернулись с Instagram: сохраняем аккаунт, уточняем бриф (нишу оставляем выбранную) и идём дальше.
-  useEffect(() => {
-    if (!igReturn || handled.current) return;
-    handled.current = true;
-    onIgReturnHandled();
-    if (!igReturn.ok) return;
-    void finishConnect({ data: { accountId: igReturn.accountId, lang } })
-      .then((res) => {
-        if (!res.ok) return setIg("error");
-        onInstagram(res.username);
-        if (res.brief) {
-          const next: Brief = {
-            ...brief,
-            product: brief.product || res.brief.product,
-            audience: brief.audience || res.brief.audience,
-            tone: res.brief.tone,
-            notes: brief.notes.length ? brief.notes : res.brief.notes,
-            about: brief.about || res.about,
-          };
-          onBriefChange(next);
-          onBriefSave(next);
-        }
-        onNext();
-      })
-      .catch(() => setIg("error"));
-  }, [igReturn]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function connect() {
-    setIg("opening");
-    try {
-      const res = await startConnect({ data: { origin: window.location.origin, from: "onboard" } });
-      if (!res.ok) return setIg("error");
-      window.location.assign(res.url);
-    } catch {
-      setIg("error");
-    }
-  }
-
-  return (
-    <section className="max-w-[560px]">
-      <StepHead eyebrow={eyebrow} title={t.funnel.igTitle} lead={t.funnel.igLead} />
-      {instagramName && (
-        <p className="mt-3 text-sm font-semibold text-brand" role="status">
-          {t.funnel.igConnected(instagramName)}
-        </p>
-      )}
-
-      <div className="mt-6 flex flex-col gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="xl"
-          className={cabinetCtaClass}
-          disabled={locked}
-          onClick={() => scanRef.current?.open()}
-        >
-          {scanning ? (
-            <LoaderCircle className="animate-spin" aria-hidden="true" />
-          ) : (
-            <ImageUp aria-hidden="true" />
-          )}
-          {scanning ? t.scan.reading : t.onboard.shotTitle}
-        </Button>
-        {!instagramName && (
-          <Button
-            type="button"
-            variant="outline"
-            size="xl"
-            className={cabinetCtaClass}
-            disabled={locked}
-            onClick={() => void connect()}
-          >
-            {ig === "opening" || ig === "reading" ? (
-              <LoaderCircle className="animate-spin" aria-hidden="true" />
-            ) : ig === "error" ? (
-              <RotateCcw aria-hidden="true" />
-            ) : (
-              <Instagram aria-hidden="true" />
-            )}
-            {ig === "opening"
-              ? t.onboard.igOpening
-              : ig === "reading"
-                ? t.onboard.igReading
-                : t.onboard.igConnect}
-          </Button>
-        )}
-        {ig === "error" && (
-          <p role="alert" className="text-sm text-destructive">
-            {t.onboard.igError}
-          </p>
-        )}
-        <Button
-          type="button"
-          variant="hero"
-          size="xl"
-          className={cabinetCtaClass}
-          disabled={locked}
-          onClick={onNext}
-        >
-          {instagramName ? t.funnel.next : t.funnel.later}
-          <ArrowRight aria-hidden="true" />
-        </Button>
-      </div>
-
-      <ProfileScanCard
-        ref={scanRef}
-        disabled={locked && !scanning}
-        onBusy={setScanning}
-        onDone={(scan) => {
-          // Нишу человек уже выбрал сам: из скриншота берём продукт, аудиторию, обращение и заметки.
-          const next: Brief = {
-            ...brief,
-            niche: brief.niche || scan.niche,
-            product: scan.product || brief.product,
-            audience: scan.audience || brief.audience,
-            tone: scan.tone,
-            notes: scan.notes.length ? scan.notes : brief.notes,
-          };
-          onBriefChange(next);
-          onBriefSave(next);
-          onNext();
-        }}
-      />
-      <div>
-        <BackButton onClick={onBack} disabled={locked} />
-      </div>
-    </section>
-  );
-}
-
 function clipsFrom(state: FunnelState, store: BackingLibrary): UploadedClip[] {
   const byPath = new Map(store.backings.map((b) => [b.path, b]));
   return state.paths
@@ -639,7 +488,7 @@ function clipsFrom(state: FunnelState, store: BackingLibrary): UploadedClip[] {
     }));
 }
 
-/** Шаг 4: «Сгенерировать хуки» - генерация начинается по кнопке. */
+/** Шаг 3: «Сгенерировать хуки» - генерация начинается по кнопке. */
 function GenerateStep({
   state,
   store,
@@ -700,7 +549,7 @@ function GenerateStep({
   );
 }
 
-/** Шаг 5: хуки для подложек (тот же экран, что в «Студии»), кнопка «Собрать видео» - шаг 6. */
+/** Шаг 4: хуки для подложек (тот же экран, что в «Студии»), кнопка «Собрать видео» - шаг 5. */
 function HooksStep({
   state,
   store,
@@ -730,7 +579,7 @@ function HooksStep({
   );
 }
 
-/** Шаг 6: сборка роликов воркером, статус из базы (realtime + опрос в кабинете). */
+/** Шаг 5: сборка роликов воркером, статус из базы (realtime + опрос в кабинете). */
 function BuildStep({
   state,
   activeBatches,
@@ -794,11 +643,98 @@ function BuildStep({
           </div>
         </div>
       )}
+      {outcome !== "failed" && <BuildBenefits items={t.funnel.benefits} />}
     </section>
   );
 }
 
-/** Шаг 7: готовые ролики - как они выглядят. Дальше обычный кабинет. */
+const BENEFIT_MS = 4000;
+const BENEFIT_FADE_MS = 300;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/**
+ * Пока ролики собираются - что ещё умеет платформа: по одному тезису, плавная смена раз в ~4 с по кругу.
+ * С prefers-reduced-motion - обычный список без анимации.
+ */
+export function BuildBenefits({ items }: { items: readonly string[] }) {
+  const t = useT();
+  const [reduced] = useState(prefersReducedMotion);
+  const [index, setIndex] = useState(0);
+  const [shown, setShown] = useState(true);
+
+  useEffect(() => {
+    if (reduced || items.length < 2) return;
+    let fade: number | undefined;
+    const timer = window.setInterval(() => {
+      setShown(false);
+      fade = window.setTimeout(() => {
+        setIndex((i) => (i + 1) % items.length);
+        setShown(true);
+      }, BENEFIT_FADE_MS);
+    }, BENEFIT_MS);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(fade);
+    };
+  }, [reduced, items.length]);
+
+  return (
+    <aside className="mt-6" aria-label={t.funnel.benefitsTitle} data-build-benefits="">
+      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        {t.funnel.benefitsTitle}
+      </p>
+      {reduced ? (
+        <ul className="mt-2 space-y-2 text-sm">
+          {items.map((text) => (
+            <li key={text} className="flex gap-2">
+              <Sparkles className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+              {text}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <>
+          <ul className="sr-only">
+            {items.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+          <p
+            aria-hidden="true"
+            data-benefit={index}
+            className={cn(
+              "mt-2 flex min-h-[4.5rem] gap-2 text-base font-semibold leading-snug transition-opacity duration-300 motion-reduce:transition-none",
+              shown ? "opacity-100" : "opacity-0",
+            )}
+          >
+            <Sparkles className="mt-1 size-4 shrink-0 text-brand" />
+            <span>{items[index]}</span>
+          </p>
+          <div className="mt-2 flex gap-1.5" aria-hidden="true">
+            {items.map((text, i) => (
+              <span
+                key={text}
+                className={cn(
+                  "h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none",
+                  i === index ? "w-4 bg-brand" : "w-1.5 bg-muted",
+                )}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
+
+/** Шаг 6: готовые ролики - как они выглядят. Дальше обычный кабинет. */
 function FinalStep({
   outputs,
   readyBatch,

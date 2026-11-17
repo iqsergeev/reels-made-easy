@@ -1,3 +1,4 @@
+import { prepareBackingFile } from "@/lib/backing-trim";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -207,10 +208,14 @@ export function StartStep({
         let upload = uploads.current.get(item.id);
         if (!upload) {
           let lastPercent = -1;
+          // Подложка длиннее 10 секунд - грузим первые 10 (src/lib/backing-trim.ts). Фото не трогаем.
+          const prepared = isImageType(item.contentType) ? null : await prepareBackingFile(item.file);
+          const file = prepared?.trimmed ? prepared.file : item.file;
+          if (file !== item.file) updateFile(item.id, { file, size: file.size });
           upload = createVideoUpload({
             bucket: VIDEO_BUCKET,
             path,
-            file: item.file,
+            file,
             contentType: item.contentType,
             onProgress: (loaded, total) => {
               const percent = uploadPercent(loaded, total);
@@ -223,7 +228,10 @@ export function StartStep({
         }
         updateFile(item.id, { path });
         await upload.start();
-        updateFile(item.id, { status: "uploaded", loaded: item.size, path });
+        // После обрезки размер меньше исходного: «загружено» - по факту.
+        setFiles((current) =>
+          current.map((it) => (it.id === item.id ? { ...it, status: "uploaded", loaded: it.size, path } : it)),
+        );
       } catch (uploadError) {
         if (isAbortedUpload(uploadError)) return;
         updateFile(item.id, { status: "error" });

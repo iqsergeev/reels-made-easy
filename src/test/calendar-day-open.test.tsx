@@ -32,6 +32,7 @@ function renderCalendar(items: CabinetCalendarItem[] = [item()]) {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <AutopostCalendar
+        tab="calendar"
         items={items}
         autopostActive={false}
         onOpenProfile={() => undefined}

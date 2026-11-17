@@ -25,6 +25,7 @@ import {
   type ReachBacking,
 } from "@/lib/reach-section.functions";
 import { funnelBackingPath } from "@/lib/funnel-clean";
+import { isShortBacking, prepareBackingFile } from "@/lib/backing-trim";
 import { BackingExamples } from "./BackingExamples";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 
@@ -52,7 +53,11 @@ export type BackingLibrary = {
   toggle: (path: string) => void;
   reload: () => Promise<void>;
   /** folder "funnel" - подложка из воронки нового пользователя (первая сборка без водяного знака). */
-  upload: (file: File, onProgress: (percent: number) => void, opts?: { folder?: "funnel" }) => Promise<ReachBacking>;
+  upload: (
+    file: File,
+    onProgress: (percent: number) => void,
+    opts?: { folder?: "funnel" },
+  ) => Promise<ReachBacking & { durationSec?: number | null }>;
   remove: (path: string) => Promise<{ ok: boolean; error?: string }>;
   /** Подложка ушла в ролик: она становится «Последней» и первой в списке. */
   markUsed: (path: string) => void;
@@ -139,12 +144,15 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
   }, []);
 
   const upload = useCallback(
-    async (file: File, onProgress: (percent: number) => void, opts?: { folder?: "funnel" }) => {
+    async (original: File, onProgress: (percent: number) => void, opts?: { folder?: "funnel" }) => {
       if (!userId.current) {
         const { data: session } = await supabase.auth.getSession();
         userId.current = session.session?.user.id ?? null;
       }
       if (!userId.current) throw new Error("No session");
+      // Длиннее 10 секунд - грузим только первые 10 (src/lib/backing-trim.ts).
+      const prepared = await prepareBackingFile(original);
+      const file = prepared.file;
       const contentType = videoContentType(file) ?? "video/mp4";
       const path =
         opts?.folder === "funnel"
@@ -175,7 +183,7 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
         setBackings((prev) => [next, ...prev.filter((b) => b.path !== next.path)]);
         touched.current = true;
         setSelectedPaths((cur) => [...cur.filter((p) => p !== next.path), next.path]);
-        return next;
+        return { ...next, durationSec: prepared.durationSec };
       } finally {
         inFlight.current = Math.max(0, inFlight.current - 1);
         if (inFlight.current === 0 && pendingSave.current.length) {
@@ -264,6 +272,7 @@ export function SharedBackingsView({
 }: ViewProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [watching, setWatching] = useState<ReachBacking | { name: string; url: string; path?: string } | null>(null);
@@ -281,7 +290,7 @@ export function SharedBackingsView({
   const waiting = loading && backings.length === 0 && !failed && uploads.length === 0;
   const uploadFailed = uploads.some((u) => u.status === "error");
   // Ошибки загрузки не прячем в свёрнутую строку: блок остаётся открытым с «Повторить».
-  const collapsed = !failed && backings.length > 0 && !opened && !busy && !uploadFailed && !error;
+  const collapsed = !failed && backings.length > 0 && !opened && !busy && !uploadFailed && !error && !notice;
   const thumb =
     backings.find((b) => b.path === selectedPaths[0]) ??
     backings.find((b) => b.path === lastUsedPath) ??
@@ -305,7 +314,9 @@ export function SharedBackingsView({
       if (!item) continue;
       patchUpload(id, { status: "uploading", percent: 0 });
       void onUpload(item.file, (percent) => patchUpload(id, { percent }))
-        .then(() => {
+        .then((res) => {
+          // Короче 6 секунд - только мягкое предупреждение, загрузку не блокируем.
+          if (isShortBacking((res as { durationSec?: number | null } | undefined)?.durationSec)) setNotice(t.backings.short);
           setUploadList((prev) => {
             const gone = prev.find((u) => u.id === id);
             if (gone) URL.revokeObjectURL(gone.previewUrl);
@@ -318,7 +329,7 @@ export function SharedBackingsView({
         })
         .finally(() => kickUploads());
     }
-  }, [onUpload, t.backings.uploadError]);
+  }, [onUpload, t.backings.uploadError, t.backings.short]);
 
   useEffect(() => () => {
     uploadsRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
@@ -561,6 +572,7 @@ export function SharedBackingsView({
               aria-expanded={true}
               onClick={() => {
                 setOpened(false);
+                setNotice(null);
                 if (!uploadFailed) setError(null);
               }}
               className="inline-flex h-9 items-center text-sm font-semibold text-brand"
@@ -724,6 +736,7 @@ export function SharedBackingsView({
         </div>
       )}
       {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
+      {notice && <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p>}
       {empty && <p className="mt-2 text-sm text-muted-foreground">{t.backings.none}</p>}
 
       {/* Примеры подложек живут в этом блоке: без своих подложек - сразу, иначе по кнопке. */}

@@ -27,6 +27,7 @@ function calendar(props: Partial<React.ComponentProps<typeof AutopostCalendar>> 
   const onOpenProfile = vi.fn();
   wrap(
     <AutopostCalendar
+        tab="calendar"
       items={[]}
       autopostActive
       onOpenProfile={onOpenProfile}
@@ -59,7 +60,7 @@ describe("Calendar for a paid user", () => {
     const { onOpenProfile } = calendar({ subscriptionExpiresAt: "2026-12-16T07:00:00.000Z" });
     expect(screen.queryByText(HINT)).toBeNull();
     expect(
-      screen.getByText("Подключите Instagram, чтобы автопубликация заработала"),
+      screen.getByText("Подключи Instagram, чтобы автопубликация заработала"),
     ).toBeInTheDocument();
     // Срок тарифа теперь в «Настройках профиля», в календаре его нет, пока до конца далеко.
     expect(screen.queryByText(/Тариф действует до/)).toBeNull();
@@ -76,7 +77,7 @@ describe("Calendar for a paid user", () => {
     expect(screen.getByText("Тариф заканчивается через 3 дня.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Продлить/ }));
     expect(onOpenProfile).toHaveBeenCalledWith("plan");
-    expect(screen.queryByText("Подключите Instagram, чтобы автопубликация заработала")).toBeNull();
+    expect(screen.queryByText("Подключи Instagram, чтобы автопубликация заработала")).toBeNull();
     // Отключение Instagram тоже переехало в профиль.
     expect(screen.queryByRole("button", { name: "Отключить Instagram" })).toBeNull();
   });

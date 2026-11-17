@@ -5,7 +5,7 @@ import { isOwnBackingPath, reachBackingCopyPath } from "@/lib/reach-section";
 const u = "22222222-2222-4222-8222-222222222222";
 
 describe("funnel builds without the demo watermark", () => {
-  it("puts funnel uploads into <user>/funnel/ and keeps them in «Ваши подложки»", () => {
+  it("puts funnel uploads into <user>/funnel/ and keeps them in «Твои подложки»", () => {
     const p = funnelBackingPath(u, "k1", "my clip.mp4");
     expect(p.startsWith(`${u}/funnel/k1-`)).toBe(true);
     expect(isFunnelSourcePath(u, p)).toBe(true);
