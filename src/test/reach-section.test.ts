@@ -42,9 +42,9 @@ describe("reach section rules", () => {
     expect(ids).toEqual(["c", "b", "d"]);
   });
 
-  it("demo allowance follows the shared demo limit; paid is capped per request", () => {
-    expect(reachAllowance({ active: false, usedVideos: 0 })).toBe(DEMO_VIDEOS);
-    expect(reachAllowance({ active: false, usedVideos: 2 })).toBe(1);
+  it("reach reels need a subscription (no demo); paid is capped per request", () => {
+    expect(reachAllowance({ active: false, usedVideos: 0 })).toBe(0);
+    expect(reachAllowance({ active: false, usedVideos: 2 })).toBe(0);
     expect(reachAllowance({ active: false, usedVideos: DEMO_VIDEOS })).toBe(0);
     expect(reachAllowance({ active: true, usedVideos: 99 })).toBe(REACH_MAX_PER_REQUEST);
     expect(autoPickCount(1, 10)).toBe(1);

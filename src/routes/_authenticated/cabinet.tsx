@@ -866,6 +866,8 @@ function CabinetPage() {
 
           {studioKind === "reach" && loaded && isReelsScreen(screen) && (
             <ReachStudio
+              // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
+              key={plan === "active" ? "reach-active" : "reach-locked"}
               niche={brief.niche || null}
               ready={calendarItems.filter((it) => it.kind === "reach" && it.url)}
               codeWord={brief.codeWord}

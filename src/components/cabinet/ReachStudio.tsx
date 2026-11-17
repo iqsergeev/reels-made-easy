@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, LoaderCircle, Play, Sparkles, Upload, UserRound } from "lucide-react";
+import { Check, LoaderCircle, Lock, Play, Sparkles, Upload, UserRound } from "lucide-react";
 import { Button, cabinetCtaClass, cabinetStickyBarClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { ChoiceChip } from "./ChoiceChip";
 import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
-import { DemoPaywall } from "./DemoEnded";
+import { SubscribeBar } from "./SubscribeBar";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
@@ -26,6 +26,7 @@ import {
   createReachBatches,
   finishReachTemplateUpload,
   getReachStudio,
+  getReachTemplateVideo,
   startReachTemplateUpload,
   type ReachBacking,
   type ReachOwnUpload,
@@ -81,6 +82,8 @@ type ViewProps = {
   }) => Promise<{ ok: boolean; error?: string }>;
   onOpenCalendar: () => void;
   onOpenPlan: () => void;
+  /** Видео шаблона из базы (подписанная ссылка) - посмотреть без подписки. */
+  onWatchTemplate?: ((templateId: string) => Promise<string | null>) | undefined;
 };
 
 /**
@@ -140,6 +143,7 @@ export function ReachStudioView({
   onUploadTemplate,
   onOpenCalendar,
   onOpenPlan,
+  onWatchTemplate,
 }: ViewProps) {
   const t = useT();
   const { lang } = useLang();
@@ -157,7 +161,19 @@ export function ReachStudioView({
   const [error, setError] = useState<string | null>(null);
   const [queued, setQueued] = useState<number | null>(null);
   const [ownOpen, setOwnOpen] = useState(false);
-  const locked = !data.active && data.allowance <= 0;
+  /** Без подписки охватные недоступны: база видна и смотрится, выбора и сборки нет. */
+  const locked = !data.active;
+  const [watch, setWatch] = useState<{ id: string; hook: string; url: string | null; failed: boolean } | null>(null);
+  const openWatch = async (id: string, hook: string) => {
+    setWatch({ id, hook, url: null, failed: false });
+    let url: string | null = null;
+    try {
+      url = onWatchTemplate ? await onWatchTemplate(id) : null;
+    } catch {
+      url = null;
+    }
+    setWatch((cur) => (cur && cur.id === id ? { ...cur, url, failed: !url } : cur));
+  };
   const templates = data.templates;
   const max = data.allowance;
   const autoCount = autoPickCount(max, templates.length);
@@ -248,32 +264,37 @@ export function ReachStudioView({
       )}
 
       {locked && (
-        <div className="mb-8">
-          <DemoPaywall onOpenPlan={onOpenPlan} />
+        <div className="mb-6 flex items-start gap-3 rounded-lg border border-peach/60 bg-card p-4" role="status">
+          <Lock className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">{t.reach.lockedTitle}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t.reach.lockedText}</p>
+          </div>
         </div>
       )}
 
       <h2 className="text-[17px] font-semibold">{t.reach.templatesTitle}</h2>
       {templates.length > 0 ? (
         <>
-          <p className="mt-1 text-sm text-muted-foreground">{t.reach.templatesHint}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <ChoiceChip
-              active={auto}
-              disabled={locked}
-              onClick={() => {
-                setError(null);
-                setAuto((v) => !v);
-                setSelected([]);
-              }}
-              className="flex h-11 items-center gap-2 py-0 text-sm"
-            >
-              <Sparkles className="size-4" aria-hidden="true" /> {t.reach.auto}
-            </ChoiceChip>
-            <span className="text-sm text-muted-foreground" aria-live="polite">
-              {auto ? t.reach.autoHint(autoCount) : t.reach.selected(selected.length)}
-            </span>
-          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{locked ? t.reach.lockedHint : t.reach.templatesHint}</p>
+          {!locked && (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <ChoiceChip
+                active={auto}
+                onClick={() => {
+                  setError(null);
+                  setAuto((v) => !v);
+                  setSelected([]);
+                }}
+                className="flex h-11 items-center gap-2 py-0 text-sm"
+              >
+                <Sparkles className="size-4" aria-hidden="true" /> {t.reach.auto}
+              </ChoiceChip>
+              <span className="text-sm text-muted-foreground" aria-live="polite">
+                {auto ? t.reach.autoHint(autoCount) : t.reach.selected(selected.length)}
+              </span>
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {templates.map((tpl) => {
               const on = !auto && selected.includes(tpl.id);
@@ -281,12 +302,11 @@ export function ReachStudioView({
                 <button
                   key={tpl.id}
                   type="button"
-                  aria-pressed={on}
-                  aria-label={t.reach.selectTemplate(tpl.hook)}
-                  disabled={locked}
-                  onClick={() => toggle(tpl.id)}
+                  {...(locked ? {} : { "aria-pressed": on })}
+                  aria-label={locked ? t.reach.watchTemplate(sanitizeDashes(tpl.hook)) : t.reach.selectTemplate(tpl.hook)}
+                  onClick={() => (locked ? void openWatch(tpl.id, sanitizeDashes(tpl.hook)) : toggle(tpl.id))}
                   className={cn(
-                    "flex flex-col gap-2 rounded-lg border-2 bg-card p-1.5 text-left transition-colors disabled:opacity-60",
+                    "flex flex-col gap-2 rounded-lg border-2 bg-card p-1.5 text-left transition-colors",
                     on ? "border-peach" : "border-transparent hover:border-input",
                   )}
                 >
@@ -301,6 +321,14 @@ export function ReachStudioView({
                     {on && (
                       <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
                         <Check className="size-4" aria-hidden="true" />
+                      </span>
+                    )}
+                    {locked && (
+                      <span
+                        className="pointer-events-none absolute inset-0 m-auto flex size-11 items-center justify-center rounded-full bg-black/55 text-white"
+                        aria-hidden="true"
+                      >
+                        <Play className="ml-0.5 size-5 fill-current" />
                       </span>
                     )}
                     <span className="absolute inset-x-1.5 bottom-1.5 flex flex-wrap gap-1">
@@ -332,113 +360,116 @@ export function ReachStudioView({
         </div>
       )}
 
-      <h2 className="mt-9 text-[17px] font-semibold">{t.reach.backingTitle}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t.reach.backingHint}</p>
-      {backings.length > 0 ? (
-        <div className="-mx-6 mt-3 flex snap-x scroll-px-6 gap-2.5 overflow-x-auto px-6 pb-1 sm:mx-0 sm:px-0" role="radiogroup" aria-label={t.reach.backingTitle}>
-          {backings.map((b) => {
-            const on = b.path === backing?.path;
-            return (
-              <button
-                key={b.path}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                aria-label={t.reach.backingPick(b.name)}
-                onClick={() => {
-                  setError(null);
-                  setBackingPath(b.path);
-                }}
-                className={cn(
-                  "relative block aspect-[9/16] w-[76px] shrink-0 snap-start overflow-hidden rounded-lg border-2 bg-stage sm:w-[88px]",
-                  on ? "border-peach" : "border-transparent hover:border-input",
-                )}
-              >
-                <ReadyReelPreview key={b.url} src={b.url} controls={false} className="pointer-events-none" />
-                {on && (
-                  <span className="pointer-events-none absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
-                    <Check className="size-4" aria-hidden="true" />
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="mt-3 rounded-lg border border-dashed border-input p-3 text-sm text-muted-foreground">{t.reach.backingEmpty}</p>
-      )}
+      {!locked && (
+        <>
+          <h2 className="mt-9 text-[17px] font-semibold">{t.reach.backingTitle}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t.reach.backingHint}</p>
+          {backings.length > 0 ? (
+            <div className="-mx-6 mt-3 flex snap-x scroll-px-6 gap-2.5 overflow-x-auto px-6 pb-1 sm:mx-0 sm:px-0" role="radiogroup" aria-label={t.reach.backingTitle}>
+              {backings.map((b) => {
+                const on = b.path === backing?.path;
+                return (
+                  <button
+                    key={b.path}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    aria-label={t.reach.backingPick(b.name)}
+                    onClick={() => {
+                      setError(null);
+                      setBackingPath(b.path);
+                    }}
+                    className={cn(
+                      "relative block aspect-[9/16] w-[76px] shrink-0 snap-start overflow-hidden rounded-lg border-2 bg-stage sm:w-[88px]",
+                      on ? "border-peach" : "border-transparent hover:border-input",
+                    )}
+                  >
+                    <ReadyReelPreview key={b.url} src={b.url} controls={false} className="pointer-events-none" />
+                    {on && (
+                      <span className="pointer-events-none absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-peach text-peach-foreground">
+                        <Check className="size-4" aria-hidden="true" />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-lg border border-dashed border-input p-3 text-sm text-muted-foreground">{t.reach.backingEmpty}</p>
+          )}
 
-      <h2 className="mt-9 text-[17px] font-semibold">{t.reach.codeTitle}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t.reach.codeHint}</p>
-      <div className="mt-3">
-        <CodeWordPicker
-          mode={mode}
-          word={word}
-          disabled={busy}
-          onMode={(next) => {
-            if (next === "per_reel" && auto) setAuto(false);
-            setWordMode(next);
-          }}
-          onWord={setWord}
-          reward={reward}
-          onReward={(v) => setReward(v.slice(0, CODE_WORD_REWARD_MAX))}
-          rewardPersistable={rewardPersistable}
-        />
-      </div>
-      {!auto && selected.length > 0 && (
-        <ul className="mt-4 grid max-w-[760px] gap-3" aria-label={t.reach.reelsTitle}>
-          {selected.map((id, i) => {
-            const hook = hookOf.get(id) ?? "";
-            return (
-              <li key={id} className="min-w-0 rounded-lg border border-border bg-card p-3">
-                <p className="line-clamp-2 text-sm font-semibold">{t.reach.reelLabel(i + 1, hook)}</p>
-                {mode === "per_reel" && (
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <CodeWordInput
-                      index={i}
-                      value={words[id] ?? ""}
-                      fallback={word}
-                      disabled={busy}
-                      onChange={(value) => setWords((cur) => ({ ...cur, [id]: value }))}
-                    />
-                    <CodeWordRewardInput
-                      index={i}
-                      value={rewards[id] ?? ""}
-                      fallback={reward}
-                      disabled={busy}
-                      persistable={rewardPersistable}
-                      onChange={(value) => setRewards((cur) => ({ ...cur, [id]: value.slice(0, CODE_WORD_REWARD_MAX) }))}
-                    />
-                  </div>
-                )}
-                <p className="mt-2 break-words text-xs text-muted-foreground">
-                  <span className="font-semibold text-foreground">{t.reach.captionLabel}:</span>{" "}
-                  {describe(hook, effWords[i] ?? "", effRewards[i] ?? "")}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {auto && <p className="mt-3 text-xs text-muted-foreground">{t.reach.captionAuto}</p>}
+          <h2 className="mt-9 text-[17px] font-semibold">{t.reach.codeTitle}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t.reach.codeHint}</p>
+          <div className="mt-3">
+            <CodeWordPicker
+              mode={mode}
+              word={word}
+              disabled={busy}
+              onMode={(next) => {
+                if (next === "per_reel" && auto) setAuto(false);
+                setWordMode(next);
+              }}
+              onWord={setWord}
+              reward={reward}
+              onReward={(v) => setReward(v.slice(0, CODE_WORD_REWARD_MAX))}
+              rewardPersistable={rewardPersistable}
+            />
+          </div>
+          {!auto && selected.length > 0 && (
+            <ul className="mt-4 grid max-w-[760px] gap-3" aria-label={t.reach.reelsTitle}>
+              {selected.map((id, i) => {
+                const hook = hookOf.get(id) ?? "";
+                return (
+                  <li key={id} className="min-w-0 rounded-lg border border-border bg-card p-3">
+                    <p className="line-clamp-2 text-sm font-semibold">{t.reach.reelLabel(i + 1, hook)}</p>
+                    {mode === "per_reel" && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        <CodeWordInput
+                          index={i}
+                          value={words[id] ?? ""}
+                          fallback={word}
+                          disabled={busy}
+                          onChange={(value) => setWords((cur) => ({ ...cur, [id]: value }))}
+                        />
+                        <CodeWordRewardInput
+                          index={i}
+                          value={rewards[id] ?? ""}
+                          fallback={reward}
+                          disabled={busy}
+                          persistable={rewardPersistable}
+                          onChange={(value) => setRewards((cur) => ({ ...cur, [id]: value.slice(0, CODE_WORD_REWARD_MAX) }))}
+                        />
+                      </div>
+                    )}
+                    <p className="mt-2 break-words text-xs text-muted-foreground">
+                      <span className="font-semibold text-foreground">{t.reach.captionLabel}:</span>{" "}
+                      {describe(hook, effWords[i] ?? "", effRewards[i] ?? "")}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {auto && <p className="mt-3 text-xs text-muted-foreground">{t.reach.captionAuto}</p>}
 
-      <div className={cabinetStickyBarClass} data-sticky-cta="">
-        <Button
-          variant="hero"
-          size="xl"
-          className={`sm:w-auto ${cabinetCtaClass}`}
-          disabled={busy || locked || templates.length === 0}
-          onClick={() => void build()}
-        >
-          {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-          {count > 0 ? t.reach.build(count) : t.memes.cardButton}
-        </Button>
-        <p className="mt-1.5 truncate px-1 text-xs text-muted-foreground" aria-live="polite">
-          {backing ? t.reach.backingChosen(backing.name) : t.reach.needBacking}
-          {!data.active && !locked ? ` · ${t.reach.demoLeft(max)}` : ""}
-        </p>
-        {error && <p className="mt-1.5 px-1 text-sm text-destructive" role="alert">{error}</p>}
-      </div>
+          <div className={cabinetStickyBarClass} data-sticky-cta="">
+            <Button
+              variant="hero"
+              size="xl"
+              className={`sm:w-auto ${cabinetCtaClass}`}
+              disabled={busy || locked || templates.length === 0}
+              onClick={() => void build()}
+            >
+              {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
+              {count > 0 ? t.reach.build(count) : t.memes.cardButton}
+            </Button>
+            <p className="mt-1.5 truncate px-1 text-xs text-muted-foreground" aria-live="polite">
+              {backing ? t.reach.backingChosen(backing.name) : t.reach.needBacking}
+            </p>
+            {error && <p className="mt-1.5 px-1 text-sm text-destructive" role="alert">{error}</p>}
+          </div>
+        </>
+      )}
 
       {ready.length > 0 && (
         <>
@@ -452,27 +483,53 @@ export function ReachStudioView({
         </>
       )}
 
-      <div className="mt-10 rounded-lg border border-border bg-card p-4">
-        <h2 className="text-[15px] font-semibold">{t.reach.ownTitle}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t.reach.ownHint}</p>
-        {data.ownUploads.length > 0 && (
-          <ul className="mt-3 space-y-1 text-sm" aria-label={t.reach.ownStatusTitle}>
-            {data.ownUploads.map((u) => (
-              <li key={u.id} className="flex items-center justify-between gap-3">
-                <span className="truncate">{u.hook || "…"}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{t.reach.ownStatus[u.status] ?? u.status}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!ownOpen ? (
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => setOwnOpen(true)}>
-            {t.reach.ownOpen}
-          </Button>
-        ) : (
-          <OwnTemplateForm owner={data.owner} onSubmit={onUploadTemplate} />
-        )}
-      </div>
+      {/* Свой трендовый ролик - тоже часть сборки: без подписки не показываем. */}
+      {!locked && (
+        <div className="mt-10 rounded-lg border border-border bg-card p-4">
+          <h2 className="text-[15px] font-semibold">{t.reach.ownTitle}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t.reach.ownHint}</p>
+          {data.ownUploads.length > 0 && (
+            <ul className="mt-3 space-y-1 text-sm" aria-label={t.reach.ownStatusTitle}>
+              {data.ownUploads.map((u) => (
+                <li key={u.id} className="flex items-center justify-between gap-3">
+                  <span className="truncate">{u.hook || "…"}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{t.reach.ownStatus[u.status] ?? u.status}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!ownOpen ? (
+            <Button variant="outline" size="sm" className="mt-3" onClick={() => setOwnOpen(true)}>
+              {t.reach.ownOpen}
+            </Button>
+          ) : (
+            <OwnTemplateForm owner={data.owner} onSubmit={onUploadTemplate} />
+          )}
+        </div>
+      )}
+
+      {locked && (
+        <>
+          {/* Одна плашка вместо кнопки сборки: на телефоне вплотную к нижнему меню. Запас снизу, чтобы не закрывала конец. */}
+          <div className="h-16 lg:hidden" aria-hidden="true" />
+          <SubscribeBar aboveTabBar stickyCta onSubscribe={onOpenPlan} />
+        </>
+      )}
+
+      <Dialog open={watch !== null} onOpenChange={(open) => !open && setWatch(null)}>
+        <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
+          <DialogTitle className="line-clamp-2 px-1 text-sm font-semibold">{watch?.hook ?? ""}</DialogTitle>
+          <div className="flex aspect-[9/16] max-h-[72vh] w-full items-center justify-center overflow-hidden rounded-md bg-black">
+            {watch?.url ? (
+              <ReadyReelPreview src={watch.url} autoPlay />
+            ) : watch?.failed ? (
+              <p className="p-4 text-center text-sm text-white/80" role="alert">{t.reach.watchError}</p>
+            ) : (
+              <LoaderCircle className="size-6 animate-spin text-white/80" aria-label={t.page.loading} />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
@@ -598,6 +655,7 @@ export function ReachStudio({
   const create = useServerFn(createReachBatches);
   const startUpload = useServerFn(startReachTemplateUpload);
   const finishUpload = useServerFn(finishReachTemplateUpload);
+  const watchVideo = useServerFn(getReachTemplateVideo);
   const [data, setData] = useState<ReachStudioData | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
@@ -643,6 +701,10 @@ export function ReachStudio({
       onCodeWord={onCodeWord}
       onOpenCalendar={onOpenCalendar}
       onOpenPlan={onOpenPlan}
+      onWatchTemplate={async (templateId) => {
+        const res = await watchVideo({ data: { templateId } });
+        return res.ok ? res.url : null;
+      }}
       backings={backings}
       defaultBacking={defaultBacking}
       captionTone={captionTone}

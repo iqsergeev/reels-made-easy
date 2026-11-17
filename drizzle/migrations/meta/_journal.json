@@ -176,6 +176,13 @@
       "when": 1794700000018,
       "tag": "0024_email_verification",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794700000019,
+      "tag": "0025_reach_requires_subscription",
+      "breakpoints": true
     }
   ]
 }

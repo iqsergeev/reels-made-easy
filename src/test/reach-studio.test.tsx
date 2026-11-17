@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn, createServerFn: () => ({}) }));
 vi.mock("@/lib/reach-section.functions", () => ({
   getReachStudio: vi.fn(),
+  getReachTemplateVideo: vi.fn(),
   createReachBatches: vi.fn(),
   startReachTemplateUpload: vi.fn(),
   finishReachTemplateUpload: vi.fn(),
@@ -39,7 +40,7 @@ function data(patch: Partial<ReachStudioData> = {}): ReachStudioData {
     templates: [template("t1", "Как я нашёл клиентов", { hookType: "person" }), template("t2", "3 ошибки новичка", { insertPosition: "middle" })],
     ownUploads: [],
     allowance: 3,
-    active: false,
+    active: true,
     inWork: 0,
     owner: false,
     ...patch,
@@ -51,6 +52,7 @@ function renderView(
   onBuild = vi.fn().mockResolvedValue({ ok: true, count: 1 }),
   backings: (typeof backing & { lastUsedAt?: string | null })[] = [backing],
   defaultBacking: typeof backing | null = null,
+  onWatchTemplate: ((id: string) => Promise<string | null>) | undefined = undefined,
 ) {
   const onOpenPlan = vi.fn();
   const onBackingUsed = vi.fn();
@@ -69,6 +71,7 @@ function renderView(
         onUploadTemplate={vi.fn()}
         onOpenCalendar={vi.fn()}
         onOpenPlan={onOpenPlan}
+        onWatchTemplate={onWatchTemplate}
       />
     </LangProvider>,
   );
@@ -87,7 +90,6 @@ describe("ReachStudioView", () => {
     expect(screen.getByText("3 ошибки новичка")).toBeInTheDocument();
     expect(screen.getByText(ru.reach.person)).toBeInTheDocument();
     expect(screen.getByText(ru.reach.insertMiddle)).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(ru.reach.demoLeft(3)))).toBeInTheDocument();
   });
 
   it("queues the selected templates with the chosen подложка and code word", async () => {
@@ -176,10 +178,37 @@ describe("ReachStudioView", () => {
     expect(bar.className).toMatch(/bottom-/);
   });
 
-  it("shows the paywall instead of building when the demo is used up", () => {
-    renderView(data({ allowance: 0 }));
-    expect(screen.getByText(ru.demoEnded.title)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ru.memes.cardButton })).toBeDisabled();
+  it("without a subscription shows the library to watch, but no picking, auto-pick or build", async () => {
+    const watch = vi.fn().mockResolvedValue("https://x/t1.mp4");
+    const { onOpenPlan } = renderView(data({ active: false, allowance: 0 }), undefined, [backing], null, watch);
+    expect(screen.getByText(ru.reach.lockedTitle)).toBeInTheDocument();
+    expect(screen.getByText(ru.reach.lockedHint)).toBeInTheDocument();
+    expect(screen.queryByText(ru.reach.auto)).toBeNull();
+    expect(screen.queryByRole("button", { name: ru.memes.cardButton })).toBeNull();
+    expect(screen.queryByText(ru.reach.backingTitle)).toBeNull();
+    expect(screen.queryByText(ru.reach.codeTitle)).toBeNull();
+    expect(screen.queryByText(ru.reach.ownTitle)).toBeNull();
+    // Ролик из базы можно посмотреть, но не выбрать.
+    const tile = screen.getByRole("button", { name: ru.reach.watchTemplate("Как я нашёл клиентов") });
+    expect(tile).not.toBeDisabled();
+    expect(tile).not.toHaveAttribute("aria-pressed");
+    // Одна плашка «Оформить подписку» вместо кнопки сборки, прикреплена к нижнему меню.
+    const subscribe = screen.getByRole("button", { name: /Оформить подписку/i });
+    const bar = subscribe.closest("[role=region]")!.parentElement!;
+    expect(bar).toHaveAttribute("data-sticky-cta");
+    expect(bar.className).toContain("bottom-[calc(61px+env(safe-area-inset-bottom))]");
+    fireEvent.click(subscribe);
+    expect(onOpenPlan).toHaveBeenCalled();
+    fireEvent.click(tile);
+    await waitFor(() => expect(watch).toHaveBeenCalledWith("t1"));
+  });
+
+  it("with a subscription keeps picking and building, without the lock note", () => {
+    renderView(data({ active: true, allowance: 10 }));
+    expect(screen.queryByText(ru.reach.lockedTitle)).toBeNull();
+    expect(screen.getByText(ru.reach.auto)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ru.memes.cardButton })).not.toBeDisabled();
+    expect(screen.queryByRole("button", { name: /Оформить подписку/i })).toBeNull();
   });
 
   it("shows an honest empty state and the own-reel upload when the library is empty", () => {
