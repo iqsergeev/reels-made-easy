@@ -256,8 +256,8 @@ describe("SharedBackingsView («Ваши подложки» над вкладк�
       },
     });
     expect(await screen.findByRole("alert")).toHaveTextContent(ru.backings.someSkipped(1));
-    expect(screen.getAllByText(ru.backings.uploading(12))).toHaveLength(2);
     await waitFor(() => expect(onUpload).toHaveBeenCalledTimes(2));
+    expect(await screen.findAllByText(ru.backings.uploading(12))).toHaveLength(2);
   });
 
   it("uploads several videos dropped onto the block", async () => {
