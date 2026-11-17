@@ -139,8 +139,9 @@ describe("ProfileSettings", () => {
     expect(niche!.compareDocumentPosition(insta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(insta!.compareDocumentPosition(tiktok!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Ниша")).toBeInTheDocument();
-    expect(screen.getByText("Instagram-аккаунт")).toBeInTheDocument();
-    expect(screen.getByText("TikTok-аккаунт")).toBeInTheDocument();
+    expect(screen.getByText("Соцсети")).toBeInTheDocument();
+    expect(screen.getByText("Instagram")).toBeInTheDocument();
+    expect(screen.getByText("TikTok")).toBeInTheDocument();
     expect(screen.getAllByText("Не подключён").length).toBeGreaterThanOrEqual(2);
     // Блок «Реферальная ссылка» (и старая карточка «Скоро») у всех без флага скрыт полностью.
     await new Promise((r) => setTimeout(r, 0));
@@ -160,7 +161,7 @@ describe("ProfileSettings", () => {
   it("shows a connected TikTok username without connect or disconnect buttons", () => {
     profile({ tiktokUsername: "avatarsergeev" });
     expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
-    expect(screen.getByText("Этот аккаунт виден в профиле. Автопубликация в TikTok пока не работает.")).toBeInTheDocument();
+    expect(screen.getByText(ru.socials.hint)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /TikTok/ })).toBeNull();
   });
 

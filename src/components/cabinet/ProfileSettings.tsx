@@ -1,8 +1,7 @@
 import { ChevronRight, Settings } from "lucide-react";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
-import { InstagramAccountCard } from "./InstagramAccountCard";
-import { TikTokAccountCard } from "./TikTokAccountCard";
+import { SocialNetworksCard } from "./SocialNetworksCard";
 import { ReferralCard } from "./ReferralCard";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
@@ -30,7 +29,7 @@ export type ProfileSettingsProps = {
 };
 
 /**
- * Вкладка «Профиль»: ниша, Instagram, TikTok и реферальная ссылка. Тариф и оплата - экран «Подписка» (меню аккаунта).
+ * Вкладка «Профиль»: ниша, соцсети и реферальная ссылка. Тариф и оплата - экран «Подписка» (меню аккаунта).
  * Язык, почта, пароль и документы — в «Настройках аккаунта» (CabinetSettings), сюда
  * ведёт только ссылка внизу. «Студия» — сборка роликов, «Календарь» — готовые ролики.
  */
@@ -46,16 +45,19 @@ export function ProfileSettings(p: ProfileSettingsProps) {
         <NicheCard brief={p.brief} onChange={p.onBriefChange} onSave={p.onBriefSave} />
       </div>
 
-      <InstagramAccountCard
-        username={p.username}
-        autopostActive={p.autopostActive}
-        busy={p.igBusy ?? false}
-        error={p.igError ?? null}
-        onConnect={p.onConnect}
-        onDisconnect={p.onDisconnect}
+      <SocialNetworksCard
+        accounts={{
+          instagram: {
+            username: p.username,
+            busy: p.igBusy ?? false,
+            error: p.igError ?? null,
+            onConnect: p.onConnect,
+            onDisconnect: p.onDisconnect,
+            connectEnabled: p.autopostActive,
+          },
+          tiktok: { username: p.tiktokUsername ?? "" },
+        }}
       />
-
-      <TikTokAccountCard username={p.tiktokUsername ?? ""} />
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
       {p.showReferral !== false && <ReferralCard />}
