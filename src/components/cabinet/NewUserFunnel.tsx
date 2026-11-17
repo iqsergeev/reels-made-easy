@@ -338,9 +338,10 @@ function BackingsStep({
                   muted
                   playsInline
                   preload="metadata"
-                  className="size-full object-cover opacity-50"
+                  className="size-full object-cover"
                 />
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-2 text-center text-xs font-semibold text-white">
+                {/* Тёмная подложка под белым текстом: читается и в светлой теме. */}
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/55 p-2 text-center text-xs font-semibold text-white">
                   {u.status === "uploading" ? (
                     <>
                       <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />

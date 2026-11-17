@@ -16,6 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ERROR_COPY } from "@/lib/auth-copy";
 import { LangProvider, useLang } from "@/lib/i18n";
 import { resolveRequestLang } from "@/lib/resolve-lang";
+import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/theme";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
@@ -104,8 +105,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   const { lang, source } = Route.useLoaderData();
   return (
-    <html lang={lang}>
+    // Светлая тема по умолчанию уже в HTML с сервера; выбранную тёмную скрипт ставит до отрисовки.
+    <html lang={lang} data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
