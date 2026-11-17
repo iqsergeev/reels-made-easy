@@ -132,6 +132,16 @@ export async function getVideoPost(key: string, postId: string): Promise<ZernioC
   return readPost(body);
 }
 
+/** Удаляет ещё не вышедший пост (scheduled/failed). 404 считаем успехом: поста уже нет. */
+export async function deleteVideoPost(key: string, postId: string): Promise<"ok" | "missing" | "rejected"> {
+  const id = postId.trim();
+  if (!id) return "missing";
+  const { status } = await request(key, `/posts/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (status === 200 || status === 204) return "ok";
+  if (status === 404) return "missing";
+  return "rejected";
+}
+
 /**
  * Профиль Zernio пользователя («reels-<user id>»): находим или создаём.
  * Имя профиля уникально — при гонке 409 отдаёт id уже созданного.

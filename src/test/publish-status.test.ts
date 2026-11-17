@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   aggregatePublishStatus,
   availablePublishTargets,
+  canAutoScheduleOutput,
   mapPlatformEntryStatus,
   mergePublications,
   publicationsFromZernioPost,
   publishButtonState,
+  publishErrorCode,
+  publishErrorMessage,
   safePostUrl,
+  scheduledZernioPostIds,
   shortPublishError,
   type PlatformPublication,
 } from "@/lib/publish-status";
@@ -67,7 +71,7 @@ describe("mapPlatformEntryStatus and publicationsFromZernioPost", () => {
         platform: "tiktok",
         status: "failed",
         postUrl: null,
-        error: "Media processing failed: video too short",
+        error: "generic",
         scheduledFor: "2026-11-18T06:00:00Z",
         zernioPostId: "post-1",
       },
@@ -104,5 +108,50 @@ describe("aggregate, available targets and button state", () => {
       [pub({ platform: "tiktok", status: "failed", error: "too short" })],
     );
     expect(merged.map((row) => row.platform + ":" + row.status)).toEqual(["instagram:published", "tiktok:failed"]);
+  });
+});
+
+
+const errorLabels = {
+  key: "Нет связи с сервисом публикации, мы уже чиним",
+  quota: "Сервис публикации сейчас недоступен. Попробуй ещё раз позже.",
+  network: "Не получилось связаться с сервисом публикации. Попробуй ещё раз.",
+  generic: "Не получилось опубликовать. Попробуй ещё раз.",
+};
+
+describe("publishErrorCode and publishErrorMessage", () => {
+  it("maps a revoked key and hides raw API text", () => {
+    expect(publishErrorCode("Zernio /posts 401: Invalid, revoked or expired API key.")).toBe("key");
+    expect(publishErrorMessage("Zernio /posts 401: Invalid, revoked or expired API key.", errorLabels)).toBe(
+      "Нет связи с сервисом публикации, мы уже чиним",
+    );
+    expect(publishErrorMessage("key", errorLabels)).toBe("Нет связи с сервисом публикации, мы уже чиним");
+    expect(publishErrorMessage("sign failed", errorLabels)).toBe("Не получилось опубликовать. Попробуй ещё раз.");
+    expect(publishErrorMessage("Видео слишком короткое", errorLabels)).toBe("Видео слишком короткое");
+  });
+});
+
+describe("canAutoScheduleOutput and scheduledZernioPostIds", () => {
+  const future = "2026-11-18T06:00:00.000Z";
+  const now = Date.parse("2026-11-17T19:00:00.000Z");
+
+  it("allows a future unsent reel and skips one already queued or published", () => {
+    expect(canAutoScheduleOutput({ scheduledFor: future, publications: [], now })).toBe(true);
+    expect(canAutoScheduleOutput({ scheduledFor: future, publications: [pub({ platform: "instagram", status: "failed" })], now })).toBe(false);
+    expect(canAutoScheduleOutput({ scheduledFor: future, publications: [pub({ platform: "instagram", status: "scheduled" })], now })).toBe(false);
+    expect(canAutoScheduleOutput({ scheduledFor: future, publishStatus: "scheduled", now })).toBe(false);
+    expect(canAutoScheduleOutput({ scheduledFor: "2026-11-17T10:00:00.000Z", publications: [], now })).toBe(false);
+  });
+
+  it("collects scheduled Zernio post ids only for the networks being published now", () => {
+    expect(
+      scheduledZernioPostIds(
+        [
+          pub({ platform: "instagram", status: "scheduled", zernioPostId: "post-ig" }),
+          pub({ platform: "tiktok", status: "scheduled", zernioPostId: "post-both" }),
+        ],
+        ["instagram"],
+      ),
+    ).toEqual(["post-ig"]);
   });
 });

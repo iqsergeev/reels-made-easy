@@ -38,7 +38,7 @@ describe("PublishTargetsDialog", () => {
     expect(screen.getByText("Куда опубликовать")).toBeInTheDocument();
     expect(screen.getByText("@alex.sergeev_live")).toBeInTheDocument();
     expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Опубликовать по расписанию" }));
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать сейчас" }));
     expect(onConfirm).toHaveBeenCalledWith(["instagram", "tiktok"]);
   });
 
@@ -48,13 +48,13 @@ describe("PublishTargetsDialog", () => {
     expect(screen.getByText("Подключи аккаунт в «Профиле»")).toBeInTheDocument();
     const tiktok = screen.getByRole("checkbox", { name: /TikTok/ });
     expect(tiktok).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Опубликовать по расписанию" }));
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать сейчас" }));
   });
 
   it("does not publish when the last connected network is unchecked", () => {
     const { onConfirm } = renderDialog({}, { instagram: { username: "coffee.spb" }, tiktok: null });
     fireEvent.click(screen.getByRole("checkbox", { name: /Instagram/ }));
-    expect(screen.getByRole("button", { name: "Опубликовать по расписанию" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Опубликовать сейчас" })).toBeDisabled();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -65,7 +65,7 @@ describe("PublishTargetsDialog", () => {
     expect(screen.getByText(/Уже опубликовано/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /Instagram/ })).toBeDisabled();
     expect(screen.getByRole("checkbox", { name: /TikTok/ })).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Опубликовать по расписанию" }));
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать сейчас" }));
     expect(onConfirm).toHaveBeenCalledWith(["tiktok"]);
   });
 });
