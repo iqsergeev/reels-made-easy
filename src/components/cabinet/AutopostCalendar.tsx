@@ -23,7 +23,7 @@ import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard, type CalendarDeleteResult } from "./CalendarReelCard";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { ProfileGate } from "./ProfileGate";
-import type { ProfileSection } from "@/lib/profile-sections";
+import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
 import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-kind";
 
@@ -73,7 +73,7 @@ export function AutopostCalendar({
    * Instagram, тариф и продление живут в «Настройках профиля». Здесь — только строка
    * с кнопкой, которая открывает нужный раздел вкладки.
    */
-  onOpenProfile: (section: ProfileSection) => void;
+  onOpenProfile: (section: ProfileTarget) => void;
   onCreate: () => void;
   /** «Добавить ролики» в пустом дне (сегодня или позже): открыть «Студию». */
   onAddReels?: () => void;
@@ -337,16 +337,8 @@ export function AutopostCalendar({
 
       {tab === "calendar" && editor("header", "mt-4 w-full max-w-[420px]")}
 
-      {/* Тариф и Instagram — во вкладке «Настройки профиля»; здесь строка и кнопка к разделу. */}
-      {!autopostActive && (
-        <ProfileGate
-          className="mt-5"
-          text={t.calendar.autopostHint}
-          action={t.profile.toPlan}
-          onAction={() => onOpenProfile("plan")}
-        />
-      )}
-
+      {/* Тариф и Instagram — во вкладке «Настройки профиля»; здесь строка и кнопка к разделу.
+          Карточку «Автопубликация входит в подписку… / Выбрать тариф» без подписки здесь не показываем. */}
       {autopostActive && subscriptionExpiresAt && subscriptionRenewSoon(subscriptionExpiresAt, nowMs) && (
         <ProfileGate
           className="mt-4"

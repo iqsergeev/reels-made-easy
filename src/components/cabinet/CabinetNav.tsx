@@ -35,7 +35,7 @@ export const SECTIONS: { id: Screen; key: "reels" | "library" | "profile"; icon:
 /** «Студия» подсвечена и пока идёт монтаж, и когда ролики готовы. */
 function isActive(section: Screen, screen: Screen) {
   if (section === screen) return true;
-  if (section === "profile" && screen === "settings") return true;
+  if (section === "profile" && (screen === "settings" || screen === "subscription")) return true;
   return section === REELS_TAB && isReelsScreen(screen);
 }
 

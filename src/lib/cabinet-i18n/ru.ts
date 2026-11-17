@@ -134,7 +134,13 @@ export const ru = {
     trigger: "Аккаунт",
     loading: "Загружаем…",
     settings: "Аккаунт",
+    subscription: "Подписка",
     signOut: "Выйти",
+  },
+
+  subscriptionPage: {
+    title: "Подписка",
+    lead: "Тариф, срок и оплата.",
   },
 
   onboard: {
@@ -638,7 +644,7 @@ export const ru = {
 
   profile: {
     title: "Профиль",
-    lead: "Ниша, Instagram, тариф и приглашения.",
+    lead: "Ниша, Instagram и приглашения.",
     planTitle: "Тариф",
     planActive: "Полный доступ",
     planDemo: "Демо",
@@ -650,7 +656,7 @@ export const ru = {
     toInstagram: "Подключить Instagram",
     toPlan: "Выбрать тариф",
     instagramGate: "Instagram подключается во вкладке «Профиль».",
-    planGate: "Тарифы и оплата во вкладке «Профиль».",
+    planGate: "Тарифы и оплата - в «Подписке» в меню аккаунта.",
     renewGate: (n: number) =>
       n > 0 ? `Тариф заканчивается через ${n} ${pluralRu(n, "день", "дня", "дней")}.` : "Тариф заканчивается сегодня.",
   },

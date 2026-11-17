@@ -163,7 +163,13 @@ export const en: CabinetDict = {
     trigger: "Account",
     loading: "Loading…",
     settings: "Account",
+    subscription: "Subscription",
     signOut: "Sign out",
+  },
+
+  subscriptionPage: {
+    title: "Subscription",
+    lead: "Plan, term and payment.",
   },
 
   onboard: {
@@ -661,7 +667,7 @@ export const en: CabinetDict = {
 
   profile: {
     title: "Profile",
-    lead: "Niche, Instagram, plan and invites.",
+    lead: "Niche, Instagram and invites.",
     planTitle: "Plan",
     planActive: "Full access",
     planDemo: "Demo",
@@ -673,7 +679,7 @@ export const en: CabinetDict = {
     toInstagram: "Connect Instagram",
     toPlan: "Choose a plan",
     instagramGate: "Instagram is connected in the Profile tab.",
-    planGate: "Plans and payment are in the Profile tab.",
+    planGate: "Plans and payment are under Subscription in the account menu.",
     renewGate: (n) => (n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today."),
   },
 

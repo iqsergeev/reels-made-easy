@@ -11,9 +11,23 @@ vi.mock("@/components/cabinet/AccountSettings", () => ({
     <section aria-label="account-settings" data-reset={String(Boolean(passwordReset))} />
   ),
 }));
-vi.mock("@/lib/auth", () => ({ saveLocale: vi.fn(), savedLocale: vi.fn(async () => null) }));
+vi.mock("@/lib/auth", () => ({
+  saveLocale: vi.fn(),
+  savedLocale: vi.fn(async () => null),
+  currentEmail: vi.fn(async () => "a@b.c"),
+  signOut: vi.fn(),
+}));
+vi.mock("@tanstack/react-router", async (orig) => ({
+  ...(await orig<typeof import("@tanstack/react-router")>()),
+  useNavigate: () => vi.fn(),
+}));
 
 import { ProfileSettings, type ProfileSettingsProps } from "@/components/cabinet/ProfileSettings";
+import {
+  SubscriptionScreen,
+  type SubscriptionScreenProps,
+} from "@/components/cabinet/SubscriptionScreen";
+import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { CabinetTabBar, SECTIONS } from "@/components/cabinet/CabinetNav";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
@@ -21,7 +35,12 @@ import { EMPTY_BRIEF, PERIODS } from "@/lib/cabinet-content";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
-import { PROFILE_SECTIONS, profileAnchor, settingsLinkSection } from "@/lib/profile-sections";
+import {
+  PROFILE_SECTIONS,
+  SUBSCRIPTION_ANCHOR,
+  profileAnchor,
+  settingsLinkSection,
+} from "@/lib/profile-sections";
 import { parseConnectReturn } from "@/lib/instagram-connect";
 
 // 16 Nov 2026, 10:00 MSK.
@@ -36,7 +55,6 @@ function wrap(node: React.ReactNode, lang: "ru" | "en" = "ru") {
 }
 
 function profile(props: Partial<ProfileSettingsProps> = {}) {
-  const onRenew = vi.fn();
   const onConnect = vi.fn();
   wrap(
     <ProfileSettings
@@ -47,6 +65,16 @@ function profile(props: Partial<ProfileSettingsProps> = {}) {
       autopostActive={false}
       onConnect={onConnect}
       onDisconnect={() => undefined}
+      {...props}
+    />,
+  );
+  return { onConnect };
+}
+
+function subscription(props: Partial<SubscriptionScreenProps> = {}) {
+  const onRenew = vi.fn();
+  wrap(
+    <SubscriptionScreen
       plan="demo"
       onRenew={onRenew}
       email="a@b.c"
@@ -56,7 +84,7 @@ function profile(props: Partial<ProfileSettingsProps> = {}) {
       {...props}
     />,
   );
-  return { onRenew, onConnect };
+  return { onRenew };
 }
 
 afterEach(() => {
@@ -78,7 +106,7 @@ describe("cabinet navigation", () => {
 });
 
 describe("ProfileSettings", () => {
-  it("holds only niche, Instagram, plan and referral in that order", () => {
+  it("holds only niche, Instagram and referral in that order, no plan section", () => {
     profile();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
     const ids = PROFILE_SECTIONS.map((s) => document.getElementById(profileAnchor(s)));
@@ -91,47 +119,18 @@ describe("ProfileSettings", () => {
     expect(screen.getByText("Ниша")).toBeInTheDocument();
     expect(screen.getByText("Instagram-аккаунт")).toBeInTheDocument();
     expect(screen.getByText("Реферальная ссылка")).toBeInTheDocument();
-    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "plan", "referral"]);
+    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "referral"]);
+    // Тариф и оплата переехали в «Подписку» (меню аккаунта).
+    expect(screen.queryByText("Тариф")).toBeNull();
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
     // Язык, почта, пароль и документы переехали в «Настройки аккаунта».
     expect(screen.queryByLabelText("account-settings")).toBeNull();
     expect(screen.queryByText("Язык / Language")).toBeNull();
     expect(screen.queryByText("Документы")).toBeNull();
   });
 
-  it("shows demo status, what is left and plan cards for users without a subscription", () => {
-    profile({ plan: "demo", demoRemaining: 2 });
-    const plan = document.getElementById(profileAnchor("plan"))!;
-    expect(plan).toHaveTextContent("Демо");
-    expect(plan).toHaveTextContent("В демо осталось 2 ролика с водяным знаком.");
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
-  });
-
-  it("shows the plan end for paid users and «Продлить» in the last five days", () => {
-    const { onRenew } = profile({
-      plan: "active",
-      autopostActive: true,
-      subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
-    });
-    const plan = document.getElementById(profileAnchor("plan"))!;
-    expect(plan).toHaveTextContent("Полный доступ");
-    expect(plan).toHaveTextContent("Тариф действует до 19 ноября 2026 г.");
-    expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Продлить" }));
-    expect(onRenew).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows the payment card when a paid user is renewing", () => {
-    profile({
-      plan: "active",
-      autopostActive: true,
-      renewing: true,
-      subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
-    });
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
-  });
-
   it("connects Instagram from the profile tab for paid users", () => {
-    const { onConnect } = profile({ plan: "active", autopostActive: true });
+    const { onConnect } = profile({ autopostActive: true });
     fireEvent.click(screen.getByRole("button", { name: "Подключить Instagram" }));
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
@@ -154,16 +153,71 @@ describe("ProfileSettings", () => {
         autopostActive={false}
         onConnect={() => undefined}
         onDisconnect={() => undefined}
-        plan="demo"
-        onRenew={() => undefined}
-        email={null}
-        total={42}
-        demoRemaining={0}
       />,
       "en",
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Profile");
+  });
+});
+
+describe("«Подписка»", () => {
+  it("has the plan, what is left in the demo and payment for users without a subscription", () => {
+    subscription();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
+  });
+
+  it("shows demo status, what is left and plan cards for users without a subscription", () => {
+    subscription({ plan: "demo", demoRemaining: 2 });
+    const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
+    expect(plan).toHaveTextContent("Демо");
+    expect(plan).toHaveTextContent("В демо осталось 2 ролика с водяным знаком.");
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+  });
+
+  it("shows the plan end for paid users and «Продлить» in the last five days", () => {
+    const { onRenew } = subscription({
+      plan: "active",
+            subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
+    });
+    const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
+    expect(plan).toHaveTextContent("Полный доступ");
+    expect(plan).toHaveTextContent("Тариф действует до 19 ноября 2026 г.");
+    expect(screen.queryByLabelText("paywall-card")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Продлить" }));
+    expect(onRenew).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the payment card when a paid user is renewing", () => {
+    subscription({
+      plan: "active",
+            renewing: true,
+      subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
+    });
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+  });
+
+  it("renders in English", () => {
+    cleanup();
+    subscription({ demoRemaining: 0 });
+    cleanup();
+    wrap(
+      <SubscriptionScreen plan="demo" onRenew={() => undefined} email={null} total={42} demoRemaining={0} />,
+      "en",
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Subscription");
     expect(screen.getByText("The demo is used up.")).toBeInTheDocument();
+  });
+
+  it("is in the account menu next to «Аккаунт» and «Выйти»", async () => {
+    const onSubscription = vi.fn();
+    wrap(<AccountMenu onSettings={() => undefined} onSubscription={onSubscription} />);
+    const trigger = screen.getByRole("button", { name: "Аккаунт" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((i) => i.textContent)).toEqual(["Подписка", "Аккаунт", "Выйти"]);
+    fireEvent.click(items[0]!);
+    expect(onSubscription).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -172,7 +226,7 @@ describe("Studio gates to profile settings", () => {
     const onOpenPlan = vi.fn();
     wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    expect(screen.getByText("Тарифы и оплата во вкладке «Профиль».")).toBeInTheDocument();
+    expect(screen.getByText("Тарифы и оплата - в «Подписке» в меню аккаунта.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
     expect(onOpenPlan).toHaveBeenCalledTimes(1);
   });

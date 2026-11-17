@@ -42,6 +42,7 @@ import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
 import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
 import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
+import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { AutopostCalendar, type LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
 import {
@@ -49,6 +50,7 @@ import {
   settingsAnchor,
   settingsLinkSection,
   type ProfileSection,
+  type ProfileTarget,
 } from "@/lib/profile-sections";
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
@@ -547,8 +549,15 @@ function CabinetPage() {
     setScreen(next);
   };
 
-  /** «Профиль» сразу на нужном разделе: из «Студии» и «Календаря». */
-  const openProfile = (section: ProfileSection | null = null) => {
+  /** «Подписка» (тариф и оплата): из меню аккаунта и всех кнопок «Выбрать тариф» / «Оформить подписку». */
+  const openSubscription = () => {
+    go("subscription");
+    window.scrollTo({ top: 0 });
+  };
+
+  /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
+  const openProfile = (section: ProfileTarget | null = null) => {
+    if (section === "plan") return openSubscription();
     go("profile");
     if (section) setProfileFocus(section);
     else window.scrollTo({ top: 0 });
@@ -625,19 +634,19 @@ function CabinetPage() {
 
   /** Ушли из «Настроек профиля» — карточку продления больше не держим открытой. */
   useEffect(() => {
-    if (screen !== "profile" && renewing) setRenewing(false);
+    if (screen !== "subscription" && renewing) setRenewing(false);
   }, [screen, renewing]);
 
-  /** «Продлить» у даты окончания тарифа — та же оплата подписки, в разделе «Тариф». */
+  /** «Продлить» у даты окончания тарифа — та же оплата подписки, на экране «Подписка». */
   const renewSubscription = () => {
     setRenewing(true);
-    openProfile("plan");
+    openSubscription();
   };
 
-  /** «Оформить подписку»: тарифы и оплата — в «Настройках профиля», раздел «Тариф». */
+  /** «Оформить подписку»: тарифы и оплата — на экране «Подписка». */
   const openPaywall = () => {
     if (!showSubscribeCta) return;
-    openProfile("plan");
+    openSubscription();
   };
 
   return (
@@ -650,7 +659,10 @@ function CabinetPage() {
             {t.page.nicheHeader(nicheLabel)}
           </span>
           <ThemeToggle />
-          <AccountMenu onSettings={screen === "onboard" ? undefined : openAccountSettings} />
+          <AccountMenu
+            onSettings={screen === "onboard" ? undefined : openAccountSettings}
+            onSubscription={screen === "onboard" ? undefined : openSubscription}
+          />
         </div>
       </header>
       <OwnerTestBar
@@ -911,6 +923,12 @@ function CabinetPage() {
               igError={igError}
               onConnect={() => void connectInstagram("profile")}
               onDisconnect={() => void disconnectAccount()}
+              onOpenAccountSettings={openAccountSettings}
+            />
+          )}
+
+          {loaded && screen === "subscription" && (
+            <SubscriptionScreen
               plan={plan}
               subscriptionExpiresAt={subscriptionExpiresAt}
               onRenew={renewSubscription}
@@ -918,7 +936,6 @@ function CabinetPage() {
               email={email}
               total={total}
               demoRemaining={demoRemaining}
-              onOpenAccountSettings={openAccountSettings}
             />
           )}
 
