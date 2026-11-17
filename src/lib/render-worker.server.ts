@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { isCleanFunnelBatch, isFunnelSourcePath } from "./funnel-clean";
 import { z } from "zod";
 import { fallbackHooks, type HookLang } from "./cabinet-content";
 import { hookForVideo } from "./hook-text";
@@ -73,6 +74,8 @@ export interface WorkerStore {
   markSkipped?(id: string, count: number): Promise<void>;
   /** If omitted, claim does not send watermark_text (older stores / tests). */
   hasActivePlan?(userId: string): Promise<boolean>;
+  /** Сколько сборок пользователя было до этой (без упавших): первая сборка воронки - без водяного знака. */
+  earlierBatches?(userId: string, batchId: string): Promise<number>;
 }
 
 const sequence = z.number().int().min(1).max(10000);
@@ -184,10 +187,22 @@ export async function handleRenderWorker(
         // Optional field: older workers ignore it. Paid batches omit it so the video stays clean.
         const paid = store.hasActivePlan ? await store.hasActivePlan(batch.user_id) : true;
         const reach = await loadReachClaim(store, info);
+        // Первая сборка из воронки нового пользователя - без водяного знака (src/lib/funnel-clean.ts).
+        const clean =
+          !paid &&
+          !reach &&
+          Boolean(store.earlierBatches) &&
+          assets.every((asset) => isFunnelSourcePath(batch.user_id, asset.object_path)) &&
+          isCleanFunnelBatch({
+            userId: batch.user_id,
+            kind: info?.kind,
+            paths: assets.map((asset) => asset.object_path),
+            earlierBatches: await store.earlierBatches!(batch.user_id, batch.id).catch(() => 1),
+          });
         return json({
           batch: { id: batch.id, user_id: batch.user_id, ...(reach ? { kind: "reach", template_id: reach.template_id } : {}) },
           assets: signed,
-          ...(paid ? {} : { watermark_text: demoWatermarkText(info?.lang) }),
+          ...(paid || clean ? {} : { watermark_text: demoWatermarkText(info?.lang) }),
           ...(reach ? { reach } : {}),
         });
       } catch {

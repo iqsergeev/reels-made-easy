@@ -21,7 +21,12 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { Button, buttonVariants, cabinetCtaClass } from "@/components/ui/button";
+import {
+  Button,
+  buttonVariants,
+  cabinetCtaClass,
+  funnelStickyBarClass,
+} from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ChoiceChip, Eyebrow } from "./ChoiceChip";
 import { BackingExamples } from "./BackingExamples";
@@ -71,8 +76,6 @@ export type NewUserFunnelProps = {
   onIgReturnHandled: () => void;
   instagramName: string | null;
   onInstagram: (username: string) => void;
-  rewardPersistable: boolean;
-  onCodeWord: (patch: Pick<Brief, "codeWord" | "codeWordMode" | "codeWordReward">) => void;
   activeBatches: CabinetBatch[];
   readyBatch: CabinetBatch | null;
   latest: CabinetBatch | null;
@@ -221,7 +224,7 @@ function BackingsStep({
     const patch = (p: Partial<LocalUpload>) =>
       setUploads((list) => list.map((u) => (u.id === item.id ? { ...u, ...p } : u)));
     void store
-      .upload(item.file, (percent) => patch({ percent }))
+      .upload(item.file, (percent) => patch({ percent }), { folder: "funnel" })
       .then((saved) => {
         onState((s) => ({
           ...s,
@@ -702,8 +705,6 @@ function HooksStep({
   state,
   store,
   brief,
-  rewardPersistable,
-  onCodeWord,
   eyebrow,
   onBack,
   onBuilt,
@@ -716,13 +717,15 @@ function HooksStep({
     <HookPreview
       clips={clips}
       brief={brief}
-      rewardPersistable={rewardPersistable}
-      onCodeWord={onCodeWord}
+      // Кодовых слов в воронке нет: добавляются потом в кабинете.
+      onCodeWord={() => undefined}
       onQueued={onBuilt}
       onBack={onBack}
       eyebrow={eyebrow}
       title={t.funnel.hooksTitle}
       confirmLabel={t.funnel.build}
+      codeWords={false}
+      stickyBarClassName={funnelStickyBarClass}
     />
   );
 }

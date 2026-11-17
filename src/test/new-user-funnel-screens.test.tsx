@@ -18,8 +18,9 @@ vi.mock("@/components/cabinet/HookPreview", () => ({
     confirmLabel?: string;
     clips: unknown[];
     onQueued: () => void;
+    codeWords?: boolean;
   }) => (
-    <section>
+    <section data-code-words={String(p.codeWords)}>
       <p>{p.eyebrow}</p>
       <h1>{p.title}</h1>
       <p>clips:{p.clips.length}</p>
@@ -98,8 +99,6 @@ function Harness({
         onIgReturnHandled={() => undefined}
         instagramName={null}
         onInstagram={() => undefined}
-        rewardPersistable
-        onCodeWord={() => undefined}
         activeBatches={ext.activeBatches ?? []}
         readyBatch={ext.readyBatch ?? null}
         latest={ext.readyBatch ?? ext.activeBatches?.[0] ?? null}
@@ -209,6 +208,8 @@ describe("NewUserFunnel", () => {
 
     expect(screen.getByText("Шаг 5 из 7")).toBeInTheDocument();
     expect(screen.getByText("clips:2")).toBeInTheDocument();
+    // В воронке кодовых слов нет.
+    expect(document.querySelector("[data-code-words]")).toHaveAttribute("data-code-words", "false");
     fireEvent.click(screen.getByRole("button", { name: "Собрать видео" }));
     expect(onQueued).toHaveBeenCalled();
 
@@ -300,8 +301,6 @@ describe("NewUserFunnel", () => {
             onIgReturnHandled={() => undefined}
             instagramName={null}
             onInstagram={() => undefined}
-            rewardPersistable
-            onCodeWord={() => undefined}
             activeBatches={[]}
             readyBatch={null}
             latest={batch("b9", "failed")}

@@ -682,8 +682,6 @@ function CabinetPage() {
               onIgReturnHandled={() => setIgReturn(null)}
               instagramName={instagram?.username ?? null}
               onInstagram={(username) => setInstagram({ username })}
-              rewardPersistable={calendarRewardEditable}
-              onCodeWord={(patch) => patchBrief(patch)}
               activeBatches={activeBatches}
               readyBatch={batch}
               latest={latest}
