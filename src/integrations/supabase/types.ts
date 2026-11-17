@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      email_verification_tokens: {
+        Row: {
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          token_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          token_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          token_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           about: string | null
@@ -24,6 +54,8 @@ export type Database = {
           code_word: string | null
           code_word_mode: string
           code_word_reward: string | null
+          email_verified_at: string | null
+          email_verified_for: string | null
           instagram_connected_at: string | null
           instagram_username: string | null
           lava_contract_id: string | null
@@ -46,6 +78,8 @@ export type Database = {
           code_word?: string | null
           code_word_mode?: string
           code_word_reward?: string | null
+          email_verified_at?: string | null
+          email_verified_for?: string | null
           instagram_connected_at?: string | null
           instagram_username?: string | null
           lava_contract_id?: string | null
@@ -68,6 +102,8 @@ export type Database = {
           code_word?: string | null
           code_word_mode?: string
           code_word_reward?: string | null
+          email_verified_at?: string | null
+          email_verified_for?: string | null
           instagram_connected_at?: string | null
           instagram_username?: string | null
           lava_contract_id?: string | null

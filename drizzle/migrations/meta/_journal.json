@@ -169,6 +169,13 @@
       "when": 1794700000017,
       "tag": "0023_referrals",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794700000018,
+      "tag": "0024_email_verification",
+      "breakpoints": true
     }
   ]
 }

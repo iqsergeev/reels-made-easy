@@ -158,6 +158,44 @@ export async function sendPasswordReset(lang: Lang = "ru"): Promise<AuthResult> 
   return { ok: true };
 }
 
+/**
+ * «Забыл пароль?» на экране входа: письмо со ссылкой на /reset-password.
+ * Есть ли такой аккаунт, не сообщаем - ответ всегда одинаковый.
+ */
+export async function requestPasswordReset(email: string, lang: Lang = "ru"): Promise<AuthResult> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+    redirectTo: `${window.location.origin}/reset-password`,
+  });
+  if (error) {
+    const m = error.message.toLowerCase();
+    // Неизвестная почта - не ошибка для человека: не раскрываем, есть ли аккаунт.
+    if (m.includes("not found") || m.includes("user not")) return { ok: true };
+    return { ok: false, message: translate(error.message, lang) };
+  }
+  return { ok: true };
+}
+
+/** Новый пароль по ссылке из письма (сессия восстановления уже открыта ссылкой). */
+export async function setNewPassword(password: string, lang: Lang = "ru"): Promise<AuthResult> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { ok: false, message: translate(error.message, lang) };
+  return { ok: true };
+}
+
+/**
+ * Ждём, пока клиент Supabase разберёт ссылку восстановления из адреса (#access_token…&type=recovery).
+ * true - сессия есть и можно задать новый пароль.
+ */
+export async function recoverySessionReady(): Promise<boolean> {
+  if (typeof window !== "undefined" && /error_description|error_code/.test(window.location.hash)) return false;
+  try {
+    const { data } = await supabase.auth.getSession();
+    return Boolean(data.session);
+  } catch {
+    return false;
+  }
+}
+
 /** Язык кабинета, сохранённый в аккаунте (user_metadata.locale). null — ещё не выбирали. */
 export async function savedLocale(): Promise<Lang | null> {
   const { data } = await supabase.auth.getUser();
