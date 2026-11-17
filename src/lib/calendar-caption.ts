@@ -37,7 +37,7 @@ export function isCalendarReelEditable(
 
 /**
  * Подпись для карточки и публикации: своя (без хука в начале) или оффер + призыв.
- * fallback - описание, если иначе подпись пустая (охватные без кодового слова: заголовок ролика).
+ * Хук с ролика в описание не ставим: он уже на видео.
  */
 export function displayReelCaption(
   hook: string,
@@ -53,9 +53,9 @@ export function displayReelCaption(
   return sanitizeDashes(body.trim() ? body : (fallback ?? "").trim());
 }
 
-/** У охватного ролика описание есть всегда: без слова и своей подписи - его заголовок. */
-export function reelCaptionFallback(kind: string | null | undefined, hook: string): string | undefined {
-  return kind === "reach" ? hook : undefined;
+/** Хук на ролике не дублируем в описании, в том числе у охватных. */
+export function reelCaptionFallback(_kind?: string | null, _hook?: string): string | undefined {
+  return undefined;
 }
 
 /**

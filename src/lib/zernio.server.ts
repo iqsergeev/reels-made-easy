@@ -70,15 +70,16 @@ export async function firstAccount(key: string): Promise<{ id: string; platform:
 
 export async function createVideoPost(
   key: string,
-  p: { account: { id: string; platform: string }; videoUrl: string; caption: string; scheduledFor?: string | undefined; idempotencyKey: string },
+  p: { accounts: { id: string; platform: string }[]; videoUrl: string; caption: string; scheduledFor?: string | undefined; idempotencyKey: string },
 ): Promise<{ id: string; status: string }> {
+  if (!p.accounts.length) throw new Error("Zernio: no accounts");
   const body = await call(key, "/posts", {
     method: "POST",
     headers: { "Idempotency-Key": p.idempotencyKey },
     body: JSON.stringify({
       content: p.caption,
       mediaItems: [{ type: "video", url: p.videoUrl }],
-      platforms: [{ platform: p.account.platform, accountId: p.account.id }],
+      platforms: p.accounts.map((account) => ({ platform: account.platform, accountId: account.id })),
       ...(p.scheduledFor ? { scheduledFor: p.scheduledFor } : { publishNow: true }),
     }),
   });
