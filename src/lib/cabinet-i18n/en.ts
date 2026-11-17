@@ -472,6 +472,7 @@ export const en: CabinetDict = {
   reach: {
     title: "Reach reels",
     templatesTitle: "1. Trending reels",
+    templatesTitleLocked: "Trending reels",
     templatesHint: "The headline stays as in the original: that is what brings the reach. Pick one or several reels.",
     auto: "Pick for me",
     autoHint: (n: number) => `We'll take ${n} ${plural(n, "reel", "reels")} you haven't made yet`,
