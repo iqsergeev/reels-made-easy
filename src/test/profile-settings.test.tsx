@@ -79,7 +79,6 @@ function subscription(props: Partial<SubscriptionScreenProps> = {}) {
       onRenew={onRenew}
       email="a@b.c"
       total={42}
-      demoRemaining={1}
       now={now}
       {...props}
     />,
@@ -161,17 +160,15 @@ describe("ProfileSettings", () => {
 });
 
 describe("«Подписка»", () => {
-  it("has the plan, what is left in the demo and payment for users without a subscription", () => {
-    subscription();
+  it("for demo users: only the title and the payment card, no «Тариф» or demo status", () => {
+    subscription({ plan: "demo" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
-  });
-
-  it("shows demo status, what is left and plan cards for users without a subscription", () => {
-    subscription({ plan: "demo", demoRemaining: 2 });
-    const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
-    expect(plan).toHaveTextContent("Демо");
-    expect(plan).toHaveTextContent("В демо осталось 2 ролика с водяным знаком.");
     expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
+    expect(plan).not.toHaveTextContent("Тариф");
+    expect(plan).not.toHaveTextContent("Демо");
+    expect(plan).not.toHaveTextContent("водяным знаком");
+    expect(screen.queryByText(/тариф, срок и оплата/i)).toBeNull();
   });
 
   it("shows the plan end for paid users and «Продлить» in the last five days", () => {
@@ -198,14 +195,11 @@ describe("«Подписка»", () => {
 
   it("renders in English", () => {
     cleanup();
-    subscription({ demoRemaining: 0 });
-    cleanup();
     wrap(
-      <SubscriptionScreen plan="demo" onRenew={() => undefined} email={null} total={42} demoRemaining={0} />,
+      <SubscriptionScreen plan="demo" onRenew={() => undefined} email={null} total={42} />,
       "en",
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Subscription");
-    expect(screen.getByText("The demo is used up.")).toBeInTheDocument();
   });
 
   it("is in the account menu next to «Аккаунт» and «Выйти»", async () => {

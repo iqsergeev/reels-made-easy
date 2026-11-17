@@ -140,7 +140,6 @@ export const ru = {
 
   subscriptionPage: {
     title: "Подписка",
-    lead: "Тариф, срок и оплата.",
   },
 
   onboard: {

@@ -169,7 +169,6 @@ export const en: CabinetDict = {
 
   subscriptionPage: {
     title: "Subscription",
-    lead: "Plan, term and payment.",
   },
 
   onboard: {
