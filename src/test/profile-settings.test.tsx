@@ -3,6 +3,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
+const referral = vi.hoisted(() => ({ summary: null as null | Record<string, unknown> }));
+vi.mock("@/lib/referral.functions", () => ({
+  getReferralSummary: vi.fn(async () => referral.summary),
+  claimReferral: vi.fn(async () => ({ status: "claimed" })),
+}));
 vi.mock("@/components/cabinet/PaywallCard", () => ({
   PaywallCard: () => <section aria-label="paywall-card" />,
 }));
@@ -105,19 +110,37 @@ describe("cabinet navigation", () => {
 });
 
 describe("ProfileSettings", () => {
-  it("holds only niche, Instagram and referral in that order, no plan section", () => {
+  it("with the referral flag shows the link, signups, payers and balance after the Instagram block", async () => {
+    referral.summary = { code: "abcd1234", invited: 3, paid: 1, balance: 795, currency: "RUB" };
+    profile();
+    const input = await screen.findByDisplayValue(/\/\?ref=abcd1234$/);
+    expect(input).toHaveAttribute("readonly");
+    expect(screen.getByText("Реферальная ссылка")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Скопировать" })).toBeInTheDocument();
+    expect(screen.getByText("Пришли по ссылке").nextSibling).toHaveTextContent("3");
+    expect(screen.getByText("Оплатили").nextSibling).toHaveTextContent("1");
+    expect(screen.getByText("Начислено").nextSibling).toHaveTextContent("795 ₽");
+    const insta = document.getElementById(profileAnchor("instagram"))!;
+    const ref = document.getElementById(profileAnchor("referral"))!;
+    expect(insta.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    referral.summary = null;
+  });
+
+  it("holds niche and Instagram; referral is hidden without the flag; no plan section", async () => {
+    referral.summary = null;
     profile();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
-    const ids = PROFILE_SECTIONS.map((s) => document.getElementById(profileAnchor(s)));
-    expect(ids.every(Boolean)).toBe(true);
-    for (let i = 1; i < ids.length; i++) {
-      expect(
-        ids[i - 1]!.compareDocumentPosition(ids[i]!) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    }
+    const niche = document.getElementById(profileAnchor("niche"));
+    const insta = document.getElementById(profileAnchor("instagram"));
+    expect(niche && insta).toBeTruthy();
+    expect(niche!.compareDocumentPosition(insta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Ниша")).toBeInTheDocument();
     expect(screen.getByText("Instagram-аккаунт")).toBeInTheDocument();
-    expect(screen.getByText("Реферальная ссылка")).toBeInTheDocument();
+    // Блок «Реферальная ссылка» (и старая карточка «Скоро») у всех без флага скрыт полностью.
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText("Реферальная ссылка")).toBeNull();
+    expect(screen.queryByText(/Скоро здесь появится/)).toBeNull();
+    expect(document.getElementById(profileAnchor("referral"))).toBeNull();
     expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "referral"]);
     // Тариф и оплата переехали в «Подписку» (меню аккаунта).
     expect(screen.queryByText("Тариф")).toBeNull();

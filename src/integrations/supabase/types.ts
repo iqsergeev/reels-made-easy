@@ -432,6 +432,30 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_referral: {
+        Args: { p_code: string }
+        Returns: string
+      }
+      record_referral_earning: {
+        Args: {
+          p_amount: number
+          p_currency: string
+          p_email: string
+          p_event_type: string
+          p_payment_id: string
+        }
+        Returns: string
+      }
+      referral_summary: {
+        Args: never
+        Returns: {
+          balance: number
+          code: string
+          currency: string
+          invited: number
+          paid: number
+        }[]
+      }
       apply_lava_subscription: {
         Args: {
           p_contract_id: string

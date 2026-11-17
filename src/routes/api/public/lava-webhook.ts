@@ -17,6 +17,18 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
               if (error) throw new Error("Subscription update failed");
               return data;
             },
+            onPaid: async (paid) => {
+              // Реферальное начисление 50% (миграция 0023). Без миграции - тихо пропускаем.
+              const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+              const { error } = await supabaseAdmin.rpc("record_referral_earning", {
+                p_email: paid.email,
+                p_payment_id: paid.paymentId,
+                p_event_type: paid.eventType,
+                p_amount: paid.amount,
+                p_currency: paid.currency,
+              });
+              if (error && error.code !== "PGRST202") throw new Error("Referral earning failed");
+            },
           });
         } catch {
           // Never log the payload, buyer email or authentication headers.

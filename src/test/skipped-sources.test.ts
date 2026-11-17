@@ -35,15 +35,15 @@ describe("skippedBroken copy", () => {
 });
 
 describe("migration 0022", () => {
-  it("adds a non-negative skipped_sources column idempotently and is last in the journal", () => {
+  it("adds a non-negative skipped_sources column idempotently and is in the journal", () => {
     const sql = readFileSync("drizzle/migrations/0022_batch_skipped_sources.sql", "utf8");
     expect(sql).toMatch(/ADD COLUMN IF NOT EXISTS skipped_sources integer NOT NULL DEFAULT 0/);
     expect(sql).toMatch(/CHECK \(skipped_sources >= 0/);
     const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
       entries: { idx: number; tag: string; when: number }[];
     };
-    const last = journal.entries.at(-1);
-    expect(last).toMatchObject({ idx: 22, tag: "0022_batch_skipped_sources" });
-    expect(last!.when).toBeGreaterThan(journal.entries.at(-2)!.when);
+    const i = journal.entries.findIndex((e) => e.tag === "0022_batch_skipped_sources");
+    expect(journal.entries[i]).toMatchObject({ idx: 22 });
+    expect(journal.entries[i]!.when).toBeGreaterThan(journal.entries[i - 1]!.when);
   });
 });

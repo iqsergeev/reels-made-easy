@@ -17,6 +17,7 @@ import { ERROR_COPY } from "@/lib/auth-copy";
 import { LangProvider, useLang } from "@/lib/i18n";
 import { resolveRequestLang } from "@/lib/resolve-lang";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/theme";
+import { captureRefFromLocation } from "@/lib/referral-capture";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
@@ -123,6 +124,10 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Реферальная ссылка (?ref=…): запоминаем код до регистрации, на вид страницы не влияет.
+  useEffect(() => {
+    captureRefFromLocation();
+  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

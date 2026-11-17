@@ -24,6 +24,8 @@ import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
+import { claimReferral } from "@/lib/referral.functions";
+import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
@@ -149,6 +151,7 @@ function CabinetPage() {
   const startConnect = useServerFn(startInstagramConnect);
   const finishConnect = useServerFn(finishInstagramConnect);
   const stopConnect = useServerFn(disconnectInstagram);
+  const claimRef = useServerFn(claimReferral);
   const [progress, setProgress] = useState(0);
   const [plan, setPlan] = useState<Plan>("demo");
   const [email, setEmail] = useState<string | null>(null);
@@ -227,6 +230,20 @@ function CabinetPage() {
     const next = studioSearch(window.location.search, kind);
     window.history.replaceState({}, "", window.location.pathname + next);
   };
+
+  /**
+   * Пришёл по реферальной ссылке: привязываем новый аккаунт к коду (один раз).
+   * Пока миграции 0023 нет (unavailable) - код остаётся и попробуем при следующем входе.
+   */
+  useEffect(() => {
+    const code = pendingRefCode();
+    if (!code) return;
+    void claimRef({ data: { code } })
+      .then((res) => {
+        if (res.status !== "unavailable") forgetRefCode();
+      })
+      .catch(() => undefined);
+  }, [claimRef]);
 
   /** Возврат с OAuth Instagram (Zernio): разбираем адрес и сразу чистим его. */
   useEffect(() => {
