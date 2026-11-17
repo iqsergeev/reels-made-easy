@@ -10,6 +10,7 @@ import { captionWord, hookForVideo } from "./hook-text";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
+import { parseSkippedSources } from "./skipped-sources";
 
 const READY_BUCKET = "reel-ready-videos";
 const DEMO_REELS = 3;
@@ -61,7 +62,15 @@ export type CabinetCalendarItem = {
   downloadUrl: string;
 };
 
-export type CabinetBatch = { id: string; status: string; createdAt: string; sourceCount: number; kind: CalendarReelKind };
+export type CabinetBatch = {
+  id: string;
+  status: string;
+  createdAt: string;
+  sourceCount: number;
+  kind: CalendarReelKind;
+  /** Сколько видео воркер пропустил (битый файл). Только у readyBatch; без миграции 0022 всегда 0. */
+  skippedSources?: number;
+};
 
 /** Сколько партий пользователя в каждом статусе (по последним BATCH_WINDOW партиям). */
 export type CabinetQueue = { queued: number; processing: number; ready: number; failed: number };
@@ -363,6 +372,17 @@ export const getCabinetState = createServerFn({ method: "GET" })
       sourceCount: b.source_count,
       kind: parseCalendarReelKind(b.kind),
     });
+    // Пропущенные битые видео в последней готовой сборке (0022). До миграции колонки нет - 0.
+    let readySkipped = 0;
+    if (ready) {
+      const { data: skippedRow, error: skippedError } = await db
+        .from("reel_batches")
+        .select("skipped_sources")
+        .eq("id", ready.id)
+        .maybeSingle();
+      if (skippedError && !isMissingColumn(skippedError)) console.error("cabinet skipped sources failed", skippedError);
+      readySkipped = parseSkippedSources(skippedError ? null : skippedRow?.skipped_sources);
+    }
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
     for (const b of batches ?? []) {
       if (b.status in queue) queue[b.status as keyof CabinetQueue] += 1;
@@ -403,7 +423,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,
       /** Последняя готовая партия, чьи ролики лежат в outputs. */
-      readyBatch: ready ? toBatch(ready) : null,
+      readyBatch: ready ? { ...toBatch(ready), skippedSources: readySkipped } : null,
       outputs,
       totalOutputs,
       paymentRequired: needsPayment({ active, usedVideos: usedDemoVideos }),

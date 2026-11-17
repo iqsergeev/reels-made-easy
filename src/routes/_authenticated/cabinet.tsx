@@ -716,6 +716,7 @@ function CabinetPage() {
               plan={plan}
               period={activePeriod}
               batchId={batch.id}
+              skipped={batch.skippedSources ?? 0}
               outputs={outputs}
               totalOutputs={totalOutputs}
               nicheLabel={nicheLabel}

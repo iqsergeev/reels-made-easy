@@ -69,6 +69,8 @@ export interface WorkerStore {
   upload(path: string): Promise<string>;
   complete(id: string, outputs: WorkerOutput[]): Promise<boolean>;
   fail(id: string): Promise<boolean>;
+  /** Сколько видео воркер пропустил (битый файл) в готовой сборке: кабинет покажет плашку. Без миграции 0022 бросает ошибку. */
+  markSkipped?(id: string, count: number): Promise<void>;
   /** If omitted, claim does not send watermark_text (older stores / tests). */
   hasActivePlan?(userId: string): Promise<boolean>;
 }
@@ -78,7 +80,7 @@ const batchInput = z.object({ batch_id: z.string().uuid().transform((id) => id.t
 const uploadInput = batchInput.extend({ sequence }).strict();
 const completeInput = batchInput.extend({
   outputs: z.array(z.object({ sequence, object_path: z.string().min(1).max(700), hook_text: z.string().max(2000) }).strict()).min(1).max(500),
-  /** Видео, которые воркер пропустил (битый файл): партия готова без них. Пока только в лог. */
+  /** Видео, которые воркер пропустил (битый файл): сборка готова без них. Пишем в лог и число в reel_batches.skipped_sources. */
   skipped: z
     .array(z.object({ sequence, error: z.string().transform((text) => text.trim().slice(0, 300) || "Render failed") }).strict())
     .max(500)
@@ -216,6 +218,13 @@ export async function handleRenderWorker(
           .map((s) => `#${s.sequence}: ${(deps.token ? s.error.split(deps.token).join("[redacted]") : s.error).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/[\r\n\x00-\x1f]/g, " ")}`)
           .join("; ");
         (deps.log ?? console.error)(`Render batch ${batch.id} ready without ${input.skipped.length} broken source(s): ${list}`);
+        // Плашка в кабинете - не повод отвечать воркеру ошибкой: ролики уже записаны.
+        const count = new Set(input.skipped.map((s) => s.sequence)).size;
+        try {
+          await store.markSkipped?.(batch.id, count);
+        } catch {
+          (deps.log ?? console.error)(`Render batch ${batch.id}: could not store skipped count`);
+        }
       }
     } else {
       const input = failInput.parse(raw);

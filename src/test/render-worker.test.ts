@@ -73,6 +73,28 @@ describe("render worker API", () => {
     expect(logged).toContain("#2: moov atom not found");
     expect(logged).not.toContain(token);
   });
+  it("stores how many distinct videos the worker skipped", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [output], skipped: [{ sequence: 2, error: "moov atom not found" }, { sequence: 3, error: "x" }, { sequence: 2, error: "again" }] });
+    const markSkipped = vi.fn().mockResolvedValue(undefined);
+    Object.assign(s.store, { markSkipped });
+    expect(await (await s.run()).json()).toEqual({ ok: true });
+    expect(markSkipped).toHaveBeenCalledWith(id, 2);
+  });
+  it("still answers ok when the skipped count cannot be stored (before migration 0022)", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [output], skipped: [{ sequence: 2, error: "broken" }] });
+    Object.assign(s.store, { markSkipped: vi.fn().mockRejectedValue(new Error("column does not exist")) });
+    const response = await s.run();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(s.deps.log.mock.calls.map((c) => String(c[0])).join("\n")).toContain("could not store skipped count");
+  });
+  it("does not touch the skipped count when nothing was skipped", async () => {
+    const s = setup("complete", { batch_id: id, outputs: [output] });
+    const markSkipped = vi.fn().mockResolvedValue(undefined);
+    Object.assign(s.store, { markSkipped });
+    await s.run();
+    expect(markSkipped).not.toHaveBeenCalled();
+  });
   it("completes via the atomic store operation", async () => {
     const s = setup("complete", { batch_id: id, outputs: [output] });
     expect(await (await s.run()).json()).toEqual({ ok: true });

@@ -354,6 +354,7 @@ export type Database = {
           kind: string
           lang: string
           niche: string | null
+          skipped_sources: number
           source_count: number
           status: string
           template_id: string | null
@@ -365,6 +366,7 @@ export type Database = {
           kind?: string
           lang?: string
           niche?: string | null
+          skipped_sources?: number
           source_count: number
           status?: string
           template_id?: string | null
@@ -376,6 +378,7 @@ export type Database = {
           kind?: string
           lang?: string
           niche?: string | null
+          skipped_sources?: number
           source_count?: number
           status?: string
           template_id?: string | null

@@ -53,6 +53,11 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       if (error) throw new Error("Complete failed");
       return data === true;
     },
+    async markSkipped(id, count) {
+      // До миграции 0022 колонки нет: ошибка, обработчик только логирует.
+      const { error } = await db.from("reel_batches").update({ skipped_sources: count }).eq("id", id);
+      if (error) throw new Error("Skipped update failed");
+    },
     async fail(id) {
       const { data, error } = await db.from("reel_batches").update({ status: "failed" }).eq("id", id).eq("status", "processing").select("id");
       if (error) throw new Error("Fail update failed");
