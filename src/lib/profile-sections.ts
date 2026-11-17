@@ -1,10 +1,19 @@
 /**
- * Вкладка «Профиль»: разделы и их якоря. Из «Студии» и «Календаря»
- * ведём сюда кнопками сразу к нужному разделу (Instagram, тариф).
+ * Вкладка «Профиль»: разделы и их якоря. Из «Студии» и «Библиотеки»
+ * ведём сюда кнопками сразу к нужному разделу (Instagram). Тариф и оплата - отдельный экран «Подписка».
  * Язык, почта, пароль и документы живут отдельно, в «Настройках аккаунта» (экран "settings").
  */
-export const PROFILE_SECTIONS = ["niche", "instagram", "plan", "referral"] as const;
+export const PROFILE_SECTIONS = ["niche", "instagram", "referral"] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
+
+/**
+ * Куда ведут кнопки-плашки из «Студии» и «Библиотеки»: раздел «Профиля»
+ * или "plan" - экран «Подписка» (меню аккаунта), там тариф и оплата.
+ */
+export type ProfileTarget = ProfileSection | "plan";
+
+/** id блока тарифа на экране «Подписка». */
+export const SUBSCRIPTION_ANCHOR = "subscription-plan";
 
 /** id блока на странице: profile-niche, profile-plan и т.д. */
 export function profileAnchor(section: ProfileSection): string {

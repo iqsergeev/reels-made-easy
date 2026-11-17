@@ -162,7 +162,9 @@ export type Screen =
   | "calendar"
   | "profile"
   /** «Настройки аккаунта»: не вкладка, открываются из меню аккаунта и из «Профиля». */
-  | "settings";
+  | "settings"
+  /** «Подписка»: тариф и оплата, не вкладка - из меню аккаунта и кнопок «Выбрать тариф». */
+  | "subscription";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {

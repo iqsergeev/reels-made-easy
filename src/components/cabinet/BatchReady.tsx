@@ -4,7 +4,7 @@ import { CalendarCheck, CalendarDays, Download, LoaderCircle, TriangleAlert, Upl
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Eyebrow } from "./ChoiceChip";
 import { ProfileGate } from "./ProfileGate";
-import type { ProfileSection } from "@/lib/profile-sections";
+import type { ProfileTarget } from "@/lib/profile-sections";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -50,7 +50,7 @@ export function BatchReady({
   /** Запасной путь без встроенной загрузки: открыть экран загрузки. */
   onNewBatch: () => void;
   /** Instagram и тарифы — во вкладке «Настройки профиля»: открыть нужный раздел. */
-  onOpenProfile: (section: ProfileSection) => void;
+  onOpenProfile: (section: ProfileTarget) => void;
   /** «Открыть календарь». */
   onOpenCalendar: () => void;
   /**

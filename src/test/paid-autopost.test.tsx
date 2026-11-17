@@ -82,12 +82,11 @@ describe("Calendar for a paid user", () => {
     expect(screen.queryByRole("button", { name: "Отключить Instagram" })).toBeNull();
   });
 
-  it("keeps the price hint for users without a subscription, with a button to plans", () => {
-    const { onOpenProfile } = calendar({ autopostActive: false });
-    expect(screen.getByText(HINT)).toBeInTheDocument();
+  it("does not show the autopost price card to users without a subscription", () => {
+    calendar({ autopostActive: false });
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Выбрать тариф/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Подключить Instagram" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
-    expect(onOpenProfile).toHaveBeenCalledWith("plan");
   });
 });
 

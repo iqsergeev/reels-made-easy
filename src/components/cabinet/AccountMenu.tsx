@@ -17,7 +17,14 @@ function initials(email: string | null) {
   return email.slice(0, 2).toUpperCase();
 }
 
-export function AccountMenu({ onSettings }: { onSettings?: (() => void) | undefined }) {
+export function AccountMenu({
+  onSettings,
+  onSubscription,
+}: {
+  onSettings?: (() => void) | undefined;
+  /** «Подписка»: тариф, срок и оплата. */
+  onSubscription?: (() => void) | undefined;
+}) {
   const navigate = useNavigate();
   const t = useT();
   const [email, setEmail] = useState<string | null>(null);
@@ -51,6 +58,9 @@ export function AccountMenu({ onSettings }: { onSettings?: (() => void) | undefi
           {email ?? t.account.loading}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {onSubscription && (
+          <DropdownMenuItem onSelect={onSubscription}>{t.account.subscription}</DropdownMenuItem>
+        )}
         {onSettings && (
           <DropdownMenuItem onSelect={onSettings}>{t.account.settings}</DropdownMenuItem>
         )}
