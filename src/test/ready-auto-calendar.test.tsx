@@ -76,20 +76,30 @@ describe("ready reels go to the calendar on their own", () => {
     expect(en.ready.addedToCalendar(5)).toBe("5 reels added to the calendar");
   });
 
-  it("shows one line and «Открыть календарь» instead of cards", () => {
-    const { onOpenCalendar } = renderReady([out(1), out(2), out(3), out(4), out(5)]);
-    expect(screen.getByText("5 роликов добавлено в календарь")).toBeInTheDocument();
+  it("shows only «Загрузить ещё подложки»: no eyebrow, heading or calendar card", () => {
+    renderReady([out(1), out(2), out(3), out(4), out(5)]);
+    expect(screen.queryByText("5 роликов добавлено в календарь")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Открыть календарь/ })).toBeNull();
+    expect(screen.queryByText(ru.ready.calendarHint)).toBeNull();
+    expect(screen.queryByText(ru.ready.eyebrowDemo)).toBeNull();
     expect(screen.queryByText(/ГАЙД/)).toBeNull();
-    expect(screen.queryByText(/В календаре:/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Скачать/ })).toBeNull();
     expect(document.querySelectorAll("video")).toHaveLength(0);
-    fireEvent.click(screen.getByRole("button", { name: /Открыть календарь/ }));
-    expect(onOpenCalendar).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Загрузить ещё подложки"]);
+  });
+
+  it("demo with base videos left: the same single button", () => {
+    const onNewBatch = vi.fn();
+    renderReady([out(1)], { plan: "demo", demoRemaining: 2, onNewBatch });
+    expect(screen.queryByText("Демо-ролики")).toBeNull();
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Загрузить ещё подложки"]);
+    fireEvent.click(buttons[0]!);
+    expect(onNewBatch).toHaveBeenCalledTimes(1);
   });
 
   it("reels without a slot get a message and a download, not a silent loss", () => {
     renderReady([out(1), out(2, null)]);
-    expect(screen.getByText("1 ролик добавлен в календарь")).toBeInTheDocument();
     expect(screen.getByText(/1 ролик пока без даты/)).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: /Скачать/ });
     expect(links).toHaveLength(1);

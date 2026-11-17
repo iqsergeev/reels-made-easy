@@ -346,6 +346,7 @@ export const ru = {
     scheduleFor: "Расписание на:",
     publishAll: "Опубликовать все по расписанию",
     pickFile: "Выбрать файл",
+    uploadMore: "Загрузить ещё подложки",
     addMoreDemo: (n: number) => (n === 1 ? "Добавить ещё одну подложку" : `Добавить ещё ${n} подложки`),
     failedSome: (n: number) => `Не получилось отправить ${n} ${reelWord(n)}. Попробуй ещё раз.`,
     scheduled: (period: string) => `Разложили по расписанию на ${period}.`,
