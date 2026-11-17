@@ -193,3 +193,8 @@ export function isMissingColumn(error: { code?: string | null; message?: string 
 export function isMissingRpc(error: { code?: string | null; message?: string | null }): boolean {
   return error.code === "PGRST202" || error.code === "42883" || /function .* does not exist|Could not find the function/i.test(error.message ?? "");
 }
+
+/** Таблицы ещё нет в базе (PostgREST PGRST205 / Postgres 42P01). */
+export function isMissingRelation(error: { code?: string | null; message?: string | null }): boolean {
+  return error.code === "PGRST205" || error.code === "42P01" || /relation .* does not exist|Could not find the table/i.test(error.message ?? "");
+}

@@ -8,6 +8,7 @@ import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { captionWord, hookForVideo } from "./hook-text";
 import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
+import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, shortPublishError, type PlatformPublication } from "./publish-status";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
@@ -45,6 +46,8 @@ export type CabinetOutput = {
   kind: CalendarReelKind;
   /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
   posterUrl?: string;
+  /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
+  publications?: PlatformPublication[];
 };
 
 export type CabinetCalendarItem = {
@@ -69,6 +72,8 @@ export type CabinetCalendarItem = {
   downloadUrl: string;
   /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
   posterUrl?: string;
+  /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
+  publications?: PlatformPublication[];
 };
 
 export type CabinetBatch = {
@@ -213,9 +218,10 @@ export const getCabinetState = createServerFn({ method: "GET" })
         object_path: string;
         publish_status: string;
         scheduled_for: string | null;
+        zernio_post_id?: string | null;
         caption?: string | null;
       };
-      const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, caption";
+      const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, caption";
       let allRows: OutputRow[] | null = null;
       let { data: firstRows, error: allRowsError } = await db
         .from("reel_batch_outputs")
@@ -226,7 +232,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         captionColumn = false;
         const retry = await db
           .from("reel_batch_outputs")
-          .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for")
+          .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id")
           .in("batch_id", readyIds);
         allRows = retry.data;
         allRowsError = retry.error;
@@ -373,6 +379,32 @@ export const getCabinetState = createServerFn({ method: "GET" })
           }
         }
       }
+      const shownForStatus = [...new Set([...visible, ...calendarRows].map((r) => r.id))];
+      const { loadPublications, syncPendingPublications } = await import("./publish-status.server");
+      let publicationsByOutput = (await loadPublications(db, shownForStatus)).byOutput;
+      const zernioKey = process.env["ZERNIO_API_KEY"];
+      if (zernioKey) {
+        const synced = await syncPendingPublications({
+          admin: supabaseAdmin,
+          key: zernioKey,
+          byOutput: publicationsByOutput,
+          legacy: withSlots
+            .filter((r) => r.zernio_post_id)
+            .map((r) => ({
+              outputId: r.id,
+              zernioPostId: r.zernio_post_id!,
+              publishStatus: r.publish_status,
+            })),
+        });
+        publicationsByOutput = synced.byOutput;
+        if (synced.changed) {
+          for (const row of withSlots) {
+            const pubs = publicationsByOutput.get(row.id);
+            if (pubs?.length) row.publish_status = aggregatePublishStatus(pubs);
+          }
+        }
+      }
+
       if (visible.length) {
         outputs = visible.map((r) => {
           const row = r as typeof r & { caption?: string | null };
@@ -387,6 +419,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
             scheduledFor: r.scheduled_for,
             kind: kindByBatch.get(r.batch_id) ?? "regular",
             posterUrl: posterUrl.get(r.id) ?? "",
+            publications: publicationsByOutput.get(r.id) ?? [],
           };
         });
       }
@@ -406,6 +439,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           url: viewUrl.get(r.object_path) ?? "",
           downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
           posterUrl: posterUrl.get(r.id) ?? "",
+          publications: publicationsByOutput.get(r.id) ?? [],
         };
       });
     }
@@ -572,11 +606,9 @@ export const publishOutputs = createServerFn({ method: "POST" })
       captionWord(row.hook_text, assetWords?.[(row.sequence ?? 1) - 1]?.code_word);
     const rewardFor = (row: (typeof rows)[number]) =>
       assetRewardAt(assetWords, row.sequence ?? 1);
-    const todo = rows.filter((r) => r.publish_status !== "published" && r.publish_status !== "scheduled");
-    if (!todo.length) return { ok: true as const, published: 0, failed: 0 };
-
     const { createVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { loadPublications, upsertPublications, updateOutputPublishStatus, failedPublicationsForAccounts } = await import("./publish-status.server");
     // Только аккаунты из профиля пользователя: общий аккаунт Zernio не используем.
     const { data: own, error: ownError } = await supabaseAdmin
       .from("profiles")
@@ -596,19 +628,24 @@ export const publishOutputs = createServerFn({ method: "POST" })
       ids.instagram = retry.data?.zernio_account_id ?? null;
       ids.tiktok = null;
     }
-    const requested: PublishNetwork[] =
-      data.platforms ??
-      defaultPublishTargets({
-        instagram: ids.instagram ? { username: "" } : null,
-        tiktok: ids.tiktok ? { username: "" } : null,
-      });
-    const accounts = resolvePublishAccounts(requested, ids);
-    if (!accounts.length)
+    const connected = {
+      instagram: ids.instagram ? { username: "" } : null,
+      tiktok: ids.tiktok ? { username: "" } : null,
+    };
+    const requested: PublishNetwork[] = data.platforms ?? defaultPublishTargets(connected);
+    if (!resolvePublishAccounts(requested, ids).length)
       return { ok: false as const, error: "Подключи Instagram или TikTok в «Профиле», чтобы публиковать." };
 
+    const { byOutput } = await loadPublications(db, rows.map((r) => r.id));
     let published = 0;
     let failed = 0;
-    for (const row of todo) {
+    let attempted = 0;
+    for (const row of rows) {
+      const currentPubs = byOutput.get(row.id) ?? [];
+      const open = availablePublishTargets(connected, currentPubs).filter((network) => requested.includes(network));
+      const accounts = resolvePublishAccounts(open, ids);
+      if (!accounts.length) continue;
+      attempted += 1;
       const stored = row.scheduled_for && Date.parse(row.scheduled_for) > Date.now() ? row.scheduled_for : null;
       const when = data.mode === "schedule" ? stored ?? undefined : undefined;
       if (data.mode === "schedule" && !when) {
@@ -635,20 +672,44 @@ export const publishOutputs = createServerFn({ method: "POST" })
           scheduledFor: when,
           idempotencyKey: publishIdempotencyKey(row.id, when, accounts.map((a) => a.platform)),
         });
+        let incoming = publicationsFromZernioPost({
+          _id: post.id,
+          status: post.status,
+          scheduledFor: post.scheduledFor ?? when ?? null,
+          platforms: post.platforms,
+        });
+        if (!incoming.length) {
+          incoming = accounts.map((account) => ({
+            platform: account.platform,
+            status: (when ? "scheduled" : post.status === "published" ? "published" : "publishing") as PlatformPublication["status"],
+            scheduledFor: when ?? null,
+            zernioPostId: post.id,
+            postUrl: null,
+            error: null,
+          }));
+        }
+        const merged = [...currentPubs.filter((pub) => !incoming.some((rowPub) => rowPub.platform === pub.platform)), ...incoming];
+        await upsertPublications(supabaseAdmin, row.id, incoming);
         await supabaseAdmin
           .from("reel_batch_outputs")
           .update({
             zernio_post_id: post.id,
-            publish_status: when ? "scheduled" : "published",
+            publish_status: aggregatePublishStatus(merged),
             scheduled_for: when ?? row.scheduled_for ?? null,
           })
           .eq("id", row.id);
-        published += 1;
+        if (incoming.every((pub) => pub.status === "failed")) failed += 1;
+        else published += 1;
       } catch (e) {
         console.error("zernio post failed", row.id, e);
-        await supabaseAdmin.from("reel_batch_outputs").update({ publish_status: "failed" }).eq("id", row.id);
+        const message = shortPublishError(e instanceof Error ? e.message : "Не получилось опубликовать.") ?? "Не получилось опубликовать.";
+        const failedPubs = failedPublicationsForAccounts(accounts, message, when ?? row.scheduled_for);
+        const merged = [...currentPubs.filter((pub) => !failedPubs.some((rowPub) => rowPub.platform === pub.platform)), ...failedPubs];
+        await upsertPublications(supabaseAdmin, row.id, failedPubs);
+        await updateOutputPublishStatus(supabaseAdmin, row.id, merged);
         failed += 1;
       }
     }
+    if (!attempted) return { ok: true as const, published: 0, failed: 0 };
     return { ok: true as const, published, failed };
   });

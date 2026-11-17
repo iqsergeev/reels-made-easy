@@ -68,14 +68,48 @@ export async function firstAccount(key: string): Promise<{ id: string; platform:
   return acc && id ? { id, platform: acc.platform! } : null;
 }
 
+export type ZernioCreatedPost = {
+  id: string;
+  status: string;
+  scheduledFor?: string | null;
+  platforms: Array<{
+    platform?: string;
+    status?: string;
+    platformPostUrl?: string | null;
+    errorMessage?: string | null;
+    scheduledFor?: string | null;
+    publishedAt?: string | null;
+    accountId?: string;
+  }>;
+};
+
+function readPost(body: Record<string, unknown>): ZernioCreatedPost | null {
+  const post = body["post"] as
+    | (ZernioCreatedPost & { _id?: string; id?: string })
+    | undefined;
+  const id = post?._id ?? post?.id ?? "";
+  if (!post || !id) return null;
+  return {
+    id,
+    status: post.status ?? "",
+    scheduledFor: post.scheduledFor ?? null,
+    platforms: Array.isArray(post.platforms) ? post.platforms : [],
+  };
+}
+
 export async function createVideoPost(
   key: string,
   p: { accounts: { id: string; platform: string }[]; videoUrl: string; caption: string; scheduledFor?: string | undefined; idempotencyKey: string },
-): Promise<{ id: string; status: string }> {
+): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
-  const body = await call(key, "/posts", {
+  // 201 - все сети приняты, 207 - часть сетей не ушла: разбор по platforms[], без общего throw.
+  const res = await fetch(`${BASE}/posts`, {
     method: "POST",
-    headers: { "Idempotency-Key": p.idempotencyKey },
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": p.idempotencyKey,
+    },
     body: JSON.stringify({
       content: p.caption,
       mediaItems: [{ type: "video", url: p.videoUrl }],
@@ -83,9 +117,19 @@ export async function createVideoPost(
       ...(p.scheduledFor ? { scheduledFor: p.scheduledFor } : { publishNow: true }),
     }),
   });
-  const post = body["post"] as { _id?: string; status?: string } | undefined;
-  if (!post?._id) throw new Error("Zernio returned no post id");
-  return { id: post._id, status: post.status ?? "" };
+  const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const post = readPost(body);
+  if ((res.status === 200 || res.status === 201 || res.status === 207) && post) return post;
+  throw new Error(`Zernio /posts ${res.status}: ${String(body["error"] ?? "")}`);
+}
+
+/** Один пост Zernio: статус по сетям и ссылка на публикацию, если она уже есть. null - если запрос не удался. */
+export async function getVideoPost(key: string, postId: string): Promise<ZernioCreatedPost | null> {
+  const id = postId.trim();
+  if (!id) return null;
+  const { status, body } = await request(key, `/posts/${encodeURIComponent(id)}`);
+  if (status !== 200) return null;
+  return readPost(body);
 }
 
 /**

@@ -49,6 +49,7 @@ describe("canPublishItem and publishModeForItem", () => {
     expect(canPublishItem("draft")).toBe(true);
     expect(canPublishItem("published")).toBe(false);
     expect(canPublishItem("scheduled")).toBe(false);
+    expect(canPublishItem("publishing")).toBe(false);
   });
 
   it("schedules a future slot and publishes a past one now", () => {

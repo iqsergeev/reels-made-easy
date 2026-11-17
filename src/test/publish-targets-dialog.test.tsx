@@ -57,4 +57,15 @@ describe("PublishTargetsDialog", () => {
     expect(screen.getByRole("button", { name: "Опубликовать по расписанию" })).toBeDisabled();
     expect(onConfirm).not.toHaveBeenCalled();
   });
+
+  it("does not check a network that is already published and says so", () => {
+    const { onConfirm } = renderDialog({
+      publications: [{ platform: "instagram", status: "published", postUrl: "https://www.instagram.com/reel/abc" }],
+    });
+    expect(screen.getByText(/Уже опубликовано/)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /Instagram/ })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: /TikTok/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать по расписанию" }));
+    expect(onConfirm).toHaveBeenCalledWith(["tiktok"]);
+  });
 });

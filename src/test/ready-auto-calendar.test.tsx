@@ -113,11 +113,10 @@ describe("ready reels go to the calendar on their own", () => {
     expect(screen.queryByRole("button", { name: /Опубликовать все/ })).toBeNull();
   });
 
-  it("paid with Instagram keeps «Опубликовать все по расписанию»", () => {
+  it("paid with Instagram does not show «Опубликовать все по расписанию»", () => {
     renderReady([out(1)], { autopostActive: true, instagramConnected: true });
-    expect(
-      screen.getByRole("button", { name: /Опубликовать все по расписанию/ }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Опубликовать все/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Загрузить ещё подложки/ })).toBeInTheDocument();
   });
 
   it("new copy has no long dash", () => {

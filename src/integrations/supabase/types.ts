@@ -395,6 +395,50 @@ export type Database = {
           },
         ]
       }
+      reel_output_publications: {
+        Row: {
+          error_message: string | null
+          output_id: string
+          platform: string
+          post_url: string | null
+          published_at: string | null
+          scheduled_for: string | null
+          status: string
+          updated_at: string
+          zernio_post_id: string | null
+        }
+        Insert: {
+          error_message?: string | null
+          output_id: string
+          platform: string
+          post_url?: string | null
+          published_at?: string | null
+          scheduled_for?: string | null
+          status?: string
+          updated_at?: string
+          zernio_post_id?: string | null
+        }
+        Update: {
+          error_message?: string | null
+          output_id?: string
+          platform?: string
+          post_url?: string | null
+          published_at?: string | null
+          scheduled_for?: string | null
+          status?: string
+          updated_at?: string
+          zernio_post_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_output_publications_output_id_fkey"
+            columns: ["output_id"]
+            isOneToOne: false
+            referencedRelation: "reel_batch_outputs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reel_batches: {
         Row: {
           created_at: string

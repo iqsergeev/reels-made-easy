@@ -208,4 +208,77 @@ describe("CalendarReelCard", () => {
       });
     });
   });
+
+  it("shows per-platform status with a post link, a scheduled time, an error and retry", async () => {
+    const onPublish = vi.fn(async () => ({ ok: true as const }));
+    renderCard({
+      item: item({
+        batchId: "22222222-2222-2222-2222-222222222222",
+        scheduledFor: "2026-11-18T09:00:00+03:00",
+        publishStatus: "scheduled",
+        publications: [
+          {
+            platform: "instagram",
+            status: "published",
+            postUrl: "https://www.instagram.com/reel/abc",
+            scheduledFor: "2026-11-18T06:00:00+03:00",
+          },
+          {
+            platform: "tiktok",
+            status: "failed",
+            error: "Видео слишком короткое",
+            scheduledFor: "2026-11-18T06:00:00+03:00",
+          },
+        ],
+      }),
+      nowMs: Date.parse("2026-11-17T12:00:00+03:00"),
+      connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
+      onPublish,
+    });
+    expect(screen.getByRole("link", { name: /Опубликовано/ })).toHaveAttribute("href", "https://www.instagram.com/reel/abc");
+    expect(screen.getByText("Видео слишком короткое", { exact: false })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
+    await waitFor(() => {
+      expect(onPublish).toHaveBeenCalledWith({
+        id: "11111111-1111-1111-1111-111111111111",
+        batchId: "22222222-2222-2222-2222-222222222222",
+        platforms: ["tiktok"],
+        mode: "schedule",
+      });
+    });
+    expect(screen.getByRole("button", { name: "Опубликовать" })).toBeInTheDocument();
+  });
+
+  it("disables the publish button after every connected network is published", () => {
+    renderCard({
+      item: item({
+        batchId: "22222222-2222-2222-2222-222222222222",
+        publishStatus: "published",
+        publications: [
+          { platform: "instagram", status: "published", postUrl: "https://www.instagram.com/reel/abc" },
+          { platform: "tiktok", status: "published", postUrl: "https://www.tiktok.com/@x/video/1" },
+        ],
+      }),
+      connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
+      onPublish: vi.fn(async () => ({ ok: true as const })),
+    });
+    const done = screen.getByRole("button", { name: "Опубликовано" });
+    expect(done).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Опубликовать" })).toBeNull();
+  });
+
+  it("still lets you publish to a connected network that was not used yet", () => {
+    renderCard({
+      item: item({
+        batchId: "22222222-2222-2222-2222-222222222222",
+        publishStatus: "published",
+        publications: [{ platform: "instagram", status: "published", postUrl: "https://www.instagram.com/reel/abc" }],
+      }),
+      connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
+      onPublish: vi.fn(async () => ({ ok: true as const })),
+    });
+    expect(screen.getByRole("button", { name: "Опубликовать" })).toBeEnabled();
+    expect(screen.getByText("Опубликовано")).toBeInTheDocument();
+  });
+
 });
