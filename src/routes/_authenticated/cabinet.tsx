@@ -39,6 +39,9 @@ import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
+import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
+import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
+import { NO_FEATURES, VIEW_AS_USER_KEY, effectiveFeatures, parseViewAs, type UserFeatures, type ViewAsMode } from "@/lib/user-features";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
@@ -157,7 +160,32 @@ function CabinetPage() {
   const stopConnect = useServerFn(disconnectInstagram);
   const claimRef = useServerFn(claimReferral);
   const [progress, setProgress] = useState(0);
-  const [plan, setPlan] = useState<Plan>("demo");
+  const [realPlan, setPlan] = useState<Plan>("demo");
+  /** Флаги доступа с сервера (0028): охватные ролики и функции владельца. */
+  const [features, setFeatures] = useState<UserFeatures>(NO_FEATURES);
+  /** «Смотреть как пользователь» (только админ, только в этом браузере). */
+  const [viewAs, setViewAsState] = useState<ViewAsMode>("off");
+  useEffect(() => {
+    try {
+      setViewAsState(parseViewAs(window.localStorage.getItem(VIEW_AS_USER_KEY)));
+    } catch {
+      // localStorage недоступен - режим просто выключен.
+    }
+  }, []);
+  const setViewAs = useCallback((mode: ViewAsMode) => {
+    setViewAsState(mode);
+    try {
+      if (mode === "off") window.localStorage.removeItem(VIEW_AS_USER_KEY);
+      else window.localStorage.setItem(VIEW_AS_USER_KEY, mode);
+    } catch {
+      // Не сохранили - режим живёт до перезагрузки.
+    }
+    window.scrollTo({ top: 0 });
+  }, []);
+  const viewAsActive = features.admin && viewAs !== "off";
+  /** Что видит кабинет: в режиме просмотра - как обычный пользователь (данные и права не меняются). */
+  const shown = effectiveFeatures(features, viewAsActive ? viewAs : "off");
+  const plan: Plan = viewAsActive && viewAs === "user-nosub" ? "demo" : realPlan;
   const [email, setEmail] = useState<string | null>(null);
   const [payment, setPayment] = useState<PaymentState>("none");
   /** Последняя готовая партия: её ролики показываем на экране «done». */
@@ -367,6 +395,7 @@ function CabinetPage() {
       const [st, session] = await Promise.all([loadState(), supabase.auth.getSession()]);
       userIdRef.current = session.data.session?.user.id ?? null;
       setPlan(st.plan);
+      setFeatures(st.features ?? NO_FEATURES);
       setBatch(st.readyBatch);
       setLatest(st.batch);
       setOutputs(st.outputs);
@@ -651,6 +680,8 @@ function CabinetPage() {
     subscribeBarAllowedOn(screen) &&
     // Воронку нового пользователя ничем не перебиваем: оплата - уже в кабинете.
     screen !== "onboard" &&
+    // На закрытой вкладке «Охватные ролики» («Скоро») плашки нет.
+    !(studioKind === "reach" && !shown.reach && isReelsScreen(screen)) &&
     !stickyCtaShown;
 
 
@@ -691,11 +722,16 @@ function CabinetPage() {
           />
         </div>
       </header>
-      <OwnerTestBar
-        plan={plan}
-        onReset={() => window.location.reload()}
-        onSubscription={() => void refresh(false)}
-      />
+      {viewAsActive ? (
+        <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />
+      ) : (
+        <OwnerTestBar
+          plan={realPlan}
+          onReset={() => window.location.reload()}
+          onSubscription={() => void refresh(false)}
+          onViewAsUser={features.admin ? () => setViewAs("user") : undefined}
+        />
+      )}
 
       <div className="flex flex-col lg:flex-row lg:items-start">
         {loaded && screen !== "onboard" && <CabinetNav screen={screen} onGo={openSection} queue={queue} />}
@@ -756,7 +792,7 @@ function CabinetPage() {
           )}
 
           {loaded && isReelsScreen(screen) && (
-            <StudioTypeTabs value={studioKind} onChange={changeStudioKind} />
+            <StudioTypeTabs value={studioKind} onChange={changeStudioKind} reachSoon={loaded && !shown.reach} />
           )}
 
           {studioKind === "regular" && loaded && screen === "start" && (batch || latest?.status === "failed") && (
@@ -867,7 +903,9 @@ function CabinetPage() {
             />
           )}
 
-          {studioKind === "reach" && loaded && isReelsScreen(screen) && (
+          {studioKind === "reach" && loaded && isReelsScreen(screen) && !shown.reach && <ReachReelsSoon />}
+
+          {studioKind === "reach" && loaded && isReelsScreen(screen) && shown.reach && (
             <ReachStudio
               // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
               key={plan === "active" ? "reach-active" : "reach-locked"}

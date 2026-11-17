@@ -9,13 +9,16 @@ import { STUDIO_KINDS, type StudioKind } from "@/lib/studio-kind";
 export function StudioTypeTabs({
   value,
   onChange,
+  reachSoon = false,
 }: {
   value: StudioKind;
   onChange: (kind: StudioKind) => void;
+  /** «Охватные ролики» закрыты (нет доступа): на вкладке метка «Скоро». */
+  reachSoon?: boolean;
 }) {
   const t = useT();
   const lead =
-    value === "reach" ? t.studio.reachLead : value === "regular" ? t.studio.regularLead : t.studio.expertLead;
+    value === "reach" ? (reachSoon ? "" : t.studio.reachLead) : value === "regular" ? t.studio.regularLead : t.studio.expertLead;
 
   return (
     <div className="mb-6 max-w-[820px]">
@@ -41,7 +44,7 @@ export function StudioTypeTabs({
               )}
             >
               <span>{t.studio[kind]}</span>
-              {kind === "expert" && (
+              {(kind === "expert" || (kind === "reach" && reachSoon)) && (
                 <span className="mt-1 inline-flex min-h-5 items-center rounded-full bg-peach px-1.5 text-[10px] font-bold text-peach-foreground">
                   {t.studio.soon}
                 </span>
@@ -50,7 +53,7 @@ export function StudioTypeTabs({
           );
         })}
       </div>
-      <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lead}</p>
+      {lead && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lead}</p>}
     </div>
   );
 }

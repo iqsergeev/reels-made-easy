@@ -442,6 +442,30 @@ export type Database = {
           },
         ]
       }
+      user_features: {
+        Row: {
+          created_at: string
+          is_admin: boolean
+          reach_reels: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          is_admin?: boolean
+          reach_reels?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          is_admin?: boolean
+          reach_reels?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_backings: {
         Row: {
           content_type: string

@@ -11,6 +11,7 @@ import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
 import { parseSkippedSources } from "./skipped-sources";
+import { loadUserFeatures } from "./user-features";
 
 const READY_BUCKET = "reel-ready-videos";
 const POSTER_BUCKET = "reel-posters";
@@ -460,6 +461,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
         notes: saved?.brief_notes ?? [],
       },
       plan: active ? ("active" as const) : ("demo" as const),
+      /** Флаги доступа (0028): охватные ролики и функции владельца. Без строки - всё закрыто. */
+      features: await loadUserFeatures(db, context.userId),
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,
       /** Последняя готовая партия, чьи ролики лежат в outputs. */
