@@ -395,50 +395,6 @@ export type Database = {
           },
         ]
       }
-      reel_output_publications: {
-        Row: {
-          error_message: string | null
-          output_id: string
-          platform: string
-          post_url: string | null
-          published_at: string | null
-          scheduled_for: string | null
-          status: string
-          updated_at: string
-          zernio_post_id: string | null
-        }
-        Insert: {
-          error_message?: string | null
-          output_id: string
-          platform: string
-          post_url?: string | null
-          published_at?: string | null
-          scheduled_for?: string | null
-          status?: string
-          updated_at?: string
-          zernio_post_id?: string | null
-        }
-        Update: {
-          error_message?: string | null
-          output_id?: string
-          platform?: string
-          post_url?: string | null
-          published_at?: string | null
-          scheduled_for?: string | null
-          status?: string
-          updated_at?: string
-          zernio_post_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "reel_output_publications_output_id_fkey"
-            columns: ["output_id"]
-            isOneToOne: false
-            referencedRelation: "reel_batch_outputs"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       reel_batches: {
         Row: {
           created_at: string
@@ -486,27 +442,131 @@ export type Database = {
           },
         ]
       }
-      user_features: {
+      reel_output_publications: {
+        Row: {
+          error_message: string | null
+          output_id: string
+          platform: string
+          post_url: string | null
+          published_at: string | null
+          scheduled_for: string | null
+          status: string
+          updated_at: string
+          zernio_post_id: string | null
+        }
+        Insert: {
+          error_message?: string | null
+          output_id: string
+          platform: string
+          post_url?: string | null
+          published_at?: string | null
+          scheduled_for?: string | null
+          status?: string
+          updated_at?: string
+          zernio_post_id?: string | null
+        }
+        Update: {
+          error_message?: string | null
+          output_id?: string
+          platform?: string
+          post_url?: string | null
+          published_at?: string | null
+          scheduled_for?: string | null
+          status?: string
+          updated_at?: string
+          zernio_post_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reel_output_publications_output_id_fkey"
+            columns: ["output_id"]
+            isOneToOne: false
+            referencedRelation: "reel_batch_outputs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      referral_earnings: {
         Row: {
           created_at: string
-          is_admin: boolean
-          reach_reels: boolean
-          updated_at: string
-          user_id: string
+          currency: string
+          event_type: string
+          id: string
+          payment_amount: number
+          payment_id: string
+          referred_user_id: string
+          referrer_user_id: string
+          reward_amount: number
         }
         Insert: {
           created_at?: string
-          is_admin?: boolean
-          reach_reels?: boolean
-          updated_at?: string
-          user_id: string
+          currency: string
+          event_type: string
+          id?: string
+          payment_amount: number
+          payment_id: string
+          referred_user_id: string
+          referrer_user_id: string
+          reward_amount: number
         }
         Update: {
           created_at?: string
-          is_admin?: boolean
-          reach_reels?: boolean
-          updated_at?: string
-          user_id?: string
+          currency?: string
+          event_type?: string
+          id?: string
+          payment_amount?: number
+          payment_id?: string
+          referred_user_id?: string
+          referrer_user_id?: string
+          reward_amount?: number
+        }
+        Relationships: []
+      }
+      referrals: {
+        Row: {
+          code: string
+          created_at: string
+          referred_user_id: string
+          referrer_user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          referred_user_id: string
+          referrer_user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          referred_user_id?: string
+          referrer_user_id?: string
+        }
+        Relationships: []
+      }
+      referrers: {
+        Row: {
+          code: string
+          created_at: string
+          email: string
+          enabled: boolean
+          reward_percent: number
+          user_id: string | null
+        }
+        Insert: {
+          code?: string
+          created_at?: string
+          email: string
+          enabled?: boolean
+          reward_percent?: number
+          user_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          email?: string
+          enabled?: boolean
+          reward_percent?: number
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -546,35 +606,35 @@ export type Database = {
         }
         Relationships: []
       }
+      user_features: {
+        Row: {
+          created_at: string
+          is_admin: boolean
+          reach_reels: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          is_admin?: boolean
+          reach_reels?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          is_admin?: boolean
+          reach_reels?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      claim_referral: {
-        Args: { p_code: string }
-        Returns: string
-      }
-      record_referral_earning: {
-        Args: {
-          p_amount: number
-          p_currency: string
-          p_email: string
-          p_event_type: string
-          p_payment_id: string
-        }
-        Returns: string
-      }
-      referral_summary: {
-        Args: never
-        Returns: {
-          balance: number
-          code: string
-          currency: string
-          invited: number
-          paid: number
-        }[]
-      }
       apply_lava_subscription: {
         Args: {
           p_contract_id: string
@@ -629,11 +689,32 @@ export type Database = {
           user_id: string
         }[]
       }
+      claim_referral: { Args: { p_code: string }; Returns: string }
       complete_reel_batch: {
         Args: { p_batch_id: string; p_outputs: Json }
         Returns: boolean
       }
       demo_counted_video_count: { Args: { p_user_id: string }; Returns: number }
+      record_referral_earning: {
+        Args: {
+          p_amount: number
+          p_currency: string
+          p_email: string
+          p_event_type: string
+          p_payment_id: string
+        }
+        Returns: string
+      }
+      referral_summary: {
+        Args: never
+        Returns: {
+          balance: number
+          code: string
+          currency: string
+          invited: number
+          paid: number
+        }[]
+      }
       set_profile_brief: {
         Args: {
           p_about: string
