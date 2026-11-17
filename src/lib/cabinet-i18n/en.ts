@@ -373,6 +373,7 @@ export const en: CabinetDict = {
     scheduleFor: "Schedule for:",
     publishAll: "Publish all on schedule",
     pickFile: "Choose file",
+    uploadMore: "Upload more base videos",
     addMoreDemo: (n) => (n === 1 ? "Add one more demo clip" : `Add ${n} more demo clips`),
     failedSome: (n) => `Couldn't send ${n} ${reelWord(n)}. Please try again.`,
     scheduled: (period) => `Scheduled over ${period}.`,

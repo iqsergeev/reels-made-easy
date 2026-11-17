@@ -1,8 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarCheck, CalendarDays, Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
+import { Download, LoaderCircle, TriangleAlert, Upload } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
-import { Eyebrow } from "./ChoiceChip";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { ReadyReelPreview } from "./ReadyReelPreview";
@@ -15,9 +14,8 @@ import { readySummary } from "@/lib/ready-summary";
 
 /**
  * Готовая партия. Ролики сами встают в свободные слоты календаря (assignCalendarSlots,
- * время пользователя из profiles.posting_slots), поэтому карточек здесь нет: одна строка
- * «N роликов добавлено в календарь» и кнопка «Открыть календарь». Смотреть, скачать
- * и удалить ролик можно в дне календаря. В демо сервер отдаёт только три ролика.
+ * время пользователя из profiles.posting_slots). На экране только кнопка «Загрузить ещё подложки»
+ * (и плашка о пропущенных битых видео, если были): без заголовка и карточки календаря.
  */
 export function BatchReady({
   plan,
@@ -121,8 +119,8 @@ export function BatchReady({
   return (
     <>
       {pickerInput}
-      {demo && <Eyebrow>{t.ready.eyebrowDemo}</Eyebrow>}
-      <h1 className={`${demo ? "mt-2 " : ""}text-[32px] leading-tight`}>{t.ready.title}</h1>
+      {/* Без надзаголовка, заголовка и карточки календаря: только кнопка «Загрузить ещё подложки». */}
+      <h1 className="sr-only">{t.ready.title}</h1>
 
       {skipped > 0 && (
         <p
@@ -134,30 +132,16 @@ export function BatchReady({
         </p>
       )}
 
-      {/* Готовые ролики сами встают в свободные слоты календаря: здесь только итог и путь в календарь. */}
-      {outputs.length === 0 ? (
+      {outputs.length === 0 && (
         <p className="mt-6 text-sm text-muted-foreground" role="status">
           {t.ready.noOutputs}
         </p>
-      ) : (
-        <div className="mt-6 w-full max-w-[520px] rounded-lg border border-border bg-card p-4" role="status">
-          {summary.added > 0 && (
-            <p className="flex items-start gap-2 text-[15px] font-semibold leading-snug">
-              <CalendarCheck className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden="true" />
-              {t.ready.addedToCalendar(summary.added)}
-            </p>
-          )}
-          {summary.unslotted.length > 0 && (
-            <p className={`${summary.added > 0 ? "mt-2 " : ""}text-sm leading-snug text-muted-foreground`}>
-              {t.ready.noSlot(summary.unslotted.length)}
-            </p>
-          )}
-          <Button variant="hero" size="xl" className={`mt-4 sm:w-auto ${cabinetCtaClass}`} onClick={onOpenCalendar}>
-            <CalendarDays aria-hidden="true" />
-            {t.ready.openCalendar}
-          </Button>
-          {summary.added > 0 && <p className="mt-3 text-[13px] text-muted-foreground">{t.ready.calendarHint}</p>}
-        </div>
+      )}
+      {/* Ролики без даты (календарь занят на 90 вперёд) - важно не потерять: строка и превью со «Скачать». */}
+      {summary.unslotted.length > 0 && (
+        <p className="mt-6 max-w-[520px] text-sm leading-snug text-muted-foreground" role="status">
+          {t.ready.noSlot(summary.unslotted.length)}
+        </p>
       )}
 
       {/* Без слота (календарь заполнен на 90 роликов вперёд) — ролики не теряем: превью и «Скачать». */}
@@ -208,9 +192,9 @@ export function BatchReady({
               onAction={() => onOpenProfile("instagram")}
             />
           )}
-          <Button variant="outline" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
+          <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
             <Upload aria-hidden="true" />
-            {t.ready.pickFile}
+            {t.ready.uploadMore}
           </Button>
         </div>
       )}
@@ -219,9 +203,10 @@ export function BatchReady({
 
       {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
       {demo && demoRemaining > 0 && (
-        <div className="mt-8">
+        <div className="mt-6">
           <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
-            {t.ready.addMoreDemo(demoRemaining)}
+            <Upload aria-hidden="true" />
+            {t.ready.uploadMore}
           </Button>
           {inlineUpload}
         </div>

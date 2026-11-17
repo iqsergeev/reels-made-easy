@@ -41,17 +41,19 @@ afterEach(() => {
 });
 
 describe("BatchReady", () => {
-  it("shows a plain «Готовые ролики» title without the batch count", () => {
+  it("keeps «Готовые ролики» only for screen readers, without the batch count", () => {
     renderReady();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Готовые ролики$/);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent(/^Готовые ролики$/);
+    expect(h1.className).toMatch(/sr-only/);
     expect(screen.queryByText(/Партия готова/)).toBeNull();
     expect(screen.queryByText(/готовы/)).toBeNull();
   });
 
-  it("replaces «Собрать следующую партию» with «Выбрать файл» that uploads in place", () => {
+  it("«Загрузить ещё подложки» uploads in place", () => {
     const { renderUpload, onNewBatch } = renderReady();
     expect(screen.queryByText("Собрать следующую партию")).toBeNull();
-    const pick = screen.getByRole("button", { name: "Выбрать файл" });
+    const pick = screen.getByRole("button", { name: "Загрузить ещё подложки" });
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const click = vi.spyOn(input, "click");
     fireEvent.click(pick);
@@ -81,7 +83,7 @@ describe("BatchReady", () => {
         />
       </LangProvider>,
     );
-    const button = screen.getByRole("button", { name: "Добавить ещё одну подложку" });
+    const button = screen.getByRole("button", { name: "Загрузить ещё подложки" });
     expect(button.className).toMatch(/whitespace-normal/);
     expect(button.className).toMatch(/min-w-0/);
     expect(button.className).toMatch(/max-w-full/);

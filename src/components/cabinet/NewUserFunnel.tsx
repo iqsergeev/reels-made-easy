@@ -724,7 +724,7 @@ export function BuildBenefits({ items }: { items: readonly string[] }) {
                 key={text}
                 className={cn(
                   "h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none",
-                  i === index ? "w-4 bg-brand" : "w-1.5 bg-muted",
+                  i === index ? "w-4 bg-brand" : "w-1.5 bg-foreground/20",
                 )}
               />
             ))}
