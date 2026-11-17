@@ -66,6 +66,8 @@ describe("«Библиотека»", () => {
     fireEvent.click(tabs[1]!);
     expect(screen.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: ru.calendar.prevMonth })).toBeInTheDocument();
+    // Строки «09:00, 13:00 и 18:00 по Москве · Изменить время» под заголовком нет.
+    expect(screen.queryByText(/по Москве/)).toBeNull();
   });
 
   it("пустые «Готовые ролики» зовут собрать ролики", () => {
