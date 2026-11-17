@@ -197,6 +197,13 @@
       "when": 1794700000021,
       "tag": "0027_tiktok_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794700000022,
+      "tag": "0028_user_features",
+      "breakpoints": true
     }
   ]
 }

@@ -25,8 +25,11 @@ export function OwnerTestBar({
   plan,
   onReset,
   onSubscription,
+  onViewAsUser,
 }: {
   plan: Plan;
+  /** «Смотреть как пользователь»: кабинет в браузере выглядит как у обычного пользователя. */
+  onViewAsUser?: (() => void) | undefined;
   /** Кабинет сброшен — открыть его заново с онбординга. */
   onReset: () => void;
   /** Тестовая подписка изменена — обновить состояние кабинета. */
@@ -124,6 +127,11 @@ export function OwnerTestBar({
         >
           {plan === "active" ? t.ownerTest.subOff : t.ownerTest.subOn}
         </Button>
+        {onViewAsUser && (
+          <Button size="sm" variant="outline" disabled={busy} onClick={onViewAsUser}>
+            {t.ownerTest.viewAs}
+          </Button>
+        )}
       </div>
       {error && (
         <p role="alert" className="w-full text-destructive">

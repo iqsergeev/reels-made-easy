@@ -8,6 +8,7 @@ import { hasActiveSubscription } from "./subscription";
 import { COUNTED_BATCH_STATUSES, DEMO_LIMIT_MESSAGE, isDemoLimitError, usedVideosFromBatches } from "./demo-limit";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
 import { isOwnerTestUser } from "./owner-test";
+import { loadUserFeatures } from "./user-features";
 import { isMissingColumn } from "./reel-batches.functions";
 import {
   REACH_MAX_PER_REQUEST,
@@ -36,6 +37,7 @@ import { markBackingUsed, rememberBackings } from "./user-backings.server";
 import { filterSignedBackings } from "./reach-build";
 
 const SIGNED_URL_TTL = 3600;
+export const REACH_SOON_MESSAGE = "Охватные ролики скоро появятся.";
 export const REACH_SUBSCRIPTION_MESSAGE = "Охватные ролики доступны в подписке. Оформи подписку, чтобы собрать свой.";
 /** Свои шаблоны клиента, которые ещё разбираются или не получились: показываем статус. */
 export type ReachOwnUpload = { id: string; hook: string; status: "pending" | "analyzing" | "ready" | "needs_review" | "failed" | "rejected"; createdAt: string };
@@ -216,6 +218,20 @@ export const getReachStudio = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
+    // Раздел открыт только по флагу user_features.reach_reels (0028): остальным - «Скоро», база не отдаётся.
+    const features = await loadUserFeatures(db, userId);
+    if (!features.reach) {
+      return {
+        available: false as const,
+        soon: true as const,
+        templates: [] as ReachTemplateCard[],
+        ownUploads: [] as ReachOwnUpload[],
+        allowance: 0,
+        active: false,
+        inWork: 0,
+        owner: false,
+      };
+    }
     const owner = await isProjectOwner(context);
     const loaded = await loadTemplates(db, userId);
     if (!loaded.ok) {
@@ -309,6 +325,7 @@ export const getReachTemplateVideo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
+    if (!(await loadUserFeatures(db, userId)).reach) return { ok: false as const };
     const { data: row, error } = await db
       .from("reach_templates")
       .select("id, origin, owner_user_id, status")
@@ -371,6 +388,10 @@ export const createReachBatches = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
+    if (!(await loadUserFeatures(db, userId)).reach) {
+      setResponseStatus(403);
+      return { ok: false as const, error: REACH_SOON_MESSAGE };
+    }
     const backing = data.backing;
     if (!backing.path.startsWith(`${userId}/`) || backing.path.includes("..")) {
       return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };
@@ -461,6 +482,10 @@ export const createReachBatches = createServerFn({ method: "POST" })
         if (copied) await bucket.remove([objectPath]);
         if (isDemoLimitError(batchError)) {
           if (!created.length) return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
+          break;
+        }
+        if (batchError?.message?.includes("reach_not_available")) {
+          if (!created.length) return { ok: false as const, error: REACH_SOON_MESSAGE };
           break;
         }
         // Триггер 0025: подписка закончилась между проверкой и вставкой.
@@ -599,6 +624,10 @@ export const startReachTemplateUpload = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => uploadSchema.parse(data))
   .handler(async ({ data, context }) => {
     const userId = context.userId;
+    if (!(await loadUserFeatures(context.supabase, userId)).reach) {
+      setResponseStatus(403);
+      return { ok: false as const, error: REACH_SOON_MESSAGE };
+    }
     if (data.library && !(await isProjectOwner(context))) {
       setResponseStatus(403);
       return { ok: false as const, error: "Доступ запрещён." };
@@ -648,6 +677,10 @@ export const finishReachTemplateUpload = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ templateId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const userId = context.userId;
+    if (!(await loadUserFeatures(context.supabase, userId)).reach) {
+      setResponseStatus(403);
+      return { ok: false as const, error: REACH_SOON_MESSAGE };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("reach_templates")

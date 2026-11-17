@@ -10,6 +10,7 @@ import { useLang } from "@/lib/i18n";
 import { ChoiceChip } from "./ChoiceChip";
 import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
 import { SubscribeBar } from "./SubscribeBar";
+import { ReachReelsSoon } from "./ReachReelsSoon";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -37,6 +38,8 @@ import type { CodeWordMode } from "@/lib/code-words";
 
 export type ReachStudioData = {
   available: boolean;
+  /** Нет доступа к разделу (user_features.reach_reels, 0028): показываем «Скоро». */
+  soon?: boolean;
   templates: ReachTemplateCard[];
   ownUploads: ReachOwnUpload[];
   allowance: number;
@@ -238,6 +241,7 @@ export function ReachStudioView({
     }
   };
 
+  if (data.soon) return <ReachReelsSoon />;
   if (!data.available) {
     return (
       <p className="max-w-[760px] rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground" role="status">
