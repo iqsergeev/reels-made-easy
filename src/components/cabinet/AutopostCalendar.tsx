@@ -122,13 +122,13 @@ export function AutopostCalendar({
     () => [...items].sort((a, b) => Date.parse(b.scheduledFor) - Date.parse(a.scheduledFor)),
     [items],
   );
-  const [slotsEditor, setSlotsEditor] = useState<"header" | "day" | null>(null);
+  const [slotsEditor, setSlotsEditor] = useState<"day" | null>(null);
   const [cursor, setCursor] = useState(() => parseYearMonth(openDay ?? today));
   /** Этот день мы сами положили в историю — «Назад» в браузере его закроет. */
   const dayHistoryRef = useRef(false);
 
   const slotList = formatSlotList(slots, t.calendar.slotsAnd);
-  const editor = (place: "header" | "day", className: string) =>
+  const editor = (place: "day", className: string) =>
     onSlotsSaved && slotsEditor === place ? (
       <PostingSlotsEditor
         slots={slots}
@@ -138,7 +138,7 @@ export function AutopostCalendar({
         className={className}
       />
     ) : null;
-  const toggleEditor = (place: "header" | "day") => setSlotsEditor((cur) => (cur === place ? null : place));
+  const toggleEditor = (place: "day") => setSlotsEditor((cur) => (cur === place ? null : place));
 
   const cells = monthCells(cursor.year, cursor.month, today);
   const selectedItems = openDay ? (byDate.get(openDay) ?? []) : [];
@@ -286,24 +286,6 @@ export function AutopostCalendar({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[32px] leading-tight">{t.library.title}</h1>
-          {tab === "calendar" && (
-          <p className="mt-2 text-[13px] text-muted-foreground">
-            {t.calendar.slotsNote(slotList)}
-            {onSlotsSaved && (
-              <>
-                {" · "}
-                <button
-                  type="button"
-                  aria-expanded={slotsEditor === "header"}
-                  onClick={() => toggleEditor("header")}
-                  className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
-                >
-                  {t.calendar.changeSlots}
-                </button>
-              </>
-            )}
-          </p>
-          )}
           {username && <p className="mt-1 text-muted-foreground">@{username}</p>}
         </div>
         {autopostActive && username && (
@@ -335,7 +317,7 @@ export function AutopostCalendar({
         ))}
       </div>
 
-      {tab === "calendar" && editor("header", "mt-4 w-full max-w-[420px]")}
+      {/* Строки «09:00, 13:00 и 18:00 по Москве · Изменить время» под заголовком нет: время меняется в дне календаря. */}
 
       {/* Тариф и Instagram — во вкладке «Настройки профиля»; здесь строка и кнопка к разделу.
           Карточку «Автопубликация входит в подписку… / Выбрать тариф» без подписки здесь не показываем. */}
