@@ -42,7 +42,7 @@ describe("InstagramAccountCard", () => {
     renderCard({ autopostActive: true, username: "" });
     expect(screen.getByRole("button", { name: "Подключить Instagram" })).toBeInTheDocument();
     expect(screen.getByText(/профессиональный аккаунт Instagram/)).toBeInTheDocument();
-    expect(screen.getByText("Подключите Instagram, чтобы автопубликация заработала")).toBeInTheDocument();
+    expect(screen.getByText("Подключи Instagram, чтобы автопубликация заработала")).toBeInTheDocument();
     expect(screen.queryByText(/1 590 ₽/)).toBeNull();
   });
 

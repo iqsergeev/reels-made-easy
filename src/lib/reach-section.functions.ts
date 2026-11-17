@@ -520,7 +520,7 @@ export const deleteReachBacking = createServerFn({ method: "POST" })
         .in("id", batchIds)
         .in("status", ["queued", "processing"]);
       if (busyError) return { ok: false as const, error: "Не удалось удалить подложку. Попробуй ещё раз." };
-      if (busyRows?.length) return { ok: false as const, error: "Эта подложка сейчас в работе. Удалите её, когда ролик будет готов." };
+      if (busyRows?.length) return { ok: false as const, error: "Эта подложка сейчас в работе. Удали её, когда ролик будет готов." };
     }
     const { error: deleteError } = await db
       .from("user_backings")

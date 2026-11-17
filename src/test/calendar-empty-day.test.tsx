@@ -31,6 +31,7 @@ function renderCalendar() {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <AutopostCalendar
+        tab="calendar"
         items={items}
         autopostActive={false}
         onOpenProfile={() => undefined}

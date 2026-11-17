@@ -70,7 +70,7 @@ describe("cabinet navigation", () => {
     const onGo = vi.fn();
     wrap(<CabinetTabBar screen="profile" onGo={onGo} queue={null} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Студия", "Календарь", "Профиль"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Студия", "Библиотека", "Профиль"]);
     expect(buttons[2]).toHaveAttribute("aria-current", "page");
     fireEvent.click(buttons[1]!);
     expect(onGo).toHaveBeenCalledWith("calendar");

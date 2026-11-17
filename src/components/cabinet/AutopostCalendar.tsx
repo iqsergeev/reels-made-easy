@@ -32,6 +32,12 @@ function parseYearMonth(key: string): { year: number; month: number } {
   return { year: year!, month: month! };
 }
 
+/** Вкладки «Библиотеки»: сначала «Готовые ролики», потом «Календарь». */
+export type LibraryTab = "ready" | "calendar";
+export const LIBRARY_TABS: readonly LibraryTab[] = ["ready", "calendar"];
+/** Сколько готовых роликов показываем сразу; дальше - «Показать ещё». */
+const READY_PAGE = 12;
+
 function historyDay(state: unknown): string | null {
   if (!state || typeof state !== "object") return null;
   const day = (state as { calendarDay?: unknown }).calendarDay;
@@ -55,6 +61,8 @@ export function AutopostCalendar({
   onCaptionSaved,
   subscriptionExpiresAt = null,
   onDeleteReel,
+  tab: tabProp,
+  onTab,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -85,6 +93,9 @@ export function AutopostCalendar({
   onCaptionSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
   /** «Удалить» в карточке ролика: сервер удаляет ролик, родитель убирает его из списка. */
   onDeleteReel?: (id: string) => Promise<CalendarDeleteResult>;
+  /** Открытая вкладка «Библиотеки». Без неё - своя: «Готовые ролики», а по ссылке на день - «Календарь». */
+  tab?: LibraryTab;
+  onTab?: (tab: LibraryTab) => void;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -99,6 +110,17 @@ export function AutopostCalendar({
 
   const [openDay, setOpenDay] = useState<string | null>(() =>
     typeof window === "undefined" ? null : parseCalendarDay(window.location.search),
+  );
+  const [ownTab, setOwnTab] = useState<LibraryTab>(() => (openDay ? "calendar" : "ready"));
+  const tab = tabProp ?? ownTab;
+  const pickTab = (next: LibraryTab) => {
+    setOwnTab(next);
+    onTab?.(next);
+  };
+  const [readyShown, setReadyShown] = useState(READY_PAGE);
+  const readyItems = useMemo(
+    () => [...items].sort((a, b) => Date.parse(b.scheduledFor) - Date.parse(a.scheduledFor)),
+    [items],
   );
   const [slotsEditor, setSlotsEditor] = useState<"header" | "day" | null>(null);
   const [cursor, setCursor] = useState(() => parseYearMonth(openDay ?? today));
@@ -133,7 +155,10 @@ export function AutopostCalendar({
       setOpenDay(day);
       setSlotsEditor(null);
       dayHistoryRef.current = historyDay(window.history.state) === day;
-      if (day) showMonth(day);
+      if (day) {
+        showMonth(day);
+        pickTab("calendar");
+      }
     };
 
     // Прямая ссылка ?day=: «Назад» должен закрыть день, а не уйти из кабинета.
@@ -188,38 +213,14 @@ export function AutopostCalendar({
     }
   };
 
-  const dayList = (date: string) => (
-    <div className="mt-4 flex flex-col gap-2">
-      {onSlotsSaved && (
-        <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
-          <span>{t.calendar.slotsDay(slotList)}</span>
-          <button
-            type="button"
-            aria-expanded={slotsEditor === "day"}
-            onClick={() => toggleEditor("day")}
-            className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
-          >
-            {t.calendar.changeSlots}
-          </button>
-        </div>
-      )}
-      {editor("day", "")}
-      {selectedItems.length === 0 && (
-        <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
-      )}
-      {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
-      {selectedItems.length === 0 && onAddReels && date >= today && (
-        <Button variant="hero" size="lg" className={`mt-1 sm:w-auto ${cabinetCtaClass}`} onClick={onAddReels}>
-          {t.calendar.dayAdd}
-        </Button>
-      )}
-      {selectedItems.map((item) => {
+  const reelCard = (item: CabinetCalendarItem, withDay = false) => {
         const past = Date.parse(item.scheduledFor) <= nowMs;
         const published = item.publishStatus === "published";
         const scheduled = item.publishStatus === "scheduled";
-        const timeLabel = formatSlotTime(item.scheduledFor, t.locale);
+        const time = formatSlotTime(item.scheduledFor, t.locale);
+        const timeLabel = withDay ? `${formatSlotDay(item.scheduledFor, t.locale)} · ${time}` : time;
         const timeControl =
-          onSlotsSaved && !published && !scheduled && !past ? (
+          !withDay && onSlotsSaved && !published && !scheduled && !past ? (
             <button
               type="button"
               onClick={() => setSlotsEditor("day")}
@@ -249,7 +250,34 @@ export function AutopostCalendar({
             }}
           />
         );
-      })}
+  };
+
+  const dayList = (date: string) => (
+    <div className="mt-4 flex flex-col gap-2">
+      {onSlotsSaved && (
+        <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+          <span>{t.calendar.slotsDay(slotList)}</span>
+          <button
+            type="button"
+            aria-expanded={slotsEditor === "day"}
+            onClick={() => toggleEditor("day")}
+            className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
+          >
+            {t.calendar.changeSlots}
+          </button>
+        </div>
+      )}
+      {editor("day", "")}
+      {selectedItems.length === 0 && (
+        <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
+      )}
+      {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
+      {selectedItems.length === 0 && onAddReels && date >= today && (
+        <Button variant="hero" size="lg" className={`mt-1 sm:w-auto ${cabinetCtaClass}`} onClick={onAddReels}>
+          {t.calendar.dayAdd}
+        </Button>
+      )}
+      {selectedItems.map((item) => reelCard(item))}
     </div>
   );
 
@@ -257,7 +285,8 @@ export function AutopostCalendar({
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[32px] leading-tight">{t.calendar.title}</h1>
+          <h1 className="text-[32px] leading-tight">{t.library.title}</h1>
+          {tab === "calendar" && (
           <p className="mt-2 text-[13px] text-muted-foreground">
             {t.calendar.slotsNote(slotList)}
             {onSlotsSaved && (
@@ -274,6 +303,7 @@ export function AutopostCalendar({
               </>
             )}
           </p>
+          )}
           {username && <p className="mt-1 text-muted-foreground">@{username}</p>}
         </div>
         {autopostActive && username && (
@@ -283,7 +313,29 @@ export function AutopostCalendar({
         )}
       </div>
 
-      {editor("header", "mt-4 w-full max-w-[420px]")}
+      <div
+        role="tablist"
+        aria-label={t.library.tabs}
+        className="mt-5 grid w-full max-w-[420px] grid-cols-2 gap-1 rounded-full border border-border bg-card p-1"
+      >
+        {LIBRARY_TABS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => pickTab(id)}
+            className={cn(
+              "min-h-10 cursor-pointer rounded-full px-3 text-sm font-semibold transition-colors",
+              tab === id ? "bg-peach text-peach-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {id === "ready" ? t.library.ready : t.library.calendar}
+          </button>
+        ))}
+      </div>
+
+      {tab === "calendar" && editor("header", "mt-4 w-full max-w-[420px]")}
 
       {/* Тариф и Instagram — во вкладке «Настройки профиля»; здесь строка и кнопка к разделу. */}
       {!autopostActive && (
@@ -314,7 +366,28 @@ export function AutopostCalendar({
         />
       )}
 
-      {openDay ? (
+      {tab === "ready" ? (
+        <div className="mt-6 flex w-full max-w-[420px] flex-col gap-2" role="tabpanel" aria-label={t.library.ready}>
+          {readyItems.length === 0 ? (
+            <>
+              <p className="text-sm text-muted-foreground">{t.library.readyEmpty}</p>
+              <Button variant="hero" size="lg" className={`mt-2 sm:w-auto ${cabinetCtaClass}`} onClick={onCreate}>
+                {t.calendar.emptyAction}
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-[13px] text-muted-foreground">{t.library.readyCount(readyItems.length)}</p>
+              {readyItems.slice(0, readyShown).map((item) => reelCard(item, true))}
+              {readyItems.length > readyShown && (
+                <Button variant="outline" className="mt-2" onClick={() => setReadyShown((n) => n + READY_PAGE)}>
+                  {t.library.more}
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      ) : openDay ? (
         <div className="mt-6 w-full max-w-[420px]">
           <div className="flex flex-wrap items-center gap-2">
             <Button

@@ -1,7 +1,7 @@
 /**
- * Воронка нового пользователя: семь экранов по порядку при первом входе в кабинет.
- * 1 подложки → 2 ниша → 3 Instagram (можно позже) → 4 «Сгенерировать хуки» →
- * 5 хуки → 6 сборка → 7 готовые ролики. Потом обычный кабинет.
+ * Воронка нового пользователя: шесть экранов по порядку при первом входе в кабинет.
+ * 1 подложки → 2 ниша → 3 «Сгенерировать хуки» → 4 хуки → 5 сборка → 6 готовые ролики.
+ * Потом обычный кабинет. Instagram в воронке не спрашиваем: он подключается в «Профиле».
  *
  * Новым считается тот, у кого нет ни ниши, ни сборок (как и раньше для онбординга).
  * Шаг хранится в localStorage по id пользователя, чтобы перезагрузка или возврат
@@ -12,7 +12,6 @@
 export const FUNNEL_STEPS = [
   "backings",
   "niche",
-  "instagram",
   "generate",
   "hooks",
   "build",
@@ -59,6 +58,12 @@ function isStep(v: unknown): v is FunnelStep {
   return typeof v === "string" && (FUNNEL_STEPS as readonly string[]).includes(v);
 }
 
+/** Шаги прежних версий воронки: «instagram» убран - дальше генерация хуков. */
+export function migrateStep(v: unknown): FunnelStep | null {
+  if (v === "instagram") return "generate";
+  return isStep(v) ? v : null;
+}
+
 export function readFunnel(
   storage: KV | null | undefined,
   userId: string | null,
@@ -67,13 +72,14 @@ export function readFunnel(
   try {
     const raw = storage.getItem(funnelStorageKey(userId));
     if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<FunnelState>;
-    if (!isStep(v.step)) return null;
+    const v = JSON.parse(raw) as Partial<Omit<FunnelState, "step">> & { step?: unknown };
+    const step = migrateStep(v.step);
+    if (!step) return null;
     const paths = Array.isArray(v.paths)
       ? v.paths.filter((p): p is string => typeof p === "string").slice(0, FUNNEL_MAX_BACKINGS)
       : [];
     return {
-      step: v.step,
+      step,
       paths,
       readyBefore: typeof v.readyBefore === "string" ? v.readyBefore : null,
       latestBefore: typeof v.latestBefore === "string" ? v.latestBefore : null,

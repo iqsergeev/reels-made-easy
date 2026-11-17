@@ -69,7 +69,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("SharedBackingsView («Ваши подложки» над вкладками)", () => {
+describe("SharedBackingsView («Твои подложки» над вкладками)", () => {
   it("shows covers without native controls, the «Последняя» mark and the selection", () => {
     renderBlock();
     expect(screen.getByRole("region", { name: ru.backings.title })).toBeInTheDocument();

@@ -111,3 +111,35 @@ export function probeVideoMetadata(file: File, timeoutMs = 4000): Promise<boolea
     video.src = url;
   });
 }
+
+/**
+ * Длительность видео в браузере: число секунд, "error" - браузер не смог его прочитать,
+ * null - не дождались ответа (или нет DOM). Нужна для проверки обрезанной подложки.
+ */
+export function probeVideoDuration(file: Blob, timeoutMs = 5000): Promise<number | "error" | null> {
+  if (typeof document === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    let settled = false;
+    const finish = (value: number | "error" | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      video.removeAttribute("src");
+      resolve(value);
+    };
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "metadata";
+    video.addEventListener(
+      "loadedmetadata",
+      () => finish(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : null),
+      { once: true },
+    );
+    video.addEventListener("error", () => finish("error"), { once: true });
+    video.src = url;
+  });
+}

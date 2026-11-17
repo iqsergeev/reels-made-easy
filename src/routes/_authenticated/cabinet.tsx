@@ -42,7 +42,7 @@ import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
 import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
 import { canShowSubscribeCta, hasUploadedBatch } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
-import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
+import { AutopostCalendar, type LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
 import {
   profileAnchor,
@@ -117,6 +117,8 @@ const PROGRESS_TICK = 160;
 function CabinetPage() {
   const t = useT();
   const [screen, setScreen] = useState<Screen>("onboard");
+  /** «Библиотека» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
+  const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
   /** Демо: три загруженные подложки ждут утверждения хуков. */
   const [clips, setClips] = useState<UploadedClip[]>([]);
@@ -231,7 +233,7 @@ function CabinetPage() {
     window.history.replaceState({}, "", window.location.pathname + stripConnectParams(window.location.search));
     igReturnRef.current = ret;
     setIgReturn(ret);
-    if (ret.from === "onboard") return;
+    // Шага Instagram в воронке больше нет: возврат со старой ссылки «onboard» сохраняем как обычно.
     if (!ret.ok) {
       setIgError("connect");
       return;
@@ -377,10 +379,17 @@ function CabinetPage() {
         latestStatus: st.batch?.status ?? null,
       };
       if (pickScreen && ig) {
-        // Только что вернулись с Instagram: воронка (шаг 3) или раздел Instagram в «Профиле».
+        // Только что вернулись с Instagram: воронка, если она не пройдена, иначе раздел Instagram в «Профиле».
         igReturnRef.current = null;
-        if (ig.from === "onboard") {
-          setFunnel({ ...(savedFunnel ?? FUNNEL_START), step: "instagram" });
+        const inFunnel =
+          ig.from === "onboard" &&
+          shouldEnterFunnel({
+            saved: savedFunnel,
+            niche: st.niche,
+            hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
+          });
+        if (inFunnel) {
+          setFunnel(resumeFunnel(savedFunnel, funnelCtx));
           setScreen("onboard");
         } else {
           setScreen("profile");
@@ -401,7 +410,10 @@ function CabinetPage() {
           // Новый пользователь или начатая воронка: продолжаем с нужного шага.
           setFunnel(resumeFunnel(savedFunnel, funnelCtx));
           setScreen("onboard");
-        } else if (openDay && canOpenCabinet) setScreen("calendar");
+        } else if (openDay && canOpenCabinet) {
+          setLibraryTab("calendar");
+          setScreen("calendar");
+        }
         else if (st.activeBatches.length) setScreen("queued");
         else if (st.readyBatch) setScreen("done");
         else setScreen("start");
@@ -427,6 +439,8 @@ function CabinetPage() {
     clearFunnel(storage(), userIdRef.current);
     setFunnel(FUNNEL_START);
     setIgReturn(null);
+    // После воронки - «Библиотека», вкладка «Готовые ролики».
+    setLibraryTab("ready");
     go("calendar");
     window.scrollTo({ top: 0 });
   };
@@ -548,6 +562,8 @@ function CabinetPage() {
 
   /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
+    // Пункт «Библиотека» в меню всегда открывает «Готовые ролики».
+    if (next === "calendar") setLibraryTab("ready");
     if (next === "start" && screen !== "queued" && screen !== "done") {
       if (activeBatches.length) return go("queued");
       if (batch) return go("done");
@@ -678,10 +694,6 @@ function CabinetPage() {
               brief={brief}
               onBriefChange={patchBrief}
               onBriefSave={persistBrief}
-              igReturn={igReturn?.from === "onboard" ? igReturn : null}
-              onIgReturnHandled={() => setIgReturn(null)}
-              instagramName={instagram?.username ?? null}
-              onInstagram={(username) => setInstagram({ username })}
               activeBatches={activeBatches}
               readyBatch={batch}
               latest={latest}
@@ -785,7 +797,10 @@ function CabinetPage() {
               onChanged={() => void refresh(false)}
               onNewBatch={() => go("start")}
               onOpenProfile={openProfile}
-              onOpenCalendar={() => openSection("calendar")}
+              onOpenCalendar={() => {
+                setLibraryTab("calendar");
+                go("calendar");
+              }}
               renderUpload={(files) => (
                 <StartStep
                   inline
@@ -825,7 +840,10 @@ function CabinetPage() {
               defaultBacking={backingStore.primary}
               captionTone={brief.tone}
               onBackingUsed={backingStore.markUsed}
-              onOpenCalendar={() => go("calendar")}
+              onOpenCalendar={() => {
+                setLibraryTab("calendar");
+                go("calendar");
+              }}
               onOpenPlan={() => openProfile("plan")}
             />
           )}
@@ -843,6 +861,8 @@ function CabinetPage() {
 
           {loaded && screen === "calendar" && (
             <AutopostCalendar
+              tab={libraryTab}
+              onTab={setLibraryTab}
               items={calendarItems}
               autopostActive={autopostActive}
               subscriptionExpiresAt={subscriptionExpiresAt}

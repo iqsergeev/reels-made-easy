@@ -1,4 +1,4 @@
-import { CalendarDays, UserCog, Wand2, type LucideIcon } from "lucide-react";
+import { Library, UserCog, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Screen } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -22,13 +22,13 @@ export function isReelsScreen(screen: Screen) {
   );
 }
 
-/** Три раздела: «Студия» (сборка роликов), «Календарь» (готовые ролики и публикация)
+/** Три раздела: «Студия» (сборка роликов), «Библиотека» (вкладки «Готовые ролики» и «Календарь»; id экрана - "calendar")
  *  и «Профиль» (ниша, Instagram, тариф, рефералка). «Настройки аккаунта» не вкладка:
  *  их открывает меню аккаунта, а в панели при этом подсвечен «Профиль».
  *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
-export const SECTIONS: { id: Screen; key: "reels" | "calendar" | "profile"; icon: LucideIcon }[] = [
+export const SECTIONS: { id: Screen; key: "reels" | "library" | "profile"; icon: LucideIcon }[] = [
   { id: REELS_TAB, key: "reels", icon: Wand2 },
-  { id: "calendar", key: "calendar", icon: CalendarDays },
+  { id: "calendar", key: "library", icon: Library },
   { id: "profile", key: "profile", icon: UserCog },
 ];
 

@@ -140,7 +140,7 @@ describe("plurals and numbers", () => {
   it("upload progress in both languages", () => {
     expect(ru.upload.count(2, 3)).toBe("2 из 3");
     expect(en.upload.count(2, 3)).toBe("2 of 3");
-    expect(ru.upload.caption).toBe("Загрузите вертикальное видео, где вы в кадре");
+    expect(ru.upload.caption).toBe("Загрузи вертикальное видео, где ты в кадре");
     expect(en.upload.caption).toBe("Upload a vertical video with you in the frame");
     expect(formatUploadProgress(4.1 * MB, 9.8 * MB)).toBe("41% · 4.1 из 9.8 МБ");
     expect(formatUploadProgress(4.1 * MB, 9.8 * MB, "en")).toBe("41% · 4.1 of 9.8 MB");
