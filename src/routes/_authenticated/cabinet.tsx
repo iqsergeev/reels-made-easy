@@ -68,6 +68,7 @@ import {
   type FunnelState,
 } from "@/lib/new-user-funnel";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
+import { cn } from "@/lib/utils";
 import {
   DEFAULT_STUDIO_KIND,
   parseStudioKind,
@@ -698,7 +699,13 @@ function CabinetPage() {
 
         <main
           ref={mainRef}
-          className="min-w-0 max-w-[1080px] flex-1 px-6 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-8 lg:pb-16"
+          className={cn(
+            "min-w-0 max-w-[1080px] flex-1 px-6 pt-8 lg:pb-16",
+            // Плашка на телефоне fixed над панелью: запас = панель 61px + плашка + отступ.
+            subscribeBarShown
+              ? "pb-[calc(10rem+env(safe-area-inset-bottom))]"
+              : "pb-[calc(7rem+env(safe-area-inset-bottom))]",
+          )}
           // Липкая кнопка «Собрать» встаёт над плашкой «Оформить подписку», а не под неё.
           style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
         >

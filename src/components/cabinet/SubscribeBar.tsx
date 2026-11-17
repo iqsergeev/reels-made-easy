@@ -10,7 +10,7 @@ import { useT } from "@/lib/cabinet-i18n";
  * Живёт внутри <main>: на компьютере прилипает к низу области контента и не заходит
  * на боковое меню; на телефоне прижата вплотную к нижней панели разделов (без зазора,
  * с учётом safe-area) и тянется на всю ширину экрана.
- * Стоит в потоке страницы, поэтому в самом низу ничего не перекрывает.
+ * На телефоне main даёт запас снизу (pb), поэтому плашка не перекрывает конец контента.
  */
 export function SubscribeBar({
   aboveTabBar,
@@ -24,11 +24,12 @@ export function SubscribeBar({
   return (
     <div
       className={cn(
-        "sticky z-40 mt-8 w-full min-w-0 max-w-full lg:bottom-4",
+        "z-40 min-w-0",
         aboveTabBar
-          ? // Ровно над панелью (TAB_BAR_HEIGHT_PX = 61px) и во всю ширину: main даёт px-6.
-            "-mx-6 w-[calc(100%+3rem)] max-w-none bottom-[calc(61px+env(safe-area-inset-bottom))] lg:mx-0 lg:w-full lg:max-w-full"
-          : "bottom-[calc(8px+env(safe-area-inset-bottom))]",
+          ? // Телефон: fixed ровно над панелью (TAB_BAR_HEIGHT_PX = 61px) и во всю ширину экрана -
+            // без зазора, даже когда контента мало. Компьютер: как раньше, sticky у низа контента.
+            "fixed inset-x-0 bottom-[calc(61px+env(safe-area-inset-bottom))] w-full lg:sticky lg:inset-x-auto lg:bottom-4 lg:mt-8 lg:max-w-full"
+          : "sticky mt-8 w-full max-w-full bottom-[calc(8px+env(safe-area-inset-bottom))] lg:bottom-4",
       )}
     >
       <div

@@ -40,7 +40,9 @@ describe("SubscribeBar", () => {
     const sticky = region.parentElement!;
     expect(sticky.className).toContain("bottom-[calc(61px+env(safe-area-inset-bottom))]");
     expect(sticky.className).not.toMatch(/68px/);
-    expect(sticky.className).toMatch(/-mx-6/);
+    expect(sticky.className).toMatch(/\bfixed\b/);
+    expect(sticky.className).toMatch(/inset-x-0/);
+    expect(sticky.className).toMatch(/lg:sticky/);
     expect(region.className).toMatch(/rounded-none/);
     expect(TAB_BAR_HEIGHT_PX).toBe(61);
   });
