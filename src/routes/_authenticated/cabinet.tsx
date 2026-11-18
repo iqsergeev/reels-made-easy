@@ -44,7 +44,7 @@ import {
 import { claimReferral } from "@/lib/referral.functions";
 import { getInstagramReelsMode, saveInstagramReelsMode } from "@/lib/instagram-trial.functions";
 import { DEFAULT_REELS_SETTING, type InstagramReelsModeApi, type InstagramReelsSetting } from "@/lib/instagram-trial";
-import { ReelsModeDefaultContext } from "@/components/cabinet/reels-mode-context";
+import { ReelsModeApiContext, ReelsModeDefaultContext } from "@/components/cabinet/reels-mode-context";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
@@ -1051,6 +1051,7 @@ function CabinetPage() {
 
   return (
     <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
+    <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
     <div className="min-h-screen bg-background text-foreground">
       {/* На телефоне шапка прилипает к верху (z-40: ниже выпадающих меню и модалок с z-50); на компьютере как была. */}
       <header className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur supports-[backdrop-filter]:bg-background/75 md:static md:bg-background md:py-4 md:backdrop-blur-none">
@@ -1476,6 +1477,7 @@ function CabinetPage() {
 
       {loaded && screen !== "onboard" && <CabinetTabBar screen={screen} onGo={openSection} queue={queue} />}
     </div>
+    </ReelsModeApiContext.Provider>
     </ReelsModeDefaultContext.Provider>
   );
 }
