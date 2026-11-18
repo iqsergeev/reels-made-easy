@@ -293,6 +293,9 @@ export const en: CabinetDict = {
     appliesNew: "Applies to new posts and auto-publishing. Reels already scheduled go out as they were.",
     saved: "Saved",
     saveError: "Couldn't save. Try again.",
+    toggleTitle: "Reels mode",
+    toggleAria: (trial: boolean): string => (trial ? "Reels mode: trial" : "Reels mode: main feed"),
+    toggleCaption: "Trial reels are shown first to people who don't follow you",
   },
 
   socials: {

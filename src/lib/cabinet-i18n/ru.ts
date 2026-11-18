@@ -264,6 +264,9 @@ export const ru = {
     appliesNew: "Действует для новых публикаций и автопубликации. Ролики, уже стоящие в расписании, выйдут как были.",
     saved: "Сохранено",
     saveError: "Не получилось сохранить. Попробуй ещё раз.",
+    toggleTitle: "Режим Reels",
+    toggleAria: (trial: boolean): string => (trial ? "Режим Reels: пробный" : "Режим Reels: основная лента"),
+    toggleCaption: "Пробные Reels сначала показываются тем, кто на тебя не подписан",
   },
 
   socials: {

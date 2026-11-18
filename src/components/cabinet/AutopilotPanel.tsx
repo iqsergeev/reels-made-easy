@@ -2,6 +2,8 @@ import { Switch } from "@/components/ui/switch";
 import { cabinetPrimaryPillClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
+import { useId } from "react";
+import { ReelsModeToggle } from "./ReelsModeToggle";
 
 export type AutopilotPanelState = {
   enabled: boolean;
@@ -29,6 +31,7 @@ export function AutopilotPanel({
   className?: string;
 }) {
   const t = useT();
+  const reelsId = useId();
   if (!state.available) return null;
   const on = state.enabled;
   return (
@@ -69,6 +72,8 @@ export function AutopilotPanel({
           {state.notice}
         </p>
       )}
+      {/* Режим Reels в Instagram - рядом с автопилотом, тот же вид переключателя. */}
+      <ReelsModeToggle className="mt-3 border-t border-border pt-3" idPrefix={reelsId} />
     </div>
   );
 }

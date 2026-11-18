@@ -16,6 +16,21 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.34",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Рядом с «Автопилотом» появился переключатель «Режим Reels»: основная лента или пробные Reels, сохраняется сразу",
+        "У пробного режима там же можно включить автоперенос в основную ленту, если ролик зайдёт",
+      ],
+      en: [
+        "A Reels mode switch next to Autopilot: main feed or trial reels, saved right away",
+        "With trial mode on you can also turn on moving the reel to the main feed if it performs well",
+      ],
+    },
+  },
+
+  {
     version: "1.33",
     date: "2026-11-18",
     bullets: {
