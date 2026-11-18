@@ -6,7 +6,20 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
       POST: async ({ request }) => {
         try {
           const { handleLavaWebhook } = await import("@/lib/lava-webhook.server");
+          const { supabaseAdmin: admin } = await import("@/integrations/supabase/client.server");
+          const { loadAddonConfig } = await import("@/lib/account-addons.server");
+          const addonConfig = await loadAddonConfig(admin);
           return await handleLavaWebhook(request, {
+            addonOfferName: addonConfig.offerName,
+            applyAddon: async (addon) => {
+              // Доплата за аккаунт (миграция 0039). Без миграции - это не доплата, как раньше.
+              const { data, error } = await admin.rpc("apply_lava_addon", addon);
+              if (error) {
+                if (error.code === "PGRST202" || error.code === "42883") return "not_addon";
+                throw new Error("Addon update failed");
+              }
+              return data as string | null;
+            },
             webhookKey: process.env["LAVA_WEBHOOK_KEY"],
             apiKey: process.env["LAVA_API_KEY"],
             fetchInvoice: fetch,

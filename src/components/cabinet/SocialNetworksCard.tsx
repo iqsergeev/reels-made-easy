@@ -12,6 +12,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
+import { addonPrice, type AccountAccess } from "@/lib/account-addons";
 import { profileAnchor } from "@/lib/profile-sections";
 import {
   SOCIAL_NETWORKS,
@@ -55,8 +57,16 @@ function networkTitle(t: CabinetDict, id: SocialNetworkId): string {
  * Блок «Соцсети» в «Профиле»: по одному компактному ряду на сеть из SOCIAL_NETWORKS.
  * Длинные пояснения - одна строка под списком.
  */
-export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
+export function SocialNetworksCard({ accounts, addonsEnforced = false }: { accounts: SocialAccounts; addonsEnforced?: boolean }) {
   const t = useT();
+  const { lang } = useLang();
+  const price = addonPrice(lang);
+  const day = (iso: string) => new Date(iso).toLocaleDateString(t.locale, { day: "numeric", month: "long" });
+  const coveredLine = (access: AccountAccess): string | null => {
+    if (!access.covered || !("until" in access)) return null;
+    if (access.reason === "grandfathered") return t.addons.grandfatheredUntil(day(access.until), price);
+    return access.cancelled ? t.addons.cancelledUntil(day(access.until)) : t.addons.paidUntil(day(access.until));
+  };
   const [confirm, setConfirm] = useState<SocialNetworkId | null>(null);
   const confirmTitle = confirm ? networkTitle(t, confirm) : "";
 
@@ -125,6 +135,36 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
                   </Button>
                 ) : null}
               </div>
+              {connected && account?.addon && account.addon.access.reason !== "free" && account.addon.access.reason !== "owner" ? (
+                <div className="-mt-1 px-3 pb-2.5 pl-9 text-[12px] leading-snug sm:px-4 sm:pl-10" data-testid={`addon-${network.id}`}>
+                  {account.addon.access.covered ? (
+                    <p className="text-muted-foreground">{coveredLine(account.addon.access)}</p>
+                  ) : (
+                    <>
+                      <p className="text-muted-foreground">{t.addons.unpaid}</p>
+                      {account.addon.onPay ? (
+                        <Button
+                          type="button"
+                          variant="hero"
+                          size="sm"
+                          className="mt-1.5 h-8 px-3 text-[12px]"
+                          disabled={Boolean(account.addon.busy)}
+                          onClick={account.addon.onPay}
+                          data-testid={`addon-pay-${network.id}`}
+                        >
+                          {account.addon.busy && <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />}
+                          {account.addon.busy ? t.addons.opening : t.addons.payCta(price)}
+                        </Button>
+                      ) : null}
+                    </>
+                  )}
+                  {account.addon.notice ? (
+                    <p role={account.addon.notice.kind === "error" ? "alert" : "status"} className={`mt-1 ${account.addon.notice.kind === "error" ? "text-destructive" : "text-brand"}`}>
+                      {account.addon.notice.text}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
               {network.id === "instagram" ? (
                 <div className="-mt-1 space-y-0.5 px-3 pb-2.5 pl-9 text-[12px] leading-snug text-muted-foreground sm:px-4 sm:pl-10">
                   {musicAccess === "available" ? (
@@ -165,6 +205,9 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
         );
       })}
       <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{t.socials.hint}</p>
+      {addonsEnforced ? (
+        <p className="mt-1 text-[12px] leading-snug text-muted-foreground" data-testid="addon-hint">{t.addons.hint(price)}</p>
+      ) : null}
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>

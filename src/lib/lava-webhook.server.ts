@@ -4,6 +4,8 @@ import { z } from "zod";
 const date = z.string().datetime({ offset: true });
 const base = z.object({
   contractId: z.string().uuid(),
+  // Продление подписки: id первого платежа (по нему находим доплату за аккаунт).
+  parentContractId: z.string().uuid().nullable().optional(),
   buyer: z.object({ email: z.string().trim().email().max(255) }),
 });
 const payment = base.extend({
@@ -26,6 +28,9 @@ const invoiceSchema = z.object({
   buyer: z.object({ email: z.string().email() }),
   subscriptionStatus: z.enum(["ACTIVE", "CANCELLED", "FAILED"]),
   subscriptionDetails: z.object({ expiredAt: date }),
+  // Название оффера: распознаём доплату за аккаунт, оплаченную по прямой ссылке.
+  product: z.object({ offer: z.string().max(500).nullable().optional() }).partial().nullable().optional(),
+  parentInvoice: z.object({ id: z.string().uuid().nullable().optional() }).partial().nullable().optional(),
 });
 
 export type SubscriptionUpdate = {
@@ -35,6 +40,29 @@ export type SubscriptionUpdate = {
   p_event_at: string;
   p_contract_id: string;
 };
+
+/**
+ * Событие по доплате за аккаунт автопубликации (account_addons, миграция 0039).
+ * p_contract_ids - свои id контракта: сначала первый платёж (parentContractId), потом текущий.
+ */
+export type AddonUpdate = {
+  p_email: string;
+  p_contract_ids: string[];
+  p_status: "active" | "cancelled";
+  p_expires_at: string;
+  p_event_at: string;
+  p_contract_id: string;
+  p_currency: string | null;
+  /** Оффер доплаты распознан по названию: создать строку, даже если контракт нам неизвестен. */
+  p_by_offer: boolean;
+};
+
+/** Название оффера совпадает с оффером доплаты (без учёта регистра и пробелов по краям). */
+export function isAddonOffer(offer: string | null | undefined, addonOfferName: string | null | undefined): boolean {
+  const a = offer?.trim().toLowerCase();
+  const b = addonOfferName?.trim().toLowerCase();
+  return Boolean(a && b && a === b);
+}
 
 /** Успешная оплата подписки - для начисления пригласившему (50%). */
 export type PaidEvent = {
@@ -60,6 +88,14 @@ type Dependencies = {
   apiKey?: string | undefined;
   fetchInvoice: typeof fetch;
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
+  /**
+   * Доплата за аккаунт: ищет событие среди своих контрактов доплат. 'not_addon' - это не доплата,
+   * событие идёт в основную подписку. Доплата никогда не трогает profiles.subscription_* и не
+   * даёт реферальных начислений.
+   */
+  applyAddon?: ((update: AddonUpdate) => Promise<string | null>) | undefined;
+  /** Название оффера доплаты из app_settings.account_addon. */
+  addonOfferName?: string | null | undefined;
   /**
    * Вызывается только после успешной обработки оплаты (доступ уже выдан).
    * Ошибка здесь не меняет ответ вебхука и логику оплаты - только пишется в лог.
@@ -92,7 +128,18 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   const event = parsed.data;
   let update: SubscriptionUpdate;
   let paid: PaidEvent | null = null;
+  let addon: AddonUpdate | null = null;
   if (event.eventType === "subscription.cancelled") {
+    addon = {
+      p_email: event.buyer.email,
+      p_contract_ids: uniqueIds([event.parentContractId, event.contractId]),
+      p_status: "cancelled",
+      p_expires_at: event.willExpireAt,
+      p_event_at: event.cancelledAt,
+      p_contract_id: event.contractId,
+      p_currency: null,
+      p_by_offer: false,
+    };
     update = {
       p_email: event.buyer.email, p_status: "cancelled", p_expires_at: event.willExpireAt,
       p_event_at: event.cancelledAt, p_contract_id: event.contractId,
@@ -116,12 +163,33 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
       p_expires_at: invoice.data.subscriptionDetails.expiredAt,
       p_event_at: event.timestamp, p_contract_id: event.contractId,
     };
+    addon = {
+      p_email: event.buyer.email,
+      p_contract_ids: uniqueIds([invoice.data.parentInvoice?.id, event.parentContractId, event.contractId]),
+      p_status: update.p_status,
+      p_expires_at: update.p_expires_at,
+      p_event_at: update.p_event_at,
+      p_contract_id: event.contractId,
+      p_currency: typeof event.currency === "undefined" ? null : paidCurrency(event.currency),
+      p_by_offer: isAddonOffer(invoice.data.product?.offer, deps.addonOfferName),
+    };
     const amount = paidAmount(event.amount);
     if (update.p_status === "active" && amount !== null) {
       paid = {
         email: event.buyer.email, paymentId: event.contractId, eventType: event.eventType,
         amount, currency: paidCurrency(event.currency),
       };
+    }
+  }
+  if (addon) {
+    // Сначала доплата за аккаунт: её оплата не должна перезаписать основную подписку.
+    if (!deps.applyAddon) {
+      if (addon.p_by_offer) return new Response("Addon storage unavailable", { status: 503 });
+    } else {
+      const addonResult = await deps.applyAddon(addon);
+      if (addonResult !== "not_addon") return addonResponse(addonResult);
+      // Оффер доплаты, но хранилища доплат нет - не трогаем подписку, lava.top повторит позже.
+      if (addon.p_by_offer) return new Response("Addon storage unavailable", { status: 503 });
     }
   }
   const result = await deps.apply(update);
@@ -137,4 +205,14 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
     }
   }
   return new Response("OK", { status: 200 });
+}
+
+function uniqueIds(ids: (string | null | undefined)[]): string[] {
+  return [...new Set(ids.filter((id): id is string => Boolean(id)))];
+}
+
+function addonResponse(result: string | null): Response {
+  if (result === "user_not_found") return new Response("Account not found", { status: 409 });
+  if (result === "applied" || result === "duplicate_or_older") return new Response("OK", { status: 200 });
+  return new Response("Update failed", { status: 500 });
 }

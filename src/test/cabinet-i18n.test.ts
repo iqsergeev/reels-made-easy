@@ -174,8 +174,8 @@ describe("localized helpers", () => {
   it("subscription checkout names the 1 590 ₽ price", () => {
     expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 590 ₽");
     expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for $19.40");
-    expect(ru.paywall.includes(3)).toContain("Автопубликация в Instagram · один аккаунт");
-    expect(en.paywall.includes(3)).toContain("Instagram autoposting · one account");
+    expect(ru.paywall.includes(3)).toContain("Автопубликация - отдельно, 600 ₽/мес за аккаунт");
+    expect(en.paywall.includes(3)).toContain("Autoposting - extra $7.32/mo per account");
   });
   it("server errors are shown in the selected language", () => {
     expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");

@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.44",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Публикация в соцсети - отдельная подписка на каждый аккаунт: 600 ₽/мес. Кнопка «Оплатить автопубликацию» - в «Профиле» → «Соцсети»",
+        "Без неё ролики по-прежнему собираются и встают в календарь: их можно скачать и скопировать подпись",
+        "Если ты уже подписан, публикация в подключённые аккаунты остаётся бесплатной до конца оплаченного периода",
+      ],
+      en: [
+        "Posting to social networks is now a separate subscription per account: $7.32/mo. Pay for autoposting in Profile → Social networks",
+        "Without it, reels are still built and placed in the calendar: you can download them and copy the caption",
+        "If you already subscribe, posting to connected accounts stays free until the end of your paid period",
+      ],
+    },
+  },
+
+  {
     version: "1.43",
     date: "2026-11-18",
     bullets: {
