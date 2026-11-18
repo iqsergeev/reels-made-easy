@@ -8,15 +8,15 @@ import type { HookLang } from "./cabinet-content";
 import { hookForVideo, normalizeCodeWord, optionalCodeWord, optionalReward } from "./hook-text";
 
 export type CodeWordMode = "single" | "per_reel" | "none";
-export const CODE_WORD_MODES: readonly CodeWordMode[] = ["single", "per_reel", "none"];
+export const CODE_WORD_MODES: readonly CodeWordMode[] = ["none", "single", "per_reel"];
 
 export function isCodeWordMode(value: unknown): value is CodeWordMode {
   return value === "single" || value === "per_reel" || value === "none";
 }
 
-/** Режим из базы: всё незнакомое (или колонки ещё нет) — «одно на все». */
+/** Режим из базы: всё незнакомое (или колонки ещё нет) - «без кодового слова». */
 export function parseCodeWordMode(value: unknown): CodeWordMode {
-  return isCodeWordMode(value) ? value : "single";
+  return isCodeWordMode(value) ? value : "none";
 }
 
 /**

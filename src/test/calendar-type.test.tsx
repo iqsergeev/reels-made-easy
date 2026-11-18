@@ -59,7 +59,7 @@ describe("calendar reel types", () => {
 
     const legend = screen.getByRole("list", { name: "Тип ролика" });
     expect(legend).toHaveTextContent("Охватный");
-    expect(legend).toHaveTextContent("Из галереи");
+    expect(legend).toHaveTextContent("С заголовками");
     expect(legend).toHaveTextContent("Экспертный");
     expect(legend.querySelectorAll("li")).toHaveLength(3);
 
@@ -81,12 +81,12 @@ describe("calendar reel types", () => {
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
     fireEvent.click(screen.getByRole("button", { name: "16, 3 ролика" }));
-    const chips = screen.getAllByText(/^(Охватный|Из галереи|Экспертный)$/);
+    const chips = screen.getAllByText(/^(Охватный|С заголовками|Экспертный)$/);
     // На экране дня легенда сетки скрыта: остаются только чипы на карточках.
     expect(chips).toHaveLength(3);
     const cardOf = (time: string) => screen.getByText(time).closest(".flex.cursor-pointer");
     expect(cardOf("09:00")).toHaveTextContent("Охватный");
-    expect(cardOf("13:00")).toHaveTextContent("Из галереи");
+    expect(cardOf("13:00")).toHaveTextContent("С заголовками");
     expect(cardOf("18:00")).toHaveTextContent("Экспертный");
   });
 });

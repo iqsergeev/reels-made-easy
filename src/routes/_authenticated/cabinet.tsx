@@ -51,6 +51,8 @@ import { MagicStep } from "@/components/cabinet/MagicStep";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
+import { ReadyReelsGrid } from "@/components/cabinet/ReadyReelsGrid";
+import { NicheHeaderButton } from "@/components/cabinet/NicheHeaderButton";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
@@ -89,6 +91,7 @@ import {
 } from "@/lib/new-user-funnel";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import { cn } from "@/lib/utils";
+import { regularReadyItems } from "@/lib/regular-ready-items";
 import {
   DEFAULT_STUDIO_KIND,
   parseStudioKind,
@@ -272,7 +275,7 @@ function CabinetPage() {
   const reloadBackings = backingStore.reload;
   const [optimisticReach, setOptimisticReach] = useState(0);
   const [reachWave, setReachWave] = useState(0);
-  /** Ролики из галереи поставлены в очередь: их видео уже сохранены в «Ваши подложки». */
+  /** Ролики с заголовками поставлены в очередь: их видео уже сохранены в «Подложках для видео». */
   const queuedFromGallery = () => {
     void refresh(true);
     void reloadBackings();
@@ -905,9 +908,7 @@ function CabinetPage() {
       <header className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur supports-[backdrop-filter]:bg-background/75 md:static md:bg-background md:py-4 md:backdrop-blur-none">
         <Wordmark className="text-lg" />
         <div className="flex items-center gap-3">
-          <span className="hidden text-[13px] text-muted-foreground sm:inline">
-            {t.page.nicheHeader(nicheLabel)}
-          </span>
+          <NicheHeaderButton label={nicheLabel} onOpen={() => openProfile("niche")} />
           <ThemeToggle />
           <AccountMenu
             onSettings={screen === "onboard" ? undefined : openAccountSettings}
@@ -996,6 +997,45 @@ function CabinetPage() {
             <StudioTypeTabs value={studioKind} onChange={changeStudioKind} reachSoon={loaded && !shown.reach} />
           )}
 
+          {studioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
+            <ReadyReelsGrid
+              items={regularReadyItems(calendarItems, outputs, batch?.id)}
+              captionPersistable={calendarCaptionEditable}
+              rewardPersistable={calendarRewardEditable}
+              tone={brief.tone}
+              onCaptionSaved={({ id, caption, codeWord, reward }) => {
+                setCalendarItems((items) =>
+                  items.map((it) => (it.id === id ? { ...it, caption, codeWord, reward } : it)),
+                );
+              }}
+              onDelete={async (id) => {
+                const res = await removeCalendarReel({ data: { outputId: id } });
+                if (res.ok) {
+                  setCalendarItems((items) => items.filter((it) => it.id !== id));
+                  setOutputs((list) => list.filter((o) => o.id !== id));
+                }
+                return res;
+              }}
+              connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
+              music={musicApi}
+              onOpenProfile={openProfile}
+              onPublish={async ({ id, batchId, platforms, mode, music }) => {
+                const res = await publishReels({
+                  data: {
+                    batchId,
+                    outputIds: [id],
+                    mode,
+                    periodDays: 7,
+                    platforms,
+                    ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
+                  },
+                });
+                if (res.ok) void refresh(false);
+                return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
+              }}
+            />
+          )}
+
           {studioKind === "regular" && loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
@@ -1014,7 +1054,7 @@ function CabinetPage() {
             <DemoPaywall onOpenPlan={() => openProfile("plan")} />
           )}
 
-          {/* «Ролики из галереи»: подложки из общего блока, тут только ниша и «Наложить хуки». */}
+          {/* «Ролики с заголовками»: подложки из общего блока, тут только ниша и «Наложить хуки». */}
           {studioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
             <GalleryHooksStep
               nicheLabel={nicheLabel}
@@ -1157,7 +1197,7 @@ function CabinetPage() {
               onOpenProfile={openProfile}
               onCreate={() => go("start")}
               onAddReels={() => {
-                // Пустой день в календаре → «Студия», вкладка «Обычные ролики» (по умолчанию).
+                // Пустой день в календаре → «Студия», вкладка «Ролики с заголовками» (по умолчанию).
                 changeStudioKind(DEFAULT_STUDIO_KIND);
                 openSection("start");
               }}

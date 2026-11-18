@@ -7,10 +7,10 @@ const reelWord = (n: number) => plural(n, "reel", "reels");
 const backingWord = (n: number) => plural(n, "clip", "clips");
 
 /** Name of regular reels (a reel on the client's own video): one place for the whole dashboard. */
-const REGULAR_KIND = "Gallery reels";
-const REGULAR_KIND_ONE = "Gallery reel";
+const REGULAR_KIND = "Reels with hooks";
+const REGULAR_KIND_ONE = "Reel with hooks";
 /** Short name for the calendar chip and legend. */
-const REGULAR_KIND_SHORT = "From gallery";
+const REGULAR_KIND_SHORT = "With hooks";
 
 /** Server functions answer in Russian. Known messages are shown in English. */
 const SERVER_ERRORS: Record<string, string> = {
@@ -113,6 +113,7 @@ export const en: CabinetDict = {
 
   page: {
     nicheHeader: (label) => `Niche: ${label}`,
+    nicheHeaderOpen: (label) => `Open the niche in Profile: ${label}`,
     nicheNone: "not selected",
     loading: "Loading your dashboard…",
     loadErrorTitle: "Couldn't load your dashboard.",
@@ -154,7 +155,7 @@ export const en: CabinetDict = {
     reachSoonTitle: "Reach reels",
     reachSoonBody: "We're getting this ready: a trending reel with your clip in it and the same headline. Coming soon.",
     reachLead: "We take a trending reel and put your clip and the same headline into it. The ending and music stay.",
-    regularLead: "A reel from a video in your gallery: your backdrop, a hook, and a short description of the offer.",
+    regularLead: "A reel with a hook from your video: your backdrop, a hook, and a short description of the offer.",
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
     expertTitle: "Expert reels",
     expertBody:
@@ -462,9 +463,9 @@ export const en: CabinetDict = {
     demoNote: "The demo makes one reel with a watermark.",
   },
 
-  /** "From gallery" tab: clips from the shared block, hooks for the niche. */
+  /** "Reels with hooks" tab: clips from the shared block, hooks for the niche. */
   gallery: {
-    title: "From gallery",
+    title: "Reels with hooks",
     nicheHint: (niche: string) => `We'll write hooks for your niche: ${niche}.`,
     nicheNone: "No niche picked, hooks will be general.",
     nicheChange: "Change niche",

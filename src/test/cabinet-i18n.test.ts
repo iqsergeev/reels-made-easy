@@ -34,10 +34,10 @@ describe("cabinet dictionaries", () => {
     expect(ru.calendar.captionShowMore).toBe("Показать полностью");
     expect(ru.calendar.codeWordLabel).toBe("Кодовое слово");
     expect(ru.calendar.typeReach).toBe("Охватный");
-    expect(ru.calendar.typeRegular).toBe("Из галереи");
+    expect(ru.calendar.typeRegular).toBe("С заголовками");
     expect(ru.calendar.typeExpert).toBe("Экспертный");
     expect(en.calendar.typeReach).toBe("Reach");
-    expect(en.calendar.typeRegular).toBe("From gallery");
+    expect(en.calendar.typeRegular).toBe("With hooks");
     expect(en.calendar.typeExpert).toBe("Expert");
     expect(en.calendar.captionLabel).toBe("Caption");
     expect("slotsTitle" in ru.settings).toBe(false);
@@ -72,12 +72,16 @@ describe("cabinet dictionaries", () => {
     expect(enStrings.filter((s) => /\bmemes?\b/i.test(s))).toEqual([]);
 
     expect(ru.studio.reach).toBe("Охватные ролики");
-    expect(ru.studio.regular).toBe("Ролики из галереи");
-    expect(ru.studio.regularOne).toBe("Ролик из галереи");
-    expect(en.studio.regular).toBe("Gallery reels");
+    expect(ru.studio.regular).toBe("Ролики с заголовками");
+    expect(ru.studio.regularOne).toBe("Ролик с заголовком");
+    expect(en.studio.regular).toBe("Reels with hooks");
+    expect(ru.page.nicheHeaderOpen("Эксперт / консультант")).toBe("Открыть нишу в профиле: Эксперт / консультант");
+    expect(en.page.nicheHeaderOpen("Expert / consultant")).toBe("Open the niche in Profile: Expert / consultant");
+    expect(ru.gallery.title).toBe("Ролики с заголовками");
+    expect(en.gallery.title).toBe("Reels with hooks");
     // Вкладка «Студии» — полное название, метка «Календаря» — короткое (там мало места).
-    expect(ru.calendar.typeRegular).toBe("Из галереи");
-    expect(en.calendar.typeRegular).toBe("From gallery");
+    expect(ru.calendar.typeRegular).toBe("С заголовками");
+    expect(en.calendar.typeRegular).toBe("With hooks");
     expect(ru.studio.expert).toBe("Экспертные ролики");
     expect(ru.studio.soon).toBe("Скоро");
     expect("recommend" in ru.studio).toBe(false);

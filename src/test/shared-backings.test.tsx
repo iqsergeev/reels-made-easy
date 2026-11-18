@@ -370,7 +370,7 @@ describe("SharedBackingsView («Подложки для видео» над вк
   });
 });
 
-describe("GalleryHooksStep («Ролики из галереи»)", () => {
+describe("GalleryHooksStep («Ролики с заголовками»)", () => {
   function renderStep(selected = [b, a], demoRemaining?: number) {
     const onApply = vi.fn();
     render(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyCodeWords,
+  CODE_WORD_MODES,
   parseCodeWordMode,
   resolveCodeWords,
   resolveRewards,
@@ -29,11 +30,15 @@ describe("code word modes", () => {
     expect(resolveCodeWords("per_reel", "", [], 2)).toEqual([DEFAULT_CODE_WORD, DEFAULT_CODE_WORD]);
     expect(resolveCodeWords("single", "", [], 1)).toEqual([DEFAULT_CODE_WORD]);
   });
-  it("unknown or missing stored mode is the backward-compatible single mode", () => {
-    expect(parseCodeWordMode(null)).toBe("single");
-    expect(parseCodeWordMode("weird")).toBe("single");
+  it("unknown or missing stored mode defaults to no code word", () => {
+    expect(parseCodeWordMode(null)).toBe("none");
+    expect(parseCodeWordMode("weird")).toBe("none");
     expect(parseCodeWordMode("per_reel")).toBe("per_reel");
+    expect(parseCodeWordMode("single")).toBe("single");
     expect(parseCodeWordMode("none")).toBe("none");
+  });
+  it("lists «Без кодового слова» first", () => {
+    expect(CODE_WORD_MODES).toEqual(["none", "single", "per_reel"]);
   });
 });
 
