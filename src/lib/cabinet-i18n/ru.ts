@@ -780,6 +780,8 @@ export const ru = {
     fromReset: "Ты пришёл по ссылке из письма - придумай новый пароль.",
     currentPassword: "Текущий пароль",
     newPassword: "Новый пароль",
+    showPassword: "Показать пароль",
+    hidePassword: "Скрыть пароль",
     passwordPlaceholder: (n: number) => `От ${n} символов`,
     repeatPassword: "Повтори новый пароль",
     changePassword: "Сменить пароль",
