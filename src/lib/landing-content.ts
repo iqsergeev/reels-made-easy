@@ -9,9 +9,9 @@ const ru = {
   heroAlt: "Сервис превращает видео из галереи в готовые Reels",
   eyebrow: "Для тех, кто устал снимать",
   titleA: "Хитрые",
-  subtitle: "Получай охваты и подписчиков",
+  subtitle: "Получай охваты и новых подписчиков",
   heroText:
-    "Загрузи ролики из галереи, а сервис добавит хуки-заголовки под твою нишу и сам опубликует их по расписанию. Тебе остаётся получать охваты и новых подписчиков.",
+    "Загрузи ролики из галереи, а сервис добавит хуки-заголовки под твою нишу и сам опубликует их по расписанию.",
   heroPoints: [
     {
       lead: "База из 1000+ трендовых роликов*",
@@ -257,9 +257,9 @@ const en: Content = {
   heroAlt: "The service turns videos from your camera roll into ready-made Reels",
   eyebrow: "For anyone tired of filming",
   titleA: "Clever",
-  subtitle: "Get reach and followers",
+  subtitle: "Get reach and new followers",
   heroText:
-    "Upload clips from your gallery, and the service will add hook titles for your niche and publish them on a schedule. All that's left for you is to get reach and new followers.",
+    "Upload clips from your gallery, and the service will add hook titles for your niche and publish them on a schedule.",
   heroPoints: [
     {
       lead: "A library of 1000+ trending reels*",
