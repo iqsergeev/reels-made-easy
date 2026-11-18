@@ -57,24 +57,47 @@ export function connectReturnUrl(origin: string, from: ConnectFrom): string {
   return `${origin.replace(/\/+$/, "")}/cabinet?${IG_PARAM}=${from}`;
 }
 
+/** Сети, которые подключаем из кабинета через OAuth Zernio. */
+export type ConnectPlatform = "instagram" | "facebook";
+export const CONNECT_PLATFORMS: readonly ConnectPlatform[] = ["instagram", "facebook"];
+
 export type ConnectReturn =
-  | { from: ConnectFrom; ok: true; accountId: string; username: string }
-  | { from: ConnectFrom; ok: false; error: string };
+  | { from: ConnectFrom; ok: true; platform: ConnectPlatform; accountId: string; username: string }
+  | { from: ConnectFrom; ok: false; platform: ConnectPlatform; error: string };
 
-const RETURN_PARAMS = [IG_PARAM, "connected", "profileId", "accountId", "username", "error", "platform", "error_message"];
+const RETURN_PARAMS = [
+  IG_PARAM,
+  "connected",
+  "profileId",
+  "accountId",
+  "username",
+  "error",
+  "platform",
+  "error_message",
+  "error_reason",
+  "is_user_fixable",
+  "request_id",
+  "stage",
+  "missing_permissions",
+];
 
-/** Разбирает адрес возврата Zernio: connected=instagram&accountId=…&username=… или error=…. */
+/**
+ * Разбирает адрес возврата Zernio: connected=instagram|facebook&accountId=…&username=… или error=…&platform=….
+ * username у Facebook - название выбранной страницы.
+ */
 export function parseConnectReturn(search: string): ConnectReturn | null {
   const q = new URLSearchParams(search);
   const raw = q.get(IG_PARAM);
   if (!raw || !(CONNECT_FROM as readonly string[]).includes(raw)) return null;
   const from = raw as ConnectFrom;
   const accountId = q.get("accountId") ?? "";
-  if (q.get("connected") === "instagram" && /^[A-Za-z0-9_-]{1,64}$/.test(accountId)) {
-    const username = (q.get("username") ?? "").replace(/^@/, "").slice(0, 60);
-    return { from, ok: true, accountId, username };
+  const connected = q.get("connected");
+  if ((connected === "instagram" || connected === "facebook") && /^[A-Za-z0-9_-]{1,64}$/.test(accountId)) {
+    const username = (q.get("username") ?? "").replace(/^@/, "").slice(0, connected === "facebook" ? 120 : 60);
+    return { from, ok: true, platform: connected, accountId, username };
   }
-  return { from, ok: false, error: (q.get("error") ?? "cancelled").slice(0, 80) };
+  const platform: ConnectPlatform = q.get("platform") === "facebook" || connected === "facebook" ? "facebook" : "instagram";
+  return { from, ok: false, platform, error: (q.get("error") ?? "cancelled").slice(0, 80) };
 }
 
 /** Убирает параметры возврата из адреса, остальное оставляет. */

@@ -454,6 +454,7 @@ export function CalendarReelCard({
           labels={{
             instagram: t.calendar.networkInstagram,
             tiktok: t.calendar.networkTiktok,
+            facebook: t.calendar.networkFacebook,
             published: t.calendar.statusPublished,
             scheduled: t.calendar.statusScheduled,
             publishing: t.calendar.statusPublishing,
@@ -604,6 +605,7 @@ function PlatformPublishStatusList({
   labels: {
     instagram: string;
     tiktok: string;
+    facebook?: string;
     published: string;
     scheduled: (when: string) => string;
     publishing: string;
@@ -621,7 +623,12 @@ function PlatformPublishStatusList({
   return (
     <ul className="mt-1.5 flex flex-col gap-1" onClick={stopBubble}>
       {visible.map((row) => {
-        const name = row.platform === "instagram" ? labels.instagram : labels.tiktok;
+        const name =
+          row.platform === "instagram"
+            ? labels.instagram
+            : row.platform === "facebook"
+              ? (labels.facebook ?? "Facebook")
+              : labels.tiktok;
         const when = row.scheduledFor ? formatSlotStamp(row.scheduledFor, locale) : "";
         return (
           <li key={row.platform} className="text-[11px] leading-snug">

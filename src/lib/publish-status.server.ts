@@ -32,7 +32,7 @@ function isMissingPublications(error: { code?: string | null; message?: string |
 }
 
 export function rowToPublication(row: PublicationRow): PlatformPublication | null {
-  if (row.platform !== "instagram" && row.platform !== "tiktok") return null;
+  if (row.platform !== "instagram" && row.platform !== "tiktok" && row.platform !== "facebook") return null;
   const status = row.status;
   const mapped =
     status === "scheduled" || status === "publishing" || status === "published" || status === "failed" || status === "none"

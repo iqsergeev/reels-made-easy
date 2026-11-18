@@ -1,17 +1,18 @@
 /** Сети, в которые кабинет умеет публиковать через Zernio. */
-export const PUBLISH_NETWORKS = ["instagram", "tiktok"] as const;
+export const PUBLISH_NETWORKS = ["instagram", "tiktok", "facebook"] as const;
 export type PublishNetwork = (typeof PUBLISH_NETWORKS)[number];
 
 export type NetworkConnection = { username: string } | null;
-export type ConnectedNetworks = Record<PublishNetwork, NetworkConnection>;
+/** facebook необязателен: автопубликация по расписанию и старые места знают только Instagram и TikTok. */
+export type ConnectedNetworks = { instagram: NetworkConnection; tiktok: NetworkConnection; facebook?: NetworkConnection };
 
 export function isPublishNetwork(value: unknown): value is PublishNetwork {
-  return value === "instagram" || value === "tiktok";
+  return value === "instagram" || value === "tiktok" || value === "facebook";
 }
 
 /** По умолчанию публикуем во все подключённые сети. */
 export function defaultPublishTargets(connected: ConnectedNetworks): PublishNetwork[] {
-  return PUBLISH_NETWORKS.filter((network) => Boolean(connected[network]));
+  return PUBLISH_NETWORKS.filter((network) => Boolean(connected[network] ?? null));
 }
 
 /**

@@ -151,6 +151,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .maybeSingle();
     const tiktokRow = ttError && isMissingColumn(ttError) ? null : tt;
     if (ttError && !isMissingColumn(ttError)) console.error("cabinet tiktok failed", ttError);
+    // Страница Facebook (0031): до миграции колонок нет - считаем, что не подключена.
+    const { data: fb, error: fbError } = await db
+      .from("profiles")
+      .select("facebook_page_name, zernio_facebook_account_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const facebookRow = fbError && isMissingColumn(fbError) ? null : fb;
+    if (fbError && !isMissingColumn(fbError)) console.error("cabinet facebook failed", fbError);
     // Своё время слотов (0015): до миграции колонки нет — слоты по умолчанию, сохранять нельзя.
     const { data: slotRow, error: slotError } = await db
       .from("profiles")
@@ -496,6 +504,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       calendarRewardEditable,
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
       tiktok: tiktokRow?.zernio_tiktok_account_id ? { username: tiktokRow.tiktok_username ?? "" } : null,
+      facebook: facebookRow?.zernio_facebook_account_id ? { pageName: facebookRow.facebook_page_name ?? "" } : null,
       autopostActive,
       /** Конец оплаченного периода (profiles.subscription_expires_at) — только при активной подписке. */
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
@@ -543,7 +552,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
         outputIds: z.array(z.string().uuid()).min(1).max(500),
         mode: z.enum(["now", "schedule"]),
         periodDays: z.union([z.literal(7), z.literal(14), z.literal(30)]),
-        platforms: z.array(z.enum(["instagram", "tiktok"])).min(1).max(2).optional(),
+        platforms: z.array(z.enum(["instagram", "tiktok", "facebook"])).min(1).max(3).optional(),
         /** Трек из каталога Instagram: уходит только в запись instagram, видео не меняется. */
         music: z
           .object({ audioId: z.string().regex(AUDIO_ID_RE), keepVideoSound: z.boolean().default(true) })
@@ -633,12 +642,13 @@ export const publishOutputs = createServerFn({ method: "POST" })
     // Только аккаунты из профиля пользователя: общий аккаунт Zernio не используем.
     const { data: own, error: ownError } = await supabaseAdmin
       .from("profiles")
-      .select("zernio_account_id, zernio_tiktok_account_id")
+      .select("zernio_account_id, zernio_tiktok_account_id, zernio_facebook_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
     const ids: Partial<Record<PublishNetwork, string | null>> = {
       instagram: own?.zernio_account_id ?? null,
       tiktok: own?.zernio_tiktok_account_id ?? null,
+      facebook: own?.zernio_facebook_account_id ?? null,
     };
     if (ownError && isMissingColumn(ownError)) {
       const retry = await supabaseAdmin
@@ -648,14 +658,16 @@ export const publishOutputs = createServerFn({ method: "POST" })
         .maybeSingle();
       ids.instagram = retry.data?.zernio_account_id ?? null;
       ids.tiktok = null;
+      ids.facebook = null;
     }
     const connected = {
       instagram: ids.instagram ? { username: "" } : null,
       tiktok: ids.tiktok ? { username: "" } : null,
+      facebook: ids.facebook ? { username: "" } : null,
     };
     const requested: PublishNetwork[] = data.platforms ?? defaultPublishTargets(connected);
     if (!resolvePublishAccounts(requested, ids).length)
-      return { ok: false as const, error: "Подключи Instagram или TikTok в «Профиле», чтобы публиковать." };
+      return { ok: false as const, error: "Подключи Instagram, TikTok или Facebook в «Профиле», чтобы публиковать." };
 
     // Музыка: перепроверяем трек перед публикацией (Meta мог его убрать), иначе пост упадёт.
     let instagramAudio: ReturnType<typeof audioConfiguration> | undefined;

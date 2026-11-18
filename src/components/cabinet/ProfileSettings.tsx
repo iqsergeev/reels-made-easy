@@ -6,6 +6,7 @@ import { ReferralCard } from "./ReferralCard";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
+import type { SocialAccountState } from "@/lib/social-networks";
 
 const card = "rounded-lg border border-border bg-card p-4 sm:p-5";
 
@@ -20,6 +21,11 @@ export type ProfileSettingsProps = {
   autopostActive: boolean;
   igBusy?: boolean;
   igError?: "connect" | "disconnect" | null;
+  /** Точный текст ошибки Instagram (уже подключён, лимит…). */
+  igErrorText?: string | null;
+  /** TikTok и страница Facebook: состояние ряда целиком (имя, «Отключить», ошибки). */
+  tiktok?: SocialAccountState;
+  facebook?: SocialAccountState;
   onConnect: () => void;
   onDisconnect: () => void;
   /** Музыка из каталога Instagram (проба каталога Zernio). null - неизвестно или не подключён. */
@@ -55,13 +61,15 @@ export function ProfileSettings(p: ProfileSettingsProps) {
             username: p.username,
             busy: p.igBusy ?? false,
             error: p.igError ?? null,
+            errorText: p.igErrorText ?? null,
             onConnect: p.onConnect,
             onDisconnect: p.onDisconnect,
             connectEnabled: p.autopostActive,
             musicAccess: p.igMusicAccess ?? null,
             ...(p.onReconnectFacebook ? { onReconnectFacebook: p.onReconnectFacebook } : {}),
           },
-          tiktok: { username: p.tiktokUsername ?? "" },
+          tiktok: p.tiktok ?? { username: p.tiktokUsername ?? "" },
+          ...(p.facebook ? { facebook: p.facebook } : {}),
         }}
       />
 

@@ -17,7 +17,14 @@ import { InstagramMusicPicker } from "./InstagramMusicPicker";
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
 const networkTitle = (t: ReturnType<typeof useT>, network: PublishNetwork) =>
-  network === "instagram" ? t.calendar.networkInstagram : t.calendar.networkTiktok;
+  network === "instagram"
+    ? t.calendar.networkInstagram
+    : network === "facebook"
+      ? t.calendar.networkFacebook
+      : t.calendar.networkTiktok;
+
+/** Страница Facebook - по названию, остальные - @username. */
+const handle = (network: PublishNetwork, username: string) => (network === "facebook" ? username : `@${username}`);
 
 /**
  * Выбор сетей для публикации: подключённые отмечены, остальные нельзя выбрать
@@ -80,8 +87,9 @@ export function PublishTargetsDialog({
       <DialogContent className="max-h-[92vh] w-[min(92vw,420px)] max-w-none gap-4 overflow-y-auto p-5" aria-describedby={undefined}>
         <DialogTitle className="text-[17px] font-semibold leading-tight">{t.calendar.publishWhere}</DialogTitle>
         <div className="flex flex-col gap-3">
-          {PUBLISH_NETWORKS.map((network) => {
-            const account = connected[network];
+          {/* Facebook показываем, только если страница подключена: у большинства её нет. */}
+          {PUBLISH_NETWORKS.filter((network) => network !== "facebook" || Boolean(connected.facebook)).map((network) => {
+            const account = connected[network] ?? null;
             const pub = publications.find((row) => row.platform === network);
             const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
             const enabled = Boolean(account) && !taken;
@@ -104,10 +112,10 @@ export function PublishTargetsDialog({
                   <span className="block text-[15px] font-semibold">{networkTitle(t, network)}</span>
                   {account && taken ? (
                     <span className="mt-0.5 block text-muted-foreground">
-                      @{account.username} · {pub?.status === "published" ? t.calendar.alreadyPublished : pub?.status === "publishing" ? t.calendar.alreadyPublishing : t.calendar.alreadyScheduled}
+                      {handle(network, account.username)} · {pub?.status === "published" ? t.calendar.alreadyPublished : pub?.status === "publishing" ? t.calendar.alreadyPublishing : t.calendar.alreadyScheduled}
                     </span>
                   ) : enabled ? (
-                    <span className="mt-0.5 block break-all text-muted-foreground">@{account!.username}</span>
+                    <span className="mt-0.5 block break-all text-muted-foreground">{handle(network, account!.username)}</span>
                   ) : (
                     <span className="mt-0.5 block text-muted-foreground">{t.calendar.publishNeedNetwork}</span>
                   )}

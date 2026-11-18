@@ -27,15 +27,16 @@ describe("instagram connect helpers", () => {
     expect(connectReturnUrl("https://trygrowig.com", "studio")).toBe("https://trygrowig.com/cabinet?ig=studio");
     expect(
       parseConnectReturn("?ig=onboard&connected=instagram&profileId=p1&accountId=acc_1&username=coffee.spb"),
-    ).toEqual({ from: "onboard", ok: true, accountId: "acc_1", username: "coffee.spb" });
+    ).toEqual({ from: "onboard", ok: true, platform: "instagram", accountId: "acc_1", username: "coffee.spb" });
     expect(parseConnectReturn("?ig=calendar&error=access_denied&platform=instagram")).toEqual({
       from: "calendar",
       ok: false,
+      platform: "instagram",
       error: "access_denied",
     });
     expect(
       parseConnectReturn("?ig=studio&connected=instagram&accountId=acc_2&username=baker.msk"),
-    ).toEqual({ from: "studio", ok: true, accountId: "acc_2", username: "baker.msk" });
+    ).toEqual({ from: "studio", ok: true, platform: "instagram", accountId: "acc_2", username: "baker.msk" });
     expect(parseConnectReturn("?ig=onboard&connected=instagram&accountId=../x")).toMatchObject({ ok: false });
     expect(parseConnectReturn("?payment=success")).toBeNull();
   });

@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.25",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Соцсетях» можно подключить страницу Facebook и публиковать туда ролики",
+        "Подключение соцсетей открывается в новой вкладке, кабинет остаётся на месте",
+        "«Отключить» теперь отключает аккаунт полностью, после подтверждения",
+      ],
+      en: [
+        "Connect a Facebook Page in Social networks and publish reels there",
+        "Connecting a network opens in a new tab, your cabinet stays put",
+        "Disconnect now fully removes the account, after you confirm",
+      ],
+    },
+  },
+  {
     version: "1.24",
     date: "2026-11-18",
     bullets: {
