@@ -101,22 +101,19 @@ function Landing() {
             {c.subtitle}
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {c.heroText[0]}
-            <b className="text-foreground">{c.heroText[1]}</b>
-            {c.heroText[2]}
+            {c.heroText}
           </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm sm:text-base">
-            {c.heroStats.map(([a, b, d], i) => (
-              <span key={i} className="contents">
-                {i > 0 && <span className="text-border">|</span>}
-                <span>
-                  {a}
-                  {b && <b>{b}</b>}
-                  {d}
-                </span>
-              </span>
+          <ul className="mx-auto mt-7 max-w-[36rem] space-y-2.5 text-left text-sm leading-snug sm:mt-8 sm:space-y-3 sm:text-base">
+            {c.heroPoints.map((point) => (
+              <li key={point.lead}>
+                <span className="font-semibold text-foreground">{point.lead}</span>
+                <span className="text-muted-foreground"> - {point.rest}</span>
+              </li>
             ))}
-          </div>
+          </ul>
+          <p className="mx-auto mt-3 max-w-[36rem] text-left text-xs text-muted-foreground sm:text-[13px]">
+            {c.heroNote}
+          </p>
         </div>
       </section>
 
