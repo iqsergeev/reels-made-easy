@@ -87,6 +87,7 @@ export function ReelsDemo() {
               );
             })}
           </div>
+          <p className="mt-2 text-[11px] leading-snug text-foreground sm:text-sm">{c.demoBacksNote}</p>
         </div>
       </div>
 
