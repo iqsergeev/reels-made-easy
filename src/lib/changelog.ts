@@ -16,6 +16,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.42",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "По умолчанию автопилот включён, режим Reels - пробный с автопереносом в ленту, если зайдёт, музыка - трендовая, звук ролика не оставляем",
+      ],
+      en: [
+        "By default Autopilot is on, Reels mode is Trial with auto-move to the main feed if it does well, music is trending, and the reel's own sound is not kept",
+      ],
+    },
+  },
+
+  {
     version: "1.41",
     date: "2026-11-18",
     bullets: {

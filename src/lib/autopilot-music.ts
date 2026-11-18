@@ -25,15 +25,15 @@ export type AutopilotMusicSetting = {
   track: AutopilotMusicTrack | null;
 };
 
-/** По умолчанию без музыки; если трек есть, звук ролика оставляем, музыка тише (50/100). */
+/** По умолчанию трендовая музыка; звук ролика не оставляем (музыка 100, видео 0). */
 export const DEFAULT_AUTOPILOT_MUSIC: AutopilotMusicSetting = {
-  mode: "none",
-  keepVideoSound: true,
+  mode: "trending",
+  keepVideoSound: false,
   track: null,
 };
 
 export function parseAutopilotMusicMode(raw: unknown): AutopilotMusicMode {
-  return raw === "trending" || raw === "custom" ? raw : "none";
+  return raw === "custom" || raw === "none" ? raw : "trending";
 }
 
 export function parseAutopilotMusicTrack(row: {
@@ -57,9 +57,10 @@ export function parseAutopilotMusicSetting(
     autopilot_music_artist?: unknown;
   } | null | undefined,
 ): AutopilotMusicSetting {
+  if (!row) return DEFAULT_AUTOPILOT_MUSIC;
   return {
-    mode: parseAutopilotMusicMode(row?.autopilot_music_mode),
-    keepVideoSound: row?.autopilot_music_keep_video_sound !== false,
+    mode: parseAutopilotMusicMode(row.autopilot_music_mode),
+    keepVideoSound: row.autopilot_music_keep_video_sound === true,
     track: parseAutopilotMusicTrack(row),
   };
 }

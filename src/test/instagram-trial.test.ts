@@ -24,12 +24,15 @@ afterEach(() => {
 });
 
 describe("instagram reels mode helpers", () => {
-  it("defaults to the main feed and auto graduation", () => {
-    expect(DEFAULT_REELS_SETTING).toEqual({ mode: "feed", graduation: "SS_PERFORMANCE" });
+  it("defaults to trial reels and auto graduation", () => {
+    expect(DEFAULT_REELS_SETTING).toEqual({ mode: "trial", graduation: "SS_PERFORMANCE" });
     expect(parseReelsSetting(null)).toEqual(DEFAULT_REELS_SETTING);
     expect(
       parseReelsSetting({ instagram_reels_mode: "weird", instagram_trial_graduation: "x" }),
     ).toEqual(DEFAULT_REELS_SETTING);
+    expect(
+      parseReelsSetting({ instagram_reels_mode: "feed", instagram_trial_graduation: "SS_PERFORMANCE" }),
+    ).toEqual({ mode: "feed", graduation: "SS_PERFORMANCE" });
     expect(
       parseReelsSetting({ instagram_reels_mode: "trial", instagram_trial_graduation: "MANUAL" }),
     ).toEqual({
@@ -171,6 +174,9 @@ describe("auto-schedule uses the default reels mode", () => {
     brief_tone: "ty",
     instagram_reels_mode: mode,
     instagram_trial_graduation: graduation,
+    // Явно без музыки: этот набор тестов проверяет режим Reels, не каталог.
+    autopilot_music_mode: "none",
+    autopilot_music_keep_video_sound: false,
   });
   const tables = (mode: string, graduation: string) => ({
     profiles: profile(mode, graduation),

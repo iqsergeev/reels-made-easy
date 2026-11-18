@@ -14,14 +14,14 @@ export type TrialGraduation = (typeof TRIAL_GRADUATIONS)[number];
 
 export type InstagramReelsSetting = { mode: InstagramReelsMode; graduation: TrialGraduation };
 
-/** По умолчанию - основная лента; если выбран пробный - автоперенос, если зайдёт. */
+/** По умолчанию - пробный ролик с автопереносом в основную ленту, если зайдёт. */
 export const DEFAULT_REELS_SETTING: InstagramReelsSetting = {
-  mode: "feed",
+  mode: "trial",
   graduation: "SS_PERFORMANCE",
 };
 
 export function parseReelsMode(raw: unknown): InstagramReelsMode {
-  return raw === "trial" ? "trial" : "feed";
+  return raw === "feed" ? "feed" : "trial";
 }
 
 export function parseTrialGraduation(raw: unknown): TrialGraduation {
