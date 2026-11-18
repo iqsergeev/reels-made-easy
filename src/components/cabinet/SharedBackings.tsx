@@ -27,6 +27,7 @@ import {
 import { funnelBackingPath } from "@/lib/funnel-clean";
 import { isShortBacking, prepareBackingFile } from "@/lib/backing-trim";
 import { BackingExamples } from "./BackingExamples";
+import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { BackingThumb } from "./BackingThumb";
 import { sendBackingPoster } from "@/lib/use-backing-poster";
@@ -111,18 +112,30 @@ export type BackingLibrary = {
   remove: (path: string) => Promise<{ ok: boolean; error?: string }>;
   /** Подложка ушла в ролик: она становится «Последней» и первой в списке. */
   markUsed: (path: string) => void;
+  lastAutopilot: {
+    enabled?: boolean | undefined;
+    queued?: number | undefined;
+    leftover?: number | undefined;
+    pendingLeft?: number | undefined;
+    paymentRequired?: boolean | undefined;
+    error?: string | undefined;
+    buffer?: { tomorrowReady: number; slotsPerDay: number; assemble: number } | undefined;
+    shortage?: number | undefined;
+  } | null;
 };
+
 
 /**
  * Состояние общего блока «Ваши подложки». Живёт в кабинете над вкладками «Студии»,
  * поэтому выбор один и тот же для «Роликов из галереи» и охватных роликов.
  */
-export function useBackingLibrary(enabled: boolean): BackingLibrary {
+export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" }): BackingLibrary {
   const load = useServerFn(getUserBackings);
   const saveMany = useServerFn(saveReachBackings);
   const drop = useServerFn(deleteReachBacking);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [lastAutopilot, setLastAutopilot] = useState<BackingLibrary["lastAutopilot"]>(null);
   const [library, setLibrary] = useState(false);
   const [backings, setBackings] = useState<ReachBacking[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
@@ -144,9 +157,10 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
       while (pendingSave.current.length) {
         const batch = pendingSave.current.splice(0);
         try {
-          const res = await saveMany({ data: batch });
+          const res = await saveMany({ data: { items: batch, lang: opts?.lang ?? "ru" } });
           if (!res.ok) console.error("save backings failed", res.error);
           else {
+            if ("autopilot" in res && res.autopilot) setLastAutopilot(res.autopilot);
             for (const item of batch) {
               const poster = pendingPosters.current.get(item.path);
               pendingPosters.current.delete(item.path);
@@ -163,7 +177,7 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
       saving.current = false;
       if (pendingSave.current.length) void flushSaves();
     }
-  }, [saveMany]);
+  }, [saveMany, opts?.lang]);
 
   const scheduleFlush = useCallback(() => {
     if (flushTimer.current) return;
@@ -296,7 +310,7 @@ export function useBackingLibrary(enabled: boolean): BackingLibrary {
   const byPath = new Map(backings.map((b) => [b.path, b]));
   const selected = selectedPaths.map((p) => byPath.get(p)).filter((b): b is ReachBacking => Boolean(b));
   const primary = selected[0] ?? backings.find((b) => b.path === lastUsedBackingPath(backings)) ?? backings[0] ?? null;
-  return { loaded, failed, library, backings, selectedPaths, selected, primary, toggle, reload, upload, remove, markUsed };
+  return { loaded, failed, library, backings, selectedPaths, selected, primary, toggle, reload, upload, remove, markUsed, lastAutopilot };
 }
 
 type ViewProps = {
@@ -312,6 +326,7 @@ type ViewProps = {
   className?: string | undefined;
   /** На экране готовой сборки: «Загрузить ещё» запускает новую сборку из галереи, а не просто кладёт файл в библиотеку. */
   onUploadMore?: (() => void) | undefined;
+  autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void }) | undefined;
 };
 
 type LocalUpload = {
@@ -342,6 +357,7 @@ export function SharedBackingsView({
   onDelete,
   className,
   onUploadMore,
+  autopilot,
 }: ViewProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
@@ -624,6 +640,14 @@ export function SharedBackingsView({
             </>
           )}
         </div>
+        {autopilot && (
+          <AutopilotPanel
+            className="mt-2"
+            state={autopilot}
+            onToggle={autopilot.onToggle}
+            onUploadMore={() => document.getElementById(inputId)?.click()}
+          />
+        )}
         {fileInputEl}
         {previewDialog}
       </section>
@@ -680,6 +704,14 @@ export function SharedBackingsView({
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.dropHint}</p>
+      {autopilot && (
+        <AutopilotPanel
+          className="mt-3 border-t border-border pt-3"
+          state={autopilot}
+          onToggle={autopilot.onToggle}
+          onUploadMore={() => document.getElementById(inputId)?.click()}
+        />
+      )}
       {failed && backings.length === 0 && uploads.length === 0 ? (
         <div className="mt-3" role="alert">
           <p className="text-sm">{t.backings.loadError}</p>
@@ -860,10 +892,12 @@ export function SharedBackings({
   store,
   className,
   onUploadMore,
+  autopilot,
 }: {
   store: BackingLibrary;
   className?: string | undefined;
   onUploadMore?: (() => void) | undefined;
+  autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void }) | undefined;
 }) {
   return (
     <SharedBackingsView
@@ -878,6 +912,7 @@ export function SharedBackings({
       onDelete={store.remove}
       className={className}
       onUploadMore={onUploadMore}
+      autopilot={autopilot}
     />
   );
 }

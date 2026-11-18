@@ -607,23 +607,51 @@ export const saveReachBacking = createServerFn({ method: "POST" })
     const probe = await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrl(data.path, 60);
     if (probe.error || !probe.data) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
     const saved = await rememberBackings(db, userId, [data]);
-    return { ok: true as const, saved };
+    const { runGalleryAutopilot } = await import("./gallery-autopilot.server");
+    const autopilot = await runGalleryAutopilot({
+      db,
+      userId,
+      items: [data],
+      lang: "ru",
+    });
+    return { ok: true as const, saved, autopilot };
   });
 
 /** Несколько новых подложек за один запрос: одна проверка файлов и одна запись в user_backings. */
+const saveBackingsInput = z.union([
+  z.array(backingSchema).min(1).max(REACH_BACKINGS_MAX),
+  z.object({
+    items: z.array(backingSchema).min(1).max(REACH_BACKINGS_MAX),
+    lang: z.enum(["ru", "en"]).optional(),
+  }),
+]);
+
+function parseSaveBackings(data: z.infer<typeof saveBackingsInput>): { items: z.infer<typeof backingSchema>[]; lang: "ru" | "en" } {
+  if (Array.isArray(data)) return { items: data, lang: "ru" };
+  return { items: data.items, lang: data.lang ?? "ru" };
+}
+
 export const saveReachBackings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.array(backingSchema).min(1).max(REACH_BACKINGS_MAX).parse(data))
+  .inputValidator((data: unknown) => saveBackingsInput.parse(data))
   .handler(async ({ data, context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
-    const own = data.filter((item) => isOwnBackingPath(userId, item.path));
+    const parsed = parseSaveBackings(data);
+    const own = parsed.items.filter((item) => isOwnBackingPath(userId, item.path));
     if (!own.length) return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };
     const probe = await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(own.map((item) => item.path), 60);
     const ready = filterSignedBackings(own, probe.data ?? []);
     if (!ready.length) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
     const saved = await rememberBackings(db, userId, ready);
-    return { ok: true as const, saved, count: ready.length };
+    const { runGalleryAutopilot } = await import("./gallery-autopilot.server");
+    const autopilot = await runGalleryAutopilot({
+      db,
+      userId,
+      items: ready,
+      lang: parsed.lang,
+    });
+    return { ok: true as const, saved, count: ready.length, autopilot };
   });
 
 /**

@@ -256,6 +256,20 @@ export function moscowDateKey(instant = new Date()): string {
   return `${d.year}-${pad2(d.month)}-${pad2(d.day)}`;
 }
 
+/** Сдвигает гражданскую дату Москвы на целое число дней. */
+export function shiftMoscowDateKey(dayKey: string, days: number): string {
+  const [year, month, day] = dayKey.split("-").map(Number);
+  const next = addDays({ year: year!, month: month!, day: day! }, days);
+  return `${next.year}-${pad2(next.month)}-${pad2(next.day)}`;
+}
+
+/** Ролик стоит на слоте этой гражданской даты Москвы. */
+export function scheduledOnMoscowDay(scheduledFor: string | null | undefined, dayKey: string): boolean {
+  if (!scheduledFor) return false;
+  const ms = Date.parse(scheduledFor);
+  return Number.isFinite(ms) && moscowDateKey(new Date(ms)) === dayKey;
+}
+
 export function addCalendarMonths(year: number, month: number, delta: number): { year: number; month: number } {
   const d = new Date(Date.UTC(year, month - 1 + delta, 1));
   return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1 };

@@ -58,6 +58,7 @@ export type Database = {
           email_verified_for: string | null
           facebook_connected_at: string | null
           facebook_page_name: string | null
+          gallery_autopilot: boolean
           instagram_connected_at: string | null
           instagram_reels_mode: string
           instagram_trial_graduation: string
@@ -90,6 +91,7 @@ export type Database = {
           email_verified_for?: string | null
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
+          gallery_autopilot?: boolean
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -122,6 +124,7 @@ export type Database = {
           email_verified_for?: string | null
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
+          gallery_autopilot?: boolean
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -587,6 +590,11 @@ export type Database = {
       }
       user_backings: {
         Row: {
+          autopilot_batch_id: string | null
+          autopilot_error: string | null
+          autopilot_lang: string | null
+          autopilot_started_at: string | null
+          autopilot_status: string | null
           content_type: string
           created_at: string
           file_name: string
@@ -598,6 +606,11 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          autopilot_batch_id?: string | null
+          autopilot_error?: string | null
+          autopilot_lang?: string | null
+          autopilot_started_at?: string | null
+          autopilot_status?: string | null
           content_type: string
           created_at?: string
           file_name: string
@@ -609,6 +622,11 @@ export type Database = {
           user_id: string
         }
         Update: {
+          autopilot_batch_id?: string | null
+          autopilot_error?: string | null
+          autopilot_lang?: string | null
+          autopilot_started_at?: string | null
+          autopilot_status?: string | null
           content_type?: string
           created_at?: string
           file_name?: string
@@ -755,6 +773,10 @@ export type Database = {
       }
       set_profile_code_word_reward: {
         Args: { p_reward: string }
+        Returns: undefined
+      }
+      set_profile_gallery_autopilot: {
+        Args: { p_enabled: boolean }
         Returns: undefined
       }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }

@@ -25,6 +25,7 @@ import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
+import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
@@ -69,6 +70,7 @@ export function AutopostCalendar({
   connected,
   onPublish,
   music,
+  autopilot,
 }: {
   items: CabinetCalendarItem[];
   autopostActive: boolean;
@@ -113,6 +115,10 @@ export function AutopostCalendar({
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** Музыка из каталога Instagram в окне «Опубликовать». */
   music?: InstagramMusicApi;
+  autopilot?: (AutopilotPanelState & {
+    onToggle: (enabled: boolean) => void;
+    onUploadMore?: () => void;
+  }) | undefined;
 }) {
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
@@ -309,7 +315,7 @@ export function AutopostCalendar({
           <h1 className="text-[32px] leading-tight">{t.library.title}</h1>
           {username && <p className="mt-1 text-muted-foreground">@{username}</p>}
         </div>
-        {autopostActive && username && (
+        {!autopilot && autopostActive && username && (
           <span className="inline-flex min-h-9 items-center rounded-full bg-peach px-4 text-[13px] font-bold text-peach-foreground">
             {t.calendar.autopilot}
           </span>
@@ -337,6 +343,15 @@ export function AutopostCalendar({
           </button>
         ))}
       </div>
+
+      {autopilot && (
+        <AutopilotPanel
+          className="mt-5 max-w-[760px] rounded-2xl border border-border bg-card p-4"
+          state={autopilot}
+          onToggle={autopilot.onToggle}
+          onUploadMore={autopilot.onUploadMore}
+        />
+      )}
 
       {/* Строки «09:00, 13:00 и 18:00 по Москве · Изменить время» под заголовком нет: время меняется в дне календаря. */}
 

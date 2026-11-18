@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.32",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В кабинете появился автопилот: свободные подложки сами собираются в ролики с хуками и встают в календарь",
+        "На завтра всегда готовится запас роликов по числу слотов публикации, а если подложек мало - попросим загрузить ещё",
+        "Если автопилот выключен, сборка и публикация ждут твоих кнопок «Наложить хуки» и «Опубликовать»",
+      ],
+      en: [
+        "The cabinet now has Autopilot: free clips are built into reels with hooks and placed on the calendar on their own",
+        "A one-day buffer of reels is kept ready for tomorrow, matching your posting slots, and we'll ask you to upload more clips if there aren't enough",
+        "When Autopilot is off, building and publishing wait for your Apply hooks and Publish buttons",
+      ],
+    },
+  },
+
+  {
     version: "1.31",
     date: "2026-11-18",
     bullets: {

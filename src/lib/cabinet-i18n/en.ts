@@ -525,6 +525,22 @@ export const en: CabinetDict = {
     dismissUpload: (name: string) => `Remove ${name}`,
     broken: (names: string) => `The file is damaged or unreadable, not uploaded: ${names}.`,
     short: "The video is shorter than 6 seconds - the reel will be short. 6-10 seconds works best, but this is fine too.",
+    autopilot: "Autopilot",
+    autopilotOnState: "on",
+    autopilotOffState: "off",
+    autopilotAria: (on: boolean): string => (on ? "Autopilot: on" : "Autopilot: off"),
+    autopilotOn: "The cabinet runs on its own: free clips get hooks, finished reels go on the calendar and go out on schedule.",
+    autopilotOff: "Building and publishing wait for you: build reels with the Apply hooks button, and publish with Publish.",
+    autopilotQueued: (n: number) =>
+      n === 1
+        ? "Building a reel: the hook will be added on its own, and the finished reel will go on the calendar."
+        : `Building ${n} reels: hooks will be added on their own, and the finished reels will go on the calendar.`,
+    autopilotLeft: (n: number) => `We'll build another ${n} ${n === 1 ? "clip" : "clips"} on the next run.`,
+    autopilotFailed: "Couldn't build the reels automatically. Try again or build them with the Apply hooks button.",
+    autopilotNeedPay: "The demo is over: subscribe to keep autopilot building reels. The videos are already in your library.",
+    autopilotSaveError: "Couldn't save the setting. Try again.",
+    autopilotTomorrow: (ready: number, need: number) => `Ready for tomorrow: ${ready} of ${need}`,
+    autopilotShortage: "There aren't enough clips for tomorrow's reels - upload more",
   },
 
   reach: {

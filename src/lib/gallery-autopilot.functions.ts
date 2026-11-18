@@ -1,0 +1,72 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { isMissingRpc } from "./reel-batches.functions";
+import { cancelScheduledAutoPublish, loadAutopilotFlag, loadTomorrowBuffer, loadUnassembledAutopilotItems, runGalleryAutopilot } from "./gallery-autopilot.server";
+
+const langSchema = z.enum(["ru", "en"]);
+
+const itemsSchema = z
+  .array(
+    z.object({
+      path: z.string().min(1).max(700),
+      name: z.string().min(1).max(255),
+      size: z.number().int().positive(),
+      contentType: z.string().min(1).max(100),
+    }),
+  )
+  .max(24);
+
+/** Включает или выключает автопилот в профиле. */
+export const setGalleryAutopilot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ enabled: z.boolean(), lang: langSchema.optional() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc("set_profile_gallery_autopilot", { p_enabled: data.enabled });
+    if (error) {
+      if (isMissingRpc(error)) return { ok: false as const, available: false as const };
+      console.error("save gallery autopilot failed", error.message);
+      return { ok: false as const, available: true as const, error: "Не удалось сохранить настройку. Попробуй ещё раз." };
+    }
+    if (!data.enabled) {
+      try {
+        await cancelScheduledAutoPublish(context.userId);
+      } catch (e) {
+        console.error("autopilot cancel publish failed", e instanceof Error ? e.message : e);
+      }
+      const buffer = await loadTomorrowBuffer(context.supabase, context.userId);
+      return { ok: true as const, available: true as const, enabled: false, queued: 0, leftover: 0, pendingLeft: 0, buffer };
+    }
+    const items = await loadUnassembledAutopilotItems(context.supabase, context.userId);
+    const result = await runGalleryAutopilot({
+      db: context.supabase,
+      userId: context.userId,
+      items,
+      lang: data.lang ?? "ru",
+      resume: true,
+    });
+    return { ok: true as const, ...result, enabled: true };
+  });
+
+/** Дособирает незавершённые новые подложки, если автопилот включён. */
+export const resumeGalleryAutopilot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ lang: langSchema.default("ru") }).parse(d))
+  .handler(async ({ data, context }) => {
+    const items = await loadUnassembledAutopilotItems(context.supabase, context.userId);
+    if (!items.length) {
+      const flag = await loadAutopilotFlag(context.supabase, context.userId);
+      const buffer = await loadTomorrowBuffer(context.supabase, context.userId);
+      return { ok: true as const, ...flag, queued: 0, leftover: 0, pendingLeft: 0, buffer, freeBackings: 0, shortage: buffer.assemble };
+    }
+    const result = await runGalleryAutopilot({
+      db: context.supabase,
+      userId: context.userId,
+      items,
+      lang: data.lang,
+      resume: true,
+    });
+    return { ok: true as const, ...result };
+  });
+
+export { itemsSchema, langSchema };

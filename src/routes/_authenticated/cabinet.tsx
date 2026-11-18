@@ -70,6 +70,8 @@ import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
 import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
 import { canShowSubscribeCta, hasUploadedBatch, subscribeBarAllowedOn } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
+import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autopilot.functions";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { AutopostCalendar, type LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
@@ -148,11 +150,20 @@ const PROGRESS_TICK = 160;
 
 function CabinetPage() {
   const t = useT();
+  const { lang } = useLang();
   const [screen, setScreen] = useState<Screen>("onboard");
   /** С экрана «Аккаунт» сразу открыть «Историю обновлений». */
   const [changelogOpen, setChangelogOpen] = useState(false);
   /** «Библиотека» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
+  const [galleryAutopilot, setGalleryAutopilotOn] = useState(false);
+  const [galleryAutopilotPersistable, setGalleryAutopilotPersistable] = useState(false);
+  const [tomorrowReady, setTomorrowReady] = useState(0);
+  const [tomorrowNeeded, setTomorrowNeeded] = useState(0);
+  const [autopilotShortage, setAutopilotShortage] = useState(false);
+  const [autopilotBusy, setAutopilotBusy] = useState(false);
+  const [autopilotNotice, setAutopilotNotice] = useState<string | null>(null);
+  const [autopilotPending, setAutopilotPending] = useState(false);
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
   /** Демо: три загруженные подложки ждут утверждения хуков. */
   const [clips, setClips] = useState<UploadedClip[]>([]);
@@ -258,6 +269,8 @@ function CabinetPage() {
   /** Сколько подложек ещё можно добавить в демо. */
   const [demoRemaining, setDemoRemaining] = useState(DEMO_REELS);
   const loadState = useServerFn(getCabinetState);
+  const saveAutopilot = useServerFn(setGalleryAutopilot);
+  const resumeAutopilot = useServerFn(resumeGalleryAutopilot);
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
@@ -277,10 +290,36 @@ function CabinetPage() {
   useEffect(() => {
     if (loaded && (isReelsScreen(screen) || screen === "onboard")) setStudioSeen(true);
   }, [loaded, screen]);
+
+  useEffect(() => {
+    if (!loaded || !galleryAutopilot || !autopilotPending || autopilotBusy) return;
+    let cancelled = false;
+    const run = async () => {
+      setAutopilotBusy(true);
+      try {
+        for (let i = 0; i < 8; i += 1) {
+          const res = await resumeAutopilot({ data: { lang } });
+          if (cancelled) return;
+          applyAutopilotResult(res);
+          if (!res.pendingLeft || !res.queued) break;
+        }
+      } catch (e) {
+        console.error("resume autopilot failed", e);
+      } finally {
+        if (!cancelled) setAutopilotBusy(false);
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+    // Только когда сервер сказал, что есть что дособрать.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, galleryAutopilot, autopilotPending]);
   /** Воронка нового пользователя (7 шагов): шаг и подложки, переживают перезагрузку. */
   const [funnel, setFunnel] = useState<FunnelState>(FUNNEL_START);
   const userIdRef = useRef<string | null>(null);
-  const backingStore = useBackingLibrary(studioSeen);
+  const backingStore = useBackingLibrary(studioSeen, { lang });
   const reloadBackings = backingStore.reload;
   const [optimisticReach, setOptimisticReach] = useState(0);
   const [reachWave, setReachWave] = useState(0);
@@ -289,6 +328,72 @@ function CabinetPage() {
     void refresh(true);
     void reloadBackings();
   };
+
+  const applyAutopilotResult = (res: {
+    enabled?: boolean | undefined;
+    queued?: number | undefined;
+    leftover?: number | undefined;
+    pendingLeft?: number | undefined;
+    paymentRequired?: boolean | undefined;
+    error?: string | undefined;
+    buffer?: { tomorrowReady: number; slotsPerDay: number; assemble: number } | undefined;
+    shortage?: number | undefined;
+  }) => {
+    if (res.enabled !== undefined) setGalleryAutopilotOn(res.enabled);
+    if (res.buffer) {
+      setTomorrowReady(res.buffer.tomorrowReady);
+      setTomorrowNeeded(res.buffer.slotsPerDay);
+    }
+    if (res.shortage !== undefined) setAutopilotShortage(res.shortage > 0);
+    setAutopilotPending((res.pendingLeft ?? 0) > 0);
+    if (res.paymentRequired) setAutopilotNotice(t.backings.autopilotNeedPay);
+    else if (res.error) setAutopilotNotice(res.error);
+    else if ((res.queued ?? 0) > 0) setAutopilotNotice(t.backings.autopilotQueued(res.queued ?? 0));
+    else if ((res.leftover ?? 0) > 0) setAutopilotNotice(t.backings.autopilotLeft(res.leftover ?? 0));
+    else setAutopilotNotice(null);
+    if ((res.queued ?? 0) > 0) void refresh(true);
+  };
+
+  const changeAutopilot = async (enabled: boolean) => {
+    setAutopilotBusy(true);
+    setGalleryAutopilotOn(enabled);
+    setAutopilotNotice(null);
+    try {
+      const res = await saveAutopilot({ data: { enabled, lang } });
+      if (!res.ok) {
+        setGalleryAutopilotOn(!enabled);
+        setAutopilotNotice(res.error ?? t.backings.autopilotSaveError);
+        return;
+      }
+      applyAutopilotResult(res);
+      void refresh(false);
+    } catch (e) {
+      console.error("save autopilot failed", e);
+      setGalleryAutopilotOn(!enabled);
+      setAutopilotNotice(t.backings.autopilotSaveError);
+    } finally {
+      setAutopilotBusy(false);
+    }
+  };
+
+  const autopilotPanel =
+    galleryAutopilotPersistable
+      ? {
+          enabled: galleryAutopilot,
+          available: true,
+          tomorrowReady,
+          tomorrowNeeded,
+          shortage: autopilotShortage,
+          busy: autopilotBusy,
+          notice: autopilotNotice,
+          onToggle: (enabled: boolean) => void changeAutopilot(enabled),
+        }
+      : undefined;
+
+  useEffect(() => {
+    if (backingStore.lastAutopilot) applyAutopilotResult(backingStore.lastAutopilot);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [backingStore.lastAutopilot]);
 
   const stopTimer = () => {
     if (timer.current) clearInterval(timer.current);
@@ -635,6 +740,12 @@ function CabinetPage() {
       setPostingSlotsEditable(st.postingSlotsEditable);
       setCalendarCaptionEditable(st.calendarCaptionEditable);
       setCalendarRewardEditable(st.calendarRewardEditable);
+      setGalleryAutopilotOn(Boolean(st.galleryAutopilot));
+      setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
+      setTomorrowReady(st.tomorrowReady ?? 0);
+      setTomorrowNeeded(st.tomorrowNeeded ?? 0);
+      setAutopilotShortage((st.autopilotShortage ?? 0) > 0);
+      setAutopilotPending(Boolean(st.autopilotPending));
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
@@ -1027,6 +1138,7 @@ function CabinetPage() {
                   ? () => startReadyUpload.current?.()
                   : undefined
               }
+              {...(autopilotPanel ? { autopilot: autopilotPanel } : {})}
             />
           )}
 
@@ -1068,7 +1180,10 @@ function CabinetPage() {
                     ...(reels ? { reels } : {}),
                   },
                 });
-                if (res.ok) void refresh(false);
+                if (res.ok) {
+                  void refresh(false);
+                  if (galleryAutopilot) void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
+                }
                 return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
               }}
             />
@@ -1264,6 +1379,17 @@ function CabinetPage() {
               }}
               connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
               music={musicApi}
+              {...(autopilotPanel
+                ? {
+                    autopilot: {
+                      ...autopilotPanel,
+                      onUploadMore: () => {
+                        changeStudioKind(DEFAULT_STUDIO_KIND);
+                        openSection("start");
+                      },
+                    },
+                  }
+                : {})}
               onPublish={async ({ id, batchId, platforms, mode, music, reels }) => {
                 const res = await publishReels({
                   data: {
@@ -1276,7 +1402,10 @@ function CabinetPage() {
                     ...(reels ? { reels } : {}),
                   },
                 });
-                if (res.ok) void refresh(false);
+                if (res.ok) {
+                  void refresh(false);
+                  if (galleryAutopilot) void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
+                }
                 return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
               }}
             />
