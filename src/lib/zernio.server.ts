@@ -1,11 +1,12 @@
 /** Zernio API: публикация роликов и подключение Instagram пользователя (OAuth). Только сервер. */
 import { isUserProfile, userProfileKey } from "./instagram-connect";
 import {
-  instagramLoginMethod,
   isMusicLoginError,
   normalizeAudioTrack,
   normalizeAudioTracks,
-  type InstagramLoginMethod,
+  MUSIC_ACCESS_TTL_MS,
+  musicAccessFromSearch,
+  type MusicAccess,
   type MusicSearchResult,
   type MusicTrack,
 } from "./instagram-music";
@@ -301,16 +302,27 @@ export async function getInstagramAudio(
   }
 }
 
-/** Способ входа Instagram-аккаунта в профиле: по правам токена (Zernio отдельного поля не даёт). */
-export async function instagramAccountLoginMethod(
+/**
+ * Проба каталога музыки: доступна ли музыка аккаунту. Кэш в памяти воркера на 30 минут
+ * (только однозначные ответы), чтобы «Профиль» не дёргал Zernio на каждом открытии.
+ */
+const musicAccessCache = new Map<string, { value: MusicAccess; at: number }>();
+
+export async function probeInstagramMusic(
   key: string,
-  profileId: string,
   accountId: string,
-): Promise<InstagramLoginMethod | null> {
-  const q = new URLSearchParams({ profileId, platform: "instagram" });
-  const { status, body } = await request(key, `/accounts?${q.toString()}`);
-  if (status !== 200) return null;
-  const list = (body["accounts"] as Array<Account & { permissions?: unknown; metadata?: unknown; platformUserId?: unknown }> | undefined) ?? [];
-  const acc = list.find((a) => idOf(a) === accountId && a.platform === "instagram");
-  return acc ? instagramLoginMethod(acc) : null;
+  opts: { now?: number; fresh?: boolean } = {},
+): Promise<MusicAccess | null> {
+  const now = opts.now ?? Date.now();
+  const hit = musicAccessCache.get(accountId);
+  if (!opts.fresh && hit && now - hit.at < MUSIC_ACCESS_TTL_MS) return hit.value;
+  const value = musicAccessFromSearch(await searchInstagramAudio(key, accountId));
+  if (value) musicAccessCache.set(accountId, { value, at: now });
+  else musicAccessCache.delete(accountId);
+  return value;
+}
+
+/** Для тестов. */
+export function clearMusicAccessCache() {
+  musicAccessCache.clear();
 }

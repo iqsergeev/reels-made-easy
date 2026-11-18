@@ -2,13 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   audioConfiguration,
   formatTrackDuration,
-  instagramLoginMethod,
+  instagramAudioLink,
   isMusicLoginError,
+  musicAccessFromSearch,
   normalizeAudioTracks,
+  readCachedMusicAccess,
+  writeCachedMusicAccess,
 } from "@/lib/instagram-music";
 import { publishErrorCode } from "@/lib/publish-status";
 import { publishIdempotencyKey } from "@/lib/publish-targets";
-import { createVideoPost, getInstagramAudio, instagramConnectUrl, searchInstagramAudio } from "@/lib/zernio.server";
+import {
+  clearMusicAccessCache,
+  createVideoPost,
+  getInstagramAudio,
+  instagramConnectUrl,
+  probeInstagramMusic,
+  searchInstagramAudio,
+} from "@/lib/zernio.server";
 
 function mockFetch(status: number, body: unknown) {
   const fn = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status }));
@@ -20,23 +30,59 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("instagramLoginMethod", () => {
-  it("treats instagram_business_* scopes as Instagram Login", () => {
-    expect(
-      instagramLoginMethod({
-        permissions: ["instagram_business_basic", "instagram_business_content_publish"],
-        platformUserId: "28075136858829389",
-      }),
-    ).toBe("instagram");
+describe("music access probe", () => {
+  it("maps the catalog answer: 200 available, facebook_login needs Facebook, other errors unknown", () => {
+    expect(musicAccessFromSearch({ ok: true, tracks: [] })).toBe("available");
+    expect(musicAccessFromSearch({ ok: false, error: "facebook_login" })).toBe("needs_facebook");
+    expect(musicAccessFromSearch({ ok: false, error: "key" })).toBeNull();
+    expect(musicAccessFromSearch({ ok: false, error: "unavailable" })).toBeNull();
   });
 
-  it("treats Page scopes or a 17841 id as Facebook Login", () => {
-    expect(instagramLoginMethod({ permissions: ["instagram_basic", "instagram_content_publish", "pages_show_list"] })).toBe(
-      "facebook",
+  it("probes the catalog once and caches only definite answers", async () => {
+    clearMusicAccessCache();
+    const fetchMock = mockFetch(200, { audio: [] });
+    await expect(probeInstagramMusic("k", "acc1", { now: 1000 })).resolves.toBe("available");
+    await expect(probeInstagramMusic("k", "acc1", { now: 2000 })).resolves.toBe("available");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
+    expect(url.pathname).toBe("/api/v1/accounts/acc1/instagram/audio");
+    expect(url.searchParams.has("q")).toBe(false);
+
+    const again = mockFetch(400, { code: "instagram_audio_requires_facebook_login" });
+    await expect(probeInstagramMusic("k", "acc1", { now: 3000, fresh: true })).resolves.toBe("needs_facebook");
+    expect(again).toHaveBeenCalledTimes(1);
+
+    clearMusicAccessCache();
+    const broken = mockFetch(401, { error: "Invalid, revoked or expired API key" });
+    await expect(probeInstagramMusic("k", "acc1", { now: 4000 })).resolves.toBeNull();
+    await expect(probeInstagramMusic("k", "acc1", { now: 5000 })).resolves.toBeNull();
+    expect(broken).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the probe answer in sessionStorage per @username for 30 minutes", () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    writeCachedMusicAccess(storage, "Alex.Sergeev_Live", "available", 1000);
+    expect(readCachedMusicAccess(storage, "alex.sergeev_live", 1000 + 60_000)).toBe("available");
+    expect(readCachedMusicAccess(storage, "alex.sergeev_live", 1000 + 31 * 60_000)).toBeNull();
+    expect(readCachedMusicAccess(storage, "other", 2000)).toBeNull();
+    writeCachedMusicAccess(storage, "alex.sergeev_live", null, 3000);
+    expect(readCachedMusicAccess(storage, "alex.sergeev_live", 3000)).toBeNull();
+    store.set("hr-ig-music:x", "{broken");
+    expect(readCachedMusicAccess(storage, "x")).toBeNull();
+  });
+
+  it("accepts only https instagram.com audio links", () => {
+    expect(instagramAudioLink("https://www.instagram.com/reels/audio/993914624619502/")).toBe(
+      "https://www.instagram.com/reels/audio/993914624619502/",
     );
-    expect(instagramLoginMethod({ metadata: { scope: ["pages_read_engagement"] } })).toBe("facebook");
-    expect(instagramLoginMethod({ platformUserId: "17841400000000000" })).toBe("facebook");
-    expect(instagramLoginMethod({})).toBe("unknown");
+    expect(instagramAudioLink("http://www.instagram.com/reels/audio/1/")).toBeNull();
+    expect(instagramAudioLink("https://evil.example.com/instagram.com")).toBeNull();
+    expect(instagramAudioLink(null)).toBeNull();
   });
 });
 
@@ -64,8 +110,33 @@ describe("normalizeAudioTracks", () => {
         artist: "The Example Band",
         durationMs: 182000,
         previewUrl: "https://scontent.cdninstagram.com/x.mp4",
+        instagramUrl: null,
       },
-      { audioId: "123", title: "Original", artist: "@someone", durationMs: null, previewUrl: null },
+      { audioId: "123", title: "Original", artist: "@someone", durationMs: null, previewUrl: null, instagramUrl: null },
+    ]);
+    // Как отвечает Zernio вживую: длительность строкой, downloadUrl null, ссылка на звук в Instagram.
+    expect(
+      normalizeAudioTracks({
+        audio: [
+          {
+            audioId: "993914624619502",
+            title: "Dancing On My Own (Instrumental)",
+            durationInMs: "283787",
+            displayArtist: "Pink Gloves",
+            downloadUrl: null,
+            onPlatformAudioPreviewLink: "https://www.instagram.com/reels/audio/993914624619502/",
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        audioId: "993914624619502",
+        title: "Dancing On My Own (Instrumental)",
+        artist: "Pink Gloves",
+        durationMs: 283787,
+        previewUrl: null,
+        instagramUrl: "https://www.instagram.com/reels/audio/993914624619502/",
+      },
     ]);
     expect(normalizeAudioTracks({})).toEqual([]);
     expect(formatTrackDuration(182000)).toBe("3:02");
@@ -144,7 +215,7 @@ describe("Zernio music calls", () => {
     const ok = mockFetch(200, { audio: [{ audioId: "7", title: "Hit", displayArtist: "Band" }] });
     await expect(searchInstagramAudio("k", "acc1", " hit ")).resolves.toEqual({
       ok: true,
-      tracks: [{ audioId: "7", title: "Hit", artist: "Band", durationMs: null, previewUrl: null }],
+      tracks: [{ audioId: "7", title: "Hit", artist: "Band", durationMs: null, previewUrl: null, instagramUrl: null }],
     });
     expect(new URL(String(ok.mock.calls[0]?.[0])).searchParams.get("q")).toBe("hit");
   });

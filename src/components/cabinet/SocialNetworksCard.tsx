@@ -58,7 +58,7 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
             account?.connectEnabled !== false;
           const showDisconnect = network.connectable && connected && Boolean(account?.onDisconnect);
           const title = networkTitle(t, network.id);
-          const loginMethod = connected && network.id === "instagram" ? account?.loginMethod : null;
+          const musicAccess = connected && network.id === "instagram" ? (account?.musicAccess ?? null) : null;
           const showReconnect = network.id === "instagram" && canReconnectViaFacebook(account);
           return (
             <div
@@ -105,18 +105,14 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
                   </Button>
                 ) : null}
               </div>
-              {(loginMethod === "instagram" || loginMethod === "facebook" || showReconnect) && (
+              {musicAccess === "available" || showReconnect ? (
                 <p className="-mt-1 px-3 pb-2.5 pl-9 text-[12px] leading-snug text-muted-foreground sm:px-4 sm:pl-10">
-                  {loginMethod === "instagram" || loginMethod === "facebook" ? (
-                    <span data-testid="instagram-login-method">
-                      {loginMethod === "facebook"
-                        ? t.socials.loginFacebook
-                        : t.socials.loginInstagram}
-                    </span>
-                  ) : null}
-                  {showReconnect ? (
+                  {musicAccess === "available" ? (
+                    <span data-testid="instagram-music-access">{t.socials.musicAvailable}</span>
+                  ) : (
                     <>
-                      {loginMethod === "instagram" ? " · " : null}
+                      <span data-testid="instagram-music-access">{t.socials.loginInstagram}</span>
+                      {" · "}
                       <button
                         type="button"
                         className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-60"
@@ -127,9 +123,9 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
                       </button>
                       {` - ${t.socials.reconnectHint}`}
                     </>
-                  ) : null}
+                  )}
                 </p>
-              )}
+              ) : null}
             </div>
           );
         })}

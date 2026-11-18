@@ -25,8 +25,13 @@ import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
-import { getInstagramLoginMethod, searchInstagramMusic } from "@/lib/instagram-music.functions";
-import type { InstagramLoginMethod, InstagramMusicApi } from "@/lib/instagram-music";
+import { getInstagramMusicAccess, searchInstagramMusic } from "@/lib/instagram-music.functions";
+import {
+  readCachedMusicAccess,
+  writeCachedMusicAccess,
+  type InstagramMusicApi,
+  type MusicAccess,
+} from "@/lib/instagram-music";
 import { claimReferral } from "@/lib/referral.functions";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
@@ -164,9 +169,11 @@ function CabinetPage() {
   const finishConnect = useServerFn(finishInstagramConnect);
   const stopConnect = useServerFn(disconnectInstagram);
   const findMusic = useServerFn(searchInstagramMusic);
-  const readLoginMethod = useServerFn(getInstagramLoginMethod);
-  /** Как подключён Instagram: вход через Instagram или Facebook (по правам токена в Zernio). */
-  const [igLoginMethod, setIgLoginMethod] = useState<InstagramLoginMethod | null>(null);
+  const readMusicAccess = useServerFn(getInstagramMusicAccess);
+  /** Музыка из каталога Instagram: проба каталога Zernio (кэш в sessionStorage и на сервере). */
+  const [igMusicAccess, setIgMusicAccess] = useState<MusicAccess | null>(null);
+  /** Только что вернулись с OAuth: пробу делаем заново, без кэша. */
+  const musicFreshRef = useRef(false);
   const claimRef = useServerFn(claimReferral);
   const [progress, setProgress] = useState(0);
   const [realPlan, setPlan] = useState<Plan>("demo");
@@ -299,6 +306,7 @@ function CabinetPage() {
     window.history.replaceState({}, "", window.location.pathname + stripConnectParams(window.location.search));
     igReturnRef.current = ret;
     setIgReturn(ret);
+    musicFreshRef.current = true;
     // Шага Instagram в воронке больше нет: возврат со старой ссылки «onboard» сохраняем как обычно.
     if (!ret.ok) {
       setIgError("connect");
@@ -343,19 +351,28 @@ function CabinetPage() {
   const instagramUsername = instagram?.username ?? "";
   useEffect(() => {
     if (!instagramUsername) {
-      setIgLoginMethod(null);
+      setIgMusicAccess(null);
+      return;
+    }
+    const storage = typeof window === "undefined" ? null : window.sessionStorage;
+    const fresh = musicFreshRef.current;
+    musicFreshRef.current = false;
+    const cached = fresh ? null : readCachedMusicAccess(storage, instagramUsername);
+    if (cached) {
+      setIgMusicAccess(cached);
       return;
     }
     let alive = true;
-    void readLoginMethod()
+    void readMusicAccess({ data: { fresh } })
       .then((res) => {
-        if (alive) setIgLoginMethod(res.method);
+        writeCachedMusicAccess(storage, instagramUsername, res.access);
+        if (alive) setIgMusicAccess(res.access);
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [instagramUsername, readLoginMethod]);
+  }, [instagramUsername, readMusicAccess]);
 
   const disconnectAccount = async () => {
     setIgError(null);
@@ -1059,7 +1076,7 @@ function CabinetPage() {
               igBusy={igBusy}
               igError={igError}
               onConnect={() => void connectInstagram("profile")}
-              igLoginMethod={igLoginMethod}
+              igMusicAccess={igMusicAccess}
               onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
               onDisconnect={() => void disconnectAccount()}
               onOpenAccountSettings={openAccountSettings}

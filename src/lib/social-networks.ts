@@ -33,16 +33,16 @@ export type SocialAccountState = {
   onDisconnect?: () => void;
   /** false - «Подключить» скрыта (нет подписки). «Отключить» остаётся, если аккаунт уже есть. */
   connectEnabled?: boolean;
-  /** Instagram: как подключён (вход через Instagram или Facebook). */
-  loginMethod?: "instagram" | "facebook" | "unknown" | null;
+  /** Instagram: проба каталога музыки. null - неизвестно (ничего не показываем). */
+  musicAccess?: "available" | "needs_facebook" | null;
   /** Instagram: переподключить через вход Facebook (музыка из каталога). */
   onReconnectFacebook?: () => void;
 };
 
-/** Показывать «Переподключить через Facebook»: аккаунт есть и вход не через Facebook. */
+/** «Переподключить через Facebook» - только когда каталог музыки прямо ответил, что нужен вход через Facebook. */
 export function canReconnectViaFacebook(account: SocialAccountState | undefined): boolean {
   if (!account?.onReconnectFacebook || !account.username.trim()) return false;
-  return account.loginMethod !== "facebook";
+  return account.musicAccess === "needs_facebook";
 }
 
 export type SocialAccounts = Partial<Record<SocialNetworkId, SocialAccountState>>;

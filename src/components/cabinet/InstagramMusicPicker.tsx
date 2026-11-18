@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Check, LoaderCircle, Music, Pause, Play, Search } from "lucide-react";
+import { Check, ExternalLink, LoaderCircle, Music, Pause, Play, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -92,6 +92,7 @@ export function InstagramMusicPicker({
     audio.pause();
     audio.src = track.previewUrl;
     audio.onended = () => setPlaying(null);
+    audio.onerror = () => setPlaying(null);
     setPlaying(track.audioId);
     void audio.play()?.catch(() => setPlaying(null));
   }
@@ -229,19 +230,40 @@ export function InstagramMusicPicker({
                         key={track.audioId}
                         className="flex items-center gap-2 border-b border-border py-1.5 last:border-b-0"
                       >
-                        <button
-                          type="button"
-                          className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-brand disabled:opacity-40"
-                          disabled={!track.previewUrl}
-                          aria-label={isPlaying ? m.pause(track.title) : m.play(track.title)}
-                          onClick={() => togglePreview(track)}
-                        >
-                          {isPlaying ? (
-                            <Pause className="size-3.5" aria-hidden="true" />
-                          ) : (
-                            <Play className="size-3.5" aria-hidden="true" />
-                          )}
-                        </button>
+                        {track.previewUrl || !track.instagramUrl ? (
+                          <button
+                            type="button"
+                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-brand disabled:opacity-40"
+                            disabled={!track.previewUrl}
+                            aria-label={
+                              track.previewUrl
+                                ? isPlaying
+                                  ? m.pause(track.title)
+                                  : m.play(track.title)
+                                : m.noPreview(track.title)
+                            }
+                            title={track.previewUrl ? undefined : m.noPreview(track.title)}
+                            onClick={() => togglePreview(track)}
+                          >
+                            {isPlaying ? (
+                              <Pause className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <Play className="size-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        ) : (
+                          // Превью от Meta нет (downloadUrl null) - слушаем на странице звука в Instagram.
+                          <a
+                            href={track.instagramUrl}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border text-brand"
+                            aria-label={m.listenInInstagram(track.title)}
+                            title={m.listenInInstagram(track.title)}
+                          >
+                            <ExternalLink className="size-3.5" aria-hidden="true" />
+                          </a>
+                        )}
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[13px] font-semibold">
                             {track.title}

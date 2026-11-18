@@ -8,8 +8,10 @@ export type MusicTrack = {
   title: string;
   artist: string;
   durationMs: number | null;
-  /** Превью от Meta, живёт около 1,5 суток. Только https. */
+  /** Превью от Meta, живёт около 1,5 суток. Только https. Часто null - тогда есть instagramUrl. */
   previewUrl: string | null;
+  /** Страница звука в Instagram (onPlatformAudioPreviewLink) - послушать там, если превью нет. */
+  instagramUrl: string | null;
 };
 
 export type MusicSearchError =
@@ -31,8 +33,6 @@ export type InstagramMusicApi = {
   search: (q: string) => Promise<MusicSearchResult>;
   reconnectFacebook: () => void;
 };
-
-export type InstagramLoginMethod = "instagram" | "facebook" | "unknown";
 
 /** id трека Meta - строка цифр. */
 export const AUDIO_ID_RE = /^\d{1,40}$/;
@@ -63,7 +63,8 @@ export function normalizeAudioTrack(raw: unknown): MusicTrack | null {
     text(r["displayArtist"]) ||
     (text(r["igUsername"]) ? `@${text(r["igUsername"]).replace(/^@/, "")}` : "");
   const url = text(r["downloadUrl"], 2000);
-  const duration = r["durationInMs"];
+  const rawDuration = r["durationInMs"];
+  const duration = typeof rawDuration === "string" && /^\d+$/.test(rawDuration.trim()) ? Number(rawDuration) : rawDuration;
   return {
     audioId,
     title: text(r["title"]) || "Без названия",
@@ -73,6 +74,7 @@ export function normalizeAudioTrack(raw: unknown): MusicTrack | null {
         ? Math.round(duration)
         : null,
     previewUrl: /^https:\/\//.test(url) ? url : null,
+    instagramUrl: instagramAudioLink(r["onPlatformAudioPreviewLink"]),
   };
 }
 
@@ -98,33 +100,66 @@ export function formatTrackDuration(ms: number | null): string {
 }
 
 /**
- * Как подключён Instagram в Zernio. Zernio не отдаёт способ входа отдельным полем:
- * права instagram_business_* выдаёт только вход через Instagram, а у входа через Facebook
- * права вида instagram_content_publish / pages_* и id аккаунта 17841…
+ * Доступна ли музыка из каталога Instagram этому аккаунту. Определяем пробным запросом
+ * каталога (GET …/instagram/audio): права токена не годятся - после переподключения
+ * через Facebook Zernio обновляет тот же аккаунт и права остаются instagram_business_*.
+ * available - каталог ответил 200; needs_facebook - 400 instagram_audio_requires_facebook_login;
+ * null - другой сбой: ничего не показываем, чтобы не дать неверную подсказку.
  */
-export function instagramLoginMethod(account: {
-  permissions?: unknown;
-  metadata?: unknown;
-  platformUserId?: unknown;
-}): InstagramLoginMethod {
-  const scopes = new Set<string>();
-  for (const list of [
-    account.permissions,
-    (account.metadata as { scope?: unknown } | null | undefined)?.scope,
-  ]) {
-    if (Array.isArray(list)) for (const s of list) if (typeof s === "string") scopes.add(s);
+export type MusicAccess = "available" | "needs_facebook";
+
+/** Сколько держим ответ пробы (на сервере и в sessionStorage браузера). */
+export const MUSIC_ACCESS_TTL_MS = 30 * 60 * 1000;
+
+export function musicAccessFromSearch(res: MusicSearchResult): MusicAccess | null {
+  if (res.ok) return "available";
+  return res.error === "facebook_login" ? "needs_facebook" : null;
+}
+
+const ACCESS_KEY = "hr-ig-music:";
+
+/** Ответ пробы из sessionStorage для этого @username, если он свежий. */
+export function readCachedMusicAccess(
+  storage: Pick<Storage, "getItem"> | null | undefined,
+  username: string,
+  now = Date.now(),
+): MusicAccess | null {
+  try {
+    const raw = storage?.getItem(ACCESS_KEY + username.toLowerCase());
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { access?: unknown; at?: unknown };
+    if (v.access !== "available" && v.access !== "needs_facebook") return null;
+    if (typeof v.at !== "number" || now - v.at >= MUSIC_ACCESS_TTL_MS || v.at > now) return null;
+    return v.access;
+  } catch {
+    return null;
   }
-  const all = [...scopes];
-  if (all.some((s) => s.startsWith("instagram_business_"))) return "instagram";
-  if (
-    all.some(
-      (s) => s.startsWith("pages_") || s === "instagram_basic" || s === "instagram_content_publish",
-    )
-  )
-    return "facebook";
-  if (typeof account.platformUserId === "string" && /^17841\d+$/.test(account.platformUserId))
-    return "facebook";
-  return "unknown";
+}
+
+export function writeCachedMusicAccess(
+  storage: Pick<Storage, "setItem" | "removeItem"> | null | undefined,
+  username: string,
+  access: MusicAccess | null,
+  now = Date.now(),
+) {
+  try {
+    const key = ACCESS_KEY + username.toLowerCase();
+    if (access) storage?.setItem(key, JSON.stringify({ access, at: now }));
+    else storage?.removeItem(key);
+  } catch {
+    // sessionStorage недоступен - просто без кэша.
+  }
+}
+
+/** Ссылка на звук в Instagram - только instagram.com по https. */
+export function instagramAudioLink(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && /(^|\.)instagram\.com$/i.test(url.hostname) ? url.toString() : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Ошибка Zernio про музыку: аккаунт подключён через вход Instagram. */
