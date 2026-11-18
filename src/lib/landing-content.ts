@@ -9,17 +9,24 @@ const ru = {
   heroAlt: "Сервис превращает видео из галереи в готовые Reels",
   eyebrow: "Для тех, кто устал снимать",
   titleA: "Хитрые",
-  subtitle: "Получи охваты за счёт простых рилс.",
-  heroText: [
-    "Сервис собирает рилс из твоих роликов, ставит ",
-    "готовые хуки",
-    " и сам публикует их по расписанию.",
+  subtitle: "Получай охваты и подписчиков",
+  heroText:
+    "Загрузи ролики из галереи, а сервис добавит хуки под твою нишу и сам опубликует их по расписанию.",
+  heroPoints: [
+    {
+      lead: "База из 1000+ трендовых роликов*",
+      rest: "бери готовое, что уже набирает охваты",
+    },
+    {
+      lead: "Экспертные ролики по одной фотографии",
+      rest: "без камеры и света",
+    },
+    {
+      lead: "Без съёмок и монтажа",
+      rest: "с твоим голосом",
+    },
   ],
-  heroStats: [
-    ["Ни одной ", "съёмки", ""],
-    ["Без ", "монтажёра", ""],
-    ["Без ", "CapCut", " по вечерам"],
-  ],
+  heroNote: "*новые ролики добавляются постоянно",
   grabMagic: "Начать бесплатно",
   codeWord: "Кодовое слово:",
   codeValue: "РИЛС",
@@ -250,17 +257,24 @@ const en: Content = {
   heroAlt: "The service turns videos from your camera roll into ready-made Reels",
   eyebrow: "For anyone tired of filming",
   titleA: "Clever",
-  subtitle: "Get reach with simple reels.",
-  heroText: [
-    "The service builds reels from your clips, adds ",
-    "ready hooks",
-    " and publishes them on a schedule.",
+  subtitle: "Get reach and followers",
+  heroText:
+    "Upload clips from your gallery, and the service will add hooks for your niche and publish them on a schedule.",
+  heroPoints: [
+    {
+      lead: "A library of 1000+ trending reels*",
+      rest: "take ready-made clips that already get reach",
+    },
+    {
+      lead: "Expert reels from a single photo",
+      rest: "no camera or lights",
+    },
+    {
+      lead: "No filming or editing",
+      rest: "with your voice",
+    },
   ],
-  heroStats: [
-    ["No ", "filming", ""],
-    ["No ", "editor", ""],
-    ["No ", "CapCut", " in the evenings"],
-  ],
+  heroNote: "*new reels are added all the time",
   grabMagic: "Start free",
   codeWord: "Code word:",
   codeValue: "REELS",
