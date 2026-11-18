@@ -1226,6 +1226,7 @@ function CabinetPage() {
             <HookPreview
               clips={clips}
               brief={brief}
+              styles
               rewardPersistable={calendarRewardEditable}
               onCodeWord={(patch) => patchBrief(patch)}
               onQueued={() => {

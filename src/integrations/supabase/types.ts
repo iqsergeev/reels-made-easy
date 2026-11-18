@@ -327,6 +327,7 @@ export type Database = {
           id: string
           kind: string | null
           object_path: string
+          scenario_caption: string | null
         }
         Insert: {
           backing_kind?: string | null
@@ -341,6 +342,7 @@ export type Database = {
           id?: string
           kind?: string | null
           object_path: string
+          scenario_caption?: string | null
         }
         Update: {
           backing_kind?: string | null
@@ -355,6 +357,7 @@ export type Database = {
           id?: string
           kind?: string | null
           object_path?: string
+          scenario_caption?: string | null
         }
         Relationships: [
           {
@@ -428,6 +431,7 @@ export type Database = {
           status: string
           template_id: string | null
           user_id: string
+          reel_style: string
         }
         Insert: {
           created_at?: string
@@ -440,6 +444,7 @@ export type Database = {
           status?: string
           template_id?: string | null
           user_id: string
+          reel_style?: string
         }
         Update: {
           created_at?: string
@@ -452,6 +457,7 @@ export type Database = {
           status?: string
           template_id?: string | null
           user_id?: string
+          reel_style?: string
         }
         Relationships: [
           {

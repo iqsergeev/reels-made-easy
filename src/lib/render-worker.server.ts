@@ -2,10 +2,14 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { isCleanFunnelBatch, isFunnelSourcePath } from "./funnel-clean";
 import { z } from "zod";
 import { fallbackHooks, type HookLang } from "./cabinet-content";
-import { hookForVideo } from "./hook-text";
+import { HOOK_SCENARIO_MAX, hookForVideo } from "./hook-text";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
-export type WorkerBatch = { id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null; kind?: string | null; template_id?: string | null };
+export type WorkerBatch = {
+  id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null; kind?: string | null; template_id?: string | null;
+  /** «Сценарные ролики» (0036): scenario - хук-история на белой плашке, подпись из reel_batch_assets.scenario_caption. */
+  reel_style?: string | null;
+};
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
 export const DEMO_WATERMARK = {
   ru: "Хитрые Reels · демо",
@@ -70,6 +74,8 @@ export interface WorkerStore {
   upload(path: string): Promise<string>;
   complete(id: string, outputs: WorkerOutput[]): Promise<boolean>;
   fail(id: string): Promise<boolean>;
+  /** Сценарные ролики: переносит подписи подложек в готовые ролики (caption пустой). Возвращает число записанных. */
+  applyScenarioCaptions?(id: string): Promise<number>;
   /** Сколько видео воркер пропустил (битый файл) в готовой сборке: кабинет покажет плашку. Без миграции 0022 бросает ошибку. */
   markSkipped?(id: string, count: number): Promise<void>;
   /** Пометить исходники, которые воркер признал битыми, чтобы автопилот их больше не брал. */
@@ -179,12 +185,15 @@ export async function handleRenderWorker(
         }
         // На видео только хук: призыв с кодовым словом уходит в подпись при публикации.
         // Если в утверждённом хуке модель уже дописала призыв — снимаем его.
-        const hookFor = (index: number) => hookForVideo(approved[index] || hooks[index]!);
+        const scenario = info?.reel_style === "scenario" && info?.kind !== "reach";
+        const hookFor = (index: number) => hookForVideo(approved[index] || hooks[index]!, scenario ? HOOK_SCENARIO_MAX : undefined);
         const signed = await Promise.all(assets.map(async (asset, index) => ({
           sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: hookFor(index) || hooks[index]!,
           // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
           kind: sourceKind(asset.content_type),
           ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
+          // Сценарный ролик: белая плашка, чёрный текст, мельче кегль. Старые воркеры поле игнорируют.
+          ...(scenario ? { hook_style: "scenario" } : {}),
         })));
         // Optional field: older workers ignore it. Paid batches omit it so the video stays clean.
         const paid = store.hasActivePlan ? await store.hasActivePlan(batch.user_id) : true;
@@ -230,6 +239,13 @@ export async function handleRenderWorker(
         return json({ error: "Output path or sequence mismatch" }, 400);
       }
       if (!await store.complete(batch.id, input.outputs)) return json({ error: "Batch is not processing" }, 409);
+      if (batch.reel_style === "scenario" && store.applyScenarioCaptions) {
+        try {
+          await store.applyScenarioCaptions(batch.id);
+        } catch {
+          (deps.log ?? console.error)(`Render batch ${batch.id}: could not store scenario captions`);
+        }
+      }
       if (input.skipped?.length) {
         const list = input.skipped
           .map((s) => `#${s.sequence}: ${(deps.token ? s.error.split(deps.token).join("[redacted]") : s.error).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/[\r\n\x00-\x1f]/g, " ")}`)

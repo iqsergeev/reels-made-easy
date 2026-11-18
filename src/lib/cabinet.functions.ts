@@ -6,7 +6,8 @@ import { CALENDAR_MAX_REELS, DEFAULT_SLOT_TIMES, LEGACY_SLOT_TIMES, assignCalend
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
-import { captionWord, hookForVideo } from "./hook-text";
+import { HOOK_SCENARIO_MAX, captionWord, hookForVideo } from "./hook-text";
+import { parseReelStyle, type ReelStyle } from "./scenario-reels";
 import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
 import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
 import { INSTAGRAM_REELS_MODES, TRIAL_GRADUATIONS, trialParams } from "./instagram-trial";
@@ -46,6 +47,8 @@ export type CabinetOutput = {
   scheduledFor: string | null;
   /** Тип ролика: reach — охватный (метка «Охватный» в «Готовых роликах»). */
   kind: CalendarReelKind;
+  /** Вид «Ролика с заголовками»: scenario - сценарный (метка «Сценарный»), 0036. */
+  style?: ReelStyle;
   /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
   posterUrl?: string;
   /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
@@ -69,6 +72,8 @@ export type CabinetCalendarItem = {
   lang: HookLang;
   /** Тип ролика: reach — охватный, expert — экспертный, иначе обычный. */
   kind: CalendarReelKind;
+  /** Вид «Ролика с заголовками»: scenario - сценарный (метка «Сценарный»), 0036. */
+  style?: ReelStyle;
   scheduledFor: string;
   publishStatus: string;
   url: string;
@@ -196,6 +201,19 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const kindByBatch = new Map(
       ((batches ?? []) as BatchRow[]).map((b) => [b.id, parseCalendarReelKind(b.kind)]),
     );
+    // Вид роликов партии (0036): до миграции колонки нет - все простые.
+    const styleByBatch = new Map<string, ReelStyle>();
+    if (batches?.length) {
+      const { data: styleRows, error: styleError } = await db
+        .from("reel_batches")
+        .select("id, reel_style")
+        .in("id", batches.map((b) => b.id));
+      if (!styleError) {
+        for (const row of (styleRows ?? []) as { id: string; reel_style?: string | null }[]) {
+          if (parseReelStyle(row.reel_style) === "scenario") styleByBatch.set(row.id, "scenario");
+        }
+      }
+    }
     const latest = batches?.[0] ?? null;
     const ready = batches?.find((b) => b.status === "ready") ?? null;
 
@@ -446,13 +464,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
           return {
             id: r.id,
             sequence: r.sequence,
-            hook: hookForVideo(r.hook_text),
+            hook: hookForVideo(r.hook_text, HOOK_SCENARIO_MAX),
             caption: captionForRow(row),
             url: viewUrl.get(r.object_path) ?? "",
             downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
             publishStatus: r.publish_status,
             scheduledFor: r.scheduled_for,
             kind: kindByBatch.get(r.batch_id) ?? "regular",
+            ...(styleByBatch.get(r.batch_id) ? { style: styleByBatch.get(r.batch_id)! } : {}),
             posterUrl: posterUrl.get(r.id) ?? "",
             publications: publicationsByOutput.get(r.id) ?? [],
             ...(r.created_at ? { createdAt: r.created_at } : {}),
@@ -464,12 +483,13 @@ export const getCabinetState = createServerFn({ method: "GET" })
         return {
           id: r.id,
           batchId: r.batch_id,
-          hook: hookForVideo(r.hook_text),
+          hook: hookForVideo(r.hook_text, HOOK_SCENARIO_MAX),
           caption: captionForRow(row),
           codeWord: wordForRow(r),
           reward: rewardForRow(r),
           lang: (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
           kind: kindByBatch.get(r.batch_id) ?? "regular",
+          ...(styleByBatch.get(r.batch_id) ? { style: styleByBatch.get(r.batch_id)! } : {}),
           scheduledFor: r.scheduled_for!,
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",

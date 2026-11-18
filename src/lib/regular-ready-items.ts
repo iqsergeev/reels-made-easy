@@ -31,6 +31,7 @@ export function outputAsCalendarItem(output: CabinetOutput, batchId?: string): C
     reward: "",
     lang: "ru",
     kind: output.kind ?? "regular",
+    ...(output.style ? { style: output.style } : {}),
     scheduledFor: output.scheduledFor ?? "",
     publishStatus: output.publishStatus,
     url: output.url,

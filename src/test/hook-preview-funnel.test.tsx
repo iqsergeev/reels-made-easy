@@ -13,6 +13,7 @@ vi.mock("@/lib/hook-preview.functions", () => ({
   saveCodeWord: save,
 }));
 vi.mock("@/lib/reel-batches.functions", () => ({ createReelBatch: queue }));
+vi.mock("@/lib/scenario-reels.functions", () => ({ generateScenarioPreview: vi.fn() }));
 
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { EMPTY_BRIEF } from "@/lib/cabinet-content";

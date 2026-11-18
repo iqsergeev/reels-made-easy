@@ -122,6 +122,37 @@ export function hookLines(text, maxChars = HOOK_WRAP_CHARS) {
 }
 
 /**
+ * «Сценарные ролики»: длинный хук-история (150-220 знаков) на белой плашке, чёрный жирный текст,
+ * по центру кадра на весь ролик. Кегль 46 на 1080px - 6-7 строк по ~30 знаков; если строк больше
+ * восьми, кегль 42. Лица и анализ фона не учитываем: плашка непрозрачная.
+ */
+export const SCENARIO_FONT_SIZES = [46, 42];
+export const SCENARIO_MAX_LINES = 8;
+export const SCENARIO_STYLE = { name: "scenario", text: 0x11, box: 255, boxAlpha: 1, border: 255, borderAlpha: 0, borderw: 0 };
+
+export function scenarioWrapChars(fontsize) {
+  return Math.floor((HOOK_WRAP_CHARS * HOOK_FONT_SIZE) / fontsize);
+}
+
+export function scenarioPlacement(hook) {
+  const text = sanitizeDashes(String(hook ?? "")).replace(/\s+/g, " ").trim();
+  for (const fontsize of SCENARIO_FONT_SIZES) {
+    const maxChars = scenarioWrapChars(fontsize);
+    const lines = wrapHook(text, maxChars).split("\n").filter(Boolean);
+    if (lines.length <= SCENARIO_MAX_LINES || fontsize === SCENARIO_FONT_SIZES.at(-1)) {
+      const kept = lines.slice(0, SCENARIO_MAX_LINES);
+      if (lines.length > SCENARIO_MAX_LINES) kept[SCENARIO_MAX_LINES - 1] = `${kept[SCENARIO_MAX_LINES - 1].slice(0, Math.max(1, maxChars - 1))}…`;
+      return { lines: kept, position: "center", fontsize, zone: "scenario", cost: 0, faces: 0 };
+    }
+  }
+  return { lines: [text], position: "center", fontsize: SCENARIO_FONT_SIZES[0], zone: "scenario", cost: 0, faces: 0 };
+}
+
+export function isScenarioAsset(asset) {
+  return asset?.hook_style === "scenario";
+}
+
+/**
  * drawtext только из опций ffmpeg 5.1 (Debian 12 в образе воркера).
  * Нельзя: text_align, y_align, boxw/boxh, несколько значений boxborderw — они появились в 6.1+.
  */

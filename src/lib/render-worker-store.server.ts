@@ -37,6 +37,9 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return browserUrl(data.signedUrl);
     },
     async batch(id) {
+      // reel_style - миграция 0036 («Сценарные ролики»); до неё читаем как раньше.
+      const withStyle = await db.from("reel_batches").select("id,user_id,status,niche,lang,kind,template_id,reel_style").eq("id", id).maybeSingle();
+      if (!withStyle.error) return withStyle.data;
       const withReach = await db.from("reel_batches").select("id,user_id,status,niche,lang,kind,template_id").eq("id", id).maybeSingle();
       if (!withReach.error) return withReach.data;
       const { data, error } = await db.from("reel_batches").select("id,user_id,status,niche,lang").eq("id", id).maybeSingle();
@@ -52,6 +55,30 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       const { data, error } = await db.rpc("complete_reel_batch", { p_batch_id: id, p_outputs: outputs });
       if (error) throw new Error("Complete failed");
       return data === true;
+    },
+    async applyScenarioCaptions(id) {
+      // Подписи сценарных роликов (0036): ролик N - подложка N по тому же порядку, что в /claim.
+      const { data: assets, error } = await db
+        .from("reel_batch_assets")
+        .select("scenario_caption")
+        .eq("batch_id", id)
+        .order("created_at")
+        .order("id");
+      if (error) throw new Error("Scenario captions read failed");
+      let written = 0;
+      for (const [index, asset] of (assets ?? []).entries()) {
+        const caption = typeof asset.scenario_caption === "string" ? asset.scenario_caption.trim() : "";
+        if (!caption) continue;
+        const { error: updateError } = await db
+          .from("reel_batch_outputs")
+          .update({ caption })
+          .eq("batch_id", id)
+          .eq("sequence", index + 1)
+          .is("caption", null);
+        if (updateError) throw new Error("Scenario caption update failed");
+        written += 1;
+      }
+      return written;
     },
     async markSkipped(id, count) {
       // До миграции 0022 колонки нет: ошибка, обработчик только логирует.

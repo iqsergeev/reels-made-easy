@@ -253,6 +253,13 @@
       "when": 1795000000035,
       "tag": "0035_autopilot_rotate",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795009000036,
+      "tag": "0036_scenario_reels",
+      "breakpoints": true
     }
   ]
 }
