@@ -26,6 +26,7 @@ vi.mock("@/lib/auth", () => ({
 
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { LangProvider } from "@/lib/i18n";
+import { CURRENT_VERSION } from "@/lib/changelog";
 import { ACCOUNT_SETTINGS_SECTIONS, settingsAnchor } from "@/lib/profile-sections";
 
 function wrap(node: React.ReactNode, lang: "ru" | "en" = "ru") {
@@ -97,7 +98,7 @@ describe("Account settings (Аккаунт)", () => {
     fireEvent.click(version);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
     const versions = screen.getAllByRole("heading", { name: /Версия 1\.\d+/ });
-    expect(versions[0]).toHaveTextContent("Версия 1.22");
+    expect(versions[0]).toHaveTextContent(`Версия ${CURRENT_VERSION.version}`);
     expect(versions.length).toBeGreaterThan(10);
     expect(screen.getByText(/музыку из каталога Instagram/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Аккаунт$/ }));
@@ -122,7 +123,7 @@ describe("Account settings (Аккаунт)", () => {
     wrap(<CabinetSettings />, "en");
     fireEvent.click(screen.getByRole("button", { name: /Open the update history/ }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Update history");
-    expect(screen.getByText(/Instagram catalog/)).toBeInTheDocument();
+    expect(screen.getByText(/pick a track from the Instagram catalog/)).toBeInTheDocument();
   });
 });
 
