@@ -802,7 +802,7 @@ function CabinetPage() {
     else window.scrollTo({ top: 0 });
   };
 
-  /** «Настройки аккаунта» (язык, почта, пароль, документы): из меню аккаунта и из «Профиля». */
+  /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
   const openAccountSettings = () => {
     setChangelogOpen(false);
     go("settings");
@@ -1224,7 +1224,6 @@ function CabinetPage() {
                 onDisconnect: () => void disconnectNetwork("facebook"),
                 connectEnabled: autopostActive,
               }}
-              onOpenAccountSettings={openAccountSettings}
             />
           )}
 

@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.27",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Карточку «Аккаунт» убрал из «Профиля» - раздел открывается из меню в шапке",
+        "Строка называется «Подложки для видео», а загрузить ещё можно прямо из неё",
+        "Если превью ещё нет, в свёрнутой строке видна нейтральная иконка, а не чёрный квадрат",
+      ],
+      en: [
+        "The Account card is gone from Profile - open it from the menu in the header",
+        "The row is now called Video backgrounds, and you can upload more right from it",
+        "If a preview is missing, the collapsed row shows a neutral icon instead of a black square",
+      ],
+    },
+  },
+  {
     version: "1.26",
     date: "2026-11-18",
     bullets: {

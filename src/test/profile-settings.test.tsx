@@ -171,11 +171,10 @@ describe("ProfileSettings", () => {
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
 
-  it("links to account settings at the bottom", () => {
-    const onOpenAccountSettings = vi.fn();
-    profile({ onOpenAccountSettings });
-    fireEvent.click(screen.getByRole("button", { name: /Аккаунт/ }));
-    expect(onOpenAccountSettings).toHaveBeenCalledTimes(1);
+  it("does not show an «Аккаунт» card: that section is in the header menu", () => {
+    profile();
+    expect(screen.queryByText(ru.settings.lead)).toBeNull();
+    expect(screen.queryByRole("button", { name: ru.settings.title })).toBeNull();
   });
 
   it("renders in English", () => {
@@ -241,7 +240,8 @@ describe("«Подписка»", () => {
 
   it("is in the account menu next to «Аккаунт» and «Выйти»", async () => {
     const onSubscription = vi.fn();
-    wrap(<AccountMenu onSettings={() => undefined} onSubscription={onSubscription} />);
+    const onSettings = vi.fn();
+    wrap(<AccountMenu onSettings={onSettings} onSubscription={onSubscription} />);
     const trigger = screen.getByRole("button", { name: "Аккаунт" });
     trigger.focus();
     fireEvent.keyDown(trigger, { key: "Enter" });
@@ -249,6 +249,17 @@ describe("«Подписка»", () => {
     expect(items.map((i) => i.textContent)).toEqual(["Подписка", "Аккаунт", "Выйти"]);
     fireEvent.click(items[0]!);
     expect(onSubscription).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens «Аккаунт» from the header menu", async () => {
+    const onSettings = vi.fn();
+    wrap(<AccountMenu onSettings={onSettings} onSubscription={() => undefined} />);
+    const trigger = screen.getByRole("button", { name: ru.account.trigger });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "Enter" });
+    const item = await screen.findByRole("menuitem", { name: ru.account.settings });
+    fireEvent.click(item);
+    expect(onSettings).toHaveBeenCalledTimes(1);
   });
 });
 

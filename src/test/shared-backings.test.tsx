@@ -69,7 +69,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("SharedBackingsView («Твои подложки» над вкладками)", () => {
+describe("SharedBackingsView («Подложки для видео» над вкладками)", () => {
   it("shows covers without native controls, the «Последняя» mark and the selection", () => {
     renderBlock();
     expect(screen.getByRole("region", { name: ru.backings.title })).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe("SharedBackingsView («Твои подложки» над вкладк�
     expect(picker.getAttribute("for")).toBe(input.id);
     cleanup();
     renderBlock({}, { expand: false });
-    const collapsedPicker = screen.getByRole("button", { name: ru.backings.uploadNew });
+    const collapsedPicker = screen.getByRole("button", { name: ru.backings.uploadMore });
     expect(collapsedPicker.tagName).toBe("LABEL");
     expect(collapsedPicker.getAttribute("for")).toBe((document.querySelector('input[type="file"]') as HTMLInputElement).id);
   });
@@ -236,7 +236,7 @@ describe("SharedBackingsView («Твои подложки» над вкладк�
     expect(screen.getByRole("button", { name: ru.backings.show })).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("keeps the full «Твои подложки: N» title when the list is open", () => {
+  it("keeps the full «Подложки для видео: N» title when the list is open", () => {
     renderBlock();
     const title = screen.getByRole("heading", { name: ru.backings.countLine(2) });
     expect(title).toBeInTheDocument();
@@ -262,6 +262,15 @@ describe("SharedBackingsView («Твои подложки» над вкладк�
     const img = screen.getByRole("region", { name: ru.backings.title }).querySelector("img");
     expect(img).toHaveAttribute("src", "https://x/b-poster.jpg");
   });
+
+  it("shows a neutral icon in the collapsed row when no poster exists", () => {
+    renderBlock({ backings: [a], selectedPaths: [a.path] }, { expand: false });
+    const region = screen.getByRole("region", { name: ru.backings.title });
+    expect(region.querySelector("img")).toBeNull();
+    expect(region.querySelector("video")).toBeNull();
+    expect(region.querySelector("svg")).toBeTruthy();
+  });
+
 
   it("picks a подложка with a poster for the summary thumbnail", () => {
     const noPoster = { ...a };

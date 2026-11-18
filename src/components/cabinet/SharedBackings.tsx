@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, ChevronDown, ChevronUp, LoaderCircle, Play, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Film, LoaderCircle, Play, Trash2, Upload, X } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -68,13 +68,20 @@ export function summaryBacking(
 
 function SummaryThumb({ backing }: { backing: ReachBacking }) {
   const poster = backingPosterUrl(backing);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [poster]);
+  if (!poster || broken) {
+    return (
+      <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted text-muted-foreground" aria-hidden="true">
+        <Film className="size-4" />
+      </span>
+    );
+  }
   return (
     <span className="size-9 shrink-0 overflow-hidden rounded-md bg-muted" aria-hidden="true">
-      {poster ? (
-        <img src={poster} alt="" decoding="async" className="size-full object-cover" />
-      ) : (
-        <BackingThumb key={backing.url} backing={backing} className="pointer-events-none" />
-      )}
+      <img src={poster} alt="" decoding="async" className="size-full object-cover" onError={() => setBroken(true)} />
     </span>
   );
 }
@@ -596,11 +603,10 @@ export function SharedBackingsView({
                 htmlFor={inputId}
                 role="button"
                 tabIndex={0}
-                aria-label={t.backings.uploadNew}
                 onKeyDown={onPickerKey}
-                className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-brand hover:bg-secondary"
+                className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105"
               >
-                <Upload className="size-4" aria-hidden="true" />
+                {t.backings.uploadMore}
               </label>
             </>
           )}
