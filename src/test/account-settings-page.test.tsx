@@ -109,6 +109,15 @@ describe("Account settings (Аккаунт)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
   });
 
+  it("scrolls to the top when the update history opens from the version row", () => {
+    const spy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    wrap(<CabinetSettings />);
+    fireEvent.click(screen.getByRole("button", { name: /Открыть историю обновлений/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
+    expect(spy).toHaveBeenCalledWith({ top: 0 });
+    spy.mockRestore();
+  });
+
   it("renders the update history in English", () => {
     wrap(<CabinetSettings />, "en");
     fireEvent.click(screen.getByRole("button", { name: /Open the update history/ }));
