@@ -318,6 +318,16 @@ export function CalendarReelCard({
               </span>
             </span>
           ) : null}
+          {item.style === "scenario" ? (
+            <span
+              className={cn(
+                "pointer-events-none absolute left-2 top-2 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold leading-none",
+                calendarReelChipClass(item.kind),
+              )}
+            >
+              {t.calendar.typeScenario}
+            </span>
+          ) : null}
         </button>
         {item.url && (
           <Dialog open={watching} onOpenChange={setWatching}>
