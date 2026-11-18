@@ -33,6 +33,29 @@ const SEQUEL_LINE = /(скоро\s+продолжени|продолжение\s
 /** Призыв с кодовым словом: «Напиши «ГАЙД» в комментариях» / Comment “WORD”. Сценарным он не нужен. */
 const CODE_WORD_LINE = /(напиши(те)?|пиши(те)?|оставь(те)?)\s+[«"“„']\s*[\p{L}\p{N}]+\s*[»"”']\s*(в\s+коммент|мне|в\s+директ|в\s+личк)|comment\s+[“"«']\s*[\p{L}\p{N}]+\s*[”"»']|кодов(ое|ым)\s+слов/iu;
 
+/**
+ * Пометка, что история выдумана: «Это вымышленная история», «имена изменены», «все совпадения случайны».
+ * История и так выдуманная (без реальных людей и брендов), но объявлять об этом зрителю не нужно.
+ */
+export const FICTION_NOTE =
+  /(вымышлен|выдуман|придуман|сочинён|сочинен)\p{L}*\s+(\p{L}+\s+)?(истори|персонаж|геро|сюжет|ситуаци|случа|рассказ|клиент)|(истори|персонаж|геро|сюжет|ситуаци|случа|рассказ)\p{L}*\s+(\p{L}+\s+)?(вымышлен|выдуман|придуман|сочинён|сочинен)|это\s+вымысел|(все|любые)\s+совпадени\p{L}*\s+(с\s+реальн\p{L}*\s+\p{L}+\s+)?случайн|имена\s+(\p{L}+\s+){0,3}изменен|основан\p{L}*\s+на\s+реальн|по\s+мотивам\s+реальн|\bfictional\b|\bfictitious\b|\bmade[- ]up\s+(story|character)|\binvented\s+(story|character)|any\s+resemblance|names\s+(have\s+been\s+|were\s+)?changed|based\s+on\s+(a\s+)?(true|real)\s+(story|events)|this\s+(story\s+)?is\s+(fiction|not\s+real)/iu;
+
+/** Есть ли в тексте пометка «история вымышленная». */
+export function hasFictionNote(text: string): boolean {
+  return FICTION_NOTE.test(text);
+}
+
+/** Убирает предложения и скобки с пометкой «история вымышленная». */
+function stripFictionNote(text: string): string {
+  if (!FICTION_NOTE.test(text)) return text;
+  return text
+    .replace(/\s*\([^()]*\)/gu, (m) => (FICTION_NOTE.test(m) ? "" : m))
+    .split(/(?<=[.!?…])\s+/u)
+    .filter((sentence) => !FICTION_NOTE.test(sentence))
+    .join(" ")
+    .trim();
+}
+
 function lines(text: string): string[] {
   return text.replace(/\r\n?/g, "\n").split("\n");
 }
@@ -44,6 +67,7 @@ export function finalizeScenarioHook(raw: unknown): string {
     .trim()
     .replace(/^["«“]+|["»”]+$/g, "")
     .trim();
+  text = stripFictionNote(text);
   if (!text) return "";
   // Хвост формулы: «(поворот):». Модель иногда забывает двоеточие или закрывающую скобку.
   text = text.replace(/[.!…\s]+$/u, "");
@@ -60,7 +84,7 @@ export function finalizeScenarioHook(raw: unknown): string {
 
 /** Хук годится: нужной длины и с поворотом в конце. */
 export function isScenarioHookUsable(hook: string): boolean {
-  return hook.length >= SCENARIO_HOOK_MIN && hook.length <= SCENARIO_HOOK_MAX && /\):$/.test(hook);
+  return hook.length >= SCENARIO_HOOK_MIN && hook.length <= SCENARIO_HOOK_MAX && /\):$/.test(hook) && !hasFictionNote(hook);
 }
 
 function cleanHandle(handle: string | null | undefined): string {
@@ -81,6 +105,10 @@ export function finalizeScenarioCaption(
   const out: string[] = [];
   for (const rawLine of lines(text)) {
     let line = rawLine.replace(/[ \t]+$/g, "");
+    if (FICTION_NOTE.test(line)) {
+      line = stripFictionNote(line);
+      if (!line) continue;
+    }
     if (SEQUEL_LINE.test(line) || CODE_WORD_LINE.test(line)) {
       // Выкидываем только предложения с обещанием/словом, остальное в строке оставляем.
       const kept = line
