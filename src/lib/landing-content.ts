@@ -11,7 +11,7 @@ const ru = {
   titleA: "Хитрые",
   subtitle: "Получай охваты и подписчиков",
   heroText:
-    "Загрузи ролики из галереи, а сервис добавит хуки под твою нишу и сам опубликует их по расписанию.",
+    "Загрузи ролики из галереи, а сервис добавит хуки-заголовки под твою нишу и сам опубликует их по расписанию. Тебе остаётся получать охваты и новых подписчиков.",
   heroPoints: [
     {
       lead: "База из 1000+ трендовых роликов*",
@@ -259,7 +259,7 @@ const en: Content = {
   titleA: "Clever",
   subtitle: "Get reach and followers",
   heroText:
-    "Upload clips from your gallery, and the service will add hooks for your niche and publish them on a schedule.",
+    "Upload clips from your gallery, and the service will add hook titles for your niche and publish them on a schedule. All that's left for you is to get reach and new followers.",
   heroPoints: [
     {
       lead: "A library of 1000+ trending reels*",
