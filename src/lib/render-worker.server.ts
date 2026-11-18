@@ -272,6 +272,13 @@ export async function handleRenderWorker(
           (deps.log ?? console.error)(`Render batch ${batch.id}: could not mark broken sources`);
         }
       }
+      // Слоты и отложенная публикация - без открытия кабинета, если автопилот включён.
+      try {
+        const { placeAutopilotReadyOutputs } = await import("./autopilot-refill.server");
+        await placeAutopilotReadyOutputs(batch.user_id);
+      } catch (error) {
+        (deps.log ?? console.error)(`Render batch ${batch.id}: autopilot place failed`);
+      }
     } else {
       const input = failInput.parse(raw);
       if (!await store.fail(batch.id)) return json({ error: "Batch is not processing" }, 409);

@@ -17,6 +17,8 @@ import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segm
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
+const refillMs = Number(process.env.AUTOPILOT_REFILL_MS ?? 20 * 60 * 1000);
+let lastAutopilotRefill = 0;
 const base = (process.env.WORKER_API_URL ?? "").replace(/\/+$/, "");
 const token = process.env.RENDER_WORKER_TOKEN;
 
@@ -333,11 +335,30 @@ async function reportFailure(batchId, message) {
   }
 }
 
+async function maybeRefillAutopilot(now = Date.now()) {
+  if (lastAutopilotRefill && now - lastAutopilotRefill < refillMs) return;
+  lastAutopilotRefill = now;
+  try {
+    const result = await api("/autopilot-refill", {});
+    const users = result?.users ?? 0;
+    const queued = result?.queued ?? 0;
+    const scheduled = result?.scheduled ?? 0;
+    console.log(`Autopilot refill: ${users} user(s), queued ${queued}, scheduled ${scheduled}.`);
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    // Пока сайт ещё без адреса, не долбить его каждые 15 секунд.
+    if (/failed with 404/.test(text)) lastAutopilotRefill = now;
+    else lastAutopilotRefill = 0;
+    console.error("Autopilot refill failed", text);
+  }
+}
+
 async function tick() {
   if (working) return;
   working = true;
   let batch = null;
   try {
+    await maybeRefillAutopilot();
     const analysis = await claimAnalysisJob();
     if (analysis) {
       await processAnalysis(analysis);

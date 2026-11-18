@@ -16,6 +16,21 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.37",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Автопилот сам пополняет запас роликов на завтра, даже если кабинет не открывать",
+        "Как только ролик собран, он встаёт в слот календаря и уходит в отложенную публикацию по расписанию",
+      ],
+      en: [
+        "Autopilot now refills tomorrow's buffer of reels even if you never open the cabinet",
+        "As soon as a reel is built, it gets a calendar slot and is scheduled to publish on time",
+      ],
+    },
+  },
+
+  {
     version: "1.36",
     date: "2026-11-18",
     bullets: {
