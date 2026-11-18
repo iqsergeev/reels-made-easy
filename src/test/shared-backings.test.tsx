@@ -242,8 +242,26 @@ describe("SharedBackingsView («Подложки для видео» над вк
     expect(title).toBeInTheDocument();
     expect(title.className).not.toMatch(/truncate/);
     const selected = screen.getByText(ru.backings.selectedCount(1));
-    expect(selected.className).toMatch(/pl-\[2\.625rem\]/);
     expect(selected.className).toMatch(/text-\[11px\]/);
+    expect(selected.parentElement?.className).toMatch(/pl-\[2\.625rem\]/);
+  });
+
+  it("does not truncate the collapsed row title and wraps the upload button underneath on a narrow screen", () => {
+    renderBlock({}, { expand: false });
+    const title = screen.getByText(ru.backings.countLine(2));
+    expect(title.className).not.toMatch(/truncate/);
+    expect(title.parentElement?.className).toMatch(/w-full/);
+    const row = title.closest("div");
+    expect(row?.className).toMatch(/flex-col/);
+  });
+
+  it("lets «Загрузить ещё» start a gallery build when onUploadMore is set", () => {
+    const onUploadMore = vi.fn();
+    renderBlock({ onUploadMore }, { expand: false });
+    const btn = screen.getByRole("button", { name: ru.backings.uploadMore });
+    expect(btn.tagName).toBe("BUTTON");
+    fireEvent.click(btn);
+    expect(onUploadMore).toHaveBeenCalledTimes(1);
   });
 
   it("toggles from the keyboard because the summary row is a button", () => {

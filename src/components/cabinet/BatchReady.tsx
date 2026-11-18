@@ -1,6 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Download, TriangleAlert, Upload } from "lucide-react";
-import { Button, cabinetCtaClass } from "@/components/ui/button";
+import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { Download, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { ReelPosterPreview } from "./ReelPosterPreview";
@@ -12,8 +12,8 @@ import { SOURCE_ACCEPT } from "@/lib/upload-queue";
 import { readySummary } from "@/lib/ready-summary";
 
 /**
- * Готовая партия. Ролики сами встают в свободные слоты календаря (assignCalendarSlots,
- * время пользователя из profiles.posting_slots). На экране только кнопка «Загрузить ещё подложки»
+ * Готовая сборка. Ролики сами встают в свободные слоты календаря (assignCalendarSlots,
+ * время пользователя из profiles.posting_slots). «Загрузить ещё» живёт в строке подложек выше
  * (и плашка о пропущенных битых видео, если были): без заголовка и карточки календаря.
  */
 export function BatchReady({
@@ -32,6 +32,7 @@ export function BatchReady({
   onOpenCalendar,
   renderUpload,
   skipped = 0,
+  uploadMoreRef,
 }: {
   plan: Plan;
   period: Period;
@@ -59,6 +60,8 @@ export function BatchReady({
   renderUpload?: (files: File[], onCancel: () => void) => ReactNode;
   /** Сколько видео воркер пропустил в этой сборке (битый файл): плашка над итогом. */
   skipped?: number;
+  /** Кнопка «Загрузить ещё» в строке подложек вызывает этот старт новой сборки из галереи. */
+  uploadMoreRef?: MutableRefObject<(() => void) | null> | undefined;
 }) {
   const t = useT();
   const demo = plan !== "active";
@@ -70,6 +73,14 @@ export function BatchReady({
     if (!renderUpload) return onNewBatch();
     picker.current?.click();
   }
+
+  useEffect(() => {
+    if (!uploadMoreRef) return;
+    uploadMoreRef.current = pickFiles;
+    return () => {
+      if (uploadMoreRef.current === pickFiles) uploadMoreRef.current = null;
+    };
+  });
 
   const pickerInput = (
     <input
@@ -99,7 +110,7 @@ export function BatchReady({
   return (
     <>
       {pickerInput}
-      {/* Без надзаголовка, заголовка и карточки календаря: только кнопка «Загрузить ещё подложки». */}
+      {/* Без надзаголовка, заголовка, карточки календаря и большой кнопки загрузки: она в строке подложек. */}
       <h1 className="sr-only">{t.ready.title}</h1>
 
       {skipped > 0 && (
@@ -150,34 +161,19 @@ export function BatchReady({
         </div>
       )}
 
-      {!demo && (
-        <div className="mt-5 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap">
-          {autopostActive && !instagramConnected && !tiktokConnected && (
-            <ProfileGate
-              className="w-full basis-full"
-              text={t.ready.needInstagram}
-              action={t.profile.toInstagram}
-              onAction={() => onOpenProfile("instagram")}
-            />
-          )}
-          <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
-            <Upload aria-hidden="true" />
-            {t.ready.uploadMore}
-          </Button>
+      {!demo && autopostActive && !instagramConnected && !tiktokConnected && (
+        <div className="mt-5">
+          <ProfileGate
+            text={t.ready.needInstagram}
+            action={t.profile.toInstagram}
+            onAction={() => onOpenProfile("instagram")}
+          />
         </div>
       )}
       {!demo && inlineUpload}
 
-      {/* Пока в демо остались подложки — предлагаем добавить их. Пейвол — когда лимит исчерпан. */}
-      {demo && demoRemaining > 0 && (
-        <div className="mt-6">
-          <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} onClick={pickFiles}>
-            <Upload aria-hidden="true" />
-            {t.ready.uploadMore}
-          </Button>
-          {inlineUpload}
-        </div>
-      )}
+      {/* Пока в демо остались подложки, «Загрузить ещё» в строке выше запускает новую сборку. Пейвол - когда лимит исчерпан. */}
+      {demo && demoRemaining > 0 && inlineUpload}
       {demo && demoRemaining <= 0 && (
         <ProfileGate
           className="mt-7"
