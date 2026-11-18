@@ -236,6 +236,16 @@ describe("SharedBackingsView («Твои подложки» над вкладк�
     expect(screen.getByRole("button", { name: ru.backings.show })).toHaveAttribute("aria-expanded", "false");
   });
 
+  it("keeps the full «Твои подложки: N» title when the list is open", () => {
+    renderBlock();
+    const title = screen.getByRole("heading", { name: ru.backings.countLine(2) });
+    expect(title).toBeInTheDocument();
+    expect(title.className).not.toMatch(/truncate/);
+    const selected = screen.getByText(ru.backings.selectedCount(1));
+    expect(selected.className).toMatch(/pl-\[2\.625rem\]/);
+    expect(selected.className).toMatch(/text-\[11px\]/);
+  });
+
   it("toggles from the keyboard because the summary row is a button", () => {
     renderBlock({}, { expand: false });
     const show = screen.getByRole("button", { name: ru.backings.show });
