@@ -56,6 +56,8 @@ export type Database = {
           code_word_reward: string | null
           email_verified_at: string | null
           email_verified_for: string | null
+          facebook_connected_at: string | null
+          facebook_page_name: string | null
           instagram_connected_at: string | null
           instagram_username: string | null
           lava_contract_id: string | null
@@ -65,14 +67,12 @@ export type Database = {
           site_url: string | null
           subscription_expires_at: string | null
           subscription_status: string
-          facebook_connected_at: string | null
-          facebook_page_name: string | null
           tiktok_connected_at: string | null
           tiktok_username: string | null
           user_id: string
           zernio_account_id: string | null
-          zernio_profile_id: string | null
           zernio_facebook_account_id: string | null
+          zernio_profile_id: string | null
           zernio_tiktok_account_id: string | null
         }
         Insert: {
@@ -86,6 +86,8 @@ export type Database = {
           code_word_reward?: string | null
           email_verified_at?: string | null
           email_verified_for?: string | null
+          facebook_connected_at?: string | null
+          facebook_page_name?: string | null
           instagram_connected_at?: string | null
           instagram_username?: string | null
           lava_contract_id?: string | null
@@ -95,14 +97,12 @@ export type Database = {
           site_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
-          facebook_connected_at?: string | null
-          facebook_page_name?: string | null
           tiktok_connected_at?: string | null
           tiktok_username?: string | null
           user_id: string
           zernio_account_id?: string | null
-          zernio_profile_id?: string | null
           zernio_facebook_account_id?: string | null
+          zernio_profile_id?: string | null
           zernio_tiktok_account_id?: string | null
         }
         Update: {
@@ -116,6 +116,8 @@ export type Database = {
           code_word_reward?: string | null
           email_verified_at?: string | null
           email_verified_for?: string | null
+          facebook_connected_at?: string | null
+          facebook_page_name?: string | null
           instagram_connected_at?: string | null
           instagram_username?: string | null
           lava_contract_id?: string | null
@@ -125,14 +127,12 @@ export type Database = {
           site_url?: string | null
           subscription_expires_at?: string | null
           subscription_status?: string
-          facebook_connected_at?: string | null
-          facebook_page_name?: string | null
           tiktok_connected_at?: string | null
           tiktok_username?: string | null
           user_id?: string
           zernio_account_id?: string | null
-          zernio_profile_id?: string | null
           zernio_facebook_account_id?: string | null
+          zernio_profile_id?: string | null
           zernio_tiktok_account_id?: string | null
         }
         Relationships: []
