@@ -9,7 +9,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { currentEmail, signOut } from "@/lib/auth";
+import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
+import { CURRENT_VERSION, formatChangelogDate } from "@/lib/changelog";
 
 /** Две буквы для кружка: начало адреса почты. */
 function initials(email: string | null) {
@@ -20,13 +22,17 @@ function initials(email: string | null) {
 export function AccountMenu({
   onSettings,
   onSubscription,
+  onChangelog,
 }: {
   onSettings?: (() => void) | undefined;
   /** «Подписка»: тариф, срок и оплата. */
   onSubscription?: (() => void) | undefined;
+  /** Текущая версия: открывает «Историю обновлений». */
+  onChangelog?: (() => void) | undefined;
 }) {
   const navigate = useNavigate();
   const t = useT();
+  const { lang } = useLang();
   const [email, setEmail] = useState<string | null>(null);
 
   useEffect(() => {
@@ -63,6 +69,17 @@ export function AccountMenu({
         )}
         {onSettings && (
           <DropdownMenuItem onSelect={onSettings}>{t.account.settings}</DropdownMenuItem>
+        )}
+        {onChangelog && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={onChangelog} className="flex-col items-start gap-0.5">
+              <span>{t.changelog.version(CURRENT_VERSION.version)}</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {formatChangelogDate(CURRENT_VERSION.date, lang)}
+              </span>
+            </DropdownMenuItem>
+          </>
         )}
         <DropdownMenuItem onSelect={() => void onSignOut()}>{t.account.signOut}</DropdownMenuItem>
       </DropdownMenuContent>
