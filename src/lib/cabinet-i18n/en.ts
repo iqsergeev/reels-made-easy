@@ -559,6 +559,17 @@ export const en: CabinetDict = {
     autopilotSaveError: "Couldn't save the setting. Try again.",
     autopilotTomorrow: (ready: number, need: number) => `Ready for tomorrow: ${ready} of ${need}`,
     autopilotShortage: "Upload at least one clip",
+    autopilotMusic: {
+      title: "Autopilot music",
+      trending: "Trending music automatically",
+      trendingHint: "Each reel gets a track from the Instagram catalog trends.",
+      custom: "My track",
+      customHint: "The same chosen track on every autopilot reel.",
+      none: "No music",
+      noneHint: "Reels go out with their own sound, without a catalog track.",
+      keepVideoSound: "Keep the reel's sound",
+      tiktokTrending: "On TikTok we'll add a trending commercial track if the account supports it.",
+    },
   },
 
   reach: {

@@ -4,6 +4,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
 import { useId } from "react";
 import { ReelsModeToggle } from "./ReelsModeToggle";
+import { AutopilotMusicSettings } from "./AutopilotMusicSettings";
 
 export type AutopilotPanelState = {
   enabled: boolean;
@@ -74,6 +75,7 @@ export function AutopilotPanel({
       )}
       {/* Режим Reels в Instagram - рядом с автопилотом, тот же вид переключателя. */}
       <ReelsModeToggle className="mt-3 border-t border-border pt-3" idPrefix={reelsId} />
+      <AutopilotMusicSettings className="mt-3 border-t border-border pt-3" />
     </div>
   );
 }

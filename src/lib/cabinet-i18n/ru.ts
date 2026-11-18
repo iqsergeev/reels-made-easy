@@ -533,6 +533,17 @@ export const ru = {
     autopilotSaveError: "Не удалось сохранить настройку. Попробуй ещё раз.",
     autopilotTomorrow: (ready: number, need: number) => `На завтра готово: ${ready} из ${need}`,
     autopilotShortage: "Загрузи хотя бы одну подложку",
+    autopilotMusic: {
+      title: "Музыка автопилота",
+      trending: "Трендовая музыка автоматически",
+      trendingHint: "К каждому ролику подберём трек из трендов каталога Instagram.",
+      custom: "Мой трек",
+      customHint: "Один выбранный трек ко всем роликам автопилота.",
+      none: "Без музыки",
+      noneHint: "Ролики выйдут со своим звуком, без трека из каталога.",
+      keepVideoSound: "Оставить звук ролика",
+      tiktokTrending: "В TikTok поставим трендовый коммерческий трек, если аккаунт это умеет.",
+    },
   },
 
   reach: {

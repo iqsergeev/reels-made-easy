@@ -60,6 +60,11 @@ export type Database = {
           facebook_page_name: string | null
           gallery_autopilot: boolean
           gallery_autopilot_cursor: string | null
+          autopilot_music_mode: string
+          autopilot_music_keep_video_sound: boolean
+          autopilot_music_audio_id: string | null
+          autopilot_music_title: string | null
+          autopilot_music_artist: string | null
           instagram_connected_at: string | null
           instagram_reels_mode: string
           instagram_trial_graduation: string
@@ -94,6 +99,11 @@ export type Database = {
           facebook_page_name?: string | null
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
+          autopilot_music_mode?: string
+          autopilot_music_keep_video_sound?: boolean
+          autopilot_music_audio_id?: string | null
+          autopilot_music_title?: string | null
+          autopilot_music_artist?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -128,6 +138,11 @@ export type Database = {
           facebook_page_name?: string | null
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
+          autopilot_music_mode?: string
+          autopilot_music_keep_video_sound?: boolean
+          autopilot_music_audio_id?: string | null
+          autopilot_music_title?: string | null
+          autopilot_music_artist?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -789,6 +804,16 @@ export type Database = {
       }
       set_profile_gallery_autopilot: {
         Args: { p_enabled: boolean }
+        Returns: undefined
+      }
+      set_profile_autopilot_music: {
+        Args: {
+          p_mode: string
+          p_keep_video_sound: boolean
+          p_audio_id: string | null
+          p_title: string | null
+          p_artist: string | null
+        }
         Returns: undefined
       }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
