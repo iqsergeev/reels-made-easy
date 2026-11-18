@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.38",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В автопилоте можно выбрать музыку: трендовая автоматически, свой трек или без музыки",
+        "Отложенная публикация по расписанию ставит выбранную музыку в Instagram (и трендовый коммерческий трек в TikTok, если аккаунт это умеет)",
+        "Если Instagram подключён не через Facebook, ролики выйдут без музыки - покажем подсказку, как переподключить",
+      ],
+      en: [
+        "Autopilot now has music: trending automatically, your own track, or no music",
+        "Scheduled auto-publish applies the chosen music on Instagram (and a trending commercial track on TikTok if the account supports it)",
+        "If Instagram isn't connected through Facebook, reels go out without music - we'll show how to reconnect",
+      ],
+    },
+  },
+
+  {
     version: "1.37",
     date: "2026-11-18",
     bullets: {

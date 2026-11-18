@@ -11,6 +11,7 @@ import {
   type MusicSearchResult,
   type MusicTrack,
 } from "./instagram-music";
+import { normalizeTiktokCommercialTracks } from "./autopilot-music";
 
 const BASE = "https://zernio.com/api/v1";
 
@@ -109,6 +110,11 @@ function readPost(body: Record<string, unknown>): ZernioCreatedPost | null {
 }
 
 export type InstagramAudioConfiguration = { audioId: string; audioVolume: number; videoVolume: number };
+export type TiktokAudioConfiguration = {
+  musicSoundId: string;
+  musicSoundVolume: number;
+  videoOriginalSoundVolume: number;
+};
 
 export async function createVideoPost(
   key: string,
@@ -120,6 +126,8 @@ export async function createVideoPost(
     idempotencyKey: string;
     /** Трек из каталога Instagram (только запись instagram, видео не меняется). */
     instagramAudio?: InstagramAudioConfiguration | undefined;
+    /** Коммерческий трек TikTok (musicSoundInfo), только запись tiktok и Business-аккаунты. */
+    tiktokAudio?: TiktokAudioConfiguration | undefined;
     /** Пробный ролик Instagram (Trial Reels): только запись instagram, без него - основная лента. */
     instagramTrial?: { graduationStrategy: "MANUAL" | "SS_PERFORMANCE" } | undefined;
   },
@@ -144,6 +152,19 @@ export async function createVideoPost(
               platformSpecificData: {
                 ...(p.instagramAudio ? { audioConfiguration: p.instagramAudio } : {}),
                 ...(p.instagramTrial ? { trialParams: { graduationStrategy: p.instagramTrial.graduationStrategy } } : {}),
+              },
+            }
+          : {}),
+        ...(account.platform === "tiktok" && p.tiktokAudio
+          ? {
+              platformSpecificData: {
+                tiktokSettings: {
+                  musicSoundInfo: {
+                    musicSoundId: p.tiktokAudio.musicSoundId,
+                    musicSoundVolume: p.tiktokAudio.musicSoundVolume,
+                  },
+                  videoOriginalSoundVolume: p.tiktokAudio.videoOriginalSoundVolume,
+                },
               },
             }
           : {}),
@@ -354,6 +375,31 @@ export async function searchInstagramAudio(key: string, accountId: string, q = "
     const { status, body } = await request(key, `/accounts/${encodeURIComponent(accountId)}/instagram/audio?${query.toString()}`);
     if (status !== 200) return { ok: false, error: musicError(status, body) };
     return { ok: true, tracks: normalizeAudioTracks(body) };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+}
+
+/**
+ * Тренды коммерческой библиотеки TikTok. 200 с треками - аккаунт умеет musicSoundInfo
+ * (подключение через TikTok for Business). Иначе unsupported: в публикацию трек не ставим.
+ */
+export async function listTiktokCommercialMusic(
+  key: string,
+  accountId: string,
+): Promise<
+  | { ok: true; tracks: { id: string; name: string; artist: string }[] }
+  | { ok: false; error: "unsupported" | "key" | "unavailable" }
+> {
+  try {
+    const { status, body } = await request(
+      key,
+      `/accounts/${encodeURIComponent(accountId)}/tiktok/commercial-music`,
+    );
+    if (status === 200) return { ok: true, tracks: normalizeTiktokCommercialTracks(body) };
+    if (status === 401) return { ok: false, error: "key" };
+    if (status === 400 || status === 403 || status === 404) return { ok: false, error: "unsupported" };
+    return { ok: false, error: "unavailable" };
   } catch {
     return { ok: false, error: "unavailable" };
   }

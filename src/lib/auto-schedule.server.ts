@@ -128,8 +128,11 @@ export async function autoScheduleFreshOutputs(p: {
   const instagramTrial = accounts.some((account) => account.platform === "instagram")
     ? trialParams((await loadReelsSetting(p.admin, p.userId)).setting)
     : undefined;
+  const { loadAutopilotMusic, resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
+  const musicSetting = (await loadAutopilotMusic(p.admin, p.userId)).setting;
   const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
 
+  let musicIndex = 0;
   for (const row of eligible) {
     const when = row.scheduled_for;
     if (!when) {
@@ -150,6 +153,14 @@ export async function autoScheduleFreshOutputs(p: {
     const batchAssets = assetsByBatch.get(row.batch_id);
     const lang: HookLang = batch?.lang === "en" ? "en" : "ru";
     try {
+      const music = await resolveAutopilotPublishMusic({
+        key,
+        setting: musicSetting,
+        instagramAccountId: ids.instagram ?? null,
+        tiktokAccountId: ids.tiktok ?? null,
+        index: musicIndex,
+      });
+      musicIndex += 1;
       const post = await createVideoPost(key, {
         accounts,
         videoUrl: signed.signedUrl,
@@ -164,11 +175,13 @@ export async function autoScheduleFreshOutputs(p: {
         ),
         scheduledFor: when,
         instagramTrial,
+        ...(music.instagramAudio ? { instagramAudio: music.instagramAudio } : {}),
+        ...(music.tiktokAudio ? { tiktokAudio: music.tiktokAudio } : {}),
         idempotencyKey: publishIdempotencyKey(
           row.id,
           when,
           accounts.map((account) => account.platform),
-          null,
+          music.instagramAudio?.audioId ?? music.tiktokAudio?.musicSoundId ?? null,
           instagramTrial?.graduationStrategy ?? null,
         ),
       });
