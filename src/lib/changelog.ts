@@ -16,6 +16,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.29",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Кнопка «Загрузить ещё» в строке подложек того же цвета, что и «Оформить подписку»: лайм и тёмный текст в обеих темах",
+      ],
+      en: [
+        "The Upload more button in the clips row uses the same lime and dark text as Subscribe, in both themes",
+      ],
+    },
+  },
+
+  {
     version: "1.28",
     date: "2026-11-18",
     bullets: {

@@ -264,6 +264,17 @@ describe("SharedBackingsView («Подложки для видео» над вк
     expect(onUploadMore).toHaveBeenCalledTimes(1);
   });
 
+  it("paints «Загрузить ещё» with the same lime and dark text as the main CTA", () => {
+    renderBlock({}, { expand: false });
+    const btn = screen.getByRole("button", { name: ru.backings.uploadMore });
+    expect(btn.className).toMatch(/bg-peach/);
+    expect(btn.className).toMatch(/text-peach-foreground/);
+    expect(btn.className).toMatch(/hover:brightness-105/);
+    expect(btn.className).toMatch(/active:brightness-95/);
+    expect(btn.className).not.toMatch(/bg-brand(?:\s|$)/);
+    expect(btn.className).not.toMatch(/text-brand-foreground/);
+  });
+
   it("toggles from the keyboard because the summary row is a button", () => {
     renderBlock({}, { expand: false });
     const show = screen.getByRole("button", { name: ru.backings.show });

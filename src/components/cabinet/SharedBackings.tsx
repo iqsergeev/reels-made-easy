@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, ChevronDown, ChevronUp, Film, LoaderCircle, Play, Trash2, Upload, X } from "lucide-react";
-import { Button, cabinetCtaClass } from "@/components/ui/button";
+import { Button, cabinetCtaClass, cabinetPrimaryPillClass } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -606,7 +606,7 @@ export function SharedBackingsView({
                 <button
                   type="button"
                   onClick={onUploadMore}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center self-start rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105 max-sm:ml-[2.625rem] sm:self-auto"
+                  className={`${cabinetPrimaryPillClass} self-start max-sm:ml-[2.625rem] sm:self-auto`}
                 >
                   {t.backings.uploadMore}
                 </button>
@@ -616,7 +616,7 @@ export function SharedBackingsView({
                   role="button"
                   tabIndex={0}
                   onKeyDown={onPickerKey}
-                  className="inline-flex h-8 shrink-0 cursor-pointer items-center self-start rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105 max-sm:ml-[2.625rem] sm:self-auto"
+                  className={`${cabinetPrimaryPillClass} self-start max-sm:ml-[2.625rem] sm:self-auto`}
                 >
                   {t.backings.uploadMore}
                 </label>
@@ -671,7 +671,7 @@ export function SharedBackingsView({
             <button
               type="button"
               onClick={onUploadMore}
-              className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105"
+              className={cabinetPrimaryPillClass}
             >
               {t.backings.uploadMore}
             </button>
