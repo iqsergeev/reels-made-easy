@@ -234,6 +234,13 @@
       "breakpoints": true
     },
     {
+      "idx": 33,
+      "version": "7",
+      "when": 1794999000033,
+      "tag": "0033_gallery_autopilot",
+      "breakpoints": true
+    },
+    {
       "idx": 34,
       "version": "7",
       "when": 1794989000034,

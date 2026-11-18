@@ -353,12 +353,16 @@ export const getCabinetState = createServerFn({ method: "GET" })
       // Только впервые назначенные слоты. Уже лежащие в календаре ролики не трогаем.
       if (active && wroteFresh.size) {
         try {
-          const { autoScheduleFreshOutputs } = await import("./auto-schedule.server");
-          await autoScheduleFreshOutputs({
-            admin: supabaseAdmin,
-            userId: context.userId,
-            outputIds: [...wroteFresh],
-          });
+          const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
+          const flag = await loadAutopilotFlag(db, context.userId);
+          if (flag.enabled) {
+            const { autoScheduleFreshOutputs } = await import("./auto-schedule.server");
+            await autoScheduleFreshOutputs({
+              admin: supabaseAdmin,
+              userId: context.userId,
+              outputIds: [...wroteFresh],
+            });
+          }
         } catch (err) {
           console.error("auto-schedule failed", err);
         }
@@ -487,6 +491,33 @@ export const getCabinetState = createServerFn({ method: "GET" })
       if (skippedError && !isMissingColumn(skippedError)) console.error("cabinet skipped sources failed", skippedError);
       readySkipped = parseSkippedSources(skippedError ? null : skippedRow?.skipped_sources);
     }
+    let galleryAutopilot = false;
+    let galleryAutopilotPersistable = false;
+    let autopilotPending = false;
+    let tomorrowReady = 0;
+    let tomorrowNeeded = 0;
+    let autopilotShortage = 0;
+    const { data: autopilotRow, error: autopilotError } = await db
+      .from("profiles")
+      .select("gallery_autopilot")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (autopilotError && !isMissingColumn(autopilotError)) {
+      console.error("cabinet gallery autopilot failed", autopilotError);
+    } else if (!autopilotError) {
+      galleryAutopilotPersistable = true;
+      galleryAutopilot = autopilotRow?.gallery_autopilot !== false;
+      const { loadTomorrowBuffer, loadUnassembledAutopilotItems } = await import("./gallery-autopilot.server");
+      const buffer = await loadTomorrowBuffer(db, context.userId);
+      tomorrowReady = buffer.tomorrowReady;
+      tomorrowNeeded = buffer.slotsPerDay;
+      const free = await loadUnassembledAutopilotItems(db, context.userId);
+      autopilotShortage = galleryAutopilot ? Math.max(0, buffer.assemble - free.length) : 0;
+      if (galleryAutopilot) {
+        autopilotPending = buffer.assemble > 0 && free.length > 0;
+      }
+    }
+
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
     for (const b of batches ?? []) {
       if (b.status in queue) queue[b.status as keyof CabinetQueue] += 1;
@@ -528,6 +559,12 @@ export const getCabinetState = createServerFn({ method: "GET" })
       plan: active ? ("active" as const) : ("demo" as const),
       /** Флаги доступа (0028): охватные ролики и функции владельца. Без строки - всё закрыто. */
       features: await loadUserFeatures(db, context.userId),
+      galleryAutopilot,
+      galleryAutopilotPersistable,
+      autopilotPending,
+      tomorrowReady,
+      tomorrowNeeded,
+      autopilotShortage,
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,
       /** Последняя готовая партия, чьи ролики лежат в outputs. */

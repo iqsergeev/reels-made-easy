@@ -49,139 +49,176 @@ const inputSchema = z.object({
   lang: z.enum(["ru", "en"]),
 });
 
+export type RegularBatchAsset = {
+  path: string;
+  name: string;
+  size: number;
+  contentType: string;
+  hookText?: string | undefined;
+  codeWord?: string | undefined;
+  codeWordReward?: string | undefined;
+};
+
+export type QueueRegularReelBatchResult =
+  | { ok: true; id: string }
+  | { ok: false; error: string; paymentRequired?: true };
+
+type BatchDb = {
+  from: (table: string) => any;
+  storage: { from: (bucket: string) => any };
+};
+
+/** Одна очередь роликов с заголовками: те же проверки тарифа, что у ручной сборки. */
+export async function queueRegularReelBatch(args: {
+  supabase: BatchDb;
+  userId: string;
+  assets: readonly RegularBatchAsset[];
+  niche: "expert" | "beauty" | "realty" | "auto" | "fitness" | "food" | null;
+  lang: "ru" | "en";
+  /** false - не добавлять исходники в библиотеку (они уже там). */
+  remember?: boolean;
+}): Promise<QueueRegularReelBatchResult> {
+  const { supabase, userId, assets, niche, lang } = args;
+  if (!assets.length || assets.length > UPLOAD_MAX) {
+    return { ok: false, error: "Не удалось поставить ролики в очередь. Попробуй ещё раз." };
+  }
+  if (assets.some((asset) => !asset.path.startsWith(`${userId}/`))) {
+    return { ok: false, error: "Не удалось подтвердить владельца загруженных видео." };
+  }
+
+  // Демо-лимит: без подписки - до трёх подложек суммарно, можно несколькими сборками.
+  // Ту же проверку делают триггеры в базе (миграция 0012).
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("subscription_status, subscription_expires_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const active = hasActiveSubscription(profile);
+  if (!active) {
+    const { data: counted, error: countError } = await supabase
+      .from("reel_batches")
+      .select("source_count, status")
+      .eq("user_id", userId)
+      .in("status", [...COUNTED_BATCH_STATUSES]);
+    if (countError) {
+      console.error("count reel batches failed", countError);
+      return { ok: false, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+    }
+    const usedVideos = usedVideosFromBatches(counted);
+    if (!canCreateBatch({ active, usedVideos })) {
+      return { ok: false, paymentRequired: true, error: DEMO_LIMIT_MESSAGE };
+    }
+    const remaining = remainingDemoVideos(usedVideos);
+    if (!canAcceptDemoAssets({ usedVideos, incoming: assets.length })) {
+      return { ok: false, error: demoAssetsOverflowMessage(remaining) };
+    }
+  }
+
+  const { data: batch, error: batchError } = await supabase
+    .from("reel_batches")
+    .insert({ user_id: userId, source_count: assets.length, status: "queued", niche, lang })
+    .select("id")
+    .single();
+  if (isDemoLimitError(batchError)) {
+    return { ok: false, paymentRequired: true, error: DEMO_LIMIT_MESSAGE };
+  }
+  if (batchError || !batch) {
+    console.error("create reel batch failed", batchError);
+    return { ok: false, error: "Не удалось поставить ролики в очередь. Попробуй ещё раз." };
+  }
+
+  // Подложка уже была в ролике: object_path уникален, поэтому берём копию файла.
+  const { data: usedRows, error: usedError } = await supabase
+    .from("reel_batch_assets")
+    .select("object_path")
+    .in("object_path", assets.map((asset) => asset.path));
+  if (usedError) console.error("read used sources failed", usedError);
+  const needCopy = pathsNeedingCopy(
+    assets.map((asset) => asset.path),
+    (usedRows ?? []).map((row: { object_path: string }) => row.object_path),
+  );
+  const bucket = supabase.storage.from(REACH_SOURCE_BUCKET);
+  const copies: string[] = [];
+  const objectPaths: string[] = [];
+  for (const [i, asset] of assets.entries()) {
+    if (!needCopy.has(i)) {
+      objectPaths.push(asset.path);
+      continue;
+    }
+    // Копия подложки из воронки сохраняет метку: первая сборка воронки - без водяного знака.
+    const copyPath = isFunnelSourcePath(userId, asset.path)
+      ? sourceCopyPath(userId, asset.name, funnelCopyKey())
+      : sourceCopyPath(userId, asset.name);
+    const { error: copyError } = await bucket.copy(asset.path, copyPath);
+    if (copyError) {
+      console.error("gallery source copy failed", copyError);
+      if (copies.length) await bucket.remove(copies);
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", userId);
+      return { ok: false, error: "Не нашли одну из подложек. Загрузи её ещё раз." };
+    }
+    copies.push(copyPath);
+    objectPaths.push(copyPath);
+  }
+
+  const rows = assets.map((asset, i) => ({
+    batch_id: batch.id,
+    object_path: objectPaths[i]!,
+    file_name: asset.name,
+    file_size: asset.size,
+    content_type: asset.contentType,
+    ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText) } : {}),
+    ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
+    ...(optionalReward(asset.codeWordReward) ? { code_word_reward: optionalReward(asset.codeWordReward) } : {}),
+  }));
+  let { error: assetsError } = await supabase.from("reel_batch_assets").insert(rows);
+  if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word_reward" in row)) {
+    // Миграция 0018 ещё не применена: сборку создаём без оффера, поле в кабинете будет недоступно.
+    console.error("reel_batch_assets.code_word_reward missing, retrying without rewards");
+    ({ error: assetsError } = await supabase
+      .from("reel_batch_assets")
+      .insert(rows.map(({ code_word_reward: _skip, ...row }) => row)));
+  }
+  if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word" in row)) {
+    // Миграция 0013 ещё не применена: слово уже есть в утверждённых хуках, без колонки обойдёмся.
+    console.error("reel_batch_assets.code_word missing, retrying without code words");
+    ({ error: assetsError } = await supabase
+      .from("reel_batch_assets")
+      .insert(rows.map(({ code_word: _skip, ...row }) => row)));
+  }
+  if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "hook_text" in row)) {
+    // Миграция 0008 ещё не применена: собираем без утверждённых хуков, воркер возьмёт заготовки.
+    console.error("reel_batch_assets.hook_text missing, retrying without hooks");
+    ({ error: assetsError } = await supabase
+      .from("reel_batch_assets")
+      .insert(rows.map(({ batch_id, object_path, file_name, file_size, content_type }) => ({ batch_id, object_path, file_name, file_size, content_type }))));
+  }
+  if (assetsError) {
+    console.error("create reel batch assets failed", assetsError);
+    // Пустая сборка не должна съедать демо: удаляем её, чтобы можно было повторить.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", userId);
+    if (copies.length) await bucket.remove(copies);
+    return { ok: false, error: "Видео загружены, но не удалось начать сборку. Попробуй ещё раз." };
+  }
+  if (args.remember !== false) {
+    const { rememberBackings } = await import("./user-backings.server");
+    await rememberBackings(supabase as never, userId, assets);
+  }
+  return { ok: true, id: batch.id };
+}
+
 export const createReelBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data, context }) => {
-    if (data.assets.some((asset) => !asset.path.startsWith(`${context.userId}/`))) {
-      return { ok: false as const, error: "Не удалось подтвердить владельца загруженных видео." };
-    }
-
-    // Демо-лимит: без подписки — до трёх подложек суммарно, можно несколькими партиями.
-    // Ту же проверку делают триггеры в базе (миграция 0012).
-    const { data: profile } = await context.supabase
-      .from("profiles")
-      .select("subscription_status, subscription_expires_at")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    const active = hasActiveSubscription(profile);
-    if (!active) {
-      const { data: counted, error: countError } = await context.supabase
-        .from("reel_batches")
-        .select("source_count, status")
-        .eq("user_id", context.userId)
-        .in("status", [...COUNTED_BATCH_STATUSES]);
-      if (countError) {
-        console.error("count reel batches failed", countError);
-        return { ok: false as const, error: "Не удалось проверить тариф. Попробуй ещё раз." };
-      }
-      const usedVideos = usedVideosFromBatches(counted);
-      if (!canCreateBatch({ active, usedVideos })) {
-        return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
-      }
-      const remaining = remainingDemoVideos(usedVideos);
-      if (!canAcceptDemoAssets({ usedVideos, incoming: data.assets.length })) {
-        return { ok: false as const, error: demoAssetsOverflowMessage(remaining) };
-      }
-    }
-
-    const { data: batch, error: batchError } = await context.supabase
-      .from("reel_batches")
-      .insert({ user_id: context.userId, source_count: data.assets.length, status: "queued", niche: data.niche, lang: data.lang })
-      .select("id")
-      .single();
-    if (isDemoLimitError(batchError)) {
-      return { ok: false as const, paymentRequired: true as const, error: DEMO_LIMIT_MESSAGE };
-    }
-    if (batchError || !batch) {
-      console.error("create reel batch failed", batchError);
-      return {
-        ok: false as const,
-        error: "Не удалось поставить ролики в очередь. Попробуй ещё раз.",
-      };
-    }
-
-    // Подложка уже была в ролике: object_path уникален, поэтому берём копию файла.
-    const { data: usedRows, error: usedError } = await context.supabase
-      .from("reel_batch_assets")
-      .select("object_path")
-      .in("object_path", data.assets.map((asset) => asset.path));
-    if (usedError) console.error("read used sources failed", usedError);
-    const needCopy = pathsNeedingCopy(
-      data.assets.map((asset) => asset.path),
-      (usedRows ?? []).map((row) => row.object_path),
-    );
-    const bucket = context.supabase.storage.from(REACH_SOURCE_BUCKET);
-    const copies: string[] = [];
-    const objectPaths: string[] = [];
-    for (const [i, asset] of data.assets.entries()) {
-      if (!needCopy.has(i)) {
-        objectPaths.push(asset.path);
-        continue;
-      }
-      // Копия подложки из воронки сохраняет метку: первая сборка воронки - без водяного знака.
-      const copyPath = isFunnelSourcePath(context.userId, asset.path)
-        ? sourceCopyPath(context.userId, asset.name, funnelCopyKey())
-        : sourceCopyPath(context.userId, asset.name);
-      const { error: copyError } = await bucket.copy(asset.path, copyPath);
-      if (copyError) {
-        console.error("gallery source copy failed", copyError);
-        if (copies.length) await bucket.remove(copies);
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", context.userId);
-        return { ok: false as const, error: "Не нашли одну из подложек. Загрузи её ещё раз." };
-      }
-      copies.push(copyPath);
-      objectPaths.push(copyPath);
-    }
-
-    const rows = data.assets.map((asset, i) => ({
-      batch_id: batch.id,
-      object_path: objectPaths[i]!,
-      file_name: asset.name,
-      file_size: asset.size,
-      content_type: asset.contentType,
-      ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText) } : {}),
-      ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
-      ...(optionalReward(asset.codeWordReward) ? { code_word_reward: optionalReward(asset.codeWordReward) } : {}),
-    }));
-    let { error: assetsError } = await context.supabase.from("reel_batch_assets").insert(rows);
-    if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word_reward" in row)) {
-      // Миграция 0018 ещё не применена: партию создаём без оффера, поле в кабинете будет недоступно.
-      console.error("reel_batch_assets.code_word_reward missing, retrying without rewards");
-      ({ error: assetsError } = await context.supabase
-        .from("reel_batch_assets")
-        .insert(rows.map(({ code_word_reward: _skip, ...row }) => row)));
-    }
-    if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "code_word" in row)) {
-      // Миграция 0013 ещё не применена: слово уже есть в утверждённых хуках, без колонки обойдёмся.
-      console.error("reel_batch_assets.code_word missing, retrying without code words");
-      ({ error: assetsError } = await context.supabase
-        .from("reel_batch_assets")
-        .insert(rows.map(({ code_word: _skip, ...row }) => row)));
-    }
-    if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "hook_text" in row)) {
-      // Миграция 0008 ещё не применена: собираем без утверждённых хуков, воркер возьмёт заготовки.
-      console.error("reel_batch_assets.hook_text missing, retrying without hooks");
-      ({ error: assetsError } = await context.supabase
-        .from("reel_batch_assets")
-        .insert(rows.map(({ batch_id, object_path, file_name, file_size, content_type }) => ({ batch_id, object_path, file_name, file_size, content_type }))));
-    }
-    if (assetsError) {
-      console.error("create reel batch assets failed", assetsError);
-      // Пустая партия не должна съедать демо: удаляем её, чтобы можно было повторить.
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", context.userId);
-      if (copies.length) await bucket.remove(copies);
-      return {
-        ok: false as const,
-        error: "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.",
-      };
-    }
-    // Загруженные видео сохраняются в «Ваши подложки» для «Охватных» (0021; без таблицы - ничего).
-    const { rememberBackings } = await import("./user-backings.server");
-    await rememberBackings(context.supabase, context.userId, data.assets);
-    return { ok: true as const, id: batch.id };
+    return queueRegularReelBatch({
+      supabase: context.supabase,
+      userId: context.userId,
+      assets: data.assets,
+      niche: data.niche,
+      lang: data.lang,
+    });
   });
 
 /** Колонки нет в базе (PostgREST PGRST204 / Postgres 42703). */

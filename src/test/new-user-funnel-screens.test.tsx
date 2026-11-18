@@ -60,6 +60,7 @@ function store(paths: string[]): BackingLibrary {
     reload: vi.fn(async () => undefined),
     upload: vi.fn(),
     remove: vi.fn(),
+    lastAutopilot: null,
     markUsed: vi.fn(),
   };
 }
