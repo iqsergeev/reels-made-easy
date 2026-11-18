@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.26",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В раскрытом списке подложек заголовок больше не обрезается на телефоне",
+      ],
+      en: [
+        "The expanded clips heading no longer gets cut off on a phone",
+      ],
+    },
+  },
+  {
     version: "1.25",
     date: "2026-11-18",
     bullets: {

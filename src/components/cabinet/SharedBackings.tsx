@@ -623,7 +623,7 @@ export function SharedBackingsView({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-x-3 sm:gap-y-1">
         {backings.length > 0 ? (
           <button
             type="button"
@@ -635,17 +635,17 @@ export function SharedBackingsView({
               setNotice(null);
               if (!uploadFailed) setError(null);
             }}
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 w-full items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-1"
           >
             {thumb ? <SummaryThumb backing={thumb} /> : null}
-            <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{t.backings.countLine(backings.length)}</h2>
+            <h2 className="min-w-0 flex-1 text-[17px] font-semibold leading-tight">{t.backings.countLine(backings.length)}</h2>
             <ChevronUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         ) : (
           <h2 className="text-[17px] font-semibold">{t.backings.title}</h2>
         )}
         {backings.length > 0 && (
-          <span className="text-xs text-muted-foreground" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
+          <span className="pl-[2.625rem] text-[11px] leading-none text-muted-foreground sm:pl-0 sm:text-xs" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
         )}
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
