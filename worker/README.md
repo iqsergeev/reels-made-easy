@@ -9,6 +9,7 @@
 - `WORKER_API_URL` — базовый адрес API, например `https://reels-made-easy.lovable.app/api/worker`
 - `RENDER_WORKER_TOKEN` — секрет только для VPS, никогда не добавлять в GitHub или фронтенд.
 - `POLL_INTERVAL_MS` — необязательно, по умолчанию 15000.
+- `AUTOPILOT_REFILL_MS` — необязательно, как часто воркер просит сайт пополнить запас автопилота; по умолчанию 1200000 (20 минут). Новый секрет не нужен, используется тот же `RENDER_WORKER_TOKEN`.
 
 ## Запуск на VPS
 

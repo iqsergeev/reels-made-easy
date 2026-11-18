@@ -19,6 +19,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
+import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
 import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
@@ -75,6 +76,12 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   path: '/api/public/lava-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWorkerAutopilotRefillRoute =
+  ApiPublicWorkerAutopilotRefillRouteImport.update({
+    id: '/api/public/worker/autopilot-refill',
+    path: '/api/public/worker/autopilot-refill',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerClaimRoute = ApiPublicWorkerClaimRouteImport.update({
   id: '/api/public/worker/claim',
   path: '/api/public/worker/claim',
@@ -119,6 +126,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
@@ -136,6 +144,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
@@ -155,6 +164,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/cabinet'
     | '/api/public/lava-webhook'
+    | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/fail'
@@ -191,6 +202,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/cabinet'
     | '/api/public/lava-webhook'
+    | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/fail'
@@ -209,6 +221,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/cabinet'
     | '/api/public/lava-webhook'
+    | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
     | '/api/public/worker/fail'
@@ -227,6 +240,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
+  ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
   ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
@@ -307,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/autopilot-refill': {
+      id: '/api/public/worker/autopilot-refill'
+      path: '/api/public/worker/autopilot-refill'
+      fullPath: '/api/public/worker/autopilot-refill'
+      preLoaderRoute: typeof ApiPublicWorkerAutopilotRefillRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/claim': {
       id: '/api/public/worker/claim'
       path: '/api/public/worker/claim'
@@ -373,6 +394,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
+  ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,
   ApiPublicWorkerFailRoute: ApiPublicWorkerFailRoute,
