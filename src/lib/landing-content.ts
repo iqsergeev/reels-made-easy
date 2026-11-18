@@ -9,11 +9,11 @@ const ru = {
   heroAlt: "Сервис превращает видео из галереи в готовые Reels",
   eyebrow: "Для тех, кто устал снимать",
   titleA: "Хитрые",
-  subtitle: "Хватит снимать рилс каждый день.",
+  subtitle: "Получи охваты за счёт простых рилс.",
   heroText: [
-    "Ты уже снял всё, что нужно, — оно лежит в галерее. Сервис превратит эти кадры в ",
-    "партию Reels с хуками под твою нишу",
-    " и будет выкладывать их по расписанию.",
+    "Сервис собирает рилс из твоих роликов, ставит ",
+    "готовые хуки",
+    " и сам публикует их по расписанию.",
   ],
   heroStats: [
     ["Ни одной ", "съёмки", ""],
@@ -250,11 +250,11 @@ const en: Content = {
   heroAlt: "The service turns videos from your camera roll into ready-made Reels",
   eyebrow: "For anyone tired of filming",
   titleA: "Clever",
-  subtitle: "Stop filming reels every single day.",
+  subtitle: "Get reach with simple reels.",
   heroText: [
-    "You already filmed everything you need — it is sitting in your gallery. The service turns that footage into ",
-    "a batch of Reels with hooks for your niche",
-    " and posts them on a schedule.",
+    "The service builds reels from your clips, adds ",
+    "ready hooks",
+    " and publishes them on a schedule.",
   ],
   heroStats: [
     ["No ", "filming", ""],
