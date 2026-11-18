@@ -45,6 +45,7 @@ export function rowToPublication(row: PublicationRow): PlatformPublication | nul
     error: row.error_message,
     scheduledFor: row.scheduled_for,
     zernioPostId: row.zernio_post_id,
+    publishedAt: row.published_at,
   };
 }
 
@@ -78,7 +79,7 @@ function toUpsertRow(outputId: string, pub: PlatformPublication) {
     post_url: pub.postUrl ?? null,
     error_message: pub.error ?? null,
     scheduled_for: pub.scheduledFor ?? null,
-    published_at: pub.status === "published" ? new Date().toISOString() : null,
+    published_at: pub.status === "published" ? (pub.publishedAt ?? new Date().toISOString()) : null,
     updated_at: new Date().toISOString(),
   };
 }

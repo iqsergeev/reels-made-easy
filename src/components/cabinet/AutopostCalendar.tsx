@@ -30,15 +30,16 @@ import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
 import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-kind";
+import { sortArchiveItems, sortReadyItems, splitLibraryItems } from "@/lib/ready-archive";
 
 function parseYearMonth(key: string): { year: number; month: number } {
   const [year, month] = key.split("-").map(Number);
   return { year: year!, month: month! };
 }
 
-/** Вкладки «Библиотеки»: сначала «Готовые ролики», потом «Календарь». */
-export type LibraryTab = "ready" | "calendar";
-export const LIBRARY_TABS: readonly LibraryTab[] = ["ready", "calendar"];
+/** Вкладки «Библиотеки»: «Готовые ролики», «Календарь» и «Архив». */
+export type LibraryTab = "ready" | "calendar" | "archive";
+export const LIBRARY_TABS: readonly LibraryTab[] = ["ready", "calendar", "archive"];
 /** Сколько готовых роликов показываем сразу; дальше - «Показать ещё». */
 const READY_PAGE = 12;
 
@@ -141,10 +142,12 @@ export function AutopostCalendar({
     onTab?.(next);
   };
   const [readyShown, setReadyShown] = useState(READY_PAGE);
-  const readyItems = useMemo(
-    () => [...items].sort((a, b) => Date.parse(b.scheduledFor) - Date.parse(a.scheduledFor)),
-    [items],
-  );
+  const { ready: readyItems, archive: archiveItems } = useMemo(() => {
+    const split = splitLibraryItems(items);
+    return { ready: sortReadyItems(split.ready), archive: sortArchiveItems(split.archive) };
+  }, [items]);
+  const libraryTabLabel = (id: LibraryTab) =>
+    id === "ready" ? t.library.ready : id === "calendar" ? t.library.calendar : t.library.archive;
   const [slotsEditor, setSlotsEditor] = useState<"day" | null>(null);
   const [cursor, setCursor] = useState(() => parseYearMonth(openDay ?? today));
   /** Этот день мы сами положили в историю — «Назад» в браузере его закроет. */
@@ -325,7 +328,7 @@ export function AutopostCalendar({
       <div
         role="tablist"
         aria-label={t.library.tabs}
-        className="mt-5 grid w-full max-w-[420px] grid-cols-2 gap-1 rounded-full border border-border bg-card p-1"
+        className="mt-5 grid w-full max-w-[560px] grid-cols-3 gap-1 rounded-full border border-border bg-card p-1"
       >
         {LIBRARY_TABS.map((id) => (
           <button
@@ -335,11 +338,11 @@ export function AutopostCalendar({
             aria-selected={tab === id}
             onClick={() => pickTab(id)}
             className={cn(
-              "min-h-10 cursor-pointer rounded-full px-3 text-sm font-semibold transition-colors",
+              "min-h-10 cursor-pointer rounded-full px-2 text-[13px] font-semibold transition-colors sm:px-3 sm:text-sm",
               tab === id ? "bg-peach text-peach-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            {id === "ready" ? t.library.ready : t.library.calendar}
+            {libraryTabLabel(id)}
           </button>
         ))}
       </div>
@@ -394,6 +397,18 @@ export function AutopostCalendar({
                   {t.library.more}
                 </Button>
               )}
+            </>
+          )}
+        </div>
+      ) : tab === "archive" ? (
+        <div className="mt-6 flex w-full max-w-[420px] flex-col gap-2" role="tabpanel" aria-label={t.library.archiveTitle}>
+          <h2 className="text-[15px] font-semibold">{t.library.archiveTitle}</h2>
+          {archiveItems.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t.library.archiveEmpty}</p>
+          ) : (
+            <>
+              <p className="text-[13px] text-muted-foreground">{t.library.archiveCount(archiveItems.length)}</p>
+              {archiveItems.map((item) => reelCard(item, true))}
             </>
           )}
         </div>

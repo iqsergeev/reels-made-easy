@@ -45,6 +45,7 @@ function errorLabels(t: {
 }
 
 import { formatSlotStamp } from "@/lib/calendar-slots";
+import { publishedStamp } from "@/lib/ready-archive";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
 import { useReelsModeDefault } from "./reels-mode-context";
@@ -597,6 +598,7 @@ export function CalendarReelCard({
         {!publications.length && (published || scheduled) && (
           <div className="mt-1 text-[11px] font-semibold text-brand">
             {published ? t.calendar.published : t.calendar.scheduled}
+            {published && publishedStamp(item) ? ` · ${formatSlotStamp(publishedStamp(item)!, t.locale)}` : ""}
           </div>
         )}
 
@@ -762,19 +764,26 @@ function PlatformPublishStatusList({
           <li key={row.platform} className="text-[11px] leading-snug">
             <span className="font-semibold text-foreground">{name}: </span>
             {row.status === "published" ? (
-              row.postUrl ? (
-                <a
-                  href={row.postUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-brand underline underline-offset-2"
-                >
-                  {labels.published}
-                  <span className="sr-only">, {labels.openPost}</span>
-                </a>
-              ) : (
-                <span className="font-semibold text-brand">{labels.published}</span>
-              )
+              <>
+                {row.postUrl ? (
+                  <a
+                    href={row.postUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-brand underline underline-offset-2"
+                  >
+                    {labels.published}
+                    <span className="sr-only">, {labels.openPost}</span>
+                  </a>
+                ) : (
+                  <span className="font-semibold text-brand">{labels.published}</span>
+                )}
+                {(row.publishedAt || row.scheduledFor) && (
+                  <span className="text-muted-foreground">
+                    {` · ${formatSlotStamp(row.publishedAt || row.scheduledFor || "", locale)}`}
+                  </span>
+                )}
+              </>
             ) : row.status === "scheduled" ? (
               <span className="font-semibold text-brand">{labels.scheduled(when)}</span>
             ) : row.status === "publishing" ? (

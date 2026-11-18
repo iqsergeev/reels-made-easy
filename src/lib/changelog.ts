@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.35",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Библиотеке» появилась вкладка «Архив»: опубликованные ролики уходят туда сами и больше не занимают список готовых",
+        "В «Роликах с заголовками» ролики за сегодня и вчера листаются в ряд, а более старые собраны в блок «Старше 2 дней»",
+        "Убрали лишнюю подсказку, пока автопилот собирает ролик",
+      ],
+      en: [
+        "The Library now has an Archive tab: published reels move there on their own and no longer stay in the ready list",
+        "In Reels with hooks, today's and yesterday's reels scroll in a row, and older ones sit in an Older than 2 days block",
+        "Removed the extra hint shown while Autopilot is building a reel",
+      ],
+    },
+  },
+
+  {
     version: "1.34",
     date: "2026-11-18",
     bullets: {
