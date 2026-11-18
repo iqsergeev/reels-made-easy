@@ -204,19 +204,80 @@
   --gradient-peach: #d4ff3a;
   --shadow-card: 0 8px 24px -18px color-mix(in oklab, var(--foreground) 30%, transparent);
 }
+.cinematic-site {
+  /* Высота закреплённого меню и нижней кнопки «Начать бесплатно». */
+  --landing-header-height: 3.25rem;
+  --landing-cta-height: calc(5.625rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .cinematic-site { --landing-header-height: 4rem; }
+}
 .cinematic-hero {
   --foreground: oklch(0.97 0.004 80);
   --muted-foreground: oklch(0.74 0.007 260);
   background-color: var(--ink);
   color: var(--foreground);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100svh;
+  min-height: 100dvh;
+  padding-top: var(--landing-header-height);
+  padding-bottom: var(--landing-cta-height);
 }
 :root[data-theme="light"] .cinematic-hero {
   --foreground: inherit;
   --muted-foreground: inherit;
   background-color: var(--card);
 }
-.cinematic-site { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
 .sticky-payment-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+
+/* Тексты героя сжимаются на коротких телефонах и остаются крупнее на высоких. */
+.cinematic-hero h1 {
+  margin-top: clamp(0.5rem, 1.5svh, 1.5rem);
+  font-size: clamp(1.75rem, 4.2svh + 0.55rem, 2.15rem);
+  line-height: 1.12;
+}
+.cinematic-hero .hero-lead {
+  margin-top: clamp(0.5rem, 1.5svh, 1.25rem);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.cinematic-hero .hero-points {
+  margin-top: clamp(0.625rem, 2svh, 1.75rem);
+  font-size: 0.875rem;
+  line-height: 1.375;
+}
+.cinematic-hero .hero-points li + li {
+  margin-top: clamp(0.35rem, 1svh, 0.625rem);
+}
+.cinematic-hero .hero-note {
+  margin-top: clamp(0.35rem, 0.9svh, 0.75rem);
+  font-size: 0.75rem;
+}
+@media (min-width: 640px) {
+  .cinematic-hero h1 {
+    margin-top: 1.5rem;
+    font-size: 3rem;
+    line-height: 1.15;
+  }
+  .cinematic-hero .hero-lead {
+    margin-top: 1.25rem;
+    font-size: 1.125rem;
+    line-height: 1.625;
+  }
+  .cinematic-hero .hero-points {
+    margin-top: 2rem;
+    font-size: 1rem;
+  }
+  .cinematic-hero .hero-points li + li { margin-top: 0.75rem; }
+  .cinematic-hero .hero-note {
+    margin-top: 0.75rem;
+    font-size: 13px;
+  }
+}
 .cinematic-site section:not(.cinematic-hero) { border-top: 1px solid var(--border); }
 .cinematic-site .rounded-3xl,
 .cinematic-site .rounded-2xl,

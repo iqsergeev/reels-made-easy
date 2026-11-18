@@ -93,17 +93,20 @@ function Landing() {
         </div>
       </header>
 
-      {/* Hero (отступ сверху увеличен на высоту закреплённого меню) */}
-      <section className="cinematic-hero px-5 pb-16 pt-24 text-center sm:pb-20 sm:pt-28">
-        <div className="mx-auto max-w-6xl">
+      {/* Hero занимает ровно первый экран (100svh/100dvh). Отступы оставляют
+          место под закреплённое меню и нижнюю кнопку «Начать бесплатно»,
+          чтобы контент блока целиком влазил в видимую область, а следующий
+          блок не выглядывал. */}
+      <section className="cinematic-hero px-5 text-center">
+        <div className="hero-inner mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="mx-auto mt-5 max-w-4xl font-display text-[2.15rem] font-bold leading-[1.15] tracking-tight sm:mt-6 sm:text-5xl">
+          <h1 className="mx-auto max-w-4xl font-display font-bold tracking-tight">
             {c.subtitle}
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+          <p className="hero-lead mx-auto max-w-2xl text-muted-foreground">
             {c.heroText}
           </p>
-          <ul className="mx-auto mt-7 max-w-[36rem] space-y-2.5 text-left text-sm leading-snug sm:mt-8 sm:space-y-3 sm:text-base">
+          <ul className="hero-points mx-auto max-w-[36rem] text-left">
             {c.heroPoints.map((point) => (
               <li key={point.lead}>
                 <span className="font-semibold text-foreground">{point.lead}</span>
@@ -111,7 +114,7 @@ function Landing() {
               </li>
             ))}
           </ul>
-          <p className="mx-auto mt-3 max-w-[36rem] text-left text-xs text-muted-foreground sm:text-[13px]">
+          <p className="hero-note mx-auto max-w-[36rem] text-left text-muted-foreground">
             {c.heroNote}
           </p>
         </div>
