@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowLeft, ChevronRight, History } from "lucide-react";
 import { Lead } from "./ChoiceChip";
 import { useLang } from "@/lib/i18n";
@@ -34,6 +35,9 @@ export function VersionRow({ onOpen }: { onOpen: () => void }) {
 export function ChangelogPage({ onBack }: { onBack: () => void }) {
   const { lang } = useLang();
   const t = useT();
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
   return (
     <>
       <button
