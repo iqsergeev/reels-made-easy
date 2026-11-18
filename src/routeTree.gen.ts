@@ -18,6 +18,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
@@ -70,6 +71,11 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   id: '/cabinet',
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
+  id: '/api/public/lava-offer',
+  path: '/api/public/lava-offer',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   id: '/api/public/lava-webhook',
@@ -125,6 +131,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
@@ -143,6 +150,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
@@ -163,6 +171,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/cabinet'
+    | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
@@ -201,6 +211,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/cabinet'
+    | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
@@ -220,6 +231,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/_authenticated/cabinet'
+    | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
@@ -239,6 +251,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
@@ -313,6 +326,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/cabinet'
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/public/lava-offer': {
+      id: '/api/public/lava-offer'
+      path: '/api/public/lava-offer'
+      fullPath: '/api/public/lava-offer'
+      preLoaderRoute: typeof ApiPublicLavaOfferRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/lava-webhook': {
       id: '/api/public/lava-webhook'
@@ -393,6 +413,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
