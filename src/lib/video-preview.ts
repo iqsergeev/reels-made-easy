@@ -1,5 +1,7 @@
 /** Media fragment so Safari and Chrome paint a frame before the user hits play. */
 export const VIDEO_PREVIEW_TIME = 0.001;
+/** Кадр для превью подложки: чуть позже старта, чтобы не снять чёрный первый кадр. */
+export const BACKING_POSTER_TIME = 0.5;
 
 /**
  * Appends `#t=0.001` to a video URL so the first frame shows as a preview.
@@ -66,8 +68,8 @@ export function captureVideoPoster(file: File, timeoutMs = 4000): Promise<string
         try {
           if (video.currentTime > 0) snap();
           else {
-            const duration = Number.isFinite(video.duration) ? video.duration : VIDEO_PREVIEW_TIME;
-            video.currentTime = Math.min(VIDEO_PREVIEW_TIME, Math.max(duration, 0));
+            const duration = Number.isFinite(video.duration) ? video.duration : BACKING_POSTER_TIME;
+            video.currentTime = Math.min(Math.max(duration, 0), BACKING_POSTER_TIME);
           }
         } catch {
           snap();
