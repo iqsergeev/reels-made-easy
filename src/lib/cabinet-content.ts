@@ -142,7 +142,7 @@ export const EMPTY_BRIEF: Brief = {
   product: "",
   audience: "",
   codeWord: "",
-  codeWordMode: "single",
+  codeWordMode: "none",
   codeWordReward: "",
   tone: "ty",
   about: "",

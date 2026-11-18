@@ -77,7 +77,7 @@ describe("AutopostCalendar day screen", () => {
     expect(screen.queryByText("Хук про Челентано")).toBeNull();
     expect(screen.queryByText("Хук из галереи")).toBeNull();
     expect(screen.getByText("Охватный")).toBeInTheDocument();
-    expect(screen.getByText("Из галереи")).toBeInTheDocument();
+    expect(screen.getByText("С заголовками")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Смотреть/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Удалить/ })).toHaveLength(2);

@@ -63,28 +63,14 @@ export type CalendarCaptionSaveResult =
 
 export type CalendarDeleteResult = { ok: true } | { ok: false; error: "scheduled" | "notFound" | "delete" };
 
-export function CalendarReelCard({
-  item,
-  nowMs,
-  timeControl,
-  captionPersistable = true,
-  rewardPersistable = true,
-  tone = "ty",
-  onSave,
-  onSaved,
-  onDelete,
-  connected,
-  onPublish,
-  onOpenProfile,
-  music,
-}: {
+export type CalendarReelCardProps = {
   item: CabinetCalendarItem;
   nowMs: number;
-  /** Кнопка времени (слоты дня) — отдельное действие, клик не открывает редактор. */
+  /** Кнопка времени (слоты дня) - отдельное действие, клик не открывает редактор. */
   timeControl?: ReactNode;
-  /** false — колонки caption ещё нет (до миграции 0017). */
+  /** false - колонки caption ещё нет (до миграции 0017). */
   captionPersistable?: boolean;
-  /** false — колонки code_word_reward ещё нет (до миграции 0018). */
+  /** false - колонки code_word_reward ещё нет (до миграции 0018). */
   rewardPersistable?: boolean;
   tone?: "ty" | "vy";
   onSave: (p: { id: string; caption: string; codeWord: string; reward: string }) => Promise<CalendarCaptionSaveResult>;
@@ -104,7 +90,26 @@ export function CalendarReelCard({
   onOpenProfile?: (section: ProfileTarget) => void;
   /** Музыка из каталога Instagram в окне «Опубликовать». */
   music?: InstagramMusicApi;
-}) {
+  /** tile - превью 9:16 в сетке «Студии»; нажатие открывает плеер и действия. */
+  layout?: "row" | "tile";
+};
+
+export function CalendarReelCard({
+  item,
+  nowMs,
+  timeControl,
+  captionPersistable = true,
+  rewardPersistable = true,
+  tone = "ty",
+  onSave,
+  onSaved,
+  onDelete,
+  connected,
+  onPublish,
+  onOpenProfile,
+  music,
+  layout = "row",
+}: CalendarReelCardProps) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
   const published = item.publishStatus === "published";
@@ -282,6 +287,118 @@ export function CalendarReelCard({
   }
 
   const showToggle = overflow || expanded;
+
+  if (layout === "tile") {
+    return (
+      <div>
+        <button
+          type="button"
+          aria-label={item.hook ? `${t.calendar.watch}: ${item.hook}` : t.calendar.watch}
+          disabled={!item.url}
+          onClick={() => item.url && setWatching(true)}
+          className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
+        >
+          {item.url ? (
+            <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} />
+          ) : null}
+          {item.url ? (
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+              <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white">
+                <Play className="size-5 fill-current" aria-hidden="true" />
+              </span>
+            </span>
+          ) : null}
+        </button>
+        {item.url && (
+          <Dialog open={watching} onOpenChange={setWatching}>
+            <DialogContent
+              className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10"
+              aria-describedby={undefined}
+            >
+              <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
+              <div className="aspect-[9/16] max-h-[70vh] w-full overflow-hidden rounded-md bg-black">
+                {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl} />}
+              </div>
+              {item.hook ? <p className="text-[13px] font-semibold leading-snug">{item.hook}</p> : null}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {canPublish && (
+                  <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" onClick={() => setPublishing(true)}>
+                    {t.calendar.publish}
+                  </Button>
+                )}
+                {!canPublish && onPublish && item.batchId && buttonState === "published" && (
+                  <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
+                    {t.calendar.publishDone}
+                  </Button>
+                )}
+                {!canPublish && onPublish && item.batchId && buttonState === "scheduled" && (
+                  <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
+                    {t.calendar.publishQueued}
+                  </Button>
+                )}
+                {(item.downloadUrl || item.url) && (
+                  <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[12px]">
+                    <a href={item.downloadUrl || item.url} download="reel.mp4" target="_blank" rel="noreferrer">
+                      <Download aria-hidden="true" /> {t.calendar.download}
+                    </a>
+                  </Button>
+                )}
+                {onDelete && !deleteBlocked && !confirmDelete && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2.5 text-[12px] text-muted-foreground hover:text-destructive"
+                    onClick={() => {
+                      setConfirmDelete(true);
+                      setDeleteError("");
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" /> {t.calendar.delete}
+                  </Button>
+                )}
+              </div>
+              {confirmDelete && (
+                <div className="rounded-md border border-border bg-muted/40 p-2" role="group">
+                  <p className="text-[12px] leading-snug text-foreground">{t.calendar.deleteConfirm}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Button type="button" variant="destructive" size="sm" className="h-8 px-2.5 text-[12px]" disabled={deleting} onClick={() => void removeReel()}>
+                      {deleting && <LoaderCircle className="size-4 animate-spin" />}
+                      {t.calendar.deleteYes}
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled={deleting} onClick={() => setConfirmDelete(false)}>
+                      {t.calendar.deleteNo}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {deleteError && <p role="alert" className="text-[12px] text-destructive">{deleteError}</p>}
+            </DialogContent>
+          </Dialog>
+        )}
+        {canPublish && (
+          <PublishTargetsDialog
+            open={publishing}
+            onOpenChange={(open) => {
+              setPublishing(open);
+              if (!open) {
+                setPublishError(null);
+                setMusicNeedFacebook(false);
+              }
+            }}
+            connected={networks}
+            publications={publications}
+            mode="now"
+            busy={publishBusy}
+            error={publishError}
+            onConfirm={(platforms, track) => void sendPublish(platforms, track)}
+            {...(music ? { music, musicNeedFacebook } : {})}
+            {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <div

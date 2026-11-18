@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.30",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Вкладка «Ролики с заголовками»: готовые ролики показываются сеткой, а «Загрузить ещё» по-прежнему запускает новую сборку",
+        "«Без кодового слова» стоит первым и выбирается сразу",
+        "Надпись ниши в шапке открывает раздел «Ниша» в профиле",
+      ],
+      en: [
+        "The Reels with hooks tab shows finished reels in a grid, and Upload more still starts a new build",
+        "No code word is first in the list and is selected by default",
+        "The niche label in the header opens the Niche section in Profile",
+      ],
+    },
+  },
+
+  {
     version: "1.29",
     date: "2026-11-18",
     bullets: {

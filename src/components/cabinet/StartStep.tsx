@@ -70,7 +70,7 @@ export function StartStep({
   demoRemaining,
   onUploaded,
   codeWord = "",
-  codeWordMode = "single",
+  codeWordMode = "none",
   codeWordReward = "",
   onCodeWord,
   rewardPersistable = true,

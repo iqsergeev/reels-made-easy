@@ -154,7 +154,7 @@ describe("CalendarReelCard", () => {
     });
   });
 
-  it("shows a type chip: Охватный, Из галереи or Экспертный", () => {
+  it("shows a type chip: Охватный, С заголовками or Экспертный", () => {
     const { unmount } = render(
       <LangProvider initialLang="ru" initialSource="saved">
         <CalendarReelCard item={item({ kind: "reach" })} nowMs={nowMs} timeControl="09:00" onSave={vi.fn()} />
@@ -172,7 +172,7 @@ describe("CalendarReelCard", () => {
 
   it("defaults the fixture to the ordinary type chip", () => {
     renderCard();
-    expect(screen.getByText("Из галереи")).toBeInTheDocument();
+    expect(screen.getByText("С заголовками")).toBeInTheDocument();
   });
 
   it("puts a play button on the thumbnail and opens the same player as before", () => {
@@ -306,3 +306,17 @@ describe("CalendarReelCard", () => {
   });
 
 });
+
+  it("renders a 9:16 tile that opens the reel and its actions", () => {
+    renderCard({
+      layout: "tile",
+      item: item({ hook, url: "https://x/reel.mp4", downloadUrl: "https://x/reel.dl.mp4" }),
+      onPublish: vi.fn(),
+    });
+    const tile = screen.getByRole("button", { name: /Смотреть/ });
+    expect(tile.className).toMatch(/aspect-\[9\/16\]/);
+    expect(tile.className).toMatch(/rounded-xl/);
+    fireEvent.click(tile);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
+  });
