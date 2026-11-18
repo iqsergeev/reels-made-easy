@@ -14,6 +14,72 @@ export type Database = {
   }
   public: {
     Tables: {
+      account_addons: {
+        Row: {
+          created_at: string
+          currency: string | null
+          expires_at: string | null
+          id: string
+          last_contract_id: string | null
+          lava_contract_id: string | null
+          lava_event_at: string | null
+          platform: string | null
+          source: string
+          status: string
+          updated_at: string
+          user_id: string
+          zernio_account_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          currency?: string | null
+          expires_at?: string | null
+          id?: string
+          last_contract_id?: string | null
+          lava_contract_id?: string | null
+          lava_event_at?: string | null
+          platform?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+          zernio_account_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          currency?: string | null
+          expires_at?: string | null
+          id?: string
+          last_contract_id?: string | null
+          lava_contract_id?: string | null
+          lava_event_at?: string | null
+          platform?: string | null
+          source?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+          zernio_account_id?: string | null
+        }
+        Relationships: []
+      }
+      app_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
       email_verification_tokens: {
         Row: {
           created_at: string
@@ -695,6 +761,21 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_lava_addon: {
+        Args: {
+          p_by_offer: boolean
+          p_contract_id: string
+          p_contract_ids: string[]
+          p_currency: string | null
+          p_email: string
+          p_event_at: string
+          p_expires_at: string
+          p_status: string
+        }
+        Returns: string
+      }
+      enable_account_addons: { Args: { p_offer_id: string }; Returns: number }
+      grandfather_account_addons: { Args: never; Returns: number }
       apply_lava_subscription: {
         Args: {
           p_contract_id: string

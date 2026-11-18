@@ -7,6 +7,7 @@ import { canAutoScheduleOutput, publicationsFromZernioPost } from "./publish-sta
 import { isMissingColumn } from "./reel-batches.functions";
 import { hasActiveSubscription } from "./subscription";
 import { trialParams } from "./instagram-trial";
+import { coveredAccountIds } from "./account-addons";
 import type { HookLang } from "./cabinet-content";
 import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
 
@@ -49,6 +50,9 @@ export async function autoScheduleFreshOutputs(p: {
     instagram: profile?.zernio_account_id ?? null,
     tiktok: (profile as { zernio_tiktok_account_id?: string | null } | null)?.zernio_tiktok_account_id ?? null,
   };
+  // Доплата за аккаунт (0039): без неё автопубликации в этот аккаунт нет, ролик остаётся в календаре.
+  const { loadPublishAccess } = await import("./account-addons.server");
+  Object.assign(ids, coveredAccountIds(ids, await loadPublishAccess(p.admin, p.userId, ids)));
   const connected = {
     instagram: ids.instagram ? { username: "" } : null,
     tiktok: ids.tiktok ? { username: "" } : null,

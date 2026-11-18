@@ -98,6 +98,10 @@ import {
   type FunnelState,
 } from "@/lib/new-user-funnel";
 import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
+import { startAddonCheckout } from "@/lib/account-addons.functions";
+import type { PublishAccess } from "@/lib/account-addons";
+import { PublishAccessContext, type PublishAccessUi } from "@/components/cabinet/publish-access-context";
+import type { SocialAddonState } from "@/lib/social-networks";
 import { cn } from "@/lib/utils";
 import { regularReadyItems } from "@/lib/regular-ready-items";
 import {
@@ -179,6 +183,10 @@ function CabinetPage() {
   /** Страница Facebook (Zernio): название страницы или null. */
   const [facebook, setFacebook] = useState<{ pageName: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
+  /** Доплата за аккаунт автопубликации (0039): включена ли и что оплачено. */
+  const [addons, setAddons] = useState<PublishAccess>({ enforced: false, accounts: {} });
+  const [addonBusy, setAddonBusy] = useState<SocialNetworkId | null>(null);
+  const [addonNotice, setAddonNotice] = useState<{ network: SocialNetworkId | null; kind: "ok" | "error"; text: string } | null>(null);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
   /** «Продлить»: платный открыл оплату в разделе «Тариф» — показываем карточку оплаты. */
@@ -205,6 +213,7 @@ function CabinetPage() {
   const igBusy = Boolean(socialStatus.instagram?.busy);
   const igError = socialStatus.instagram?.error ?? null;
   const startConnect = useServerFn(startInstagramConnect);
+  const addonCheckout = useServerFn(startAddonCheckout);
   const finishConnect = useServerFn(finishInstagramConnect);
   const finishFbConnect = useServerFn(finishFacebookConnect);
   const relinkAccount = useServerFn(relinkExistingAccount);
@@ -698,6 +707,24 @@ function CabinetPage() {
     }
   };
 
+  /** Возврат с оплаты доплаты за аккаунт: статус меняет вебхук, несколько раз обновляем состояние. */
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("addon");
+    if (!result) return;
+    params.delete("addon");
+    const rest = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    if (result !== "success") return;
+    let tries = 0;
+    const id = setInterval(() => {
+      tries += 1;
+      void refreshRef.current?.(false);
+      if (tries >= 8) clearInterval(id);
+    }, 4000);
+    return () => clearInterval(id);
+  }, []);
+
   /** Возврат со страницы оплаты: подписку открывает вебхук, поэтому ждём его. */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -770,6 +797,7 @@ function CabinetPage() {
       setTiktok(st.tiktok);
       setFacebook(st.facebook);
       setAutopostActive(st.autopostActive);
+      setAddons(st.addons ?? { enforced: false, accounts: {} });
       setSubscriptionExpiresAt(st.subscriptionExpiresAt);
       setCalendarItems(st.calendar);
       setPostingSlots(st.postingSlots);
@@ -1085,7 +1113,48 @@ function CabinetPage() {
     openSubscription();
   };
 
+  /** «Оплатить автопубликацию - 600 ₽/мес»: своя подписка lava.top на этот аккаунт. */
+  const payAddon = async (network: SocialNetworkId) => {
+    setAddonBusy(network);
+    setAddonNotice(null);
+    try {
+      const res = await addonCheckout({
+        data: { platform: network, currency: lang === "en" ? "USD" : "RUB", origin: window.location.origin },
+      });
+      if (res.ok && "paymentUrl" in res && res.paymentUrl) {
+        window.location.href = res.paymentUrl;
+        return;
+      }
+      if (res.ok) {
+        setAddonNotice({ network, kind: "ok", text: "assigned" in res ? t.addons.assigned : t.addons.already });
+        void refreshRef.current?.(false);
+      } else {
+        setAddonNotice({ network, kind: "error", text: t.serverError(res.error) });
+      }
+    } catch {
+      setAddonNotice({ network, kind: "error", text: t.serverError("Не удалось создать оплату, попробуй ещё раз") });
+    }
+    setAddonBusy(null);
+  };
+
+  const addonState = (network: SocialNetworkId): SocialAddonState | undefined => {
+    const access = addons.accounts[network];
+    if (!addons.enforced || !access) return undefined;
+    return {
+      access,
+      onPay: () => void payAddon(network),
+      busy: addonBusy === network,
+      notice: addonNotice && addonNotice.network === network ? { kind: addonNotice.kind, text: addonNotice.text } : null,
+    };
+  };
+
+  const publishAccessUi: PublishAccessUi = {
+    ...addons,
+    onOpenAddons: (network) => openProfile(network),
+  };
+
   return (
+    <PublishAccessContext.Provider value={publishAccessUi}>
     <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
     <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
     <AutopilotMusicApiContext.Provider value={autopilotMusicEditable ? autopilotMusicApi : null}>
@@ -1478,12 +1547,15 @@ function CabinetPage() {
               igMusicAccess={igMusicAccess}
               onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
               onDisconnect={() => void disconnectNetwork("instagram")}
+              addonsEnforced={addons.enforced}
+              igAddon={addonState("instagram")}
               tiktok={{
                 username: tiktok?.username ?? "",
                 busy: Boolean(socialStatus.tiktok?.busy),
                 error: socialStatus.tiktok?.error ?? null,
                 errorText: socialStatus.tiktok?.errorText ?? null,
                 onDisconnect: () => void disconnectNetwork("tiktok"),
+                ...(addonState("tiktok") ? { addon: addonState("tiktok")! } : {}),
               }}
               facebook={{
                 username: facebook?.pageName ?? "",
@@ -1493,6 +1565,7 @@ function CabinetPage() {
                 onConnect: () => void connectNetwork("facebook"),
                 onDisconnect: () => void disconnectNetwork("facebook"),
                 connectEnabled: autopostActive,
+                ...(addonState("facebook") ? { addon: addonState("facebook")! } : {}),
               }}
             />
           )}
@@ -1530,5 +1603,6 @@ function CabinetPage() {
     </AutopilotMusicApiContext.Provider>
     </ReelsModeApiContext.Provider>
     </ReelsModeDefaultContext.Provider>
+    </PublishAccessContext.Provider>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,8 +15,11 @@ import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import { InstagramMusicPicker } from "./InstagramMusicPicker";
 import { InstagramReelsModePicker } from "./InstagramReelsModePicker";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
+import { addonPrice, withoutLocked } from "@/lib/account-addons";
+import { useLang } from "@/lib/i18n";
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
+const NO_LOCKED: PublishNetwork[] = [];
 
 const networkTitle = (t: ReturnType<typeof useT>, network: PublishNetwork) =>
   network === "instagram"
@@ -44,6 +47,7 @@ export function PublishTargetsDialog({
   music,
   musicNeedFacebook = false,
   reelsDefault,
+  locked = NO_LOCKED,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -63,17 +67,21 @@ export function PublishTargetsDialog({
   musicNeedFacebook?: boolean;
   /** Режим Reels по умолчанию из «Профиля»: в окне можно поменять для этой публикации. Без него блока нет. */
   reelsDefault?: InstagramReelsSetting;
+  /** Подключённые сети без доплаты за аккаунт: видны, но выбрать нельзя. */
+  locked?: PublishNetwork[];
 }) {
   const t = useT();
-  const openTargets = availablePublishTargets(connected, publications);
-  const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(connected).filter((n) => openTargets.includes(n)));
+  const { lang } = useLang();
+  const openConnected = useMemo(() => withoutLocked(connected, locked) as ConnectedNetworks, [connected, locked]);
+  const openTargets = availablePublishTargets(openConnected, publications);
+  const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(openConnected).filter((n) => openTargets.includes(n)));
 
   const [track, setTrack] = useState<MusicChoice | null>(null);
   const [reels, setReels] = useState<InstagramReelsSetting | undefined>(reelsDefault);
 
   useEffect(() => {
-    if (open) setSelected(availablePublishTargets(connected, publications));
-  }, [open, connected, publications]);
+    if (open) setSelected(availablePublishTargets(openConnected, publications));
+  }, [open, openConnected, publications]);
 
   useEffect(() => {
     if (!open) setTrack(null);
@@ -87,7 +95,7 @@ export function PublishTargetsDialog({
   const withInstagram = selected.includes("instagram");
 
   const toggle = (network: PublishNetwork, on: boolean) => {
-    if (!connected[network] || !openTargets.includes(network)) return;
+    if (!openConnected[network] || !openTargets.includes(network)) return;
     setSelected((cur) => (on ? [...new Set([...cur, network])] : cur.filter((item) => item !== network)));
   };
 
@@ -103,7 +111,8 @@ export function PublishTargetsDialog({
             const account = connected[network] ?? null;
             const pub = publications.find((row) => row.platform === network);
             const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
-            const enabled = Boolean(account) && !taken;
+            const isLocked = locked.includes(network);
+            const enabled = Boolean(account) && !taken && !isLocked;
             const checked = enabled && selected.includes(network);
             const id = `publish-${network}`;
             return (
@@ -121,7 +130,11 @@ export function PublishTargetsDialog({
                 />
                 <span className="min-w-0 flex-1 text-sm">
                   <span className="block text-[15px] font-semibold">{networkTitle(t, network)}</span>
-                  {account && taken ? (
+                  {account && isLocked && !taken ? (
+                    <span className="mt-0.5 block text-muted-foreground" data-testid={`publish-locked-${network}`}>
+                      {handle(network, account.username)} · {t.addons.dialogLocked(addonPrice(lang))}
+                    </span>
+                  ) : account && taken ? (
                     <span className="mt-0.5 block text-muted-foreground">
                       {handle(network, account.username)} · {pub?.status === "published" ? t.calendar.alreadyPublished : pub?.status === "publishing" ? t.calendar.alreadyPublishing : t.calendar.alreadyScheduled}
                     </span>

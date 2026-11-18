@@ -1,3 +1,4 @@
+import type { AccountAccess } from "./account-addons";
 /** Список соцсетей в «Профиле». Новый ряд - новая запись здесь (и данные аккаунта, если сеть уже умеем подключать). */
 export const SOCIAL_NETWORKS = [
   {
@@ -46,6 +47,16 @@ export type SocialAccountState = {
   musicAccess?: "available" | "needs_facebook" | null;
   /** Instagram: переподключить через вход Facebook (музыка из каталога). */
   onReconnectFacebook?: () => void;
+  /** Доплата за аккаунт автопубликации (600 ₽/мес): статус и оплата. Без неё строки нет. */
+  addon?: SocialAddonState;
+};
+
+export type SocialAddonState = {
+  access: AccountAccess;
+  onPay?: () => void;
+  busy?: boolean;
+  /** Ошибка или итог оплаты под строкой. */
+  notice?: { kind: "ok" | "error"; text: string } | null;
 };
 
 /** «Переподключить через Facebook» - только когда каталог музыки прямо ответил, что нужен вход через Facebook. */

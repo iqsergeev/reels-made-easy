@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { ADDON_REQUIRED_ERROR, coveredAccountIds, type PublishAccess } from "./account-addons";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
@@ -169,6 +170,20 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .maybeSingle();
     const facebookRow = fbError && isMissingColumn(fbError) ? null : fb;
     if (fbError && !isMissingColumn(fbError)) console.error("cabinet facebook failed", fbError);
+    // Доплата за аккаунт автопубликации (0039): что оплачено по каждой подключённой сети.
+    let addons: PublishAccess = { enforced: false, accounts: {} };
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { loadPublishAccess } = await import("./account-addons.server");
+      const loaded = await loadPublishAccess(supabaseAdmin, context.userId, {
+        instagram: insta?.zernio_account_id ?? null,
+        tiktok: tiktokRow?.zernio_tiktok_account_id ?? null,
+        facebook: facebookRow?.zernio_facebook_account_id ?? null,
+      });
+      addons = { enforced: loaded.enforced, accounts: loaded.accounts };
+    } catch (e) {
+      console.error("cabinet addons failed", e instanceof Error ? e.message : "error");
+    }
     // Своё время слотов (0015): до миграции колонки нет — слоты по умолчанию, сохранять нельзя.
     const { data: slotRow, error: slotError } = await db
       .from("profiles")
@@ -565,6 +580,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       tiktok: tiktokRow?.zernio_tiktok_account_id ? { username: tiktokRow.tiktok_username ?? "" } : null,
       facebook: facebookRow?.zernio_facebook_account_id ? { pageName: facebookRow.facebook_page_name ?? "" } : null,
       autopostActive,
+      /** Доплата за аккаунт автопубликации: включена ли и что оплачено по сетям. */
+      addons,
       /** Конец оплаченного периода (profiles.subscription_expires_at) — только при активной подписке. */
       subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
       calendar,
@@ -727,14 +744,24 @@ export const publishOutputs = createServerFn({ method: "POST" })
       ids.tiktok = null;
       ids.facebook = null;
     }
+    // Доплата за аккаунт (0039): без неё в аккаунт не публикуем. Пока доплата не включена - как раньше.
+    const { loadPublishAccess } = await import("./account-addons.server");
+    const access = await loadPublishAccess(supabaseAdmin, context.userId, ids);
+    const lockedNetworks = (Object.keys(ids) as PublishNetwork[]).filter(
+      (network) => ids[network] && access.accounts[network]?.covered === false,
+    );
+    Object.assign(ids, coveredAccountIds(ids, access));
     const connected = {
       instagram: ids.instagram ? { username: "" } : null,
       tiktok: ids.tiktok ? { username: "" } : null,
       facebook: ids.facebook ? { username: "" } : null,
     };
     const requested: PublishNetwork[] = data.platforms ?? defaultPublishTargets(connected);
-    if (!resolvePublishAccounts(requested, ids).length)
+    if (!resolvePublishAccounts(requested, ids).length) {
+      if (lockedNetworks.some((network) => !data.platforms || data.platforms.includes(network)))
+        return { ok: false as const, error: ADDON_REQUIRED_ERROR };
       return { ok: false as const, error: "Подключи Instagram, TikTok или Facebook в «Профиле», чтобы публиковать." };
+    }
 
     // Музыка: перепроверяем трек перед публикацией (Meta мог его убрать), иначе пост упадёт.
     let instagramAudio: ReturnType<typeof audioConfiguration> | undefined;

@@ -48,6 +48,9 @@ import { formatSlotStamp } from "@/lib/calendar-slots";
 import { publishedStamp } from "@/lib/ready-archive";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
+import { AddonPostPrompt } from "./AddonPostPrompt";
+import { usePublishAccess } from "./publish-access-context";
+import { lockedNetworks, withoutLocked } from "@/lib/account-addons";
 import { useReelsModeDefault } from "./reels-mode-context";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
@@ -150,7 +153,12 @@ export function CalendarReelCard({
   const networks = connected ?? { instagram: null, tiktok: null };
   const visibleCaption = stripLeadingHook(item.caption, item.hook);
   const publications = item.publications ?? EMPTY_PUBLICATIONS;
-  const buttonState = publishButtonState(networks, publications);
+  // Доплата за аккаунт (0039): в аккаунты без неё «Опубликовать» нет, только выложить самому.
+  const publishAccess = usePublishAccess();
+  const locked = lockedNetworks(networks, publishAccess);
+  const publishNetworks = withoutLocked(networks, locked) as ConnectedNetworks;
+  const buttonState = publishButtonState(publishNetworks, publications);
+  const addonPrompt = locked.length > 0 && buttonState === "hidden" && !published && !scheduled;
   const canPublish = Boolean(onPublish && item.batchId && buttonState === "publish");
 
   async function removeReel() {
@@ -378,6 +386,9 @@ export function CalendarReelCard({
                   </Button>
                 )}
               </div>
+              {addonPrompt && locked[0] && (
+                <AddonPostPrompt caption={visibleCaption} due={past} network={locked[0]} />
+              )}
               {confirmDelete && (
                 <div className="rounded-md border border-border bg-muted/40 p-2" role="group">
                   <p className="text-[12px] leading-snug text-foreground">{t.calendar.deleteConfirm}</p>
@@ -407,6 +418,7 @@ export function CalendarReelCard({
               }
             }}
             connected={networks}
+            locked={locked}
             publications={publications}
             mode="now"
             busy={publishBusy}
@@ -662,6 +674,9 @@ export function CalendarReelCard({
             </Button>
           )}
         </div>
+        {addonPrompt && locked[0] && (
+          <AddonPostPrompt className="mt-2" caption={visibleCaption} due={past} network={locked[0]} />
+        )}
         {confirmDelete && (
           <div className="mt-2 rounded-md border border-border bg-muted/40 p-2" onClick={stop} role="group">
             <p className="text-[12px] leading-snug text-foreground">{t.calendar.deleteConfirm}</p>
@@ -726,6 +741,7 @@ export function CalendarReelCard({
               }
             }}
             connected={networks}
+            locked={locked}
             publications={publications}
             mode="now"
             busy={publishBusy}

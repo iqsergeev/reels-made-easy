@@ -6,7 +6,7 @@ import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
-import type { SocialAccountState } from "@/lib/social-networks";
+import type { SocialAccountState, SocialAddonState } from "@/lib/social-networks";
 
 export type ProfileSettingsProps = {
   brief: Brief;
@@ -30,6 +30,10 @@ export type ProfileSettingsProps = {
   igMusicAccess?: "available" | "needs_facebook" | null;
   /** «Переподключить через Facebook» - нужно для музыки из каталога Instagram. */
   onReconnectFacebook?: () => void;
+  /** Доплата за аккаунт автопубликации включена: подсказка о цене под «Соцсетями». */
+  addonsEnforced?: boolean;
+  /** Доплата за Instagram: статус и «Оплатить автопубликацию». */
+  igAddon?: SocialAddonState | undefined;
   /** false - не грузить реферальный блок (тесты без сервера). */
   showReferral?: boolean;
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
@@ -79,10 +83,12 @@ export function ProfileSettings(p: ProfileSettingsProps) {
             connectEnabled: p.autopostActive,
             musicAccess: p.igMusicAccess ?? null,
             ...(p.onReconnectFacebook ? { onReconnectFacebook: p.onReconnectFacebook } : {}),
+            ...(p.igAddon ? { addon: p.igAddon } : {}),
           },
           tiktok: p.tiktok ?? { username: p.tiktokUsername ?? "" },
           ...(p.facebook ? { facebook: p.facebook } : {}),
         }}
+        addonsEnforced={Boolean(p.addonsEnforced)}
       />
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
