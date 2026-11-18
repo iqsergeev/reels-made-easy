@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.23",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Соцсетях» видно, доступна ли музыка из каталога Instagram",
+        "Если трек нельзя послушать в кабинете, его можно открыть в Instagram",
+      ],
+      en: [
+        "Social networks now show whether Instagram catalog music is available",
+        "If a track has no preview here, you can open it on Instagram",
+      ],
+    },
+  },
+  {
     version: "1.22",
     date: "2026-11-18",
     bullets: {

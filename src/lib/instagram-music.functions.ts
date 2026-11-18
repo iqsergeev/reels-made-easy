@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   MUSIC_QUERY_MAX,
-  type InstagramLoginMethod,
+  type MusicAccess,
   type MusicSearchResult,
 } from "./instagram-music";
 
@@ -37,18 +37,22 @@ export const searchInstagramMusic = createServerFn({ method: "POST" })
     return res;
   });
 
-/** Как подключён Instagram (вход через Instagram или Facebook). null - нет аккаунта или Zernio не ответил. */
-export const getInstagramLoginMethod = createServerFn({ method: "GET" })
+/**
+ * Доступна ли музыка из каталога Instagram своему аккаунту (проба каталога, кэш 30 минут).
+ * null - нет аккаунта или Zernio ответил чем-то кроме 200 / instagram_audio_requires_facebook_login.
+ */
+export const getInstagramMusicAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ method: InstagramLoginMethod | null }> => {
+  .inputValidator((d: unknown) => z.object({ fresh: z.boolean().default(false) }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<{ access: MusicAccess | null }> => {
     const key = process.env["ZERNIO_API_KEY"];
-    if (!key) return { method: null };
-    const { profileId, accountId } = await ownInstagram(context.userId);
-    if (!profileId || !accountId) return { method: null };
-    const { instagramAccountLoginMethod } = await import("./zernio.server");
+    if (!key) return { access: null };
+    const { accountId } = await ownInstagram(context.userId);
+    if (!accountId) return { access: null };
+    const { probeInstagramMusic } = await import("./zernio.server");
     try {
-      return { method: await instagramAccountLoginMethod(key, profileId, accountId) };
+      return { access: await probeInstagramMusic(key, accountId, { fresh: data.fresh }) };
     } catch {
-      return { method: null };
+      return { access: null };
     }
   });
