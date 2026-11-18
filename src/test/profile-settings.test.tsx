@@ -148,7 +148,7 @@ describe("ProfileSettings", () => {
     expect(screen.queryByText("Реферальная ссылка")).toBeNull();
     expect(screen.queryByText(/Скоро здесь появится/)).toBeNull();
     expect(document.getElementById(profileAnchor("referral"))).toBeNull();
-    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "tiktok", "facebook", "referral"]);
+    expect(PROFILE_SECTIONS).toEqual(["autopilot", "niche", "instagram", "tiktok", "facebook", "referral"]);
     // Тариф и оплата переехали в «Подписку» (меню аккаунта).
     expect(screen.queryByText("Тариф")).toBeNull();
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
@@ -156,6 +156,27 @@ describe("ProfileSettings", () => {
     expect(screen.queryByLabelText("account-settings")).toBeNull();
     expect(screen.queryByText("Язык / Language")).toBeNull();
     expect(screen.queryByText("Документы")).toBeNull();
+  });
+
+  it("puts the autopilot settings card at the very top, before the niche", () => {
+    const onToggle = vi.fn();
+    profile({
+      autopilot: {
+        enabled: true,
+        available: true,
+        tomorrowReady: 2,
+        tomorrowNeeded: 3,
+        shortage: false,
+        onToggle,
+      },
+    });
+    const card = document.getElementById(profileAnchor("autopilot"));
+    const niche = document.getElementById(profileAnchor("niche"));
+    expect(card && niche).toBeTruthy();
+    expect(card!.compareDocumentPosition(niche!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("profile-autopilot")).toBeInTheDocument();
+    expect(screen.getByText(ru.backings.autopilot)).toBeInTheDocument();
+    expect(screen.getByLabelText(ru.backings.autopilotAria(true))).toBeChecked();
   });
 
   it("shows a connected TikTok username without connect or disconnect buttons", () => {

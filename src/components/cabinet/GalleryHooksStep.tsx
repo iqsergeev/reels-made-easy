@@ -1,13 +1,24 @@
 import { Sparkles } from "lucide-react";
-import { Button, cabinetCtaClass, cabinetStickyBarClass } from "@/components/ui/button";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { uploadLimits } from "@/lib/upload-limits";
 import type { ReachBacking } from "@/lib/reach-section.functions";
 import type { UploadedClip } from "./StartStep";
+import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
+import type { AutopilotPanelState } from "./AutopilotPanel";
+
+export type GalleryHooksAutopilot = Pick<
+  AutopilotPanelState,
+  "enabled" | "available" | "tomorrowReady" | "tomorrowNeeded" | "busy"
+> & {
+  onEnable: () => void;
+  onOpen: () => void;
+};
 
 /**
- * Вкладка «Ролики с заголовками»: только подсказка про нишу и «Наложить хуки».
- * Подложки берём из общего блока «Ваши подложки» над вкладками (выбранные галочкой),
+ * Вкладка «Ролики с заголовками»: вверху «Студии» подсказка про нишу
+ * и выбор из двух действий - включить автопилот или «Создать видео».
+ * Подложки берём из общего блока «Ваши подложки» ниже (выбранные галочкой),
  * дальше - прежний экран хуков и сборка.
  */
 export function GalleryHooksStep({
@@ -17,6 +28,7 @@ export function GalleryHooksStep({
   demoRemaining,
   onOpenNiche,
   onApply,
+  autopilot,
 }: {
   nicheLabel: string;
   hasNiche: boolean;
@@ -26,6 +38,8 @@ export function GalleryHooksStep({
   demoRemaining?: number | undefined;
   onOpenNiche: () => void;
   onApply: (clips: UploadedClip[]) => void;
+  /** Если автопилот доступен: кнопка включения или индикатор «Автопилот включён». */
+  autopilot?: GalleryHooksAutopilot | undefined;
 }) {
   const t = useT();
   const limits = uploadLimits({ remaining: demoRemaining });
@@ -40,7 +54,11 @@ export function GalleryHooksStep({
   };
 
   return (
-    <section aria-label={t.gallery.title} className="max-w-[760px]">
+    <section
+      aria-label={t.gallery.title}
+      data-testid="studio-choice"
+      className="mb-6 max-w-[760px] rounded-2xl border border-border bg-card p-4"
+    >
       <p className="text-sm">
         {hasNiche ? t.gallery.nicheHint(nicheLabel) : t.gallery.nicheNone}{" "}
         <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
@@ -51,8 +69,31 @@ export function GalleryHooksStep({
         {taken.length ? t.gallery.picked(taken.length) : t.gallery.needPick}
         {over ? ` ${t.gallery.overLimit(limits.max)}` : ""}
       </p>
-      <div className={cabinetStickyBarClass} data-sticky-cta="">
-        <Button variant="hero" size="xl" className={`sm:w-auto ${cabinetCtaClass}`} disabled={!taken.length} onClick={apply}>
+      {/* data-sticky-cta: пока этот блок на экране, плашку «Оформить подписку» не дублируем снизу. */}
+      <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" data-sticky-cta="">
+        {autopilot?.available &&
+          (autopilot.enabled ? (
+            <AutopilotStatusIndicator state={autopilot} onOpen={autopilot.onOpen} />
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="xl"
+              className={`sm:w-auto ${cabinetCtaClass}`}
+              disabled={autopilot.busy}
+              onClick={autopilot.onEnable}
+            >
+              {t.backings.enableAutopilot}
+            </Button>
+          ))}
+        <Button
+          type="button"
+          variant="hero"
+          size="xl"
+          className={`sm:w-auto ${cabinetCtaClass}`}
+          disabled={!taken.length}
+          onClick={apply}
+        >
           <Sparkles aria-hidden="true" />
           {t.gallery.apply}
         </Button>

@@ -1048,7 +1048,7 @@ function CabinetPage() {
     hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
   });
   const mainRef = useRef<HTMLElement | null>(null);
-  // Пока на экране своя липкая кнопка («Собрать…», «Наложить хуки»), вторую плашку не ставим.
+  // Пока на экране своя основная кнопка («Собрать…», «Создать видео»), вторую плашку не ставим.
   const stickyCtaShown = useStickyCtaPresent(mainRef);
   const subscribeBarShown =
     loaded &&
@@ -1167,6 +1167,30 @@ function CabinetPage() {
             />
           )}
 
+          {/* Вверху «Студии»: ниша и выбор «Включить автопилот» / «Создать видео». */}
+          {studioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
+            <GalleryHooksStep
+              nicheLabel={nicheLabel}
+              hasNiche={Boolean(brief.niche)}
+              selected={backingStore.selected}
+              demoRemaining={plan === "active" ? undefined : demoRemaining}
+              onOpenNiche={() => openProfile("niche")}
+              onApply={(next) => {
+                setClips(next);
+                go("hooks");
+              }}
+              {...(autopilotPanel
+                ? {
+                    autopilot: {
+                      ...autopilotPanel,
+                      onEnable: () => void changeAutopilot(true),
+                      onOpen: () => openProfile("autopilot"),
+                    },
+                  }
+                : {})}
+            />
+          )}
+
           {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками. */}
           {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && (
             <SharedBackings
@@ -1176,7 +1200,6 @@ function CabinetPage() {
                   ? () => startReadyUpload.current?.()
                   : undefined
               }
-              {...(autopilotPanel ? { autopilot: autopilotPanel } : {})}
             />
           )}
 
@@ -1245,20 +1268,7 @@ function CabinetPage() {
             <DemoPaywall onOpenPlan={() => openProfile("plan")} />
           )}
 
-          {/* «Ролики с заголовками»: подложки из общего блока, тут только ниша и «Наложить хуки». */}
-          {studioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
-            <GalleryHooksStep
-              nicheLabel={nicheLabel}
-              hasNiche={Boolean(brief.niche)}
-              selected={backingStore.selected}
-              demoRemaining={plan === "active" ? undefined : demoRemaining}
-              onOpenNiche={() => openProfile("niche")}
-              onApply={(next) => {
-                setClips(next);
-                go("hooks");
-              }}
-            />
-          )}
+
 
           {studioKind === "regular" && loaded && screen === "hooks" && clips.length > 0 && (
             <HookPreview
@@ -1419,15 +1429,7 @@ function CabinetPage() {
               connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
               music={musicApi}
               {...(autopilotPanel
-                ? {
-                    autopilot: {
-                      ...autopilotPanel,
-                      onUploadMore: () => {
-                        changeStudioKind(DEFAULT_STUDIO_KIND);
-                        openSection("start");
-                      },
-                    },
-                  }
+                ? { autopilot: { ...autopilotPanel, onOpen: () => openProfile("autopilot") } }
                 : {})}
               onPublish={async ({ id, batchId, platforms, mode, music, reels }) => {
                 const res = await publishReels({
@@ -1452,6 +1454,17 @@ function CabinetPage() {
 
           {loaded && screen === "profile" && (
             <ProfileSettings
+              {...(autopilotPanel
+                ? {
+                    autopilot: {
+                      ...autopilotPanel,
+                      onUploadMore: () => {
+                        changeStudioKind(DEFAULT_STUDIO_KIND);
+                        openSection("start");
+                      },
+                    },
+                  }
+                : {})}
               brief={brief}
               onBriefChange={patchBrief}
               onBriefSave={() => persistBrief(brief)}

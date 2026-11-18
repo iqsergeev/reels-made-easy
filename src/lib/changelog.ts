@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.43",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Настройки автопилота, режима Reels и музыки переехали в самый верх «Профиля»",
+        "В «Библиотеке» строка «Автопилот включён» или «Автопилот выключен» открывает эти настройки",
+        "В «Студии» вверху выбор: «Включить автопилот» или «Создать видео»",
+      ],
+      en: [
+        "Autopilot, Reels mode and music settings moved to the top of Profile",
+        "In Library, the Autopilot is on or Autopilot is off line opens those settings",
+        "At the top of Studio you choose: Turn on Autopilot or Create video",
+      ],
+    },
+  },
+
+  {
     version: "1.42",
     date: "2026-11-18",
     bullets: {
