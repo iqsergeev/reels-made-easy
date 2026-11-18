@@ -213,6 +213,9 @@ const ru = {
   justPaid: (female: boolean) => `только что оформил${female ? "а" : ""} подписку`,
   hide: "Скрыть",
   // Demo
+  demoHeading: "Видео из галереи создаются на автопилоте",
+  // 30, не 60: в продукте на каждую подложку встаёт один хук, готовых роликов столько же, сколько подложек.
+  demoLead: "Смотри пример: ты загрузил 30 подложек, на них встали 30 хуков - и у тебя уже 30 готовых рилс к выкладке.",
   demoHooks: "30 хуков",
   demoHooksSub: "тексты, которые цепляют",
   demoBacks: "30 подложек",
@@ -462,6 +465,8 @@ const en: Content = {
   news: "I agree to receive newsletters",
   justPaid: () => "just subscribed",
   hide: "Hide",
+  demoHeading: "Videos from your gallery are created on autopilot",
+  demoLead: "See an example: you uploaded 30 clips, 30 hooks were added to them - and you already have 30 ready Reels to post.",
   demoHooks: "30 hooks",
   demoHooksSub: "texts that grab attention",
   demoBacks: "30 clips",

@@ -118,6 +118,10 @@ function Landing() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-12">
+        <div className="mx-auto mb-8 max-w-3xl text-center sm:mb-10">
+          <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{c.demoHeading}</h2>
+          <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">{c.demoLead}</p>
+        </div>
         <ReelsDemo />
         <div className="mt-8 text-center">
           <Button asChild variant="hero" size="xl">
