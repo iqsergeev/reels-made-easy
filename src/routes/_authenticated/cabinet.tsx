@@ -42,6 +42,9 @@ import {
   type MusicAccess,
 } from "@/lib/instagram-music";
 import { claimReferral } from "@/lib/referral.functions";
+import { getInstagramReelsMode, saveInstagramReelsMode } from "@/lib/instagram-trial.functions";
+import { DEFAULT_REELS_SETTING, type InstagramReelsModeApi, type InstagramReelsSetting } from "@/lib/instagram-trial";
+import { ReelsModeDefaultContext } from "@/components/cabinet/reels-mode-context";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
@@ -204,6 +207,12 @@ function CabinetPage() {
   /** Только что вернулись с OAuth: пробу делаем заново, без кэша. */
   const musicFreshRef = useRef(false);
   const claimRef = useServerFn(claimReferral);
+  /** Режим Reels в Instagram по умолчанию (0034): основная лента или пробный ролик. */
+  const readReelsMode = useServerFn(getInstagramReelsMode);
+  const writeReelsMode = useServerFn(saveInstagramReelsMode);
+  const [reelsSetting, setReelsSetting] = useState<InstagramReelsSetting>(DEFAULT_REELS_SETTING);
+  /** null - ещё не загружен; false - миграции нет, выбор не показываем. */
+  const [reelsEditable, setReelsEditable] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(0);
   const [realPlan, setPlan] = useState<Plan>("demo");
   /** Флаги доступа с сервера (0028): охватные ролики и функции владельца. */
@@ -475,6 +484,33 @@ function CabinetPage() {
     // connectInstagram пересоздаётся на каждом рендере, но берёт только стабильные setState/serverFn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [findMusic],
+  );
+
+  useEffect(() => {
+    let alive = true;
+    readReelsMode()
+      .then((res) => {
+        if (!alive) return;
+        setReelsSetting(res.setting);
+        setReelsEditable(res.editable);
+      })
+      .catch(() => alive && setReelsEditable(false));
+    return () => {
+      alive = false;
+    };
+  }, [readReelsMode]);
+
+  const reelsModeApi = useMemo<InstagramReelsModeApi>(
+    () => ({
+      value: reelsSetting,
+      editable: reelsEditable === true,
+      save: async (next) => {
+        const res = await writeReelsMode({ data: next });
+        if (res.ok) setReelsSetting(next);
+        return res;
+      },
+    }),
+    [reelsSetting, reelsEditable, writeReelsMode],
   );
 
   const instagramUsername = instagram?.username ?? "";
@@ -903,6 +939,7 @@ function CabinetPage() {
   };
 
   return (
+    <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
     <div className="min-h-screen bg-background text-foreground">
       {/* На телефоне шапка прилипает к верху (z-40: ниже выпадающих меню и модалок с z-50); на компьютере как была. */}
       <header className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur supports-[backdrop-filter]:bg-background/75 md:static md:bg-background md:py-4 md:backdrop-blur-none">
@@ -1019,7 +1056,7 @@ function CabinetPage() {
               connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
               music={musicApi}
               onOpenProfile={openProfile}
-              onPublish={async ({ id, batchId, platforms, mode, music }) => {
+              onPublish={async ({ id, batchId, platforms, mode, music, reels }) => {
                 const res = await publishReels({
                   data: {
                     batchId,
@@ -1028,6 +1065,7 @@ function CabinetPage() {
                     periodDays: 7,
                     platforms,
                     ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
+                    ...(reels ? { reels } : {}),
                   },
                 });
                 if (res.ok) void refresh(false);
@@ -1226,7 +1264,7 @@ function CabinetPage() {
               }}
               connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
               music={musicApi}
-              onPublish={async ({ id, batchId, platforms, mode, music }) => {
+              onPublish={async ({ id, batchId, platforms, mode, music, reels }) => {
                 const res = await publishReels({
                   data: {
                     batchId,
@@ -1235,6 +1273,7 @@ function CabinetPage() {
                     periodDays: 7,
                     platforms,
                     ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
+                    ...(reels ? { reels } : {}),
                   },
                 });
                 if (res.ok) void refresh(false);
@@ -1256,6 +1295,7 @@ function CabinetPage() {
               igErrorText={socialStatus.instagram?.errorText ?? null}
               onConnect={() => void connectInstagram("profile")}
               igMusicAccess={igMusicAccess}
+              reelsMode={reelsModeApi}
               onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
               onDisconnect={() => void disconnectNetwork("instagram")}
               tiktok={{
@@ -1307,5 +1347,6 @@ function CabinetPage() {
 
       {loaded && screen !== "onboard" && <CabinetTabBar screen={screen} onGo={openSection} queue={queue} />}
     </div>
+    </ReelsModeDefaultContext.Provider>
   );
 }

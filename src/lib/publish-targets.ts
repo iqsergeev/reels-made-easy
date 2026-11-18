@@ -49,7 +49,10 @@ export function publishIdempotencyKey(
   when: string | undefined,
   platforms: PublishNetwork[],
   audioId?: string | null,
+  /** Пробный ролик Instagram: другой ключ, чтобы смена режима не вернула старый пост. */
+  trialGraduation?: "MANUAL" | "SS_PERFORMANCE" | null,
 ): string {
   const base = `${outputId}-${when ?? "now"}-${[...platforms].sort().join(",")}`;
-  return audioId ? `${base}-m${audioId}` : base;
+  const withAudio = audioId ? `${base}-m${audioId}` : base;
+  return trialGraduation ? `${withAudio}-t${trialGraduation === "MANUAL" ? "m" : "a"}` : withAudio;
 }

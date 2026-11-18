@@ -162,7 +162,16 @@ export function isPendingPublishState(status: string): boolean {
 }
 
 
-export const PUBLISH_ERROR_CODES = ["key", "quota", "network", "music_login", "music_track", "generic"] as const;
+export const PUBLISH_ERROR_CODES = [
+  "key",
+  "quota",
+  "network",
+  "music_login",
+  "music_track",
+  "trial_followers",
+  "trial_limit",
+  "generic",
+] as const;
 export type PublishErrorCode = (typeof PUBLISH_ERROR_CODES)[number];
 
 /** Разбор ответа Zernio и сетевых сбоев в короткий код, без сырого текста API. */
@@ -171,6 +180,9 @@ export function publishErrorCode(raw: unknown): PublishErrorCode {
   const t = text.toLowerCase();
   if (/instagram_audio_requires_facebook_login|audio catalog requires an account connected via facebook/.test(t)) return "music_login";
   if (/track (is |became )?unavailable|audio (is )?unavailable|audio_unavailable|audio_not_found/.test(t)) return "music_track";
+  // Пробные ролики: Instagram не пускает аккаунт (мало подписчиков) или исчерпан лимит пробных.
+  if (/trial reel (not enough followers|follower requirement)|not enough followers|does not meet the trial reel/.test(t)) return "trial_followers";
+  if (/maximum number of trial reels|trial reels? (limit|quota)/.test(t)) return "trial_limit";
   if (/\b401\b|invalid, revoked or expired|unauthorized|api key/.test(t)) return "key";
   if (/\b402\b|\b429\b|payment required|quota|rate limit|plan limit/.test(t)) return "quota";
   if (/network|fetch failed|timeout|aborted|econnreset|enotfound|\b5\d\d\b/.test(t)) return "network";

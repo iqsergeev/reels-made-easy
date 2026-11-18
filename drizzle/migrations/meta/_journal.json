@@ -232,6 +232,13 @@
       "when": 1794989000032,
       "tag": "0032_code_word_mode_default_none",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794989000034,
+      "tag": "0034_instagram_reels_mode",
+      "breakpoints": true
     }
   ]
 }
