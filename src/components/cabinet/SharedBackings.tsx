@@ -310,6 +310,8 @@ type ViewProps = {
   onUpload: (file: File, onProgress: (percent: number) => void) => Promise<unknown>;
   onDelete?: ((path: string) => Promise<{ ok: boolean; error?: string }>) | undefined;
   className?: string | undefined;
+  /** На экране готовой сборки: «Загрузить ещё» запускает новую сборку из галереи, а не просто кладёт файл в библиотеку. */
+  onUploadMore?: (() => void) | undefined;
 };
 
 type LocalUpload = {
@@ -339,6 +341,7 @@ export function SharedBackingsView({
   onUpload,
   onDelete,
   className,
+  onUploadMore,
 }: ViewProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
@@ -577,12 +580,12 @@ export function SharedBackingsView({
           className,
         )}
       >
-        <div className="flex min-w-0 items-center gap-x-1.5 gap-y-1">
+        <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-x-1.5">
           {waiting ? (
-            <>
+            <div className="flex min-w-0 items-center gap-1.5">
               <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
-              <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">{t.backings.title}</p>
-            </>
+              <p className="min-w-0 flex-1 text-[13px] font-semibold leading-tight">{t.backings.title}</p>
+            </div>
           ) : (
             <>
               <button
@@ -591,23 +594,33 @@ export function SharedBackingsView({
                 aria-controls={listId}
                 aria-label={t.backings.show}
                 onClick={() => setOpened(true)}
-                className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-w-0 w-full flex-1 items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {thumb ? <SummaryThumb backing={thumb} /> : null}
-                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+                <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight">
                   {t.backings.countLine(backings.length)}
                 </span>
                 <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
-              <label
-                htmlFor={inputId}
-                role="button"
-                tabIndex={0}
-                onKeyDown={onPickerKey}
-                className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105"
-              >
-                {t.backings.uploadMore}
-              </label>
+              {onUploadMore ? (
+                <button
+                  type="button"
+                  onClick={onUploadMore}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center self-start rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105 max-sm:ml-[2.625rem] sm:self-auto"
+                >
+                  {t.backings.uploadMore}
+                </button>
+              ) : (
+                <label
+                  htmlFor={inputId}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={onPickerKey}
+                  className="inline-flex h-8 shrink-0 cursor-pointer items-center self-start rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105 max-sm:ml-[2.625rem] sm:self-auto"
+                >
+                  {t.backings.uploadMore}
+                </label>
+              )}
             </>
           )}
         </div>
@@ -650,9 +663,20 @@ export function SharedBackingsView({
         ) : (
           <h2 className="text-[17px] font-semibold">{t.backings.title}</h2>
         )}
-        {backings.length > 0 && (
-          <span className="pl-[2.625rem] text-[11px] leading-none text-muted-foreground sm:pl-0 sm:text-xs" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
-        )}
+        <div className="flex min-w-0 items-center justify-between gap-2 pl-[2.625rem] sm:pl-0">
+          {backings.length > 0 && (
+            <span className="text-[11px] leading-none text-muted-foreground sm:text-xs" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
+          )}
+          {onUploadMore && (
+            <button
+              type="button"
+              onClick={onUploadMore}
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-brand px-2.5 text-[12px] font-semibold text-brand-foreground hover:brightness-105"
+            >
+              {t.backings.uploadMore}
+            </button>
+          )}
+        </div>
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.dropHint}</p>
@@ -832,7 +856,15 @@ export function SharedBackingsView({
 }
 
 /** Контейнер для кабинета: данные из useBackingLibrary. */
-export function SharedBackings({ store, className }: { store: BackingLibrary; className?: string | undefined }) {
+export function SharedBackings({
+  store,
+  className,
+  onUploadMore,
+}: {
+  store: BackingLibrary;
+  className?: string | undefined;
+  onUploadMore?: (() => void) | undefined;
+}) {
   return (
     <SharedBackingsView
       backings={store.backings}
@@ -845,6 +877,7 @@ export function SharedBackings({ store, className }: { store: BackingLibrary; cl
       onUpload={store.upload}
       onDelete={store.remove}
       className={className}
+      onUploadMore={onUploadMore}
     />
   );
 }

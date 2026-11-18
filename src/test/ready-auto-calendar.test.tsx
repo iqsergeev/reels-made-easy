@@ -76,7 +76,7 @@ describe("ready reels go to the calendar on their own", () => {
     expect(en.ready.addedToCalendar(5)).toBe("5 reels added to the calendar");
   });
 
-  it("shows only «Загрузить ещё подложки»: no eyebrow, heading or calendar card", () => {
+  it("has no eyebrow, heading, calendar card or large upload button", () => {
     renderReady([out(1), out(2), out(3), out(4), out(5)]);
     expect(screen.queryByText("5 роликов добавлено в календарь")).toBeNull();
     expect(screen.queryByRole("button", { name: /Открыть календарь/ })).toBeNull();
@@ -85,16 +85,16 @@ describe("ready reels go to the calendar on their own", () => {
     expect(screen.queryByText(/ГАЙД/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Скачать/ })).toBeNull();
     expect(document.querySelectorAll("video")).toHaveLength(0);
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Загрузить ещё подложки"]);
+    expect(screen.queryByRole("button", { name: /Загрузить ещё подложки/ })).toBeNull();
   });
 
-  it("demo with base videos left: the same single button", () => {
+  it("demo with base videos left: no large upload button, upload starts from the row ref", () => {
     const onNewBatch = vi.fn();
-    renderReady([out(1)], { plan: "demo", demoRemaining: 2, onNewBatch });
+    const uploadMoreRef = { current: null as (() => void) | null };
+    renderReady([out(1)], { plan: "demo", demoRemaining: 2, onNewBatch, uploadMoreRef });
     expect(screen.queryByText("Демо-ролики")).toBeNull();
-    const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Загрузить ещё подложки"]);
-    fireEvent.click(buttons[0]!);
+    expect(screen.queryByRole("button", { name: /Загрузить ещё подложки/ })).toBeNull();
+    uploadMoreRef.current?.();
     expect(onNewBatch).toHaveBeenCalledTimes(1);
   });
 
@@ -116,7 +116,7 @@ describe("ready reels go to the calendar on their own", () => {
   it("paid with Instagram does not show «Опубликовать все по расписанию»", () => {
     renderReady([out(1)], { autopostActive: true, instagramConnected: true });
     expect(screen.queryByRole("button", { name: /Опубликовать все/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Загрузить ещё подложки/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Загрузить ещё подложки/ })).toBeNull();
   });
 
   it("new copy has no long dash", () => {

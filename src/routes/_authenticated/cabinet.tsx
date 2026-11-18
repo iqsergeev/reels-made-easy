@@ -802,7 +802,9 @@ function CabinetPage() {
     else window.scrollTo({ top: 0 });
   };
 
-  /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
+  const startReadyUpload = useRef<(() => void) | null>(null);
+
+    /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
   const openAccountSettings = () => {
     setChangelogOpen(false);
     go("settings");
@@ -980,7 +982,14 @@ function CabinetPage() {
 
           {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками. */}
           {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && (
-            <SharedBackings store={backingStore} />
+            <SharedBackings
+              store={backingStore}
+              onUploadMore={
+                screen === "done" && studioKind === "regular" && (plan === "active" || demoRemaining > 0)
+                  ? () => startReadyUpload.current?.()
+                  : undefined
+              }
+            />
           )}
 
           {loaded && isReelsScreen(screen) && (
@@ -1074,6 +1083,7 @@ function CabinetPage() {
                 setLibraryTab("calendar");
                 go("calendar");
               }}
+              uploadMoreRef={startReadyUpload}
               renderUpload={(files) => (
                 <StartStep
                   inline

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -14,6 +15,7 @@ function renderReady(
   skipped = 0,
 ) {
   const onNewBatch = vi.fn();
+  const uploadMoreRef = createRef<(() => void) | null>();
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <BatchReady
@@ -29,10 +31,11 @@ function renderReady(
         onOpenCalendar={() => undefined}
         renderUpload={renderUpload}
         skipped={skipped}
+        uploadMoreRef={uploadMoreRef}
       />
     </LangProvider>,
   );
-  return { renderUpload, onNewBatch };
+  return { renderUpload, onNewBatch, uploadMoreRef };
 }
 
 afterEach(() => {
@@ -50,13 +53,13 @@ describe("BatchReady", () => {
     expect(screen.queryByText(/готовы/)).toBeNull();
   });
 
-  it("«Загрузить ещё подложки» uploads in place", () => {
-    const { renderUpload, onNewBatch } = renderReady();
+  it("starts an in-place upload from the row via uploadMoreRef", () => {
+    const { renderUpload, onNewBatch, uploadMoreRef } = renderReady();
     expect(screen.queryByText("Собрать следующую партию")).toBeNull();
-    const pick = screen.getByRole("button", { name: "Загрузить ещё подложки" });
+    expect(screen.queryByRole("button", { name: "Загрузить ещё подложки" })).toBeNull();
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     const click = vi.spyOn(input, "click");
-    fireEvent.click(pick);
+    uploadMoreRef.current?.();
     expect(click).toHaveBeenCalled();
     expect(onNewBatch).not.toHaveBeenCalled();
     const file = new File(["x"], "clip.mp4", { type: "video/mp4" });
@@ -65,30 +68,9 @@ describe("BatchReady", () => {
     expect(screen.getByText("upload:clip.mp4")).toBeInTheDocument();
   });
 
-  it("keeps the add-another-backing button shrinkable on a narrow screen", () => {
-    render(
-      <LangProvider initialLang="ru" initialSource="saved">
-        <BatchReady
-          plan="demo"
-          period={PERIODS[0]!}
-          batchId="00000000-0000-0000-0000-000000000000"
-          outputs={[]}
-          totalOutputs={1}
-          nicheLabel="Эксперт"
-          demoRemaining={1}
-          onChanged={() => undefined}
-          onNewBatch={() => undefined}
-          onOpenProfile={() => undefined}
-          onOpenCalendar={() => undefined}
-        />
-      </LangProvider>,
-    );
-    const button = screen.getByRole("button", { name: "Загрузить ещё подложки" });
-    expect(button.className).toMatch(/whitespace-normal/);
-    expect(button.className).toMatch(/min-w-0/);
-    expect(button.className).toMatch(/max-w-full/);
-    expect(button.className).toMatch(/w-full/);
-    expect(button.className).toMatch(/h-auto/);
+  it("does not show the large «Загрузить ещё подложки» button", () => {
+    renderReady();
+    expect(screen.queryByRole("button", { name: "Загрузить ещё подложки" })).toBeNull();
   });
 });
 

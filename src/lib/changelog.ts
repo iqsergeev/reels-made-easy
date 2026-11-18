@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.28",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "На экране готовых роликов «Загрузить ещё» в строке подложек запускает новую сборку из галереи",
+        "На телефоне название «Подложки для видео: N» больше не обрезается",
+      ],
+      en: [
+        "On the finished reels screen, Upload more in the clips row starts a new gallery build",
+        "On a phone, the Video backgrounds: N title no longer gets cut off",
+      ],
+    },
+  },
+  {
     version: "1.27",
     date: "2026-11-18",
     bullets: {
