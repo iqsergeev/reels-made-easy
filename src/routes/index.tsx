@@ -97,10 +97,9 @@ function Landing() {
       <section className="cinematic-hero px-5 pb-16 pt-24 text-center sm:pb-20 sm:pt-28">
         <div className="mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="mt-5">
-            <Wordmark className="text-[2.6rem] leading-[1.1] sm:text-7xl" />
+          <h1 className="mx-auto mt-5 max-w-4xl font-display text-[2.15rem] font-bold leading-[1.15] tracking-tight sm:mt-6 sm:text-5xl">
+            {c.subtitle}
           </h1>
-          <p className="mt-6 text-2xl font-medium sm:text-3xl">{c.subtitle}</p>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             {c.heroText[0]}
             <b className="text-foreground">{c.heroText[1]}</b>
