@@ -798,6 +798,15 @@ export const ru = {
     privacy: "Политика конфиденциальности",
   },
 
+  changelog: {
+    version: (v: string) => `Версия ${v}`,
+    history: "История обновлений",
+    lead: "Что менялось в кабинете, новые сверху.",
+    back: "Аккаунт",
+    openLabel: (v: string, date: string) =>
+      `Версия ${v}, ${date}. Открыть историю обновлений`,
+  },
+
   validation: {
     emailTypo: "Похоже, в адресе почты опечатка",
     emailSame: "Это твоя текущая почта",

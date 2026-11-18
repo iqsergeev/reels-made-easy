@@ -1,0 +1,401 @@
+/** История обновлений кабинета: новые записи добавляй в начало массива. */
+import type { Lang } from "@/lib/i18n";
+
+export type ChangelogEntry = {
+  /** Номер вида 1.21 - его же показываем в «Аккаунте». */
+  version: string;
+  /** Гражданская дата выпуска YYYY-MM-DD. */
+  date: string;
+  /** 1-3 коротких пункта для пользователя, без служебных деталей. */
+  bullets: { ru: string[]; en: string[] };
+};
+
+/**
+ * Пользовательские релизы, новые сверху. Версия в кабинете - у первой записи.
+ * Служебное (миграции, тесты, рефакторинг) и вещи только для владельца сюда не пишем.
+ */
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: "1.22",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Аккаунте» теперь видна текущая версия сервиса",
+        "По нажатию открывается история всех обновлений",
+      ],
+      en: [
+        "Account now shows the current app version",
+        "Tap it to open the full update history",
+      ],
+    },
+  },
+  {
+    version: "1.21",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В полях пароля можно показать или скрыть введённые символы",
+      ],
+      en: [
+        "Password fields now have a button to show or hide what you typed",
+      ],
+    },
+  },
+  {
+    version: "1.20",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "В окне «Опубликовать» можно выбрать музыку из каталога Instagram",
+        "Есть тренды и поиск по названию, звук ролика можно оставить",
+        "Для музыки Instagram аккаунт нужно подключить через Facebook",
+      ],
+      en: [
+        "In Publish you can pick a track from the Instagram catalog",
+        "Trending tracks and search are available, and you can keep the reel's sound",
+        "Instagram music needs the account connected through Facebook",
+      ],
+    },
+  },
+  {
+    version: "1.19",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Кнопка «Опубликовать» отправляет ролик сразу во все подключённые сети",
+        "Если не нажимать, ролик выйдет сам в своё время по календарю",
+      ],
+      en: [
+        "Publish sends the reel now to every connected network",
+        "If you don't tap it, the reel goes out on its own at the calendar time",
+      ],
+    },
+  },
+  {
+    version: "1.18",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "У подложек сразу видно превью первого кадра, без пустой серой плитки",
+      ],
+      en: [
+        "Base videos now show a first-frame preview instead of an empty grey tile",
+      ],
+    },
+  },
+  {
+    version: "1.17",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Публиковать можно прямо из карточки ролика",
+        "На карточке видно, в каких сетях ролик уже вышел",
+        "Блок «Соцсети» в профиле стал компактнее",
+      ],
+      en: [
+        "You can publish right from the reel card",
+        "The card shows which networks the reel is already on",
+        "The Social networks block in Profile is more compact",
+      ],
+    },
+  },
+  {
+    version: "1.16",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Превью готовых роликов открывается сразу, без загрузки видео",
+        "В «Профиле» видно подключённый аккаунт TikTok",
+      ],
+      en: [
+        "Finished reel previews appear at once, without loading the video",
+        "Profile shows the connected TikTok account",
+      ],
+    },
+  },
+  {
+    version: "1.15",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Базу охватных роликов можно смотреть без подписки",
+        "Собирать охватные ролики - в подписке",
+        "Плашка «Оформить подписку» на телефоне стоит аккуратно над нижним меню",
+      ],
+      en: [
+        "You can browse the reach-reel library without a subscription",
+        "Building reach reels needs a subscription",
+        "On a phone, the Subscribe bar sits neatly above the tab bar",
+      ],
+    },
+  },
+  {
+    version: "1.14",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "В «Аккаунте» можно написать в поддержку в Telegram",
+        "Можно подтвердить почту и восстановить пароль, если забыл",
+      ],
+      en: [
+        "From Account you can message support on Telegram",
+        "You can verify your email and reset a forgotten password",
+      ],
+    },
+  },
+  {
+    version: "1.13",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Светлая тема включена по умолчанию",
+        "«Подписка» теперь в меню аккаунта: там тариф и оплата",
+        "Экран после сборки стал проще",
+      ],
+      en: [
+        "Light theme is on by default",
+        "Subscription is now in the account menu: plan and payment live there",
+        "The screen after a build is simpler",
+      ],
+    },
+  },
+  {
+    version: "1.12",
+    date: "2026-11-17",
+    bullets: {
+      ru: [
+        "Новых пользователей проводим от подложек до готовых роликов",
+        "Подложки длиннее 10 секунд обрезаются до 10 секунд",
+        "В кабинете обращаемся на «ты»",
+      ],
+      en: [
+        "New users are walked from base videos to finished reels",
+        "Base videos longer than 10 seconds are trimmed to 10 seconds",
+        "The cabinet addresses you informally",
+      ],
+    },
+  },
+  {
+    version: "1.11",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Если видео не получилось обработать, кабинет это показывает",
+        "Тексты в календаре и библиотеке стали понятнее",
+      ],
+      en: [
+        "If a video could not be processed, the cabinet tells you",
+        "Calendar and library wording is clearer",
+      ],
+    },
+  },
+  {
+    version: "1.10",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Нажатие на дату в календаре открывает экран этого дня",
+        "Подложку в «Роликах из галереи» можно собрать снова",
+      ],
+      en: [
+        "Tapping a date in the calendar opens that day's screen",
+        "A base video in Gallery reels can be built again",
+      ],
+    },
+  },
+  {
+    version: "1.9",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Общий блок «Ваши подложки» в Студии",
+        "Можно загрузить несколько видео сразу, кнопка работает в Chrome и Safari",
+        "Если файл не открылся, можно нажать «Повторить»",
+      ],
+      en: [
+        "A shared Your base videos block in Studio",
+        "You can upload several videos at once; the button works in Chrome and Safari",
+        "If a file failed to open, you can tap Retry",
+      ],
+    },
+  },
+  {
+    version: "1.8",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Готовые ролики сами встают в свободные слоты календаря",
+        "На экране после сборки - одна строка и кнопка «Открыть календарь»",
+      ],
+      en: [
+        "Finished reels take free calendar slots on their own",
+        "After a build you see one line and an Open calendar button",
+      ],
+    },
+  },
+  {
+    version: "1.7",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Отдельные разделы «Профиль» и «Аккаунт»",
+        "Примеры подложек подгружаются заранее и не мерцают при прокрутке",
+      ],
+      en: [
+        "Profile and Account are now separate sections",
+        "Base-video examples preload and no longer flicker as you scroll",
+      ],
+    },
+  },
+  {
+    version: "1.6",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "В Студии вкладки: охватные ролики, ролики из галереи и экспертные",
+        "Раздел «Охватные ролики»: шаблоны, сборка и просмотр",
+        "На роликах из галереи хук сам обходит лицо",
+      ],
+      en: [
+        "Studio has tabs for reach reels, gallery reels and expert reels",
+        "The Reach reels section: templates, a build and a preview",
+        "On gallery reels the hook steers around the face",
+      ],
+    },
+  },
+  {
+    version: "1.5",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "В описании к ролику хук не повторяется",
+        "Если есть подписка, виден срок тарифа и кнопка «Продлить»",
+      ],
+      en: [
+        "The reel caption no longer repeats the hook",
+        "With a subscription you see the plan end date and a Renew button",
+      ],
+    },
+  },
+  {
+    version: "1.4",
+    date: "2026-11-16",
+    bullets: {
+      ru: [
+        "Календарь с сеткой месяца и превью твоих роликов",
+        "Время публикации: 09:00, 13:00, 18:00 или своё - прямо в календаре",
+        "В карточке ролика есть описание и кодовое слово",
+      ],
+      en: [
+        "A month-grid calendar with previews of your reels",
+        "Posting times: 09:00, 13:00, 18:00 or your own - right in the calendar",
+        "The reel card has a caption and a code word",
+      ],
+    },
+  },
+  {
+    version: "1.3",
+    date: "2026-11-15",
+    bullets: {
+      ru: [
+        "Цены подписки видны до оплаты",
+        "Хуки пишутся, пока загружаются подложки - ждать меньше",
+      ],
+      en: [
+        "Subscription prices are visible before you pay",
+        "Hooks are written while base videos upload, so you wait less",
+      ],
+    },
+  },
+  {
+    version: "1.2",
+    date: "2026-11-14",
+    bullets: {
+      ru: [
+        "На карточках готовых роликов сразу видно первый кадр",
+        "Готовые ролики на телефоне удобнее читать",
+      ],
+      en: [
+        "Finished reel cards show the first frame right away",
+        "Finished reels are easier to read on a phone",
+      ],
+    },
+  },
+  {
+    version: "1.1",
+    date: "2026-11-14",
+    bullets: {
+      ru: [
+        "Кабинет на русском и английском",
+        "Язык подстраивается под телефон",
+        "На телефоне шапка остаётся сверху, пока листаешь",
+      ],
+      en: [
+        "The cabinet is available in Russian and English",
+        "The language follows your phone",
+        "On a phone, the header stays at the top as you scroll",
+      ],
+    },
+  },
+  {
+    version: "1.0",
+    date: "2026-11-14",
+    bullets: {
+      ru: [
+        "Личный кабинет: загружаешь подложки и получаешь готовые ролики с хуками",
+        "Можно оформить подписку и забирать ролики без водяного знака",
+        "Почта, пароль и документы - в разделе «Аккаунт»",
+      ],
+      en: [
+        "Your cabinet: upload base videos and get finished reels with hooks",
+        "Subscribe to get reels without a watermark",
+        "Email, password and documents live in Account",
+      ],
+    },
+  },
+];
+
+/** Текущая версия кабинета - всегда первая запись истории. */
+export const CURRENT_VERSION: ChangelogEntry = CHANGELOG[0]!;
+
+const MONTHS_RU = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+] as const;
+
+const MONTHS_EN = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+/** Дата выпуска для подписи: «18 ноября 2026» / «November 18, 2026». */
+export function formatChangelogDate(iso: string, lang: Lang): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const monthName = (lang === "ru" ? MONTHS_RU : MONTHS_EN)[month - 1];
+  if (!monthName) return iso;
+  return lang === "ru" ? `${day} ${monthName} ${year}` : `${monthName} ${day}, ${year}`;
+}

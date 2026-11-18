@@ -129,6 +129,8 @@ const PROGRESS_TICK = 160;
 function CabinetPage() {
   const t = useT();
   const [screen, setScreen] = useState<Screen>("onboard");
+  /** С экрана «Аккаунт» сразу открыть «Историю обновлений». */
+  const [changelogOpen, setChangelogOpen] = useState(false);
   /** «Библиотека» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
@@ -657,6 +659,14 @@ function CabinetPage() {
 
   /** «Настройки аккаунта» (язык, почта, пароль, документы): из меню аккаунта и из «Профиля». */
   const openAccountSettings = () => {
+    setChangelogOpen(false);
+    go("settings");
+    window.scrollTo({ top: 0 });
+  };
+
+  /** История обновлений: из пункта версии в меню аккаунта. */
+  const openChangelog = () => {
+    setChangelogOpen(true);
     go("settings");
     window.scrollTo({ top: 0 });
   };
@@ -755,6 +765,7 @@ function CabinetPage() {
           <AccountMenu
             onSettings={screen === "onboard" ? undefined : openAccountSettings}
             onSubscription={screen === "onboard" ? undefined : openSubscription}
+            onChangelog={screen === "onboard" ? undefined : openChangelog}
           />
         </div>
       </header>
@@ -1070,6 +1081,7 @@ function CabinetPage() {
             <CabinetSettings
               passwordReset={settingsLink === "password"}
               verifyToken={verifyToken}
+              openChangelog={changelogOpen}
               onBack={() => openProfile()}
             />
           )}

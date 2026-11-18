@@ -819,6 +819,14 @@ export const en: CabinetDict = {
     privacy: "Privacy policy",
   },
 
+  changelog: {
+    version: (v) => `Version ${v}`,
+    history: "Update history",
+    lead: "What changed in the cabinet, newest first.",
+    back: "Account",
+    openLabel: (v, date) => `Version ${v}, ${date}. Open the update history`,
+  },
+
   validation: {
     emailTypo: "Looks like there's a typo in the email",
     emailSame: "This is your current email",

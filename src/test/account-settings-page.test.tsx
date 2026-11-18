@@ -87,6 +87,34 @@ describe("Account settings (Аккаунт)", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Account");
     expect(screen.getByRole("link", { name: /Privacy policy/ })).toBeInTheDocument();
   });
+
+  it("shows the current version under support and opens the update history", () => {
+    wrap(<CabinetSettings />);
+    const support = screen.getByRole("heading", { name: "Есть вопросы? Пиши в поддержку" });
+    const version = screen.getByRole("button", { name: /Открыть историю обновлений/ });
+    expect(support.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(version.textContent).toMatch(/18 ноября 2026|\d+ \S+ 2026/);
+    fireEvent.click(version);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
+    const versions = screen.getAllByRole("heading", { name: /Версия 1\.\d+/ });
+    expect(versions[0]).toHaveTextContent("Версия 1.22");
+    expect(versions.length).toBeGreaterThan(10);
+    expect(screen.getByText(/музыку из каталога Instagram/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Аккаунт$/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Аккаунт");
+  });
+
+  it("opens the update history immediately when asked from the account menu", () => {
+    wrap(<CabinetSettings openChangelog />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
+  });
+
+  it("renders the update history in English", () => {
+    wrap(<CabinetSettings />, "en");
+    fireEvent.click(screen.getByRole("button", { name: /Open the update history/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Update history");
+    expect(screen.getByText(/Instagram catalog/)).toBeInTheDocument();
+  });
 });
 
 describe("offer and privacy policy inside the cabinet live only in Аккаунт → Документы", () => {
