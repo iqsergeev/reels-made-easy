@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { CheckCircle2, FileText, LoaderCircle, MessageCircle } from "lucide-react";
 import { Button, cabinetCtaLgClass } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { accountInfo, changePassword, sendPasswordReset } from "@/lib/auth";
 import { EmailVerification } from "./EmailVerification";
 import { useLang } from "@/lib/i18n";
@@ -170,8 +170,9 @@ export function AccountSettings({
           {requireCurrent && (
             <div className="sm:col-span-2 sm:max-w-[340px]">
               <Field label={t.settings.currentPassword} error={passwordErrors.current}>
-                <Input
-                  type="password"
+                <PasswordInput
+                  showLabel={t.settings.showPassword}
+                  hideLabel={t.settings.hidePassword}
                   autoComplete="current-password"
                   value={current}
                   onChange={(event) => setCurrent(event.target.value)}
@@ -182,8 +183,9 @@ export function AccountSettings({
             </div>
           )}
           <Field label={t.settings.newPassword} error={passwordErrors.next}>
-            <Input
-              type="password"
+            <PasswordInput
+              showLabel={t.settings.showPassword}
+              hideLabel={t.settings.hidePassword}
               autoComplete="new-password"
               value={next}
               placeholder={t.settings.passwordPlaceholder(MIN_PASSWORD_LENGTH)}
@@ -193,8 +195,9 @@ export function AccountSettings({
             />
           </Field>
           <Field label={t.settings.repeatPassword} error={passwordErrors.confirm}>
-            <Input
-              type="password"
+            <PasswordInput
+              showLabel={t.settings.showPassword}
+              hideLabel={t.settings.hidePassword}
               autoComplete="new-password"
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}

@@ -801,6 +801,8 @@ export const en: CabinetDict = {
     fromReset: "You came from the email link - choose a new password.",
     currentPassword: "Current password",
     newPassword: "New password",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     passwordPlaceholder: (n) => `At least ${n} characters`,
     repeatPassword: "Repeat new password",
     changePassword: "Change password",

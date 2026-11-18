@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AUTH_READY, hasSession, signIn, signUp, validate } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
@@ -93,8 +94,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
         <label className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
           {copy.password}
-          <Input
-            type="password"
+          <PasswordInput
+            showLabel={copy.showPassword}
+            hideLabel={copy.hidePassword}
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}

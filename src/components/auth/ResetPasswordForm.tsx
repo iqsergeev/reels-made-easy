@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { recoverySessionReady, setNewPassword } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { useLang } from "@/lib/i18n";
@@ -77,8 +77,9 @@ export function ResetPasswordForm() {
             <p className="mt-2 text-sm text-muted-foreground">{copy.reset.lead}</p>
             <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
               {copy.reset.newPassword}
-              <Input
-                type="password"
+              <PasswordInput
+                showLabel={copy.showPassword}
+                hideLabel={copy.hidePassword}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -88,8 +89,9 @@ export function ResetPasswordForm() {
             </label>
             <label className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
               {copy.reset.repeat}
-              <Input
-                type="password"
+              <PasswordInput
+                showLabel={copy.showPassword}
+                hideLabel={copy.hidePassword}
                 autoComplete="new-password"
                 value={repeat}
                 onChange={(e) => setRepeat(e.target.value)}
