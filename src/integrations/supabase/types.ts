@@ -59,6 +59,7 @@ export type Database = {
           facebook_connected_at: string | null
           facebook_page_name: string | null
           gallery_autopilot: boolean
+          gallery_autopilot_cursor: string | null
           instagram_connected_at: string | null
           instagram_reels_mode: string
           instagram_trial_graduation: string
@@ -92,6 +93,7 @@ export type Database = {
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
           gallery_autopilot?: boolean
+          gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -125,6 +127,7 @@ export type Database = {
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
           gallery_autopilot?: boolean
+          gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -591,6 +594,7 @@ export type Database = {
       user_backings: {
         Row: {
           autopilot_batch_id: string | null
+          autopilot_broken: boolean
           autopilot_error: string | null
           autopilot_lang: string | null
           autopilot_started_at: string | null
@@ -607,6 +611,7 @@ export type Database = {
         }
         Insert: {
           autopilot_batch_id?: string | null
+          autopilot_broken?: boolean
           autopilot_error?: string | null
           autopilot_lang?: string | null
           autopilot_started_at?: string | null
@@ -623,6 +628,7 @@ export type Database = {
         }
         Update: {
           autopilot_batch_id?: string | null
+          autopilot_broken?: boolean
           autopilot_error?: string | null
           autopilot_lang?: string | null
           autopilot_started_at?: string | null

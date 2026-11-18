@@ -514,7 +514,7 @@ export const ru = {
     autopilotNeedPay: "Демо закончилось: чтобы автопилот собирал дальше, оформи подписку. Видео уже в библиотеке.",
     autopilotSaveError: "Не удалось сохранить настройку. Попробуй ещё раз.",
     autopilotTomorrow: (ready: number, need: number) => `На завтра готово: ${ready} из ${need}`,
-    autopilotShortage: "Для завтрашних роликов не хватает подложек - загрузи ещё",
+    autopilotShortage: "Загрузи хотя бы одну подложку",
   },
 
   reach: {

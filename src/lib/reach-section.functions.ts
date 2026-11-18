@@ -607,11 +607,11 @@ export const saveReachBacking = createServerFn({ method: "POST" })
     const probe = await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrl(data.path, 60);
     if (probe.error || !probe.data) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
     const saved = await rememberBackings(db, userId, [data]);
-    const { runGalleryAutopilot } = await import("./gallery-autopilot.server");
+    const { loadUnassembledAutopilotItems, runGalleryAutopilot } = await import("./gallery-autopilot.server");
     const autopilot = await runGalleryAutopilot({
       db,
       userId,
-      items: [data],
+      items: await loadUnassembledAutopilotItems(db, userId),
       lang: "ru",
     });
     return { ok: true as const, saved, autopilot };
@@ -644,11 +644,11 @@ export const saveReachBackings = createServerFn({ method: "POST" })
     const ready = filterSignedBackings(own, probe.data ?? []);
     if (!ready.length) return { ok: false as const, error: "Подложка не найдена. Загрузи видео ещё раз." };
     const saved = await rememberBackings(db, userId, ready);
-    const { runGalleryAutopilot } = await import("./gallery-autopilot.server");
+    const { loadUnassembledAutopilotItems, runGalleryAutopilot } = await import("./gallery-autopilot.server");
     const autopilot = await runGalleryAutopilot({
       db,
       userId,
-      items: ready,
+      items: await loadUnassembledAutopilotItems(db, userId),
       lang: parsed.lang,
     });
     return { ok: true as const, saved, count: ready.length, autopilot };

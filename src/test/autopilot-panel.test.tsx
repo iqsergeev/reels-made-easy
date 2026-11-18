@@ -42,7 +42,7 @@ describe("AutopilotPanel", () => {
     expect(screen.queryByText(ru.backings.autopilotTomorrow(0, 3))).not.toBeInTheDocument();
   });
 
-  it("asks to upload more when tomorrow is short of clips", () => {
+  it("asks to upload a clip only when the library is empty", () => {
     const upload = vi.fn();
     renderPanel({ tomorrowReady: 1, shortage: true }, vi.fn(), upload);
     expect(screen.getByText(ru.backings.autopilotShortage)).toBeInTheDocument();

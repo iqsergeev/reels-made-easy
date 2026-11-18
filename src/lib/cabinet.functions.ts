@@ -507,14 +507,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
     } else if (!autopilotError) {
       galleryAutopilotPersistable = true;
       galleryAutopilot = autopilotRow?.gallery_autopilot !== false;
-      const { loadTomorrowBuffer, loadUnassembledAutopilotItems } = await import("./gallery-autopilot.server");
+      const { loadTomorrowBuffer, loadAutopilotLibrary } = await import("./gallery-autopilot.server");
       const buffer = await loadTomorrowBuffer(db, context.userId);
       tomorrowReady = buffer.tomorrowReady;
       tomorrowNeeded = buffer.slotsPerDay;
-      const free = await loadUnassembledAutopilotItems(db, context.userId);
-      autopilotShortage = galleryAutopilot ? Math.max(0, buffer.assemble - free.length) : 0;
+      const { library, usable } = await loadAutopilotLibrary(db, context.userId);
+      autopilotShortage = galleryAutopilot && library.length === 0 ? 1 : 0;
       if (galleryAutopilot) {
-        autopilotPending = buffer.assemble > 0 && free.length > 0;
+        autopilotPending = buffer.assemble > 0 && usable.length > 0;
       }
     }
 

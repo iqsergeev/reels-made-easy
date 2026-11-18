@@ -246,6 +246,13 @@
       "when": 1794989000034,
       "tag": "0034_instagram_reels_mode",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795000000035,
+      "tag": "0035_autopilot_rotate",
+      "breakpoints": true
     }
   ]
 }

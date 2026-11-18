@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMissingRpc } from "./reel-batches.functions";
-import { cancelScheduledAutoPublish, loadAutopilotFlag, loadTomorrowBuffer, loadUnassembledAutopilotItems, runGalleryAutopilot } from "./gallery-autopilot.server";
+import { cancelScheduledAutoPublish, loadAutopilotFlag, loadTomorrowBuffer, loadAutopilotLibrary, loadUnassembledAutopilotItems, runGalleryAutopilot } from "./gallery-autopilot.server";
 
 const langSchema = z.enum(["ru", "en"]);
 
@@ -53,12 +53,13 @@ export const resumeGalleryAutopilot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ lang: langSchema.default("ru") }).parse(d))
   .handler(async ({ data, context }) => {
-    const items = await loadUnassembledAutopilotItems(context.supabase, context.userId);
-    if (!items.length) {
+    const { library, usable } = await loadAutopilotLibrary(context.supabase, context.userId);
+    if (!usable.length) {
       const flag = await loadAutopilotFlag(context.supabase, context.userId);
       const buffer = await loadTomorrowBuffer(context.supabase, context.userId);
-      return { ok: true as const, ...flag, queued: 0, leftover: 0, pendingLeft: 0, buffer, freeBackings: 0, shortage: buffer.assemble };
+      return { ok: true as const, ...flag, queued: 0, leftover: 0, pendingLeft: 0, buffer, freeBackings: 0, shortage: library.length === 0 ? 1 : 0 };
     }
+    const items = usable;
     const result = await runGalleryAutopilot({
       db: context.supabase,
       userId: context.userId,

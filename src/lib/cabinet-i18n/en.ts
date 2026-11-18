@@ -540,7 +540,7 @@ export const en: CabinetDict = {
     autopilotNeedPay: "The demo is over: subscribe to keep autopilot building reels. The videos are already in your library.",
     autopilotSaveError: "Couldn't save the setting. Try again.",
     autopilotTomorrow: (ready: number, need: number) => `Ready for tomorrow: ${ready} of ${need}`,
-    autopilotShortage: "There aren't enough clips for tomorrow's reels - upload more",
+    autopilotShortage: "Upload at least one clip",
   },
 
   reach: {
