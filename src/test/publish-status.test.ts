@@ -66,6 +66,7 @@ describe("mapPlatformEntryStatus and publicationsFromZernioPost", () => {
         error: null,
         scheduledFor: "2026-11-18T06:00:00Z",
         zernioPostId: "post-1",
+        publishedAt: null,
       },
       {
         platform: "tiktok",
@@ -74,6 +75,7 @@ describe("mapPlatformEntryStatus and publicationsFromZernioPost", () => {
         error: "generic",
         scheduledFor: "2026-11-18T06:00:00Z",
         zernioPostId: "post-1",
+        publishedAt: null,
       },
     ]);
   });

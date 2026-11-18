@@ -47,7 +47,7 @@ export type CabinetOutput = {
   scheduledFor: string | null;
   /** Тип ролика: reach — охватный (метка «Охватный» в «Готовых роликах»). */
   kind: CalendarReelKind;
-  /** Вид «Ролика с заголовками»: scenario - сценарный (метка «Сценарный»), 0035. */
+  /** Вид «Ролика с заголовками»: scenario - сценарный (метка «Сценарный»), 0036. */
   style?: ReelStyle;
   /** Превью (JPEG первого кадра, 0026), подписанная ссылка. Пусто - превью ещё не снято. */
   posterUrl?: string;
@@ -72,7 +72,7 @@ export type CabinetCalendarItem = {
   lang: HookLang;
   /** Тип ролика: reach — охватный, expert — экспертный, иначе обычный. */
   kind: CalendarReelKind;
-  /** Вид «Ролика с заголовками»: scenario - сценарный (метка «Сценарный»), 0035. */
+  /** Вид «Ролика с заголовками»: scenario - сценарный (метка «Сценарный»), 0036. */
   style?: ReelStyle;
   scheduledFor: string;
   publishStatus: string;
@@ -201,7 +201,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const kindByBatch = new Map(
       ((batches ?? []) as BatchRow[]).map((b) => [b.id, parseCalendarReelKind(b.kind)]),
     );
-    // Вид роликов партии (0035): до миграции колонки нет - все простые.
+    // Вид роликов партии (0036): до миграции колонки нет - все простые.
     const styleByBatch = new Map<string, ReelStyle>();
     if (batches?.length) {
       const { data: styleRows, error: styleError } = await db
@@ -534,14 +534,14 @@ export const getCabinetState = createServerFn({ method: "GET" })
     } else if (!autopilotError) {
       galleryAutopilotPersistable = true;
       galleryAutopilot = autopilotRow?.gallery_autopilot !== false;
-      const { loadTomorrowBuffer, loadUnassembledAutopilotItems } = await import("./gallery-autopilot.server");
+      const { loadTomorrowBuffer, loadAutopilotLibrary } = await import("./gallery-autopilot.server");
       const buffer = await loadTomorrowBuffer(db, context.userId);
       tomorrowReady = buffer.tomorrowReady;
       tomorrowNeeded = buffer.slotsPerDay;
-      const free = await loadUnassembledAutopilotItems(db, context.userId);
-      autopilotShortage = galleryAutopilot ? Math.max(0, buffer.assemble - free.length) : 0;
+      const { library, usable } = await loadAutopilotLibrary(db, context.userId);
+      autopilotShortage = galleryAutopilot && library.length === 0 ? 1 : 0;
       if (galleryAutopilot) {
-        autopilotPending = buffer.assemble > 0 && free.length > 0;
+        autopilotPending = buffer.assemble > 0 && usable.length > 0;
       }
     }
 

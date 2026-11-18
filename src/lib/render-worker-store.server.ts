@@ -37,7 +37,7 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return browserUrl(data.signedUrl);
     },
     async batch(id) {
-      // reel_style - миграция 0035 («Сценарные ролики»); до неё читаем как раньше.
+      // reel_style - миграция 0036 («Сценарные ролики»); до неё читаем как раньше.
       const withStyle = await db.from("reel_batches").select("id,user_id,status,niche,lang,kind,template_id,reel_style").eq("id", id).maybeSingle();
       if (!withStyle.error) return withStyle.data;
       const withReach = await db.from("reel_batches").select("id,user_id,status,niche,lang,kind,template_id").eq("id", id).maybeSingle();
@@ -57,7 +57,7 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return data === true;
     },
     async applyScenarioCaptions(id) {
-      // Подписи сценарных роликов (0035): ролик N - подложка N по тому же порядку, что в /claim.
+      // Подписи сценарных роликов (0036): ролик N - подложка N по тому же порядку, что в /claim.
       const { data: assets, error } = await db
         .from("reel_batch_assets")
         .select("scenario_caption")
@@ -84,6 +84,16 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       // До миграции 0022 колонки нет: ошибка, обработчик только логирует.
       const { error } = await db.from("reel_batches").update({ skipped_sources: count }).eq("id", id);
       if (error) throw new Error("Skipped update failed");
+    },
+    async markBrokenSources(userId, paths) {
+      const unique = [...new Set(paths.filter(Boolean))];
+      if (!unique.length) return;
+      const { error } = await db
+        .from("user_backings")
+        .update({ autopilot_broken: true, autopilot_status: "skipped", autopilot_error: "broken" } as never)
+        .eq("user_id", userId)
+        .in("object_path", unique);
+      if (error) throw new Error("Broken source update failed");
     },
     async fail(id) {
       const { data, error } = await db.from("reel_batches").update({ status: "failed" }).eq("id", id).eq("status", "processing").select("id");

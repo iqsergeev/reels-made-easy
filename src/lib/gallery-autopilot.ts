@@ -1,9 +1,11 @@
 /** Автопилот «Роликов с заголовками»: чистые правила выбора файлов, кодовых слов и буфера на завтра.
  *
- *  Когда включён: все свободные подложки (новые и уже загруженные, ещё не ушедшие
- *  в ролик, не из воронки) собираются сами - один хук на подложку, пачками до
- *  UPLOAD_MAX. Держим запас на завтра: столько роликов, сколько слотов публикации
- *  в день. Когда выключен, сборка и автопубликация ждут ручного действия.
+ *  Когда включён: подложки из библиотеки (не из воронки) идут по кругу в порядке
+ *  загрузки: 1, 2, 3, 1, 2, 3. Курсор пользователя помнит, на ком остановились;
+ *  новые файлы встают в конец круга, битые пропускаем. Каждый новый заход той же
+ *  подложки получает новый хук, если есть неиспользованный. Пачками до UPLOAD_MAX.
+ *  Держим запас на завтра по числу слотов. Подсказка «загрузи подложку» - только
+ *  когда в библиотеке ни одной. Когда выключен, сборка и автопубликация ждут руки.
  */
 import { isFunnelSourcePath } from "./funnel-clean";
 import { isOwnBackingPath } from "./reach-section";
@@ -30,7 +32,7 @@ export function isAutopilotSourcePath(userId: string, path: string): boolean {
   return isOwnBackingPath(userId, path) && !isFunnelSourcePath(userId, path);
 }
 
-/** Занят другой сборкой прямо сейчас (свежий running). already-used проверяется отдельно по пути. */
+/** Занят другой сборкой прямо сейчас (свежий running). */
 export function isBlockedAutopilotStatus(status: string | null | undefined, startedAt: string | null | undefined, now = Date.now()): boolean {
   if (status !== "running") return false;
   if (!startedAt) return true;
@@ -39,7 +41,7 @@ export function isBlockedAutopilotStatus(status: string | null | undefined, star
   return now - started < AUTOPILOT_STALE_MS;
 }
 
-/** Можно ли взять этот файл в автосборку, если его ещё нет в ролике. */
+/** Можно ли взять этот файл в очередной круг (не свежий running). */
 export function canResumeAutopilotStatus(status: string | null | undefined, startedAt: string | null | undefined, now = Date.now()): boolean {
   return !isBlockedAutopilotStatus(status, startedAt, now);
 }
@@ -47,13 +49,16 @@ export function canResumeAutopilotStatus(status: string | null | undefined, star
 export type AutopilotItem = { path: string };
 
 /**
- * Файлы, которые автопилот может взять: свои, не из воронки, ещё не использованы
- * в ролике и не заняты другой сборкой. order сохраняется.
+ * Подложки, которые участвуют в круге: свои, не из воронки, не битые
+ * и не занятые другой сборкой. Порядок загрузки сохраняется, уже
+ * использованные остаются в круге. usedPaths оставлен для совместимости
+ * и больше не исключает файл.
  */
 export function eligibleAutopilotItems<T extends AutopilotItem>(args: {
   userId: string;
   items: readonly T[];
-  usedPaths: ReadonlySet<string>;
+  usedPaths?: ReadonlySet<string>;
+  brokenPaths?: ReadonlySet<string>;
   statusOf: (path: string) => { status: string | null; startedAt: string | null } | undefined;
   now?: number;
 }): T[] {
@@ -61,7 +66,8 @@ export function eligibleAutopilotItems<T extends AutopilotItem>(args: {
   const seen = new Set<string>();
   const out: T[] = [];
   for (const item of args.items) {
-    if (seen.has(item.path) || args.usedPaths.has(item.path)) continue;
+    if (seen.has(item.path)) continue;
+    if (args.brokenPaths?.has(item.path)) continue;
     if (!isAutopilotSourcePath(args.userId, item.path)) continue;
     const row = args.statusOf(item.path);
     if (row && isBlockedAutopilotStatus(row.status, row.startedAt, now)) continue;
@@ -69,6 +75,81 @@ export function eligibleAutopilotItems<T extends AutopilotItem>(args: {
     out.push(item);
   }
   return out;
+}
+
+/**
+ * Следующие need подложек по кругу после cursorPath (последняя уже взятая).
+ * Если курсора нет или его больше нет в списке, начинаем с первой.
+ * Когда нужно больше, чем подложек, круг повторяется (1,2,3,1,2).
+ */
+export function rotateAutopilotItems<T extends AutopilotItem>(args: {
+  items: readonly T[];
+  cursorPath?: string | null;
+  need: number;
+}): { take: T[]; nextCursor: string | null } {
+  const ring = args.items;
+  const need = Math.max(0, Math.floor(args.need));
+  if (!ring.length || need < 1) return { take: [], nextCursor: args.cursorPath ?? null };
+  let start = 0;
+  if (args.cursorPath) {
+    const idx = ring.findIndex((item) => item.path === args.cursorPath);
+    start = idx >= 0 ? (idx + 1) % ring.length : 0;
+  }
+  const take: T[] = [];
+  for (let i = 0; i < need; i++) take.push(ring[(start + i) % ring.length]!);
+  return { take, nextCursor: take[take.length - 1]!.path };
+}
+
+/** Ключ хука, чтобы не поставить на ту же подложку тот же текст. */
+export function hookReuseKey(text: string): string {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Для каждой подложки берём из пула хук, которого на ней ещё не было.
+ * Если неиспользованных не осталось, берём следующий из пула (лучше повтор, чем пусто).
+ */
+export function assignUnusedHooks(args: {
+  paths: readonly string[];
+  pool: readonly string[];
+  usedByPath: ReadonlyMap<string, ReadonlySet<string>>;
+}): string[] {
+  const taken = new Set<string>();
+  return args.paths.map((path) => {
+    const used = args.usedByPath.get(path) ?? new Set<string>();
+    const pick =
+      args.pool.find((hook) => {
+        const key = hookReuseKey(hook);
+        return key.length > 0 && !used.has(key) && !taken.has(key);
+      }) ??
+      args.pool.find((hook) => {
+        const key = hookReuseKey(hook);
+        return key.length > 0 && !used.has(key);
+      }) ??
+      args.pool[0] ??
+      "";
+    const key = hookReuseKey(pick);
+    if (key) taken.add(key);
+    return pick;
+  });
+}
+
+/**
+ * В сборке воркер пропускает битые исходники по номеру (1-based, порядок ассетов).
+ * Пути без готового ролика при ненулевом skipped_sources считаем битыми.
+ */
+export function inferBrokenAssetPaths(args: {
+  assetPaths: readonly string[];
+  outputSequences: readonly number[];
+  skippedCount: number;
+}): string[] {
+  if (args.skippedCount <= 0 || !args.assetPaths.length) return [];
+  const done = new Set(args.outputSequences);
+  const broken: string[] = [];
+  args.assetPaths.forEach((path, index) => {
+    if (!done.has(index + 1)) broken.push(path);
+  });
+  return broken;
 }
 
 /** Берём не больше room файлов (лимит демо и размер пачки). */
@@ -160,8 +241,8 @@ export function tomorrowBuffer(args: {
   };
 }
 
-/** Сколько свободных подложек не хватает, чтобы закрыть буфер. */
-export function backingShortage(assemble: number, freeBackings: number): number {
-  return Math.max(0, assemble - Math.max(0, freeBackings));
+/** Подсказку «загрузи подложку» показываем только когда в библиотеке ни одной. */
+export function backingShortage(libraryCount: number): number {
+  return Math.max(0, libraryCount) === 0 ? 1 : 0;
 }
 

@@ -16,7 +16,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.33",
+    version: "1.36",
     date: "2026-11-18",
     bullets: {
       ru: [
@@ -25,9 +25,58 @@ export const CHANGELOG: ChangelogEntry[] = [
         "У готовых сценарных роликов метка «Сценарный»",
       ],
       en: [
-        "In the Headline reels tab you can now choose Simple reels or Story reels before building",
+        "In Reels with hooks you can now choose Simple reels or Story reels before building",
         "Story reels show a client story from your niche on a white plate, with a long hooky caption. They have no code word",
         "Finished story reels are marked Story",
+      ],
+    },
+  },
+
+  {
+    version: "1.35",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "В «Библиотеке» появилась вкладка «Архив»: опубликованные ролики уходят туда сами и больше не занимают список готовых",
+        "В «Роликах с заголовками» ролики за сегодня и вчера листаются в ряд, а более старые собраны в блок «Старше 2 дней»",
+        "Убрали лишнюю подсказку, пока автопилот собирает ролик",
+      ],
+      en: [
+        "The Library now has an Archive tab: published reels move there on their own and no longer stay in the ready list",
+        "In Reels with hooks, today's and yesterday's reels scroll in a row, and older ones sit in an Older than 2 days block",
+        "Removed the extra hint shown while Autopilot is building a reel",
+      ],
+    },
+  },
+
+  {
+    version: "1.34",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Рядом с «Автопилотом» появился переключатель «Режим Reels»: основная лента или пробные Reels, сохраняется сразу",
+        "У пробного режима там же можно включить автоперенос в основную ленту, если ролик зайдёт",
+      ],
+      en: [
+        "A Reels mode switch next to Autopilot: main feed or trial reels, saved right away",
+        "With trial mode on you can also turn on moving the reel to the main feed if it performs well",
+      ],
+    },
+  },
+
+  {
+    version: "1.33",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Автопилот крутит подложки по кругу в порядке загрузки: одна и та же подложка снова попадает в ролик с новым хуком",
+        "Новые загрузки встают в конец круга, битые файлы пропускаются",
+        "Просим загрузить подложку, только если в библиотеке ни одной",
+      ],
+      en: [
+        "Autopilot reuses clips in a circle in upload order: the same clip comes back in a new reel with a new hook",
+        "New uploads join the end of the circle, and damaged files are skipped",
+        "We'll only ask you to upload a clip when the library is empty",
       ],
     },
   },

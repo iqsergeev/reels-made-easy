@@ -38,5 +38,6 @@ export function outputAsCalendarItem(output: CabinetOutput, batchId?: string): C
     downloadUrl: output.downloadUrl,
     ...(output.posterUrl ? { posterUrl: output.posterUrl } : {}),
     ...(output.publications ? { publications: output.publications } : {}),
+    ...(output.createdAt ? { createdAt: output.createdAt } : {}),
   };
 }

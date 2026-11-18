@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { InstagramReelsSetting } from "@/lib/instagram-trial";
+import type { InstagramReelsModeApi, InstagramReelsSetting } from "@/lib/instagram-trial";
 
 /**
  * Режим Reels по умолчанию из «Профиля» для окна «Опубликовать» на любой карточке ролика.
@@ -9,4 +9,14 @@ export const ReelsModeDefaultContext = createContext<InstagramReelsSetting | nul
 
 export function useReelsModeDefault(): InstagramReelsSetting | null {
   return useContext(ReelsModeDefaultContext);
+}
+
+/**
+ * Режим Reels с сохранением: переключатель рядом с «Автопилотом» и блок в «Профиле» работают
+ * с одним состоянием кабинета, поэтому всегда совпадают. null - миграции нет или не загружен.
+ */
+export const ReelsModeApiContext = createContext<InstagramReelsModeApi | null>(null);
+
+export function useReelsModeApi(): InstagramReelsModeApi | null {
+  return useContext(ReelsModeApiContext);
 }

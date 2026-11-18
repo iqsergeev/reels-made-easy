@@ -7,7 +7,7 @@ import { HOOK_SCENARIO_MAX, hookForVideo } from "./hook-text";
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
 export type WorkerBatch = {
   id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null; kind?: string | null; template_id?: string | null;
-  /** «Сценарные ролики» (0035): scenario - хук-история на белой плашке, подпись из reel_batch_assets.scenario_caption. */
+  /** «Сценарные ролики» (0036): scenario - хук-история на белой плашке, подпись из reel_batch_assets.scenario_caption. */
   reel_style?: string | null;
 };
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
@@ -78,6 +78,8 @@ export interface WorkerStore {
   applyScenarioCaptions?(id: string): Promise<number>;
   /** Сколько видео воркер пропустил (битый файл) в готовой сборке: кабинет покажет плашку. Без миграции 0022 бросает ошибку. */
   markSkipped?(id: string, count: number): Promise<void>;
+  /** Пометить исходники, которые воркер признал битыми, чтобы автопилот их больше не брал. */
+  markBrokenSources?(userId: string, paths: string[]): Promise<void>;
   /** If omitted, claim does not send watermark_text (older stores / tests). */
   hasActivePlan?(userId: string): Promise<boolean>;
   /** Сколько сборок пользователя было до этой (без упавших): первая сборка воронки - без водяного знака. */
@@ -255,6 +257,19 @@ export async function handleRenderWorker(
           await store.markSkipped?.(batch.id, count);
         } catch {
           (deps.log ?? console.error)(`Render batch ${batch.id}: could not store skipped count`);
+        }
+        try {
+          if (store.markBrokenSources && store.assets) {
+            const assets = await store.assets(batch.id);
+            const skippedSeq = new Set(input.skipped.map((s) => s.sequence));
+            const paths = assets
+              .map((asset, index) => ({ path: asset.object_path, sequence: index + 1 }))
+              .filter((row) => skippedSeq.has(row.sequence))
+              .map((row) => row.path);
+            if (paths.length) await store.markBrokenSources(batch.user_id, paths);
+          }
+        } catch {
+          (deps.log ?? console.error)(`Render batch ${batch.id}: could not mark broken sources`);
         }
       }
     } else {

@@ -16,6 +16,7 @@ export type PlatformPublication = {
   error?: string | null;
   scheduledFor?: string | null;
   zernioPostId?: string | null;
+  publishedAt?: string | null;
 };
 
 export type ZernioPlatformEntry = {
@@ -92,6 +93,7 @@ export function publicationFromZernio(entry: ZernioPlatformEntry, post: ZernioPo
     error: status === "failed" ? publishErrorCode(entry.errorMessage) : null,
     scheduledFor: typeof scheduledFor === "string" ? scheduledFor : null,
     zernioPostId: idOf(post) || null,
+    publishedAt: status === "published" && typeof entry.publishedAt === "string" ? entry.publishedAt : null,
   };
 }
 

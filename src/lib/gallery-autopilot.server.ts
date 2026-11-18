@@ -1,7 +1,7 @@
 /**
- * Сервер автопилота: собирает свободные подложки в ролики с хуками и держит
- * буфер на завтра (по числу слотов публикации). Один заход - одна пачка до UPLOAD_MAX;
- * остаток добирается при следующем вызове или при открытии кабинета.
+ * Сервер автопилота: подложки идут по кругу (курсор в профиле), новые хуки
+ * на каждый заход той же подложки, буфер на завтра по числу слотов.
+ * Один заход - одна пачка до UPLOAD_MAX.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -21,12 +21,15 @@ import { queueRegularReelBatch, type RegularBatchAsset } from "./reel-batches.fu
 import {
   AUTOPILOT_STALE_MS,
   autopilotRoom,
+  assignUnusedHooks,
   backingShortage,
   canResumeAutopilotStatus,
   codeWordsForAutopilot,
   eligibleAutopilotItems,
+  hookReuseKey,
+  inferBrokenAssetPaths,
   isAutopilotSourcePath,
-  takeAutopilotChunk,
+  rotateAutopilotItems,
   tomorrowBuffer,
   type TomorrowBuffer,
 } from "./gallery-autopilot";
@@ -102,29 +105,110 @@ export async function loadTomorrowBuffer(db: Db, userId: string): Promise<Tomorr
   });
 }
 
-async function usedAssetPaths(db: Db, paths: string[]): Promise<Set<string>> {
-  if (!paths.length) return new Set();
-  const { data, error } = await db.from("reel_batch_assets").select("object_path").in("object_path", paths);
-  if (error) console.error("autopilot used paths failed", error.message);
-  return new Set((data ?? []).map((row) => row.object_path));
+async function usedHooksByPath(db: Db, paths: string[]): Promise<Map<string, Set<string>>> {
+  const map = new Map<string, Set<string>>();
+  if (!paths.length) return map;
+  const { data, error } = await db.from("reel_batch_assets").select("object_path, hook_text").in("object_path", paths);
+  if (error) {
+    if (!isMissingColumn(error)) console.error("autopilot used hooks failed", error.message);
+    return map;
+  }
+  for (const row of data ?? []) {
+    const hook = typeof row.hook_text === "string" ? hookReuseKey(row.hook_text) : "";
+    if (!hook) continue;
+    const set = map.get(row.object_path) ?? new Set<string>();
+    set.add(hook);
+    map.set(row.object_path, set);
+  }
+  return map;
 }
 
-type StatusRow = { object_path: string; autopilot_status: string | null; autopilot_started_at: string | null };
+async function loadCursor(db: Db, userId: string): Promise<string | null> {
+  const { data, error } = await db.from("profiles").select("gallery_autopilot_cursor").eq("user_id", userId).maybeSingle();
+  if (error) {
+    if (!isMissingColumn(error)) console.error("autopilot cursor load failed", error.message);
+    return null;
+  }
+  const value = (data as { gallery_autopilot_cursor?: string | null } | null)?.gallery_autopilot_cursor;
+  return value && value.length ? value : null;
+}
 
-async function loadStatuses(db: Db, userId: string, paths: string[]): Promise<Map<string, { status: string | null; startedAt: string | null }>> {
-  const map = new Map<string, { status: string | null; startedAt: string | null }>();
-  if (!paths.length) return map;
-  const { data, error } = await db
+async function saveCursor(userId: string, path: string): Promise<void> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { error } = await supabaseAdmin.from("profiles").update({ gallery_autopilot_cursor: path } as never).eq("user_id", userId);
+  if (error && !isMissingColumn(error)) console.error("autopilot cursor save failed", error.message);
+}
+
+async function markBrokenBackings(db: Db, userId: string, paths: string[]): Promise<void> {
+  if (!paths.length) return;
+  const unique = [...new Set(paths)];
+  const { error } = await db
     .from("user_backings")
-    .select("object_path, autopilot_status, autopilot_started_at")
+    .update({ autopilot_broken: true, autopilot_status: "skipped", autopilot_error: "broken" } as never)
+    .eq("user_id", userId)
+    .in("object_path", unique);
+  if (error && !isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot mark broken failed", error.message);
+}
+
+/** По уже готовым сборкам с пропущенными исходниками помечаем битые подложки. */
+async function discoverBrokenBackings(db: Db, userId: string): Promise<Set<string>> {
+  const broken = new Set<string>();
+  const { data: batches, error } = await db
+    .from("reel_batches")
+    .select("id, skipped_sources")
+    .eq("user_id", userId)
+    .gt("skipped_sources", 0);
+  if (error) {
+    if (!isMissingColumn(error)) console.error("autopilot skipped batches failed", error.message);
+    return broken;
+  }
+  for (const batch of batches ?? []) {
+    const { data: assets } = await db
+      .from("reel_batch_assets")
+      .select("object_path")
+      .eq("batch_id", batch.id)
+      .order("created_at")
+      .order("id");
+    const { data: outputs } = await db.from("reel_batch_outputs").select("sequence").eq("batch_id", batch.id);
+    const paths = inferBrokenAssetPaths({
+      assetPaths: (assets ?? []).map((row) => row.object_path),
+      outputSequences: (outputs ?? []).map((row) => row.sequence),
+      skippedCount: batch.skipped_sources ?? 0,
+    });
+    for (const path of paths) broken.add(path);
+  }
+  if (broken.size) await markBrokenBackings(db, userId, [...broken]);
+  return broken;
+}
+
+type StatusRow = {
+  object_path: string;
+  autopilot_status: string | null;
+  autopilot_started_at: string | null;
+  autopilot_broken?: boolean | null;
+};
+
+async function loadStatuses(db: Db, userId: string, paths: string[]): Promise<Map<string, { status: string | null; startedAt: string | null; broken: boolean }>> {
+  const map = new Map<string, { status: string | null; startedAt: string | null; broken: boolean }>();
+  if (!paths.length) return map;
+  const withBroken = await db
+    .from("user_backings")
+    .select("object_path, autopilot_status, autopilot_started_at, autopilot_broken")
     .eq("user_id", userId)
     .in("object_path", paths);
+  const { data, error } = withBroken.error && isMissingColumn(withBroken.error)
+    ? await db
+        .from("user_backings")
+        .select("object_path, autopilot_status, autopilot_started_at")
+        .eq("user_id", userId)
+        .in("object_path", paths)
+    : withBroken;
   if (error) {
     if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot status load failed", error.message);
     return map;
   }
   for (const row of (data ?? []) as unknown as StatusRow[]) {
-    map.set(row.object_path, { status: row.autopilot_status, startedAt: row.autopilot_started_at });
+    map.set(row.object_path, { status: row.autopilot_status, startedAt: row.autopilot_started_at, broken: row.autopilot_broken === true });
   }
   return map;
 }
@@ -162,10 +246,30 @@ async function claimChunk(db: Db, userId: string, paths: string[], lang: HookLan
     } as never)
     .eq("user_id", userId)
     .in("object_path", paths)
-    .or(`autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`)
+    .or("autopilot_broken.is.null,autopilot_broken.eq.false")
+    .or(`autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,autopilot_status.eq.done,autopilot_status.eq.skipped,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`)
     .select("object_path");
+  if (error && isMissingColumn(error)) {
+    const retry = await db
+      .from("user_backings")
+      .update({
+        autopilot_status: "running",
+        autopilot_error: null,
+        autopilot_lang: lang,
+        autopilot_started_at: nowIso,
+      } as never)
+      .eq("user_id", userId)
+      .in("object_path", paths)
+      .or(`autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,autopilot_status.eq.done,autopilot_status.eq.skipped,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`)
+      .select("object_path");
+    if (retry.error) {
+      if (!isMissingColumn(retry.error) && !isMissingRelation(retry.error)) console.error("autopilot claim failed", retry.error.message);
+      return [];
+    }
+    return (retry.data ?? []).map((row) => row.object_path);
+  }
   if (error) {
-    if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot claim failed", error.message);
+    if (!isMissingRelation(error)) console.error("autopilot claim failed", error.message);
     return [];
   }
   return (data ?? []).map((row) => row.object_path);
@@ -216,34 +320,44 @@ export async function runGalleryAutopilot(args: {
   if (!flag.available) return { ...EMPTY };
   if (!flag.enabled) return { ...EMPTY, available: true, enabled: false };
 
+  await discoverBrokenBackings(args.db, args.userId);
+
   const candidates = args.items.filter((item) => isAutopilotSourcePath(args.userId, item.path));
-  if (!candidates.length) return { ...EMPTY, available: true, enabled: true };
+  const libraryCount = candidates.length;
+  const shortage = backingShortage(libraryCount);
+  if (!candidates.length) {
+    const buffer = await loadTomorrowBuffer(args.db, args.userId);
+    return { ...EMPTY, available: true, enabled: true, buffer, freeBackings: 0, shortage };
+  }
 
   const paths = candidates.map((item) => item.path);
-  const used = await usedAssetPaths(args.db, paths);
   const statuses = await loadStatuses(args.db, args.userId, paths);
+  const brokenPaths = new Set([...statuses.entries()].filter(([, row]) => row.broken).map(([path]) => path));
   const eligible = eligibleAutopilotItems({
     userId: args.userId,
     items: candidates,
-    usedPaths: used,
+    brokenPaths,
     statusOf: (path) => statuses.get(path),
-  }).filter((item) => {
-    const row = statuses.get(item.path);
-    if (!row?.status) return true;
-    return args.resume ? canResumeAutopilotStatus(row.status, row.startedAt) : row.status !== "failed";
   });
-  if (!eligible.length) return { ...EMPTY, available: true, enabled: true };
+  if (!eligible.length) {
+    const buffer = await loadTomorrowBuffer(args.db, args.userId);
+    return { ...EMPTY, available: true, enabled: true, buffer, freeBackings: 0, shortage };
+  }
 
-  const { data: profile, error: profileError } = await args.db
+  const profileSelect =
+    "subscription_status, subscription_expires_at, niche, code_word, code_word_mode, code_word_reward, about, brief_product, brief_audience, brief_tone, brief_notes";
+  let profileRes = await args.db
     .from("profiles")
-    .select(
-      "subscription_status, subscription_expires_at, niche, code_word, code_word_mode, code_word_reward, about, brief_product, brief_audience, brief_tone, brief_notes",
-    )
+    .select(`${profileSelect}, gallery_autopilot_cursor`)
     .eq("user_id", args.userId)
     .maybeSingle();
+  if (profileRes.error && isMissingColumn(profileRes.error)) {
+    profileRes = await args.db.from("profiles").select(profileSelect).eq("user_id", args.userId).maybeSingle();
+  }
+  const { data: profile, error: profileError } = profileRes;
   if (profileError) {
     console.error("autopilot profile failed", profileError.message);
-    return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+    return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз.", shortage };
   }
   const active = hasActiveSubscription(profile);
   let remainingDemo = 0;
@@ -255,7 +369,7 @@ export async function runGalleryAutopilot(args: {
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {
       console.error("autopilot demo count failed", countError.message);
-      return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+      return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз.", shortage };
     }
     remainingDemo = remainingDemoVideos(usedVideosFromBatches(counted));
     if (!canCreateBatch({ active, usedVideos: usedVideosFromBatches(counted) })) {
@@ -263,10 +377,12 @@ export async function runGalleryAutopilot(args: {
         available: true,
         enabled: true,
         queued: 0,
-        leftover: eligible.length,
+        leftover: 0,
         pendingLeft: 0,
         paymentRequired: true,
         error: DEMO_LIMIT_MESSAGE,
+        freeBackings: eligible.length,
+        shortage,
       };
     }
   }
@@ -274,8 +390,11 @@ export async function runGalleryAutopilot(args: {
   const buffer = await loadTomorrowBuffer(args.db, args.userId);
   const want = buffer.assemble;
   const room = Math.min(autopilotRoom({ active, remainingDemo }), want);
-  const { take, leftover } = takeAutopilotChunk(eligible, room);
-  const shortage = backingShortage(want, eligible.length);
+  const cursorPath =
+    (profile as { gallery_autopilot_cursor?: string | null } | null)?.gallery_autopilot_cursor ?? (await loadCursor(args.db, args.userId));
+  const rotated = rotateAutopilotItems({ items: eligible, cursorPath, need: room });
+  const take = rotated.take;
+  const leftover = eligible.length && want > take.length ? want - take.length : 0;
   if (!take.length) {
     return {
       available: true,
@@ -291,7 +410,8 @@ export async function runGalleryAutopilot(args: {
     };
   }
 
-  await markBackings(args.db, args.userId, take.map((item) => item.path), {
+  const uniquePaths = [...new Set(take.map((item) => item.path))];
+  await markBackings(args.db, args.userId, uniquePaths, {
     autopilot_status: "pending",
     autopilot_error: null,
     autopilot_lang: args.lang,
@@ -299,7 +419,7 @@ export async function runGalleryAutopilot(args: {
   const claimed = await claimChunk(
     args.db,
     args.userId,
-    take.map((item) => item.path),
+    uniquePaths,
     args.lang,
     new Date().toISOString(),
   );
@@ -309,15 +429,23 @@ export async function runGalleryAutopilot(args: {
   }
 
   const tone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-  const hooks = await hooksFor({
+  const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
+  const generated = await hooksFor({
     niche: profile?.niche ?? null,
     lang: args.lang,
     tone,
-    count: claimedItems.length,
+    count: poolCount,
     product: profile?.brief_product ?? "",
     audience: profile?.brief_audience ?? "",
     notes: profile?.brief_notes ?? [],
     about: profile?.about ?? "",
+  });
+  const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
+  const usedHooks = await usedHooksByPath(args.db, uniquePaths);
+  const hooks = assignUnusedHooks({
+    paths: claimedItems.map((item) => item.path),
+    pool: [...generated, ...templates].map((hook) => hookForVideo(hook)),
+    usedByPath: usedHooks,
   });
   const words = codeWordsForAutopilot(
     parseCodeWordMode(profile?.code_word_mode),
@@ -373,6 +501,8 @@ export async function runGalleryAutopilot(args: {
     autopilot_started_at: now,
     last_used_at: now,
   });
+  const nextCursor = claimedItems[claimedItems.length - 1]!.path;
+  await saveCursor(args.userId, nextCursor);
 
   return {
     available: true,
@@ -387,33 +517,53 @@ export async function runGalleryAutopilot(args: {
   };
 }
 
-/** Свободные подложки библиотеки: ещё не ушли в ролик и не из воронки. */
-export async function loadUnassembledAutopilotItems(db: Db, userId: string): Promise<AutopilotBacking[]> {
-  const { data, error } = await db
+export type AutopilotLibrary = { library: AutopilotBacking[]; usable: AutopilotBacking[] };
+
+/** Библиотека автопилота в порядке загрузки: все свои подложки и те, что можно взять в круг. */
+export async function loadAutopilotLibrary(db: Db, userId: string): Promise<AutopilotLibrary> {
+  await discoverBrokenBackings(db, userId);
+  const withBroken = await db
     .from("user_backings")
-    .select("object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at")
+    .select("object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at, autopilot_broken")
     .eq("user_id", userId)
-    .order("created_at", { ascending: true })
-    .limit(24);
+    .order("created_at", { ascending: true });
+  const { data, error } = withBroken.error && isMissingColumn(withBroken.error)
+    ? await db
+        .from("user_backings")
+        .select("object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true })
+    : withBroken;
   if (error) {
     if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot library load failed", error.message);
-    return [];
+    return { library: [], usable: [] };
   }
-  const rows = (data ?? []).filter((row) => isAutopilotSourcePath(userId, row.object_path));
-  const used = await usedAssetPaths(db, rows.map((row) => row.object_path));
   const now = Date.now();
-  return rows
-    .filter((row) => !used.has(row.object_path))
-    .filter((row) => canResumeAutopilotStatus(row.autopilot_status, row.autopilot_started_at, now))
-    .map((row) => ({
+  const library: AutopilotBacking[] = [];
+  const usable: AutopilotBacking[] = [];
+  for (const row of data ?? []) {
+    if (!isAutopilotSourcePath(userId, row.object_path)) continue;
+    const item = {
       path: row.object_path,
       name: row.file_name,
       size: row.file_size,
       contentType: row.content_type,
-    }));
+    };
+    library.push(item);
+    const broken = (row as { autopilot_broken?: boolean | null }).autopilot_broken === true;
+    if (broken) continue;
+    if (!canResumeAutopilotStatus(row.autopilot_status, row.autopilot_started_at, now)) continue;
+    usable.push(item);
+  }
+  return { library, usable };
 }
 
-/** @deprecated имя оставлено для вызовов resume: теперь берём все свободные подложки. */
+/** Подложки, которые можно взять в круг (порядок загрузки, без битых и занятых). */
+export async function loadUnassembledAutopilotItems(db: Db, userId: string): Promise<AutopilotBacking[]> {
+  return (await loadAutopilotLibrary(db, userId)).usable;
+}
+
+/** @deprecated имя оставлено для вызовов resume: берём подложки круга. */
 export const loadPendingAutopilotItems = loadUnassembledAutopilotItems;
 
 /** Снимает отложенную автопубликацию, чтобы ролики ждали ручного «Опубликовать». */

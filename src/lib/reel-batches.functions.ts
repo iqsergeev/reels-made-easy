@@ -42,7 +42,7 @@ const inputSchema = z.object({
         codeWord: z.string().trim().min(1).max(CODE_WORD_MAX * 2).optional(),
         /** Что получит подписчик за слово (оффер в подписи). Колонка — миграция 0018. */
         codeWordReward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).optional(),
-        /** «Сценарные ролики»: подпись-история к этому ролику (уйдёт в reel_batch_outputs.caption, 0035). */
+        /** «Сценарные ролики»: подпись-история к этому ролику (уйдёт в reel_batch_outputs.caption, 0036). */
         scenarioCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
       }),
     )
@@ -144,7 +144,7 @@ export async function queueRegularReelBatch(args: {
     .select("id")
     .single();
   if (scenario && batchError && isMissingColumn(batchError)) {
-    // Миграция 0035 ещё не применена: молча собирать простые ролики нельзя.
+    // Миграция 0036 ещё не применена: молча собирать простые ролики нельзя.
     return { ok: false, error: "Сценарные ролики пока недоступны. Попробуй позже." };
   }
   if (isDemoLimitError(batchError)) {
