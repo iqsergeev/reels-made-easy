@@ -315,6 +315,8 @@ export async function runGalleryAutopilot(args: {
   lang: HookLang;
   /** Если true, берём ещё и незавершённые (pending/failed/зависшие). */
   resume?: boolean;
+  /** Если true, не собираем ролики за счёт демо-квоты (фоновая дозаправка воркером). */
+  paidOnly?: boolean;
 }): Promise<AutopilotRunResult> {
   const flag = await loadAutopilotFlag(args.db, args.userId);
   if (!flag.available) return { ...EMPTY };
@@ -360,6 +362,16 @@ export async function runGalleryAutopilot(args: {
     return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз.", shortage };
   }
   const active = hasActiveSubscription(profile);
+  if (args.paidOnly && !active) {
+    return {
+      ...EMPTY,
+      available: true,
+      enabled: true,
+      paymentRequired: true,
+      freeBackings: eligible.length,
+      shortage,
+    };
+  }
   let remainingDemo = 0;
   if (!active) {
     const { data: counted, error: countError } = await args.db

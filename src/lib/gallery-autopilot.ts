@@ -189,6 +189,11 @@ export function autopilotRoom(args: { active: boolean; remainingDemo: number }):
   return Math.max(0, Math.min(AUTOPILOT_CHUNK, args.remainingDemo));
 }
 
+/** Фоновая дозаправка (воркер) не тратит демо-квоту - только у кого есть активная подписка. */
+export function canRefillAssemble(active: boolean): boolean {
+  return active;
+}
+
 export type TomorrowBuffer = {
   todayKey: string;
   tomorrowKey: string;

@@ -13,6 +13,8 @@ import {
   rotateAutopilotItems,
   takeAutopilotChunk,
   tomorrowBuffer,
+  autopilotRoom,
+  canRefillAssemble,
   AUTOPILOT_CHUNK,
   AUTOPILOT_STALE_MS,
 } from "@/lib/gallery-autopilot";
@@ -21,6 +23,14 @@ import { moscowDateKey, shiftMoscowDateKey, scheduledOnMoscowDay } from "@/lib/c
 const uid = "22222222-2222-4222-8222-222222222222";
 
 describe("gallery autopilot helpers", () => {
+  it("lets the cabinet use remaining demo clips, but background refill does not", () => {
+    expect(autopilotRoom({ active: true, remainingDemo: 0 })).toBe(AUTOPILOT_CHUNK);
+    expect(autopilotRoom({ active: false, remainingDemo: 2 })).toBe(2);
+    expect(autopilotRoom({ active: false, remainingDemo: 0 })).toBe(0);
+    expect(canRefillAssemble(true)).toBe(true);
+    expect(canRefillAssemble(false)).toBe(false);
+  });
+
   it("skips funnel and foreign paths", () => {
     expect(isAutopilotSourcePath(uid, `${uid}/clip.mp4`)).toBe(true);
     expect(isAutopilotSourcePath(uid, `${uid}/funnel/clip.mp4`)).toBe(false);

@@ -179,6 +179,7 @@ export async function refillAutopilotUser(userId: string): Promise<AutopilotUser
       items: usable,
       lang: await hookLangFor(supabaseAdmin, userId),
       resume: true,
+      paidOnly: true,
     });
     queued = run.queued;
     leftover = run.leftover;
