@@ -16,6 +16,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.39",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Фоновая дозаправка автопилота больше не тратит демо-квоту: ролики сами собираются только при активной подписке",
+      ],
+      en: [
+        "Background autopilot refill no longer uses the demo quota: reels are built on their own only with an active subscription",
+      ],
+    },
+  },
+
+  {
     version: "1.38",
     date: "2026-11-18",
     bullets: {

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { AUTOPILOT_REFILL_MS, shouldRefillNow } from "@/lib/autopilot-refill";
 import { authorizeWorkerToken } from "@/lib/autopilot-refill.server";
@@ -31,5 +32,12 @@ describe("autopilot refill auth", () => {
     expect(authorizeWorkerToken(new Request(url, { method: "POST", headers: { Authorization: "Bearer no" } }), token)).toBe(false);
     expect(authorizeWorkerToken(new Request(url, { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "")).toBe(false);
     expect(authorizeWorkerToken(new Request(url, { method: "POST", headers: { Authorization: `Bearer ${token}` } }), undefined)).toBe(false);
+  });
+});
+
+describe("background refill does not spend demo quota", () => {
+  it("calls runGalleryAutopilot with paidOnly", () => {
+    const src = readFileSync("src/lib/autopilot-refill.server.ts", "utf8");
+    expect(src).toMatch(/paidOnly:\s*true/);
   });
 });
