@@ -50,6 +50,8 @@ export type CabinetOutput = {
   posterUrl?: string;
   /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
   publications?: PlatformPublication[];
+  /** Когда ролик собрали (created_at выхода). */
+  createdAt?: string;
 };
 
 export type CabinetCalendarItem = {
@@ -76,6 +78,8 @@ export type CabinetCalendarItem = {
   posterUrl?: string;
   /** Статус публикации по сетям (0029). Пусто, если таблицу ещё не накатили. */
   publications?: PlatformPublication[];
+  /** Когда ролик собрали (created_at выхода). */
+  createdAt?: string;
 };
 
 export type CabinetBatch = {
@@ -230,8 +234,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
         scheduled_for: string | null;
         zernio_post_id?: string | null;
         caption?: string | null;
+        created_at?: string;
       };
-      const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, caption";
+      const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, caption, created_at";
       let allRows: OutputRow[] | null = null;
       let { data: firstRows, error: allRowsError } = await db
         .from("reel_batch_outputs")
@@ -242,7 +247,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         captionColumn = false;
         const retry = await db
           .from("reel_batch_outputs")
-          .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id")
+          .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, created_at")
           .in("batch_id", readyIds);
         allRows = retry.data;
         allRowsError = retry.error;
@@ -450,6 +455,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
             kind: kindByBatch.get(r.batch_id) ?? "regular",
             posterUrl: posterUrl.get(r.id) ?? "",
             publications: publicationsByOutput.get(r.id) ?? [],
+            ...(r.created_at ? { createdAt: r.created_at } : {}),
           };
         });
       }
@@ -470,6 +476,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
           posterUrl: posterUrl.get(r.id) ?? "",
           publications: publicationsByOutput.get(r.id) ?? [],
+          ...(r.created_at ? { createdAt: r.created_at } : {}),
         };
       });
     }

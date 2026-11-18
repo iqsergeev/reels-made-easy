@@ -348,7 +348,6 @@ function CabinetPage() {
     setAutopilotPending((res.pendingLeft ?? 0) > 0);
     if (res.paymentRequired) setAutopilotNotice(t.backings.autopilotNeedPay);
     else if (res.error) setAutopilotNotice(res.error);
-    else if ((res.queued ?? 0) > 0) setAutopilotNotice(t.backings.autopilotQueued(res.queued ?? 0));
     else if ((res.leftover ?? 0) > 0) setAutopilotNotice(t.backings.autopilotLeft(res.leftover ?? 0));
     else setAutopilotNotice(null);
     if ((res.queued ?? 0) > 0) void refresh(true);

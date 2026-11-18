@@ -492,6 +492,13 @@ export const en: CabinetDict = {
     needPick: "Tick clips in \"Video backgrounds\" above or upload new ones.",
     overLimit: (n: number) => `Up to ${n} at a time, we'll take the first ${n}.`,
     apply: "Apply hooks",
+    recentSlider: "Fresh reels",
+    sliderPrev: "Previous reels",
+    sliderNext: "Next reels",
+    olderToggle: (n: number) => `Older than 2 days - ${n}`,
+    olderPage: (page: number, pages: number, total: number) => `${page} / ${pages}, ${total} total`,
+    olderPrev: "Back",
+    olderNext: "Next",
   },
   /** Shared "Video backgrounds" block above the Studio tabs: for gallery and reach reels. */
   backings: {
@@ -534,10 +541,6 @@ export const en: CabinetDict = {
     autopilotAria: (on: boolean): string => (on ? "Autopilot: on" : "Autopilot: off"),
     autopilotOn: "The cabinet runs on its own: free clips get hooks, finished reels go on the calendar and go out on schedule.",
     autopilotOff: "Building and publishing wait for you: build reels with the Apply hooks button, and publish with Publish.",
-    autopilotQueued: (n: number) =>
-      n === 1
-        ? "Building a reel: the hook will be added on its own, and the finished reel will go on the calendar."
-        : `Building ${n} reels: hooks will be added on their own, and the finished reels will go on the calendar.`,
     autopilotLeft: (n: number) => `We'll build another ${n} ${n === 1 ? "clip" : "clips"} on the next run.`,
     autopilotFailed: "Couldn't build the reels automatically. Try again or build them with the Apply hooks button.",
     autopilotNeedPay: "The demo is over: subscribe to keep autopilot building reels. The videos are already in your library.",
@@ -639,6 +642,10 @@ export const en: CabinetDict = {
     readyEmpty: "No ready reels yet - they will show up here on their own.",
     readyCount: (n: number) => `${n} ${n === 1 ? "reel" : "reels"}`,
     more: "Show more",
+    archive: "Archive",
+    archiveTitle: "Ready reels archive",
+    archiveEmpty: "No published reels yet - they will show up here on their own.",
+    archiveCount: (n: number) => `${n} ${n === 1 ? "reel" : "reels"}`,
   },
 
   calendar: {

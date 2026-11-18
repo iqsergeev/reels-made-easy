@@ -58,7 +58,7 @@ describe("«Библиотека»", () => {
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Библиотека");
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Готовые ролики", "Календарь"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Готовые ролики", "Календарь", "Архив"]);
     expect(tabs[0]).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("2 ролика")).toBeInTheDocument();
     expect(screen.queryByLabelText("Предыдущий месяц")).toBeNull();
@@ -86,5 +86,54 @@ describe("«Библиотека»", () => {
     expect(screen.getByText(ru.library.readyEmpty)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: ru.calendar.emptyAction }));
     expect(onCreate).toHaveBeenCalled();
+  });
+
+  it("убирает опубликованные ролики из готовых и показывает их только в «Архиве»", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar
+          items={[
+            { ...item("open", "2026-11-18T10:00:00+03:00", "Свободный"), caption: "Ждёт публикации" },
+            {
+              ...item("out", "2026-11-17T10:00:00+03:00", "Уже вышел"),
+              caption: "Вышел в Instagram",
+              publishStatus: "published",
+              publications: [
+                {
+                  platform: "instagram",
+                  status: "published",
+                  publishedAt: "2026-11-17T10:05:00+03:00",
+                  postUrl: "https://www.instagram.com/reel/abc",
+                },
+              ],
+            },
+          ]}
+          autopostActive={false}
+          onOpenProfile={() => {}}
+          onCreate={() => {}}
+          now={now}
+        />
+      </LangProvider>,
+    );
+    expect(screen.getByText("1 ролик")).toBeInTheDocument();
+    expect(screen.getByText("Ждёт публикации")).toBeInTheDocument();
+    expect(screen.queryByText("Вышел в Instagram")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: ru.library.archive }));
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(ru.library.archiveTitle);
+    expect(screen.getByText("Вышел в Instagram")).toBeInTheDocument();
+    expect(screen.queryByText("Ждёт публикации")).toBeNull();
+    expect(screen.getByText(ru.library.archiveCount(1))).toBeInTheDocument();
+  });
+
+  it("пустой архив объясняет, что опубликованных роликов пока нет", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar items={[]} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: ru.library.archive }));
+    expect(screen.getByText(ru.library.archiveEmpty)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ru.calendar.emptyAction })).toBeNull();
   });
 });
