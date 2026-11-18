@@ -320,3 +320,11 @@ describe("CalendarReelCard", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
   });
+
+  it("marks a scenario reel tile with «Сценарный» and a simple one without it", () => {
+    renderCard({ layout: "tile", item: item({ hook, url: "https://x/reel.mp4", style: "scenario" }) });
+    expect(screen.getByText("Сценарный")).toBeInTheDocument();
+    cleanup();
+    renderCard({ layout: "tile", item: item({ hook, url: "https://x/reel.mp4" }) });
+    expect(screen.queryByText("Сценарный")).not.toBeInTheDocument();
+  });
