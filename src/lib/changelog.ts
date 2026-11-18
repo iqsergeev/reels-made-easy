@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.33",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Во вкладке «Ролики с заголовками» перед сборкой можно выбрать «Простые ролики» или «Сценарные ролики»",
+        "Сценарные ролики: на видео история клиента из твоей ниши на белой плашке, к ролику длинное цепляющее описание. Кодового слова в них нет",
+        "У готовых сценарных роликов метка «Сценарный»",
+      ],
+      en: [
+        "In the Headline reels tab you can now choose Simple reels or Story reels before building",
+        "Story reels show a client story from your niche on a white plate, with a long hooky caption. They have no code word",
+        "Finished story reels are marked Story",
+      ],
+    },
+  },
+
+  {
     version: "1.32",
     date: "2026-11-18",
     bullets: {

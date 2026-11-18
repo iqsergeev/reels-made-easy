@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { HOOK_POSITIONS, buildRenderArgs, buildVideoFilter, hookFor, imageExtension, isImageSource, overlayRegions, resolveFontFile } from "./overlay.mjs";
+import { HOOK_POSITIONS, SCENARIO_STYLE, buildRenderArgs, buildVideoFilter, hookFor, imageExtension, isImageSource, isScenarioAsset, overlayRegions, resolveFontFile, scenarioPlacement } from "./overlay.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { detectFaces } from "./face-detect.mjs";
@@ -247,9 +247,13 @@ async function processBatch(claimed) {
       const extension = image ? imageExtension(head) ?? ".jpg" : ".mp4";
       await rename(input, `${input}${extension}`);
       input = `${input}${extension}`;
+      // Сценарный ролик: белая плашка по центру, кегль 46/42, без учёта лиц и фона.
+      const scenario = isScenarioAsset(asset);
       // Лица на кадрах ролика → место и кегль хука. Ошибка или лиц нет — прежнее место.
-      const detection = faceAware ? await detectFaces(input, { image }) : null;
-      const placement = chooseHookPlacement({ hook, detection, preferred: hookPosition, metrics: fontMetrics });
+      const detection = !scenario && faceAware ? await detectFaces(input, { image }) : null;
+      const placement = scenario
+        ? scenarioPlacement(hook)
+        : chooseHookPlacement({ hook, detection, preferred: hookPosition, metrics: fontMetrics });
       if (placement.faces) {
         console.log(`Batch ${batch.id} reel ${sequence}: face-aware hook ${placement.zone} at ${placement.position}, ${placement.fontsize}px, overlap ${placement.cost}`);
       }
@@ -270,11 +274,12 @@ async function processBatch(claimed) {
 
       // Яркость фона там, где будет текст; при любой ошибке — нынешний стиль.
       // У фото один кадр: анализ читает его без поиска по времени.
-      const styles = autoContrast
+      const analyzed = autoContrast && (!scenario || watermarkTextFile)
         ? stylesFromAnalysis(await analyzeRegions(input, overlayRegions({
           lines, metrics: fontMetrics, position, fontsize, watermark: Boolean(watermarkTextFile),
         }), { image }))
         : {};
+      const styles = scenario ? { ...analyzed, hook: SCENARIO_STYLE } : analyzed;
       if (styles.hook) {
         console.log(`Batch ${batch.id} reel ${sequence}: text style ${styles.hook.name} (box ${styles.hook.boxAlpha}, contrast ${styles.hook.contrast})`);
       }

@@ -14,6 +14,9 @@ import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPi
 import type { Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
+import { ReelStylePicker } from "./ReelStylePicker";
+import { ScenarioPreview } from "./ScenarioPreview";
+import type { ReelStyle } from "@/lib/scenario-reels";
 
 /**
  * Предпросмотр хуков перед сборкой: по одному на каждую подложку.
@@ -33,6 +36,7 @@ export function HookPreview({
   confirmLabel,
   codeWords = true,
   stickyBarClassName,
+  styles = false,
 }: {
   clips: UploadedClip[];
   brief: Brief;
@@ -52,6 +56,8 @@ export function HookPreview({
   codeWords?: boolean;
   /** Своя липкая панель кнопки (в воронке нет нижних вкладок - кнопка у самого низа). */
   stickyBarClassName?: string | undefined;
+  /** Кабинет: выбор «Простые ролики / Сценарные ролики». В воронке его нет. */
+  styles?: boolean;
 }) {
   const { lang } = useLang();
   const t = useT();
@@ -72,6 +78,7 @@ export function HookPreview({
   const [source, setSource] = useState<"ai" | "templates" | null>(null);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [style, setStyle] = useState<ReelStyle>("simple");
   const effective = resolveCodeWords(mode, codeWord, words, clips.length);
   /** Какое слово сейчас стоит в каждом хуке — чтобы менять его на новое. */
   const applied = useRef<string[]>(effective);
@@ -190,7 +197,19 @@ export function HookPreview({
     <section className="max-w-[900px]">
       <Eyebrow>{eyebrow ?? t.hooks.eyebrow}</Eyebrow>
       <h1 className="mt-2 text-[32px] leading-tight">{title ?? t.hooks.title}</h1>
+      {styles && <ReelStylePicker value={style} onChange={setStyle} disabled={submitting} />}
 
+      {styles && style === "scenario" ? (
+        <ScenarioPreview
+          clips={clips}
+          brief={brief}
+          onQueued={onQueued}
+          onBack={onBack}
+          confirmLabel={confirmLabel}
+          stickyBarClassName={stickyBarClassName}
+        />
+      ) : (
+      <>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">
         {codeWords && (
         <CodeWordPicker
@@ -340,6 +359,8 @@ export function HookPreview({
       <Button variant="outline" size="xl" className={`mt-3 sm:w-auto ${cabinetCtaClass}`} disabled={submitting} onClick={onBack}>
         {t.hooks.replace}
       </Button>
+      </>
+      )}
     </section>
   );
 }

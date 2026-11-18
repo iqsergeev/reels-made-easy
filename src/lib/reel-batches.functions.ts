@@ -3,7 +3,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
+import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_SCENARIO_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
+import { SCENARIO_CAPTION_MAX, finalizeScenarioCaption, finalizeScenarioHook, type ReelStyle } from "./scenario-reels";
 import { UPLOAD_MAX } from "./upload-limits";
 import { IMAGE_TYPES } from "./upload-queue";
 import { REACH_SOURCE_BUCKET } from "./reach-section";
@@ -36,17 +37,21 @@ const inputSchema = z.object({
           .max(100)
           .refine((t) => t.startsWith("video/") || (IMAGE_TYPES as readonly string[]).includes(t), "Unsupported type"),
         /** Хук, который человек утвердил на экране предпросмотра. */
-        hookText: z.string().trim().min(1).max(HOOK_TEXT_MAX).optional(),
+        hookText: z.string().trim().min(1).max(HOOK_SCENARIO_MAX).optional(),
         /** Кодовое слово этого ролика, если выбрано. Без слова призыв в подпись не попадает. */
         codeWord: z.string().trim().min(1).max(CODE_WORD_MAX * 2).optional(),
         /** Что получит подписчик за слово (оффер в подписи). Колонка — миграция 0018. */
         codeWordReward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).optional(),
+        /** «Сценарные ролики»: подпись-история к этому ролику (уйдёт в reel_batch_outputs.caption, 0035). */
+        scenarioCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
       }),
     )
     .min(1)
     .max(UPLOAD_MAX),
   niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
   lang: z.enum(["ru", "en"]),
+  /** Простые (как раньше) или сценарные ролики. */
+  style: z.enum(["simple", "scenario"]).default("simple"),
 });
 
 export type RegularBatchAsset = {
@@ -57,6 +62,8 @@ export type RegularBatchAsset = {
   hookText?: string | undefined;
   codeWord?: string | undefined;
   codeWordReward?: string | undefined;
+  /** Только для style: "scenario". */
+  scenarioCaption?: string | undefined;
 };
 
 export type QueueRegularReelBatchResult =
@@ -77,8 +84,25 @@ export async function queueRegularReelBatch(args: {
   lang: "ru" | "en";
   /** false - не добавлять исходники в библиотеку (они уже там). */
   remember?: boolean;
+  /**
+   * Вид роликов: simple - как раньше, scenario - хук-история и своя подпись у каждой подложки
+   * (asset.hookText + asset.scenarioCaption), без кодового слова. Это же поле берёт автопилот.
+   */
+  style?: ReelStyle;
 }): Promise<QueueRegularReelBatchResult> {
-  const { supabase, userId, assets, niche, lang } = args;
+  const { supabase, userId, niche, lang } = args;
+  const scenario = args.style === "scenario";
+  // У сценарных роликов нет кодового слова, а хук и подпись обязательны.
+  const assets: RegularBatchAsset[] = scenario
+    ? args.assets.map(({ codeWord: _w, codeWordReward: _r, ...asset }) => ({
+        ...asset,
+        hookText: finalizeScenarioHook(asset.hookText ?? ""),
+        scenarioCaption: finalizeScenarioCaption(asset.scenarioCaption ?? "", { keepMentions: true }),
+      }))
+    : args.assets.map(({ scenarioCaption: _c, ...asset }) => asset);
+  if (scenario && assets.some((asset) => !asset.hookText || !asset.scenarioCaption)) {
+    return { ok: false, error: "У каждого ролика должны быть заголовок и описание. Напиши истории ещё раз." };
+  }
   if (!assets.length || assets.length > UPLOAD_MAX) {
     return { ok: false, error: "Не удалось поставить ролики в очередь. Попробуй ещё раз." };
   }
@@ -116,9 +140,13 @@ export async function queueRegularReelBatch(args: {
 
   const { data: batch, error: batchError } = await supabase
     .from("reel_batches")
-    .insert({ user_id: userId, source_count: assets.length, status: "queued", niche, lang })
+    .insert({ user_id: userId, source_count: assets.length, status: "queued", niche, lang, ...(scenario ? { reel_style: "scenario" } : {}) })
     .select("id")
     .single();
+  if (scenario && batchError && isMissingColumn(batchError)) {
+    // Миграция 0035 ещё не применена: молча собирать простые ролики нельзя.
+    return { ok: false, error: "Сценарные ролики пока недоступны. Попробуй позже." };
+  }
   if (isDemoLimitError(batchError)) {
     return { ok: false, paymentRequired: true, error: DEMO_LIMIT_MESSAGE };
   }
@@ -167,7 +195,8 @@ export async function queueRegularReelBatch(args: {
     file_name: asset.name,
     file_size: asset.size,
     content_type: asset.contentType,
-    ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText) } : {}),
+    ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText, scenario ? HOOK_SCENARIO_MAX : HOOK_TEXT_MAX) } : {}),
+    ...(scenario && asset.scenarioCaption ? { scenario_caption: asset.scenarioCaption } : {}),
     ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
     ...(optionalReward(asset.codeWordReward) ? { code_word_reward: optionalReward(asset.codeWordReward) } : {}),
   }));
@@ -218,6 +247,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
       assets: data.assets,
       niche: data.niche,
       lang: data.lang,
+      style: data.style,
     });
   });
 

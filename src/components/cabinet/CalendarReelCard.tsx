@@ -454,7 +454,13 @@ export function CalendarReelCard({
               calendarReelChipClass(item.kind),
             )}
           >
-            {item.kind === "reach" ? t.calendar.typeReach : item.kind === "expert" ? t.calendar.typeExpert : t.calendar.typeRegular}
+            {item.kind === "reach"
+              ? t.calendar.typeReach
+              : item.kind === "expert"
+                ? t.calendar.typeExpert
+                : item.style === "scenario"
+                  ? t.calendar.typeScenario
+                  : t.calendar.typeRegular}
           </span>
         </div>
         {!open && (
@@ -485,6 +491,7 @@ export function CalendarReelCard({
                 )}
               </div>
             ) : null}
+            {item.style !== "scenario" && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <span
                 className={
@@ -501,6 +508,7 @@ export function CalendarReelCard({
                 </span>
               ) : null}
             </div>
+            )}
           </>
         )}
 
@@ -521,6 +529,8 @@ export function CalendarReelCard({
                 className="mt-1 min-h-[96px] text-[13px]"
               />
             </label>
+            {/* У сценарных роликов кодового слова нет. */}
+            {item.style !== "scenario" && (
             <label className="block">
               <span className="text-[11px] font-semibold text-muted-foreground">{t.calendar.codeWordLabel}</span>
               <Input
@@ -532,7 +542,8 @@ export function CalendarReelCard({
                 className="mt-1 h-10 uppercase"
               />
             </label>
-            {wordDraft ? (
+            )}
+            {wordDraft && item.style !== "scenario" ? (
               <label className="block">
                 <span className="text-[11px] font-semibold text-muted-foreground">{t.calendar.rewardLabel}</span>
                 <Input

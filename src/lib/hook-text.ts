@@ -86,17 +86,21 @@ export function stripCodeWordCall(hook: string): string {
   return sanitizeDashes(hook).replace(/\s+/g, " ").trim().replace(TRAILING_CALL, "").trim();
 }
 
-/** Текст для наложения на видео: без призыва, короткие тире, в пределах лимита. */
-export function hookForVideo(hook: string): string {
+/** Длина хука-истории у «Сценарных роликов» (src/lib/scenario-reels.ts, SCENARIO_HOOK_MAX). */
+export const HOOK_SCENARIO_MAX = 220;
+
+/** Текст для наложения на видео: без призыва, короткие тире, в пределах лимита.
+ *  max - HOOK_SCENARIO_MAX для сценарных роликов и для показа уже сохранённых хуков. */
+export function hookForVideo(hook: string, max: number = HOOK_TEXT_MAX): string {
   const text = stripCodeWordCall(hook);
-  if (text.length <= HOOK_TEXT_MAX) return text;
-  return `${text.slice(0, HOOK_TEXT_MAX - 1).trimEnd()}…`;
+  if (text.length <= max) return text;
+  return `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
 /** Убирает хук из начала сохранённой подписи, чтобы на карточке и в Zernio не повторять заголовок. */
 export function stripLeadingHook(caption: string, hook: string): string {
   const text = sanitizeDashes(caption).trim();
-  const heads = [hookForVideo(hook), sanitizeDashes(hook).trim(), (hook ?? "").trim()].filter(Boolean);
+  const heads = [hookForVideo(hook), hookForVideo(hook, HOOK_SCENARIO_MAX), sanitizeDashes(hook).trim(), (hook ?? "").trim()].filter(Boolean);
   if (!text) return text;
   for (const head of heads) {
     if (text === head) return "";
