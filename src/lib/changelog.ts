@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.31",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Пробные Reels в Instagram: в «Профиле» можно выбрать, куда выкладывать ролики - в основную ленту или пробными, которые сначала видят те, кто на тебя не подписан",
+        "У пробных роликов можно включить автоперенос в основную ленту, если ролик зайдёт",
+        "В окне «Опубликовать» режим можно поменять для одного ролика",
+      ],
+      en: [
+        "Instagram trial reels: in Profile you can choose to post reels to the main feed or as trials shown first to people who don't follow you",
+        "Trial reels can move to the main feed automatically if they perform well",
+        "In the Publish window you can change the mode for a single reel",
+      ],
+    },
+  },
+
+  {
     version: "1.30",
     date: "2026-11-18",
     bullets: {

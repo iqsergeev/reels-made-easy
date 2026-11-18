@@ -13,6 +13,8 @@ import {
 import { availablePublishTargets, type PlatformPublication } from "@/lib/publish-status";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import { InstagramMusicPicker } from "./InstagramMusicPicker";
+import { InstagramReelsModePicker } from "./InstagramReelsModePicker";
+import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
@@ -41,6 +43,7 @@ export function PublishTargetsDialog({
   onOpenProfile,
   music,
   musicNeedFacebook = false,
+  reelsDefault,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -51,19 +54,22 @@ export function PublishTargetsDialog({
   mode: "now" | "schedule";
   busy?: boolean;
   error?: string | null;
-  /** Второй аргумент - трек для Instagram, только если его выбрали. */
-  onConfirm: (platforms: PublishNetwork[], music?: MusicChoice) => void;
+  /** Второй аргумент - трек для Instagram, только если его выбрали; третий - режим Reels, если есть блок выбора. */
+  onConfirm: (platforms: PublishNetwork[], music?: MusicChoice, reels?: InstagramReelsSetting) => void;
   onOpenProfile?: () => void;
   /** Музыка из каталога Instagram. Без неё блока «Музыка» нет. */
   music?: InstagramMusicApi;
   /** Публикация ответила: для музыки нужен вход через Facebook. */
   musicNeedFacebook?: boolean;
+  /** Режим Reels по умолчанию из «Профиля»: в окне можно поменять для этой публикации. Без него блока нет. */
+  reelsDefault?: InstagramReelsSetting;
 }) {
   const t = useT();
   const openTargets = availablePublishTargets(connected, publications);
   const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(connected).filter((n) => openTargets.includes(n)));
 
   const [track, setTrack] = useState<MusicChoice | null>(null);
+  const [reels, setReels] = useState<InstagramReelsSetting | undefined>(reelsDefault);
 
   useEffect(() => {
     if (open) setSelected(availablePublishTargets(connected, publications));
@@ -72,6 +78,11 @@ export function PublishTargetsDialog({
   useEffect(() => {
     if (!open) setTrack(null);
   }, [open]);
+
+  // Каждое открытие окна начинается с режима из «Профиля».
+  useEffect(() => {
+    if (open) setReels(reelsDefault);
+  }, [open, reelsDefault]);
 
   const withInstagram = selected.includes("instagram");
 
@@ -124,6 +135,12 @@ export function PublishTargetsDialog({
             );
           })}
         </div>
+        {reels && withInstagram && (
+          <div className="flex flex-col gap-2" data-testid="publish-reels-mode">
+            <span className="text-[15px] font-semibold">{t.reelsMode.dialogTitle}</span>
+            <InstagramReelsModePicker value={reels} onChange={setReels} disabled={busy} idPrefix="publish" compact />
+          </div>
+        )}
         {music && withInstagram && (
           <InstagramMusicPicker api={music} value={track} onChange={setTrack} disabled={busy} needFacebook={musicNeedFacebook} tiktokToo={selected.includes("tiktok")} />
         )}
@@ -143,7 +160,13 @@ export function PublishTargetsDialog({
           size="lg"
           className={`w-full ${cabinetCtaClass}`}
           disabled={!canSubmit}
-          onClick={() => (music && withInstagram && track ? onConfirm(selected, track) : onConfirm(selected))}
+          onClick={() => {
+            const reelsChoice = reels && withInstagram ? reels : undefined;
+            const trackChoice = music && withInstagram && track ? track : undefined;
+            if (reelsChoice) onConfirm(selected, trackChoice, reelsChoice);
+            else if (trackChoice) onConfirm(selected, trackChoice);
+            else onConfirm(selected);
+          }}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
           {t.calendar.publishNow}

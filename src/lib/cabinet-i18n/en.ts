@@ -279,6 +279,22 @@ export const en: CabinetDict = {
     connectedNote: "This account is shown in the profile. Autoposting to TikTok is not on yet.",
   },
 
+  reelsMode: {
+    title: "How to post Reels to Instagram",
+    dialogTitle: "How to post to Instagram",
+    feed: "Main feed",
+    feedHint: "Followers see the reel right away, it shows on your profile",
+    trial: "Trial",
+    trialHint: "At first only people who don't follow you see it. It doesn't show on your profile or in followers' feeds",
+    autoGraduate: "Move it to the main feed automatically if it performs well",
+    manualHint: "Without the checkbox you share it yourself: open the reel in Instagram, tap View insights, then Share to everyone",
+    eligibility:
+      "Instagram gives trial reels to public Creator or Business accounts with at least 200 followers. If Instagram refuses, the reel won't go out - pick the main feed then.",
+    appliesNew: "Applies to new posts and auto-publishing. Reels already scheduled go out as they were.",
+    saved: "Saved",
+    saveError: "Couldn't save. Try again.",
+  },
+
   socials: {
     title: "Social networks",
     connect: "Connect",
@@ -671,6 +687,8 @@ export const en: CabinetDict = {
     publishErrorNetwork: "Couldn't reach the publishing service. Please try again.",
     publishErrorMusicLogin: "Music wasn't added: Instagram is connected via Instagram login. Reconnect it via Facebook.",
     publishErrorMusicTrack: "This track is no longer available. Pick another one or publish without music.",
+    publishErrorTrialFollowers: "Instagram didn't allow a trial reel: it needs a public account with at least 200 followers. Post it to the main feed.",
+    publishErrorTrialLimit: "Instagram limited how many trial reels you can post. Post to the main feed or try later.",
     music: {
       title: "Music",
       none: "No music",

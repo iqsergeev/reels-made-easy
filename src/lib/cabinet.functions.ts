@@ -9,6 +9,7 @@ import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, ree
 import { captionWord, hookForVideo } from "./hook-text";
 import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
 import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
+import { INSTAGRAM_REELS_MODES, TRIAL_GRADUATIONS, trialParams } from "./instagram-trial";
 import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, publishErrorCode, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
 import type { HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
@@ -557,6 +558,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
         music: z
           .object({ audioId: z.string().regex(AUDIO_ID_RE), keepVideoSound: z.boolean().default(true) })
           .optional(),
+        /** Режим Reels для этой публикации; без него - режим по умолчанию из «Профиля». */
+        reels: z.object({ mode: z.enum(INSTAGRAM_REELS_MODES), graduation: z.enum(TRIAL_GRADUATIONS) }).optional(),
       })
       .parse(d),
   )
@@ -682,6 +685,13 @@ export const publishOutputs = createServerFn({ method: "POST" })
       instagramAudio = audioConfiguration(data.music);
     }
 
+    // Пробный ролик Instagram (Trial Reels): выбор в окне или режим по умолчанию из «Профиля».
+    let instagramTrial: ReturnType<typeof trialParams>;
+    if (requested.includes("instagram") && ids.instagram) {
+      const { loadReelsSetting } = await import("./instagram-trial.server");
+      instagramTrial = trialParams(data.reels ?? (await loadReelsSetting(db, context.userId)).setting);
+    }
+
     const { byOutput } = await loadPublications(db, rows.map((r) => r.id));
     let published = 0;
     let failed = 0;
@@ -740,11 +750,13 @@ export const publishOutputs = createServerFn({ method: "POST" })
           ),
           scheduledFor: when,
           instagramAudio,
+          instagramTrial,
           idempotencyKey: publishIdempotencyKey(
             row.id,
             when,
             accounts.map((a) => a.platform),
             instagramAudio && accounts.some((a) => a.platform === "instagram") ? instagramAudio.audioId : null,
+            instagramTrial && accounts.some((a) => a.platform === "instagram") ? instagramTrial.graduationStrategy : null,
           ),
         });
         let incoming = publicationsFromZernioPost({

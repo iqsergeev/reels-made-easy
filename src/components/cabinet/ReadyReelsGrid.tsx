@@ -5,6 +5,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
+import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { CalendarReelCard, type CalendarDeleteResult } from "./CalendarReelCard";
 
@@ -38,6 +39,7 @@ export function ReadyReelsGrid({
     platforms: PublishNetwork[];
     mode: "now" | "schedule";
     music?: MusicChoice;
+    reels?: InstagramReelsSetting;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
   onOpenProfile?: (section: ProfileTarget) => void;
   music?: InstagramMusicApi;

@@ -120,6 +120,8 @@ export async function createVideoPost(
     idempotencyKey: string;
     /** Трек из каталога Instagram (только запись instagram, видео не меняется). */
     instagramAudio?: InstagramAudioConfiguration | undefined;
+    /** Пробный ролик Instagram (Trial Reels): только запись instagram, без него - основная лента. */
+    instagramTrial?: { graduationStrategy: "MANUAL" | "SS_PERFORMANCE" } | undefined;
   },
 ): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
@@ -137,8 +139,13 @@ export async function createVideoPost(
       platforms: p.accounts.map((account) => ({
         platform: account.platform,
         accountId: account.id,
-        ...(account.platform === "instagram" && p.instagramAudio
-          ? { platformSpecificData: { audioConfiguration: p.instagramAudio } }
+        ...(account.platform === "instagram" && (p.instagramAudio || p.instagramTrial)
+          ? {
+              platformSpecificData: {
+                ...(p.instagramAudio ? { audioConfiguration: p.instagramAudio } : {}),
+                ...(p.instagramTrial ? { trialParams: { graduationStrategy: p.instagramTrial.graduationStrategy } } : {}),
+              },
+            }
           : {}),
         // Facebook: ролик выходит Reels на выбранной при подключении странице.
         ...(account.platform === "facebook" ? { platformSpecificData: { contentType: "reel" } } : {}),

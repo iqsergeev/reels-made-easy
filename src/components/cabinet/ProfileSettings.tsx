@@ -2,6 +2,8 @@ import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
 import { ReferralCard } from "./ReferralCard";
+import { InstagramReelsModeCard } from "./InstagramReelsModeCard";
+import type { InstagramReelsModeApi } from "@/lib/instagram-trial";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
@@ -29,6 +31,8 @@ export type ProfileSettingsProps = {
   igMusicAccess?: "available" | "needs_facebook" | null;
   /** «Переподключить через Facebook» - нужно для музыки из каталога Instagram. */
   onReconnectFacebook?: () => void;
+  /** Режим Reels в Instagram по умолчанию (основная лента / пробный). Без него блока нет. */
+  reelsMode?: InstagramReelsModeApi;
   /** false - не грузить реферальный блок (тесты без сервера). */
   showReferral?: boolean;
 };
@@ -67,6 +71,8 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           ...(p.facebook ? { facebook: p.facebook } : {}),
         }}
       />
+
+      {p.reelsMode && <InstagramReelsModeCard api={p.reelsMode} />}
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
       {p.showReferral !== false && <ReferralCard />}

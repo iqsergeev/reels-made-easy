@@ -27,6 +27,8 @@ function errorLabels(t: {
     publishErrorNetwork: string;
     publishErrorMusicLogin: string;
     publishErrorMusicTrack: string;
+    publishErrorTrialFollowers: string;
+    publishErrorTrialLimit: string;
     publishError: string;
   };
 }): Record<PublishErrorCode, string> {
@@ -36,6 +38,8 @@ function errorLabels(t: {
     network: t.calendar.publishErrorNetwork,
     music_login: t.calendar.publishErrorMusicLogin,
     music_track: t.calendar.publishErrorMusicTrack,
+    trial_followers: t.calendar.publishErrorTrialFollowers,
+    trial_limit: t.calendar.publishErrorTrialLimit,
     generic: t.calendar.publishError,
   };
 }
@@ -43,7 +47,9 @@ function errorLabels(t: {
 import { formatSlotStamp } from "@/lib/calendar-slots";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
+import { useReelsModeDefault } from "./reels-mode-context";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
+import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
@@ -86,6 +92,7 @@ export type CalendarReelCardProps = {
     platforms: PublishNetwork[];
     mode: "now" | "schedule";
     music?: MusicChoice;
+    reels?: InstagramReelsSetting;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
   onOpenProfile?: (section: ProfileTarget) => void;
   /** Музыка из каталога Instagram в окне «Опубликовать». */
@@ -137,6 +144,7 @@ export function CalendarReelCard({
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [musicNeedFacebook, setMusicNeedFacebook] = useState(false);
+  const reelsDefault = useReelsModeDefault();
   const deleteBlocked = calendarDeleteBlock(item.publishStatus);
   const networks = connected ?? { instagram: null, tiktok: null };
   const visibleCaption = stripLeadingHook(item.caption, item.hook);
@@ -187,7 +195,7 @@ export function CalendarReelCard({
     e.stopPropagation();
   }
 
-  async function sendPublish(platforms: PublishNetwork[], track?: MusicChoice) {
+  async function sendPublish(platforms: PublishNetwork[], track?: MusicChoice, reels?: InstagramReelsSetting) {
     if (!onPublish || !item.batchId) return;
     if (!platforms.length) {
       setPublishError(t.calendar.publishEmpty);
@@ -202,6 +210,7 @@ export function CalendarReelCard({
         platforms,
         mode: "now",
         ...(track ? { music: track } : {}),
+        ...(reels ? { reels } : {}),
       });
       if (!res.ok) {
         setMusicNeedFacebook(res.error === "music_login");
@@ -391,7 +400,8 @@ export function CalendarReelCard({
             mode="now"
             busy={publishBusy}
             error={publishError}
-            onConfirm={(platforms, track) => void sendPublish(platforms, track)}
+            onConfirm={(platforms, track, reels) => void sendPublish(platforms, track, reels)}
+            {...(reelsDefault ? { reelsDefault } : {})}
             {...(music ? { music, musicNeedFacebook } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
           />
@@ -697,7 +707,8 @@ export function CalendarReelCard({
             mode="now"
             busy={publishBusy}
             error={publishError}
-            onConfirm={(platforms, track) => void sendPublish(platforms, track)}
+            onConfirm={(platforms, track, reels) => void sendPublish(platforms, track, reels)}
+            {...(reelsDefault ? { reelsDefault } : {})}
             {...(music ? { music, musicNeedFacebook } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
           />

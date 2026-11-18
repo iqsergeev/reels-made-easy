@@ -59,6 +59,8 @@ export type Database = {
           facebook_connected_at: string | null
           facebook_page_name: string | null
           instagram_connected_at: string | null
+          instagram_reels_mode: string
+          instagram_trial_graduation: string
           instagram_username: string | null
           lava_contract_id: string | null
           lava_event_at: string | null
@@ -89,6 +91,8 @@ export type Database = {
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
           instagram_connected_at?: string | null
+          instagram_reels_mode?: string
+          instagram_trial_graduation?: string
           instagram_username?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
@@ -119,6 +123,8 @@ export type Database = {
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
           instagram_connected_at?: string | null
+          instagram_reels_mode?: string
+          instagram_trial_graduation?: string
           instagram_username?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
@@ -741,6 +747,10 @@ export type Database = {
       }
       set_profile_code_word_mode: {
         Args: { p_mode: string }
+        Returns: undefined
+      }
+      set_profile_instagram_reels_mode: {
+        Args: { p_mode: string; p_graduation: string }
         Returns: undefined
       }
       set_profile_code_word_reward: {

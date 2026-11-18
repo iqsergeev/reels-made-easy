@@ -23,6 +23,7 @@ import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { CalendarReelCard, type CalendarDeleteResult } from "./CalendarReelCard";
 import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
+import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
@@ -108,6 +109,7 @@ export function AutopostCalendar({
     platforms: PublishNetwork[];
     mode: "now" | "schedule";
     music?: MusicChoice;
+    reels?: InstagramReelsSetting;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** Музыка из каталога Instagram в окне «Опубликовать». */
   music?: InstagramMusicApi;

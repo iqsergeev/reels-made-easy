@@ -6,6 +6,7 @@ import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, t
 import { canAutoScheduleOutput, publicationsFromZernioPost } from "./publish-status";
 import { isMissingColumn } from "./reel-batches.functions";
 import { hasActiveSubscription } from "./subscription";
+import { trialParams } from "./instagram-trial";
 import type { HookLang } from "./cabinet-content";
 import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
 
@@ -122,6 +123,11 @@ export async function autoScheduleFreshOutputs(p: {
   }
 
   const { createVideoPost } = await import("./zernio.server");
+  // Режим Reels по умолчанию из «Профиля»: пробный ролик или основная лента.
+  const { loadReelsSetting } = await import("./instagram-trial.server");
+  const instagramTrial = accounts.some((account) => account.platform === "instagram")
+    ? trialParams((await loadReelsSetting(p.admin, p.userId)).setting)
+    : undefined;
   const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
 
   for (const row of eligible) {
@@ -157,7 +163,14 @@ export async function autoScheduleFreshOutputs(p: {
           reelCaptionFallback(batch?.kind, row.hook_text),
         ),
         scheduledFor: when,
-        idempotencyKey: publishIdempotencyKey(row.id, when, accounts.map((account) => account.platform)),
+        instagramTrial,
+        idempotencyKey: publishIdempotencyKey(
+          row.id,
+          when,
+          accounts.map((account) => account.platform),
+          null,
+          instagramTrial?.graduationStrategy ?? null,
+        ),
       });
       let incoming = publicationsFromZernioPost({
         _id: post.id,
