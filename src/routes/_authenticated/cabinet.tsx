@@ -24,7 +24,16 @@ import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
 import { saveBrief } from "@/lib/brief.functions";
-import { disconnectInstagram, finishInstagramConnect, startInstagramConnect } from "@/lib/instagram.functions";
+import {
+  disconnectSocial,
+  finishFacebookConnect,
+  finishInstagramConnect,
+  getSocialLinks,
+  relinkExistingAccount,
+  startInstagramConnect,
+} from "@/lib/instagram.functions";
+import { connectErrorKind, openConnectTab } from "@/lib/social-connect";
+import type { SocialNetworkId } from "@/lib/social-networks";
 import { getInstagramMusicAccess, searchInstagramMusic } from "@/lib/instagram-music.functions";
 import {
   readCachedMusicAccess,
@@ -147,6 +156,8 @@ function CabinetPage() {
   const [instagram, setInstagram] = useState<{ username: string } | null>(null);
   /** TikTok в «Профиле»: только отображение, без автопубликации. */
   const [tiktok, setTiktok] = useState<{ username: string } | null>(null);
+  /** Страница Facebook (Zernio): название страницы или null. */
+  const [facebook, setFacebook] = useState<{ pageName: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
@@ -163,11 +174,26 @@ function CabinetPage() {
   const igReturnRef = useRef<ConnectReturn | null>(null);
   /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
-  const [igBusy, setIgBusy] = useState(false);
-  const [igError, setIgError] = useState<"connect" | "disconnect" | null>(null);
+  /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
+  type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
+  const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
+  const patchSocial = (id: SocialNetworkId, patch: Partial<SocialStatus>) =>
+    setSocialStatus((prev) => ({
+      ...prev,
+      [id]: { busy: false, error: null, errorText: null, ...prev[id], ...patch },
+    }));
+  const igBusy = Boolean(socialStatus.instagram?.busy);
+  const igError = socialStatus.instagram?.error ?? null;
   const startConnect = useServerFn(startInstagramConnect);
   const finishConnect = useServerFn(finishInstagramConnect);
-  const stopConnect = useServerFn(disconnectInstagram);
+  const finishFbConnect = useServerFn(finishFacebookConnect);
+  const relinkAccount = useServerFn(relinkExistingAccount);
+  const readSocialLinks = useServerFn(getSocialLinks);
+  const stopSocial = useServerFn(disconnectSocial);
+  /** Подключение открыто в новой вкладке: при возврате на эту вкладку обновляем статусы. */
+  const connectPendingRef = useRef(false);
+  /** Повторная проба каталога музыки без кеша (после подключения). */
+  const [musicProbeTick, setMusicProbeTick] = useState(0);
   const findMusic = useServerFn(searchInstagramMusic);
   const readMusicAccess = useServerFn(getInstagramMusicAccess);
   /** Музыка из каталога Instagram: проба каталога Zernio (кэш в sessionStorage и на сервере). */
@@ -299,43 +325,143 @@ function CabinetPage() {
       .catch(() => undefined);
   }, [claimRef]);
 
-  /** Возврат с OAuth Instagram (Zernio): разбираем адрес и сразу чистим его. */
+  const networkName = (id: SocialNetworkId) =>
+    id === "facebook" ? t.calendar.networkFacebook : id === "tiktok" ? t.calendar.networkTiktok : t.calendar.networkInstagram;
+
+  /** Понятный текст ошибки подключения по коду Zernio. */
+  const connectErrorText = (id: SocialNetworkId, code: string): string => {
+    const e = t.socials.connectErrors;
+    const kind = connectErrorKind(code);
+    if (kind === "duplicate") return id === "facebook" ? e.duplicateFacebook : e.duplicate(networkName(id));
+    if (kind === "limit") return e.limit;
+    if (kind === "cancelled") return e.cancelled;
+    if (kind === "mismatch") return e.mismatch;
+    if (kind === "no_pages") return e.noPages;
+    if (kind === "personal") return e.personal;
+    return e.generic(networkName(id));
+  };
+
+  /** Возврат с OAuth Zernio (Instagram или Facebook): разбираем адрес и сразу чистим его. */
   useEffect(() => {
     const ret = parseConnectReturn(window.location.search);
     if (!ret) return;
     window.history.replaceState({}, "", window.location.pathname + stripConnectParams(window.location.search));
     igReturnRef.current = ret;
     setIgReturn(ret);
-    musicFreshRef.current = true;
-    // Шага Instagram в воронке больше нет: возврат со старой ссылки «onboard» сохраняем как обычно.
+    const id: SocialNetworkId = ret.platform;
+    if (id === "instagram") musicFreshRef.current = true;
     if (!ret.ok) {
-      setIgError("connect");
+      const kind = connectErrorKind(ret.error);
+      // «Уже подключён» (например, тот же Instagram через вход Facebook) или повтор кода:
+      // аккаунт уже в профиле Zernio - возвращаем локальную связь, если он там один.
+      if (kind === "duplicate" || ret.error === "code_already_redeemed") {
+        patchSocial(id, { busy: true });
+        void relinkAccount({ data: { platform: id } })
+          .then((res) => {
+            if (res.ok) {
+              if (id === "facebook") setFacebook({ pageName: res.name });
+              else setInstagram({ username: res.name });
+            }
+            patchSocial(id, {
+              busy: false,
+              error: ret.error === "code_already_redeemed" && res.ok ? null : "connect",
+              errorText: ret.error === "code_already_redeemed" && res.ok ? null : connectErrorText(id, ret.error),
+            });
+          })
+          .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: connectErrorText(id, ret.error) }));
+        return;
+      }
+      patchSocial(id, { error: "connect", errorText: connectErrorText(id, ret.error) });
+      return;
+    }
+    patchSocial(id, { busy: true, error: null, errorText: null });
+    if (id === "facebook") {
+      void finishFbConnect({ data: { accountId: ret.accountId } })
+        .then((res) => {
+          if (!res.ok) return patchSocial(id, { busy: false, error: "connect", errorText: null });
+          setFacebook({ pageName: res.pageName });
+          patchSocial(id, { busy: false });
+        })
+        .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
       return;
     }
     // Из «Настроек профиля» (или старых адресов «Календаря»/«Студии»): нишу не трогаем, только сохраняем аккаунт.
-    setIgBusy(true);
     void finishConnect({ data: { accountId: ret.accountId, infer: false } })
       .then((res) => {
-        if (!res.ok) return setIgError("connect");
+        if (!res.ok) return patchSocial(id, { busy: false, error: "connect", errorText: null });
         setInstagram({ username: res.username });
+        patchSocial(id, { busy: false });
       })
-      .catch(() => setIgError("connect"))
-      .finally(() => setIgBusy(false));
-  }, [finishConnect]);
+      .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
+    // patchSocial/connectErrorText берут только стабильные setState и словарь.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finishConnect, finishFbConnect, relinkAccount]);
 
-  /** «Подключить Instagram» в «Настройках профиля»: подключение бесплатное, публикация по подписке. */
-  const connectInstagram = async (from: ConnectFrom = "profile", loginMethod: "instagram" | "facebook" = "instagram") => {
-    setIgError(null);
-    setIgBusy(true);
+  /**
+   * «Подключить» Instagram или Facebook: OAuth Zernio открываем в новой вкладке
+   * (вкладка открывается сразу по клику), если браузер не дал - в этой же.
+   */
+  const connectNetwork = async (
+    platform: "instagram" | "facebook",
+    from: ConnectFrom = "profile",
+    loginMethod: "instagram" | "facebook" = "instagram",
+  ) => {
+    patchSocial(platform, { busy: true, error: null, errorText: null });
     try {
-      const res = await startConnect({ data: { origin: window.location.origin, from, loginMethod } });
-      if (!res.ok) throw new Error(res.error);
-      window.location.assign(res.url);
-    } catch {
-      setIgError("connect");
-      setIgBusy(false);
+      const mode = await openConnectTab(async () => {
+        const res = await startConnect({ data: { origin: window.location.origin, from, loginMethod, platform } });
+        if (!res.ok) throw new Error(res.error);
+        return res.url;
+      }, window);
+      if (mode === "tab") {
+        connectPendingRef.current = true;
+        patchSocial(platform, { busy: false });
+      }
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      patchSocial(platform, {
+        busy: false,
+        error: "connect",
+        errorText: code === "limit" ? t.socials.connectErrors.limit : null,
+      });
     }
   };
+  const connectInstagram = (from: ConnectFrom = "profile", loginMethod: "instagram" | "facebook" = "instagram") =>
+    connectNetwork("instagram", from, loginMethod);
+
+  /** Вернулись на вкладку после подключения в новой вкладке: свежие статусы и проба музыки без кеша. */
+  useEffect(() => {
+    let last = 0;
+    const onBack = () => {
+      if (document.visibilityState === "hidden" || !connectPendingRef.current) return;
+      const now = Date.now();
+      if (now - last < 3000) return;
+      last = now;
+      void readSocialLinks()
+        .then((links) => {
+          setInstagram(links.instagram);
+          setTiktok(links.tiktok);
+          setFacebook(links.facebook);
+          musicFreshRef.current = true;
+          setMusicProbeTick((n) => n + 1);
+          setSocialStatus((prev) => {
+            const next = { ...prev };
+            for (const id of ["instagram", "facebook"] as const) {
+              const connectedNow = id === "instagram" ? links.instagram : links.facebook;
+              if (connectedNow && next[id]?.error === "connect") next[id] = { busy: false, error: null, errorText: null };
+            }
+            return next;
+          });
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener("focus", onBack);
+    document.addEventListener("visibilitychange", onBack);
+    return () => {
+      window.removeEventListener("focus", onBack);
+      document.removeEventListener("visibilitychange", onBack);
+    };
+  }, [readSocialLinks]);
 
   /** Музыка в окне «Опубликовать»: каталог Instagram и переподключение через Facebook. */
   const musicApi = useMemo<InstagramMusicApi>(
@@ -372,22 +498,23 @@ function CabinetPage() {
     return () => {
       alive = false;
     };
-  }, [instagramUsername, readMusicAccess]);
+  }, [instagramUsername, readMusicAccess, musicProbeTick]);
 
-  const disconnectAccount = async () => {
-    setIgError(null);
-    setIgBusy(true);
+  /** «Отключить» (после подтверждения в «Соцсетях»): отключаем в Zernio, потом локально. */
+  const disconnectNetwork = async (id: SocialNetworkId) => {
+    patchSocial(id, { busy: true, error: null, errorText: null });
     try {
-      const res = await stopConnect();
+      const res = await stopSocial({ data: { platform: id } });
       if (!res.ok) {
-        setIgError("disconnect");
+        patchSocial(id, { busy: false, error: "disconnect", errorText: res.error });
         return;
       }
-      setInstagram(null);
+      if (id === "instagram") setInstagram(null);
+      else if (id === "facebook") setFacebook(null);
+      else setTiktok(null);
+      patchSocial(id, { busy: false });
     } catch {
-      setIgError("disconnect");
-    } finally {
-      setIgBusy(false);
+      patchSocial(id, { busy: false, error: "disconnect", errorText: null });
     }
   };
 
@@ -461,6 +588,7 @@ function CabinetPage() {
       setActiveBatches(st.activeBatches);
       setInstagram(st.instagram);
       setTiktok(st.tiktok);
+      setFacebook(st.facebook);
       setAutopostActive(st.autopostActive);
       setSubscriptionExpiresAt(st.subscriptionExpiresAt);
       setCalendarItems(st.calendar);
@@ -1046,7 +1174,7 @@ function CabinetPage() {
                 // Перенесённые ролики — сразу в «Календарь» и «Студию».
                 void refresh(false);
               }}
-              connected={{ instagram, tiktok }}
+              connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
               music={musicApi}
               onPublish={async ({ id, batchId, platforms, mode, music }) => {
                 const res = await publishReels({
@@ -1075,10 +1203,27 @@ function CabinetPage() {
               autopostActive={autopostActive}
               igBusy={igBusy}
               igError={igError}
+              igErrorText={socialStatus.instagram?.errorText ?? null}
               onConnect={() => void connectInstagram("profile")}
               igMusicAccess={igMusicAccess}
               onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
-              onDisconnect={() => void disconnectAccount()}
+              onDisconnect={() => void disconnectNetwork("instagram")}
+              tiktok={{
+                username: tiktok?.username ?? "",
+                busy: Boolean(socialStatus.tiktok?.busy),
+                error: socialStatus.tiktok?.error ?? null,
+                errorText: socialStatus.tiktok?.errorText ?? null,
+                onDisconnect: () => void disconnectNetwork("tiktok"),
+              }}
+              facebook={{
+                username: facebook?.pageName ?? "",
+                busy: Boolean(socialStatus.facebook?.busy),
+                error: socialStatus.facebook?.error ?? null,
+                errorText: socialStatus.facebook?.errorText ?? null,
+                onConnect: () => void connectNetwork("facebook"),
+                onDisconnect: () => void disconnectNetwork("facebook"),
+                connectEnabled: autopostActive,
+              }}
               onOpenAccountSettings={openAccountSettings}
             />
           )}

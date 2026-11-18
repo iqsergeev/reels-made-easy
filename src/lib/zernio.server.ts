@@ -1,5 +1,6 @@
 /** Zernio API: публикация роликов и подключение Instagram пользователя (OAuth). Только сервер. */
 import { isUserProfile, userProfileKey } from "./instagram-connect";
+import { connectUrlErrorCode } from "./social-connect";
 import {
   isMusicLoginError,
   normalizeAudioTrack,
@@ -139,6 +140,8 @@ export async function createVideoPost(
         ...(account.platform === "instagram" && p.instagramAudio
           ? { platformSpecificData: { audioConfiguration: p.instagramAudio } }
           : {}),
+        // Facebook: ролик выходит Reels на выбранной при подключении странице.
+        ...(account.platform === "facebook" ? { platformSpecificData: { contentType: "reel" } } : {}),
       })),
       ...(p.scheduledFor ? { scheduledFor: p.scheduledFor } : { publishNow: true }),
     }),
@@ -199,21 +202,70 @@ export async function ensureUserProfile(key: string, userId: string): Promise<st
  * loginMethod=facebook_login - вход через Facebook (страница с привязанным Instagram,
  * выбор страницы Zernio показывает сам). Нужен для музыки из каталога Instagram.
  */
+/** Отказ Zernio выдать ссылку подключения: limit - лимит аккаунтов или тариф сервиса публикации. */
+export class ConnectUrlError extends Error {
+  constructor(public readonly code: "limit" | "unavailable") {
+    super(`Zernio connect url: ${code}`);
+  }
+}
+
+/** Ссылка OAuth Zernio для Instagram или страницы Facebook (стандартный режим: выбор страницы у Zernio). */
+export async function connectUrl(
+  key: string,
+  platform: "instagram" | "facebook",
+  profileId: string,
+  redirectUrl: string,
+  loginMethod: "instagram" | "facebook" = "instagram",
+): Promise<string> {
+  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl });
+  if (platform === "instagram" && loginMethod === "facebook") q.set("loginMethod", "facebook_login");
+  const { status, body } = await request(key, `/connect/${platform}?${q.toString()}`);
+  if (status !== 200) throw new ConnectUrlError(connectUrlErrorCode(status, body));
+  const url = body["authUrl"];
+  if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new ConnectUrlError("unavailable");
+  return url;
+}
+
 export async function instagramConnectUrl(
   key: string,
   profileId: string,
   redirectUrl: string,
   loginMethod: "instagram" | "facebook" = "instagram",
 ): Promise<string> {
-  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl });
-  if (loginMethod === "facebook") q.set("loginMethod", "facebook_login");
-  const body = await call(key, `/connect/instagram?${q.toString()}`);
-  const url = body["authUrl"];
-  if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new Error("Zernio returned no authUrl");
-  return url;
+  return connectUrl(key, "instagram", profileId, redirectUrl, loginMethod);
 }
 
 export type InstagramAccount = { id: string; username: string; displayName: string; followers: number | null };
+
+/** Аккаунты платформы в профиле пользователя (только те, что действительно лежат в этом профиле). */
+async function profileAccounts(key: string, profileId: string, platform: string): Promise<Account[]> {
+  const q = new URLSearchParams({ profileId, platform });
+  const body = await call(key, `/accounts?${q.toString()}`);
+  const list = (body["accounts"] as Account[] | undefined) ?? [];
+  return list.filter((a) => {
+    if (a.platform !== platform) return false;
+    const pid = typeof a.profileId === "string" ? a.profileId : idOf(a.profileId);
+    return !pid || pid === profileId;
+  });
+}
+
+const toAccount = (acc: Account): InstagramAccount => ({
+  id: idOf(acc),
+  username: String(acc.username ?? "").replace(/^@/, ""),
+  displayName: String(acc.displayName ?? ""),
+  followers: typeof acc.followersCount === "number" ? acc.followersCount : null,
+});
+
+/** Аккаунт платформы в профиле пользователя. null - если такого id в его профиле нет. */
+export async function profileAccount(
+  key: string,
+  profileId: string,
+  accountId: string,
+  platform: "instagram" | "facebook" | "tiktok",
+): Promise<InstagramAccount | null> {
+  const acc = (await profileAccounts(key, profileId, platform)).find((a) => idOf(a) === accountId);
+  return acc ? toAccount(acc) : null;
+}
 
 /** Аккаунт Instagram в профиле пользователя. null — если такого id в его профиле нет. */
 export async function profileInstagramAccount(
@@ -221,19 +273,44 @@ export async function profileInstagramAccount(
   profileId: string,
   accountId: string,
 ): Promise<InstagramAccount | null> {
-  const q = new URLSearchParams({ profileId, platform: "instagram" });
-  const body = await call(key, `/accounts?${q.toString()}`);
-  const list = (body["accounts"] as Account[] | undefined) ?? [];
-  const acc = list.find((a) => idOf(a) === accountId && a.platform === "instagram");
-  if (!acc) return null;
-  const pid = typeof acc.profileId === "string" ? acc.profileId : idOf(acc.profileId);
-  if (pid && pid !== profileId) return null;
-  return {
-    id: accountId,
-    username: String(acc.username ?? "").replace(/^@/, ""),
-    displayName: String(acc.displayName ?? ""),
-    followers: typeof acc.followersCount === "number" ? acc.followersCount : null,
-  };
+  return profileAccount(key, profileId, accountId, "instagram");
+}
+
+/** Единственный аккаунт платформы в профиле (для «уже подключён»). Несколько или ни одного - null. */
+export async function onlyProfileAccount(
+  key: string,
+  profileId: string,
+  platform: "instagram" | "facebook",
+): Promise<InstagramAccount | null> {
+  const list = await profileAccounts(key, profileId, platform);
+  return list.length === 1 ? toAccount(list[0]!) : null;
+}
+
+/**
+ * Отключает аккаунт в Zernio (DELETE /v1/accounts/{id}), только если он лежит в профиле пользователя.
+ * not_in_profile - в его профиле такого аккаунта нет (удалять нечего и чужое не трогаем).
+ * 404 на удалении - аккаунт уже отключён, считаем успехом.
+ */
+export async function disconnectProfileAccount(
+  key: string,
+  profileId: string,
+  accountId: string,
+  platform: "instagram" | "facebook" | "tiktok",
+): Promise<"ok" | "not_in_profile" | "failed"> {
+  let mine: InstagramAccount | null;
+  try {
+    mine = await profileAccount(key, profileId, accountId, platform);
+  } catch {
+    return "failed";
+  }
+  if (!mine) return "not_in_profile";
+  try {
+    const { status } = await request(key, `/accounts/${encodeURIComponent(accountId)}`, { method: "DELETE" });
+    if (status === 200 || status === 204 || status === 404) return "ok";
+    return "failed";
+  } catch {
+    return "failed";
+  }
 }
 
 /**

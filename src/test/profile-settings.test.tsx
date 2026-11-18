@@ -148,7 +148,7 @@ describe("ProfileSettings", () => {
     expect(screen.queryByText("Реферальная ссылка")).toBeNull();
     expect(screen.queryByText(/Скоро здесь появится/)).toBeNull();
     expect(document.getElementById(profileAnchor("referral"))).toBeNull();
-    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "tiktok", "referral"]);
+    expect(PROFILE_SECTIONS).toEqual(["niche", "instagram", "tiktok", "facebook", "referral"]);
     // Тариф и оплата переехали в «Подписку» (меню аккаунта).
     expect(screen.queryByText("Тариф")).toBeNull();
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
@@ -309,6 +309,7 @@ describe("profile sections helpers", () => {
     expect(parseConnectReturn("?ig=profile&connected=instagram&accountId=a1&username=x")).toEqual({
       from: "profile",
       ok: true,
+      platform: "instagram",
       accountId: "a1",
       username: "x",
     });
