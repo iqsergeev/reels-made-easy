@@ -17,7 +17,7 @@ vi.mock("@/lib/video-preview", () => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/resumable-upload", () => ({ createVideoUpload: vi.fn() }));
 
-import { SharedBackingsView, lastUsedBackingPath } from "@/components/cabinet/SharedBackings";
+import { SharedBackingsView, lastUsedBackingPath, summaryBacking } from "@/components/cabinet/SharedBackings";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
@@ -213,20 +213,54 @@ describe("SharedBackingsView («Твои подложки» над вкладк�
   it("collapses to one line when there is at least one подложка", () => {
     renderBlock({}, { expand: false });
     expect(screen.getByText(ru.backings.countLine(2))).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: ru.backings.show })).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: ru.backings.show });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle.querySelector("svg")).toBeTruthy();
     expect(screen.queryByText(ru.backings.hint)).toBeNull();
     expect(screen.queryByText(ru.upload.examplesTitle)).toBeNull();
-    expect(screen.getByRole("button", { name: ru.backings.open("b.mp4") })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ru.backings.open("b.mp4") })).toBeNull();
     expect(screen.getByRole("region", { name: ru.backings.title }).className).toMatch(/min-w-0/);
   });
 
-  it("expands on «Показать» and collapses on «Скрыть»", () => {
+  it("expands on the summary row and collapses on a second tap", () => {
     renderBlock({}, { expand: false });
-    fireEvent.click(screen.getByRole("button", { name: ru.backings.show }));
+    const show = screen.getByRole("button", { name: ru.backings.show });
+    expect(show).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(show);
     expect(screen.getByText(ru.backings.hint)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: ru.backings.hide }));
+    const hide = screen.getByRole("button", { name: ru.backings.hide });
+    expect(hide).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(hide);
     expect(screen.queryByText(ru.backings.hint)).toBeNull();
     expect(screen.getByText(ru.backings.countLine(2))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ru.backings.show })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("toggles from the keyboard because the summary row is a button", () => {
+    renderBlock({}, { expand: false });
+    const show = screen.getByRole("button", { name: ru.backings.show });
+    show.focus();
+    expect(show).toHaveFocus();
+    fireEvent.click(show);
+    expect(screen.getByRole("button", { name: ru.backings.hide })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("shows the first available poster in the collapsed thumbnail", () => {
+    const noPoster = { ...a, lastUsedAt: "2026-11-09T00:00:00Z" };
+    const withPoster = { ...b, lastUsedAt: null, posterUrl: "https://x/b-poster.jpg" };
+    renderBlock({ backings: [noPoster, withPoster], selectedPaths: [noPoster.path] }, { expand: false });
+    const img = screen.getByRole("region", { name: ru.backings.title }).querySelector("img");
+    expect(img).toHaveAttribute("src", "https://x/b-poster.jpg");
+  });
+
+  it("picks a подложка with a poster for the summary thumbnail", () => {
+    const noPoster = { ...a };
+    const withPoster = { ...b, posterUrl: "https://x/b-poster.jpg" };
+    const fallbackOnly = { ...a, path: "u/3-c.mp4", name: "c.mp4", url: "https://x/c.mp4", fallbackPosterUrl: "https://x/c-fallback.jpg" };
+    expect(summaryBacking([noPoster, withPoster], [noPoster.path], noPoster.path)?.posterUrl).toBe("https://x/b-poster.jpg");
+    expect(summaryBacking([noPoster], [noPoster.path], undefined)?.path).toBe(noPoster.path);
+    expect(summaryBacking([noPoster, fallbackOnly], [noPoster.path], undefined)?.fallbackPosterUrl).toBe("https://x/c-fallback.jpg");
+    expect(summaryBacking([withPoster, fallbackOnly], [fallbackOnly.path], undefined)?.fallbackPosterUrl).toBe("https://x/c-fallback.jpg");
   });
 
   it("does not flash the full block while the list is loading", () => {
