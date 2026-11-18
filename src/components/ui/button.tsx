@@ -59,6 +59,14 @@ export const cabinetCtaClass =
 export const cabinetCtaLgClass =
   "h-auto min-h-10 w-full min-w-0 max-w-full px-3 py-2 text-center text-[13px] leading-tight tracking-tight whitespace-normal sm:px-4 sm:text-sm md:h-10 md:px-8 md:py-0 md:text-sm md:tracking-normal md:whitespace-nowrap";
 
+/**
+ * Компактная круглая кнопка с цветами главной CTA кабинета (как «Оформить подписку»):
+ * лайм и тёмный текст в светлой и тёмной теме, включая hover / active / focus.
+ * Не использовать bg-brand: в светлой теме brand - тёмно-оливковый акцентный текст.
+ */
+export const cabinetPrimaryPillClass =
+  "inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full bg-peach px-2.5 text-[12px] font-semibold text-peach-foreground transition-[filter] hover:brightness-105 active:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export { Button, buttonVariants };
 
 /**
