@@ -559,14 +559,13 @@ export const en: CabinetDict = {
     autopilotShortage: "Upload at least one clip",
     autopilotMusic: {
       title: "Autopilot music",
-      trending: "Trending music automatically",
-      trendingHint: "Each reel gets a track from the Instagram catalog trends.",
-      custom: "My track",
-      customHint: "The same chosen track on every autopilot reel.",
+      trending: "Trending music",
+      trendingHint: "Each reel gets a track from Instagram trends.",
       none: "No music",
-      noneHint: "Reels go out with their own sound, without a catalog track.",
+      noneHint: "Reels go out with their own sound.",
       keepVideoSound: "Keep the reel's sound",
-      tiktokTrending: "On TikTok we'll add a trending commercial track if the account supports it.",
+      toggleAria: (on: boolean): string =>
+        on ? "Autopilot music: trending" : "Autopilot music: no music",
     },
   },
 
