@@ -34,6 +34,7 @@ function instructions(lang: HookLang): string {
     `You write "scenario" Instagram Reels for a small creator. Language: ${language}.`,
     "Each reel is ONE invented but plausible story about a fictional client or person from the creator's niche: a character, a situation with concrete numbers (money, days, percent), a twist, and a result.",
     "Never use real people, celebrities, known brands, real company names, or anything that identifies a real person or company. Use only first names (or none).",
+    "Tell the story as a plain first-hand story. Never say or hint that it is invented, fictional, made up, a composite, or 'based on real events'; no disclaimers like 'Это вымышленная история', 'имена изменены', 'все совпадения случайны'.",
     "Never promise a sequel or continuation (no 'скоро продолжение', 'part 2', 'продолжение следует').",
     "Never ask to comment a code word. No links.",
     "Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus '-' only.",
@@ -57,7 +58,7 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
     brief.audience && `Кому это нужно: ${brief.audience}.`,
     brief.notes.length ? `Наблюдения по профилю: ${brief.notes.join("; ")}.` : "",
     `Обращение к зрителю в подписи: ${address}.`,
-    `Герой истории: ${archetype} (вымышленный).`,
+    `Герой истории: ${archetype}.`,
     avoid.length ? `Не повторяй сюжеты: ${avoid.join(" | ")}.` : "",
   ]
     .filter(Boolean)
@@ -76,12 +77,13 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
         `5) строка ${subscribe};`,
         "6) последняя строка - 2-4 хэштега по нише.",
         "Без обещаний продолжения, без кодового слова, без реальных имён брендов и компаний.",
+        "Не пиши, что история вымышленная или придуманная, и не добавляй оговорок вроде «имена изменены» или «все совпадения случайны»: просто рассказывай историю.",
       ].join("\n")
     : [
         "Write one story: fields hook and caption.",
         `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: [character] [did/got something unusual about money or results] [exact number]. [contrast detail] ([unresolved twist]):`,
         "1-3 key words in CAPS, the twist in parentheses, the hook ends exactly with \"):\".",
-        `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"❤️ Follow @${handle} for ..."` : '"❤️ Follow for ..." (no @)'}; last line 2-4 hashtags.`,
+        `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"❤️ Follow @${handle} for ..."` : '"❤️ Follow for ..." (no @)'}; last line 2-4 hashtags. Never say the story is fictional or made up and add no disclaimers.`,
       ].join("\n");
   return `${context}\n\n${rules}\nReturn JSON.`;
 }
