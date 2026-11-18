@@ -1,16 +1,14 @@
 import { useEffect, useId, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
-import type { AutopilotMusicMode, AutopilotMusicSetting } from "@/lib/autopilot-music";
-import { musicChoiceFromSetting } from "@/lib/autopilot-music";
-import { InstagramMusicPicker } from "./InstagramMusicPicker";
-import { ChoiceChip } from "./ChoiceChip";
+import type { AutopilotMusicSetting } from "@/lib/autopilot-music";
 import { useAutopilotMusicApi } from "./autopilot-music-context";
 
 /**
- * Музыка автопилота в карточке настроек публикации рядом с «Автопилотом»:
- * трендовая автоматически, свой трек из каталога Instagram или без музыки.
+ * Музыка автопилота рядом с «Автопилотом» и «Режимом Reels»: тот же Switch,
+ * «Без музыки» / «Трендовая музыка», сохраняется сразу.
  */
 export function AutopilotMusicSettings({ className }: { className?: string }) {
   const t = useT();
@@ -46,40 +44,39 @@ export function AutopilotMusicSettings({ className }: { className?: string }) {
   };
 
   const m = t.backings.autopilotMusic;
-  const options: { mode: AutopilotMusicMode; title: string; hint: string }[] = [
-    { mode: "trending", title: m.trending, hint: m.trendingHint },
-    { mode: "custom", title: m.custom, hint: m.customHint },
-    { mode: "none", title: m.none, hint: m.noneHint },
-  ];
-  const showKeep = value.mode === "trending";
+  const trending = value.mode === "trending";
 
   return (
     <div className={cn("min-w-0", className)} data-testid="autopilot-music">
-      <p className="text-[13px] font-semibold leading-tight">{m.title}</p>
-      <div role="radiogroup" aria-label={m.title} className="mt-2 grid gap-2">
-        {options.map((option) => {
-          const active = value.mode === option.mode;
-          return (
-            <ChoiceChip
-              key={option.mode}
-              role="radio"
-              aria-checked={active}
-              active={active}
-              disabled={busy}
-              data-testid={`autopilot-music-${option.mode}`}
-              className="px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-70"
-              onClick={() => void change({ ...value, mode: option.mode })}
-            >
-              <span className="block text-[14px]">{option.title}</span>
-              <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
-                {option.hint}
-              </span>
-            </ChoiceChip>
-          );
-        })}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <p className="text-[13px] font-semibold leading-tight">{m.title}</p>
+        <span
+          className={cn(
+            "text-[13px]",
+            trending ? "text-muted-foreground" : "font-semibold text-foreground",
+          )}
+        >
+          {m.none}
+        </span>
+        <Switch
+          checked={trending}
+          disabled={busy}
+          onCheckedChange={(on) => void change({ ...value, mode: on ? "trending" : "none" })}
+          aria-label={m.toggleAria(trending)}
+          className="data-[state=checked]:bg-brand"
+        />
+        <span
+          className={cn(
+            "text-[13px]",
+            trending ? "font-semibold text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {m.trending}
+        </span>
       </div>
-      {showKeep && (
-        <label htmlFor={keepId} className="mt-2 flex cursor-pointer items-start gap-2.5 text-[13px] leading-snug">
+      <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{trending ? m.trendingHint : m.noneHint}</p>
+      {trending && (
+        <label htmlFor={keepId} className="mt-1.5 flex cursor-pointer items-start gap-2 text-[13px] leading-snug">
           <Checkbox
             id={keepId}
             checked={value.keepVideoSound}
@@ -90,28 +87,8 @@ export function AutopilotMusicSettings({ className }: { className?: string }) {
           <span>{m.keepVideoSound}</span>
         </label>
       )}
-      {value.mode === "custom" && (
-        <div className="mt-3">
-          <InstagramMusicPicker
-            api={api.catalog}
-            value={musicChoiceFromSetting(value)}
-            onChange={(choice) =>
-              void change({
-                ...value,
-                keepVideoSound: choice?.keepVideoSound ?? value.keepVideoSound,
-                track: choice
-                  ? { audioId: choice.audioId, title: choice.title, artist: choice.artist }
-                  : null,
-              })
-            }
-            disabled={busy}
-            needFacebook={api.needFacebook}
-            tiktokToo={api.tiktokConnected}
-          />
-        </div>
-      )}
-      {value.mode === "trending" && api.needFacebook && (
-        <div role="alert" className="mt-3 rounded-md bg-muted p-2.5 text-[13px] leading-snug">
+      {trending && api.needFacebook && (
+        <div role="alert" className="mt-2 rounded-md bg-muted p-2.5 text-[13px] leading-snug">
           <p>{t.calendar.music.needFacebook}</p>
           <button
             type="button"
@@ -121,9 +98,6 @@ export function AutopilotMusicSettings({ className }: { className?: string }) {
             {t.calendar.music.reconnect}
           </button>
         </div>
-      )}
-      {value.mode === "trending" && api.tiktokConnected && !api.needFacebook && (
-        <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{m.tiktokTrending}</p>
       )}
       {error && (
         <p className="mt-1 text-[13px] leading-snug text-destructive" role="status">

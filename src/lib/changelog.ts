@@ -16,6 +16,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.41",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Музыка автопилота - один переключатель, как у «Автопилота» и режима Reels: «Без музыки» или «Трендовая музыка»",
+      ],
+      en: [
+        "Autopilot music is now a single switch, like Autopilot and Reels mode: No music or Trending music",
+      ],
+    },
+  },
+
+  {
     version: "1.40",
     date: "2026-11-18",
     bullets: {

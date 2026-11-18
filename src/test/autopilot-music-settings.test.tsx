@@ -35,16 +35,28 @@ function renderMusic(patch: Partial<AutopilotMusicUiApi> = {}) {
 }
 
 describe("AutopilotMusicSettings", () => {
-  it("shows the three music modes next to Autopilot and saves a change", async () => {
+  it("shows a Без музыки / Трендовая музыка switch like Reels mode and saves immediately", async () => {
     const save = renderMusic();
     expect(screen.getByTestId("autopilot-music")).toBeInTheDocument();
-    expect(screen.getByText(ru.backings.autopilotMusic.trending)).toBeInTheDocument();
-    expect(screen.getByText(ru.backings.autopilotMusic.custom)).toBeInTheDocument();
     expect(screen.getByText(ru.backings.autopilotMusic.none)).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("autopilot-music-trending"));
+    expect(screen.getByText(ru.backings.autopilotMusic.trending)).toBeInTheDocument();
+    expect(screen.queryByText("Мой трек")).not.toBeInTheDocument();
+    expect(screen.queryByText(ru.backings.autopilotMusic.keepVideoSound)).not.toBeInTheDocument();
+    const toggle = screen.getByLabelText(ru.backings.autopilotMusic.toggleAria(false));
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
     await waitFor(() =>
       expect(save).toHaveBeenCalledWith({ mode: "trending", keepVideoSound: true, track: null }),
     );
+  });
+
+  it("shows keep-video-sound only when trending is on", () => {
+    renderMusic({
+      value: { mode: "trending", keepVideoSound: true, track: null },
+    });
+    expect(screen.getByLabelText(ru.backings.autopilotMusic.toggleAria(true))).toBeChecked();
+    expect(screen.getByText(ru.backings.autopilotMusic.keepVideoSound)).toBeInTheDocument();
+    expect(screen.queryByText(/TikTok/i)).not.toBeInTheDocument();
   });
 
   it("hides the block when the migration is missing", () => {
