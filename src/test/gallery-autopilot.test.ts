@@ -1,12 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  assignUnusedHooks,
   backingShortage,
   canResumeAutopilotStatus,
   codeWordsForAutopilot,
   eligibleAutopilotItems,
+  hookReuseKey,
+  inferBrokenAssetPaths,
   isAutopilotSourcePath,
   isBlockedAutopilotStatus,
+  rotateAutopilotItems,
   takeAutopilotChunk,
   tomorrowBuffer,
   AUTOPILOT_CHUNK,
@@ -23,25 +27,27 @@ describe("gallery autopilot helpers", () => {
     expect(isAutopilotSourcePath(uid, `other/clip.mp4`)).toBe(false);
   });
 
-  it("takes already uploaded unused clips and skips used or running ones", () => {
+  it("keeps already used clips in the ring and skips funnel, running and broken ones", () => {
     const items = [
       { path: `${uid}/old.mp4` },
       { path: `${uid}/used.mp4` },
       { path: `${uid}/funnel/x.mp4` },
       { path: `${uid}/run.mp4` },
+      { path: `${uid}/broken.mp4` },
     ];
     const now = Date.now();
     const picked = eligibleAutopilotItems({
       userId: uid,
       items,
       usedPaths: new Set([`${uid}/used.mp4`]),
+      brokenPaths: new Set([`${uid}/broken.mp4`]),
       statusOf: (path) =>
         path.endsWith("run.mp4")
           ? { status: "running", startedAt: new Date(now).toISOString() }
           : { status: null, startedAt: null },
       now,
     });
-    expect(picked.map((item) => item.path)).toEqual([`${uid}/old.mp4`]);
+    expect(picked.map((item) => item.path)).toEqual([`${uid}/old.mp4`, `${uid}/used.mp4`]);
   });
 
   it("lets a stale running clip be taken again", () => {
@@ -83,8 +89,9 @@ describe("tomorrow buffer", () => {
     expect(buf.todayNeed).toBe(0);
     expect(buf.tomorrowNeed).toBe(3);
     expect(buf.assemble).toBe(3);
-    expect(backingShortage(buf.assemble, 1)).toBe(2);
-    expect(backingShortage(buf.assemble, 5)).toBe(0);
+    expect(backingShortage(0)).toBe(1);
+    expect(backingShortage(1)).toBe(0);
+    expect(backingShortage(5)).toBe(0);
   });
 
   it("counts pipeline leftover toward tomorrow and fills today first", () => {
@@ -113,6 +120,66 @@ describe("tomorrow buffer", () => {
   });
 });
 
+describe("round-robin rotation", () => {
+  const items = [
+    { path: `${uid}/a.mp4` },
+    { path: `${uid}/b.mp4` },
+    { path: `${uid}/c.mp4` },
+  ];
+
+  it("walks 1,2,3,1,2 after the cursor", () => {
+    const first = rotateAutopilotItems({ items, cursorPath: null, need: 3 });
+    expect(first.take.map((item) => item.path)).toEqual([`${uid}/a.mp4`, `${uid}/b.mp4`, `${uid}/c.mp4`]);
+    expect(first.nextCursor).toBe(`${uid}/c.mp4`);
+    const next = rotateAutopilotItems({ items, cursorPath: first.nextCursor, need: 3 });
+    expect(next.take.map((item) => item.path)).toEqual([`${uid}/a.mp4`, `${uid}/b.mp4`, `${uid}/c.mp4`]);
+    const mid = rotateAutopilotItems({ items, cursorPath: `${uid}/a.mp4`, need: 5 });
+    expect(mid.take.map((item) => item.path)).toEqual([
+      `${uid}/b.mp4`,
+      `${uid}/c.mp4`,
+      `${uid}/a.mp4`,
+      `${uid}/b.mp4`,
+      `${uid}/c.mp4`,
+    ]);
+    expect(mid.nextCursor).toBe(`${uid}/c.mp4`);
+  });
+
+  it("lets a new upload join after the current cursor", () => {
+    const withNew = [...items, { path: `${uid}/d.mp4` }];
+    const take = rotateAutopilotItems({ items: withNew, cursorPath: `${uid}/c.mp4`, need: 2 });
+    expect(take.take.map((item) => item.path)).toEqual([`${uid}/d.mp4`, `${uid}/a.mp4`]);
+  });
+
+  it("starts from the first clip if the cursor was deleted", () => {
+    const take = rotateAutopilotItems({ items, cursorPath: `${uid}/gone.mp4`, need: 1 });
+    expect(take.take[0]?.path).toBe(`${uid}/a.mp4`);
+  });
+});
+
+describe("unused hooks and broken files", () => {
+  it("picks a hook this clip has not used yet", () => {
+    const used = new Map([[`${uid}/a.mp4`, new Set([hookReuseKey("Первый хук")])]]);
+    const hooks = assignUnusedHooks({
+      paths: [`${uid}/a.mp4`, `${uid}/b.mp4`],
+      pool: ["Первый хук", "Второй хук", "Третий хук"],
+      usedByPath: used,
+    });
+    expect(hooks[0]).toBe("Второй хук");
+    expect(hooks[1]).toBe("Первый хук");
+  });
+
+  it("maps skipped sequences back to asset paths", () => {
+    expect(
+      inferBrokenAssetPaths({
+        assetPaths: [`${uid}/a.mp4`, `${uid}/b.mp4`, `${uid}/c.mp4`],
+        outputSequences: [1, 3],
+        skippedCount: 1,
+      }),
+    ).toEqual([`${uid}/b.mp4`]);
+    expect(inferBrokenAssetPaths({ assetPaths: [`${uid}/a.mp4`], outputSequences: [1], skippedCount: 0 })).toEqual([]);
+  });
+});
+
 describe("migration 0033", () => {
   it("adds the profile flag, RPC and backing status columns, and is in the journal", () => {
     const sql = readFileSync("drizzle/migrations/0033_gallery_autopilot.sql", "utf8");
@@ -124,5 +191,19 @@ describe("migration 0033", () => {
       entries: { idx: number; tag: string }[];
     };
     expect(journal.entries.find((e) => e.idx === 33)).toMatchObject({ idx: 33, tag: "0033_gallery_autopilot" });
+  });
+});
+
+describe("migration 0035", () => {
+  it("drops the unique path constraint, adds the cursor and broken flag, and is in the journal", () => {
+    const sql = readFileSync("drizzle/migrations/0035_autopilot_rotate.sql", "utf8");
+    expect(sql).toMatch(/DROP CONSTRAINT IF EXISTS reel_batch_assets_object_path_key/);
+    expect(sql).toMatch(/gallery_autopilot_cursor/);
+    expect(sql).toMatch(/autopilot_broken boolean NOT NULL DEFAULT false/);
+    expect(sql).not.toMatch(/[\u2013\u2014]/);
+    const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
+      entries: { idx: number; tag: string }[];
+    };
+    expect(journal.entries.find((e) => e.idx === 35)).toMatchObject({ idx: 35, tag: "0035_autopilot_rotate" });
   });
 });

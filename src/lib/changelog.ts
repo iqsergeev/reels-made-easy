@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.33",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Автопилот крутит подложки по кругу в порядке загрузки: одна и та же подложка снова попадает в ролик с новым хуком",
+        "Новые загрузки встают в конец круга, битые файлы пропускаются",
+        "Просим загрузить подложку, только если в библиотеке ни одной",
+      ],
+      en: [
+        "Autopilot reuses clips in a circle in upload order: the same clip comes back in a new reel with a new hook",
+        "New uploads join the end of the circle, and damaged files are skipped",
+        "We'll only ask you to upload a clip when the library is empty",
+      ],
+    },
+  },
+
+  {
     version: "1.32",
     date: "2026-11-18",
     bullets: {

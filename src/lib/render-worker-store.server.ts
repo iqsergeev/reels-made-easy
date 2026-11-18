@@ -58,6 +58,16 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       const { error } = await db.from("reel_batches").update({ skipped_sources: count }).eq("id", id);
       if (error) throw new Error("Skipped update failed");
     },
+    async markBrokenSources(userId, paths) {
+      const unique = [...new Set(paths.filter(Boolean))];
+      if (!unique.length) return;
+      const { error } = await db
+        .from("user_backings")
+        .update({ autopilot_broken: true, autopilot_status: "skipped", autopilot_error: "broken" } as never)
+        .eq("user_id", userId)
+        .in("object_path", unique);
+      if (error) throw new Error("Broken source update failed");
+    },
     async fail(id) {
       const { data, error } = await db.from("reel_batches").update({ status: "failed" }).eq("id", id).eq("status", "processing").select("id");
       if (error) throw new Error("Fail update failed");
