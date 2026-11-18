@@ -1463,7 +1463,6 @@ function CabinetPage() {
               igErrorText={socialStatus.instagram?.errorText ?? null}
               onConnect={() => void connectInstagram("profile")}
               igMusicAccess={igMusicAccess}
-              reelsMode={reelsModeApi}
               onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
               onDisconnect={() => void disconnectNetwork("instagram")}
               tiktok={{

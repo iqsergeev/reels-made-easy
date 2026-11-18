@@ -290,8 +290,6 @@ export const en: CabinetDict = {
     manualHint: "Without the checkbox you share it yourself: open the reel in Instagram, tap View insights, then Share to everyone",
     eligibility:
       "Instagram gives trial reels to public Creator or Business accounts with at least 200 followers. If Instagram refuses, the reel won't go out - pick the main feed then.",
-    appliesNew: "Applies to new posts and auto-publishing. Reels already scheduled go out as they were.",
-    saved: "Saved",
     saveError: "Couldn't save. Try again.",
     toggleTitle: "Reels mode",
     toggleAria: (trial: boolean): string => (trial ? "Reels mode: trial" : "Reels mode: main feed"),

@@ -16,6 +16,15 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.40",
+    date: "2026-11-18",
+    bullets: {
+      ru: ["Режим Reels (основная лента или пробные) теперь меняется только переключателем рядом с «Автопилотом», из «Профиля» блок убран"],
+      en: ["Reels mode (main feed or trial) is now changed only with the switch next to Autopilot, the block is gone from Profile"],
+    },
+  },
+
+  {
     version: "1.39",
     date: "2026-11-18",
     bullets: {

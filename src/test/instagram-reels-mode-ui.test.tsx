@@ -1,9 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { PublishTargetsDialog } from "@/components/cabinet/PublishTargetsDialog";
-import { InstagramReelsModeCard } from "@/components/cabinet/InstagramReelsModeCard";
 import { LangProvider } from "@/lib/i18n";
-import type { InstagramReelsModeApi } from "@/lib/instagram-trial";
 
 afterEach(() => cleanup());
 
@@ -65,45 +63,5 @@ describe("«Опубликовать»: режим Reels", () => {
       ),
     );
     expect(screen.queryByTestId("publish-reels-mode")).toBeNull();
-  });
-});
-
-describe("«Профиль»: Как выкладывать Reels в Instagram", () => {
-  it("saves the default right away and rolls back on error", async () => {
-    const save = vi.fn(async () => ({ ok: true }));
-    const api: InstagramReelsModeApi = {
-      value: { mode: "feed", graduation: "SS_PERFORMANCE" },
-      editable: true,
-      save,
-    };
-    render(wrap(<InstagramReelsModeCard api={api} />));
-    expect(screen.getByText("Как выкладывать Reels в Instagram")).toBeTruthy();
-    expect(screen.getByTestId("reels-mode-feed").getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(screen.getByTestId("reels-mode-trial"));
-    await waitFor(() => expect(screen.getByText("Сохранено")).toBeTruthy());
-    expect(save).toHaveBeenCalledWith({ mode: "trial", graduation: "SS_PERFORMANCE" });
-    expect(screen.getByText(/от 200 подписчиков/)).toBeTruthy();
-
-    save.mockResolvedValueOnce({ ok: false });
-    fireEvent.click(screen.getByTestId("reels-mode-feed"));
-    await waitFor(() =>
-      expect(screen.getByText("Не получилось сохранить. Попробуй ещё раз.")).toBeTruthy(),
-    );
-    expect(screen.getByTestId("reels-mode-trial").getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("is hidden until the migration exists", () => {
-    render(
-      wrap(
-        <InstagramReelsModeCard
-          api={{
-            value: { mode: "feed", graduation: "SS_PERFORMANCE" },
-            editable: false,
-            save: vi.fn(),
-          }}
-        />,
-      ),
-    );
-    expect(screen.queryByTestId("instagram-reels-mode")).toBeNull();
   });
 });
