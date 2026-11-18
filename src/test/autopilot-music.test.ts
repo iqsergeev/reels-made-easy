@@ -25,8 +25,8 @@ afterEach(() => {
 });
 
 describe("autopilot music helpers", () => {
-  it("defaults to no music and keeps the reel sound", () => {
-    expect(DEFAULT_AUTOPILOT_MUSIC).toEqual({ mode: "none", keepVideoSound: true, track: null });
+  it("defaults to trending music without the reel sound", () => {
+    expect(DEFAULT_AUTOPILOT_MUSIC).toEqual({ mode: "trending", keepVideoSound: false, track: null });
     expect(parseAutopilotMusicSetting(null)).toEqual(DEFAULT_AUTOPILOT_MUSIC);
     expect(
       parseAutopilotMusicSetting({
@@ -42,7 +42,10 @@ describe("autopilot music helpers", () => {
       track: { audioId: "555", title: "Hit", artist: "Band" },
     });
     expect(parseAutopilotMusicSetting({ autopilot_music_mode: "weird", autopilot_music_audio_id: "nope" })).toEqual(
-      DEFAULT_AUTOPILOT_MUSIC,
+      { mode: "trending", keepVideoSound: false, track: null },
+    );
+    expect(parseAutopilotMusicSetting({ autopilot_music_mode: "none" })).toEqual(
+      { mode: "none", keepVideoSound: false, track: null },
     );
   });
 
@@ -81,6 +84,23 @@ describe("autopilot music helpers", () => {
     expect(pickCycledTrack(["a", "b", "c"], 3)).toBe("a");
     expect(pickCycledTrack(["a", "b", "c"], 4)).toBe("b");
     expect(pickCycledTrack([], 0)).toBeNull();
+  });
+});
+
+describe("migration 0038", () => {
+  it("sets the new publishing defaults and only updates old default rows", () => {
+    const sql = readFileSync("drizzle/migrations/0038_publishing_defaults.sql", "utf8");
+    expect(sql).toMatch(/instagram_reels_mode SET DEFAULT 'trial'/);
+    expect(sql).toMatch(/autopilot_music_mode SET DEFAULT 'trending'/);
+    expect(sql).toMatch(/autopilot_music_keep_video_sound SET DEFAULT false/);
+    expect(sql).toMatch(/instagram_reels_mode = 'feed'/);
+    expect(sql).toMatch(/instagram_trial_graduation = 'SS_PERFORMANCE'/);
+    expect(sql).toMatch(/autopilot_music_mode = 'none'/);
+    expect(sql).toMatch(/autopilot_music_audio_id IS NULL/);
+    const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
+      entries: { idx: number; tag: string }[];
+    };
+    expect(journal.entries.find((e) => e.idx === 38)).toMatchObject({ idx: 38, tag: "0038_publishing_defaults" });
   });
 });
 

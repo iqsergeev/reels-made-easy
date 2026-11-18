@@ -36,7 +36,9 @@ function renderMusic(patch: Partial<AutopilotMusicUiApi> = {}) {
 
 describe("AutopilotMusicSettings", () => {
   it("shows a Без музыки / Трендовая музыка switch like Reels mode and saves immediately", async () => {
-    const save = renderMusic();
+    const save = renderMusic({
+      value: { mode: "none", keepVideoSound: false, track: null },
+    });
     expect(screen.getByTestId("autopilot-music")).toBeInTheDocument();
     expect(screen.getByText(ru.backings.autopilotMusic.none)).toBeInTheDocument();
     expect(screen.getByText(ru.backings.autopilotMusic.trending)).toBeInTheDocument();
@@ -46,8 +48,16 @@ describe("AutopilotMusicSettings", () => {
     expect(toggle).not.toBeChecked();
     fireEvent.click(toggle);
     await waitFor(() =>
-      expect(save).toHaveBeenCalledWith({ mode: "trending", keepVideoSound: true, track: null }),
+      expect(save).toHaveBeenCalledWith({ mode: "trending", keepVideoSound: false, track: null }),
     );
+  });
+
+  it("defaults to trending music with the reel sound off", () => {
+    expect(DEFAULT_AUTOPILOT_MUSIC).toEqual({ mode: "trending", keepVideoSound: false, track: null });
+    renderMusic();
+    expect(screen.getByLabelText(ru.backings.autopilotMusic.toggleAria(true))).toBeChecked();
+    expect(screen.getByText(ru.backings.autopilotMusic.keepVideoSound)).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).not.toBeChecked();
   });
 
   it("shows keep-video-sound only when trending is on", () => {
