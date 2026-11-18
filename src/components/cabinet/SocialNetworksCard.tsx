@@ -45,7 +45,7 @@ function NetworkIcon({ id, className }: { id: string; className: string }) {
   return <Share2 className={className} aria-hidden="true" />;
 }
 
-export function networkTitle(t: CabinetDict, id: SocialNetworkId): string {
+function networkTitle(t: CabinetDict, id: SocialNetworkId): string {
   if (id === "instagram") return t.calendar.networkInstagram;
   if (id === "facebook") return t.calendar.networkFacebook;
   return t.calendar.networkTiktok;
@@ -77,7 +77,8 @@ export function SocialNetworksCard({ accounts }: { accounts: SocialAccounts }) {
           // «Отключить» есть у любой подключённой сети (TikTok подключить отсюда нельзя, а отключить можно).
           const showDisconnect = connected && Boolean(account?.onDisconnect);
           const title = networkTitle(t, network.id);
-          const musicAccess = connected && network.id === "instagram" ? (account?.musicAccess ?? null) : null;
+          const musicAccess =
+            connected && network.id === "instagram" ? (account?.musicAccess ?? null) : null;
           const showReconnect = network.id === "instagram" && canReconnectViaFacebook(account);
           return (
             <div

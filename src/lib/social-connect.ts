@@ -14,12 +14,18 @@ import type { ConnectPlatform } from "./instagram-connect";
  * - no_pages: у Facebook не выбрана или нет страницы;
  * - personal: личный аккаунт Instagram (нужен Автор или Бизнес).
  */
-export type ConnectErrorKind = "duplicate" | "limit" | "cancelled" | "mismatch" | "no_pages" | "personal" | "generic";
+export type ConnectErrorKind =
+  "duplicate" | "limit" | "cancelled" | "mismatch" | "no_pages" | "personal" | "generic";
 
 export function connectErrorKind(code: string | null | undefined): ConnectErrorKind {
   const c = (code ?? "").trim().toLowerCase();
   if (!c) return "generic";
-  if (c === "instagram_login_method_mismatch" || c.includes("already_connected") || c === "duplicate") return "duplicate";
+  if (
+    c === "instagram_login_method_mismatch" ||
+    c.includes("already_connected") ||
+    c === "duplicate"
+  )
+    return "duplicate";
   if (
     c === "account_limit_exceeded" ||
     c === "profile_limit_exceeded" ||
@@ -28,19 +34,35 @@ export function connectErrorKind(code: string | null | undefined): ConnectErrorK
     c === "limit"
   )
     return "limit";
-  if (c === "oauth_denied" || c === "access_denied" || c === "cancelled" || c === "connection_cancelled") return "cancelled";
+  if (
+    c === "oauth_denied" ||
+    c === "access_denied" ||
+    c === "cancelled" ||
+    c === "connection_cancelled"
+  )
+    return "cancelled";
   if (c === "account_mismatch" || c === "reconnect_account_mismatch") return "mismatch";
-  if (c === "no_facebook_pages" || c === "facebook_pages_error" || c === "platform_requires_destination") return "no_pages";
+  if (
+    c === "no_facebook_pages" ||
+    c === "facebook_pages_error" ||
+    c === "platform_requires_destination"
+  )
+    return "no_pages";
   if (c === "personal_account_not_supported") return "personal";
   return "generic";
 }
 
 /** Ответ Zernio на запрос ссылки подключения (до OAuth): 402/403 с кодом лимита. */
-export function connectUrlErrorCode(status: number, body: Record<string, unknown>): "limit" | "unavailable" {
+export function connectUrlErrorCode(
+  status: number,
+  body: Record<string, unknown>,
+): "limit" | "unavailable" {
   const code = String(body["code"] ?? body["error"] ?? "").toLowerCase();
-  if (/platform_account_limit|account_limit|profile_limit|payment_required/.test(code)) return "limit";
+  if (/platform_account_limit|account_limit|profile_limit|payment_required/.test(code))
+    return "limit";
   if (status === 402) return "limit";
-  if (status === 403 && /limit|plan/.test(String(body["error"] ?? "").toLowerCase())) return "limit";
+  if (status === 403 && /limit|plan/.test(String(body["error"] ?? "").toLowerCase()))
+    return "limit";
   return "unavailable";
 }
 
