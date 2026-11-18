@@ -371,23 +371,36 @@ describe("SharedBackingsView («Подложки для видео» над вк
 });
 
 describe("GalleryHooksStep («Ролики с заголовками»)", () => {
-  function renderStep(selected = [b, a], demoRemaining?: number) {
+  function renderStep(
+    selected = [b, a],
+    demoRemaining?: number,
+    autopilot?: Parameters<typeof GalleryHooksStep>[0]["autopilot"],
+  ) {
     const onApply = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <GalleryHooksStep nicheLabel="Эксперт" hasNiche selected={selected} demoRemaining={demoRemaining} onOpenNiche={vi.fn()} onApply={onApply} />
+        <GalleryHooksStep
+          nicheLabel="Эксперт"
+          hasNiche
+          selected={selected}
+          demoRemaining={demoRemaining}
+          onOpenNiche={vi.fn()}
+          onApply={onApply}
+          autopilot={autopilot}
+        />
       </LangProvider>,
     );
     return onApply;
   }
 
-  it("has only the niche hint and «Наложить хуки», no upload zone", () => {
+  it("has the niche hint and «Создать видео», no upload zone", () => {
     renderStep();
+    expect(screen.getByTestId("studio-choice")).toBeInTheDocument();
     expect(screen.getByText(new RegExp(ru.gallery.nicheHint("Эксперт")))).toBeInTheDocument();
     expect(screen.queryByText(ru.upload.pickFiles)).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
-    const button = screen.getByRole("button", { name: ru.gallery.apply });
-    expect(button.parentElement!.className).toMatch(/sticky/);
+    expect(screen.getByRole("button", { name: ru.gallery.apply })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ru.backings.enableAutopilot })).toBeNull();
   });
 
   it("applies hooks to the подложки picked in the shared block", () => {
@@ -408,5 +421,46 @@ describe("GalleryHooksStep («Ролики с заголовками»)", () => 
     expect(screen.getByText(new RegExp(ru.gallery.overLimit(1)))).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: ru.gallery.apply }));
     expect(onApply.mock.calls[0]![0]).toHaveLength(1);
+  });
+
+  it("shows «Включить автопилот» when it is off and turns it on", () => {
+    const onEnable = vi.fn();
+    const onOpen = vi.fn();
+    renderStep([b], undefined, {
+      enabled: false,
+      available: true,
+      tomorrowReady: 0,
+      tomorrowNeeded: 3,
+      busy: false,
+      onEnable,
+      onOpen,
+    });
+    const enable = screen.getByRole("button", { name: ru.backings.enableAutopilot });
+    expect(enable).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ru.gallery.apply })).toBeInTheDocument();
+    expect(screen.queryByTestId("autopilot-indicator")).toBeNull();
+    fireEvent.click(enable);
+    expect(onEnable).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("shows the «Автопилот включён» indicator when it is on, opening Profile", () => {
+    const onEnable = vi.fn();
+    const onOpen = vi.fn();
+    renderStep([b], undefined, {
+      enabled: true,
+      available: true,
+      tomorrowReady: 2,
+      tomorrowNeeded: 3,
+      busy: false,
+      onEnable,
+      onOpen,
+    });
+    expect(screen.queryByRole("button", { name: ru.backings.enableAutopilot })).toBeNull();
+    expect(screen.getByText(ru.backings.autopilotOnLabel)).toBeInTheDocument();
+    expect(screen.getByText(ru.backings.autopilotTomorrow(2, 3))).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("autopilot-indicator"));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onEnable).not.toHaveBeenCalled();
   });
 });

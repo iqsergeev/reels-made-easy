@@ -27,7 +27,8 @@ import {
 import { funnelBackingPath } from "@/lib/funnel-clean";
 import { isShortBacking, prepareBackingFile } from "@/lib/backing-trim";
 import { BackingExamples } from "./BackingExamples";
-import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
+import { type AutopilotPanelState } from "./AutopilotPanel";
+import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { BackingThumb } from "./BackingThumb";
 import { sendBackingPoster } from "@/lib/use-backing-poster";
@@ -96,7 +97,7 @@ export type BackingLibrary = {
   /** user_backings (0021) есть: подложки можно удалять. */
   library: boolean;
   backings: ReachBacking[];
-  /** Выбранные подложки по порядку выбора: из них «Наложить хуки» собирает ролики из галереи. */
+  /** Выбранные подложки по порядку выбора: из них «Создать видео» собирает ролики из галереи. */
   selectedPaths: string[];
   selected: ReachBacking[];
   /** Главная подложка: первая выбранная или «Последняя» - по умолчанию для охватных. */
@@ -326,7 +327,7 @@ type ViewProps = {
   className?: string | undefined;
   /** На экране готовой сборки: «Загрузить ещё» запускает новую сборку из галереи, а не просто кладёт файл в библиотеку. */
   onUploadMore?: (() => void) | undefined;
-  autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void }) | undefined;
+  autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
 };
 
 type LocalUpload = {
@@ -641,12 +642,7 @@ export function SharedBackingsView({
           )}
         </div>
         {autopilot && (
-          <AutopilotPanel
-            className="mt-2"
-            state={autopilot}
-            onToggle={autopilot.onToggle}
-            onUploadMore={() => document.getElementById(inputId)?.click()}
-          />
+          <AutopilotStatusIndicator className="mt-2" state={autopilot} onOpen={autopilot.onOpen} />
         )}
         {fileInputEl}
         {previewDialog}
@@ -705,12 +701,7 @@ export function SharedBackingsView({
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.dropHint}</p>
       {autopilot && (
-        <AutopilotPanel
-          className="mt-3 border-t border-border pt-3"
-          state={autopilot}
-          onToggle={autopilot.onToggle}
-          onUploadMore={() => document.getElementById(inputId)?.click()}
-        />
+        <AutopilotStatusIndicator className="mt-3 border-t border-border pt-3" state={autopilot} onOpen={autopilot.onOpen} />
       )}
       {failed && backings.length === 0 && uploads.length === 0 ? (
         <div className="mt-3" role="alert">
@@ -897,7 +888,7 @@ export function SharedBackings({
   store: BackingLibrary;
   className?: string | undefined;
   onUploadMore?: (() => void) | undefined;
-  autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void }) | undefined;
+  autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
 }) {
   return (
     <SharedBackingsView

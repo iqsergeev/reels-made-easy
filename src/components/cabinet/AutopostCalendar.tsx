@@ -25,7 +25,8 @@ import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { PostingSlotsEditor } from "./PostingSlotsEditor";
-import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
+import { type AutopilotPanelState } from "./AutopilotPanel";
+import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
@@ -117,8 +118,7 @@ export function AutopostCalendar({
   /** Музыка из каталога Instagram в окне «Опубликовать». */
   music?: InstagramMusicApi;
   autopilot?: (AutopilotPanelState & {
-    onToggle: (enabled: boolean) => void;
-    onUploadMore?: () => void;
+    onOpen: () => void;
   }) | undefined;
 }) {
   const t = useT();
@@ -348,12 +348,7 @@ export function AutopostCalendar({
       </div>
 
       {autopilot && (
-        <AutopilotPanel
-          className="mt-5 max-w-[760px] rounded-2xl border border-border bg-card p-4"
-          state={autopilot}
-          onToggle={autopilot.onToggle}
-          onUploadMore={autopilot.onUploadMore}
-        />
+        <AutopilotStatusIndicator className="mt-4" state={autopilot} onOpen={autopilot.onOpen} />
       )}
 
       {/* Строки «09:00, 13:00 и 18:00 по Москве · Изменить время» под заголовком нет: время меняется в дне календаря. */}

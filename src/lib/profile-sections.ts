@@ -1,9 +1,9 @@
 /**
  * Вкладка «Профиль»: разделы и их якоря. Из «Студии» и «Библиотеки»
- * ведём сюда кнопками сразу к нужному разделу (Instagram). Тариф и оплата - отдельный экран «Подписка».
+ * ведём сюда кнопками сразу к нужному разделу (автопилот, Instagram). Тариф и оплата - отдельный экран «Подписка».
  * Язык, почта, пароль и документы живут отдельно, в «Настройках аккаунта» (экран "settings").
  */
-export const PROFILE_SECTIONS = ["niche", "instagram", "tiktok", "facebook", "referral"] as const;
+export const PROFILE_SECTIONS = ["autopilot", "niche", "instagram", "tiktok", "facebook", "referral"] as const;
 export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
 /**
