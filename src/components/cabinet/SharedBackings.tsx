@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, LoaderCircle, Play, Trash2, Upload, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, LoaderCircle, Play, Trash2, Upload, X } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,47 @@ export function lastUsedBackingPath(backings: readonly ReachBacking[]): string |
     null,
   )?.path;
 }
+
+
+/** Есть ли у подложки превью (своё или кадр готового ролика). */
+export function backingPosterUrl(b: ReachBacking): string | undefined {
+  return b.posterUrl || b.fallbackPosterUrl;
+}
+
+/** Для свёрнутой строки: берём подложку с постером, если он есть хотя бы у одной. */
+export function summaryBacking(
+  backings: readonly ReachBacking[],
+  selectedPaths: readonly string[],
+  lastUsedPath: string | undefined,
+): ReachBacking | null {
+  const preferred = [selectedPaths[0], lastUsedPath];
+  for (const path of preferred) {
+    if (!path) continue;
+    const found = backings.find((b) => b.path === path && backingPosterUrl(b));
+    if (found) return found;
+  }
+  return (
+    backings.find((b) => backingPosterUrl(b)) ??
+    backings.find((b) => b.path === selectedPaths[0]) ??
+    backings.find((b) => b.path === lastUsedPath) ??
+    backings[0] ??
+    null
+  );
+}
+
+function SummaryThumb({ backing }: { backing: ReachBacking }) {
+  const poster = backingPosterUrl(backing);
+  return (
+    <span className="size-9 shrink-0 overflow-hidden rounded-md bg-muted" aria-hidden="true">
+      {poster ? (
+        <img src={poster} alt="" decoding="async" className="size-full object-cover" />
+      ) : (
+        <BackingThumb key={backing.url} backing={backing} className="pointer-events-none" />
+      )}
+    </span>
+  );
+}
+
 
 type BackingInput = { path: string; name: string; size: number; contentType: string };
 
@@ -305,6 +346,7 @@ export function SharedBackingsView({
   const uploadsRef = useRef<LocalUpload[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const inputId = useId();
+  const listId = useId();
   const lastUsedPath = lastUsedBackingPath(backings);
   const allowDelete = canDelete && Boolean(onDelete);
   const empty = !loading && !failed && backings.length === 0 && uploads.length === 0;
@@ -313,11 +355,7 @@ export function SharedBackingsView({
   const uploadFailed = uploads.some((u) => u.status === "error");
   // Ошибки загрузки не прячем в свёрнутую строку: блок остаётся открытым с «Повторить».
   const collapsed = !failed && backings.length > 0 && !opened && !busy && !uploadFailed && !error && !notice;
-  const thumb =
-    backings.find((b) => b.path === selectedPaths[0]) ??
-    backings.find((b) => b.path === lastUsedPath) ??
-    backings[0] ??
-    null;
+  const thumb = summaryBacking(backings, selectedPaths, lastUsedPath);
 
   const setUploadList = (next: LocalUpload[] | ((prev: LocalUpload[]) => LocalUpload[])) => {
     const resolved = typeof next === "function" ? next(uploadsRef.current) : next;
@@ -532,24 +570,28 @@ export function SharedBackingsView({
           className,
         )}
       >
-        <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        <div className="flex min-w-0 items-center gap-x-1.5 gap-y-1">
           {waiting ? (
-            <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
-          ) : thumb ? (
-            <button
-              type="button"
-              aria-label={t.backings.open(thumb.name)}
-              onClick={() => setWatching(thumb)}
-              className="size-9 shrink-0 overflow-hidden rounded-md bg-stage"
-            >
-              <BackingThumb key={thumb.url} backing={thumb} className="pointer-events-none" />
-            </button>
-          ) : null}
-          <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">
-            {waiting ? t.backings.title : t.backings.countLine(backings.length)}
-          </p>
-          {!waiting && (
-            <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            <>
+              <LoaderCircle className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden="true" />
+              <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">{t.backings.title}</p>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-expanded={false}
+                aria-controls={listId}
+                aria-label={t.backings.show}
+                onClick={() => setOpened(true)}
+                className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {thumb ? <SummaryThumb backing={thumb} /> : null}
+                <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">
+                  {t.backings.countLine(backings.length)}
+                </span>
+                <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
               <label
                 htmlFor={inputId}
                 role="button"
@@ -560,15 +602,7 @@ export function SharedBackingsView({
               >
                 <Upload className="size-4" aria-hidden="true" />
               </label>
-              <button
-                type="button"
-                aria-expanded={false}
-                onClick={() => setOpened(true)}
-                className="inline-flex h-8 shrink-0 items-center rounded-full px-1.5 text-[13px] font-semibold text-brand"
-              >
-                {t.backings.show}
-              </button>
-            </div>
+            </>
           )}
         </div>
         {fileInputEl}
@@ -589,27 +623,30 @@ export function SharedBackingsView({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="text-[17px] font-semibold">{t.backings.title}</h2>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          {backings.length > 0 && (
-            <span className="text-xs text-muted-foreground" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
-          )}
-          {backings.length > 0 && (
-            <button
-              type="button"
-              aria-expanded={true}
-              onClick={() => {
-                setOpened(false);
-                setNotice(null);
-                if (!uploadFailed) setError(null);
-              }}
-              className="inline-flex h-9 items-center text-sm font-semibold text-brand"
-            >
-              {t.backings.hide}
-            </button>
-          )}
-        </div>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {backings.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={true}
+            aria-controls={listId}
+            aria-label={t.backings.hide}
+            onClick={() => {
+              setOpened(false);
+              setNotice(null);
+              if (!uploadFailed) setError(null);
+            }}
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {thumb ? <SummaryThumb backing={thumb} /> : null}
+            <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{t.backings.countLine(backings.length)}</h2>
+            <ChevronUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
+        ) : (
+          <h2 className="text-[17px] font-semibold">{t.backings.title}</h2>
+        )}
+        {backings.length > 0 && (
+          <span className="text-xs text-muted-foreground" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
+        )}
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.hint}</p>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{t.backings.dropHint}</p>
@@ -621,7 +658,7 @@ export function SharedBackingsView({
           )}
         </div>
       ) : (
-        <div className="-mx-3 mt-3 flex snap-x scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:scroll-px-4 sm:px-4">
+        <div id={listId} className="-mx-3 mt-3 flex snap-x scroll-px-3 gap-2.5 overflow-x-auto px-3 pb-1 sm:-mx-4 sm:scroll-px-4 sm:px-4">
           <label
             htmlFor={inputId}
             role="button"

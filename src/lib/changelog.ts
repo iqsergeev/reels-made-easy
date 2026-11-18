@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.24",
+    date: "2026-11-18",
+    bullets: {
+      ru: [
+        "Строку «Твои подложки» можно нажать - откроется список всех подложек",
+        "Нажми ещё раз, чтобы свернуть",
+        "Если есть превью, оно видно уже в свёрнутой строке",
+      ],
+      en: [
+        "Tap Your clips to open the full list of your clips",
+        "Tap again to collapse it",
+        "If a preview exists, it already shows in the collapsed row",
+      ],
+    },
+  },
+  {
     version: "1.23",
     date: "2026-11-18",
     bullets: {
