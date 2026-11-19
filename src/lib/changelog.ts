@@ -16,6 +16,15 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.46",
+    date: "2026-11-19",
+    bullets: {
+      ru: ["«Нарезка видео» открывается сразу с поля для ссылки, без блока подложек"],
+      en: ["Video cuts now opens straight to the link field, without the backdrops block"],
+    },
+  },
+
+  {
     version: "1.45",
     date: "2026-11-19",
     bullets: {
