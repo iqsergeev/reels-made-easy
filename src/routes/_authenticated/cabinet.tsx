@@ -1261,8 +1261,9 @@ function CabinetPage() {
             />
           )}
 
-          {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками. */}
-          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && (
+          {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
+              В «Нарезке видео» подложки не нужны - блок не показываем. */}
+          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && studioKind !== "cuts" && (
             <SharedBackings
               store={backingStore}
               onUploadMore={
