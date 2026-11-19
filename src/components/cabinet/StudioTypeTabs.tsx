@@ -3,7 +3,8 @@ import { useT } from "@/lib/cabinet-i18n";
 import { STUDIO_KINDS, type StudioKind } from "@/lib/studio-kind";
 
 /**
- * Переключатель типа роликов в «Студии»: из галереи → охватные → экспертные.
+ * Переключатель типа роликов в «Студии»: из галереи → охватные → экспертные → нарезка видео с YouTube.
+ * На телефоне две колонки (2×2), с sm - в ряд.
  * Порядок показывает путь роста. Под вкладками — описание выбранного типа.
  */
 export function StudioTypeTabs({
@@ -18,14 +19,22 @@ export function StudioTypeTabs({
 }) {
   const t = useT();
   const lead =
-    value === "reach" ? (reachSoon ? "" : t.studio.reachLead) : value === "regular" ? t.studio.regularLead : t.studio.expertLead;
+    value === "reach"
+      ? reachSoon
+        ? ""
+        : t.studio.reachLead
+      : value === "regular"
+        ? t.studio.regularLead
+        : value === "cuts"
+          ? t.studio.cutsLead
+          : t.studio.expertLead;
 
   return (
     <div className="mb-6 max-w-[820px]">
       <div
         role="tablist"
         aria-label={t.studio.aria}
-        className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-card p-1"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1 sm:grid-cols-4"
       >
         {STUDIO_KINDS.map((kind) => {
           const active = value === kind;

@@ -1,0 +1,205 @@
+/** «Нарезка видео» в кабинете: запуск по ссылке, список задач с клипами, правка подписи и выбора. */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  CUT_ACTIVE_JOBS,
+  CUT_CAPTION_MAX,
+  CUT_JOBS_PER_DAY,
+  canonicalYoutubeUrl,
+  cutClipFileName,
+  parseYoutubeId,
+  plainDashes,
+  type VideoCutStatus,
+} from "./video-cuts";
+
+const BUCKET = "reel-ready-videos";
+const SIGNED_URL_TTL = 3600;
+const LIST_LIMIT = 10;
+
+export type VideoCutClip = {
+  id: string;
+  sequence: number;
+  startSec: number;
+  endSec: number;
+  caption: string;
+  selected: boolean;
+  url: string | null;
+  downloadUrl: string | null;
+};
+
+export type VideoCutJob = {
+  id: string;
+  status: VideoCutStatus;
+  sourceUrl: string;
+  title: string | null;
+  createdAt: string;
+  failCode: string | null;
+  clips: VideoCutClip[];
+};
+
+export type StartVideoCutResult =
+  | { ok: true; jobId: string }
+  | { ok: false; error: "invalid_url" | "busy" | "daily_limit" | "save" };
+
+export const startVideoCut = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ url: z.string().max(500) }).parse(d))
+  .handler(async ({ data, context }): Promise<StartVideoCutResult> => {
+    const id = parseYoutubeId(data.url);
+    if (!id) return { ok: false, error: "invalid_url" };
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { count: active, error: activeError } = await db
+      .from("video_cut_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId)
+      .in("status", ["queued", "processing"]);
+    if (activeError) {
+      console.error("video cut count failed", activeError.message);
+      return { ok: false, error: "save" };
+    }
+    if ((active ?? 0) >= CUT_ACTIVE_JOBS) return { ok: false, error: "busy" };
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { count: today } = await db
+      .from("video_cut_jobs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId)
+      .gte("created_at", since);
+    if ((today ?? 0) >= CUT_JOBS_PER_DAY) return { ok: false, error: "daily_limit" };
+    const { data: row, error } = await db
+      .from("video_cut_jobs")
+      .insert({ user_id: context.userId, source_url: canonicalYoutubeUrl(id), video_id: id })
+      .select("id")
+      .single();
+    if (error || !row) {
+      console.error("video cut insert failed", error?.message);
+      return { ok: false, error: "save" };
+    }
+    return { ok: true, jobId: row.id };
+  });
+
+export const listVideoCuts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ jobs: VideoCutJob[] }> => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: jobs, error } = await db
+      .from("video_cut_jobs")
+      .select("id, status, source_url, title, created_at, stats")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(LIST_LIMIT);
+    if (error) {
+      console.error("video cuts read failed", error.message);
+      return { jobs: [] };
+    }
+    const ids = (jobs ?? []).map((j) => j.id);
+    const { data: clips } = ids.length
+      ? await db
+          .from("video_cut_clips")
+          .select("id, job_id, sequence, start_sec, end_sec, caption, selected, object_path")
+          .eq("user_id", context.userId)
+          .in("job_id", ids)
+          .order("sequence")
+      : { data: [] };
+    const paths = (clips ?? []).map((c) => c.object_path);
+    const bucket = db.storage.from(BUCKET);
+    const view = paths.length ? await bucket.createSignedUrls(paths, SIGNED_URL_TTL) : { data: [] };
+    const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
+    const titleById = new Map((jobs ?? []).map((j) => [j.id, j.title]));
+    const downloadUrl = new Map<string, string>();
+    await Promise.all(
+      (clips ?? []).map(async (c) => {
+        const { data: signed } = await bucket.createSignedUrl(c.object_path, SIGNED_URL_TTL, {
+          download: cutClipFileName(titleById.get(c.job_id), c.sequence),
+        });
+        if (signed?.signedUrl) downloadUrl.set(c.object_path, signed.signedUrl);
+      }),
+    );
+    return {
+      jobs: (jobs ?? []).map((j) => {
+        const stats = (j.stats ?? {}) as Record<string, unknown>;
+        return {
+          id: j.id,
+          status: j.status as VideoCutStatus,
+          sourceUrl: j.source_url,
+          title: j.title,
+          createdAt: j.created_at,
+          failCode: j.status === "failed" ? String(stats["fail_code"] ?? "other") : null,
+          clips: (clips ?? [])
+            .filter((c) => c.job_id === j.id)
+            .map((c) => ({
+              id: c.id,
+              sequence: c.sequence,
+              startSec: Number(c.start_sec),
+              endSec: Number(c.end_sec),
+              caption: c.caption,
+              selected: c.selected,
+              url: viewUrl.get(c.object_path) ?? null,
+              downloadUrl: downloadUrl.get(c.object_path) ?? null,
+            })),
+        };
+      }),
+    };
+  });
+
+export const saveVideoCutClip = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        clipId: z.string().uuid(),
+        caption: z.string().max(CUT_CAPTION_MAX).optional(),
+        selected: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const patch: { caption?: string; selected?: boolean; updated_at: string } = {
+      updated_at: new Date().toISOString(),
+    };
+    if (data.caption !== undefined) {
+      const caption = plainDashes(data.caption).trim();
+      if (!caption) return { ok: false as const, error: "empty" as const };
+      patch.caption = caption;
+    }
+    if (data.selected !== undefined) patch.selected = data.selected;
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await db
+      .from("video_cut_clips")
+      .update(patch)
+      .eq("id", data.clipId)
+      .eq("user_id", context.userId)
+      .select("id, caption, selected");
+    if (error || !rows?.length) {
+      if (error) console.error("video cut clip save failed", error.message);
+      return { ok: false as const, error: "save" as const };
+    }
+    return { ok: true as const, caption: rows[0]!.caption, selected: rows[0]!.selected };
+  });
+
+export const deleteVideoCut = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ jobId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    const { data: job } = await db
+      .from("video_cut_jobs")
+      .select("id, status")
+      .eq("id", data.jobId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!job) return { ok: false as const };
+    if (job.status === "processing") return { ok: false as const };
+    const { data: clips } = await db
+      .from("video_cut_clips")
+      .select("object_path")
+      .eq("job_id", job.id);
+    const paths = (clips ?? []).map((c) => c.object_path);
+    if (paths.length) await db.storage.from(BUCKET).remove(paths);
+    const { error } = await db
+      .from("video_cut_jobs")
+      .delete()
+      .eq("id", job.id)
+      .eq("user_id", context.userId);
+    return { ok: !error };
+  });

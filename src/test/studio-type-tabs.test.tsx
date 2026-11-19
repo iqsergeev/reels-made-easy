@@ -23,14 +23,16 @@ afterEach(() => {
 });
 
 describe("StudioTypeTabs", () => {
-  it("shows three tabs in the recommended order, with Soon on expert", () => {
+  it("shows four tabs in the recommended order, with Soon on expert", () => {
     renderTabs();
     const tabs = screen.getAllByRole("tab");
-    expect(tabs).toHaveLength(3);
+    expect(tabs).toHaveLength(4);
     expect(tabs[0]).toHaveTextContent("Ролики с заголовками");
     expect(tabs[1]).toHaveTextContent("Охватные ролики");
     expect(tabs[2]).toHaveTextContent("Экспертные ролики");
     expect(tabs[2]).toHaveTextContent("Скоро");
+    expect(tabs[3]).toHaveTextContent("Нарезка видео");
+    expect(tabs[3]).not.toHaveTextContent("Скоро");
     expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Ролики с заголовками");
     expect(screen.getByText(ru.studio.regularLead)).toBeInTheDocument();
     expect(screen.queryByText(/Сначала выкладывайте охватные ролики/)).toBeNull();

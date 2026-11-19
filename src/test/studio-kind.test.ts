@@ -7,8 +7,8 @@ import {
 } from "@/lib/studio-kind";
 
 describe("studio kind", () => {
-  it("shows the growth path: reach, then regular, then expert", () => {
-    expect(STUDIO_KINDS).toEqual(["regular", "reach", "expert"]);
+  it("shows the growth path: regular, reach, expert, then video cuts", () => {
+    expect(STUDIO_KINDS).toEqual(["regular", "reach", "expert", "cuts"]);
   });
 
   it("defaults to regular reels — the only working generator today", () => {
@@ -22,6 +22,7 @@ describe("studio kind", () => {
     expect(parseStudioKind("?studio=reach")).toBe("reach");
     expect(parseStudioKind("studio=expert&ig=studio")).toBe("expert");
     expect(parseStudioKind("?studio=regular")).toBe("regular");
+    expect(parseStudioKind("?studio=cuts")).toBe("cuts");
   });
 
   it("writes the param only when it is not the default", () => {
