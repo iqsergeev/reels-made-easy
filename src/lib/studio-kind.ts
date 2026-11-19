@@ -1,6 +1,6 @@
-/** Тип ролика во вкладке «Студия»: «Ролики с заголовками» (regular), охватные или экспертные (пока заглушка). */
+/** Тип ролика во вкладке «Студия»: «Ролики с заголовками» (regular), охватные, экспертные (пока заглушка) и «Нарезка видео» (cuts). */
 
-export const STUDIO_KINDS = ["regular", "reach", "expert"] as const;
+export const STUDIO_KINDS = ["regular", "reach", "expert", "cuts"] as const;
 export type StudioKind = (typeof STUDIO_KINDS)[number];
 
 /**
@@ -12,10 +12,10 @@ export const DEFAULT_STUDIO_KIND: StudioKind = "regular";
 export const STUDIO_PARAM = "studio";
 
 export function isStudioKind(value: string | null | undefined): value is StudioKind {
-  return value === "reach" || value === "regular" || value === "expert";
+  return value === "reach" || value === "regular" || value === "expert" || value === "cuts";
 }
 
-/** Читает ?studio=reach|regular|expert. Неизвестное значение и пустой адрес — обычные. */
+/** Читает ?studio=reach|regular|expert|cuts. Неизвестное значение и пустой адрес — обычные. */
 export function parseStudioKind(search: string): StudioKind {
   const raw = search.startsWith("?") ? search.slice(1) : search;
   const value = new URLSearchParams(raw).get(STUDIO_PARAM);

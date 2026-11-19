@@ -1,5 +1,5 @@
 import { createWriteStream } from "node:fs";
-import { mkdtemp, open, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -14,6 +14,7 @@ import { chooseHookPlacement } from "./face-placement.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure, renderEachSkippingBroken } from "./failure.mjs";
 import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segmentFromClaim } from "./reach-pipeline.mjs";
+import { CutError, checkInfo, clipCount, clipRenderArgs, downloadSource, fetchInfo, heatmapPerSecond, loudnessPerSecond, pickHighlights, scoreSeconds, speechPerSecond, transcriptFor } from "./video-cuts.mjs";
 
 const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
@@ -353,6 +354,89 @@ async function maybeRefillAutopilot(now = Date.now()) {
   }
 }
 
+async function claimCutJob() {
+  try {
+    const data = await api("/cuts-claim");
+    if (!data.job) return null;
+    return data;
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    // Сайт ещё без «Нарезки видео».
+    if (/failed with 404/.test(text)) return null;
+    throw error;
+  }
+}
+
+/** «Нарезка видео»: ссылка YouTube -> клипы 1080x1920 -> загрузка -> /cuts-complete (подписи пишет сайт). */
+async function processCutJob(claimed) {
+  const job = claimed.job;
+  const uploads = new Map((claimed.uploads ?? []).map((u) => [u.sequence, u]));
+  const folder = await mkdtemp(join(tmpdir(), "reels-cuts-"));
+  const started = Date.now();
+  try {
+    const info = await fetchInfo(job.source_url);
+    const duration = checkInfo(info);
+    const source = await downloadSource(job.source_url, info, folder);
+    const probe = await runFfprobe(source.video).catch(() => null);
+    const hasAudio = probe ? probe.hasAudio : true;
+    const seconds = Math.max(1, Math.floor(duration));
+    const analysisStarted = Date.now();
+    const loudness = hasAudio ? await loudnessPerSecond(source.video, seconds).catch(() => null) : null;
+    const heat = heatmapPerSecond(info.heatmap, seconds);
+    const speech = source.cues.length ? speechPerSecond(source.cues, seconds) : null;
+    const scores = scoreSeconds({ seconds, heat, loudness, speech });
+    const moments = pickHighlights({ duration, scores, cues: source.cues, count: Math.min(clipCount(duration), uploads.size || 5) });
+    if (!moments.length) throw new CutError("too_short", "No moments found");
+    const analysisMs = Date.now() - analysisStarted;
+    const renderStarted = Date.now();
+    const clips = [];
+    let outBytes = 0;
+    for (let i = 0; i < moments.length; i += 1) {
+      const m = moments[i];
+      const sequence = i + 1;
+      const target = uploads.get(sequence);
+      if (!target) break;
+      const output = join(folder, `clip-${sequence}.mp4`);
+      await execute("ffmpeg", clipRenderArgs({ input: source.video, output, start: m.start, duration: m.end - m.start, hasAudio }), { timeout: 10 * 60_000, maxBuffer: 16 * 1024 * 1024 });
+      const { size } = await stat(output);
+      outBytes += size;
+      await uploadFile(target.upload_url, output, "video/mp4");
+      clips.push({ sequence, start_sec: m.start, end_sec: m.end, transcript: transcriptFor(source.cues, m.start, m.end) });
+    }
+    const renderMs = Date.now() - renderStarted;
+    await api("/cuts-complete", {
+      job_id: job.id,
+      title: String(info.title ?? "").slice(0, 300),
+      description: String(info.description ?? "").slice(0, 5000),
+      duration_sec: duration,
+      clips,
+      stats: {
+        source_bytes: source.bytes,
+        source_height: probe?.height || Number(info.height) || null,
+        out_bytes: outBytes,
+        download_ms: source.downloadMs,
+        analysis_ms: analysisMs,
+        render_ms: renderMs,
+        total_ms: Date.now() - started,
+        heatmap: Boolean(heat),
+        subtitles: source.subLang,
+        loudness: Boolean(loudness),
+      },
+    });
+    console.log(`Cut job ${job.id}: ${clips.length} clip(s) in ${Math.round((Date.now() - started) / 1000)} s.`);
+  } catch (error) {
+    const code = error instanceof CutError ? error.code : "render";
+    console.error(`Cut job ${job.id} failed (${code})`, formatFailure(error));
+    try {
+      await api("/cuts-fail", { job_id: job.id, code, error: formatFailure(error) });
+    } catch (failError) {
+      console.error("Could not report cut failure", failError instanceof Error ? failError.message.slice(0, 200) : "");
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 async function tick() {
   if (working) return;
   working = true;
@@ -365,7 +449,11 @@ async function tick() {
       return;
     }
     const claimed = await claimNextBatch();
-    if (!claimed) return;
+    if (!claimed) {
+      const cut = await claimCutJob();
+      if (cut) await processCutJob(cut);
+      return;
+    }
     batch = claimed.batch;
     if (claimed.reach) await processReachBatch(claimed);
     else await processBatch(claimed);

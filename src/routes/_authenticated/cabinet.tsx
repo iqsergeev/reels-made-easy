@@ -64,6 +64,7 @@ import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
+import { VideoCutsStudio } from "@/components/cabinet/VideoCutsStudio";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
 import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
 import { NO_FEATURES, VIEW_AS_USER_KEY, effectiveFeatures, parseViewAs, type UserFeatures, type ViewAsMode } from "@/lib/user-features";
@@ -1447,6 +1448,8 @@ function CabinetPage() {
           )}
 
           {studioKind === "expert" && loaded && isReelsScreen(screen) && <ExpertReelsStub />}
+
+          {studioKind === "cuts" && loaded && isReelsScreen(screen) && <VideoCutsStudio />}
 
           {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
           {studioKind === "regular" && loaded && screen === "done" && activeBatches.length > 0 && (

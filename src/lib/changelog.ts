@@ -16,6 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.45",
+    date: "2026-11-19",
+    bullets: {
+      ru: [
+        "Новый раздел «Нарезка видео» в «Студии»: вставь ссылку на YouTube - нарежем 3-5 ярких моментов в вертикальные клипы со звуком",
+        "К каждому клипу готова подпись с хэштегами: её можно поправить и скопировать",
+        "Ничего не выкладываем сами: смотришь клипы, отмечаешь нужные и скачиваешь",
+      ],
+      en: [
+        "New Video cuts section in Studio: paste a YouTube link and we cut 3-5 highlights into vertical clips with sound",
+        "Each clip comes with a caption and hashtags you can edit and copy",
+        "Nothing is posted for you: watch the clips, pick the ones you want and download them",
+      ],
+    },
+  },
+
+  {
     version: "1.44",
     date: "2026-11-18",
     bullets: {

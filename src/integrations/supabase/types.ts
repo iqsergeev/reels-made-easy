@@ -756,11 +756,130 @@ export type Database = {
         }
         Relationships: []
       }
+      video_cut_clips: {
+        Row: {
+          caption: string
+          created_at: string
+          end_sec: number
+          id: string
+          job_id: string
+          object_path: string
+          selected: boolean
+          sequence: number
+          start_sec: number
+          transcript: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          caption: string
+          created_at?: string
+          end_sec: number
+          id?: string
+          job_id: string
+          object_path: string
+          selected?: boolean
+          sequence: number
+          start_sec: number
+          transcript?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          caption?: string
+          created_at?: string
+          end_sec?: number
+          id?: string
+          job_id?: string
+          object_path?: string
+          selected?: boolean
+          sequence?: number
+          start_sec?: number
+          transcript?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "video_cut_clips_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "video_cut_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      video_cut_jobs: {
+        Row: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          duration_sec: number | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          source_url: string
+          stats: Json
+          status: string
+          title: string | null
+          user_id: string
+          video_id: string | null
+        }
+        Insert: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          duration_sec?: number | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          source_url: string
+          stats?: Json
+          status?: string
+          title?: string | null
+          user_id: string
+          video_id?: string | null
+        }
+        Update: {
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          duration_sec?: number | null
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          source_url?: string
+          stats?: Json
+          status?: string
+          title?: string | null
+          user_id?: string
+          video_id?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      claim_video_cut_job: {
+        Args: never
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          duration_sec: number | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          source_url: string
+          stats: Json
+          status: string
+          title: string | null
+          user_id: string
+          video_id: string | null
+        }[]
+      }
       apply_lava_addon: {
         Args: {
           p_by_offer: boolean
