@@ -1,7 +1,10 @@
 /** «Нарезка видео» в кабинете: запуск по ссылке, список задач с клипами, правка подписи и выбора. */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { Database } from "@/integrations/supabase/types";
+import { hasActiveSubscription } from "./subscription";
 import {
   CUT_ACTIVE_JOBS,
   CUT_CAPTION_MAX,
@@ -40,7 +43,28 @@ export type VideoCutJob = {
 
 export type StartVideoCutResult =
   | { ok: true; jobId: string }
-  | { ok: false; error: "invalid_url" | "busy" | "daily_limit" | "save" };
+  | { ok: false; error: "invalid_url" | "busy" | "daily_limit" | "save" | "subscription_required" };
+
+/**
+ * «Нарезка видео» только по подписке (решение владельца). Владелец и админы
+ * (user_features.is_admin, как у доплаты за аккаунт) режут без подписки - для тестов.
+ */
+export async function canUseVideoCuts(
+  db: SupabaseClient<Database>,
+  userId: string,
+): Promise<boolean> {
+  const [profile, features] = await Promise.all([
+    db
+      .from("profiles")
+      .select("subscription_status, subscription_expires_at")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    db.from("user_features").select("is_admin").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (!features.error && features.data?.is_admin) return true;
+  if (profile.error) return false;
+  return hasActiveSubscription(profile.data ?? null);
+}
 
 export const startVideoCut = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -49,6 +73,8 @@ export const startVideoCut = createServerFn({ method: "POST" })
     const id = parseYoutubeId(data.url);
     if (!id) return { ok: false, error: "invalid_url" };
     const { supabaseAdmin: db } = await import("@/integrations/supabase/client.server");
+    if (!(await canUseVideoCuts(db, context.userId)))
+      return { ok: false, error: "subscription_required" };
     const { count: active, error: activeError } = await db
       .from("video_cut_jobs")
       .select("id", { count: "exact", head: true })
