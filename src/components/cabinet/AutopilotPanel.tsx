@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useId } from "react";
 import { ReelsModeToggle } from "./ReelsModeToggle";
 import { AutopilotMusicSettings } from "./AutopilotMusicSettings";
+import { AutopilotReelTypeSettings } from "./AutopilotReelTypeSettings";
 
 export type AutopilotPanelState = {
   enabled: boolean;
@@ -73,6 +74,8 @@ export function AutopilotPanel({
           {state.notice}
         </p>
       )}
+      {/* Какие ролики собирает автопилот: простые, сценарные или по очереди. */}
+      <AutopilotReelTypeSettings className="mt-3 border-t border-border pt-3" />
       {/* Режим Reels в Instagram - рядом с автопилотом, тот же вид переключателя. */}
       <ReelsModeToggle className="mt-3 border-t border-border pt-3" idPrefix={reelsId} />
       <AutopilotMusicSettings className="mt-3 border-t border-border pt-3" />

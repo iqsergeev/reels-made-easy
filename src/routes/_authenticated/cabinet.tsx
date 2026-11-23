@@ -48,6 +48,9 @@ import { ReelsModeApiContext, ReelsModeDefaultContext } from "@/components/cabin
 import { getAutopilotMusic, saveAutopilotMusic } from "@/lib/autopilot-music.functions";
 import { DEFAULT_AUTOPILOT_MUSIC, type AutopilotMusicSetting } from "@/lib/autopilot-music";
 import { AutopilotMusicApiContext } from "@/components/cabinet/autopilot-music-context";
+import { AutopilotReelTypeApiContext } from "@/components/cabinet/autopilot-reel-type-context";
+import { getAutopilotReelType, saveAutopilotReelType } from "@/lib/autopilot-reel-type.functions";
+import { DEFAULT_AUTOPILOT_REEL_TYPE, type AutopilotReelType, type AutopilotReelTypeApi } from "@/lib/autopilot-reel-type";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
@@ -241,6 +244,11 @@ function CabinetPage() {
   const writeAutopilotMusic = useServerFn(saveAutopilotMusic);
   const [autopilotMusic, setAutopilotMusic] = useState<AutopilotMusicSetting>(DEFAULT_AUTOPILOT_MUSIC);
   const [autopilotMusicEditable, setAutopilotMusicEditable] = useState<boolean | null>(null);
+  /** Какие ролики собирает автопилот (0041): простые, сценарные или по очереди. */
+  const readAutopilotReelType = useServerFn(getAutopilotReelType);
+  const writeAutopilotReelType = useServerFn(saveAutopilotReelType);
+  const [autopilotReelType, setAutopilotReelType] = useState<AutopilotReelType>(DEFAULT_AUTOPILOT_REEL_TYPE);
+  const [autopilotReelTypeEditable, setAutopilotReelTypeEditable] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(0);
   const [realPlan, setPlan] = useState<Plan>("demo");
   /** Флаги доступа с сервера (0028): охватные ролики и функции владельца. */
@@ -634,6 +642,33 @@ function CabinetPage() {
       alive = false;
     };
   }, [readAutopilotMusic]);
+
+  useEffect(() => {
+    let alive = true;
+    readAutopilotReelType()
+      .then((res) => {
+        if (!alive) return;
+        setAutopilotReelType(res.type);
+        setAutopilotReelTypeEditable(res.editable);
+      })
+      .catch(() => alive && setAutopilotReelTypeEditable(false));
+    return () => {
+      alive = false;
+    };
+  }, [readAutopilotReelType]);
+
+  const autopilotReelTypeApi = useMemo<AutopilotReelTypeApi>(
+    () => ({
+      value: autopilotReelType,
+      editable: autopilotReelTypeEditable === true,
+      save: async (next) => {
+        const res = await writeAutopilotReelType({ data: { type: next } });
+        if (res.ok) setAutopilotReelType(next);
+        return res;
+      },
+    }),
+    [autopilotReelType, autopilotReelTypeEditable, writeAutopilotReelType],
+  );
 
   const reelsModeApi = useMemo<InstagramReelsModeApi>(
     () => ({
@@ -1159,6 +1194,7 @@ function CabinetPage() {
     <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
     <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
     <AutopilotMusicApiContext.Provider value={autopilotMusicEditable ? autopilotMusicApi : null}>
+    <AutopilotReelTypeApiContext.Provider value={autopilotReelTypeEditable ? autopilotReelTypeApi : null}>
     <div className="min-h-screen bg-background text-foreground">
       {/* На телефоне шапка прилипает к верху (z-40: ниже выпадающих меню и модалок с z-50); на компьютере как была. */}
       <header className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur supports-[backdrop-filter]:bg-background/75 md:static md:bg-background md:py-4 md:backdrop-blur-none">
@@ -1610,6 +1646,7 @@ function CabinetPage() {
 
       {loaded && screen !== "onboard" && <CabinetTabBar screen={screen} onGo={openSection} queue={queue} />}
     </div>
+    </AutopilotReelTypeApiContext.Provider>
     </AutopilotMusicApiContext.Provider>
     </ReelsModeApiContext.Provider>
     </ReelsModeDefaultContext.Provider>

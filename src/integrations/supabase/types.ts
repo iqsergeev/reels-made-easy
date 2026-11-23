@@ -127,6 +127,8 @@ export type Database = {
           gallery_autopilot: boolean
           gallery_autopilot_cursor: string | null
           autopilot_music_mode: string
+          autopilot_reel_type: string
+          autopilot_reel_type_last: string | null
           autopilot_music_keep_video_sound: boolean
           autopilot_music_audio_id: string | null
           autopilot_music_title: string | null
@@ -166,6 +168,8 @@ export type Database = {
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
           autopilot_music_mode?: string
+          autopilot_reel_type?: string
+          autopilot_reel_type_last?: string | null
           autopilot_music_keep_video_sound?: boolean
           autopilot_music_audio_id?: string | null
           autopilot_music_title?: string | null
@@ -205,6 +209,8 @@ export type Database = {
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
           autopilot_music_mode?: string
+          autopilot_reel_type?: string
+          autopilot_reel_type_last?: string | null
           autopilot_music_keep_video_sound?: boolean
           autopilot_music_audio_id?: string | null
           autopilot_music_title?: string | null
@@ -1016,6 +1022,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_profile_autopilot_reel_type: { Args: { p_type: string }; Returns: undefined }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
       set_profile_posting_slots: {
         Args: { p_slots: string[] }

@@ -642,6 +642,15 @@ export const en: CabinetDict = {
       toggleAria: (on: boolean): string =>
         on ? "Autopilot music: trending" : "Autopilot music: no music",
     },
+    autopilotReelType: {
+      title: "Which reels to make",
+      simple: "Simple",
+      scenario: "Scenario",
+      alternate: "Alternate",
+      simpleHint: "A short headline and a caption with a code word.",
+      scenarioHint: "A story on a white card and a long story caption.",
+      alternateHint: "Taking turns: simple reels one time, scenario reels the next.",
+    },
   },
 
   reach: {

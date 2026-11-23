@@ -288,6 +288,13 @@
       "when": 1795013000040,
       "tag": "0040_video_cuts",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795014000041,
+      "tag": "0041_autopilot_reel_type",
+      "breakpoints": true
     }
   ]
 }

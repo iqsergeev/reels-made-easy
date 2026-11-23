@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.48",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Автопилот собирает и сценарные ролики: в «Профиле» выбери «Простые», «Сценарные» или «Чередовать»",
+        "По умолчанию автопилот чередует: то простые ролики, то сценарные",
+      ],
+      en: [
+        "Autopilot now makes scenario reels too: pick Simple, Scenario or Alternate in Profile",
+        "By default autopilot alternates: simple reels one time, scenario reels the next",
+      ],
+    },
+  },
+  {
     version: "1.47",
     date: "2026-11-24",
     bullets: {
