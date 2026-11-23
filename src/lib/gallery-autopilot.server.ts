@@ -35,6 +35,8 @@ import {
 } from "./gallery-autopilot";
 import { parsePostingSlots } from "./calendar-slots";
 import { isMissingRelation } from "./reach-section";
+import type { ReelStyle } from "./scenario-reels";
+import { nextAutopilotReelStyle } from "./autopilot-reel-type";
 
 type Db = SupabaseClient<Database>;
 
@@ -50,6 +52,8 @@ export type AutopilotRunResult = {
   freeBackings?: number | undefined;
   shortage?: number | undefined;
   batchId?: string | undefined;
+  /** Вид собранных роликов: simple или scenario (0041). */
+  style?: ReelStyle | undefined;
 };
 
 const EMPTY: AutopilotRunResult = {
@@ -308,6 +312,67 @@ async function hooksFor(args: {
   }
 }
 
+/**
+ * Истории для сценарной сборки автопилота: по одной на подложку, тот же генератор,
+ * что у «Сценарных роликов» в «Студии» (без кодового слова и без пометки о вымысле).
+ * null - хотя бы одна история не написалась: сборка уйдёт простой.
+ */
+async function scenarioAssetsFor(args: {
+  db: Db;
+  userId: string;
+  items: readonly AutopilotBacking[];
+  lang: HookLang;
+  tone: "ty" | "vy";
+  profile: {
+    niche?: string | null;
+    about?: string | null;
+    brief_product?: string | null;
+    brief_audience?: string | null;
+    brief_notes?: string[] | null;
+  } | null;
+}): Promise<RegularBatchAsset[] | null> {
+  let handle = "";
+  const { data: row, error: handleError } = await args.db
+    .from("profiles")
+    .select("instagram_username" as never)
+    .eq("user_id", args.userId)
+    .maybeSingle();
+  if (!handleError) {
+    handle = String((row as { instagram_username?: string | null } | null)?.instagram_username ?? "").replace(/^@+/, "").trim();
+  }
+  const brief = {
+    niche: args.profile?.niche ?? null,
+    product: args.profile?.brief_product ?? "",
+    audience: args.profile?.brief_audience ?? "",
+    tone: args.tone,
+    notes: args.profile?.brief_notes ?? [],
+    about: args.profile?.about ?? "",
+    lang: args.lang,
+    handle,
+  };
+  try {
+    const { generateScenarioItem } = await import("./scenario-reels.server");
+    const offset = Math.floor(Math.random() * 10);
+    const settled = await Promise.allSettled(args.items.map((_, i) => generateScenarioItem(brief, i, [], offset)));
+    const stories = settled.map((res) => (res.status === "fulfilled" ? res.value : null));
+    if (stories.some((story) => !story || !story.hook || !story.caption)) {
+      console.error("autopilot scenario stories incomplete, building simple reels");
+      return null;
+    }
+    return args.items.map((item, i) => ({
+      path: item.path,
+      name: item.name,
+      size: item.size,
+      contentType: item.contentType,
+      hookText: stories[i]!.hook,
+      scenarioCaption: stories[i]!.caption,
+    }));
+  } catch (e) {
+    console.error("autopilot scenario stories failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 export async function runGalleryAutopilot(args: {
   db: Db;
   userId: string;
@@ -441,40 +506,58 @@ export async function runGalleryAutopilot(args: {
   }
 
   const tone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-  const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
-  const generated = await hooksFor({
-    niche: profile?.niche ?? null,
-    lang: args.lang,
-    tone,
-    count: poolCount,
-    product: profile?.brief_product ?? "",
-    audience: profile?.brief_audience ?? "",
-    notes: profile?.brief_notes ?? [],
-    about: profile?.about ?? "",
-  });
-  const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
-  const usedHooks = await usedHooksByPath(args.db, uniquePaths);
-  const hooks = assignUnusedHooks({
-    paths: claimedItems.map((item) => item.path),
-    pool: [...generated, ...templates].map((hook) => hookForVideo(hook)),
-    usedByPath: usedHooks,
-  });
-  const words = codeWordsForAutopilot(
-    parseCodeWordMode(profile?.code_word_mode),
-    profile?.code_word,
-    profile?.code_word_reward,
-    claimedItems.length,
-  );
-
-  const assets: RegularBatchAsset[] = claimedItems.map((item, i) => ({
-    path: item.path,
-    name: item.name,
-    size: item.size,
-    contentType: item.contentType,
-    hookText: hookForVideo(hooks[i] ?? ""),
-    ...(words.words[i] ? { codeWord: words.words[i] } : {}),
-    ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
-  }));
+  // Вид сборки (0041): «Простые», «Сценарные» или «Чередовать» по кругу на пользователя.
+  const { loadAutopilotReelType, saveAutopilotReelTypeLast } = await import("./autopilot-reel-type.server");
+  const reelType = await loadAutopilotReelType(args.db as never, args.userId);
+  let style: ReelStyle = nextAutopilotReelStyle(reelType.type, reelType.last);
+  let assets: RegularBatchAsset[] | null = null;
+  if (style === "scenario") {
+    assets = await scenarioAssetsFor({
+      db: args.db,
+      userId: args.userId,
+      items: claimedItems,
+      lang: args.lang,
+      tone,
+      profile,
+    });
+    // Истории не написались - не стопорим автопилот: эта сборка будет простой.
+    if (!assets) style = "simple";
+  }
+  if (!assets) {
+    const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
+    const generated = await hooksFor({
+      niche: profile?.niche ?? null,
+      lang: args.lang,
+      tone,
+      count: poolCount,
+      product: profile?.brief_product ?? "",
+      audience: profile?.brief_audience ?? "",
+      notes: profile?.brief_notes ?? [],
+      about: profile?.about ?? "",
+    });
+    const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
+    const usedHooks = await usedHooksByPath(args.db, uniquePaths);
+    const hooks = assignUnusedHooks({
+      paths: claimedItems.map((item) => item.path),
+      pool: [...generated, ...templates].map((hook) => hookForVideo(hook)),
+      usedByPath: usedHooks,
+    });
+    const words = codeWordsForAutopilot(
+      parseCodeWordMode(profile?.code_word_mode),
+      profile?.code_word,
+      profile?.code_word_reward,
+      claimedItems.length,
+    );
+    assets = claimedItems.map((item, i) => ({
+      path: item.path,
+      name: item.name,
+      size: item.size,
+      contentType: item.contentType,
+      hookText: hookForVideo(hooks[i] ?? ""),
+      ...(words.words[i] ? { codeWord: words.words[i] } : {}),
+      ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
+    }));
+  }
 
   const queued = await queueRegularReelBatch({
     supabase: args.db,
@@ -483,6 +566,7 @@ export async function runGalleryAutopilot(args: {
     niche: isNicheId(profile?.niche) ? profile!.niche : null,
     lang: args.lang,
     remember: false,
+    ...(style === "scenario" ? { style } : {}),
   });
 
   if (!queued.ok) {
@@ -515,12 +599,14 @@ export async function runGalleryAutopilot(args: {
   });
   const nextCursor = claimedItems[claimedItems.length - 1]!.path;
   await saveCursor(args.userId, nextCursor);
+  if (reelType.editable) await saveAutopilotReelTypeLast(args.userId, style);
 
   return {
     available: true,
     enabled: true,
     queued: claimedItems.length,
     batchId: queued.id,
+    style,
     leftover,
     pendingLeft: leftover,
     buffer,
