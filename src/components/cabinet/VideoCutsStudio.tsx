@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, LoaderCircle, Scissors, Trash2 } from "lucide-react";
+import { Check, Copy, Download, LoaderCircle, Lock, Scissors, Trash2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/cabinet-i18n";
+import { ProfileGate } from "./ProfileGate";
 import { CUT_CAPTION_MAX, formatClipTime, parseYoutubeId } from "@/lib/video-cuts";
 import {
   deleteVideoCut,
@@ -22,7 +23,68 @@ const POLL_MS = 8000;
  * «Нарезка видео»: ссылка на YouTube → воркер режет 3-5 клипов 1080×1920 → человек
  * смотрит, правит подписи, отмечает нужные и скачивает. Ничего не публикуется само.
  */
-export function VideoCutsStudio() {
+export function VideoCutsStudio({
+  locked = false,
+  onOpenPlan,
+}: { locked?: boolean; onOpenPlan?: () => void } = {}) {
+  if (locked) return <VideoCutsLocked onOpenPlan={onOpenPlan} />;
+  return <VideoCutsWork />;
+}
+
+/**
+ * Без подписки: вкладка видна, но работать нельзя - поле выключено, кнопка ведёт к тарифам
+ * (как DemoPaywall: ProfileGate → «Подписка»). Сервер всё равно отказывает (subscription_required).
+ */
+function VideoCutsLocked({ onOpenPlan }: { onOpenPlan?: (() => void) | undefined }) {
+  const t = useT();
+  return (
+    <section
+      aria-label={t.videoCuts.title}
+      className="max-w-[760px]"
+      data-testid="video-cuts-locked"
+    >
+      <div className="rounded-lg border border-border bg-card p-4">
+        <div className="flex items-center gap-2">
+          <Lock className="size-4 text-muted-foreground" aria-hidden="true" />
+          <h2 className="text-[18px] font-semibold leading-tight">{t.videoCuts.lockedTitle}</h2>
+        </div>
+        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          {t.videoCuts.lockedBody}
+        </p>
+        <fieldset disabled className="mt-4 opacity-60" aria-hidden="true">
+          <label htmlFor="video-cut-url-locked" className="text-sm font-semibold">
+            {t.videoCuts.urlLabel}
+          </label>
+          <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+            <Input
+              id="video-cut-url-locked"
+              type="url"
+              placeholder={t.videoCuts.urlPlaceholder}
+              className="h-11 flex-1"
+              tabIndex={-1}
+              readOnly
+            />
+            <Button type="button" className="h-11 sm:w-auto" tabIndex={-1}>
+              <Scissors className="size-4" aria-hidden="true" />
+              {t.videoCuts.start}
+            </Button>
+          </div>
+        </fieldset>
+      </div>
+      {onOpenPlan && (
+        <ProfileGate
+          className="mt-4"
+          tone="accent"
+          text={t.videoCuts.lockedGate}
+          action={t.profile.toPlan}
+          onAction={onOpenPlan}
+        />
+      )}
+    </section>
+  );
+}
+
+function VideoCutsWork() {
   const t = useT();
   const start = useServerFn(startVideoCut);
   const list = useServerFn(listVideoCuts);
@@ -73,7 +135,9 @@ export function VideoCutsStudio() {
               ? t.videoCuts.errBusy
               : res.error === "daily_limit"
                 ? t.videoCuts.errDaily
-                : t.videoCuts.errSave,
+                : res.error === "subscription_required"
+                  ? t.videoCuts.errPaid
+                  : t.videoCuts.errSave,
         );
       }
     } catch {

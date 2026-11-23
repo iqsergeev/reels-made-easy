@@ -1450,7 +1450,13 @@ function CabinetPage() {
 
           {studioKind === "expert" && loaded && isReelsScreen(screen) && <ExpertReelsStub />}
 
-          {studioKind === "cuts" && loaded && isReelsScreen(screen) && <VideoCutsStudio />}
+          {studioKind === "cuts" && loaded && isReelsScreen(screen) && (
+            // Только по подписке; владелец/админ - без неё (в режиме «как пользователь без подписки» - замок).
+            <VideoCutsStudio
+              locked={plan !== "active" && !(features.admin && !viewAsActive)}
+              onOpenPlan={() => openProfile("plan")}
+            />
+          )}
 
           {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
           {studioKind === "regular" && loaded && screen === "done" && activeBatches.length > 0 && (

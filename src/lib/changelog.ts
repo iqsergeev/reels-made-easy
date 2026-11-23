@@ -16,6 +16,15 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.47",
+    date: "2026-11-24",
+    bullets: {
+      ru: ["«Нарезка видео» теперь входит в подписку: без неё вкладка видна, но нарезать нельзя"],
+      en: ["Video cuts are now part of the subscription: without it the tab is visible but locked"],
+    },
+  },
+
+  {
     version: "1.46",
     date: "2026-11-19",
     bullets: {
