@@ -35,7 +35,7 @@ export async function loadAutopilotReelType(
   };
 }
 
-/** Запоминает вид собранной партии автопилота. Пишет только сервер (service role). */
+/** Запоминает вид последней сборки автопилота. Пишет только сервер (service role). */
 export async function saveAutopilotReelTypeLast(userId: string, style: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { error } = await supabaseAdmin

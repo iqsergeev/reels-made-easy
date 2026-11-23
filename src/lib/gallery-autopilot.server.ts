@@ -52,7 +52,7 @@ export type AutopilotRunResult = {
   freeBackings?: number | undefined;
   shortage?: number | undefined;
   batchId?: string | undefined;
-  /** Вид собранной партии: simple или scenario (0041). */
+  /** Вид собранных роликов: simple или scenario (0041). */
   style?: ReelStyle | undefined;
 };
 
