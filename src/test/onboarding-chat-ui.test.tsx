@@ -194,3 +194,17 @@ describe("OnboardingChat free mode", () => {
     expect(screen.queryByText(ru.onboardingChat.q.what)).toBeNull();
   });
 });
+
+describe("OnboardingChat tab", () => {
+  it("on results offers refine and restart", () => {
+    let s = applyOnboardingTier({ ...ONB_START }, true);
+    s = { ...s, step: "results", direction: { niche: "realty", subtype: "realtor", source: "ai", confirmed: true }, completedAt: "2026-11-25T00:00:00Z", results: { headlines: [], hooks: [{ text: "Хук", caption: "" }], scripts: [], checks: [], generatedAt: "2026-11-25T00:00:00Z" } } as unknown as OnbState;
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <OnboardingChat variant="tab" initialState={s} onDone={vi.fn()} />
+      </LangProvider>,
+    );
+    expect(screen.getByRole("button", { name: ru.onboardingChat.profileRefine })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: ru.onboardingChat.profileButton })).toBeInTheDocument();
+  });
+});

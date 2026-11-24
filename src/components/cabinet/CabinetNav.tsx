@@ -1,4 +1,4 @@
-import { BarChart3, Library, UserCog, Wand2, type LucideIcon } from "lucide-react";
+import { BarChart3, Library, MessageCircle, UserCog, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Screen } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -22,15 +22,16 @@ export function isReelsScreen(screen: Screen) {
   );
 }
 
-/** Четыре раздела: «Студия» (сборка роликов), «Библиотека» (вкладки «Готовые ролики» и «Календарь»; id экрана - "calendar"), «Статистика»
+/** Пять разделов: «Чат» (онбординг-чат), «Студия» (сборка роликов), «Библиотека» (вкладки «Готовые ролики» и «Календарь»; id экрана - "calendar"), «Статистика»
  *  и «Профиль» (ниша, Instagram, тариф, рефералка). «Настройки аккаунта» не вкладка:
  *  их открывает меню аккаунта, а в панели при этом подсвечен «Профиль».
  *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
 export const SECTIONS: {
   id: Screen;
-  key: "reels" | "library" | "stats" | "profile";
+  key: "chat" | "reels" | "library" | "stats" | "profile";
   icon: LucideIcon;
 }[] = [
+  { id: "chat", key: "chat", icon: MessageCircle },
   { id: REELS_TAB, key: "reels", icon: Wand2 },
   { id: "calendar", key: "library", icon: Library },
   { id: "stats", key: "stats", icon: BarChart3 },

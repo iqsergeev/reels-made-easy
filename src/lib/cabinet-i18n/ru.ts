@@ -113,6 +113,7 @@ export const ru = {
     allAccounts: "Все аккаунты",
   },
   nav: {
+    chat: "Чат",
     sections: "Разделы кабинета",
     reels: "Студия",
     library: "Библиотека",
