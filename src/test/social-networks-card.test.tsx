@@ -43,7 +43,7 @@ describe("SocialNetworksCard", () => {
     expect(screen.getByText(ru.socials.hint)).toBeInTheDocument();
     // Подсказка про музыку под Instagram видна всегда.
     expect(screen.getByTestId("instagram-music-hint")).toHaveTextContent(
-      "Для музыки Инстаграм должен быть привязан к странице Фейсбука",
+      "Для музыки Instagram должен быть привязан к странице Facebook",
     );
   });
 

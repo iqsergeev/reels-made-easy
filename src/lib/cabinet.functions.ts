@@ -544,6 +544,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
     let tomorrowReady = 0;
     let tomorrowNeeded = 0;
     let autopilotShortage = 0;
+    /** Подложек для автопилота нет, но есть подложки из воронки: они уже собраны, автопилоту нужны новые. */
+    let autopilotFunnelOnly = false;
     const { data: autopilotRow, error: autopilotError } = await db
       .from("profiles")
       .select("gallery_autopilot")
@@ -558,8 +560,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
       const buffer = await loadTomorrowBuffer(db, context.userId);
       tomorrowReady = buffer.tomorrowReady;
       tomorrowNeeded = buffer.slotsPerDay;
-      const { library, usable } = await loadAutopilotLibrary(db, context.userId);
+      const { library, usable, funnelCount } = await loadAutopilotLibrary(db, context.userId);
       autopilotShortage = galleryAutopilot && library.length === 0 ? 1 : 0;
+      autopilotFunnelOnly = library.length === 0 && funnelCount > 0;
       if (galleryAutopilot) {
         autopilotPending = buffer.assemble > 0 && usable.length > 0;
       }
@@ -614,6 +617,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       tomorrowReady,
       tomorrowNeeded,
       autopilotShortage,
+      autopilotFunnelOnly,
       /** Самая свежая партия (любой статус). */
       batch: latest ? toBatch(latest) : null,
       /** Последняя готовая партия, чьи ролики лежат в outputs. */

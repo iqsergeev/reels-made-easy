@@ -34,6 +34,8 @@ export type ProfileSettingsProps = {
   addonsEnforced?: boolean;
   /** Доплата за Instagram: статус и «Оплатить автопубликацию». */
   igAddon?: SocialAddonState | undefined;
+  /** «Выбрать тариф» в «Соцсетях», пока подписки нет и подключать сети нельзя. */
+  onOpenPlan?: () => void;
   /** false - не грузить реферальный блок (тесты без сервера). */
   showReferral?: boolean;
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
@@ -62,6 +64,7 @@ export function ProfileSettings(p: ProfileSettingsProps) {
             state={p.autopilot}
             onToggle={p.autopilot.onToggle}
             onUploadMore={p.autopilot.onUploadMore}
+            onOpenPlan={p.onOpenPlan}
           />
         </section>
       )}
@@ -89,6 +92,7 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           ...(p.facebook ? { facebook: p.facebook } : {}),
         }}
         addonsEnforced={Boolean(p.addonsEnforced)}
+        {...(!p.autopostActive && p.onOpenPlan ? { onOpenPlan: p.onOpenPlan } : {})}
       />
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}

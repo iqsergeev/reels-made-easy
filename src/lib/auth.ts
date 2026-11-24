@@ -78,7 +78,9 @@ export function validate(
 ): { email?: string; password?: string } {
   const copy = authCopy(lang);
   const errors: { email?: string; password?: string } = {};
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+  if (!email.trim()) {
+    errors.email = copy.emailEmpty;
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
     errors.email = copy.emailTypo;
   }
   if (password.length < 8) {

@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.51",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Подписку оплачиваешь картой РФ или зарубежной картой - СБП убрали, для подписки он не работает",
+        "В «Соцсетях» видно, что подключить Instagram, TikTok и Facebook можно после подписки, и сразу есть кнопка «Выбрать тариф»",
+        "Когда демо закончилось, автопилот честно пишет, что ждёт подписку, а не просит загрузить подложки",
+      ],
+      en: [
+        "Pay for the subscription with a Russian or international card - SBP is gone, it doesn't work for subscriptions",
+        "Social networks now say you can connect Instagram, TikTok and Facebook after subscribing, with a Choose a plan button",
+        "When the demo is over, autopilot says it's waiting for a subscription instead of asking for new clips",
+      ],
+    },
+  },
+  {
     version: "1.50",
     date: "2026-11-24",
     bullets: {

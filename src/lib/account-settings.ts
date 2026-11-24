@@ -13,6 +13,7 @@ export function validateNewEmail(
 ): string | null {
   const t = cabinetDict(lang).validation;
   const email = next.trim().toLowerCase();
+  if (!email) return t.emailEmpty;
   if (!EMAIL_RE.test(email)) return t.emailTypo;
   if (current && email === current.trim().toLowerCase()) return t.emailSame;
   return null;

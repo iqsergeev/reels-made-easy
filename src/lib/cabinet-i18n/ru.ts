@@ -350,7 +350,8 @@ export const ru = {
     musicAvailable: "Музыка из каталога Instagram доступна",
     reconnectFacebook: "Переподключить через Facebook",
     reconnectHint: "для музыки, Instagram должен быть привязан к странице Facebook",
-    musicNeedsPage: "Для музыки Инстаграм должен быть привязан к странице Фейсбука",
+    musicNeedsPage: "Для музыки Instagram должен быть привязан к странице Facebook",
+    connectLocked: "Подключить Instagram, TikTok или Facebook можно после оформления подписки.",
     facebookPage: "Страница Facebook",
     confirmTitle: (network: string) => `Отключить ${network}?`,
     confirmText: (network: string) =>
@@ -633,6 +634,9 @@ export const ru = {
     autopilotSaveError: "Не удалось сохранить настройку. Попробуй ещё раз.",
     autopilotTomorrow: (ready: number, need: number) => `На завтра готово: ${ready} из ${need}`,
     autopilotShortage: "Загрузи хотя бы одну подложку",
+    autopilotShortageFunnel: "Подложки из первого запуска уже собраны в ролики. Для автопилота загрузи новые.",
+    autopilotWaitingLabel: "Автопилот ждёт подписку",
+    autopilotWaitingAria: "Автопилот ждёт подписку. Открыть настройки в профиле",
     enableAutopilot: "Включить автопилот",
     autopilotOnLabel: "Автопилот включён",
     autopilotOffLabel: "Автопилот выключен",
@@ -1015,6 +1019,7 @@ export const ru = {
   },
 
   validation: {
+    emailEmpty: "Введи почту",
     emailTypo: "Похоже, в адресе почты опечатка",
     emailSame: "Это твоя текущая почта",
     currentRequired: "Введи текущий пароль",
