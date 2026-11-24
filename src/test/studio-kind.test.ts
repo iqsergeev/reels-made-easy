@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_STUDIO_KIND,
   parseStudioKind,
+  resolveStudioKind,
   STUDIO_KINDS,
   studioSearch,
+  visibleStudioKinds,
 } from "@/lib/studio-kind";
 
 describe("studio kind", () => {
@@ -31,5 +33,15 @@ describe("studio kind", () => {
     expect(studioSearch("", "reach")).toBe("?studio=reach");
     expect(studioSearch("?settings=email", "expert")).toBe("?settings=email&studio=expert");
     expect(studioSearch("?studio=reach&settings=email", "regular")).toBe("?settings=email");
+  });
+
+  it("hides reach and expert for regular users and keeps the default tab", () => {
+    expect(visibleStudioKinds(false)).toEqual(["regular", "cuts"]);
+    expect(visibleStudioKinds(true)).toEqual(STUDIO_KINDS);
+    expect(resolveStudioKind("reach", false)).toBe("regular");
+    expect(resolveStudioKind("expert", false)).toBe("regular");
+    expect(resolveStudioKind("cuts", false)).toBe("cuts");
+    expect(resolveStudioKind("reach", true)).toBe("reach");
+    expect(resolveStudioKind("expert", true)).toBe("expert");
   });
 });

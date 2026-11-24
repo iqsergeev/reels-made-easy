@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.53",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Разделы «Трендовые ролики» (вкладка «Охватные ролики») и «Экспертные ролики» временно скрыты - откроем чуть позже",
+      ],
+      en: [
+        "The Trending reels section (Reach reels tab) and Expert reels are temporarily hidden - we'll open them a bit later",
+      ],
+    },
+  },
+  {
     version: "1.52",
     date: "2026-11-24",
     bullets: {

@@ -2,6 +2,13 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { STUDIO_KINDS, type StudioKind } from "@/lib/studio-kind";
 
+const TAB_COLS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-2 sm:grid-cols-3",
+  4: "grid-cols-2 sm:grid-cols-4",
+};
+
 /**
  * Переключатель типа роликов в «Студии»: из галереи → охватные → экспертные → нарезка видео с YouTube.
  * На телефоне две колонки (2×2), с sm - в ряд.
@@ -11,13 +18,18 @@ export function StudioTypeTabs({
   value,
   onChange,
   reachSoon = false,
+  visibleKinds = STUDIO_KINDS,
 }: {
   value: StudioKind;
   onChange: (kind: StudioKind) => void;
   /** «Охватные ролики» закрыты (нет доступа): на вкладке метка «Скоро». */
   reachSoon?: boolean;
+  /** Какие вкладки показать. По умолчанию все четыре; кабинет прячет скрытые разделы. */
+  visibleKinds?: readonly StudioKind[];
 }) {
   const t = useT();
+  const kinds = visibleKinds.length ? visibleKinds : STUDIO_KINDS;
+  const cols = TAB_COLS[kinds.length] ?? "grid-cols-2 sm:grid-cols-4";
   const lead =
     value === "reach"
       ? reachSoon
@@ -34,9 +46,9 @@ export function StudioTypeTabs({
       <div
         role="tablist"
         aria-label={t.studio.aria}
-        className="grid grid-cols-2 gap-1 rounded-lg border border-border bg-card p-1 sm:grid-cols-4"
+        className={cn("grid gap-1 rounded-lg border border-border bg-card p-1", cols)}
       >
-        {STUDIO_KINDS.map((kind) => {
+        {kinds.map((kind) => {
           const active = value === kind;
           return (
             <button

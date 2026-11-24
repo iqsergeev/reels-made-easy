@@ -48,6 +48,21 @@ describe("StudioTypeTabs", () => {
     renderTabs("reach");
     expect(screen.getByText(ru.studio.reachLead)).toBeInTheDocument();
   });
+
+  it("can hide reach and expert tabs for regular users", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <StudioTypeTabs value="regular" onChange={vi.fn()} visibleKinds={["regular", "cuts"]} />
+      </LangProvider>,
+    );
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(2);
+    expect(tabs[0]).toHaveTextContent("Ролики с заголовками");
+    expect(tabs[1]).toHaveTextContent("Нарезка видео");
+    expect(screen.queryByText("Охватные ролики")).toBeNull();
+    expect(screen.queryByText("Экспертные ролики")).toBeNull();
+    expect(screen.queryByText("Трендовые ролики")).toBeNull();
+  });
 });
 
 describe("ExpertReelsStub", () => {

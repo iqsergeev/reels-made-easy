@@ -9,6 +9,7 @@ import { COUNTED_BATCH_STATUSES, DEMO_LIMIT_MESSAGE, isDemoLimitError, usedVideo
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
 import { isOwnerTestUser } from "./owner-test";
 import { loadUserFeatures } from "./user-features";
+import { canUseReachStudio } from "./features";
 import { isMissingColumn } from "./reel-batches.functions";
 import {
   REACH_MAX_PER_REQUEST,
@@ -40,6 +41,12 @@ import { POSTER_BUCKET } from "./reel-poster";
 const SIGNED_URL_TTL = 3600;
 export const REACH_SOON_MESSAGE = "Охватные ролики скоро появятся.";
 export const REACH_SUBSCRIPTION_MESSAGE = "Охватные ролики доступны в подписке. Оформи подписку, чтобы собрать свой.";
+
+/** Раздел доступен: персональный reach_reels и общий флаг (или админ). */
+async function hasReachStudioAccess(db: unknown, userId: string): Promise<boolean> {
+  return canUseReachStudio(await loadUserFeatures(db, userId));
+}
+
 /** Свои шаблоны клиента, которые ещё разбираются или не получились: показываем статус. */
 export type ReachOwnUpload = { id: string; hook: string; status: "pending" | "analyzing" | "ready" | "needs_review" | "failed" | "rejected"; createdAt: string };
 export type ReachBacking = {
@@ -284,9 +291,9 @@ export const getReachStudio = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
-    // Раздел открыт только по флагу user_features.reach_reels (0028): остальным - «Скоро», база не отдаётся.
+    // Раздел открыт по reach_reels (0028) и общему флагу SHOW_TREND_AND_EXPERT_REELS (или админ): остальным - «Скоро», база не отдаётся.
     const features = await loadUserFeatures(db, userId);
-    if (!features.reach) {
+    if (!canUseReachStudio(features)) {
       return {
         available: false as const,
         soon: true as const,
@@ -391,7 +398,7 @@ export const getReachTemplateVideo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
-    if (!(await loadUserFeatures(db, userId)).reach) return { ok: false as const };
+    if (!(await hasReachStudioAccess(db, userId))) return { ok: false as const };
     const { data: row, error } = await db
       .from("reach_templates")
       .select("id, origin, owner_user_id, status")
@@ -454,7 +461,7 @@ export const createReachBatches = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const db = context.supabase as AuthDb;
     const userId = context.userId;
-    if (!(await loadUserFeatures(db, userId)).reach) {
+    if (!(await hasReachStudioAccess(db, userId))) {
       setResponseStatus(403);
       return { ok: false as const, error: REACH_SOON_MESSAGE };
     }
@@ -718,7 +725,7 @@ export const startReachTemplateUpload = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => uploadSchema.parse(data))
   .handler(async ({ data, context }) => {
     const userId = context.userId;
-    if (!(await loadUserFeatures(context.supabase, userId)).reach) {
+    if (!(await hasReachStudioAccess(context.supabase, userId))) {
       setResponseStatus(403);
       return { ok: false as const, error: REACH_SOON_MESSAGE };
     }
@@ -771,7 +778,7 @@ export const finishReachTemplateUpload = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ templateId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const userId = context.userId;
-    if (!(await loadUserFeatures(context.supabase, userId)).reach) {
+    if (!(await hasReachStudioAccess(context.supabase, userId))) {
       setResponseStatus(403);
       return { ok: false as const, error: REACH_SOON_MESSAGE };
     }

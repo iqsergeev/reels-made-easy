@@ -15,6 +15,21 @@ export function isStudioKind(value: string | null | undefined): value is StudioK
   return value === "reach" || value === "regular" || value === "expert" || value === "cuts";
 }
 
+/** Вкладки, которые скрываем у обычных пользователей, пока разделы закрыты. */
+export function isTrendOrExpertStudioKind(kind: StudioKind): boolean {
+  return kind === "reach" || kind === "expert";
+}
+
+/** Какие вкладки показывать в «Студии»: при закрытом флаге у обычного пользователя остаются «Ролики с заголовками» и «Нарезка видео». */
+export function visibleStudioKinds(canSeeTrendAndExpert: boolean): readonly StudioKind[] {
+  return canSeeTrendAndExpert ? STUDIO_KINDS : STUDIO_KINDS.filter((kind) => !isTrendOrExpertStudioKind(kind));
+}
+
+/** Глубокая ссылка ?studio=reach|expert у обычного пользователя при закрытом флаге ведёт на вкладку по умолчанию. */
+export function resolveStudioKind(requested: StudioKind, canSeeTrendAndExpert: boolean): StudioKind {
+  return canSeeTrendAndExpert || !isTrendOrExpertStudioKind(requested) ? requested : DEFAULT_STUDIO_KIND;
+}
+
 /** Читает ?studio=reach|regular|expert|cuts. Неизвестное значение и пустой адрес — обычные. */
 export function parseStudioKind(search: string): StudioKind {
   const raw = search.startsWith("?") ? search.slice(1) : search;
