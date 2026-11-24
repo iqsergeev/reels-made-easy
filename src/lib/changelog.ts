@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.59",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Знакомство выглядит как чат с ИИ: сообщения бота печатаются по буквам, пока он думает - видны три точки, а поле ввода всегда внизу",
+        "Чат сам подстраивается под тёмную или светлую тему телефона. В настройках чата (шестерёнка внизу) можно выбрать тему вручную: «Тёмная», «Светлая» или «Как в системе»",
+        "Кнопка слева сверху открывает «Боты и автоматизация»: автопилот, расписание публикаций и нарезку видео можно открыть прямо из чата",
+      ],
+      en: [
+        "Onboarding now looks like an AI chat: bot messages type out letter by letter, three dots show while it thinks, and the input stays at the bottom",
+        "The chat follows your phone's dark or light theme. In chat settings (gear at the bottom) you can pick Dark, Light or System yourself",
+        "The top-left button opens Bots and automation: Autopilot, the posting schedule and video cuts are one tap away from the chat",
+      ],
+    },
+  },
+  {
     version: "1.58",
     date: "2026-11-25",
     bullets: {

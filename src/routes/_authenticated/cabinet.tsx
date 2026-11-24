@@ -1520,6 +1520,34 @@ function CabinetPage() {
                   patchBrief(b);
                   setOnboardingOpen(null);
                 }}
+                nav={{
+                  onNavigate: (target) => {
+                    setOnboardingOpen(null);
+                    if (target === "calendar") go("calendar");
+                    else if (target === "cuts") {
+                      changeStudioKind("cuts");
+                      go("start");
+                    } else if (target === "direction") openProfile("niche");
+                    else if (target === "socials") openProfile("instagram");
+                    else if (target === "language") openAccountSettings();
+                    else openProfile();
+                    window.scrollTo({ top: 0 });
+                  },
+                  autopilot: autopilotPanel
+                    ? {
+                        state: autopilotPanel,
+                        onToggle: autopilotPanel.onToggle,
+                        onOpen: () => {
+                          setOnboardingOpen(null);
+                          openProfile("autopilot");
+                        },
+                        onOpenPlan: () => {
+                          setOnboardingOpen(null);
+                          openSubscription();
+                        },
+                      }
+                    : undefined,
+                }}
               />
             </div>
           )}
