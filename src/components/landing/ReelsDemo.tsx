@@ -2,28 +2,22 @@ import { useEffect, useState } from "react";
 import { ChevronsDown, Zap } from "lucide-react";
 import { useContent } from "@/lib/landing-content";
 import s13 from "@/assets/demo-shot-13.jpg.asset.json";
-import s15 from "@/assets/demo-shot-15.jpg.asset.json";
-import s17 from "@/assets/demo-shot-17.jpg.asset.json";
-import s19 from "@/assets/demo-shot-19.jpg.asset.json";
 import s21 from "@/assets/demo-shot-21.jpg.asset.json";
-import s23 from "@/assets/demo-shot-23.jpg.asset.json";
-import s26 from "@/assets/demo-shot-26.jpg.asset.json";
-import s29 from "@/assets/demo-shot-29.jpg.asset.json";
 import s31 from "@/assets/demo-shot-31.jpg.asset.json";
-import s34 from "@/assets/demo-shot-34.jpg.asset.json";
-import s37 from "@/assets/demo-shot-37.jpg.asset.json";
-import s40 from "@/assets/demo-shot-40.jpg.asset.json";
 
-const SHOTS = [s13, s15, s17, s19, s21, s23, s26, s29, s31, s34, s37, s40].map((s) => s.url);
+const BACKINGS = [s13, s21, s31].map((s) => s.url);
 
-/** Сколько готовых роликов в примере: один хук на каждую подложку, не произведение. */
-const TOTAL = 30;
-const SLOTS = 24;
+/** В примере 10 хуков на 3 подложках: каждая пара даёт один ролик, всего 30. */
+const HOOK_COUNT = 10;
+const BACKING_COUNT = 3;
+const TOTAL = HOOK_COUNT * BACKING_COUNT;
+const SLOTS = TOTAL;
+const VISIBLE_HOOKS = 4;
 
 export function ReelsDemo() {
   const [tick, setTick] = useState(0);
   const c = useContent();
-  const HOOKS = c.hooks;
+  const HOOKS = c.hooks.slice(0, HOOK_COUNT);
 
   useEffect(() => {
     const id = setInterval(() => setTick((t) => (t >= TOTAL + 8 ? 0 : t + 1)), 180);
@@ -45,8 +39,9 @@ export function ReelsDemo() {
             {c.demoHooksSub}
           </p>
           <div className="relative mt-3 h-28 sm:h-36">
-            {HOOKS.slice(0, 4).map((h, i) => {
-              const active = (step + i) % 4 === 0;
+            {Array.from({ length: VISIBLE_HOOKS }).map((_, i) => {
+              const hook = HOOKS[(step + i) % HOOKS.length];
+              const active = i === 0;
               return (
                 <div
                   key={i}
@@ -58,7 +53,7 @@ export function ReelsDemo() {
                     transform: `rotate(${(i % 2 ? 1 : -1) * (active ? 0 : 2)}deg)`,
                   }}
                 >
-                  ↗ {h}
+                  ↗ {hook}
                 </div>
               );
             })}
@@ -70,19 +65,18 @@ export function ReelsDemo() {
             {c.demoBacksSub}
           </p>
           <div className="relative mt-3 flex h-28 items-center justify-center sm:h-36">
-            {[0, 1, 2, 3, 4].map((i) => {
-              const src = SHOTS[(step + i) % SHOTS.length];
-              const lift = (step + i) % 5 === 0;
+            {BACKINGS.map((src, i) => {
+              const lift = (step + i) % BACKING_COUNT === 0;
               return (
                 <img
-                  key={i}
+                  key={src}
                   src={src}
                   alt=""
                   width={180}
                   height={320}
                   className={`absolute aspect-[9/16] h-24 rounded-md border-2 border-card object-cover shadow-card transition-transform duration-500 sm:h-32 ${lift ? "z-10" : ""}`}
                   style={{
-                    transform: `translateX(${(i - 2) * 30}%) translateY(${lift ? -8 : 0}px) rotate(${(i - 2) * 5}deg)`,
+                    transform: `translateX(${(i - 1) * 38}%) translateY(${lift ? -8 : 0}px) rotate(${(i - 1) * 7}deg)`,
                   }}
                 />
               );
@@ -112,32 +106,36 @@ export function ReelsDemo() {
 
       <ChevronsDown aria-hidden="true" className="mx-auto my-3 size-6 animate-bounce text-brand" />
 
-      {/* Output */}
+      {/* Output: 10 хуков × 3 подложки, каждая пара один раз. В ряду: хук A на трёх подложках, затем хук B. */}
       <div className="mx-auto grid max-w-2xl grid-cols-6 gap-1.5 sm:gap-2">
-        {Array.from({ length: SLOTS }).map((_, i) => (
-          <div
-            key={i}
-            className="relative aspect-[9/16] overflow-hidden rounded-md border border-border bg-muted shadow-card"
-          >
-            <img
-              src={SHOTS[(i * 5) % SHOTS.length]}
-              alt=""
-              width={180}
-              height={320}
-              loading="lazy"
-              className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 ${
-                i < shown ? "scale-100 opacity-100" : "scale-110 opacity-0"
-              }`}
-            />
-            <span
-              className={`absolute inset-x-0.5 bottom-[18%] rounded-sm bg-card/90 px-0.5 text-center text-[5px] font-bold leading-tight text-card-foreground transition-opacity duration-500 sm:text-[7px] ${
-                i < shown ? "opacity-100" : "opacity-0"
-              }`}
+        {Array.from({ length: SLOTS }).map((_, i) => {
+          const hookIndex = Math.floor(i / BACKING_COUNT) % HOOKS.length;
+          const backingIndex = i % BACKING_COUNT;
+          return (
+            <div
+              key={i}
+              className="relative aspect-[9/16] overflow-hidden rounded-md border border-border bg-muted shadow-card"
             >
-              {HOOKS[i % HOOKS.length]}
-            </span>
-          </div>
-        ))}
+              <img
+                src={BACKINGS[backingIndex]}
+                alt=""
+                width={180}
+                height={320}
+                loading="lazy"
+                className={`absolute inset-0 h-full w-full object-cover transition-all duration-500 ${
+                  i < shown ? "scale-100 opacity-100" : "scale-110 opacity-0"
+                }`}
+              />
+              <span
+                className={`absolute inset-x-0.5 bottom-[18%] rounded-sm bg-card/90 px-0.5 text-center text-[5px] font-bold leading-tight text-card-foreground transition-opacity duration-500 sm:text-[7px] ${
+                  i < shown ? "opacity-100" : "opacity-0"
+                }`}
+              >
+                {HOOKS[hookIndex]}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
       <div className="mt-5 flex items-center justify-center gap-4">
