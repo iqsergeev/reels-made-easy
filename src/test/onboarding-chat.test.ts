@@ -344,4 +344,12 @@ describe("free and paid onboarding modes", () => {
     expect(onbPath(next)[0]).toBe("who");
     expect(onbPath(next)).toContain("what");
   });
+
+  it("restart of a free chat starts at the direction question", () => {
+    const s = applyOnboardingTier(ONB_START, false);
+    const r = onbReduce(s, { type: "restart" });
+    expect(r.tier).toBe("free");
+    expect(r.step).toBe("focus");
+    expect(onbPath(r)).toEqual(["focus", "results"]);
+  });
 });

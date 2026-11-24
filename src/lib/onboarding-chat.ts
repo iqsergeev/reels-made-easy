@@ -459,7 +459,7 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
     case "complete":
       return { ...state, completedAt: action.at, step: "results" };
     case "restart":
-      return { ...ONB_START, tier: state.tier };
+      return applyOnboardingTier({ ...ONB_START }, state.tier === "paid");
   }
 }
 
