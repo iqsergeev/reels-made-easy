@@ -680,16 +680,18 @@ export function OnboardingChat({
   const send = (value?: string) => {
     const v = (value ?? text).trim();
     if (!v || disabled) return;
+    // Поле очищаем сразу, как в мессенджере. Если сервер не принял ответ - возвращаем текст.
+    const typed = value === undefined ? text : null;
+    if (typed !== null) setText("");
+    const restore = (s: OnbState | null) => {
+      if (!s && typed !== null) setText((cur) => cur || typed);
+    };
     if (step === "links") {
-      void act({ type: "links", text: v }, C.typing, v).then((s) => {
-        if (s) setText("");
-      });
+      void act({ type: "links", text: v }, C.typing, v).then(restore);
       return;
     }
     if (step === "refine") {
-      void act({ type: "refine", text: v.slice(0, ONB_REFINE_MAX) }, C.q.refining, v).then((s) => {
-        if (s) setText("");
-      });
+      void act({ type: "refine", text: v.slice(0, ONB_REFINE_MAX) }, C.q.refining, v).then(restore);
       return;
     }
     if (!textStep) return;
@@ -697,9 +699,7 @@ export function OnboardingChat({
       { type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) },
       C.typing,
       v,
-    ).then((s) => {
-      if (s) setText("");
-    });
+    ).then(restore);
   };
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
