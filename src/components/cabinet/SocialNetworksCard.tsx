@@ -189,10 +189,10 @@ export function SocialNetworksCard({
                     return (
                       <li key={item.id} data-testid={`account-${item.id}`}>
                         <div className="flex flex-nowrap items-center gap-2 px-3 py-1.5 pl-9 sm:px-4 sm:pl-10">
-                          <span className="min-w-0 flex-1 truncate text-[13px]">
-                            {handle}
+                          <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                            <span className="truncate text-[13px]">{handle}</span>
                             {item.primary && multiList.length > 1 ? (
-                              <span className="ml-1.5 text-[11px] text-muted-foreground">· {t.socials.primary}</span>
+                              <span className="text-[11px] text-muted-foreground">{t.socials.primary}</span>
                             ) : null}
                           </span>
                           <label className="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground">
