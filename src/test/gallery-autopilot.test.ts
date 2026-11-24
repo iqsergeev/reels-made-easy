@@ -134,6 +134,25 @@ describe("tomorrow buffer", () => {
     expect(tomorrowBuffer({ now, slotsPerDay: 3, scheduledFor, inPipeline: 0 }).assemble).toBe(0);
   });
 
+  it("does not build again for a hole when the queue already runs far ahead", () => {
+    // 12:00 MSK on 25 Nov: tomorrow (26th) has only one reel, but six more are parked on 27-28 Nov
+    const now = new Date("2026-11-25T09:00:00Z");
+    const scheduledFor = [
+      "2026-11-25T10:00:00Z",
+      "2026-11-25T15:00:00Z",
+      "2026-11-26T06:00:00Z",
+      "2026-11-27T06:00:00Z",
+      "2026-11-27T10:00:00Z",
+      "2026-11-27T15:00:00Z",
+      "2026-11-28T06:00:00Z",
+      "2026-11-28T10:00:00Z",
+      "2026-11-28T15:00:00Z",
+    ];
+    const buf = tomorrowBuffer({ now, slotsPerDay: 3, slots: ["09:00", "13:00", "18:00"], scheduledFor, inPipeline: 0 });
+    expect(buf.tomorrowNeed).toBe(2);
+    expect(buf.assemble).toBe(0);
+  });
+
   it("still fills a free slot that is ahead today", () => {
     // 13:30 MSK: 18:00 is free, 09:00 passed (published), tomorrow is full
     const now = new Date("2026-11-24T10:30:00Z");

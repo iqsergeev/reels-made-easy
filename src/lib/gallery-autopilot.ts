@@ -254,7 +254,15 @@ export function tomorrowBuffer(args: {
   const tomorrowNeed = Math.max(0, slotsPerDay - tomorrowReady);
   // То, что уже в работе или готово без слота, закроет сегодняшние слоты первым.
   const todayShort = Math.max(0, todayNeed - pipeline);
-  const assemble = todayShort + tomorrowNeed;
+  // Потолок очереди: новые ролики встают в конец календаря, а не в дыры. Если впереди
+  // уже стоит запас на оставшиеся сегодня слоты и на весь завтрашний день (где угодно,
+  // хоть через неделю), больше не собираем - иначе дыра на завтра давала бы ролик на каждом заходе.
+  const aheadTotal = args.scheduledFor.filter((value) => {
+    const ms = value ? Date.parse(value) : NaN;
+    return Number.isFinite(ms) && ms > nowMs;
+  }).length;
+  const cap = Math.max(0, remainingToday + slotsPerDay - aheadTotal - pipeline);
+  const assemble = Math.min(todayShort + tomorrowNeed, cap);
   return {
     todayKey,
     tomorrowKey,
