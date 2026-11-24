@@ -57,9 +57,13 @@ export function toAccountItems(
 ): SocialAccountItem[] {
   const items: SocialAccountItem[] = [];
   const seen = new Set<string>();
-  const sorted = rows.filter((row): row is SocialAccountRow => Boolean(row?.zernio_account_id)).sort(
-    (a, b) => Date.parse(a.connected_at ?? "") - Date.parse(b.connected_at ?? "") || a.zernio_account_id.localeCompare(b.zernio_account_id),
-  );
+  const sorted = rows
+    .filter((row): row is SocialAccountRow => Boolean(row?.zernio_account_id))
+    .sort(
+      (a, b) =>
+        Date.parse(a.connected_at ?? "") - Date.parse(b.connected_at ?? "") ||
+        a.zernio_account_id.localeCompare(b.zernio_account_id),
+    );
   for (const row of sorted) {
     if (!isMultiAccountPlatform(row.platform) || seen.has(row.zernio_account_id)) continue;
     seen.add(row.zernio_account_id);
@@ -87,7 +91,9 @@ export function toAccountItems(
  */
 export function withLegacyAccounts(
   items: SocialAccountItem[],
-  legacy: Partial<Record<MultiAccountPlatform, { id: string | null; username: string | null } | null>>,
+  legacy: Partial<
+    Record<MultiAccountPlatform, { id: string | null; username: string | null } | null>
+  >,
 ): SocialAccountItem[] {
   const out = [...items];
   for (const platform of MULTI_ACCOUNT_PLATFORMS) {
@@ -148,8 +154,12 @@ export function pickPublishAccounts(p: {
  * Делит аккаунты на посты Zernio: в одном посте не больше одного аккаунта каждой сети,
  * чтобы статистика (пост + сеть) не путала аккаунты. Основные - в первом посте, как раньше.
  */
-export function splitIntoPosts<T extends { platform: string; primary?: boolean }>(accounts: T[]): T[][] {
-  const ordered = [...accounts].sort((a, b) => Number(Boolean(b.primary)) - Number(Boolean(a.primary)));
+export function splitIntoPosts<T extends { platform: string; primary?: boolean }>(
+  accounts: T[],
+): T[][] {
+  const ordered = [...accounts].sort(
+    (a, b) => Number(Boolean(b.primary)) - Number(Boolean(a.primary)),
+  );
   const posts: T[][] = [];
   for (const acc of ordered) {
     const slot = posts.find((post) => !post.some((other) => other.platform === acc.platform));

@@ -19,7 +19,9 @@ function missing(error: ErrorLike): boolean {
   if (!error) return false;
   return (
     ["PGRST205", "42P01", "PGRST204", "42703"].includes(error.code ?? "") ||
-    /relation .* does not exist|could not find the table|column .* does not exist/i.test(error.message ?? "")
+    /relation .* does not exist|could not find the table|column .* does not exist/i.test(
+      error.message ?? "",
+    )
   );
 }
 
@@ -30,7 +32,10 @@ type ProfileLinks = {
   tiktok_username: string | null;
 };
 
-async function loadProfileLinks(admin: SupabaseClient, userId: string): Promise<ProfileLinks | null> {
+async function loadProfileLinks(
+  admin: SupabaseClient,
+  userId: string,
+): Promise<ProfileLinks | null> {
   const { data, error } = await admin
     .from("profiles")
     .select("zernio_account_id, instagram_username, zernio_tiktok_account_id, tiktok_username")
@@ -53,7 +58,9 @@ export async function loadSocialAccounts(
 ): Promise<{ items: SocialAccountItem[]; persistable: boolean }> {
   const links = await loadProfileLinks(admin, userId);
   const legacy = {
-    instagram: links?.zernio_account_id ? { id: links.zernio_account_id, username: links.instagram_username } : null,
+    instagram: links?.zernio_account_id
+      ? { id: links.zernio_account_id, username: links.instagram_username }
+      : null,
     tiktok: links?.zernio_tiktok_account_id
       ? { id: links.zernio_tiktok_account_id, username: links.tiktok_username }
       : null,
@@ -78,18 +85,31 @@ export async function multiAccountAllowed(admin: SupabaseClient, userId: string)
     .select("subscription_status, subscription_expires_at")
     .eq("user_id", userId)
     .maybeSingle();
-  if (hasActiveSubscription((data as { subscription_status: string; subscription_expires_at: string | null } | null) ?? null))
+  if (
+    hasActiveSubscription(
+      (data as { subscription_status: string; subscription_expires_at: string | null } | null) ??
+        null,
+    )
+  )
     return true;
-  const { data: feat, error } = await admin.from("user_features").select("is_admin").eq("user_id", userId).maybeSingle();
+  const { data: feat, error } = await admin
+    .from("user_features")
+    .select("is_admin")
+    .eq("user_id", userId)
+    .maybeSingle();
   if (error) return false;
   return Boolean((feat as { is_admin?: boolean } | null)?.is_admin);
 }
 
-function primaryPatch(platform: MultiAccountPlatform, account: { id: string; username: string } | null) {
+function primaryPatch(
+  platform: MultiAccountPlatform,
+  account: { id: string; username: string } | null,
+) {
   const id = account?.id ?? null;
   const name = account ? account.username.slice(0, 60) || null : null;
   const at = account ? new Date().toISOString() : null;
-  if (platform === "tiktok") return { zernio_tiktok_account_id: id, tiktok_username: name, tiktok_connected_at: at };
+  if (platform === "tiktok")
+    return { zernio_tiktok_account_id: id, tiktok_username: name, tiktok_connected_at: at };
   return { zernio_account_id: id, instagram_username: name, instagram_connected_at: at };
 }
 
@@ -221,7 +241,9 @@ export async function ownAccount(
   accountId: string,
 ): Promise<SocialAccountItem | null> {
   const { items } = await loadSocialAccounts(admin, userId);
-  return items.find((item) => item.id === accountId && isMultiAccountPlatform(item.platform)) ?? null;
+  return (
+    items.find((item) => item.id === accountId && isMultiAccountPlatform(item.platform)) ?? null
+  );
 }
 
 /**
@@ -231,21 +253,36 @@ export async function ownAccount(
 export async function loadOwnPublishAccounts(
   admin: SupabaseClient,
   userId: string,
-): Promise<{ accounts: (PublishAccount & { autopilot: boolean; username: string })[]; facebook: string | null }> {
+): Promise<{
+  accounts: (PublishAccount & { autopilot: boolean; username: string })[];
+  facebook: string | null;
+}> {
   const { items } = await loadSocialAccounts(admin, userId);
   const { data, error } = await admin
     .from("profiles")
     .select("zernio_facebook_account_id")
     .eq("user_id", userId)
     .maybeSingle();
-  const facebook = error ? null : ((data as { zernio_facebook_account_id?: string | null } | null)?.zernio_facebook_account_id ?? null);
-  const accounts: (PublishAccount & { autopilot: boolean; username: string })[] = items.map((item) => ({
-    platform: item.platform,
-    id: item.id,
-    primary: item.primary,
-    autopilot: item.autopilot,
-    username: item.username,
-  }));
-  if (facebook) accounts.push({ platform: "facebook", id: facebook, primary: true, autopilot: false, username: "" });
+  const facebook = error
+    ? null
+    : ((data as { zernio_facebook_account_id?: string | null } | null)
+        ?.zernio_facebook_account_id ?? null);
+  const accounts: (PublishAccount & { autopilot: boolean; username: string })[] = items.map(
+    (item) => ({
+      platform: item.platform,
+      id: item.id,
+      primary: item.primary,
+      autopilot: item.autopilot,
+      username: item.username,
+    }),
+  );
+  if (facebook)
+    accounts.push({
+      platform: "facebook",
+      id: facebook,
+      primary: true,
+      autopilot: false,
+      username: "",
+    });
   return { accounts, facebook };
 }
