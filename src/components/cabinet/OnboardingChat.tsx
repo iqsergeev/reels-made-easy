@@ -12,9 +12,11 @@ import {
   Check,
   Copy,
   LoaderCircle,
+  ArrowUp,
+  Menu,
   Pencil,
   RotateCcw,
-  Send,
+  Settings,
   X,
 } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
@@ -23,6 +25,14 @@ import { NICHES, type Brief, type NicheId } from "@/lib/cabinet-content";
 import { subtypeLabel } from "@/lib/niche-label";
 import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
+import { useOnbTheme } from "@/lib/onboarding-theme";
+import {
+  BotsPanel,
+  SettingsSheet,
+  Typewriter,
+  TypingDots,
+  type OnbShellNav,
+} from "./OnboardingShell";
 import {
   getOnboardingChat,
   onboardingChatAct,
@@ -66,20 +76,22 @@ export type OnboardingChatProps = {
   onClose?: () => void;
   /** Кнопка «Выбрать тариф» в бесплатном чате. */
   onOpenPlan?: (() => void) | undefined;
+  /** Панели «Боты и автоматизация» и «Настройки»: переходы в разделы кабинета. */
+  nav?: OnbShellNav;
   /** Тесты: начальное состояние без сервера. */
   initialState?: OnbState;
 };
 
 const bubbleBase =
-  "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug";
+  "max-w-[85%] whitespace-pre-line break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug";
 
+/** Сообщение бота: просто текст слева, без пузыря - как в мессенджерах с ИИ. */
 function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="flex justify-start" data-role="bot">
       <div
         className={cn(
-          bubbleBase,
-          "rounded-bl-md border border-border bg-card text-foreground",
+          "min-w-0 max-w-[94%] whitespace-pre-line break-words px-0.5 text-[15.5px] leading-relaxed text-foreground",
           className,
         )}
       >
@@ -118,30 +130,14 @@ function UserBubble({
           aria-label={`${editLabel}: ${typeof children === "string" ? children : ""}`}
           className={cn(
             bubbleBase,
-            "cursor-pointer rounded-br-md bg-peach text-left text-peach-foreground transition-[filter] hover:brightness-105",
+            "cursor-pointer rounded-br-lg bg-muted text-left text-foreground transition-colors hover:bg-accent",
           )}
         >
           {body}
         </button>
       ) : (
-        <div className={cn(bubbleBase, "rounded-br-md bg-peach text-peach-foreground")}>{body}</div>
+        <div className={cn(bubbleBase, "rounded-br-lg bg-muted text-foreground")}>{body}</div>
       )}
-    </div>
-  );
-}
-
-function Typing({ label }: { label: string }) {
-  return (
-    <div className="flex justify-start" role="status" aria-live="polite">
-      <div
-        className={cn(
-          bubbleBase,
-          "rounded-bl-md border border-border bg-card text-muted-foreground",
-        )}
-      >
-        <LoaderCircle className="mr-2 inline size-4 animate-spin align-[-3px]" aria-hidden="true" />
-        {label}
-      </div>
     </div>
   );
 }
@@ -163,10 +159,10 @@ function Chip({
       onClick={onClick}
       disabled={disabled}
       className={cn(
-        "min-h-[40px] cursor-pointer rounded-full border-2 px-3.5 py-1.5 text-[14px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        "min-h-[40px] cursor-pointer rounded-full border px-3.5 py-1.5 text-[14px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
         muted
-          ? "border-border bg-transparent text-muted-foreground hover:text-foreground"
-          : "border-peach/70 bg-card text-foreground hover:border-peach hover:bg-accent",
+          ? "border-border bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
+          : "border-border bg-background text-foreground hover:bg-muted",
       )}
     >
       {children}
@@ -443,9 +439,15 @@ export function OnboardingChat({
   onDone,
   onClose,
   onOpenPlan,
+  nav,
   initialState,
 }: OnboardingChatProps) {
   const t = useT();
+  const theme = useOnbTheme();
+  const [panel, setPanel] = useState<null | "bots" | "settings">(null);
+  const closePanel = useCallback(() => setPanel(null), []);
+  /** Первый показанный вопрос не печатаем: он уже был на экране до перезагрузки. */
+  const firstQuestionRef = useRef<string | null>(null);
   const { lang } = useLang();
   const C = t.onboardingChat;
   const [state, setState] = useState<OnbState | null>(initialState ?? null);
@@ -732,42 +734,66 @@ export function OnboardingChat({
 
   const pickedNiche = pickNiche ? NICHES.find((n) => n.id === pickNiche)! : null;
 
+  const currentQuestion = question(step);
+  const questionKey = `${step}|${currentQuestion}`;
+  if (firstQuestionRef.current === null) firstQuestionRef.current = questionKey;
+  const animateQuestion = firstQuestionRef.current !== questionKey;
+  const directionLabel = state.direction
+    ? directionPhrase(t, state.direction.niche, state.direction.subtype)
+    : "";
+  const S = t.onboardingShell;
+  const iconBtn =
+    "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted";
+
   return (
     <section
-      className={cn("mx-auto w-full max-w-[640px]", variant === "overlay" && "px-4 pb-6 pt-3")}
+      className={cn(
+        "onb-chat mx-auto flex w-full max-w-[640px] flex-col",
+        variant === "overlay"
+          ? "min-h-dvh px-4 pb-3"
+          : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
+      )}
+      data-onb-theme={theme.theme}
       aria-label={C.title}
       data-onboarding-step={step}
     >
       <header
         className={cn(
-          "border-b border-border pb-3",
-          variant === "overlay" &&
-            "sticky top-0 z-20 -mx-4 bg-background/95 px-4 pt-2 backdrop-blur",
+          "-mx-4 px-2 pb-2 sm:-mx-5 sm:px-3",
+          variant === "overlay"
+            ? "sticky top-0 z-20 bg-background/95 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur"
+            : "rounded-t-3xl pt-2",
         )}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setPanel("bots")}
+            aria-label={S.menu}
+            aria-haspopup="dialog"
+            className={iconBtn}
+          >
+            <Menu className="size-5" aria-hidden="true" />
+          </button>
+          <div className="min-w-0 text-center leading-tight">
             {eyebrow && (
-              <div className="text-xs font-extrabold uppercase tracking-wide text-brand">
+              <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {eyebrow}
               </div>
             )}
-            <h2 className="text-[22px] font-semibold leading-tight">{C.title}</h2>
+            <h2 className="truncate text-[16px] font-semibold">{C.title}</h2>
           </div>
-          {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label={C.close}
-              className="-mr-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
-            >
+          {onClose ? (
+            <button type="button" onClick={onClose} aria-label={C.close} className={iconBtn}>
               <X className="size-5" aria-hidden="true" />
             </button>
+          ) : (
+            <span aria-hidden="true" />
           )}
         </div>
-        <div className="mt-2 flex items-center gap-3">
+        <div className="mt-2 flex items-center gap-3 px-2">
           <div
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+            className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
@@ -775,7 +801,7 @@ export function OnboardingChat({
             aria-label={C.progress(progress)}
           >
             <div
-              className="h-full rounded-full bg-peach transition-[width] duration-300"
+              className="h-full rounded-full bg-foreground transition-[width] duration-300"
               style={{ width: `${Math.max(4, progress)}%` }}
             />
           </div>
@@ -786,7 +812,7 @@ export function OnboardingChat({
             type="button"
             onClick={() => goto(back)}
             disabled={disabled}
-            className="mt-1.5 inline-flex min-h-[32px] cursor-pointer items-center gap-1 text-[13px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50"
+            className="ml-2 mt-1 inline-flex min-h-[32px] cursor-pointer items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
             <ArrowLeft className="size-3.5" aria-hidden="true" />
             {C.back}
@@ -794,7 +820,7 @@ export function OnboardingChat({
         )}
       </header>
 
-      <div className="mt-4 space-y-3" aria-live="polite">
+      <div className="mt-3 flex-1 space-y-4" aria-live="polite">
         {history.length === 0 && (
           <BotBubble>{state.tier === "free" ? C.leadFree : C.lead}</BotBubble>
         )}
@@ -824,10 +850,12 @@ export function OnboardingChat({
         {/* Текущий вопрос */}
         {!(step === "direction" && !state.direction && busy) &&
           !(step === "results" && !state.results && busy) && (
-            <BotBubble>{question(step)}</BotBubble>
+            <BotBubble>
+              <Typewriter key={questionKey} text={currentQuestion} animate={animateQuestion} />
+            </BotBubble>
           )}
         {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
-        {busy && <Typing label={busy.label} />}
+        {busy && <TypingDots label={busy.label} />}
         {error && (
           <div className="flex justify-start" role="alert">
             <div
@@ -1058,44 +1086,71 @@ export function OnboardingChat({
         <div ref={endRef} className={composer ? "h-2" : "h-6"} />
       </div>
 
-      {composer && (
-        <form
-          className="sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-background/95 p-2 shadow-card backdrop-blur"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
-        >
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={onKey}
-            rows={1}
-            maxLength={
-              step === "links" ? 1200 : step === "refine" ? ONB_REFINE_MAX : ONB_ANSWER_MAX
-            }
-            placeholder={
-              step === "links"
-                ? C.linksPlaceholder
-                : step === "refine"
-                  ? C.refinePlaceholder
-                  : C.placeholder
-            }
-            aria-label={question(step)}
-            disabled={disabled}
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-card px-3 py-2.5 text-[16px] leading-snug outline-none focus:border-peach disabled:opacity-60"
-          />
+      <div className="sticky bottom-0 z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-70% to-transparent px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 sm:-mx-5 sm:px-4">
+        <div className="flex items-end gap-2">
           <button
-            type="submit"
-            aria-label={C.send}
-            disabled={disabled || !text.trim()}
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-peach text-peach-foreground transition-[filter] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+            type="button"
+            onClick={() => setPanel("settings")}
+            aria-label={S.settings}
+            aria-haspopup="dialog"
+            className="mb-0.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <Send className="size-5" aria-hidden="true" />
+            <Settings className="size-5" aria-hidden="true" />
           </button>
-        </form>
-      )}
+          {composer ? (
+            <form
+              className="flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-muted/60 p-1 pl-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
+            >
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={onKey}
+                rows={1}
+                maxLength={
+                  step === "links" ? 1200 : step === "refine" ? ONB_REFINE_MAX : ONB_ANSWER_MAX
+                }
+                placeholder={
+                  step === "links"
+                    ? C.linksPlaceholder
+                    : step === "refine"
+                      ? C.refinePlaceholder
+                      : C.placeholder
+                }
+                aria-label={currentQuestion}
+                disabled={disabled}
+                className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
+              />
+              <button
+                type="submit"
+                aria-label={C.send}
+                disabled={disabled || !text.trim()}
+                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ArrowUp className="size-5" aria-hidden="true" />
+              </button>
+            </form>
+          ) : (
+            <div className="flex min-h-12 min-w-0 flex-1 items-center rounded-3xl border border-border bg-muted/40 px-4 text-[14px] text-muted-foreground">
+              <span className="truncate">{busy || step === "results" ? "" : S.chooseAbove}</span>
+            </div>
+          )}
+        </div>
+      </div>
       {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}
+      <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />
+      <SettingsSheet
+        open={panel === "settings"}
+        onClose={closePanel}
+        nav={nav ?? {}}
+        choice={theme.choice}
+        onChoice={theme.setChoice}
+        directionLabel={directionLabel}
+        onOpenPlan={onOpenPlan}
+      />
     </section>
   );
 }
