@@ -13,7 +13,11 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
             addonOfferName: addonConfig.offerName,
             applyAddon: async (addon) => {
               // Доплата за аккаунт (миграция 0039). Без миграции - это не доплата, как раньше.
-              const { data, error } = await admin.rpc("apply_lava_addon", addon);
+              const { data, error } = await admin.rpc("apply_lava_addon", {
+                ...addon,
+                // The database accepts null currency; generated types mark it as required.
+                p_currency: addon.p_currency as string,
+              });
               if (error) {
                 if (error.code === "PGRST202" || error.code === "42883") return "not_addon";
                 throw new Error("Addon update failed");

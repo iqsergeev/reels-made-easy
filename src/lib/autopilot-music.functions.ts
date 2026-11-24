@@ -38,9 +38,12 @@ export const saveAutopilotMusic = createServerFn({ method: "POST" })
     const { error } = await context.supabase.rpc("set_profile_autopilot_music", {
       p_mode: data.mode,
       p_keep_video_sound: data.keepVideoSound,
-      p_audio_id: data.track?.audioId ?? null,
-      p_title: data.track?.title ?? null,
-      p_artist: data.track?.artist ?? null,
+      // The database accepts null here; generated types mark the argument as required.
+      p_audio_id: (data.track?.audioId ?? null) as string,
+      // The database accepts null here; generated types mark the argument as required.
+      p_title: (data.track?.title ?? null) as string,
+      // The database accepts null here; generated types mark the argument as required.
+      p_artist: (data.track?.artist ?? null) as string,
     });
     if (error) {
       console.error(
