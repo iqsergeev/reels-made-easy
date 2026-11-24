@@ -750,7 +750,7 @@ export function OnboardingChat({
       className={cn(
         "onb-chat mx-auto flex w-full max-w-[640px] flex-col",
         variant === "overlay"
-          ? "min-h-dvh px-4 pb-3"
+          ? "min-h-dvh px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
           : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
       )}
       data-onb-theme={theme.theme}
