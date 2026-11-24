@@ -642,6 +642,14 @@ export const ru = {
     autopilotOffLabel: "Автопилот выключен",
     autopilotIndicatorAria: (on: boolean): string =>
       on ? "Автопилот включён. Открыть настройки в профиле" : "Автопилот выключен. Открыть настройки в профиле",
+    autopilotShortOn: "Автопилот: вкл",
+    autopilotShortOff: "Автопилот: выкл",
+    autopilotShortWaiting: "Автопилот: ждёт",
+    autopilotWaitingHeaderAria: "Автопилот ждёт подписку. Открыть выбор тарифа",
+    autopilotOffConfirmTitle: "Выключить автопилот?",
+    autopilotOffConfirmText: "Ролики снимутся с публикации в календаре. Ты сможешь опубликовать их вручную.",
+    autopilotOffConfirmAction: "Выключить",
+    autopilotOffConfirmCancel: "Отмена",
     autopilotMusic: {
       title: "Музыка автопилота",
       trending: "Трендовая музыка",

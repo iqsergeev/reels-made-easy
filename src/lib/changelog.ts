@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.54",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "В шапке кабинета появился переключатель автопилота: видно, включён он или выключен, и его можно сразу переключить",
+        "Если подписки нет, переключатель откроет выбор тарифа, а не включит автопилот",
+      ],
+      en: [
+        "The cabinet header now has an Autopilot switch: you can see whether it is on or off and turn it right there",
+        "If you have no subscription, the switch opens the plan picker instead of turning Autopilot on",
+      ],
+    },
+  },
+  {
     version: "1.53",
     date: "2026-11-24",
     bullets: {

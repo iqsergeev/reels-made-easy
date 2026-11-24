@@ -669,6 +669,14 @@ export const en: CabinetDict = {
     autopilotOffLabel: "Autopilot is off",
     autopilotIndicatorAria: (on: boolean): string =>
       on ? "Autopilot is on. Open settings in Profile" : "Autopilot is off. Open settings in Profile",
+    autopilotShortOn: "Autopilot: on",
+    autopilotShortOff: "Autopilot: off",
+    autopilotShortWaiting: "Autopilot: waiting",
+    autopilotWaitingHeaderAria: "Autopilot is waiting for a subscription. Open the plan picker",
+    autopilotOffConfirmTitle: "Turn off Autopilot?",
+    autopilotOffConfirmText: "Reels will be taken off the calendar publish queue. You can publish them yourself.",
+    autopilotOffConfirmAction: "Turn off",
+    autopilotOffConfirmCancel: "Cancel",
     autopilotMusic: {
       title: "Autopilot music",
       trending: "Trending music",

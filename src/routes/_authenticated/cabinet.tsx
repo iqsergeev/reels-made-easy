@@ -73,6 +73,7 @@ import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { ReadyReelsGrid } from "@/components/cabinet/ReadyReelsGrid";
 import { NicheHeaderButton } from "@/components/cabinet/NicheHeaderButton";
+import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
@@ -1310,7 +1311,15 @@ function CabinetPage() {
       {/* На телефоне шапка прилипает к верху (z-40: ниже выпадающих меню и модалок с z-50); на компьютере как была. */}
       <header className="sticky top-0 z-40 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/90 px-6 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur supports-[backdrop-filter]:bg-background/75 md:static md:bg-background md:py-4 md:backdrop-blur-none">
         <Wordmark className="text-lg" />
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          {loaded && screen !== "onboard" && autopilotPanel ? (
+            <AutopilotHeaderToggle
+              state={autopilotPanel}
+              onToggle={autopilotPanel.onToggle}
+              onOpen={() => openProfile("autopilot")}
+              onOpenPlan={openSubscription}
+            />
+          ) : null}
           <NicheHeaderButton label={nicheLabel} onOpen={() => openProfile("niche")} />
           <ThemeToggle />
           <AccountMenu

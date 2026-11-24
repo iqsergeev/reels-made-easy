@@ -1,0 +1,125 @@
+import { useState } from "react";
+import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useT } from "@/lib/cabinet-i18n";
+import { cn } from "@/lib/utils";
+import type { AutopilotPanelState } from "./AutopilotPanel";
+
+/**
+ * Переключатель автопилота в шапке кабинета: включён, выключен или ждёт подписку.
+ * Тот же setGalleryAutopilot, что и в «Профиле». Выключение просит короткое подтверждение:
+ * ролики снимутся с публикации.
+ */
+export function AutopilotHeaderToggle({
+  state,
+  onToggle,
+  onOpen,
+  onOpenPlan,
+  className,
+}: {
+  state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "busy">;
+  onToggle: (enabled: boolean) => void;
+  /** Клик по подписи открывает настройки автопилота в «Профиле». */
+  onOpen?: () => void;
+  /** Если подписки нет, включение открывает выбор тарифа. */
+  onOpenPlan?: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  const [confirmOff, setConfirmOff] = useState(false);
+  if (!state.available) return null;
+
+  const on = state.enabled;
+  const waiting = Boolean(state.waitingForPlan);
+  const busy = Boolean(state.busy);
+  const longLabel = waiting
+    ? t.backings.autopilotWaitingLabel
+    : on
+      ? t.backings.autopilotOnLabel
+      : t.backings.autopilotOffLabel;
+  const shortLabel = waiting
+    ? t.backings.autopilotShortWaiting
+    : on
+      ? t.backings.autopilotShortOn
+      : t.backings.autopilotShortOff;
+  const aria = waiting ? t.backings.autopilotWaitingHeaderAria : t.backings.autopilotAria(on);
+
+  const openHint = () => {
+    if (waiting) onOpenPlan?.();
+    else onOpen?.();
+  };
+
+  const requestChange = (next: boolean) => {
+    if (busy) return;
+    if (waiting && next) {
+      onOpenPlan?.();
+      return;
+    }
+    if (on && !next) {
+      setConfirmOff(true);
+      return;
+    }
+    onToggle(next);
+  };
+
+  return (
+    <div
+      className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2", className)}
+      data-testid="autopilot-header-toggle"
+      data-state={waiting ? "waiting" : on ? "on" : "off"}
+    >
+      <span
+        className={cn(
+          "size-1.5 shrink-0 rounded-full",
+          waiting ? "bg-amber-500" : on ? "bg-emerald-500" : "bg-muted-foreground/50",
+        )}
+        aria-hidden
+      />
+      <button
+        type="button"
+        onClick={openHint}
+        aria-label={longLabel}
+        className="min-w-0 truncate rounded-sm text-left text-[12px] leading-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[13px]"
+      >
+        <span className="sm:hidden">{shortLabel}</span>
+        <span className="hidden sm:inline">{longLabel}</span>
+      </button>
+      <Switch
+        checked={on}
+        disabled={busy}
+        onCheckedChange={requestChange}
+        aria-label={aria}
+        aria-busy={busy || undefined}
+        className="data-[state=checked]:bg-brand"
+      />
+      <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t.backings.autopilotOffConfirmTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{t.backings.autopilotOffConfirmText}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t.backings.autopilotOffConfirmCancel}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setConfirmOff(false);
+                onToggle(false);
+              }}
+            >
+              {t.backings.autopilotOffConfirmAction}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
