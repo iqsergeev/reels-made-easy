@@ -16,7 +16,8 @@ import s40 from "@/assets/demo-shot-40.jpg.asset.json";
 
 const SHOTS = [s13, s15, s17, s19, s21, s23, s26, s29, s31, s34, s37, s40].map((s) => s.url);
 
-const TOTAL = 69;
+/** Сколько готовых роликов в примере: один хук на каждую подложку, не произведение. */
+const TOTAL = 30;
 const SLOTS = 24;
 
 export function ReelsDemo() {
