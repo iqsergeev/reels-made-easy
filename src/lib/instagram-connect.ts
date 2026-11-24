@@ -1,7 +1,7 @@
 /**
- * Подключение Instagram через Zernio (OAuth): чистые помощники без сети.
- * Пароль от Instagram человек вводит только на странице Instagram/Zernio —
- * к нам возвращаются лишь id аккаунта и @username в адресе.
+ * Подключение Instagram и Facebook через OAuth: чистые помощники без сети.
+ * Пароль человек вводит только на странице самой сети. К нам возвращаются
+ * id аккаунта и @username в адресе или шаг выбора страницы (headless).
  */
 
 /** Профили Zernio, созданные под пользователей сайта: «reels-<user id>». */
@@ -61,6 +61,29 @@ export function connectReturnUrl(origin: string, from: ConnectFrom): string {
 export type ConnectPlatform = "instagram" | "facebook";
 export const CONNECT_PLATFORMS: readonly ConnectPlatform[] = ["instagram", "facebook"];
 
+export type ConnectSelectStep = "select_page" | "select_account";
+export const CONNECT_SELECT_STEPS: readonly ConnectSelectStep[] = ["select_page", "select_account"];
+
+/** Промежуточный возврат headless-OAuth: нужно выбрать страницу Facebook или аккаунт Instagram. */
+export type ConnectSelectReturn = {
+  from: ConnectFrom;
+  platform: ConnectPlatform;
+  step: ConnectSelectStep;
+  profileId: string;
+  tempToken: string;
+  connectToken: string;
+  userProfile: Record<string, unknown> | null;
+  scopes: string | null;
+};
+
+/** Страница или аккаунт для выбора после headless-OAuth. Без токенов доступа. */
+export type ConnectChoice = {
+  id: string;
+  name: string;
+  username: string;
+  instagramUsername?: string;
+};
+
 export type ConnectReturn =
   | { from: ConnectFrom; ok: true; platform: ConnectPlatform; accountId: string; username: string }
   | { from: ConnectFrom; ok: false; platform: ConnectPlatform; error: string };
@@ -79,13 +102,70 @@ const RETURN_PARAMS = [
   "request_id",
   "stage",
   "missing_permissions",
+  "tempToken",
+  "userProfile",
+  "step",
+  "connect_token",
+  "scopes",
+  "pendingDataToken",
+  "headless",
 ];
 
 /**
  * Разбирает адрес возврата Zernio: connected=instagram|facebook&accountId=…&username=… или error=…&platform=….
  * username у Facebook - название выбранной страницы.
  */
+/** userProfile в адресе закодирован дважды: после разбора query декодируем ещё раз, если нужно. */
+export function parseConnectUserProfile(raw: string | null): Record<string, unknown> | null {
+  if (!raw) return null;
+  const attempts = [raw, (() => { try { return decodeURIComponent(raw); } catch { return ""; } })()].filter(Boolean);
+  for (const value of attempts) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+      if (typeof parsed === "string") {
+        const again: unknown = JSON.parse(parsed);
+        if (again && typeof again === "object" && !Array.isArray(again)) return again as Record<string, unknown>;
+      }
+    } catch {
+      // следующий вариант
+    }
+  }
+  return null;
+}
+
+/**
+ * Разбирает промежуточный возврат headless-OAuth: step=select_page|select_account.
+ * Токены одноразовые, из адреса их нужно сразу убрать.
+ */
+export function parseConnectSelect(search: string): ConnectSelectReturn | null {
+  const q = new URLSearchParams(search);
+  const raw = q.get(IG_PARAM);
+  if (!raw || !(CONNECT_FROM as readonly string[]).includes(raw)) return null;
+  const step = q.get("step");
+  if (step !== "select_page" && step !== "select_account") return null;
+  const profileId = q.get("profileId") ?? "";
+  const tempToken = q.get("tempToken") ?? "";
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(profileId) || !tempToken || tempToken.length > 8192) return null;
+  const connectToken = q.get("connect_token") ?? "";
+  if (connectToken.length > 4096) return null;
+  const from = raw as ConnectFrom;
+  const platform: ConnectPlatform = step === "select_page" ? "facebook" : "instagram";
+  const scopes = q.get("scopes");
+  return {
+    from,
+    platform,
+    step,
+    profileId,
+    tempToken,
+    connectToken,
+    userProfile: parseConnectUserProfile(q.get("userProfile")),
+    scopes: scopes && scopes.length <= 2000 ? scopes : null,
+  };
+}
+
 export function parseConnectReturn(search: string): ConnectReturn | null {
+  if (parseConnectSelect(search)) return null;
   const q = new URLSearchParams(search);
   const raw = q.get(IG_PARAM);
   if (!raw || !(CONNECT_FROM as readonly string[]).includes(raw)) return null;

@@ -6,6 +6,8 @@ import {
   onlyProfileAccount,
   connectUrl,
   createVideoPost,
+  listConnectChoices,
+  selectConnectChoice,
 } from "@/lib/zernio.server";
 
 afterEach(() => {
@@ -188,6 +190,7 @@ describe("Zernio Facebook", () => {
       connectUrl("k", "facebook", "p1", "https://trygrowig.com/cabinet?ig=profile"),
     ).resolves.toBe("https://facebook.com/dialog");
     expect(calls[0]!.url).toContain("/connect/facebook?profileId=p1");
+    expect(calls[0]!.url).toContain("headless=true");
     expect(calls[0]!.url).not.toContain("loginMethod");
     mockZernio(() => ({ status: 403, body: { code: "platform_account_limit", error: "limit" } }));
     await expect(
@@ -249,5 +252,84 @@ describe("Zernio Facebook", () => {
       { platform: "instagram", accountId: "ig1" },
       { platform: "facebook", accountId: "fb1", platformSpecificData: { contentType: "reel" } },
     ]);
+  });
+});
+
+describe("Zernio headless page selection", () => {
+  it("lists Facebook pages without exposing page access tokens", async () => {
+    const calls = mockZernio(() => ({
+      status: 200,
+      body: {
+        pages: [
+          { id: "111", name: "Кофейня", username: "cafe", access_token: "secret-page-token", category: "Brand" },
+          { id: "222", name: "Филиал", access_token: "other-secret" },
+        ],
+      },
+    }));
+    const res = await listConnectChoices("k", { platform: "facebook", profileId: "p1", tempToken: "tmp", connectToken: "ctok" });
+    expect(res).toEqual({
+      ok: true,
+      pages: [
+        { id: "111", name: "Кофейня", username: "cafe" },
+        { id: "222", name: "Филиал", username: "" },
+      ],
+    });
+    expect(JSON.stringify(res)).not.toContain("secret");
+    expect(calls[0]!.url).toContain("/connect/facebook/select-page?profileId=p1");
+    expect(calls[0]!.url).not.toContain("tmp");
+  });
+
+  it("lists Instagram pages linked through Facebook Login and keeps the handle", async () => {
+    mockZernio(() => ({
+      status: 200,
+      body: {
+        pages: [
+          {
+            id: "333",
+            name: "Кофейня",
+            instagram_business_account: { id: "ig1", username: "coffee.spb" },
+            access_token: "secret",
+          },
+        ],
+      },
+    }));
+    await expect(
+      listConnectChoices("k", { platform: "instagram", profileId: "p1", tempToken: "tmp" }),
+    ).resolves.toEqual({
+      ok: true,
+      pages: [{ id: "333", name: "Кофейня", username: "", instagramUsername: "coffee.spb" }],
+    });
+  });
+
+  it("treats an expired headless token as expired", async () => {
+    mockZernio(() => ({ status: 400, body: { code: "invalid_token", error: "tempToken expired" } }));
+    await expect(
+      listConnectChoices("k", { platform: "facebook", profileId: "p1", tempToken: "old" }),
+    ).resolves.toEqual({ ok: false, error: "expired" });
+  });
+
+  it("selects a Facebook page and returns the new account id", async () => {
+    const calls = mockZernio(() => ({
+      status: 200,
+      body: {
+        account: { accountId: "acc_fb", platform: "facebook", username: "cafe", selectedPageName: "Кофейня" },
+      },
+    }));
+    await expect(
+      selectConnectChoice("k", {
+        platform: "facebook",
+        profileId: "p1",
+        pageId: "111",
+        tempToken: "tmp",
+        connectToken: "ctok",
+        userProfile: { id: "1", username: "cafe" },
+        redirectUrl: "https://trygrowig.com/cabinet?ig=profile",
+      }),
+    ).resolves.toEqual({ ok: true, accountId: "acc_fb", username: "Кофейня" });
+    const body = calls[0]!.body as Record<string, unknown>;
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.url).toContain("/connect/facebook/select-page");
+    expect(body["pageId"]).toBe("111");
+    expect(body["userProfile"]).toEqual({ id: "1", username: "cafe" });
   });
 });

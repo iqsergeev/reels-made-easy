@@ -374,8 +374,17 @@ export const en: CabinetDict = {
         "No Facebook Page found. In the Facebook window tap \"Edit settings\" and tick a Page (or create one), then connect again.",
       personal: "This is a personal Instagram account. Switch it to Creator or Business in Instagram settings and connect again.",
       generic: (network: string) => `Couldn't connect ${network}. Try again.`,
+      expired: "The selection step expired. Connect again.",
     },
     tabBlocked: "The browser blocked a new tab - opening the connection here.",
+    pickFacebookTitle: "Choose a Facebook Page",
+    pickInstagramTitle: "Choose an Instagram account",
+    pickFacebookHint: "Reels will go out on the page you pick.",
+    pickInstagramHint: "Reels will go out to the account you pick.",
+    pickEmpty: "No matching page found. Create one or tick it in the Facebook window, then connect again.",
+    pickCancel: "Cancel",
+    pickSubmit: "Connect",
+    pickLoading: "Loading the list…",
   },
 
   addons: {

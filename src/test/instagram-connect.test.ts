@@ -5,6 +5,8 @@ import {
   isAllowedOrigin,
   isUserProfile,
   parseConnectReturn,
+  parseConnectSelect,
+  parseConnectUserProfile,
   stripConnectParams,
   summarizeDemographics,
   userProfileKey,
@@ -43,6 +45,41 @@ describe("instagram connect helpers", () => {
   it("cleans only the connect params from the address", () => {
     expect(stripConnectParams("?ig=onboard&connected=instagram&accountId=a&username=u&profileId=p&lang=en")).toBe("?lang=en");
     expect(stripConnectParams("?ig=onboard&error=x&platform=instagram")).toBe("");
+    expect(
+      stripConnectParams("?ig=profile&step=select_page&tempToken=tok&connect_token=c&userProfile=%7B%7D&lang=en"),
+    ).toBe("?lang=en");
+  });
+
+  it("parses a headless Facebook page-selection return and does not treat it as a finished connect", () => {
+    const profile = JSON.stringify({ id: "1", username: "cafe", displayName: "Кофейня" });
+    const search = `?ig=profile&profileId=prof1&tempToken=tmp_1&userProfile=${encodeURIComponent(profile)}&platform=facebook&step=select_page&connect_token=ctok`;
+    expect(parseConnectReturn(search)).toBeNull();
+    expect(parseConnectSelect(search)).toEqual({
+      from: "profile",
+      platform: "facebook",
+      step: "select_page",
+      profileId: "prof1",
+      tempToken: "tmp_1",
+      connectToken: "ctok",
+      userProfile: { id: "1", username: "cafe", displayName: "Кофейня" },
+      scopes: null,
+    });
+  });
+
+  it("parses a double-encoded userProfile and an Instagram account step", () => {
+    const inner = JSON.stringify({ id: "2" });
+    expect(parseConnectUserProfile(encodeURIComponent(inner))).toEqual({ id: "2" });
+    const search = "?ig=studio&profileId=prof1&tempToken=tmp_2&platform=instagram&step=select_account";
+    expect(parseConnectSelect(search)).toMatchObject({
+      from: "studio",
+      platform: "instagram",
+      step: "select_account",
+      profileId: "prof1",
+      tempToken: "tmp_2",
+      connectToken: "",
+      userProfile: null,
+    });
+    expect(parseConnectSelect("?ig=profile&step=select_page")).toBeNull();
   });
   it("tells user profiles from the shared publishing profile", () => {
     expect(userProfileKey("u1")).toBe("reels-u1");

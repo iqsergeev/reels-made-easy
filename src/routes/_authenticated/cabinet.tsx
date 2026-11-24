@@ -29,7 +29,9 @@ import {
   finishFacebookConnect,
   finishInstagramConnect,
   getSocialLinks,
+  listConnectPages,
   relinkExistingAccount,
+  selectConnectPage,
   startInstagramConnect,
 } from "@/lib/instagram.functions";
 import { connectErrorKind, openConnectTab } from "@/lib/social-connect";
@@ -53,7 +55,16 @@ import { getAutopilotReelType, saveAutopilotReelType } from "@/lib/autopilot-ree
 import { DEFAULT_AUTOPILOT_REEL_TYPE, type AutopilotReelType, type AutopilotReelTypeApi } from "@/lib/autopilot-reel-type";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
-import { parseConnectReturn, stripConnectParams, type ConnectFrom, type ConnectReturn } from "@/lib/instagram-connect";
+import {
+  parseConnectReturn,
+  parseConnectSelect,
+  stripConnectParams,
+  type ConnectFrom,
+  type ConnectReturn,
+  type ConnectSelectReturn,
+  type ConnectChoice,
+} from "@/lib/instagram-connect";
+import { ConnectAccountPicker } from "@/components/cabinet/ConnectAccountPicker";
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
@@ -204,6 +215,13 @@ function CabinetPage() {
   /** Вернулись с OAuth Instagram: из онбординга или «Настроек профиля». */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
+  /** Headless: нужно выбрать страницу Facebook или аккаунт Instagram на нашем экране. */
+  const [connectPick, setConnectPick] = useState<ConnectSelectReturn | null>(null);
+  const connectPickRef = useRef<ConnectSelectReturn | null>(null);
+  const [connectPages, setConnectPages] = useState<ConnectChoice[]>([]);
+  const [connectPagesLoading, setConnectPagesLoading] = useState(false);
+  const [connectPagesError, setConnectPagesError] = useState<string | null>(null);
+  const [connectSubmittingId, setConnectSubmittingId] = useState<string | null>(null);
   /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
@@ -220,6 +238,8 @@ function CabinetPage() {
   const addonCheckout = useServerFn(startAddonCheckout);
   const finishConnect = useServerFn(finishInstagramConnect);
   const finishFbConnect = useServerFn(finishFacebookConnect);
+  const listConnectOptions = useServerFn(listConnectPages);
+  const confirmConnectPage = useServerFn(selectConnectPage);
   const relinkAccount = useServerFn(relinkExistingAccount);
   const readSocialLinks = useServerFn(getSocialLinks);
   const stopSocial = useServerFn(disconnectSocial);
@@ -482,11 +502,74 @@ function CabinetPage() {
     return e.generic(networkName(id));
   };
 
-  /** Возврат с OAuth Zernio (Instagram или Facebook): разбираем адрес и сразу чистим его. */
+  /** Возврат с OAuth (Instagram или Facebook): разбираем адрес и сразу чистим его, в том числе одноразовые токены. */
   useEffect(() => {
-    const ret = parseConnectReturn(window.location.search);
+    const search = window.location.search;
+    const pick = parseConnectSelect(search);
+    const ret = parseConnectReturn(search);
+    if (!pick && !ret) return;
+    window.history.replaceState({}, "", window.location.pathname + stripConnectParams(search));
+    if (pick) {
+      connectPickRef.current = pick;
+      setConnectPick(pick);
+      setScreen("profile");
+      setProfileFocus(pick.platform === "facebook" ? "facebook" : "instagram");
+      setConnectPages([]);
+      setConnectPagesError(null);
+      setConnectPagesLoading(true);
+      patchSocial(pick.platform, { busy: true, error: null, errorText: null });
+      void listConnectOptions({
+        data: {
+          platform: pick.platform,
+          profileId: pick.profileId,
+          tempToken: pick.tempToken,
+          ...(pick.connectToken ? { connectToken: pick.connectToken } : {}),
+        },
+      })
+        .then((res) => {
+          if (!res.ok) {
+            const text =
+              res.error === "no_pages"
+                ? connectErrorText(pick.platform, "no_facebook_pages")
+                : res.error === "mismatch"
+                  ? connectErrorText(pick.platform, "account_mismatch")
+                  : res.error === "expired"
+                    ? t.socials.connectErrors.expired
+                    : connectErrorText(pick.platform, "generic");
+            patchSocial(pick.platform, { busy: false, error: "connect", errorText: text });
+            setConnectPick(null);
+            connectPickRef.current = null;
+            setConnectPagesLoading(false);
+            return;
+          }
+          if (res.pages.length === 0) {
+            patchSocial(pick.platform, {
+              busy: false,
+              error: "connect",
+              errorText: t.socials.connectErrors.noPages,
+            });
+            setConnectPick(null);
+            connectPickRef.current = null;
+            setConnectPagesLoading(false);
+            return;
+          }
+          setConnectPages(res.pages);
+          setConnectPagesLoading(false);
+          patchSocial(pick.platform, { busy: false });
+        })
+        .catch(() => {
+          patchSocial(pick.platform, {
+            busy: false,
+            error: "connect",
+            errorText: t.socials.connectErrors.expired,
+          });
+          setConnectPick(null);
+          connectPickRef.current = null;
+          setConnectPagesLoading(false);
+        });
+      return;
+    }
     if (!ret) return;
-    window.history.replaceState({}, "", window.location.pathname + stripConnectParams(window.location.search));
     igReturnRef.current = ret;
     setIgReturn(ret);
     const id: SocialNetworkId = ret.platform;
@@ -536,7 +619,7 @@ function CabinetPage() {
       .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
     // patchSocial/connectErrorText берут только стабильные setState и словарь.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishConnect, finishFbConnect, relinkAccount]);
+  }, [finishConnect, finishFbConnect, relinkAccount, listConnectOptions]);
 
   /**
    * «Подключить» Instagram или Facebook: OAuth Zernio открываем в новой вкладке
@@ -861,7 +944,9 @@ function CabinetPage() {
         tone: b.about || b.product ? b.tone : st.brief.tone,
         notes: b.notes.length ? b.notes : st.brief.notes,
       }));
-      const ig = igReturnRef.current;
+      const ig = igReturnRef.current ?? (connectPickRef.current
+        ? { from: connectPickRef.current.from, ok: true as const, platform: connectPickRef.current.platform, accountId: "pending", username: "" }
+        : null);
       const savedFunnel = pickScreen ? readFunnel(storage(), userIdRef.current) : null;
       const funnelCtx = {
         activeBatches: st.activeBatches.length,
@@ -871,8 +956,11 @@ function CabinetPage() {
       };
       if (pickScreen && ig) {
         // Только что вернулись с Instagram: воронка, если она не пройдена, иначе раздел Instagram в «Профиле».
+        // Пока ждём выбор страницы, воронку не открываем.
         igReturnRef.current = null;
+        const selecting = Boolean(connectPickRef.current);
         const inFunnel =
+          !selecting &&
           ig.from === "onboard" &&
           shouldEnterFunnel({
             saved: savedFunnel,
@@ -884,7 +972,7 @@ function CabinetPage() {
           setScreen("onboard");
         } else {
           setScreen("profile");
-          setProfileFocus("instagram");
+          setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
         }
       } else if (pickScreen && !openSettings.current) {
         // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
@@ -1236,6 +1324,84 @@ function CabinetPage() {
           style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
         >
           <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
+          {connectPick && (
+            <ConnectAccountPicker
+              platform={connectPick.platform}
+              pages={connectPages}
+              loading={connectPagesLoading}
+              error={connectPagesError}
+              submittingId={connectSubmittingId}
+              onCancel={() => {
+                const id = connectPick.platform;
+                setConnectPick(null);
+                connectPickRef.current = null;
+                setConnectPages([]);
+                setConnectPagesError(null);
+                setConnectSubmittingId(null);
+                patchSocial(id, { busy: false, error: "connect", errorText: t.socials.connectErrors.cancelled });
+              }}
+              onSelect={(pageId) => {
+                const pick = connectPick;
+                setConnectSubmittingId(pageId);
+                setConnectPagesError(null);
+                void confirmConnectPage({
+                  data: {
+                    platform: pick.platform,
+                    profileId: pick.profileId,
+                    pageId,
+                    tempToken: pick.tempToken,
+                    origin: window.location.origin,
+                    from: pick.from,
+                    ...(pick.connectToken ? { connectToken: pick.connectToken } : {}),
+                    ...(pick.userProfile ? { userProfile: pick.userProfile } : {}),
+                    ...(pick.scopes ? { scopes: pick.scopes } : {}),
+                  },
+                })
+                  .then((res) => {
+                    if (!res.ok) {
+                      const text =
+                        res.error === "no_pages"
+                          ? t.socials.connectErrors.noPages
+                          : res.error === "mismatch"
+                            ? t.socials.connectErrors.mismatch
+                            : res.error === "expired"
+                              ? t.socials.connectErrors.expired
+                              : t.socials.connectErrors.generic(
+                                  pick.platform === "facebook" ? t.calendar.networkFacebook : t.calendar.networkInstagram,
+                                );
+                      setConnectPagesError(text);
+                      setConnectSubmittingId(null);
+                      return;
+                    }
+                    const finish =
+                      pick.platform === "facebook"
+                        ? finishFbConnect({ data: { accountId: res.accountId } }).then((done) => {
+                            if (!done.ok) throw new Error("finish");
+                            setFacebook({ pageName: done.pageName });
+                          })
+                        : finishConnect({ data: { accountId: res.accountId, infer: false } }).then((done) => {
+                            if (!done.ok) throw new Error("finish");
+                            setInstagram({ username: done.username });
+                          });
+                    return finish.then(() => {
+                      setConnectPick(null);
+                      connectPickRef.current = null;
+                      setConnectPages([]);
+                      setConnectSubmittingId(null);
+                      patchSocial(pick.platform, { busy: false, error: null, errorText: null });
+                    });
+                  })
+                  .catch(() => {
+                    setConnectPagesError(
+                      t.socials.connectErrors.generic(
+                        pick.platform === "facebook" ? t.calendar.networkFacebook : t.calendar.networkInstagram,
+                      ),
+                    );
+                    setConnectSubmittingId(null);
+                  });
+              }}
+            />
+          )}
           {loaded && (
             <ReachBuildProgress inWork={reachInWork} processing={reachProcessing} waveTotal={reachWave || null} />
           )}
