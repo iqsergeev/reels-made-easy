@@ -183,6 +183,8 @@ function CabinetPage() {
   const [tomorrowReady, setTomorrowReady] = useState(0);
   const [tomorrowNeeded, setTomorrowNeeded] = useState(0);
   const [autopilotShortage, setAutopilotShortage] = useState(false);
+  /** Подложки есть только из воронки: автопилот их не берёт, ему нужны новые. */
+  const [autopilotFunnelOnly, setAutopilotFunnelOnly] = useState(false);
   const [autopilotBusy, setAutopilotBusy] = useState(false);
   const [autopilotNotice, setAutopilotNotice] = useState<string | null>(null);
   const [autopilotPending, setAutopilotPending] = useState(false);
@@ -428,6 +430,9 @@ function CabinetPage() {
           tomorrowReady,
           tomorrowNeeded,
           shortage: autopilotShortage,
+          funnelOnly: autopilotFunnelOnly,
+          // Демо израсходовано: автопилот включён, но собирать не будет, пока нет подписки.
+          waitingForPlan: paymentRequired && plan !== "active",
           busy: autopilotBusy,
           notice: autopilotNotice,
           onToggle: (enabled: boolean) => void changeAutopilot(enabled),
@@ -928,6 +933,7 @@ function CabinetPage() {
       setTomorrowReady(st.tomorrowReady ?? 0);
       setTomorrowNeeded(st.tomorrowNeeded ?? 0);
       setAutopilotShortage((st.autopilotShortage ?? 0) > 0);
+      setAutopilotFunnelOnly(Boolean(st.autopilotFunnelOnly));
       setAutopilotPending(Boolean(st.autopilotPending));
       setLoadError(false);
       if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
@@ -1758,6 +1764,7 @@ function CabinetPage() {
               username={instagram?.username ?? ""}
               tiktokUsername={tiktok?.username ?? ""}
               autopostActive={autopostActive}
+              onOpenPlan={openSubscription}
               igBusy={igBusy}
               igError={igError}
               igErrorText={socialStatus.instagram?.errorText ?? null}

@@ -49,6 +49,17 @@ export const PAY_METHODS = [
 ] as const;
 
 export type PayMethodId = (typeof PAY_METHODS)[number]["id"];
+
+/**
+ * Способы для подписок lava.top (основная подписка и доплата за аккаунт).
+ * Подписки в lava.top оплачиваются только картой (₽, $, €) или PayPal: СБП
+ * работает лишь для разовых покупок, на подписку lava.top отвечает ошибкой.
+ */
+export const SUBSCRIPTION_PAY_METHOD_IDS: readonly PayMethodId[] = ["card_ru", "card_foreign"];
+
+export function isSubscriptionPayMethod(id: PayMethodId): boolean {
+  return SUBSCRIPTION_PAY_METHOD_IDS.includes(id);
+}
 export const PAY_METHOD_IDS = PAY_METHODS.map((m) => m.id) as [PayMethodId, ...PayMethodId[]];
 
 export function getPayMethod(id: PayMethodId) {

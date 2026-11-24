@@ -34,6 +34,7 @@ import {
   type TomorrowBuffer,
 } from "./gallery-autopilot";
 import { parsePostingSlots } from "./calendar-slots";
+import { isFunnelSourcePath } from "./funnel-clean";
 import { isMissingRelation } from "./reach-section";
 import type { ReelStyle } from "./scenario-reels";
 import { nextAutopilotReelStyle } from "./autopilot-reel-type";
@@ -615,7 +616,12 @@ export async function runGalleryAutopilot(args: {
   };
 }
 
-export type AutopilotLibrary = { library: AutopilotBacking[]; usable: AutopilotBacking[] };
+export type AutopilotLibrary = {
+  library: AutopilotBacking[];
+  usable: AutopilotBacking[];
+  /** Подложки из воронки нового пользователя: в «Подложках для видео» они есть, но автопилот их не берёт. */
+  funnelCount: number;
+};
 
 /** Библиотека автопилота в порядке загрузки: все свои подложки и те, что можно взять в круг. */
 export async function loadAutopilotLibrary(db: Db, userId: string): Promise<AutopilotLibrary> {
@@ -634,12 +640,14 @@ export async function loadAutopilotLibrary(db: Db, userId: string): Promise<Auto
     : withBroken;
   if (error) {
     if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot library load failed", error.message);
-    return { library: [], usable: [] };
+    return { library: [], usable: [], funnelCount: 0 };
   }
   const now = Date.now();
+  let funnelCount = 0;
   const library: AutopilotBacking[] = [];
   const usable: AutopilotBacking[] = [];
   for (const row of data ?? []) {
+    if (isFunnelSourcePath(userId, row.object_path)) funnelCount += 1;
     if (!isAutopilotSourcePath(userId, row.object_path)) continue;
     const item = {
       path: row.object_path,
@@ -653,7 +661,7 @@ export async function loadAutopilotLibrary(db: Db, userId: string): Promise<Auto
     if (!canResumeAutopilotStatus(row.autopilot_status, row.autopilot_started_at, now)) continue;
     usable.push(item);
   }
-  return { library, usable };
+  return { library, usable, funnelCount };
 }
 
 /** Подложки, которые можно взять в круг (порядок загрузки, без битых и занятых). */

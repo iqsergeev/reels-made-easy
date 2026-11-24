@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { PAY_METHOD_IDS, getPayMethod } from "./lava-methods";
+import { PAY_METHOD_IDS, getPayMethod, isSubscriptionPayMethod } from "./lava-methods";
 
 // Offer (price) ID from lava.top for the one-off "Хитрые Reels" product.
 export const LAVA_OFFER_ID = "7eb343e3-a224-4563-a532-df08a27d6c51";
@@ -24,6 +24,10 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
     const apiKey = process.env["LAVA_API_KEY"];
     if (!apiKey) return { ok: false as const, error: "Оплата временно недоступна" };
     const subscription = data.kind === "subscription";
+    // СБП lava.top принимает только для разовых покупок - подписку им не оформить.
+    if (subscription && !isSubscriptionPayMethod(data.method)) {
+      return { ok: false as const, error: "Подписку можно оплатить только картой" };
+    }
     const offerId = subscription ? LAVA_SUBSCRIPTION_OFFER_ID : LAVA_OFFER_ID;
     if (!offerId) return { ok: false as const, error: "Оплата скоро откроется" };
 

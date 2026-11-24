@@ -13,6 +13,10 @@ export type AutopilotPanelState = {
   tomorrowReady: number;
   tomorrowNeeded: number;
   shortage: boolean;
+  /** Подложки есть только из воронки нового пользователя - автопилот их не берёт. */
+  funnelOnly?: boolean;
+  /** Демо израсходовано и подписки нет: автопилот включён, но ничего не соберёт. */
+  waitingForPlan?: boolean;
   busy?: boolean;
   notice?: string | null;
 };
@@ -25,17 +29,23 @@ export function AutopilotPanel({
   state,
   onToggle,
   onUploadMore,
+  onOpenPlan,
   className,
 }: {
   state: AutopilotPanelState;
   onToggle: (enabled: boolean) => void;
   onUploadMore?: (() => void) | undefined;
+  /** «Выбрать тариф», когда автопилот ждёт подписку. */
+  onOpenPlan?: (() => void) | undefined;
   className?: string;
 }) {
   const t = useT();
   const reelsId = useId();
   if (!state.available) return null;
   const on = state.enabled;
+  const waiting = on && Boolean(state.waitingForPlan);
+  // Пока ждём подписку, строка про запас на завтра и «загрузи подложку» только путают: собирать всё равно нечем.
+  const notice = waiting && state.notice === t.backings.autopilotNeedPay ? null : state.notice;
   return (
     <div className={cn("min-w-0", className)}>
       <div className="flex min-w-0 items-center gap-2">
@@ -52,15 +62,27 @@ export function AutopilotPanel({
         </span>
       </div>
       <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{on ? t.backings.autopilotOn : t.backings.autopilotOff}</p>
-      {on && state.tomorrowNeeded > 0 && (
+      {waiting && (
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2" data-testid="autopilot-waiting-plan">
+          <p className="text-[13px] leading-snug text-muted-foreground" role="status">
+            {t.backings.autopilotNeedPay}
+          </p>
+          {onOpenPlan && (
+            <button type="button" onClick={onOpenPlan} className={cabinetPrimaryPillClass}>
+              {t.profile.toPlan}
+            </button>
+          )}
+        </div>
+      )}
+      {on && !waiting && state.tomorrowNeeded > 0 && (
         <p className="mt-1 text-[13px] font-medium leading-snug" aria-live="polite">
           {t.backings.autopilotTomorrow(state.tomorrowReady, state.tomorrowNeeded)}
         </p>
       )}
-      {on && state.shortage && (
+      {on && !waiting && state.shortage && (
         <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
           <p className="text-[13px] leading-snug text-muted-foreground" role="status">
-            {t.backings.autopilotShortage}
+            {state.funnelOnly ? t.backings.autopilotShortageFunnel : t.backings.autopilotShortage}
           </p>
           {onUploadMore && (
             <button type="button" onClick={onUploadMore} className={cabinetPrimaryPillClass}>
@@ -69,9 +91,9 @@ export function AutopilotPanel({
           )}
         </div>
       )}
-      {state.notice && (
+      {notice && (
         <p className="mt-1 text-[13px] leading-snug text-muted-foreground" role="status">
-          {state.notice}
+          {notice}
         </p>
       )}
       {/* Какие ролики собирает автопилот: простые, сценарные или по очереди. */}

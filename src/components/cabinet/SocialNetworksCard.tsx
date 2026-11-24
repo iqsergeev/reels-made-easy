@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { ProfileGate } from "./ProfileGate";
 import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { addonPrice, type AccountAccess } from "@/lib/account-addons";
@@ -57,7 +58,16 @@ function networkTitle(t: CabinetDict, id: SocialNetworkId): string {
  * Блок «Соцсети» в «Профиле»: по одному компактному ряду на сеть из SOCIAL_NETWORKS.
  * Длинные пояснения - одна строка под списком.
  */
-export function SocialNetworksCard({ accounts, addonsEnforced = false }: { accounts: SocialAccounts; addonsEnforced?: boolean }) {
+export function SocialNetworksCard({
+  accounts,
+  addonsEnforced = false,
+  onOpenPlan,
+}: {
+  accounts: SocialAccounts;
+  addonsEnforced?: boolean;
+  /** Подписки нет: кнопок «Подключить» нет, показываем, что подключение откроется после подписки. */
+  onOpenPlan?: (() => void) | undefined;
+}) {
   const t = useT();
   const { lang } = useLang();
   const price = addonPrice(lang);
@@ -204,6 +214,14 @@ export function SocialNetworksCard({ accounts, addonsEnforced = false }: { accou
           </p>
         );
       })}
+      {onOpenPlan ? (
+        <ProfileGate
+          className="mt-3"
+          text={t.socials.connectLocked}
+          action={t.profile.toPlan}
+          onAction={onOpenPlan}
+        />
+      ) : null}
       <p className="mt-2 text-[12px] leading-snug text-muted-foreground">{t.socials.hint}</p>
       {addonsEnforced ? (
         <p className="mt-1 text-[12px] leading-snug text-muted-foreground" data-testid="addon-hint">{t.addons.hint(price)}</p>

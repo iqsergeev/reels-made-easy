@@ -39,6 +39,7 @@ const SERVER_ERRORS: Record<string, string> = {
   "С этой почтой оплатить нельзя. Укажи другую почту.":
     "This email can't be used for payment. Please use another email.",
   "Не удалось создать оплату, попробуй ещё раз": "Couldn't create the payment, please try again",
+  "Подписку можно оплатить только картой": "The subscription can only be paid by card",
   "Сервис сейчас занят, попробуй через минуту": "The service is busy, try again in a minute",
   "Не получилось разобрать скриншоты. Попробуй другие или выбери нишу вручную.":
     "Couldn't read the screenshots. Try other ones or pick a niche manually.",
@@ -380,6 +381,7 @@ export const en: CabinetDict = {
     reconnectFacebook: "Reconnect via Facebook",
     reconnectHint: "for music, your Instagram must be linked to a Facebook Page",
     musicNeedsPage: "For music, your Instagram must be linked to a Facebook Page",
+    connectLocked: "You can connect Instagram, TikTok or Facebook once you subscribe.",
     facebookPage: "Facebook Page",
     confirmTitle: (network: string) => `Disconnect ${network}?`,
     confirmText: (network: string) =>
@@ -659,6 +661,9 @@ export const en: CabinetDict = {
     autopilotSaveError: "Couldn't save the setting. Try again.",
     autopilotTomorrow: (ready: number, need: number) => `Ready for tomorrow: ${ready} of ${need}`,
     autopilotShortage: "Upload at least one clip",
+    autopilotShortageFunnel: "The clips from your first run are already made into reels. Upload new ones for autopilot.",
+    autopilotWaitingLabel: "Autopilot is waiting for a subscription",
+    autopilotWaitingAria: "Autopilot is waiting for a subscription. Open settings in your profile",
     enableAutopilot: "Turn on Autopilot",
     autopilotOnLabel: "Autopilot is on",
     autopilotOffLabel: "Autopilot is off",
@@ -1035,6 +1040,7 @@ export const en: CabinetDict = {
   },
 
   validation: {
+    emailEmpty: "Enter your email",
     emailTypo: "Looks like there's a typo in the email",
     emailSame: "This is your current email",
     currentRequired: "Enter your current password",

@@ -5,13 +5,13 @@ import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { createLavaInvoice } from "@/lib/lava.functions";
-import { PAY_METHODS, getPayMethod, type PayMethodId } from "@/lib/lava-methods";
+import { PAY_METHODS, SUBSCRIPTION_PAY_METHOD_IDS, getPayMethod, type PayMethodId } from "@/lib/lava-methods";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
-/** Способы, которые показываем в кабинете. Остальные остаются на лендинге. */
-const METHODS: PayMethodId[] = ["card_ru", "sbp", "card_foreign"];
+/** Подписка lava.top - только карта: СБП для подписок не работает. */
+const METHODS: readonly PayMethodId[] = SUBSCRIPTION_PAY_METHOD_IDS;
 
 export function PaywallCard({ email, total }: { email: string | null; total: number }) {
   const { lang } = useLang();
@@ -24,6 +24,8 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
   }, [lang]);
   const methods = lang === "en" ? [...METHODS].reverse() : METHODS;
   const price = getPayMethod(method).price;
+  // Цена не должна рваться на «1» и «590 ₽» при переносе строки.
+  const priceNoWrap = price.replace(/ /g, "\u00a0");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,7 +116,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
         />
         <span>
           {/* Оферта и политика в кабинете только в «Аккаунт» → «Документы». */}
-          {t.paywall.agree(price)}
+          {t.paywall.agree(priceNoWrap)}
         </span>
       </label>
 
@@ -126,7 +128,7 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
 
       <Button variant="hero" size="xl" className={`mt-5 sm:w-auto ${cabinetCtaClass}`} onClick={() => void pay()} disabled={busy}>
         {busy && <LoaderCircle className="animate-spin" />}
-        {busy ? t.paywall.opening : t.paywall.subscribeFor(price)}
+        {busy ? t.paywall.opening : t.paywall.subscribeFor(priceNoWrap)}
       </Button>
 
       <p className="mt-4 text-xs leading-relaxed text-muted-foreground">

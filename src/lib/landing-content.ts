@@ -47,7 +47,7 @@ const ru = {
   steps: [
     {
       t: "Берёшь видео из галереи",
-      d: "Прогулки, путешествия, рабочие моменты — всё, что уже лежит в телефоне, становится подложкой.",
+      d: "Прогулки, путешествия, рабочие моменты - всё, что уже лежит в телефоне, становится подложкой.",
     },
     {
       t: "Сервис пишет хуки",
@@ -55,38 +55,38 @@ const ru = {
     },
     {
       t: "Сервис собирает ролики",
-      d: "Соединяет подложки с хуками, ставит текст в безопасную зону и собирает партию готовых Reels.",
+      d: "Соединяет подложки с хуками, ставит текст в безопасную зону и собирает из них готовые Reels.",
     },
   ],
-  needPc: "Работает в браузере — с компьютера и с телефона.",
+  needPc: "Работает в браузере - с компьютера и с телефона.",
   afterEyebrow: "Если включишь автопубликацию",
-  afterTitle: "Партия выходит пробными Reels",
+  afterTitle: "Ролики выходят пробными Reels",
   afterText:
-    "Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты. Сервис сам показывает, где досматривают дольше, и собирает следующую партию вокруг победителя.",
+    "Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты. Сервис сам показывает, где досматривают дольше, и собирает следующие ролики вокруг победителя.",
   mathEyebrow: "Математика сборки",
-  mathTitle: "Из 14 подложек — партия на две недели.",
+  mathTitle: "Из 14 подложек - ролики на две недели.",
   mathLabels: ["подложек", "хуков", "готовых Reels"],
   mathNumbers: ["14", "3", "42"],
   mathText: [
-    "Партия собирается ",
+    "Ролики собираются ",
     "за пару минут",
-    ". Нужно на месяц — будет 90 роликов: количество считается от того, как часто ты публикуешь.",
+    ". Нужно на месяц - будет 90 роликов: количество считается от того, как часто ты публикуешь.",
   ],
   activityEyebrow: "Живой аккаунт",
-  activityTitle: "Активность на аккаунте — каждую минуту.",
+  activityTitle: "Активность на аккаунте - каждую минуту.",
   activityText: [
     "Пачка Reels выходит регулярно, поэтому лайки, репосты и новые подписчики приходят ",
     "постоянно",
-    " — а не раз в месяц после удачного ролика.",
+    " - а не раз в месяц после удачного ролика.",
   ],
   activityNote: "Это реальная лента уведомлений после запуска пробных Reels.",
   statsAlt: "Статистика Instagram за 10 дней: 1 305 058 просмотров Reels",
   statsEyebrow: "Результат за 10 дней",
   statsTitle: "1,3 млн просмотров с нулевого аккаунта.",
-  statsText: "Никакой рекламы и говорящей головы — только пачки Reels из старых кадров.",
+  statsText: "Никакой рекламы и говорящей головы - только пачки Reels из старых кадров.",
   statViews: ["1 305 058", "просмотров Reels"],
   statReach: ["889 837", "охваченных аккаунтов"],
-  statsBest: "Лучший ролик — 361 тыс. просмотров.",
+  statsBest: "Лучший ролик - 361 тыс. просмотров.",
   resultsEyebrow: "Что происходит после публикации",
   resultsTitle: "Пробные Reels работают на тебя.",
   results: [
@@ -99,7 +99,7 @@ const ru = {
   getEyebrow: "Что внутри",
   getTitle: "Кабинет, который делает всё сам.",
   getText:
-    "Загружаешь видео из галереи — дальше сервис работает без тебя. Ничего ставить не нужно, всё в браузере.",
+    "Загружаешь видео из галереи - дальше сервис работает без тебя. Ничего ставить не нужно, всё в браузере.",
   getItems: [
     {
       t: "Сортировка подложек",
@@ -110,25 +110,25 @@ const ru = {
       d: "Один раз спрашивает, про что твой блог, и дальше пишет хуки по механикам роликов-миллионников.",
     },
     {
-      t: "Партия роликов за пару минут",
+      t: "Готовые ролики за пару минут",
       d: "Сам собирает столько роликов, сколько нужно на неделю, две или месяц.",
     },
   ],
   bonusEyebrow: "Дальше по желанию",
   bonusTitle: "Календарь автопубликации",
   bonusText: [
-    "Подключаешь Instagram — и партия выходит ",
+    "Подключаешь Instagram - и ролики выходят ",
     "сама по расписанию",
     ", пробными Reels. Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты.",
   ],
   memesEyebrow: "Отдельный раздел",
   memesTitle: "Охватные ролики, которые залетают.",
   memesText: [
-    "Кадр, где ты просто смотришь в камеру, фраза поверх — и резкий переход на второй кадр. ",
+    "Кадр, где ты просто смотришь в камеру, фраза поверх - и резкий переход на второй кадр. ",
     "Этот стык и держит досмотры",
     ". В кабинете такие ролики собираются сами.",
   ],
-  memesDemoNote: "Примеры из нашей базы охватных роликов — сняты и собраны нами.",
+  memesDemoNote: "Примеры из нашей базы охватных роликов - сняты и собраны нами.",
   memesItems: [
     {
       t: "Своя база охватных роликов",
@@ -142,15 +142,15 @@ const ru = {
   faq: [
     [
       "Нужно показывать лицо или записывать голос?",
-      "Нет. Достаточно видео из галереи. Хук появляется текстом на экране — без говорящей головы и озвучки.",
+      "Нет. Достаточно видео из галереи. Хук появляется текстом на экране - без говорящей головы и озвучки.",
     ],
     [
       "У меня нет красивых видео. Что делать?",
-      "Загляни в галерею: поездки, закаты, дорога, кофе, природа. Если ничего нет — выйди на прогулку и сними пару коротких видео.",
+      "Загляни в галерею: поездки, закаты, дорога, кофе, природа. Если ничего нет - выйди на прогулку и сними пару коротких видео.",
     ],
     [
       "Сколько это стоит?",
-      "Первая партия бесплатно: регистрируешься и забираешь три готовых ролика с водяным знаком. Дальше подписка 1 590 ₽ в месяц, отменить можно в любой момент. Своя подписка на ИИ не нужна — хуки пишутся на нашей стороне.",
+      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика с водяным знаком. Дальше подписка 1 590 ₽ в месяц, отменить можно в любой момент. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
     ],
     [
       "Нужно что-то устанавливать?",
@@ -158,12 +158,12 @@ const ru = {
     ],
     [
       "Это просто промпты?",
-      "Нет. Это сервис: он сам разбирает твои видео по сюжетам, пишет хуки под твою нишу и собирает из них партию роликов.",
+      "Нет. Это сервис: он сам разбирает твои видео по сюжетам, пишет хуки под твою нишу и собирает из них готовые ролики.",
     ],
   ],
-  buyTitle: "Собери первую партию бесплатно",
+  buyTitle: "Собери первые ролики бесплатно",
   buyText:
-    "Регистрируешься, загружаешь видео из галереи — и забираешь готовые ролики. Карта не нужна.",
+    "Регистрируешься, загружаешь видео из галереи - и забираешь готовые ролики. Карта не нужна.",
   priceEyebrow: "Сколько стоит",
   oldPrice: "3 590 ₽",
   price: "1 590 ₽",
@@ -184,7 +184,7 @@ const ru = {
   signInLink: "Войти",
   bonusItem: "Календарь автопубликации",
   disclaimer:
-    "Instagram — продукт компании Meta, деятельность которой признана экстремистской и запрещена на территории РФ. Доступ к Instagram на территории России ограничен.",
+    "Instagram - продукт компании Meta, деятельность которой признана экстремистской и запрещена на территории РФ. Доступ к Instagram на территории России ограничен.",
   brand: "Хитрые Reels",
   sticky: "Начать бесплатно",
   themeDark: "Включить тёмную тему",
@@ -192,7 +192,7 @@ const ru = {
   // Order form
   name: "Имя",
   namePh: "Как к тебе обращаться",
-  emailHint: ["Доступ придёт на этот ящик — ", "проверь правильность почты", " и папку «Спам»."],
+  emailHint: ["Доступ придёт на этот ящик - ", "проверь правильность почты", " и папку «Спам»."],
   payMethod: "Способ оплаты",
   pay: "Оплатить",
   redirecting: "Переходим в lava.top…",
@@ -301,7 +301,7 @@ const en: Content = {
   steps: [
     {
       t: "Pick videos from your camera roll",
-      d: "Walks, trips, work moments — everything already on your phone becomes background footage.",
+      d: "Walks, trips, work moments - everything already on your phone becomes background footage.",
     },
     {
       t: "The agent writes hooks and captions",
@@ -312,35 +312,35 @@ const en: Content = {
       d: "It combines videos and hooks, adds titles and assembles a batch of ready Reels.",
     },
   ],
-  needPc: "Runs in the browser — on a computer and on a phone.",
+  needPc: "Runs in the browser - on a computer and on a phone.",
   afterEyebrow: "With scheduled publishing on",
   afterTitle: "The batch goes out as trial Reels",
   afterText:
     "Only people who don't follow you see them, so hooks can be tested without touching your feed. The service shows where people watch longest and builds the next batch around the winner.",
   mathEyebrow: "The math of a batch",
-  mathTitle: "Fourteen clips — a batch for two weeks.",
+  mathTitle: "Fourteen clips - a batch for two weeks.",
   mathLabels: ["backgrounds", "hooks", "ready Reels"],
   mathNumbers: ["14", "3", "42"],
   mathText: [
     "A batch is built ",
     "in a couple of minutes",
-    ". Need a month of posts? That's 90 reels — the count follows how often you publish.",
+    ". Need a month of posts? That's 90 reels - the count follows how often you publish.",
   ],
   activityEyebrow: "A living account",
-  activityTitle: "Account activity — every minute.",
+  activityTitle: "Account activity - every minute.",
   activityText: [
     "Reels go out in regular batches, so likes, shares and new followers come in ",
     "constantly",
-    " — not once a month after one lucky video.",
+    " - not once a month after one lucky video.",
   ],
   activityNote: "This is a real notification feed after launching trial Reels.",
   statsAlt: "Instagram stats for 10 days: 1,305,058 Reels views",
   statsEyebrow: "Results in 10 days",
   statsTitle: "1.3M views from a brand-new account.",
-  statsText: "No ads and no talking head — just batches of Reels made from old footage.",
+  statsText: "No ads and no talking head - just batches of Reels made from old footage.",
   statViews: ["1,305,058", "Reels views"],
   statReach: ["889,837", "accounts reached"],
-  statsBest: "Best video — 361K views.",
+  statsBest: "Best video - 361K views.",
   resultsEyebrow: "What happens after posting",
   resultsTitle: "Trial Reels work for you.",
   results: [
@@ -353,7 +353,7 @@ const en: Content = {
   getEyebrow: "What's inside",
   getTitle: "An account that does the work.",
   getText:
-    "Upload videos from your gallery and the service takes it from there. Nothing to install — it all runs in the browser.",
+    "Upload videos from your gallery and the service takes it from there. Nothing to install - it all runs in the browser.",
   getItems: [
     {
       t: "Footage sorting",
@@ -378,11 +378,11 @@ const en: Content = {
   memesEyebrow: "A section of its own",
   memesTitle: "Reach reels that take off.",
   memesText: [
-    "A clip where you just look at the camera, a line over it — then a hard cut to the second shot. ",
+    "A clip where you just look at the camera, a line over it - then a hard cut to the second shot. ",
     "That cut is what keeps people watching",
     ". The cabinet builds these on its own.",
   ],
-  memesDemoNote: "Examples from our own reach-reel library — filmed and cut by us.",
+  memesDemoNote: "Examples from our own reach-reel library - filmed and cut by us.",
   memesItems: [
     {
       t: "Our own reach-reel library",
@@ -402,15 +402,15 @@ const en: Content = {
   faq: [
     [
       "Do I need to show my face or record my voice?",
-      "No. Videos from your camera roll are enough. The hook appears as on-screen text — no talking head, no voiceover.",
+      "No. Videos from your camera roll are enough. The hook appears as on-screen text - no talking head, no voiceover.",
     ],
     [
       "I don't have nice videos. What should I do?",
-      "Check your camera roll: trips, sunsets, the road, coffee, nature. If there's nothing — go for a walk and film a few short clips.",
+      "Check your camera roll: trips, sunsets, the road, coffee, nature. If there's nothing - go for a walk and film a few short clips.",
     ],
     [
       "What does it cost?",
-      "The first batch is free: sign up and take three finished reels with a watermark. After that it is 1,590 ₽ a month, cancel anytime. You don't need your own AI subscription — the hooks are written on our side.",
+      "The first batch is free: sign up and take three finished reels with a watermark. After that it is 1,590 ₽ a month, cancel anytime. You don't need your own AI subscription - the hooks are written on our side.",
     ],
     [
       "Do I need to install anything?",
@@ -445,7 +445,7 @@ const en: Content = {
   name: "Name",
   namePh: "What should we call you",
   emailHint: [
-    "Access will be sent to this inbox — ",
+    "Access will be sent to this inbox - ",
     "double-check your email",
     " and your spam folder.",
   ],
