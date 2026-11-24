@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.57",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Знакомство теперь идёт как чат: вопросы по одному, ответ можно выбрать кнопкой или написать, а любой прошлый ответ - поправить",
+        "Можно прислать ссылку на Telegram-канал, Instagram или сайт - сервис посмотрит, что там, и подскажет, что подтянуть в шапке",
+        "Направление сервис определяет сам, а в конце сразу готовит заголовки, хуки и сценарии под тебя. Пройти заново можно в «Профиле»",
+      ],
+      en: [
+        "Onboarding is now a chat: one question at a time, answer with a button or your own words, and edit any previous answer",
+        "Send a link to your Telegram channel, Instagram or website and the service will review it and suggest what to improve",
+        "The service detects your focus itself and prepares headlines, hooks and scripts for you. You can retake it in Profile",
+      ],
+    },
+  },
+  {
     version: "1.56",
     date: "2026-11-25",
     bullets: {

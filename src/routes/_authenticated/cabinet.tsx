@@ -19,6 +19,7 @@ import { AccountMenu } from "@/components/cabinet/AccountMenu";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { CabinetNav, CabinetTabBar, isReelsScreen } from "@/components/cabinet/CabinetNav";
 import { NewUserFunnel } from "@/components/cabinet/NewUserFunnel";
+import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
@@ -235,6 +236,8 @@ function CabinetPage() {
   const [connectSubmittingId, setConnectSubmittingId] = useState<string | null>(null);
   /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
+  /** Онбординг-чат поверх кабинета: «Пройти онбординг заново» в «Профиле». */
+  const [onboardingOpen, setOnboardingOpen] = useState<null | "fresh" | "refine">(null);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
   const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
@@ -1465,6 +1468,24 @@ function CabinetPage() {
               </Button>
             </div>
           )}
+          {onboardingOpen && (
+            <div
+              className="fixed inset-0 z-[60] overflow-y-auto bg-background"
+              role="dialog"
+              aria-modal="true"
+              aria-label={t.onboardingChat.title}
+            >
+              <OnboardingChat
+                variant="overlay"
+                start={onboardingOpen}
+                onClose={() => setOnboardingOpen(null)}
+                onDone={(b) => {
+                  patchBrief(b);
+                  setOnboardingOpen(null);
+                }}
+              />
+            </div>
+          )}
           {loaded && screen === "onboard" && (
             <NewUserFunnel
               state={funnel}
@@ -1814,6 +1835,8 @@ function CabinetPage() {
               tiktokUsername={tiktok?.username ?? ""}
               autopostActive={autopostActive}
               onOpenPlan={openSubscription}
+              onRerunOnboarding={() => setOnboardingOpen("fresh")}
+              onRefineOnboarding={() => setOnboardingOpen("refine")}
               igBusy={igBusy}
               igError={igError}
               igErrorText={socialStatus.instagram?.errorText ?? null}

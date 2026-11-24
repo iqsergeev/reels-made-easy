@@ -322,6 +322,8 @@ async function hooksFor(args: {
  * null - хотя бы одна история не написалась: сборка уйдёт простой.
  */
 async function scenarioAssetsFor(args: {
+  /** Прошёл онбординг-чат: истории - явно условные примеры, без выдуманных клиентов и цифр. */
+  honest?: boolean;
   db: Db;
   userId: string;
   items: readonly AutopilotBacking[];
@@ -355,6 +357,7 @@ async function scenarioAssetsFor(args: {
     about: args.profile?.about ?? "",
     lang: args.lang,
     handle,
+    honest: Boolean(args.honest),
   };
   try {
     const { generateScenarioItem } = await import("./scenario-reels.server");
@@ -517,8 +520,14 @@ export async function runGalleryAutopilot(args: {
   const reelType = await loadAutopilotReelType(args.db as never, args.userId);
   let style: ReelStyle = nextAutopilotReelStyle(reelType.type, reelType.last);
   let assets: RegularBatchAsset[] | null = null;
+  // Онбординг-чат: его заголовки идут в сборки первыми, сценарные - без выдуманных историй.
+  const { loadOnboardingAutopilot, freshOnboardingHeadlines, markOnboardingHeadlinesUsed } = await import(
+    "./onboarding-autopilot.server"
+  );
+  const onboarding = await loadOnboardingAutopilot(args.userId);
   if (style === "scenario") {
     assets = await scenarioAssetsFor({
+      honest: Boolean(onboarding?.completed),
       db: args.db,
       userId: args.userId,
       items: claimedItems,
@@ -544,11 +553,14 @@ export async function runGalleryAutopilot(args: {
     });
     const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
     const usedHooks = await usedHooksByPath(args.db, uniquePaths);
+    const saved = freshOnboardingHeadlines(onboarding, claimedItems.length).map((hook) => hookForVideo(hook));
     const hooks = assignUnusedHooks({
       paths: claimedItems.map((item) => item.path),
-      pool: [...generated, ...templates].map((hook) => hookForVideo(hook)),
+      pool: [...saved, ...generated.map((hook) => hookForVideo(hook)), ...templates.map((hook) => hookForVideo(hook))],
       usedByPath: usedHooks,
     });
+    const takenSaved = saved.filter((hook) => hooks.includes(hook)).length;
+    if (onboarding && takenSaved > 0) await markOnboardingHeadlinesUsed(args.userId, onboarding.used + takenSaved);
     const words = codeWordsForAutopilot(
       parseCodeWordMode(profile?.code_word_mode),
       profile?.code_word,

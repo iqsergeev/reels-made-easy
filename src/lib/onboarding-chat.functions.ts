@@ -1,0 +1,364 @@
+/**
+ * Онбординг-чат: состояние хранится на сервере (onboarding_chats, миграция 0045),
+ * поэтому чат продолжается с того же места на любом устройстве.
+ * Каждый ход - onboardingChatAct: сервер сам читает ссылки, определяет направление
+ * и пишет результаты; браузер присылает только ответы человека.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { NICHE_IDS } from "./cabinet-content";
+import { isMissingRelation } from "./reach-section";
+import {
+  ONB_AI_CALLS_PER_DAY,
+  ONB_ANSWER_MAX,
+  ONB_REFINE_MAX,
+  ONB_START,
+  ONB_STEPS,
+  ONB_TEXT_STEPS,
+  onbBrief,
+  onbReduce,
+  parseLinks,
+  parseOnboardingState,
+  type OnbState,
+} from "./onboarding-chat";
+
+export type OnboardingChatResult =
+  | { ok: true; available: boolean; state: OnbState; completedAt: string | null }
+  | { ok: false; error: string; code?: "limit" | "no_links" | "failed"; state?: OnbState };
+
+type Row = {
+  state: unknown;
+  completed_at: string | null;
+  ai_calls: number;
+  ai_calls_day: string | null;
+};
+
+async function admin() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+async function loadRow(userId: string): Promise<{ row: Row | null; missing: boolean }> {
+  const db = await admin();
+  const { data, error } = await db
+    .from("onboarding_chats" as never)
+    .select("state, completed_at, ai_calls, ai_calls_day")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    if (isMissingRelation(error)) return { row: null, missing: true };
+    throw new Error(error.message);
+  }
+  return { row: (data as Row | null) ?? null, missing: false };
+}
+
+async function saveRow(
+  userId: string,
+  patch: Partial<Omit<Row, "state">> & { state: OnbState; headlines_used?: number },
+): Promise<void> {
+  const db = await admin();
+  const { error } = await db
+    .from("onboarding_chats" as never)
+    .upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() } as never, {
+      onConflict: "user_id",
+    });
+  if (error) throw new Error(error.message);
+}
+
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+/** Дневной лимит разборов ссылок и генераций: true - можно, счётчик уже увеличен в patch. */
+function takeAiCall(row: Row | null): {
+  ok: boolean;
+  patch: Pick<Row, "ai_calls" | "ai_calls_day">;
+} {
+  const day = today();
+  const used = row && row.ai_calls_day === day ? row.ai_calls : 0;
+  if (used >= ONB_AI_CALLS_PER_DAY)
+    return { ok: false, patch: { ai_calls: used, ai_calls_day: day } };
+  return { ok: true, patch: { ai_calls: used + 1, ai_calls_day: day } };
+}
+
+/** Состояние чата. available=false - таблицы ещё нет (миграция не применена). */
+export const getOnboardingChat = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<OnboardingChatResult> => {
+    try {
+      const { row, missing } = await loadRow(context.userId);
+      if (missing)
+        return { ok: true, available: false, state: { ...ONB_START }, completedAt: null };
+      return {
+        ok: true,
+        available: true,
+        state: parseOnboardingState(row?.state),
+        completedAt: row?.completed_at ?? null,
+      };
+    } catch (e) {
+      console.error("onboarding chat load failed", e instanceof Error ? e.message : e);
+      return { ok: false, error: "Не получилось загрузить чат. Попробуй ещё раз.", code: "failed" };
+    }
+  });
+
+const stepEnum = z.enum(ONB_STEPS);
+const textStepEnum = z.enum(ONB_TEXT_STEPS);
+
+const action = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("answer"),
+    step: textStepEnum,
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(ONB_ANSWER_MAX * 2),
+  }),
+  z.object({ type: z.literal("skip"), step: stepEnum }),
+  z.object({ type: z.literal("tone"), tone: z.enum(["ty", "vy"]) }),
+  z.object({ type: z.literal("links"), text: z.string().max(1200) }),
+  z.object({ type: z.literal("detect") }),
+  z.object({ type: z.literal("confirm") }),
+  z.object({ type: z.literal("change") }),
+  z.object({
+    type: z.literal("pick"),
+    niche: z.enum(NICHE_IDS),
+    subtype: z.string().max(80).default(""),
+  }),
+  z.object({ type: z.literal("generate") }),
+  z.object({ type: z.literal("refine"), text: z.string().trim().min(1).max(ONB_REFINE_MAX) }),
+  z.object({ type: z.literal("refine_ok") }),
+  z.object({ type: z.literal("reopen_refine") }),
+  z.object({ type: z.literal("goto"), step: stepEnum }),
+  z.object({ type: z.literal("complete") }),
+  z.object({ type: z.literal("restart") }),
+]);
+
+export type OnboardingChatAction = z.infer<typeof action>;
+
+/** Один ход чата: ответ, пропуск, ссылки, направление, генерация, завершение. */
+export const onboardingChatAct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ action, lang: z.enum(["ru", "en"]).default("ru") }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<OnboardingChatResult> => {
+    const en = data.lang === "en";
+    const fail = (
+      error: string,
+      code: "limit" | "no_links" | "failed",
+      state?: OnbState,
+    ): OnboardingChatResult => ({
+      ok: false,
+      error,
+      code,
+      ...(state ? { state } : {}),
+    });
+    let loaded: { row: Row | null; missing: boolean };
+    try {
+      loaded = await loadRow(context.userId);
+    } catch (e) {
+      console.error("onboarding chat load failed", e instanceof Error ? e.message : e);
+      return fail(
+        en ? "Could not save. Try again." : "Не получилось сохранить. Попробуй ещё раз.",
+        "failed",
+      );
+    }
+    if (loaded.missing)
+      return fail(en ? "Onboarding is not available yet." : "Онбординг пока недоступен.", "failed");
+    const row = loaded.row;
+    let state = parseOnboardingState(row?.state);
+    const a = data.action;
+    let extra: Partial<Omit<Row, "state">> & { headlines_used?: number } = {};
+
+    try {
+      switch (a.type) {
+        case "answer":
+          state = onbReduce(state, { type: "answer", step: a.step, text: a.text });
+          break;
+        case "skip":
+          state = onbReduce(state, { type: "skip", step: a.step });
+          break;
+        case "tone":
+          state = onbReduce(state, { type: "tone", tone: a.tone });
+          break;
+        case "links": {
+          const links = parseLinks(a.text);
+          if (!links.length) {
+            return fail(
+              en
+                ? "I could not find a link. Paste a full address like t.me/channel."
+                : "Не нашёл ссылку. Пришли адрес целиком, например t.me/канал.",
+              "no_links",
+              state,
+            );
+          }
+          const quota = takeAiCall(row);
+          if (!quota.ok)
+            return fail(
+              en
+                ? "Daily limit reached. Try tomorrow or skip this step."
+                : "На сегодня лимит разборов исчерпан. Пропусти шаг или попробуй завтра.",
+              "limit",
+              state,
+            );
+          extra = { ...quota.patch };
+          const { analyzeLinks } = await import("./onboarding-chat.server");
+          const report = await analyzeLinks(links, data.lang);
+          state = onbReduce(state, { type: "links", links, report });
+          break;
+        }
+        case "detect": {
+          if (state.step !== "direction") break;
+          const { detectDirection } = await import("./onboarding-chat.server");
+          const d = await detectDirection(state);
+          state = onbReduce(state, { type: "detected", direction: d });
+          break;
+        }
+        case "confirm":
+          state = onbReduce(state, { type: "confirm" });
+          break;
+        case "change":
+          state = onbReduce(state, { type: "change" });
+          break;
+        case "pick":
+          state = onbReduce(state, { type: "pick", niche: a.niche, subtype: a.subtype });
+          break;
+        case "generate": {
+          if (state.step !== "results" || !state.direction?.confirmed) break;
+          const quota = takeAiCall(row);
+          if (!quota.ok)
+            return fail(
+              en
+                ? "Daily limit reached. Try tomorrow."
+                : "На сегодня лимит генераций исчерпан. Попробуй завтра.",
+              "limit",
+              state,
+            );
+          extra = { ...quota.patch };
+          const { generateOnboardingResults } = await import("./onboarding-chat.server");
+          const results = await generateOnboardingResults(state, data.lang);
+          state = onbReduce(state, { type: "results", results });
+          break;
+        }
+        case "refine": {
+          if (!state.direction?.confirmed) break;
+          const quota = takeAiCall(row);
+          if (!quota.ok)
+            return fail(
+              en
+                ? "Daily limit reached. Try tomorrow."
+                : "На сегодня лимит уточнений исчерпан. Попробуй завтра.",
+              "limit",
+              state,
+            );
+          extra = { ...quota.patch };
+          const { refineProfile, generateOnboardingResults } =
+            await import("./onboarding-chat.server");
+          const upd = await refineProfile(state, a.text);
+          // Модель не ответила: уточнение всё равно сохраняем - оно уйдёт в контекст генерации.
+          state = onbReduce(state, {
+            type: "refined",
+            text: a.text,
+            answers: upd?.answers ?? {},
+            direction: upd?.direction ?? null,
+          });
+          // Тексты уже были - переписываем их под исправленный профиль.
+          if (state.results) {
+            const results = await generateOnboardingResults(state, data.lang);
+            state = { ...onbReduce(state, { type: "results", results }), step: "refine" };
+            extra.headlines_used = 0;
+          }
+          // Чат уже пройден (уточнение из «Профиля»): профиль обновляем сразу.
+          if (state.completedAt) {
+            const saved = await saveProfile(context.supabase, state);
+            if (!saved)
+              return fail(
+                en
+                  ? "Could not save your profile. Try again."
+                  : "Не получилось сохранить профиль. Попробуй ещё раз.",
+                "failed",
+                state,
+              );
+          }
+          break;
+        }
+        case "refine_ok":
+          state = onbReduce(state, { type: "refine_ok" });
+          break;
+        case "reopen_refine":
+          state = onbReduce(state, { type: "reopen_refine" });
+          break;
+        case "goto":
+          state = onbReduce(state, { type: "goto", step: a.step });
+          extra = { completed_at: null };
+          break;
+        case "restart":
+          state = onbReduce(state, { type: "restart" });
+          extra = { completed_at: null };
+          break;
+        case "complete": {
+          if (!state.direction?.confirmed || !state.results) break;
+          const at = new Date().toISOString();
+          const saved = await saveProfile(context.supabase, state);
+          if (!saved)
+            return fail(
+              en
+                ? "Could not save your profile. Try again."
+                : "Не получилось сохранить профиль. Попробуй ещё раз.",
+              "failed",
+              state,
+            );
+          state = onbReduce(state, { type: "complete", at });
+          extra = { completed_at: at, headlines_used: 0 };
+          break;
+        }
+      }
+      await saveRow(context.userId, { state, ...extra });
+      return { ok: true, available: true, state, completedAt: state.completedAt };
+    } catch (e) {
+      console.error("onboarding chat step failed", a.type, e instanceof Error ? e.message : e);
+      return fail(
+        en ? "Something went wrong. Try again." : "Что-то пошло не так. Попробуй ещё раз.",
+        "failed",
+        parseOnboardingState(row?.state),
+      );
+    }
+  });
+
+type UserDb = {
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ error: { message: string } | null }>;
+};
+
+/** Направление, подтип и бриф - в профиль, своими правами пользователя (те же функции, что у «Профиля»). */
+async function saveProfile(supabase: unknown, state: OnbState): Promise<boolean> {
+  const db = supabase as UserDb;
+  const d = state.direction!;
+  const brief = onbBrief(state);
+  const site = state.links[0]?.url ?? "";
+  const niche = await db.rpc("set_profile_niche", {
+    p_niche: d.niche,
+    p_subtype: d.subtype || null,
+  });
+  if (niche.error) {
+    console.error("onboarding save direction failed", niche.error.message);
+    return false;
+  }
+  const res = await db.rpc("set_profile_brief", {
+    p_about: brief.about,
+    p_site_url: site,
+    p_product: brief.product,
+    p_audience: brief.audience,
+    p_tone: brief.tone,
+    p_notes: brief.notes,
+  });
+  if (res.error) {
+    console.error("onboarding save brief failed", res.error.message);
+    return false;
+  }
+  return true;
+}

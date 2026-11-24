@@ -1,3 +1,5 @@
+import { MessagesSquare, PencilLine } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
@@ -38,6 +40,10 @@ export type ProfileSettingsProps = {
   onOpenPlan?: () => void;
   /** false - не грузить реферальный блок (тесты без сервера). */
   showReferral?: boolean;
+  /** «Пройти онбординг заново»: открывает онбординг-чат поверх кабинета. */
+  onRerunOnboarding?: (() => void) | undefined;
+  /** «Уточнить»: открыть шаг уточнения пройденного чата. */
+  onRefineOnboarding?: (() => void) | undefined;
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
   autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void }) | undefined;
 };
@@ -72,6 +78,27 @@ export function ProfileSettings(p: ProfileSettingsProps) {
 
       <div id={profileAnchor("niche")} className="mt-7 scroll-mt-20">
         <NicheCard brief={p.brief} onChange={p.onBriefChange} onSave={p.onBriefSave} />
+        {p.onRerunOnboarding && (
+          <section
+            aria-label={t.onboardingChat.profileTitle}
+            className="-mt-2 mb-6 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:p-5"
+            data-testid="profile-onboarding"
+          >
+            <p className="text-sm text-muted-foreground">{t.onboardingChat.profileLead}</p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              {p.onRefineOnboarding && (
+                <Button variant="outline" size="lg" className="min-h-12 w-full sm:w-auto" onClick={p.onRefineOnboarding}>
+                  <PencilLine aria-hidden="true" />
+                  {t.onboardingChat.profileRefine}
+                </Button>
+              )}
+              <Button variant="outline" size="lg" className="min-h-12 w-full sm:w-auto" onClick={p.onRerunOnboarding}>
+                <MessagesSquare aria-hidden="true" />
+                {t.onboardingChat.profileButton}
+              </Button>
+            </div>
+          </section>
+        )}
       </div>
 
       <SocialNetworksCard

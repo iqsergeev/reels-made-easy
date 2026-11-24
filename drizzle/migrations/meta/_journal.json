@@ -316,6 +316,13 @@
       "when": 1795017000044,
       "tag": "0044_niche_directions",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1795018000045,
+      "tag": "0045_onboarding_chat",
+      "breakpoints": true
     }
   ]
 }
