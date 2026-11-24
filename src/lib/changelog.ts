@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.55",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "В меню появился раздел «Статистика»: просмотры, кодовые слова и комментарии за 7, 30 или 90 дней со сравнением с прошлым периодом",
+        "Цифры видно отдельно по Instagram и TikTok, а воронка показывает путь от просмотра до комментария",
+        "Если соцсеть ещё не отдала цифры, честно пишем «Нет данных»",
+      ],
+      en: [
+        "New Statistics section in the menu: views, code words and comments for 7, 30 or 90 days compared with the previous period",
+        "Numbers are split by Instagram and TikTok, and a funnel shows the path from a view to a comment",
+        "When a social network has not shared the numbers yet, we say No data",
+      ],
+    },
+  },
+  {
     version: "1.54",
     date: "2026-11-25",
     bullets: {
