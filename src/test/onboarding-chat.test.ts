@@ -142,7 +142,7 @@ describe("onboarding chat flow", () => {
       niche: "realty",
       subtype: "broker",
       confirmed: true,
-      source: "user",
+      source: "ai",
     });
     expect(s.refinements).toHaveLength(1);
     s = onbReduce(s, {
