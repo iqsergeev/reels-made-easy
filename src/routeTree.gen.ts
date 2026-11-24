@@ -18,6 +18,7 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as LovableAuthEmailRouteImport } from './routes/lovable/auth-email'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
@@ -74,6 +75,11 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   id: '/cabinet',
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const LovableAuthEmailRoute = LovableAuthEmailRouteImport.update({
+  id: '/lovable/auth-email',
+  path: '/lovable/auth-email',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
   id: '/api/public/lava-offer',
@@ -151,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/lovable/auth-email': typeof LovableAuthEmailRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -173,6 +180,7 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/lovable/auth-email': typeof LovableAuthEmailRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -197,6 +205,7 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/lovable/auth-email': typeof LovableAuthEmailRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
@@ -221,6 +230,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/cabinet'
+    | '/lovable/auth-email'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/worker/autopilot-refill'
@@ -243,6 +253,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/cabinet'
+    | '/lovable/auth-email'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/worker/autopilot-refill'
@@ -266,6 +277,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/_authenticated/cabinet'
+    | '/lovable/auth-email'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/worker/autopilot-refill'
@@ -289,6 +301,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  LovableAuthEmailRoute: typeof LovableAuthEmailRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
@@ -367,6 +380,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/cabinet'
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/lovable/auth-email': {
+      id: '/lovable/auth-email'
+      path: '/lovable/auth-email'
+      fullPath: '/lovable/auth-email'
+      preLoaderRoute: typeof LovableAuthEmailRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/api/public/lava-offer': {
       id: '/api/public/lava-offer'
@@ -475,6 +495,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  LovableAuthEmailRoute: LovableAuthEmailRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
