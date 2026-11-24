@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Copy, Download, LoaderCircle, Lock, Scissors, Trash2 } from "lucide-react";
+import {
+  CalendarPlus,
+  Check,
+  Copy,
+  Download,
+  LoaderCircle,
+  Lock,
+  Scissors,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -16,19 +26,55 @@ import {
   type VideoCutClip,
   type VideoCutJob,
 } from "@/lib/video-cuts.functions";
+import { placeVideoCutClips } from "@/lib/video-cuts-calendar.functions";
+import type { CutPlaceError } from "@/lib/video-cuts-calendar";
+import { publishOutputs } from "@/lib/cabinet.functions";
+import {
+  DEFAULT_SLOT_TIMES,
+  formatSlotStamp,
+  moscowDateKey,
+  moscowSlotUtc,
+} from "@/lib/calendar-slots";
+import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
+import { publishErrorMessage } from "@/lib/publish-status";
+import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
+import type { InstagramReelsSetting } from "@/lib/instagram-trial";
+import { lockedNetworks, withoutLocked } from "@/lib/account-addons";
+import { PublishTargetsDialog } from "./PublishTargetsDialog";
+import { errorLabels } from "./CalendarReelCard";
+import { usePublishAccess } from "./publish-access-context";
+import { useReelsModeDefault } from "./reels-mode-context";
 
 const POLL_MS = 8000;
 
+const NO_NETWORKS: ConnectedNetworks = { instagram: null, tiktok: null };
+
+/** Публикация и календарь для клипов (0042): то же, что у «Опубликовать» в календаре. */
+export type VideoCutsPublishProps = {
+  /** Подключённые соцсети - как у карточки календаря. */
+  connected?: ConnectedNetworks;
+  /** Время слотов из «Профиля» (по Москве). */
+  slots?: readonly string[];
+  music?: InstagramMusicApi;
+  /** Открыть «Профиль» → соцсети, чтобы подключить аккаунт. */
+  onOpenNetworks?: () => void;
+  onOpenCalendar?: () => void;
+  /** Клипы поставили в календарь или отправили в публикацию - обновить кабинет. */
+  onCalendarChanged?: () => void;
+};
+
 /**
  * «Нарезка видео»: ссылка на YouTube → воркер режет 3-5 клипов 1080×1920 → человек
- * смотрит, правит подписи, отмечает нужные и скачивает. Ничего не публикуется само.
+ * смотрит, правит подписи, отмечает нужные и сам решает: скачать, поставить в календарь
+ * или опубликовать сейчас. Ничего не публикуется само, автопилот клипы не трогает.
  */
 export function VideoCutsStudio({
   locked = false,
   onOpenPlan,
-}: { locked?: boolean; onOpenPlan?: () => void } = {}) {
+  ...publish
+}: { locked?: boolean; onOpenPlan?: () => void } & VideoCutsPublishProps = {}) {
   if (locked) return <VideoCutsLocked onOpenPlan={onOpenPlan} />;
-  return <VideoCutsWork />;
+  return <VideoCutsWork publish={publish} />;
 }
 
 /**
@@ -84,7 +130,7 @@ function VideoCutsLocked({ onOpenPlan }: { onOpenPlan?: (() => void) | undefined
   );
 }
 
-function VideoCutsWork() {
+function VideoCutsWork({ publish }: { publish: VideoCutsPublishProps }) {
   const t = useT();
   const start = useServerFn(startVideoCut);
   const list = useServerFn(listVideoCuts);
@@ -195,12 +241,12 @@ function VideoCutsWork() {
       {jobs && jobs.length === 0 && (
         <p className="mt-6 text-sm text-muted-foreground">{t.videoCuts.empty}</p>
       )}
-      {latest && <CutJobCard key={latest.id} job={latest} onChanged={refresh} />}
+      {latest && <CutJobCard key={latest.id} job={latest} onChanged={refresh} publish={publish} />}
       {older.length > 0 && (
         <>
           <h3 className="mt-10 text-[17px] font-semibold">{t.videoCuts.history}</h3>
           {older.map((job) => (
-            <CutJobCard key={job.id} job={job} onChanged={refresh} compact />
+            <CutJobCard key={job.id} job={job} onChanged={refresh} publish={publish} compact />
           ))}
         </>
       )}
@@ -211,14 +257,43 @@ function VideoCutsWork() {
 function CutJobCard({
   job,
   onChanged,
+  publish,
   compact = false,
 }: {
   job: VideoCutJob;
   onChanged: () => Promise<void>;
+  publish: VideoCutsPublishProps;
   compact?: boolean;
 }) {
   const t = useT();
   const remove = useServerFn(deleteVideoCut);
+  const place = useServerFn(placeVideoCutClips);
+  const publishReels = useServerFn(publishOutputs);
+  const saveClip = useServerFn(saveVideoCutClip);
+  const reelsDefault = useReelsModeDefault();
+  const access = usePublishAccess();
+  const networks = publish.connected ?? NO_NETWORKS;
+  const lockedList = lockedNetworks(networks, access);
+  const openNetworks = withoutLocked(networks, lockedList) as ConnectedNetworks;
+  const anyConnected = Boolean(networks.instagram || networks.tiktok || networks.facebook);
+  const anyOpen = Boolean(openNetworks.instagram || openNetworks.tiktok || openNetworks.facebook);
+  /** Есть аккаунты, но все без доплаты: только «Скачать» и «Скопировать подпись». */
+  const addonOnly = anyConnected && !anyOpen && lockedList.length > 0;
+  const slotTimes = publish.slots?.length ? publish.slots : DEFAULT_SLOT_TIMES;
+  /** Несохранённые правки подписей: перед календарём и публикацией сохраняем их. */
+  const drafts = useRef(new Map<string, string>());
+  const [dialog, setDialog] = useState<"calendar" | "now" | null>(null);
+  const [whenMode, setWhenMode] = useState<"nearest" | "at">("nearest");
+  const [day, setDay] = useState(() => moscowDateKey());
+  const [time, setTime] = useState<string>(() => slotTimes[0] ?? "09:00");
+  const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
+  const [musicNeedFacebook, setMusicNeedFacebook] = useState(false);
+  const [notice, setNotice] = useState<{
+    kind: "ok" | "error";
+    text: string;
+    calendar?: boolean;
+  } | null>(null);
   const [clips, setClips] = useState<VideoCutClip[]>(job.clips);
   const [open, setOpen] = useState(!compact);
   const [confirm, setConfirm] = useState(false);
@@ -227,6 +302,163 @@ function CutJobCard({
 
   const picked = clips.filter((c) => c.selected);
   const title = job.title || job.sourceUrl;
+  /** Выбранные, которых ещё нет в календаре. */
+  const toPlace = picked.filter((c) => !c.calendar);
+  /** Выбранные, которые ещё не ушли в соцсети. */
+  const toPublish = picked.filter(
+    (c) => c.calendar?.publishStatus !== "published" && c.calendar?.publishStatus !== "scheduled",
+  );
+
+  const placeError = (code: CutPlaceError): string =>
+    code === "past"
+      ? t.videoCuts.errPast
+      : code === "calendar_full"
+        ? t.videoCuts.errCalendarFull
+        : code === "subscription_required"
+          ? t.videoCuts.errPaid
+          : t.videoCuts.errCalendar;
+
+  /** Подписи, которые поправили, но не сохранили, - сохраняем перед отправкой. */
+  const flushDrafts = async (list: VideoCutClip[]) => {
+    for (const c of list) {
+      const draft = drafts.current.get(c.id);
+      if (draft === undefined || draft.trim() === c.caption.trim() || !draft.trim()) continue;
+      const res = await saveClip({ data: { clipId: c.id, caption: draft } });
+      if (res.ok) {
+        drafts.current.delete(c.id);
+        setClips((cur) => cur.map((x) => (x.id === c.id ? { ...x, caption: res.caption } : x)));
+      }
+    }
+  };
+
+  const openDialog = (kind: "calendar" | "now") => {
+    setDialogError(null);
+    setMusicNeedFacebook(false);
+    setNotice(null);
+    if (kind === "calendar") {
+      setWhenMode("nearest");
+      setDay(moscowDateKey());
+      setTime(slotTimes[0] ?? "09:00");
+    }
+    setDialog(kind);
+  };
+
+  const pickedAt = (): string | undefined => {
+    const [y, m, d] = day.split("-").map(Number);
+    if (!y || !m || !d) return undefined;
+    return moscowSlotUtc({ year: y, month: m, day: d }, time).toISOString();
+  };
+
+  const toCalendar = async (
+    platforms: PublishNetwork[],
+    track?: MusicChoice,
+    reels?: InstagramReelsSetting,
+  ) => {
+    if (!toPlace.length) return;
+    setBusy(true);
+    setDialogError(null);
+    try {
+      await flushDrafts(toPlace);
+      const at = whenMode === "at" ? pickedAt() : undefined;
+      if (whenMode === "at" && (!at || Date.parse(at) <= Date.now())) {
+        setDialogError(t.videoCuts.errPast);
+        return;
+      }
+      const res = await place({
+        data: {
+          jobId: job.id,
+          clipIds: toPlace.map((c) => c.id),
+          mode: whenMode,
+          ...(at ? { at } : {}),
+        },
+      });
+      if (!res.ok) {
+        setDialogError(placeError(res.error));
+        return;
+      }
+      const fresh = res.placements.filter((p) => toPlace.some((c) => c.id === p.clipId));
+      let text = t.videoCuts.placedOk(fresh.length);
+      let kind: "ok" | "error" = "ok";
+      if (platforms.length && fresh.length) {
+        const pub = await publishReels({
+          data: {
+            batchId: res.batchId,
+            outputIds: fresh.map((p) => p.outputId),
+            mode: "schedule",
+            periodDays: 7,
+            platforms,
+            ...(track
+              ? { music: { audioId: track.audioId, keepVideoSound: track.keepVideoSound } }
+              : {}),
+            ...(reels ? { reels } : {}),
+          },
+        });
+        if (!pub.ok) {
+          text = t.videoCuts.placedPublishFailed;
+          kind = "error";
+        }
+      }
+      setDialog(null);
+      setNotice({ kind, text, calendar: true });
+      await onChanged();
+      publish.onCalendarChanged?.();
+    } catch {
+      setDialogError(t.videoCuts.errCalendar);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const publishNow = async (
+    platforms: PublishNetwork[],
+    track?: MusicChoice,
+    reels?: InstagramReelsSetting,
+  ) => {
+    if (!toPublish.length) return;
+    if (!platforms.length) {
+      setDialogError(t.calendar.publishEmpty);
+      return;
+    }
+    setBusy(true);
+    setDialogError(null);
+    try {
+      await flushDrafts(toPublish);
+      // Клипы не из календаря встают туда «на сейчас» - так публикация видна в календаре.
+      const res = await place({
+        data: { jobId: job.id, clipIds: toPublish.map((c) => c.id), mode: "now" },
+      });
+      if (!res.ok) {
+        setDialogError(placeError(res.error));
+        return;
+      }
+      const pub = await publishReels({
+        data: {
+          batchId: res.batchId,
+          outputIds: res.placements.map((p) => p.outputId),
+          mode: "now",
+          periodDays: 7,
+          platforms,
+          ...(track
+            ? { music: { audioId: track.audioId, keepVideoSound: track.keepVideoSound } }
+            : {}),
+          ...(reels ? { reels } : {}),
+        },
+      });
+      await onChanged();
+      publish.onCalendarChanged?.();
+      if (!pub.ok) {
+        setMusicNeedFacebook(pub.error === "music_login");
+        setDialogError(publishErrorMessage(pub.error, errorLabels(t)));
+        return;
+      }
+      setDialog(null);
+      setNotice({ kind: "ok", text: t.videoCuts.publishedOk, calendar: true });
+    } catch {
+      setDialogError(t.calendar.publishError);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const downloadPicked = async () => {
     for (const c of picked) {
@@ -356,6 +588,7 @@ function CutJobCard({
                 onChange={(next) =>
                   setClips((list) => list.map((c) => (c.id === next.id ? next : c)))
                 }
+                onDraft={(draft) => drafts.current.set(clip.id, draft)}
               />
             ))}
           </div>
@@ -372,7 +605,145 @@ function CutJobCard({
             >
               <Download aria-hidden="true" /> {t.videoCuts.downloadSelected(picked.length)}
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={toPlace.length === 0}
+              onClick={() => openDialog("calendar")}
+              data-testid="video-cuts-to-calendar"
+            >
+              <CalendarPlus aria-hidden="true" /> {t.videoCuts.toCalendar(toPlace.length)}
+            </Button>
+            {!addonOnly && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={toPublish.length === 0}
+                onClick={() => openDialog("now")}
+                data-testid="video-cuts-publish-now"
+              >
+                <Send aria-hidden="true" /> {t.videoCuts.publishNow(toPublish.length)}
+              </Button>
+            )}
           </div>
+          {addonOnly && (
+            <p
+              className="mt-2 text-[12px] leading-snug text-muted-foreground"
+              data-testid="video-cuts-addon-only"
+            >
+              {t.addons.unpaid}
+            </p>
+          )}
+          {picked.length > 0 && toPlace.length === 0 && (
+            <p className="mt-2 text-[12px] text-muted-foreground">
+              {t.videoCuts.alreadyInCalendar}
+            </p>
+          )}
+          {notice && (
+            <div
+              role={notice.kind === "error" ? "alert" : "status"}
+              className={`mt-3 flex flex-wrap items-center gap-2 text-[13px] ${notice.kind === "error" ? "text-destructive" : "text-brand"}`}
+            >
+              <span>{notice.text}</span>
+              {notice.calendar && publish.onOpenCalendar && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 px-2.5 text-[12px]"
+                  onClick={publish.onOpenCalendar}
+                >
+                  {t.videoCuts.openCalendar}
+                </Button>
+              )}
+            </div>
+          )}
+          <PublishTargetsDialog
+            open={dialog === "calendar"}
+            onOpenChange={(v) => !v && !busy && setDialog(null)}
+            title={t.videoCuts.calendarTitle}
+            confirmLabel={t.videoCuts.calendarConfirm}
+            allowEmpty
+            emptyHint={t.videoCuts.calendarOnlyHint}
+            connected={networks}
+            locked={lockedList}
+            mode="schedule"
+            busy={busy}
+            error={dialogError}
+            onConfirm={(platforms, track, reels) => void toCalendar(platforms, track, reels)}
+            {...(reelsDefault ? { reelsDefault } : {})}
+            {...(publish.music ? { music: publish.music, musicNeedFacebook } : {})}
+            {...(publish.onOpenNetworks ? { onOpenProfile: publish.onOpenNetworks } : {})}
+          >
+            <fieldset className="flex flex-col gap-2" disabled={busy}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`cut-when-${job.id}`}
+                  checked={whenMode === "nearest"}
+                  onChange={() => setWhenMode("nearest")}
+                  className="accent-[var(--peach)]"
+                />
+                {t.videoCuts.whenNearest}
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 text-sm">
+                <input
+                  type="radio"
+                  name={`cut-when-${job.id}`}
+                  checked={whenMode === "at"}
+                  onChange={() => setWhenMode("at")}
+                  className="accent-[var(--peach)]"
+                />
+                {t.videoCuts.whenPick}
+              </label>
+              {whenMode === "at" && (
+                <div className="flex flex-wrap gap-2 pl-6">
+                  <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                    {t.videoCuts.pickDay}
+                    <Input
+                      type="date"
+                      value={day}
+                      min={moscowDateKey()}
+                      onChange={(e) => setDay(e.target.value)}
+                      className="h-10 w-[170px]"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+                    {t.videoCuts.pickTime}
+                    <select
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className="h-10 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+                    >
+                      {slotTimes.map((slot) => (
+                        <option key={slot} value={slot}>
+                          {slot}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="w-full text-[12px] leading-snug text-muted-foreground">
+                    {t.videoCuts.pickHint}
+                  </p>
+                </div>
+              )}
+              <p className="pt-1 text-[15px] font-semibold">{t.videoCuts.calendarNetworks}</p>
+            </fieldset>
+          </PublishTargetsDialog>
+          <PublishTargetsDialog
+            open={dialog === "now"}
+            onOpenChange={(v) => !v && !busy && setDialog(null)}
+            connected={networks}
+            locked={lockedList}
+            mode="now"
+            busy={busy}
+            error={dialogError}
+            onConfirm={(platforms, track, reels) => void publishNow(platforms, track, reels)}
+            {...(reelsDefault ? { reelsDefault } : {})}
+            {...(publish.music ? { music: publish.music, musicNeedFacebook } : {})}
+            {...(publish.onOpenNetworks ? { onOpenProfile: publish.onOpenNetworks } : {})}
+          />
         </>
       )}
     </article>
@@ -382,9 +753,11 @@ function CutJobCard({
 function CutClipCard({
   clip,
   onChange,
+  onDraft,
 }: {
   clip: VideoCutClip;
   onChange: (clip: VideoCutClip) => void;
+  onDraft?: (draft: string) => void;
 }) {
   const t = useT();
   const save = useServerFn(saveVideoCutClip);
@@ -482,6 +855,7 @@ function CutClipCard({
         rows={5}
         onChange={(e) => {
           setDraft(e.target.value);
+          onDraft?.(e.target.value);
           setState("idle");
         }}
         className="mt-1 text-[13px] leading-snug"
@@ -520,6 +894,21 @@ function CutClipCard({
           </Button>
         )}
       </div>
+      {clip.calendar?.scheduledFor && (
+        <p
+          className="mt-2 text-[12px] leading-snug text-muted-foreground"
+          data-testid="video-cut-in-calendar"
+        >
+          {t.videoCuts.inCalendar(formatSlotStamp(clip.calendar.scheduledFor, t.locale))}
+          {clip.calendar.publishStatus === "scheduled"
+            ? ` · ${t.videoCuts.statusScheduled}`
+            : clip.calendar.publishStatus === "published"
+              ? ` · ${t.videoCuts.statusPublished}`
+              : clip.calendar.publishStatus === "failed"
+                ? ` · ${t.videoCuts.statusFailed}`
+                : ""}
+        </p>
+      )}
       {state === "saved" && !dirty && (
         <p className="mt-1 text-[12px] text-muted-foreground">{t.videoCuts.saved}</p>
       )}

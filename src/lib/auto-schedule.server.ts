@@ -97,6 +97,10 @@ export async function autoScheduleFreshOutputs(p: {
   const batchIds = [...new Set(eligible.map((row) => row.batch_id))];
   const { data: batches } = await p.admin.from("reel_batches").select("id, lang, kind").in("id", batchIds);
   const batchById = new Map((batches ?? []).map((batch) => [batch.id as string, batch]));
+  // Клипы из «Нарезки видео» (0042) автопилот не публикует: только по нажатию человека.
+  const autoEligible = eligible.filter((row) => batchById.get(row.batch_id)?.kind !== "cuts");
+  skipped += eligible.length - autoEligible.length;
+  if (!autoEligible.length) return { scheduled, skipped };
 
   type AssetRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
   let assets: AssetRow[] = [];
@@ -137,7 +141,7 @@ export async function autoScheduleFreshOutputs(p: {
   const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
 
   let musicIndex = 0;
-  for (const row of eligible) {
+  for (const row of autoEligible) {
     const when = row.scheduled_for;
     if (!when) {
       skipped += 1;

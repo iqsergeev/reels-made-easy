@@ -121,7 +121,7 @@ export async function queueRegularReelBatch(args: {
   if (!active) {
     const { data: counted, error: countError } = await supabase
       .from("reel_batches")
-      .select("source_count, status")
+      .select("source_count, status, kind")
       .eq("user_id", userId)
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {

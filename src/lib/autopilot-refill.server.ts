@@ -86,7 +86,7 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
 
   const { data: batches, error: batchError } = await supabaseAdmin
     .from("reel_batches")
-    .select("id")
+    .select("id, kind")
     .eq("user_id", userId)
     .eq("status", "ready");
   if (batchError) {
@@ -117,7 +117,10 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
     CALENDAR_MAX_REELS,
     postingSlots,
   );
-  const fresh = assigned.filter((slot) => slot.assigned && !slot.movedFrom);
+  // Клипы из «Нарезки видео» (0042) автопилот в календарь не ставит.
+  const cutsBatches = new Set((batches ?? []).filter((row) => row.kind === "cuts").map((row) => row.id));
+  const cutOutputs = new Set((outputs ?? []).filter((row) => cutsBatches.has(row.batch_id)).map((row) => row.id));
+  const fresh = assigned.filter((slot) => slot.assigned && !slot.movedFrom && !cutOutputs.has(slot.id));
   const wroteFresh = new Set<string>();
   if (fresh.length) {
     const results = await Promise.all(

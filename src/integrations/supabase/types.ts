@@ -770,6 +770,7 @@ export type Database = {
           id: string
           job_id: string
           object_path: string
+          output_id: string | null
           selected: boolean
           sequence: number
           start_sec: number
@@ -784,6 +785,7 @@ export type Database = {
           id?: string
           job_id: string
           object_path: string
+          output_id?: string | null
           selected?: boolean
           sequence: number
           start_sec: number
@@ -798,6 +800,7 @@ export type Database = {
           id?: string
           job_id?: string
           object_path?: string
+          output_id?: string | null
           selected?: boolean
           sequence?: number
           start_sec?: number
@@ -818,6 +821,7 @@ export type Database = {
       video_cut_jobs: {
         Row: {
           attempts: number
+          batch_id: string | null
           claimed_at: string | null
           created_at: string
           duration_sec: number | null
@@ -833,6 +837,7 @@ export type Database = {
         }
         Insert: {
           attempts?: number
+          batch_id?: string | null
           claimed_at?: string | null
           created_at?: string
           duration_sec?: number | null
@@ -848,6 +853,7 @@ export type Database = {
         }
         Update: {
           attempts?: number
+          batch_id?: string | null
           claimed_at?: string | null
           created_at?: string
           duration_sec?: number | null

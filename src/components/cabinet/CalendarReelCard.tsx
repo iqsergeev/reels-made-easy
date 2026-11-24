@@ -20,7 +20,7 @@ import { publishButtonState, publishErrorMessage, type PlatformPublication, type
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
-function errorLabels(t: {
+export function errorLabels(t: {
   calendar: {
     publishErrorKey: string;
     publishErrorQuota: string;
@@ -481,7 +481,9 @@ export function CalendarReelCard({
               ? t.calendar.typeReach
               : item.kind === "expert"
                 ? t.calendar.typeExpert
-                : item.style === "scenario"
+                : item.kind === "cuts"
+                  ? t.calendar.typeCuts
+                  : item.style === "scenario"
                   ? t.calendar.typeScenario
                   : t.calendar.typeRegular}
           </span>

@@ -529,7 +529,7 @@ export function AutopostCalendar({
             {CALENDAR_REEL_KINDS.map((kind) => (
               <li key={kind} className="inline-flex items-center gap-1.5">
                 <span className={cn("size-[7px] rounded-full", calendarReelDotClass(kind))} aria-hidden="true" />
-                {kind === "reach" ? t.calendar.typeReach : kind === "expert" ? t.calendar.typeExpert : t.calendar.typeRegular}
+                {kind === "reach" ? t.calendar.typeReach : kind === "expert" ? t.calendar.typeExpert : kind === "cuts" ? t.calendar.typeCuts : t.calendar.typeRegular}
               </li>
             ))}
           </ul>

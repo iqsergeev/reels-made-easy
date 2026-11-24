@@ -61,7 +61,8 @@ describe("calendar reel types", () => {
     expect(legend).toHaveTextContent("Охватный");
     expect(legend).toHaveTextContent("С заголовками");
     expect(legend).toHaveTextContent("Экспертный");
-    expect(legend.querySelectorAll("li")).toHaveLength(3);
+    expect(legend).toHaveTextContent("Нарезка");
+    expect(legend.querySelectorAll("li")).toHaveLength(4);
 
     const day = screen.getByRole("button", { name: "16, 3 ролика" });
     const dots = day.querySelectorAll("span.rounded-full");

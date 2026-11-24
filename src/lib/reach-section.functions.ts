@@ -149,7 +149,7 @@ async function usage(db: AuthDb, userId: string) {
   if (!active) {
     const { data: counted, error } = await db
       .from("reel_batches")
-      .select("source_count, status")
+      .select("source_count, status, kind")
       .eq("user_id", userId)
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (error) throw new Error("count reel batches failed");
