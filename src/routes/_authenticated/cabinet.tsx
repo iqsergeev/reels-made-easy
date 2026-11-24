@@ -20,6 +20,7 @@ import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBa
 import { CabinetNav, CabinetTabBar, isReelsScreen } from "@/components/cabinet/CabinetNav";
 import { NewUserFunnel } from "@/components/cabinet/NewUserFunnel";
 import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
+import { getOnboardingChat } from "@/lib/onboarding-chat.functions";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
@@ -112,6 +113,7 @@ import {
   FUNNEL_START,
   clearFunnel,
   readFunnel,
+  adjustFunnelForTier,
   resumeFunnel,
   shouldEnterFunnel,
   writeFunnel,
@@ -238,6 +240,7 @@ function CabinetPage() {
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
   /** Онбординг-чат поверх кабинета: «Пройти онбординг заново» в «Профиле». */
   const [onboardingOpen, setOnboardingOpen] = useState<null | "fresh" | "refine">(null);
+  const extendOffered = useRef(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
   const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
@@ -1003,7 +1006,13 @@ function CabinetPage() {
             hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
           });
         if (inFunnel) {
-          setFunnel(resumeFunnel(savedFunnel, funnelCtx));
+          setFunnel(
+            adjustFunnelForTier(
+              resumeFunnel(savedFunnel, funnelCtx),
+              st.plan === "active",
+              Boolean(st.niche),
+            ),
+          );
           setScreen("onboard");
         } else {
           setScreen("profile");
@@ -1022,7 +1031,13 @@ function CabinetPage() {
         );
         if (enterFunnel) {
           // Новый пользователь или начатая воронка: продолжаем с нужного шага.
-          setFunnel(resumeFunnel(savedFunnel, funnelCtx));
+          setFunnel(
+            adjustFunnelForTier(
+              resumeFunnel(savedFunnel, funnelCtx),
+              st.plan === "active",
+              Boolean(st.niche),
+            ),
+          );
           setScreen("onboard");
         } else if (openDay && canOpenCabinet) {
           setLibraryTab("calendar");
@@ -1067,6 +1082,24 @@ function CabinetPage() {
   useEffect(() => {
     void refresh(true);
   }, [refresh]);
+
+  // Подписчик, который уже прошёл бесплатный чат: предлагаем продолжить распаковку, не начиная заново.
+  useEffect(() => {
+    if (!loaded || plan !== "active" || screen === "onboard" || onboardingOpen || extendOffered.current)
+      return;
+    void getOnboardingChat().then((res) => {
+      if (
+        res.ok &&
+        res.state.tier === "paid" &&
+        !res.state.full &&
+        res.state.direction &&
+        (res.state.completedAt || res.state.answers.focus)
+      ) {
+        extendOffered.current = true;
+        setOnboardingOpen("refine");
+      }
+    });
+  }, [loaded, plan, screen, onboardingOpen]);
 
   /** Открыли «Настройки профиля» на разделе (Instagram, тариф, аккаунт) — прокручиваем к нему. */
   useEffect(() => {
@@ -1478,6 +1511,7 @@ function CabinetPage() {
               <OnboardingChat
                 variant="overlay"
                 start={onboardingOpen}
+                onOpenPlan={openSubscription}
                 onClose={() => setOnboardingOpen(null)}
                 onDone={(b) => {
                   patchBrief(b);
@@ -1490,6 +1524,8 @@ function CabinetPage() {
             <NewUserFunnel
               state={funnel}
               onState={setFunnel}
+              paid={plan === "active"}
+              onOpenPlan={openSubscription}
               store={backingStore}
               brief={brief}
               onBriefChange={patchBrief}
@@ -1836,7 +1872,7 @@ function CabinetPage() {
               autopostActive={autopostActive}
               onOpenPlan={openSubscription}
               onRerunOnboarding={() => setOnboardingOpen("fresh")}
-              onRefineOnboarding={() => setOnboardingOpen("refine")}
+              onRefineOnboarding={plan === "active" ? () => setOnboardingOpen("refine") : undefined}
               igBusy={igBusy}
               igError={igError}
               igErrorText={socialStatus.instagram?.errorText ?? null}

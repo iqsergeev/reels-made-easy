@@ -6,7 +6,12 @@
  */
 import { parseOnboardingState } from "./onboarding-chat";
 
-export type OnboardingAutopilot = { completed: boolean; headlines: string[]; used: number };
+export type OnboardingHeadline = { text: string; caption: string };
+export type OnboardingAutopilot = {
+  completed: boolean;
+  headlines: OnboardingHeadline[];
+  used: number;
+};
 
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -41,7 +46,10 @@ export async function loadOnboardingAutopilot(userId: string): Promise<Onboardin
 }
 
 /** Ещё не использованные заголовки из чата, не больше count. */
-export function freshOnboardingHeadlines(onb: OnboardingAutopilot | null, count: number): string[] {
+export function freshOnboardingHeadlines(
+  onb: OnboardingAutopilot | null,
+  count: number,
+): OnboardingHeadline[] {
   if (!onb || count <= 0) return [];
   return onb.headlines.slice(onb.used, onb.used + count);
 }

@@ -65,6 +65,8 @@ export type RegularBatchAsset = {
   codeWordReward?: string | undefined;
   /** Только для style: "scenario". */
   scenarioCaption?: string | undefined;
+  /** Готовая подпись к посту (простые ролики, в том числе из онбординга). */
+  postCaption?: string | undefined;
 };
 
 export type QueueRegularReelBatchResult =
@@ -95,12 +97,19 @@ export async function queueRegularReelBatch(args: {
   const scenario = args.style === "scenario";
   // У сценарных роликов нет кодового слова, а хук и подпись обязательны.
   const assets: RegularBatchAsset[] = scenario
-    ? args.assets.map(({ codeWord: _w, codeWordReward: _r, ...asset }) => ({
+    ? args.assets.map(({ codeWord: _w, codeWordReward: _r, postCaption: _p, ...asset }) => ({
         ...asset,
         hookText: finalizeScenarioHook(asset.hookText ?? ""),
         scenarioCaption: finalizeScenarioCaption(asset.scenarioCaption ?? "", { keepMentions: true }),
       }))
-    : args.assets.map(({ scenarioCaption: _c, ...asset }) => asset);
+    : args.assets.map((asset) => {
+        const caption = (asset.postCaption ?? "").trim().slice(0, SCENARIO_CAPTION_MAX);
+        return {
+          ...asset,
+          ...(caption ? { postCaption: caption } : { postCaption: undefined }),
+          scenarioCaption: undefined,
+        };
+      });
   if (scenario && assets.some((asset) => !asset.hookText || !asset.scenarioCaption)) {
     return { ok: false, error: "У каждого ролика должны быть заголовок и описание. Напиши истории ещё раз." };
   }
@@ -197,7 +206,9 @@ export async function queueRegularReelBatch(args: {
     file_size: asset.size,
     content_type: asset.contentType,
     ...(asset.hookText ? { hook_text: hookForVideo(asset.hookText, scenario ? HOOK_SCENARIO_MAX : HOOK_TEXT_MAX) } : {}),
-    ...(scenario && asset.scenarioCaption ? { scenario_caption: asset.scenarioCaption } : {}),
+    ...((scenario ? asset.scenarioCaption : asset.postCaption)
+      ? { scenario_caption: (scenario ? asset.scenarioCaption : asset.postCaption) as string }
+      : {}),
     ...(asset.codeWord ? { code_word: normalizeCodeWord(asset.codeWord) } : {}),
     ...(optionalReward(asset.codeWordReward) ? { code_word_reward: optionalReward(asset.codeWordReward) } : {}),
   }));

@@ -9,14 +9,7 @@
  * онбординг, записи нет - их воронка не трогает.
  */
 
-export const FUNNEL_STEPS = [
-  "backings",
-  "niche",
-  "generate",
-  "hooks",
-  "build",
-  "final",
-] as const;
+export const FUNNEL_STEPS = ["backings", "niche", "generate", "hooks", "build", "final"] as const;
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 export const FUNNEL_TOTAL = FUNNEL_STEPS.length;
 
@@ -119,6 +112,29 @@ export function shouldEnterFunnel(args: {
 }): boolean {
   if (args.saved) return true;
   return !args.niche && !args.hasBatch;
+}
+
+/**
+ * Старт воронки зависит от подписки: чат сначала, подложки - у подписчика.
+ * Бесплатный пользователь, который уже загрузил подложки в старой воронке,
+ * продолжает её до сборки демо-роликов - не ломаем начатый путь.
+ */
+export function adjustFunnelForTier(
+  state: FunnelState,
+  paid: boolean,
+  hasNiche: boolean,
+): FunnelState {
+  const startedOld =
+    state.paths.length > 0 ||
+    state.step === "generate" ||
+    state.step === "hooks" ||
+    state.step === "build" ||
+    state.step === "final";
+  if (!paid && startedOld) return state;
+  // Пустые подложки в начале воронки: сначала чат. После чата направление уже есть - не возвращаем назад.
+  if (!hasNiche && state.step === "backings" && state.paths.length === 0)
+    return { ...state, step: "niche" };
+  return state;
 }
 
 /**
