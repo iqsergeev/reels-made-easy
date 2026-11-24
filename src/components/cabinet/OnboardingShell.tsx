@@ -134,11 +134,17 @@ function Row({
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
         {icon}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-medium">{label}</span>
-        {hint && <span className="block truncate text-[12px] text-muted-foreground">{hint}</span>}
+      <span className={cn("min-w-0", value ? "shrink-0" : "flex-1")}>
+        <span className="block text-[15px] font-medium leading-snug">{label}</span>
+        {hint && (
+          <span className="block text-[12px] leading-snug text-muted-foreground">{hint}</span>
+        )}
       </span>
-      {value && <span className="shrink-0 text-[13px] text-muted-foreground">{value}</span>}
+      {value && (
+        <span className="min-w-0 flex-1 truncate text-right text-[13px] text-muted-foreground">
+          {value}
+        </span>
+      )}
       {trailing}
       {onClick && !trailing && (
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -333,14 +339,14 @@ export function SettingsSheet({
               aria-checked={choice === c}
               onClick={() => onChoice(c)}
               className={cn(
-                "inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 text-[13px] font-medium transition-colors",
+                "inline-flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[12.5px] font-medium leading-tight transition-colors",
                 choice === c
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               {icons[c]}
-              <span className="truncate">{labels[c]}</span>
+              <span>{labels[c]}</span>
             </button>
           ))}
         </div>

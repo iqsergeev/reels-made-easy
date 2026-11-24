@@ -1083,7 +1083,7 @@ export function OnboardingChat({
             )}
           </>
         )}
-        <div ref={endRef} className={composer ? "h-2" : "h-6"} />
+        <div ref={endRef} className="h-2" />
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-70% to-transparent px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 sm:-mx-5 sm:px-4">
@@ -1133,9 +1133,9 @@ export function OnboardingChat({
                 <ArrowUp className="size-5" aria-hidden="true" />
               </button>
             </form>
-          ) : (
+          ) : step === "results" ? null : (
             <div className="flex min-h-12 min-w-0 flex-1 items-center rounded-3xl border border-border bg-muted/40 px-4 text-[14px] text-muted-foreground">
-              <span className="truncate">{busy || step === "results" ? "" : S.chooseAbove}</span>
+              <span className="truncate">{busy ? "" : S.chooseAbove}</span>
             </div>
           )}
         </div>
