@@ -1,5 +1,5 @@
 /** Zernio API: публикация роликов и подключение Instagram пользователя (OAuth). Только сервер. */
-import { isUserProfile, userProfileKey } from "./instagram-connect";
+import { isUserProfile, userProfileKey, type ConnectChoice } from "./instagram-connect";
 import { connectUrlErrorCode } from "./social-connect";
 import {
   isMusicLoginError,
@@ -226,9 +226,10 @@ export async function ensureUserProfile(key: string, userId: string): Promise<st
 }
 
 /**
- * Ссылка на OAuth Instagram; после входа Zernio вернёт человека на redirectUrl.
- * loginMethod=facebook_login - вход через Facebook (страница с привязанным Instagram,
- * выбор страницы Zernio показывает сам). Нужен для музыки из каталога Instagram.
+ * Ссылка на OAuth Instagram или Facebook: headless=true, чтобы сразу открыть вход
+ * самой сети (без экрана Zernio). После входа человек возвращается на redirectUrl.
+ * loginMethod=facebook_login - вход через Facebook (страница с привязанным Instagram).
+ * Выбор страницы или аккаунта показываем сами. Нужен для музыки из каталога Instagram.
  */
 /** Отказ Zernio выдать ссылку подключения: limit - лимит аккаунтов или тариф сервиса публикации. */
 export class ConnectUrlError extends Error {
@@ -237,7 +238,14 @@ export class ConnectUrlError extends Error {
   }
 }
 
-/** Ссылка OAuth Zernio для Instagram или страницы Facebook (стандартный режим: выбор страницы у Zernio). */
+/** Заголовки одноразовых токенов headless-подключения. В логи не пишем. */
+function connectTokenHeaders(tempToken: string, connectToken?: string): Record<string, string> {
+  const headers: Record<string, string> = { "X-Temp-Token": tempToken };
+  if (connectToken) headers["X-Connect-Token"] = connectToken;
+  return headers;
+}
+
+/** Ссылка OAuth: сразу на вход Instagram или Facebook, выбор страницы - на нашем экране. */
 export async function connectUrl(
   key: string,
   platform: "instagram" | "facebook",
@@ -245,13 +253,123 @@ export async function connectUrl(
   redirectUrl: string,
   loginMethod: "instagram" | "facebook" = "instagram",
 ): Promise<string> {
-  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl });
+  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl, headless: "true" });
   if (platform === "instagram" && loginMethod === "facebook") q.set("loginMethod", "facebook_login");
   const { status, body } = await request(key, `/connect/${platform}?${q.toString()}`);
   if (status !== 200) throw new ConnectUrlError(connectUrlErrorCode(status, body));
   const url = body["authUrl"];
   if (typeof url !== "string" || !/^https:\/\//.test(url)) throw new ConnectUrlError("unavailable");
   return url;
+}
+
+export type { ConnectChoice };
+
+export type ConnectSelectError = "no_pages" | "expired" | "mismatch" | "unavailable";
+
+function connectSelectError(status: number, body: Record<string, unknown>): ConnectSelectError {
+  const code = String(body["code"] ?? body["error"] ?? "").toLowerCase();
+  if (
+    status === 400 &&
+    /expired|invalid.?token|temp.?token|connect.?token|missing/.test(code + String(body["error"] ?? ""))
+  )
+    return "expired";
+  if (/no_facebook_pages|no_pages|platform_requires_destination/.test(code)) return "no_pages";
+  if (/account_mismatch|reconnect_account_mismatch/.test(code)) return "mismatch";
+  if (status === 400 || status === 401 || status === 403) return "expired";
+  return "unavailable";
+}
+
+function asChoice(raw: Record<string, unknown>): ConnectChoice | null {
+  const id = String(raw["id"] ?? "").trim();
+  if (!id) return null;
+  const ig = raw["instagram_business_account"];
+  const igUsername =
+    ig && typeof ig === "object" ? String((ig as Record<string, unknown>)["username"] ?? "").replace(/^@/, "") : "";
+  const name = String(raw["name"] ?? "").trim() || igUsername || id;
+  const username = String(raw["username"] ?? "").replace(/^@/, "");
+  return {
+    id,
+    name,
+    username,
+    ...(igUsername ? { instagramUsername: igUsername } : {}),
+  };
+}
+
+/** Список страниц или аккаунтов после headless-OAuth. Токены страниц в ответ не включаем. */
+export async function listConnectChoices(
+  key: string,
+  p: {
+    platform: "instagram" | "facebook";
+    profileId: string;
+    tempToken: string;
+    connectToken?: string;
+  },
+): Promise<{ ok: true; pages: ConnectChoice[] } | { ok: false; error: ConnectSelectError }> {
+  const path = p.platform === "facebook" ? "facebook/select-page" : "instagram/select-account";
+  const q = new URLSearchParams({ profileId: p.profileId });
+  try {
+    const { status, body } = await request(key, `/connect/${path}?${q.toString()}`, {
+      headers: connectTokenHeaders(p.tempToken, p.connectToken),
+    });
+    if (status !== 200) return { ok: false, error: connectSelectError(status, body) };
+    const list = Array.isArray(body["pages"]) ? (body["pages"] as Record<string, unknown>[]) : [];
+    const pages = list.map(asChoice).filter((x): x is ConnectChoice => x !== null);
+    return { ok: true, pages };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
+}
+
+type AccountPayload = {
+  accountId?: unknown;
+  username?: unknown;
+  displayName?: unknown;
+  selectedPageName?: unknown;
+};
+
+/** Завершает headless-подключение выбранной страницей или аккаунтом. */
+export async function selectConnectChoice(
+  key: string,
+  p: {
+    platform: "instagram" | "facebook";
+    profileId: string;
+    pageId: string;
+    tempToken: string;
+    connectToken?: string;
+    userProfile?: Record<string, unknown> | null;
+    scopes?: string | null;
+    redirectUrl: string;
+  },
+): Promise<{ ok: true; accountId: string; username: string } | { ok: false; error: ConnectSelectError }> {
+  const path = p.platform === "facebook" ? "facebook/select-page" : "instagram/select-account";
+  const body: Record<string, unknown> = {
+    profileId: p.profileId,
+    pageId: p.pageId,
+    tempToken: p.tempToken,
+    redirect_url: p.redirectUrl,
+  };
+  if (p.platform === "facebook") body["userProfile"] = p.userProfile && typeof p.userProfile === "object" ? p.userProfile : {};
+  if (p.scopes) body["scopes"] = p.scopes;
+  try {
+    const res = await request(key, `/connect/${path}`, {
+      method: "POST",
+      headers: connectTokenHeaders(p.tempToken, p.connectToken),
+      body: JSON.stringify(body),
+    });
+    if (res.status !== 200) return { ok: false, error: connectSelectError(res.status, res.body) };
+    const account = (res.body["account"] ?? {}) as AccountPayload;
+    const accountId = String(account.accountId ?? "").trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(accountId)) return { ok: false, error: "unavailable" };
+    const username = String(
+      (p.platform === "facebook" ? account.selectedPageName ?? account.displayName ?? account.username : account.username) ??
+        "",
+    )
+      .replace(/^@/, "")
+      .trim();
+    return { ok: true, accountId, username };
+  } catch {
+    return { ok: false, error: "unavailable" };
+  }
 }
 
 export async function instagramConnectUrl(

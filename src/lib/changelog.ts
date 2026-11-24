@@ -16,6 +16,21 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.49",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "При подключении Instagram и Facebook сразу открывается вход самой сети, без экрана Zernio",
+        "Если нужно выбрать страницу Facebook или аккаунт Instagram, выбор идёт на нашей странице, в том же стиле, что и кабинет",
+      ],
+      en: [
+        "Connecting Instagram and Facebook now opens the network's own login, without a Zernio screen",
+        "If you need to pick a Facebook Page or Instagram account, the choice is on our page, styled like the cabinet",
+      ],
+    },
+  },
+
+  {
     version: "1.48",
     date: "2026-11-24",
     bullets: {

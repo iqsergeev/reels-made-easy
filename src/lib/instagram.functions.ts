@@ -10,9 +10,9 @@ import {
 } from "./instagram-connect";
 
 /**
- * «Подключить Instagram» через Zernio. Пароль человек вводит только на странице
- * Instagram/Zernio. Подключение не требует оплаты: публикация в Zernio
- * закрыта опцией автопубликации (publishOutputs).
+ * «Подключить Instagram» или Facebook. Пароль человек вводит только на странице
+ * самой сети (headless OAuth, без экрана Zernio). Подключение не требует оплаты:
+ * публикация закрыта опцией автопубликации (publishOutputs).
  */
 export const startInstagramConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -23,7 +23,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
         from: z.enum(["onboard", "profile", "calendar", "studio"]).default("onboard"),
         /** facebook - вход через Facebook (нужен для музыки из каталога Instagram). */
         loginMethod: z.enum(["instagram", "facebook"]).default("instagram"),
-        /** facebook - страница Facebook (Zernio сам покажет выбор страницы). */
+        /** facebook - страница Facebook (выбор страницы показываем сами). */
         platform: z.enum(["instagram", "facebook"]).default("instagram"),
       })
       .parse(d),
@@ -62,6 +62,77 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
       if (e instanceof ConnectUrlError) return { ok: false as const, error: e.code };
       return { ok: false as const, error: "unavailable" };
     }
+  });
+
+const selectToken = z.string().min(1).max(8192);
+const selectConnectInput = z.object({
+  platform: z.enum(["instagram", "facebook"]),
+  profileId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/),
+  tempToken: selectToken,
+  connectToken: z.string().max(4096).optional(),
+  userProfile: z.record(z.string(), z.unknown()).nullable().optional(),
+  scopes: z.string().max(2000).nullable().optional(),
+});
+
+async function ownZernioProfileId(userId: string, profileId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: row } = await supabaseAdmin
+    .from("profiles")
+    .select("zernio_profile_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  return Boolean(row?.zernio_profile_id) && row!.zernio_profile_id === profileId;
+}
+
+/** Список страниц или аккаунтов после возврата с headless-OAuth. Токены страниц клиенту не отдаём. */
+export const listConnectPages = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => selectConnectInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const key = process.env["ZERNIO_API_KEY"];
+    if (!key) return { ok: false as const, error: "unavailable" as const };
+    if (!(await ownZernioProfileId(context.userId, data.profileId))) {
+      return { ok: false as const, error: "expired" as const };
+    }
+    const { listConnectChoices } = await import("./zernio.server");
+    return listConnectChoices(key, {
+      platform: data.platform,
+      profileId: data.profileId,
+      tempToken: data.tempToken,
+      ...(data.connectToken ? { connectToken: data.connectToken } : {}),
+    });
+  });
+
+/** Сохраняет выбранную страницу или аккаунт в профиле Zernio. */
+export const selectConnectPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    selectConnectInput
+      .extend({
+        pageId: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
+        origin: z.string().max(200),
+        from: z.enum(["onboard", "profile", "calendar", "studio"]).default("profile"),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    if (!isAllowedOrigin(data.origin)) return { ok: false as const, error: "unavailable" as const };
+    const key = process.env["ZERNIO_API_KEY"];
+    if (!key) return { ok: false as const, error: "unavailable" as const };
+    if (!(await ownZernioProfileId(context.userId, data.profileId))) {
+      return { ok: false as const, error: "expired" as const };
+    }
+    const { selectConnectChoice } = await import("./zernio.server");
+    return selectConnectChoice(key, {
+      platform: data.platform,
+      profileId: data.profileId,
+      pageId: data.pageId,
+      tempToken: data.tempToken,
+      redirectUrl: connectReturnUrl(data.origin, data.from),
+      ...(data.connectToken ? { connectToken: data.connectToken } : {}),
+      ...(data.userProfile ? { userProfile: data.userProfile } : {}),
+      ...(data.scopes ? { scopes: data.scopes } : {}),
+    });
   });
 
 /**

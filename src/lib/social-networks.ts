@@ -16,7 +16,7 @@ export const SOCIAL_NETWORKS = [
   },
   {
     id: "facebook",
-    /** Страница Facebook через OAuth Zernio (выбор страницы - у Zernio). */
+    /** Страница Facebook через OAuth (выбор страницы - на нашем экране). */
     connectable: true,
     autopost: true,
   },
