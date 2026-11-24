@@ -112,7 +112,37 @@ describe("tomorrow buffer", () => {
     expect(buf.todayNeed).toBe(2);
     expect(buf.tomorrowReady).toBe(2);
     expect(buf.tomorrowNeed).toBe(1);
-    expect(buf.assemble).toBe(3);
+    // today's 2 are already covered by the pipeline: only tomorrow's last slot is missing
+    expect(buf.assemble).toBe(1);
+  });
+
+  it("does not count a past empty slot of today as demand", () => {
+    // 12:43 MSK on 24 Nov: the 09:00 slot passed empty, 13:00 and 18:00 are taken, tomorrow is full
+    const now = new Date("2026-11-24T09:43:00Z");
+    const scheduledFor = [
+      "2026-11-24T10:00:00Z",
+      "2026-11-24T15:00:00Z",
+      "2026-11-25T06:00:00Z",
+      "2026-11-25T10:00:00Z",
+      "2026-11-25T15:00:00Z",
+    ];
+    const buf = tomorrowBuffer({ now, slotsPerDay: 3, slots: ["09:00", "13:00", "18:00"], scheduledFor, inPipeline: 0 });
+    expect(buf.todayNeed).toBe(0);
+    expect(buf.tomorrowNeed).toBe(0);
+    expect(buf.assemble).toBe(0);
+    // the same with default slots and no explicit times
+    expect(tomorrowBuffer({ now, slotsPerDay: 3, scheduledFor, inPipeline: 0 }).assemble).toBe(0);
+  });
+
+  it("still fills a free slot that is ahead today", () => {
+    // 13:30 MSK: 18:00 is free, 09:00 passed (published), tomorrow is full
+    const now = new Date("2026-11-24T10:30:00Z");
+    const scheduledFor = ["2026-11-24T06:00:00Z", "2026-11-25T06:00:00Z", "2026-11-25T10:00:00Z", "2026-11-25T15:00:00Z"];
+    const buf = tomorrowBuffer({ now, slotsPerDay: 3, slots: ["09:00", "13:00", "18:00"], scheduledFor, inPipeline: 0 });
+    expect(buf.todayNeed).toBe(1);
+    expect(buf.assemble).toBe(1);
+    // a reel already rendering covers it
+    expect(tomorrowBuffer({ now, slotsPerDay: 3, slots: ["09:00", "13:00", "18:00"], scheduledFor, inPipeline: 1 }).assemble).toBe(0);
   });
 
   it("sees a reel already parked on tomorrow", () => {

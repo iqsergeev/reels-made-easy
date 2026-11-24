@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.52",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Автопилот больше не собирает лишние ролики, если сегодняшний слот уже прошёл пустым - держит запас только на сегодня и завтра",
+        "Ролики, которые стояли в календаре без публикации, после включения автопилота и переноса пропущенного слота снова уходят в соцсети сами",
+      ],
+      en: [
+        "Autopilot no longer builds extra reels when today's slot has already passed empty - it keeps a buffer for today and tomorrow only",
+        "Reels that sat in the calendar without a post now get published again after you turn autopilot back on or a missed slot moves",
+      ],
+    },
+  },
+  {
     version: "1.51",
     date: "2026-11-24",
     bullets: {

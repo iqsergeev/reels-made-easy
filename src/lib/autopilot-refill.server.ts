@@ -138,20 +138,27 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
       else if (res.data?.length) wroteFresh.add(fresh[i]!.id);
     });
   }
-  const missed = assigned.filter((slot) => slot.movedFrom).map((slot) => ({ id: slot.id, from: slot.movedFrom!, to: slot.scheduledFor }));
+  // Пропущенные ролики (время прошло, а в Zernio они не ушли) переезжают на новый слот.
+  // Клипы «Нарезки» сюда не попадают: их человек ставит сам.
+  const missed = assigned
+    .filter((slot) => slot.movedFrom && !cutOutputs.has(slot.id))
+    .map((slot) => ({ id: slot.id, from: slot.movedFrom!, to: slot.scheduledFor }));
+  let movedMissed = new Set<string>();
   if (missed.length) {
     const { applyReslotChanges } = await import("./posting-slots.server");
-    await applyReslotChanges(missed);
+    movedMissed = await applyReslotChanges(missed);
   }
 
   let scheduled = 0;
-  if (wroteFresh.size) {
+  // Переехавший пропущенный ролик тоже ставим в Zernio, иначе он так и кочует по календарю без публикации.
+  const toSchedule = [...new Set([...wroteFresh, ...movedMissed])];
+  if (toSchedule.length) {
     try {
       const { autoScheduleFreshOutputs } = await import("./auto-schedule.server");
       const result = await autoScheduleFreshOutputs({
         admin: supabaseAdmin,
         userId,
-        outputIds: [...wroteFresh],
+        outputIds: toSchedule,
       });
       scheduled = result.scheduled;
     } catch (error) {

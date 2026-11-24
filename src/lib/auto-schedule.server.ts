@@ -224,3 +224,60 @@ export async function autoScheduleFreshOutputs(p: {
   return { scheduled, skipped };
 }
 
+
+/** Ролик в календаре, который мог остаться без поста в Zernio. */
+export type SlottedOutput = { id: string; batch_id: string; scheduled_for: string | null; publish_status: string | null };
+
+/**
+ * Какие ролики автопилота стоят на будущем слоте, но в Zernio не ушли:
+ * не опубликованы, не запланированы и не из «Нарезки видео» (их ставит только человек).
+ */
+export function slottedOutputsToSchedule(
+  outputs: readonly SlottedOutput[],
+  cutsBatchIds: ReadonlySet<string>,
+  now = Date.now(),
+): string[] {
+  return outputs
+    .filter((row) => {
+      if (cutsBatchIds.has(row.batch_id)) return false;
+      if (row.publish_status === "scheduled" || row.publish_status === "published") return false;
+      const when = row.scheduled_for ? Date.parse(row.scheduled_for) : NaN;
+      return Number.isFinite(when) && when > now;
+    })
+    .map((row) => row.id);
+}
+
+/**
+ * Ставит в Zernio все ролики автопилота, которые уже стоят в календаре на будущем
+ * слоте, но поста у них нет (например, их сняло выключение автопилота).
+ * Вызывается при повторном включении автопилота. Подписку и доплаты проверяет
+ * autoScheduleFreshOutputs.
+ */
+export async function scheduleSlottedAutopilotOutputs(p: {
+  admin: SupabaseClient;
+  userId: string;
+}): Promise<{ scheduled: number; skipped: number }> {
+  const { data: batches, error: batchError } = await p.admin
+    .from("reel_batches")
+    .select("id, kind")
+    .eq("user_id", p.userId)
+    .eq("status", "ready");
+  if (batchError || !batches?.length) {
+    if (batchError) console.error("slotted schedule batches failed", batchError.message);
+    return { scheduled: 0, skipped: 0 };
+  }
+  const ids = batches.map((row) => row.id as string);
+  const cuts = new Set(batches.filter((row) => row.kind === "cuts").map((row) => row.id as string));
+  const { data: outputs, error: outError } = await p.admin
+    .from("reel_batch_outputs")
+    .select("id, batch_id, scheduled_for, publish_status")
+    .in("batch_id", ids)
+    .gt("scheduled_for", new Date().toISOString());
+  if (outError) {
+    console.error("slotted schedule outputs failed", outError.message);
+    return { scheduled: 0, skipped: 0 };
+  }
+  const pick = slottedOutputsToSchedule((outputs ?? []) as SlottedOutput[], cuts);
+  if (!pick.length) return { scheduled: 0, skipped: 0 };
+  return autoScheduleFreshOutputs({ admin: p.admin, userId: p.userId, outputIds: pick });
+}
