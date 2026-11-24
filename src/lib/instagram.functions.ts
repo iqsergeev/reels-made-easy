@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { canAddAccount } from "./social-accounts";
 import { fallbackBrief, type InferredBrief } from "./brief-infer";
 import {
   connectReturnUrl,
@@ -23,8 +25,10 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
         from: z.enum(["onboard", "profile", "calendar", "studio"]).default("onboard"),
         /** facebook - вход через Facebook (нужен для музыки из каталога Instagram). */
         loginMethod: z.enum(["instagram", "facebook"]).default("instagram"),
-        /** facebook - страница Facebook (выбор страницы показываем сами). */
-        platform: z.enum(["instagram", "facebook"]).default("instagram"),
+        /** facebook - страница Facebook (выбор страницы показываем сами), tiktok - аккаунт TikTok. */
+        platform: z.enum(["instagram", "facebook", "tiktok"]).default("instagram"),
+        /** «Подключить ещё» (0046): ещё один аккаунт той же сети - только с подпиской. */
+        another: z.boolean().default(false),
       })
       .parse(d),
   )
@@ -34,6 +38,17 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
     if (!key) return { ok: false as const, error: "not_configured" };
     const { ensureUserProfile, connectUrl, ConnectUrlError } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.platform !== "facebook") {
+      const { loadSocialAccounts, multiAccountAllowed } = await import("./social-accounts.server");
+      const admin = supabaseAdmin as unknown as SupabaseClient;
+      const { items, persistable } = await loadSocialAccounts(admin, context.userId);
+      const count = items.filter((item) => item.platform === data.platform).length;
+      if (count > 0 && data.another) {
+        if (!persistable) return { ok: false as const, error: "multi_paid" };
+        const allowed = await multiAccountAllowed(admin, context.userId);
+        if (!canAddAccount({ active: allowed, count })) return { ok: false as const, error: "multi_paid" };
+      }
+    }
     try {
       const { data: row } = await supabaseAdmin
         .from("profiles")
@@ -55,6 +70,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
         profileId,
         connectReturnUrl(data.origin, data.from),
         data.loginMethod,
+        data.another,
       );
       return { ok: true as const, url };
     } catch (e) {
@@ -179,15 +195,8 @@ export const finishInstagramConnect = createServerFn({ method: "POST" })
         return { ok: false, error: "unavailable" };
       }
       if (!account) return { ok: false, error: "not_found" };
-      const { error } = await supabaseAdmin
-        .from("profiles")
-        .update({
-          zernio_account_id: account.id,
-          instagram_username: account.username.slice(0, 60) || null,
-          instagram_connected_at: new Date().toISOString(),
-        })
-        .eq("user_id", context.userId);
-      if (error) console.error("save instagram account failed", error.message);
+      const saved = await saveOrRelease(key, context.userId, profileId, "instagram", account);
+      if (saved !== "ok") return { ok: false, error: saved === "limit" ? "multi_paid" : "unavailable" };
       if (!data.infer) return { ok: true, username: account.username, brief: null, about: "", source: "none" };
 
       const [captions, demographics] = await Promise.all([
@@ -215,6 +224,73 @@ export const finishInstagramConnect = createServerFn({ method: "POST" })
   );
 
 type SocialPlatform = "instagram" | "facebook" | "tiktok";
+
+/**
+ * Сохраняет аккаунт в кабинете (0046). Сверх лимита (без подписки - один на сеть) сразу
+ * отключаем его в Zernio, чтобы лишний аккаунт не висел в профиле и не стоил денег.
+ */
+async function saveOrRelease(
+  key: string,
+  userId: string,
+  profileId: string,
+  platform: "instagram" | "tiktok",
+  account: { id: string; username: string },
+): Promise<"ok" | "limit" | "error"> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { saveConnectedAccount } = await import("./social-accounts.server");
+  const res = await saveConnectedAccount(supabaseAdmin as unknown as SupabaseClient, userId, {
+    platform,
+    id: account.id,
+    username: account.username,
+  });
+  if (res === "limit") {
+    const { disconnectProfileAccount } = await import("./zernio.server");
+    const released = await disconnectProfileAccount(key, profileId, account.id, platform);
+    if (released === "failed") console.error(`${platform} over-limit release failed`);
+  }
+  return res;
+}
+
+/** Возврат с подключения TikTok: аккаунт должен лежать в профиле Zernio этого пользователя. */
+export const finishTiktokConnect = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; username: string } | { ok: false; error: string }> => {
+    const key = process.env["ZERNIO_API_KEY"];
+    if (!key) return { ok: false, error: "not_configured" };
+    const zernio = await import("./zernio.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("profiles")
+      .select("zernio_profile_id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const profileId = row?.zernio_profile_id ?? "";
+    if (!profileId) return { ok: false, error: "no_profile" };
+    let account;
+    try {
+      account = await zernio.profileAccount(key, profileId, data.accountId, "tiktok");
+    } catch (e) {
+      console.error("tiktok account lookup failed", e instanceof Error ? e.message : e);
+      return { ok: false, error: "unavailable" };
+    }
+    if (!account) return { ok: false, error: "not_found" };
+    const saved = await saveOrRelease(key, context.userId, profileId, "tiktok", account);
+    if (saved !== "ok") return { ok: false, error: saved === "limit" ? "multi_paid" : "unavailable" };
+    return { ok: true, username: account.username };
+  });
+
+/** Включает или выключает автопилот для одного аккаунта Instagram или TikTok. */
+export const setSocialAccountAutopilot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/), on: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { setAccountAutopilot } = await import("./social-accounts.server");
+    return { ok: await setAccountAutopilot(supabaseAdmin as unknown as SupabaseClient, context.userId, data.accountId, data.on) };
+  });
 
 /** Поля связи сети в profiles: id аккаунта Zernio, имя (@username или название страницы), дата. */
 function linkPatch(platform: SocialPlatform, account: { id: string; name: string } | null) {
@@ -288,7 +364,9 @@ export const relinkExistingAccount = createServerFn({ method: "POST" })
       const account = await zernio.onlyProfileAccount(key, profileId, data.platform);
       if (!account) return { ok: false };
       const name = data.platform === "facebook" ? account.displayName || account.username : account.username;
-      if (!(await saveLocalLink(context.userId, data.platform, { id: account.id, name }))) return { ok: false };
+      if (data.platform === "instagram") {
+        if ((await saveOrRelease(key, context.userId, profileId, "instagram", account)) !== "ok") return { ok: false };
+      } else if (!(await saveLocalLink(context.userId, data.platform, { id: account.id, name }))) return { ok: false };
       return { ok: true, name };
     } catch (e) {
       console.error("relink failed", e instanceof Error ? e.message : e);
@@ -308,10 +386,14 @@ export const getSocialLinks = createServerFn({ method: "POST" })
       )
       .eq("user_id", context.userId)
       .maybeSingle();
+    const { loadSocialAccounts } = await import("./social-accounts.server");
+    const { items: accounts } = await loadSocialAccounts(supabaseAdmin as unknown as SupabaseClient, context.userId);
     return {
       instagram: row?.zernio_account_id ? { username: row.instagram_username ?? "" } : null,
       tiktok: row?.zernio_tiktok_account_id ? { username: row.tiktok_username ?? "" } : null,
       facebook: row?.zernio_facebook_account_id ? { pageName: row.facebook_page_name ?? "" } : null,
+      /** Все аккаунты Instagram и TikTok (0046). */
+      accounts,
     };
   });
 
@@ -329,21 +411,25 @@ const DISCONNECT_ERROR = {
  */
 export const disconnectSocial = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ platform: z.enum(["instagram", "facebook", "tiktok"]) }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        platform: z.enum(["instagram", "facebook", "tiktok"]),
+        /** Какой аккаунт сети отключить (0046). Без него - основной. */
+        accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+      })
+      .parse(d),
+  )
   .handler(async ({ data, context }): Promise<{ ok: true } | { ok: false; error: string }> => {
     const fail = { ok: false as const, error: DISCONNECT_ERROR[data.platform] };
+    if (data.platform !== "facebook") return disconnectMulti(context.userId, data.platform, data.accountId, fail);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row } = await supabaseAdmin
       .from("profiles")
-      .select("zernio_profile_id, zernio_account_id, zernio_facebook_account_id, zernio_tiktok_account_id")
+      .select("zernio_profile_id, zernio_facebook_account_id")
       .eq("user_id", context.userId)
       .maybeSingle();
-    const accountId =
-      data.platform === "instagram"
-        ? row?.zernio_account_id
-        : data.platform === "facebook"
-          ? row?.zernio_facebook_account_id
-          : row?.zernio_tiktok_account_id;
+    const accountId = row?.zernio_facebook_account_id;
     const profileId = row?.zernio_profile_id ?? "";
     if (accountId && profileId) {
       const key = process.env["ZERNIO_API_KEY"];
@@ -358,24 +444,42 @@ export const disconnectSocial = createServerFn({ method: "POST" })
     return (await saveLocalLink(context.userId, data.platform, null)) ? { ok: true } : fail;
   });
 
+/** «Отключить» один аккаунт Instagram или TikTok: в Zernio, потом в кабинете (основной переходит к следующему). */
+async function disconnectMulti(
+  userId: string,
+  platform: "instagram" | "tiktok",
+  accountIdIn: string | undefined,
+  fail: { ok: false; error: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const admin = supabaseAdmin as unknown as SupabaseClient;
+  const { loadSocialAccounts, removeConnectedAccount } = await import("./social-accounts.server");
+  const { items } = await loadSocialAccounts(admin, userId);
+  const mine = items.filter((item) => item.platform === platform);
+  const target = accountIdIn ? mine.find((item) => item.id === accountIdIn) : (mine.find((item) => item.primary) ?? mine[0]);
+  if (!target) return { ok: true };
+  const { data: row } = await supabaseAdmin
+    .from("profiles")
+    .select("zernio_profile_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  const profileId = row?.zernio_profile_id ?? "";
+  if (profileId) {
+    const key = process.env["ZERNIO_API_KEY"];
+    if (!key) return fail;
+    const { disconnectProfileAccount } = await import("./zernio.server");
+    const res = await disconnectProfileAccount(key, profileId, target.id, platform);
+    if (res === "failed") {
+      console.error(`${platform} zernio disconnect failed`);
+      return fail;
+    }
+  }
+  return (await removeConnectedAccount(admin, userId, platform, target.id)) ? { ok: true } : fail;
+}
+
 /** Старое имя: «Отключить» Instagram (теперь тоже отключает в Zernio). */
 export const disconnectInstagram = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row } = await supabaseAdmin
-      .from("profiles")
-      .select("zernio_profile_id, zernio_account_id")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (row?.zernio_account_id && row.zernio_profile_id) {
-      const key = process.env["ZERNIO_API_KEY"];
-      if (!key) return { ok: false as const, error: DISCONNECT_ERROR.instagram };
-      const { disconnectProfileAccount } = await import("./zernio.server");
-      const res = await disconnectProfileAccount(key, row.zernio_profile_id, row.zernio_account_id, "instagram");
-      if (res === "failed") return { ok: false as const, error: DISCONNECT_ERROR.instagram };
-    }
-    return (await saveLocalLink(context.userId, "instagram", null))
-      ? { ok: true as const }
-      : { ok: false as const, error: DISCONNECT_ERROR.instagram };
-  });
+  .handler(async ({ context }) =>
+    disconnectMulti(context.userId, "instagram", undefined, { ok: false as const, error: DISCONNECT_ERROR.instagram }),
+  );

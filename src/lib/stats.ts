@@ -37,7 +37,28 @@ export type PublishedPost = {
   zernioPostId: string;
   platform: StatsPlatform;
   publishedAt: string;
+  /** Аккаунт Zernio (0046). null - старая строка: основной аккаунт сети. */
+  accountId?: string | null;
 };
+
+/** Аккаунт в переключателе «Статистики». */
+export type StatsAccount = { id: string; platform: StatsPlatform; username: string; primary: boolean };
+
+/** Ролики одного аккаунта; null - все аккаунты вместе. Старые строки без аккаунта - у основного. */
+export function postsForAccount(
+  posts: PublishedPost[],
+  accountId: string | null | undefined,
+  accounts: StatsAccount[],
+): PublishedPost[] {
+  if (!accountId) return posts;
+  const account = accounts.find((acc) => acc.id === accountId);
+  if (!account) return [];
+  return posts.filter((post) => {
+    if (post.platform !== account.platform) return false;
+    if (post.accountId) return post.accountId === account.id;
+    return account.primary;
+  });
+}
 
 export type Pair = { current: number | null; previous: number | null };
 export type MetricBlock = { total: Pair; byPlatform: Record<StatsPlatform, Pair> };

@@ -58,8 +58,8 @@ export function connectReturnUrl(origin: string, from: ConnectFrom): string {
 }
 
 /** Сети, которые подключаем из кабинета через OAuth Zernio. */
-export type ConnectPlatform = "instagram" | "facebook";
-export const CONNECT_PLATFORMS: readonly ConnectPlatform[] = ["instagram", "facebook"];
+export type ConnectPlatform = "instagram" | "facebook" | "tiktok";
+export const CONNECT_PLATFORMS: readonly ConnectPlatform[] = ["instagram", "facebook", "tiktok"];
 
 export type ConnectSelectStep = "select_page" | "select_account";
 export const CONNECT_SELECT_STEPS: readonly ConnectSelectStep[] = ["select_page", "select_account"];
@@ -67,7 +67,7 @@ export const CONNECT_SELECT_STEPS: readonly ConnectSelectStep[] = ["select_page"
 /** Промежуточный возврат headless-OAuth: нужно выбрать страницу Facebook или аккаунт Instagram. */
 export type ConnectSelectReturn = {
   from: ConnectFrom;
-  platform: ConnectPlatform;
+  platform: "instagram" | "facebook";
   step: ConnectSelectStep;
   profileId: string;
   tempToken: string;
@@ -150,7 +150,7 @@ export function parseConnectSelect(search: string): ConnectSelectReturn | null {
   const connectToken = q.get("connect_token") ?? "";
   if (connectToken.length > 4096) return null;
   const from = raw as ConnectFrom;
-  const platform: ConnectPlatform = step === "select_page" ? "facebook" : "instagram";
+  const platform = step === "select_page" ? ("facebook" as const) : ("instagram" as const);
   const scopes = q.get("scopes");
   return {
     from,
@@ -172,11 +172,13 @@ export function parseConnectReturn(search: string): ConnectReturn | null {
   const from = raw as ConnectFrom;
   const accountId = q.get("accountId") ?? "";
   const connected = q.get("connected");
-  if ((connected === "instagram" || connected === "facebook") && /^[A-Za-z0-9_-]{1,64}$/.test(accountId)) {
+  if ((connected === "instagram" || connected === "facebook" || connected === "tiktok") && /^[A-Za-z0-9_-]{1,64}$/.test(accountId)) {
     const username = (q.get("username") ?? "").replace(/^@/, "").slice(0, connected === "facebook" ? 120 : 60);
     return { from, ok: true, platform: connected, accountId, username };
   }
-  const platform: ConnectPlatform = q.get("platform") === "facebook" || connected === "facebook" ? "facebook" : "instagram";
+  const rawPlatform = q.get("platform") ?? connected;
+  const platform: ConnectPlatform =
+    rawPlatform === "facebook" ? "facebook" : rawPlatform === "tiktok" ? "tiktok" : "instagram";
   return { from, ok: false, platform, error: (q.get("error") ?? "cancelled").slice(0, 80) };
 }
 

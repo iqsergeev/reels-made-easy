@@ -106,6 +106,8 @@ export function unassignedAddon<T extends AddonRow>(rows: T[], now = Date.now())
 export type PublishAccess = {
   enforced: boolean;
   accounts: Partial<Record<PublishNetwork, AccountAccess>>;
+  /** Доступ по каждому аккаунту Zernio (несколько аккаунтов одной сети, 0046). */
+  byAccount?: Record<string, AccountAccess>;
 };
 
 /** Доступ по каждой подключённой сети. */
@@ -114,9 +116,12 @@ export function publishAccess(p: {
   isOwner: boolean;
   rows: AddonRow[];
   ids: Partial<Record<PublishNetwork, string | null>>;
+  /** Остальные аккаунты (не основные): доступ по ним - в byAccount. */
+  extraIds?: string[];
   now?: number;
 }): PublishAccess {
   const accounts: Partial<Record<PublishNetwork, AccountAccess>> = {};
+  const byAccount: Record<string, AccountAccess> = {};
   for (const network of Object.keys(p.ids) as PublishNetwork[]) {
     const accountId = p.ids[network];
     if (!accountId) continue;
@@ -127,8 +132,25 @@ export function publishAccess(p: {
       accountId,
       ...(p.now ? { now: p.now } : {}),
     });
+    byAccount[accountId] = accounts[network]!;
   }
-  return { enforced: addonEnforced(p.config), accounts };
+  for (const accountId of p.extraIds ?? []) {
+    if (!accountId || byAccount[accountId]) continue;
+    byAccount[accountId] = accountAccess({
+      config: p.config,
+      isOwner: p.isOwner,
+      rows: p.rows,
+      accountId,
+      ...(p.now ? { now: p.now } : {}),
+    });
+  }
+  return { enforced: addonEnforced(p.config), accounts, byAccount };
+}
+
+/** Можно ли публиковать в этот аккаунт: доплата не включена, оплачена или нет данных (не режем). */
+export function accountCovered(access: Pick<PublishAccess, "enforced" | "byAccount"> | null | undefined, accountId: string): boolean {
+  if (!access?.enforced) return true;
+  return access.byAccount?.[accountId]?.covered !== false;
 }
 
 /** Убирает сети без доплаты: в них не публикуем ни сейчас, ни по расписанию. */

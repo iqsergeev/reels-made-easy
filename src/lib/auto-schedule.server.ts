@@ -2,12 +2,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { assetRewardAt, displayReelCaption, reelCaptionFallback } from "./calendar-caption";
 import { captionWord } from "./hook-text";
-import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
-import { canAutoScheduleOutput, publicationsFromZernioPost } from "./publish-status";
+import { publishIdempotencyKey, type PublishNetwork } from "./publish-targets";
+import { canAutoScheduleOutput, publicationsFromZernioPost, replacePublications } from "./publish-status";
+import { splitIntoPosts } from "./social-accounts";
 import { isMissingColumn } from "./reel-batches.functions";
 import { hasActiveSubscription } from "./subscription";
 import { trialParams } from "./instagram-trial";
-import { coveredAccountIds } from "./account-addons";
+import { accountCovered } from "./account-addons";
 import type { HookLang } from "./cabinet-content";
 import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
 
@@ -46,20 +47,27 @@ export async function autoScheduleFreshOutputs(p: {
     .maybeSingle();
   if (!hasActiveSubscription(profile ?? null)) return { scheduled, skipped: p.outputIds.length };
 
-  const ids: Partial<Record<PublishNetwork, string | null>> = {
-    instagram: profile?.zernio_account_id ?? null,
-    tiktok: (profile as { zernio_tiktok_account_id?: string | null } | null)?.zernio_tiktok_account_id ?? null,
+  // Аккаунты Instagram и TikTok с включённым автопилотом (0046; основной по умолчанию включён).
+  const { loadOwnPublishAccounts } = await import("./social-accounts.server");
+  const own = (await loadOwnPublishAccounts(p.admin, p.userId)).accounts.filter(
+    (acc) => (acc.platform === "instagram" || acc.platform === "tiktok") && acc.autopilot,
+  );
+  const primaryOf = (network: PublishNetwork) =>
+    own.find((acc) => acc.platform === network && acc.primary)?.id ?? null;
+  const primaryIds: Partial<Record<PublishNetwork, string | null>> = {
+    instagram: primaryOf("instagram"),
+    tiktok: primaryOf("tiktok"),
   };
   // Доплата за аккаунт (0039): без неё автопубликации в этот аккаунт нет, ролик остаётся в календаре.
   const { loadPublishAccess } = await import("./account-addons.server");
-  Object.assign(ids, coveredAccountIds(ids, await loadPublishAccess(p.admin, p.userId, ids)));
-  const connected = {
-    instagram: ids.instagram ? { username: "" } : null,
-    tiktok: ids.tiktok ? { username: "" } : null,
-  };
-  const targets = defaultPublishTargets(connected);
-  const accounts = resolvePublishAccounts(targets, ids);
-  if (!accounts.length) return { scheduled, skipped: p.outputIds.length };
+  const access = await loadPublishAccess(p.admin, p.userId, primaryIds, undefined, own.map((acc) => acc.id));
+  const allAccounts = own.filter((acc) => accountCovered(access, acc.id));
+  if (!allAccounts.length) return { scheduled, skipped: p.outputIds.length };
+  const groups = splitIntoPosts(allAccounts);
+  const firstOf = (network: PublishNetwork) =>
+    (allAccounts.find((acc) => acc.platform === network && acc.primary) ??
+      allAccounts.find((acc) => acc.platform === network))?.id ?? null;
+  const ids = { instagram: firstOf("instagram"), tiktok: firstOf("tiktok") };
 
   let rows: OutputRow[] | null = null;
   let captionColumn = true;
@@ -133,7 +141,7 @@ export async function autoScheduleFreshOutputs(p: {
   const { createVideoPost } = await import("./zernio.server");
   // Режим Reels по умолчанию из «Профиля»: пробный ролик или основная лента.
   const { loadReelsSetting } = await import("./instagram-trial.server");
-  const instagramTrial = accounts.some((account) => account.platform === "instagram")
+  const instagramTrial = allAccounts.some((account) => account.platform === "instagram")
     ? trialParams((await loadReelsSetting(p.admin, p.userId)).setting)
     : undefined;
   const { loadAutopilotMusic, resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
@@ -169,52 +177,67 @@ export async function autoScheduleFreshOutputs(p: {
         index: musicIndex,
       });
       musicIndex += 1;
-      const post = await createVideoPost(key, {
-        accounts,
-        videoUrl: signed.signedUrl,
-        caption: displayReelCaption(
-          row.hook_text,
-          captionWord(row.hook_text, batchAssets?.[(row.sequence ?? 1) - 1]?.code_word),
-          captionColumn ? row.caption ?? null : null,
-          lang,
-          publishTone,
-          assetRewardAt(batchAssets, row.sequence ?? 1),
-          reelCaptionFallback(batch?.kind, row.hook_text),
-        ),
-        scheduledFor: when,
-        instagramTrial,
-        ...(music.instagramAudio ? { instagramAudio: music.instagramAudio } : {}),
-        ...(music.tiktokAudio ? { tiktokAudio: music.tiktokAudio } : {}),
-        idempotencyKey: publishIdempotencyKey(
-          row.id,
-          when,
-          accounts.map((account) => account.platform),
-          music.instagramAudio?.audioId ?? music.tiktokAudio?.musicSoundId ?? null,
-          instagramTrial?.graduationStrategy ?? null,
-        ),
-      });
-      let incoming = publicationsFromZernioPost({
-        _id: post.id,
-        status: post.status,
-        scheduledFor: post.scheduledFor ?? when,
-        platforms: post.platforms,
-      });
-      if (!incoming.length) {
-        incoming = accounts.map((account) => ({
-          platform: account.platform as PublishNetwork,
-          status: "scheduled" as const,
-          scheduledFor: when,
-          zernioPostId: post.id,
-          postUrl: null,
-          error: null,
-        }));
+      const caption = displayReelCaption(
+        row.hook_text,
+        captionWord(row.hook_text, batchAssets?.[(row.sequence ?? 1) - 1]?.code_word),
+        captionColumn ? row.caption ?? null : null,
+        lang,
+        publishTone,
+        assetRewardAt(batchAssets, row.sequence ?? 1),
+        reelCaptionFallback(batch?.kind, row.hook_text),
+      );
+      let rowPubs = byOutput.get(row.id) ?? [];
+      let anyOk = false;
+      // В одном посте Zernio - не больше одного аккаунта каждой сети (статистика по аккаунтам).
+      for (const [index, group] of groups.entries()) {
+        const accounts = group.map((acc) => ({ platform: acc.platform, id: acc.id }));
+        try {
+          const post = await createVideoPost(key, {
+            accounts,
+            videoUrl: signed.signedUrl,
+            caption,
+            scheduledFor: when,
+            instagramTrial: accounts.some((acc) => acc.platform === "instagram") ? instagramTrial : undefined,
+            ...(music.instagramAudio ? { instagramAudio: music.instagramAudio } : {}),
+            ...(music.tiktokAudio ? { tiktokAudio: music.tiktokAudio } : {}),
+            idempotencyKey: publishIdempotencyKey(
+              row.id,
+              when,
+              accounts.map((account) => account.platform),
+              music.instagramAudio?.audioId ?? music.tiktokAudio?.musicSoundId ?? null,
+              instagramTrial?.graduationStrategy ?? null,
+              group.filter((acc) => !acc.primary).map((acc) => acc.id),
+            ),
+          });
+          let incoming = publicationsFromZernioPost({
+            _id: post.id,
+            status: post.status,
+            scheduledFor: post.scheduledFor ?? when,
+            platforms: post.platforms,
+          });
+          if (!incoming.length) {
+            incoming = accounts.map((account) => ({
+              platform: account.platform as PublishNetwork,
+              status: "scheduled" as const,
+              scheduledFor: when,
+              zernioPostId: post.id,
+              postUrl: null,
+              error: null,
+              accountId: account.id,
+            }));
+          }
+          rowPubs = replacePublications(rowPubs, incoming);
+          await upsertPublications(p.admin, row.id, incoming);
+          await updateOutputPublishStatus(p.admin, row.id, rowPubs, index === 0 ? post.id : undefined);
+          byOutput.set(row.id, rowPubs);
+          anyOk = true;
+        } catch (err) {
+          // Не пишем failed: слот останется, повтор на следующей загрузке кабинета.
+          console.error("auto-schedule zernio failed", row.id, err instanceof Error ? err.message : "error");
+        }
       }
-      const currentPubs = byOutput.get(row.id) ?? [];
-      const merged = [...currentPubs.filter((pub) => !incoming.some((rowPub) => rowPub.platform === pub.platform)), ...incoming];
-      await upsertPublications(p.admin, row.id, incoming);
-      await updateOutputPublishStatus(p.admin, row.id, merged, post.id);
-      byOutput.set(row.id, merged);
-      scheduled += 1;
+      if (anyOk) scheduled += 1;
+      else skipped += 1;
     } catch (err) {
       // Не пишем failed: слот останется, повтор на следующей загрузке кабинета.
       console.error("auto-schedule zernio failed", row.id, err instanceof Error ? err.message : "error");

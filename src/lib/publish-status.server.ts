@@ -5,6 +5,7 @@ import {
   aggregatePublishStatus,
   isPendingPublishState,
   publicationsFromZernioPost,
+  replacePublications,
   type PlatformPublication,
   type ZernioPost,
 } from "./publish-status";
@@ -19,10 +20,11 @@ export type PublicationRow = {
   error_message: string | null;
   scheduled_for: string | null;
   published_at: string | null;
+  account_id?: string | null;
 };
 
 const SELECT_COLS =
-  "output_id, platform, status, zernio_post_id, post_url, error_message, scheduled_for, published_at";
+  "output_id, platform, status, zernio_post_id, post_url, error_message, scheduled_for, published_at, account_id";
 
 const SYNC_LIMIT = 30;
 const SYNC_CONCURRENCY = 4;
@@ -46,6 +48,7 @@ export function rowToPublication(row: PublicationRow): PlatformPublication | nul
     scheduledFor: row.scheduled_for,
     zernioPostId: row.zernio_post_id,
     publishedAt: row.published_at,
+    accountId: row.account_id || null,
   };
 }
 
@@ -80,6 +83,7 @@ function toUpsertRow(outputId: string, pub: PlatformPublication) {
     error_message: pub.error ?? null,
     scheduled_for: pub.scheduledFor ?? null,
     published_at: pub.status === "published" ? (pub.publishedAt ?? new Date().toISOString()) : null,
+    account_id: pub.accountId ?? "",
     updated_at: new Date().toISOString(),
   };
 }
@@ -92,7 +96,7 @@ export async function upsertPublications(
   if (!publications.length) return true;
   const { error } = await admin.from("reel_output_publications").upsert(
     publications.map((pub) => toUpsertRow(outputId, pub)),
-    { onConflict: "output_id,platform" },
+    { onConflict: "output_id,platform,account_id" },
   );
   if (error) {
     if (!isMissingPublications(error)) console.error("upsert publications failed", error);
@@ -178,8 +182,7 @@ export async function syncPendingPublications(p: {
     if (!incoming.length) return;
     const current = byOutput.get(job.outputId) ?? [];
     // Обновляем только сети этого поста, остальные строки ролика не трогаем.
-    const incomingIds = new Set(incoming.map((row) => row.platform));
-    const merged = [...current.filter((row) => !incomingIds.has(row.platform)), ...incoming];
+    const merged = replacePublications(current, incoming);
     const ok = await upsertPublications(p.admin, job.outputId, incoming);
     if (!ok) return;
     await updateOutputPublishStatus(p.admin, job.outputId, merged, job.postId);
@@ -201,5 +204,6 @@ export function failedPublicationsForAccounts(
     scheduledFor: scheduledFor ?? null,
     postUrl: null,
     zernioPostId: null,
+    accountId: account.id,
   }));
 }

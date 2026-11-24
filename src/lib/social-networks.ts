@@ -1,4 +1,5 @@
 import type { AccountAccess } from "./account-addons";
+import type { MultiAccountPlatform, SocialAccountItem } from "./social-accounts";
 /** Список соцсетей в «Профиле». Новый ряд - новая запись здесь (и данные аккаунта, если сеть уже умеем подключать). */
 export const SOCIAL_NETWORKS = [
   {
@@ -10,8 +11,8 @@ export const SOCIAL_NETWORKS = [
   },
   {
     id: "tiktok",
-    /** Подключение из кабинета пока не делаем: аккаунт только показываем, если он уже есть. */
-    connectable: false,
+    /** OAuth Zernio (обычный поток): «Подключить» / «Подключить ещё» / «Отключить». */
+    connectable: true,
     autopost: true,
   },
   {
@@ -71,3 +72,19 @@ export function accountLabel(id: SocialNetworkId, username: string): string {
 }
 
 export type SocialAccounts = Partial<Record<SocialNetworkId, SocialAccountState>>;
+
+/** Несколько аккаунтов Instagram и TikTok (0046) в «Соцсетях». */
+export type MultiAccountsUi = {
+  accounts: SocialAccountItem[];
+  /** Подписка есть и миграция на месте: «Подключить ещё» без ограничения. */
+  canAddMore: boolean;
+  onConnectMore: (platform: MultiAccountPlatform) => void;
+  onDisconnectAccount: (platform: MultiAccountPlatform, accountId: string) => void;
+  onToggleAutopilot: (accountId: string, on: boolean) => void;
+  /** Доплата за конкретный аккаунт. */
+  addonFor?: (platform: MultiAccountPlatform, accountId: string) => SocialAddonState | undefined;
+  /** Подписки нет: строка «Несколько аккаунтов - по подписке» с переходом к тарифу. */
+  onUpgrade?: () => void;
+  /** Аккаунт, у которого сейчас идёт переключение автопилота или отключение. */
+  busyAccountId?: string | null;
+};

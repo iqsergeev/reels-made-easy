@@ -40,6 +40,8 @@ export function ReadyReelsGrid({
     id: string;
     batchId: string;
     platforms: PublishNetwork[];
+    /** Конкретные аккаунты (несколько аккаунтов одной сети). */
+    accountIds?: string[];
     mode: "now" | "schedule";
     music?: MusicChoice;
     reels?: InstagramReelsSetting;

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { accountAccess, unassignedAddon, type AddonRow } from "./account-addons";
 import { getPayMethod } from "./lava-methods";
@@ -9,6 +10,8 @@ const inputSchema = z.object({
   platform: z.enum(["instagram", "tiktok", "facebook"]),
   currency: z.enum(["RUB", "USD"]).default("RUB"),
   origin: z.string().url().max(500),
+  /** Не основной аккаунт сети (0046). Без него - основной. */
+  accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
 });
 
 type AddonRowWithId = AddonRow & { id: string };
@@ -38,7 +41,12 @@ export const startAddonCheckout = createServerFn({ method: "POST" })
       tiktok: profile?.zernio_tiktok_account_id ?? null,
       facebook: profile?.zernio_facebook_account_id ?? null,
     };
-    const accountId = ids[data.platform];
+    let accountId = ids[data.platform];
+    if (data.accountId && data.platform !== "facebook") {
+      const { ownAccount } = await import("./social-accounts.server");
+      const own = await ownAccount(admin as unknown as SupabaseClient, context.userId, data.accountId);
+      accountId = own && own.platform === data.platform ? own.id : null;
+    }
     if (!accountId) return { ok: false as const, error: "Сначала подключи аккаунт в «Соцсетях»" };
 
     const rows = (await loadAddonRows(admin, context.userId)) as AddonRowWithId[] | null;

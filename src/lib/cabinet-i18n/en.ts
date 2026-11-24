@@ -144,6 +144,8 @@ export const en: CabinetDict = {
     loading: "Loading statistics…",
     loadError: "Could not load statistics. Please try again.",
     retry: "Refresh",
+    accountsAria: "Account",
+    allAccounts: "All accounts",
   },
   nav: {
     sections: "Dashboard sections",
@@ -578,6 +580,16 @@ export const en: CabinetDict = {
     pickCancel: "Cancel",
     pickSubmit: "Connect",
     pickLoading: "Loading the list…",
+    accountCount: (n: number) => `${n} ${n === 1 ? "account" : "accounts"}`,
+    connectMore: "Connect another",
+    connectMoreAria: (network: string) => `Connect another ${network} account`,
+    primary: "main",
+    autopilot: "Autopilot",
+    autopilotAria: (handle: string) => `Autopilot posts to ${handle}`,
+    moreLocked: "Several Instagram and TikTok accounts come with a subscription.",
+    anotherTiktokHint: "To connect another TikTok, first log out of the current one on tiktok.com in this browser.",
+    confirmAccountTitle: (handle: string) => `Disconnect ${handle}?`,
+    multiPaid: "You can connect another account with a subscription. Get one in «Subscription» and connect again.",
   },
 
   addons: {

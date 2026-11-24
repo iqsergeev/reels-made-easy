@@ -109,6 +109,8 @@ export const ru = {
     loading: "Загружаем статистику…",
     loadError: "Не получилось загрузить статистику. Попробуй ещё раз.",
     retry: "Обновить",
+    accountsAria: "Аккаунт",
+    allAccounts: "Все аккаунты",
   },
   nav: {
     sections: "Разделы кабинета",
@@ -545,6 +547,16 @@ export const ru = {
     pickCancel: "Отмена",
     pickSubmit: "Подключить",
     pickLoading: "Загружаем список…",
+    accountCount: (n: number) => `${n} ${pluralRu(n, "аккаунт", "аккаунта", "аккаунтов")}`,
+    connectMore: "Подключить ещё",
+    connectMoreAria: (network: string) => `Подключить ещё аккаунт ${network}`,
+    primary: "основной",
+    autopilot: "Автопилот",
+    autopilotAria: (handle: string) => `Автопилот публикует в ${handle}`,
+    moreLocked: "Несколько аккаунтов Instagram и TikTok - по подписке.",
+    anotherTiktokHint: "Чтобы подключить другой TikTok, сначала выйди из текущего на tiktok.com в этом браузере.",
+    confirmAccountTitle: (handle: string) => `Отключить ${handle}?`,
+    multiPaid: "Ещё один аккаунт можно подключить по подписке. Оформи её в «Подписке» и подключи снова.",
   },
 
   addons: {

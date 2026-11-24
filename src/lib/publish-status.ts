@@ -1,4 +1,5 @@
 /** Статус публикации ролика по сетям (Instagram, TikTok) и разбор ответа Zernio. */
+import { publicationKey, publicationMatchesAccount, type PublishAccount as PublishAccountRef } from "./social-accounts";
 import {
   PUBLISH_NETWORKS,
   isPublishNetwork,
@@ -17,6 +18,8 @@ export type PlatformPublication = {
   scheduledFor?: string | null;
   zernioPostId?: string | null;
   publishedAt?: string | null;
+  /** Аккаунт Zernio (0046). null/пусто - старая строка: основной аккаунт сети. */
+  accountId?: string | null;
 };
 
 export type ZernioPlatformEntry = {
@@ -26,7 +29,8 @@ export type ZernioPlatformEntry = {
   errorMessage?: string | null;
   scheduledFor?: string | null;
   publishedAt?: string | null;
-  accountId?: string;
+  /** Zernio отдаёт id строкой или объектом аккаунта. */
+  accountId?: string | { _id?: string; id?: string } | null;
 };
 
 export type ZernioPost = {
@@ -82,6 +86,12 @@ export function mapPlatformEntryStatus(entry: ZernioPlatformEntry, post: ZernioP
   return "publishing";
 }
 
+function entryAccountId(entry: ZernioPlatformEntry): string | null {
+  const raw = entry.accountId;
+  const id = typeof raw === "string" ? raw : raw && typeof raw === "object" ? (raw._id ?? raw.id ?? "") : "";
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null;
+}
+
 export function publicationFromZernio(entry: ZernioPlatformEntry, post: ZernioPost): PlatformPublication | null {
   if (!isPublishNetwork(entry.platform)) return null;
   const status = mapPlatformEntryStatus(entry, post);
@@ -94,16 +104,17 @@ export function publicationFromZernio(entry: ZernioPlatformEntry, post: ZernioPo
     scheduledFor: typeof scheduledFor === "string" ? scheduledFor : null,
     zernioPostId: idOf(post) || null,
     publishedAt: status === "published" && typeof entry.publishedAt === "string" ? entry.publishedAt : null,
+    ...(entryAccountId(entry) ? { accountId: entryAccountId(entry) } : {}),
   };
 }
 
 export function publicationsFromZernioPost(post: ZernioPost): PlatformPublication[] {
   const rows: PlatformPublication[] = [];
-  const seen = new Set<PublishNetwork>();
+  const seen = new Set<string>();
   for (const entry of post.platforms ?? []) {
     const row = publicationFromZernio(entry, post);
-    if (!row || seen.has(row.platform)) continue;
-    seen.add(row.platform);
+    if (!row || seen.has(publicationKey(row))) continue;
+    seen.add(publicationKey(row));
     rows.push(row);
   }
   return rows;
@@ -129,12 +140,11 @@ export function availablePublishTargets(
   connected: ConnectedNetworks,
   publications: PlatformPublication[] = [],
 ): PublishNetwork[] {
-  const byPlatform = new Map(publications.map((row) => [row.platform, row]));
   return PUBLISH_NETWORKS.filter((network) => {
     if (!connected[network]) return false;
-    const row = byPlatform.get(network);
-    if (!row) return true;
-    return !BLOCKED.has(row.status);
+    const rows = publications.filter((row) => row.platform === network);
+    if (!rows.length) return true;
+    return rows.some((row) => !BLOCKED.has(row.status));
   });
 }
 
@@ -154,9 +164,18 @@ export function mergePublications(
   current: PlatformPublication[],
   incoming: PlatformPublication[],
 ): PlatformPublication[] {
-  const map = new Map(current.map((row) => [row.platform, row]));
-  for (const row of incoming) map.set(row.platform, row);
-  return PUBLISH_NETWORKS.map((network) => map.get(network)).filter((row): row is PlatformPublication => Boolean(row));
+  const map = new Map(current.map((row) => [publicationKey(row), row]));
+  for (const row of incoming) map.set(publicationKey(row), row);
+  return PUBLISH_NETWORKS.flatMap((network) => [...map.values()].filter((row) => row.platform === network));
+}
+
+/** Строки ролика без тех, что пришли заново (по сети и аккаунту), плюс новые. */
+export function replacePublications(
+  current: PlatformPublication[],
+  incoming: PlatformPublication[],
+): PlatformPublication[] {
+  const keys = new Set(incoming.map(publicationKey));
+  return [...current.filter((row) => !keys.has(publicationKey(row))), ...incoming];
 }
 
 export function isPendingPublishState(status: string): boolean {
@@ -211,12 +230,14 @@ export function canAutoScheduleOutput(p: {
 /** Посты Zernio, которые нужно снять перед публикацией «сейчас», чтобы не было дубля. */
 export function scheduledZernioPostIds(
   publications: PlatformPublication[],
-  platforms: PublishNetwork[],
+  targets: PublishNetwork[] | PublishAccountRef[],
 ): string[] {
-  const wanted = new Set(platforms);
   const ids = new Set<string>();
   for (const row of publications) {
-    if (!wanted.has(row.platform)) continue;
+    const wanted = targets.some((target) =>
+      typeof target === "string" ? target === row.platform : publicationMatchesAccount(row, target),
+    );
+    if (!wanted) continue;
     if ((row.status === "scheduled" || row.status === "publishing") && row.zernioPostId) {
       ids.add(row.zernioPostId);
     }
@@ -235,4 +256,18 @@ export function publishErrorMessage(
   if (code !== "generic") return labels[code];
   if (/zernio|\/posts|api key|sign failed|fetch |https?:|error:|invalid, revoked/i.test(raw)) return labels.generic;
   return raw;
+}
+
+/**
+ * Аккаунты, в которые этот ролик ещё можно отправить: не уходил туда или упал с ошибкой.
+ * Старые строки без аккаунта относятся к основному аккаунту сети.
+ */
+export function availableAccountTargets<T extends PublishAccountRef>(
+  accounts: T[],
+  publications: PlatformPublication[] = [],
+): T[] {
+  return accounts.filter((account) => {
+    const rows = publications.filter((row) => publicationMatchesAccount(row, account));
+    return !rows.some((row) => BLOCKED.has(row.status));
+  });
 }
