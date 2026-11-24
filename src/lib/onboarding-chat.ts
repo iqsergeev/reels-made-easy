@@ -361,12 +361,11 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
       let direction = state.direction;
       if (action.direction) {
         const subtype = cleanSubtype(action.direction.niche, action.direction.subtype);
-        const changed =
-          !direction || direction.niche !== action.direction.niche || direction.subtype !== subtype;
+        // Источник не меняем: уточнение - не ручной выбор направления, в ленте оно идёт своими пузырями.
         direction = {
           niche: action.direction.niche,
           subtype,
-          source: changed ? "user" : (direction?.source ?? "user"),
+          source: direction?.source ?? "ai",
           confirmed: true,
         };
       }

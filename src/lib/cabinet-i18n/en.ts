@@ -396,7 +396,7 @@ export const en: CabinetDict = {
       results: "Done! Here is what I prepared for you.",
       refine: "Here is how I understood you:",
       refineAsk: "Want to clarify or add something? Write it in your own words. If everything is right, tap «All correct».",
-      refineUpdated: "Updated your profile with the clarification:",
+      refineUpdated: "Updated your profile with the clarification.",
       refineUpdatedTexts: "I also rewrote the texts for the updated profile.",
       refining: "Applying your clarification…",
     },
@@ -428,7 +428,7 @@ export const en: CabinetDict = {
       no: "No, something else",
       allRight: "All correct",
     },
-    refinePlaceholder: "Clarify: e.g. «I only work with new builds»",
+    refinePlaceholder: "Clarify, e.g.: only new builds",
     links: {
       kind: { telegram: "Telegram", instagram: "Instagram", site: "Website" },
       read: "read",
