@@ -148,6 +148,7 @@ export const en: CabinetDict = {
     allAccounts: "All accounts",
   },
   nav: {
+    chat: "Chat",
     sections: "Dashboard sections",
     reels: "Studio",
     library: "Library",

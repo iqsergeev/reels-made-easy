@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.61",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "В меню кабинета появилась вкладка «Чат»: знакомство всегда под рукой - продолжи с того места, где остановился, уточни ответы или пройди заново",
+        "«Пройти онбординг заново» теперь всегда начинает с первого вопроса",
+        "«Расписание публикаций» в меню чата открывает календарь публикаций",
+      ],
+      en: [
+        "The cabinet menu now has a Chat tab: onboarding is always one tap away - continue where you left off, refine your answers or start over",
+        "Restart onboarding now always begins with the first question",
+        "Posting schedule in the chat menu opens the posting calendar",
+      ],
+    },
+  },
+  {
     version: "1.60",
     date: "2026-11-25",
     bullets: {

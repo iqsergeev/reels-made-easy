@@ -20,6 +20,7 @@ import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBa
 import { CabinetNav, CabinetTabBar, isReelsScreen } from "@/components/cabinet/CabinetNav";
 import { NewUserFunnel } from "@/components/cabinet/NewUserFunnel";
 import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
+import type { OnbShellNav } from "@/components/cabinet/OnboardingShell";
 import { getOnboardingChat } from "@/lib/onboarding-chat.functions";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
@@ -1347,6 +1348,39 @@ function CabinetPage() {
 
   const patchBrief = (patch: Partial<Brief>) => setBrief((b) => ({ ...b, ...patch }));
 
+  /** Панели онбординг-чата (оверлей и вкладка «Чат»): переходы в разделы кабинета и автопилот. */
+  const chatNav: OnbShellNav = {
+    onNavigate: (target) => {
+      setOnboardingOpen(null);
+      // «Расписание публикаций» - вкладка «Календарь» в «Библиотеке», а не «Готовые ролики».
+      if (target === "calendar") {
+        setLibraryTab("calendar");
+        go("calendar");
+      } else if (target === "cuts") {
+        changeStudioKind("cuts");
+        go("start");
+      } else if (target === "direction") openProfile("niche");
+      else if (target === "socials") openProfile("instagram");
+      else if (target === "language") openAccountSettings();
+      else openProfile();
+      window.scrollTo({ top: 0 });
+    },
+    autopilot: autopilotPanel
+      ? {
+          state: autopilotPanel,
+          onToggle: autopilotPanel.onToggle,
+          onOpen: () => {
+            setOnboardingOpen(null);
+            openProfile("autopilot");
+          },
+          onOpenPlan: () => {
+            setOnboardingOpen(null);
+            openSubscription();
+          },
+        }
+      : undefined,
+  };
+
   const activePeriod = PERIODS.find((p) => p.id === period) ?? PERIODS[1];
   const { total, hooks } = batchSize(activePeriod);
   /** Сколько роликов человек получит на руки: в демо — три. */
@@ -1639,34 +1673,7 @@ function CabinetPage() {
                   patchBrief(b);
                   setOnboardingOpen(null);
                 }}
-                nav={{
-                  onNavigate: (target) => {
-                    setOnboardingOpen(null);
-                    if (target === "calendar") go("calendar");
-                    else if (target === "cuts") {
-                      changeStudioKind("cuts");
-                      go("start");
-                    } else if (target === "direction") openProfile("niche");
-                    else if (target === "socials") openProfile("instagram");
-                    else if (target === "language") openAccountSettings();
-                    else openProfile();
-                    window.scrollTo({ top: 0 });
-                  },
-                  autopilot: autopilotPanel
-                    ? {
-                        state: autopilotPanel,
-                        onToggle: autopilotPanel.onToggle,
-                        onOpen: () => {
-                          setOnboardingOpen(null);
-                          openProfile("autopilot");
-                        },
-                        onOpenPlan: () => {
-                          setOnboardingOpen(null);
-                          openSubscription();
-                        },
-                      }
-                    : undefined,
-                }}
+                nav={chatNav}
               />
             </div>
           )}
@@ -1996,6 +2003,20 @@ function CabinetPage() {
                 }
                 return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
               }}
+            />
+          )}
+
+          {loaded && screen === "chat" && (
+            <OnboardingChat
+              key="chat-tab"
+              variant="tab"
+              onOpenPlan={openSubscription}
+              onDone={(b) => {
+                patchBrief(b);
+                go("start");
+                window.scrollTo({ top: 0 });
+              }}
+              nav={chatNav}
             />
           )}
 

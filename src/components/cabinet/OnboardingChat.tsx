@@ -66,8 +66,8 @@ export type OnboardingDone = Pick<
 >;
 
 export type OnboardingChatProps = {
-  /** funnel - шаг воронки нового пользователя, overlay - повторный запуск из «Профиля». */
-  variant: "funnel" | "overlay";
+  /** funnel - шаг воронки нового пользователя, overlay - повторный запуск из «Профиля», tab - вкладка «Чат». */
+  variant: "funnel" | "overlay" | "tab";
   /** Подпись шага воронки («Шаг 2 из 6»). */
   eyebrow?: string;
   /** fresh - пройденный чат начать заново, refine - открыть «Уточнить» или продолжить распаковку. */
@@ -502,7 +502,9 @@ export function OnboardingChat({
         setState({ ...ONB_START });
         return;
       }
-      if (start === "fresh" && res.state.completedAt) {
+      // «Пройти онбординг заново» всегда начинает с первого вопроса: и после «Готово»,
+      // и если человек дошёл до результатов, но «Готово» не нажал.
+      if (start === "fresh" && (res.state.completedAt || onbHistory(res.state).length > 0)) {
         setState(res.state);
         await act({ type: "restart" }, C.typing);
         return;
@@ -570,7 +572,7 @@ export function OnboardingChat({
   }, [state?.step, busy, state?.results, error]);
 
   const finish = (s: OnbState) => {
-    if (doneRef.current) return;
+    if (doneRef.current && variant !== "tab") return;
     doneRef.current = true;
     const b = onbBrief(s);
     onDone({
@@ -1052,7 +1054,7 @@ export function OnboardingChat({
               onExtend={() => void act({ type: "extend" }, C.q.extend)}
             />
             {!busy && (
-              <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+              <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap">
                 <Button
                   variant="hero"
                   size="xl"
@@ -1070,6 +1072,32 @@ export function OnboardingChat({
                   {variant === "funnel" ? C.results.next : C.results.done}
                   {variant === "funnel" && <ArrowRight aria-hidden="true" />}
                 </Button>
+                {variant === "tab" && state.direction?.confirmed && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="min-h-12"
+                    onClick={() => void act({ type: "reopen_refine" }, C.typing)}
+                  >
+                    <Pencil aria-hidden="true" />
+                    {C.profileRefine}
+                  </Button>
+                )}
+                {variant === "tab" && (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="min-h-12"
+                    onClick={() => {
+                      doneRef.current = false;
+                      firstQuestionRef.current = null;
+                      void act({ type: "restart" }, C.typing);
+                    }}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    {C.profileButton}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   size="lg"
