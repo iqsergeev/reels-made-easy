@@ -1511,7 +1511,10 @@ function CabinetPage() {
               <OnboardingChat
                 variant="overlay"
                 start={onboardingOpen}
-                onOpenPlan={openSubscription}
+                onOpenPlan={() => {
+                  setOnboardingOpen(null);
+                  openSubscription();
+                }}
                 onClose={() => setOnboardingOpen(null)}
                 onDone={(b) => {
                   patchBrief(b);
