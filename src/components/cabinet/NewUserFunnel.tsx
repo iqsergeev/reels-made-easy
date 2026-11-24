@@ -76,6 +76,9 @@ export type NewUserFunnelProps = {
   onQueued: () => void;
   /** Воронка закончилась: дальше обычный кабинет. */
   onFinish: () => void;
+  /** Есть активная подписка: полная распаковка и сборка трёх роликов. */
+  paid?: boolean;
+  onOpenPlan?: (() => void) | undefined;
 };
 
 /**
@@ -83,7 +86,7 @@ export type NewUserFunnelProps = {
  * подложки → направление → «Сгенерировать хуки» → хуки → сборка → готовые ролики.
  */
 export function NewUserFunnel(props: NewUserFunnelProps) {
-  const { state, onState } = props;
+  const { state, onState, paid = false, onOpenPlan, onFinish } = props;
   const t = useT();
   const go = (step: FunnelStep) => {
     onState((s) => ({ ...s, step }));
@@ -99,9 +102,12 @@ export function NewUserFunnel(props: NewUserFunnelProps) {
       {state.step === "niche" && (
         <NicheStep
           {...props}
+          paid={paid}
+          onOpenPlan={onOpenPlan}
           eyebrow={eyebrow}
-          onBack={() => go("backings")}
-          onNext={() => go("generate")}
+          onBack={state.paths.length ? () => go("backings") : undefined}
+          onNext={() => go(paid && state.paths.length === 0 ? "backings" : "generate")}
+          onFinish={onFinish}
         />
       )}
       {state.step === "generate" && (
@@ -428,24 +434,38 @@ function BackingsStep({
  * определяет сам и сохраняет в профиль вместе с брифом.
  */
 function NicheStep({
+  state,
   onBriefChange,
   eyebrow,
   onBack,
   onNext,
-}: NewUserFunnelProps & { eyebrow: string; onBack: () => void; onNext: () => void }) {
+  onFinish,
+  paid,
+  onOpenPlan,
+}: NewUserFunnelProps & {
+  eyebrow: string;
+  onBack?: (() => void) | undefined;
+  onNext: () => void;
+}) {
   return (
     <section className="max-w-[640px]">
       <OnboardingChat
         variant="funnel"
         eyebrow={eyebrow}
+        onOpenPlan={onOpenPlan}
         onDone={(b) => {
           onBriefChange(b);
-          onNext();
+          // Без подписки и без уже загруженных подложек чат на этом заканчивается.
+          // Если подложки уже есть (старая воронка), продолжаем к сборке демо-роликов.
+          if (!paid && !state.paths.length) onFinish();
+          else onNext();
         }}
       />
-      <div>
-        <BackButton onClick={onBack} />
-      </div>
+      {onBack && (
+        <div>
+          <BackButton onClick={onBack} />
+        </div>
+      )}
     </section>
   );
 }
@@ -621,7 +641,9 @@ function BuildStep({
         </div>
       )}
       {outcome !== "failed" && (
-        <BuildBenefits items={visibleFunnelBenefits(t.funnel.benefits, SHOW_TREND_AND_EXPERT_REELS)} />
+        <BuildBenefits
+          items={visibleFunnelBenefits(t.funnel.benefits, SHOW_TREND_AND_EXPERT_REELS)}
+        />
       )}
     </section>
   );

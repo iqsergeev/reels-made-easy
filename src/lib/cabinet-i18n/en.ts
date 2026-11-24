@@ -362,6 +362,7 @@ export const en: CabinetDict = {
   onboardingChat: {
     title: "Let's get to know you",
     lead: "A few questions and I'll prepare headlines, hooks and scripts for you.",
+    leadFree: "One short message about your focus - and I will pick the first hooks.",
     botName: "Hitrye Reels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type your answer…",
@@ -378,6 +379,9 @@ export const en: CabinetDict = {
     unavailable: "The chat is not available yet. Try a bit later.",
     q: {
       who: "Hi! Who are you? Tell me in a few words what you do.",
+      focus: "Hi! What is your focus? Tell me in your own words what you do.",
+      extend: "With a subscription we can do a deeper intro - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
+      generatingFree: "Picking your focus and the first hooks…",
       what: "What do you sell: a service, a product, or do you just run a blog for now?",
       whom: "Who needs it? Describe your audience.",
       goal: "What do you want from your reels?",
@@ -410,6 +414,7 @@ export const en: CabinetDict = {
     },
     chips: {
       who: ["Realtor", "Mortgage broker", "Network marketing / MLM", "Psychologist", "Tarot reader", "Personal blog"],
+      focus: ["Realtor", "Mortgage broker", "Network marketing / MLM", "Psychologist", "Tarot reader", "Personal blog"],
       what: {
         realty: ["I help buy a home", "I help sell", "Rentals", "New builds and mortgages"],
         mlm: ["Company products", "Recruiting to my team", "Both"],
@@ -466,6 +471,9 @@ export const en: CabinetDict = {
       next: "Next",
       empty: "Could not prepare the texts. Try again.",
       assumptions: "Where you didn't answer, I used general wording. You can fix it in Profile.",
+      upsell: "With a subscription we'll do a deeper intro - and the hooks will 100% fit your audience",
+      upsellButton: "Choose a plan",
+      extendButton: "Continue the intro",
     },
     profileTitle: "Onboarding",
     profileLead: "Correct what the service understood about you or answer the questions again - headlines, hooks and scripts will adapt.",

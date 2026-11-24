@@ -10,7 +10,7 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
 import { OnboardingChat, directionPhrase } from "@/components/cabinet/OnboardingChat";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
-import { ONB_START, onbReduce, type OnbState } from "@/lib/onboarding-chat";
+import { ONB_START, applyOnboardingTier, onbReduce, type OnbState } from "@/lib/onboarding-chat";
 
 afterEach(() => {
   cleanup();
@@ -84,8 +84,20 @@ describe("OnboardingChat", () => {
     s = onbReduce(s, {
       type: "results",
       results: {
-        headlines: ["Почему расклад не сбывается"],
-        hooks: ["Ты спрашиваешь карты не о том"],
+        headlines: [
+          {
+            text: "Почему расклад не сбывается",
+            caption:
+              "Если расклад не сошёлся - дело не всегда в картах.\n\nНапиши в комментариях, если это про тебя.\n\n#таро #расклад",
+          },
+        ],
+        hooks: [
+          {
+            text: "Ты спрашиваешь карты не о том",
+            caption:
+              "Сначала вопрос, потом колода.\n\nСохрани, если будешь гадать.\n\n#таро #карты",
+          },
+        ],
         scripts: [
           {
             title: "Первый расклад",
@@ -110,6 +122,12 @@ describe("OnboardingChat", () => {
     expect(screen.getByTestId("onboarding-results")).toHaveTextContent(
       "Почему расклад не сбывается",
     );
+    expect(screen.getByTestId("onboarding-results")).toHaveTextContent(
+      "Если расклад не сошёлся - дело не всегда в картах.",
+    );
+    expect(
+      screen.getAllByRole("button", { name: ru.onboardingChat.results.copy }).length,
+    ).toBeGreaterThan(0);
     expect(screen.getAllByText("{{сколько лет}}")[0]!.tagName).toBe("MARK");
     expect(document.body.textContent).not.toMatch(/[—–]/);
     fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
@@ -163,5 +181,16 @@ describe("copy rules", () => {
     const text = JSON.stringify(ru.onboardingChat);
     expect(text).not.toMatch(/[—–]/);
     expect(text.toLowerCase()).not.toMatch(/ниш|парти/);
+  });
+});
+
+describe("OnboardingChat free mode", () => {
+  it("asks only for the direction and has no skip chip", () => {
+    renderChat(applyOnboardingTier(ONB_START, false));
+    expect(screen.getByText(ru.onboardingChat.q.focus)).toBeInTheDocument();
+    expect(screen.getByText(ru.onboardingChat.leadFree)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Риелтор" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ru.onboardingChat.skip })).toBeNull();
+    expect(screen.queryByText(ru.onboardingChat.q.what)).toBeNull();
   });
 });

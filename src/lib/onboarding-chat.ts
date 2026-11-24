@@ -32,11 +32,20 @@ export const ONB_STEPS = [
   "direction_pick",
   "refine",
   "results",
+  "focus",
 ] as const;
 export type OnbStep = (typeof ONB_STEPS)[number];
 
 /** Шаги с текстовым ответом. */
-export const ONB_TEXT_STEPS = ["who", "what", "whom", "goal", "combined", "topics"] as const;
+export const ONB_TEXT_STEPS = [
+  "who",
+  "what",
+  "whom",
+  "goal",
+  "combined",
+  "topics",
+  "focus",
+] as const;
 export type OnbTextStep = (typeof ONB_TEXT_STEPS)[number];
 
 export const ONB_ANSWER_MAX = 300;
@@ -47,6 +56,12 @@ export const ONB_REFINE_MAX = 600;
 export const ONB_REFINES_KEPT = 5;
 /** Разборов ссылок и генераций в сутки на человека. */
 export const ONB_AI_CALLS_PER_DAY = 15;
+
+/** Короткое описание ролика (подпись к посту Instagram / TikTok). */
+export const ONB_CAPTION_MAX = 700;
+
+/** Бесплатный чат (без подписки) или полная распаковка у подписчика. */
+export type OnbTier = "free" | "paid";
 
 export type OnbLinkKind = "telegram" | "instagram" | "site";
 
@@ -94,11 +109,18 @@ export type OnbScript = {
   onScreen: string;
 };
 
+/** Заголовок или хук вместе с подписью к посту. */
+export type OnbHook = {
+  text: string;
+  /** Описание ролика для Instagram Reels / TikTok; может быть пустым у старых записей. */
+  caption: string;
+};
+
 export type OnbResults = {
   /** Заголовки на видео (как у «Роликов с заголовками»): их же берёт автопилот. */
-  headlines: string[];
+  headlines: OnbHook[];
   /** Первые фразы для говорящего видео. */
-  hooks: string[];
+  hooks: OnbHook[];
   /** Сценарии для съёмки. */
   scripts: OnbScript[];
   /** Что автору проверить перед публикацией (поля {{…}} и т.п.). */
@@ -120,6 +142,10 @@ export type OnbState = {
   /** Уточнения человека к итогу (последние ONB_REFINES_KEPT). */
   refinements: string[];
   completedAt: string | null;
+  /** Режим: сервер ставит по живой подписке, клиент не выбирает. */
+  tier: OnbTier;
+  /** Полная распаковка и полные тексты (заголовки, описания, сценарии) уже есть. */
+  full: boolean;
 };
 
 export const ONB_START: OnbState = {
@@ -134,6 +160,8 @@ export const ONB_START: OnbState = {
   refineDone: false,
   refinements: [],
   completedAt: null,
+  tier: "paid",
+  full: false,
 };
 
 const CORE: OnbTextStep[] = ["who", "what", "whom", "goal"];
@@ -189,7 +217,11 @@ export function needsTone(state: OnbState): boolean {
  * сказал «Нет, другое» (направление не подтверждено и источник не он сам).
  */
 export function onbPath(state: OnbState): OnbStep[] {
-  const path: OnbStep[] = ["who", "what", "whom", "goal", "links"];
+  if (state.tier === "free") return ["focus", "results"];
+  const path: OnbStep[] = [];
+  // Текст бесплатного шага «направление» закрывает «кто ты», чтобы не спрашивать одно и то же.
+  if (state.answers.who || !state.answers.focus) path.push("who");
+  path.push("what", "whom", "goal", "links");
   if (needsCombined(state)) path.push("combined");
   if (linksUnread(state)) path.push("topics");
   if (needsTone(state)) path.push("tone");
@@ -209,6 +241,20 @@ export function firstPending(state: OnbState): OnbStep {
     if (!answered(state, step)) return step;
   }
   return "results";
+}
+
+/**
+ * Живая подписка задаёт режим. Клиент это поле не выбирает.
+ * При переходе с бесплатного на платный чат ответы сохраняем и не начинаем с нуля.
+ */
+export function applyOnboardingTier(state: OnbState, paid: boolean): OnbState {
+  const tier: OnbTier = paid ? "paid" : "free";
+  const answers = { ...state.answers };
+  if (paid && answers.focus && !answers.who) answers.who = answers.focus;
+  const next: OnbState = { ...state, tier, answers };
+  const path = onbPath(next);
+  if (path.includes(next.step)) return next;
+  return { ...next, step: firstPending(next) };
 }
 
 /** Шаг назад: предыдущий в пути (с первого - никуда). */
@@ -237,7 +283,7 @@ export function onbHistory(state: OnbState): OnbStep[] {
 }
 
 /** Ответ влияет на направление - старое определение и результаты сбрасываем. */
-const RESETS_DIRECTION: OnbStep[] = ["who", "what", "whom", "combined", "topics", "links"];
+const RESETS_DIRECTION: OnbStep[] = ["who", "what", "whom", "combined", "topics", "links", "focus"];
 
 export type OnbAction =
   | { type: "answer"; step: OnbTextStep; text: string }
@@ -261,7 +307,10 @@ export type OnbAction =
   | { type: "reopen_refine" }
   | { type: "goto"; step: OnbStep }
   | { type: "complete"; at: string }
-  | { type: "restart" };
+  | { type: "restart" }
+  /** Подписчик продолжает бесплатный чат: расширенная распаковка с уже данных ответов. */
+  | { type: "extend" }
+  | { type: "mark_full"; full: boolean };
 
 /** Один ход чата. Состояние не мутируем. */
 export function onbReduce(state: OnbState, action: OnbAction): OnbState {
@@ -332,7 +381,29 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
       });
     }
     case "results":
-      return { ...state, results: action.results, step: "results" };
+      return {
+        ...state,
+        results: action.results,
+        step: "results",
+        full:
+          state.tier === "paid" &&
+          (action.results.headlines.length > 0 || action.results.scripts.length > 0),
+      };
+    case "mark_full":
+      return { ...state, full: action.full };
+    case "extend": {
+      if (state.tier !== "paid") return state;
+      const answers = { ...state.answers };
+      if (answers.focus && !answers.who) answers.who = answers.focus;
+      const s: OnbState = {
+        ...state,
+        answers,
+        completedAt: null,
+        refineDone: false,
+        full: false,
+      };
+      return { ...s, step: firstPending(s) };
+    }
     case "goto": {
       if (!onbPath(state).includes(action.step) && action.step !== "direction_pick") return state;
       // К направлению возвращаемся заново: определение показываем, подтверждение снимаем.
@@ -388,7 +459,7 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
     case "complete":
       return { ...state, completedAt: action.at, step: "results" };
     case "restart":
-      return { ...ONB_START };
+      return { ...ONB_START, tier: state.tier };
   }
 }
 
@@ -410,6 +481,8 @@ export type Loose = Partial<
     | "text"
     | "speech"
     | "hook"
+    | "caption"
+    | "headline"
     | "shots"
     | "onScreen"
     | "headlines"
@@ -435,7 +508,11 @@ export type Loose = Partial<
     | "whom"
     | "goal"
     | "combined"
-    | "topics",
+    | "topics"
+    | "focus"
+    | "tier"
+    | "full"
+    | "items",
     unknown
   >
 >;
@@ -506,6 +583,85 @@ function parseReport(v: unknown): OnbLinkReport | null {
   return { results, summary };
 }
 
+const HASHTAG_RE = /#[\p{L}\p{N}_]+/gu;
+
+/**
+ * Подпись к ролику: короткие тире, без «партия», не больше пяти хэштегов,
+ * они уходят в конец. Пустую строку не выдумываем.
+ */
+export function finalizeOnboardingCaption(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  let text = sanitizeDashes(raw)
+    .replace(/\u00a0/g, " ")
+    .replace(/\r\n/g, "\n")
+    .replace(/парти[яиею]?/gi, " ");
+  text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  const bodyLines: string[] = [];
+  for (const line of text.split("\n")) {
+    const found = line.match(HASHTAG_RE) ?? [];
+    for (const tag of found) {
+      const key = tag.toLowerCase();
+      if (seen.has(key) || tags.length >= 5 || /парти/i.test(tag)) continue;
+      seen.add(key);
+      tags.push(tag);
+    }
+    const cleaned = line
+      .replace(HASHTAG_RE, " ")
+      .replace(/[ \t]{2,}/g, " ")
+      .trim();
+    if (cleaned) bodyLines.push(cleaned);
+    else if (bodyLines.length && bodyLines[bodyLines.length - 1] !== "") bodyLines.push("");
+  }
+  while (bodyLines.length && bodyLines[bodyLines.length - 1] === "") bodyLines.pop();
+  const body = bodyLines.join("\n").trim();
+  const out = [body, tags.join(" ")].filter(Boolean).join("\n\n").trim();
+  return out.slice(0, ONB_CAPTION_MAX).trim();
+}
+
+/** Запасная подпись, если модель не написала свою. Без фактов и цифр, хук не повторяем. */
+export function templateOnboardingCaption(goal: string, lang: "ru" | "en"): string {
+  const g = goal.toLowerCase();
+  const wantsFollow = /подпис|follow|subscribe/.test(g);
+  const wantsDm = /директ|direct|сообщен|message/.test(g);
+  if (lang === "en") {
+    const cta = wantsFollow
+      ? "Follow if this is useful."
+      : wantsDm
+        ? "Send a message if you want to talk it through."
+        : "Comment if this is about you.";
+    return finalizeOnboardingCaption(`${cta}\n\n#reels #tiktok`);
+  }
+  const cta = wantsFollow
+    ? "Подписывайтесь, если тема близка."
+    : wantsDm
+      ? "Напишите в директ, если хотите разобрать ваш случай."
+      : "Если это про вас - напишите в комментариях.";
+  return finalizeOnboardingCaption(`${cta}\n\n#рилс #tiktok`);
+}
+
+function hookTextOf(v: unknown, max: number): string {
+  if (typeof v === "string") return cleanAnswer(v, max).replace(/^["«]|["»]$/g, "");
+  if (!v || typeof v !== "object") return "";
+  const o = v as Loose;
+  const raw = o.text ?? o.hook ?? o.headline;
+  return typeof raw === "string" ? cleanAnswer(raw, max).replace(/^["«]|["»]$/g, "") : "";
+}
+
+function parseHookList(v: unknown, maxItems: number, textMax: number): OnbHook[] {
+  if (!Array.isArray(v)) return [];
+  const out: OnbHook[] = [];
+  for (const item of v.slice(0, maxItems)) {
+    const text = hookTextOf(item, textMax);
+    if (!text) continue;
+    const caption =
+      item && typeof item === "object" ? finalizeOnboardingCaption((item as Loose).caption) : "";
+    out.push({ text, caption });
+  }
+  return out;
+}
+
 export function parseScript(v: unknown): OnbScript | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Loose;
@@ -524,8 +680,8 @@ export function parseScript(v: unknown): OnbScript | null {
 function parseResults(v: unknown): OnbResults | null {
   if (!v || typeof v !== "object") return null;
   const o = v as Loose;
-  const headlines = strList(o.headlines, 12, 140);
-  const hooks = strList(o.hooks, 12, 200);
+  const headlines = parseHookList(o.headlines, 12, 140);
+  const hooks = parseHookList(o.hooks, 12, 200);
   const scripts = (Array.isArray(o.scripts) ? o.scripts : [])
     .map(parseScript)
     .filter((s): s is OnbScript => s !== null)
@@ -556,6 +712,7 @@ export function parseOnboardingState(raw: unknown): OnbState {
     .map(parseLink)
     .filter((l): l is OnbLink => l !== null)
     .slice(0, ONB_LINKS_MAX);
+  const results = parseResults(o.results);
   let direction: OnbDirection | null = null;
   if (o.direction && typeof o.direction === "object") {
     const d = o.direction as Loose;
@@ -576,11 +733,15 @@ export function parseOnboardingState(raw: unknown): OnbState {
     links,
     linkReport: parseReport(o.linkReport),
     direction,
-    results: parseResults(o.results),
+    results,
     refineDone: o.refineDone === true,
     refinements: strList(o.refinements, ONB_REFINES_KEPT, ONB_REFINE_MAX),
     completedAt:
       typeof o.completedAt === "string" && o.completedAt ? o.completedAt.slice(0, 40) : null,
+    tier: o.tier === "free" ? "free" : "paid",
+    full:
+      o.full === true ||
+      Boolean((results?.headlines.length ?? 0) > 0 || (results?.scripts.length ?? 0) > 0),
   };
   // Шаг, до которого человек ещё не дошёл, не открываем: продолжаем с первого без ответа.
   const pending = firstPending(state);

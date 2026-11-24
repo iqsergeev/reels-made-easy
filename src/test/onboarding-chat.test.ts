@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ONB_START,
+  applyOnboardingTier,
+  finalizeOnboardingCaption,
   firstPending,
   guessDirection,
   onbBrief,
@@ -258,5 +260,88 @@ describe("direction keywords fallback", () => {
     expect(guessDirection("психолог")).toEqual({ niche: "blog", subtype: "psychologist" });
     expect(guessDirection("веду личный блог")).toEqual({ niche: "blog", subtype: "personal" });
     expect(guessDirection("")).toEqual({ niche: "blog", subtype: "" });
+  });
+});
+
+describe("onboarding captions", () => {
+  it("keeps a short caption, uses only a hyphen and at most five hashtags", () => {
+    const raw =
+      "Если это про вас — напишите в комментариях.\n#ипотека #новостройки #казань #риелтор #квартира #лишнее #партия";
+    const out = finalizeOnboardingCaption(raw);
+    expect(out).not.toMatch(/[—–]/);
+    expect(out).toContain("Если это про вас - напишите в комментариях.");
+    expect(out.toLowerCase()).not.toMatch(/парти/);
+    const tags = out.match(/#[\p{L}\p{N}_]+/gu) ?? [];
+    expect(tags).toHaveLength(5);
+    expect(tags).not.toContain("#лишнее");
+  });
+
+  it("reads hook objects and old string lists from saved jsonb", () => {
+    const modern = parseOnboardingState({
+      step: "results",
+      answers: { who: "Риелтор" },
+      direction: { niche: "realty", subtype: "realtor", source: "ai", confirmed: true },
+      refineDone: true,
+      results: {
+        headlines: [
+          { text: "Почему квартиру не покупают", caption: "Напиши в комментариях.\n\n#квартира" },
+        ],
+        hooks: ["Старый хук"],
+        scripts: [],
+        checks: [],
+        generatedAt: "2026-11-25T00:00:00Z",
+      },
+    });
+    expect(modern.results?.headlines).toEqual([
+      { text: "Почему квартиру не покупают", caption: "Напиши в комментариях.\n\n#квартира" },
+    ]);
+    expect(modern.results?.hooks).toEqual([{ text: "Старый хук", caption: "" }]);
+    expect(modern.full).toBe(true);
+    expect(modern.tier).toBe("paid");
+  });
+});
+
+describe("free and paid onboarding modes", () => {
+  it("asks only for the direction in the free chat", () => {
+    const s = applyOnboardingTier(ONB_START, false);
+    expect(s.tier).toBe("free");
+    expect(onbPath(s)).toEqual(["focus", "results"]);
+    expect(firstPending(s)).toBe("focus");
+  });
+
+  it("continues the paid unpack from the free answer without starting over", () => {
+    let s = applyOnboardingTier(ONB_START, false);
+    s = onbReduce(s, { type: "answer", step: "focus", text: "Я риелтор в Казани" });
+    s = onbReduce(s, {
+      type: "detected",
+      direction: { niche: "realty", subtype: "realtor", source: "ai" },
+    });
+    s = onbReduce(s, { type: "confirm" });
+    s = onbReduce(s, {
+      type: "results",
+      results: {
+        headlines: [],
+        hooks: [
+          {
+            text: "Почему квартиру смотрят и не берут",
+            caption: "Напиши в комментариях.\n\n#квартира",
+          },
+        ],
+        scripts: [],
+        checks: [],
+        generatedAt: "2026-11-25T00:00:00Z",
+      },
+    });
+    s = onbReduce(s, { type: "complete", at: "2026-11-25T00:01:00Z" });
+    expect(s.full).toBe(false);
+    const paid = applyOnboardingTier(s, true);
+    expect(paid.tier).toBe("paid");
+    expect(paid.answers.who).toBe("Я риелтор в Казани");
+    expect(paid.answers.focus).toBe("Я риелтор в Казани");
+    const next = onbReduce(paid, { type: "extend" });
+    expect(next.completedAt).toBeNull();
+    expect(next.step).toBe("what");
+    expect(onbPath(next)[0]).toBe("who");
+    expect(onbPath(next)).toContain("what");
   });
 });

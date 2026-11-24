@@ -239,11 +239,11 @@ export async function handleRenderWorker(
         return json({ error: "Output path or sequence mismatch" }, 400);
       }
       if (!await store.complete(batch.id, input.outputs)) return json({ error: "Batch is not processing" }, 409);
-      if (batch.reel_style === "scenario" && store.applyScenarioCaptions) {
+      if (store.applyScenarioCaptions) {
         try {
           await store.applyScenarioCaptions(batch.id);
         } catch {
-          (deps.log ?? console.error)(`Render batch ${batch.id}: could not store scenario captions`);
+          (deps.log ?? console.error)(`Render batch ${batch.id}: could not store captions`);
         }
       }
       if (input.skipped?.length) {

@@ -60,10 +60,12 @@ export type OnboardingChatProps = {
   variant: "funnel" | "overlay";
   /** Подпись шага воронки («Шаг 2 из 6»). */
   eyebrow?: string;
-  /** fresh - пройденный чат начать заново, refine - открыть «Уточнить» (кнопки в «Профиле»). */
+  /** fresh - пройденный чат начать заново, refine - открыть «Уточнить» или продолжить распаковку. */
   start?: "fresh" | "refine";
   onDone: (brief: OnboardingDone) => void;
   onClose?: () => void;
+  /** Кнопка «Выбрать тариф» в бесплатном чате. */
+  onOpenPlan?: (() => void) | undefined;
   /** Тесты: начальное состояние без сервера. */
   initialState?: OnbState;
 };
@@ -279,14 +281,40 @@ function CopyButton({ text, t }: { text: string; t: CabinetDict }) {
   );
 }
 
+function HookVariant({ item, t }: { item: { text: string; caption: string }; t: CabinetDict }) {
+  return (
+    <li className="pl-0.5">
+      <p className="font-medium">{item.text}</p>
+      {item.caption ? (
+        <div className="mt-1.5 rounded-xl bg-muted/60 p-2.5">
+          <p className="whitespace-pre-line text-[13px] leading-snug text-muted-foreground">
+            {item.caption}
+          </p>
+          <div className="-mx-1 mt-1 flex justify-end">
+            <CopyButton text={item.caption} t={t} />
+          </div>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
 function Results({
   results,
   t,
   assumptions,
+  upsell,
+  onOpenPlan,
+  extend,
+  onExtend,
 }: {
   results: OnbResults;
   t: CabinetDict;
   assumptions: boolean;
+  upsell?: boolean;
+  onOpenPlan?: (() => void) | undefined;
+  extend?: boolean;
+  onExtend?: (() => void) | undefined;
 }) {
   const R = t.onboardingChat.results;
   const hasPlaceholders = results.scripts.some((s) => /\{\{/.test(s.speech));
@@ -295,9 +323,9 @@ function Results({
       {results.headlines.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-3.5">
           <h3 className="text-[15px] font-semibold">{R.headlines}</h3>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+          <ol className="mt-2 list-decimal space-y-3 pl-5 text-[15px]">
             {results.headlines.map((h) => (
-              <li key={h}>{h}</li>
+              <HookVariant key={h.text} item={h} t={t} />
             ))}
           </ol>
           <p className="mt-2 text-[13px] text-muted-foreground">{R.headlinesNote}</p>
@@ -306,9 +334,9 @@ function Results({
       {results.hooks.length > 0 && (
         <section className="rounded-2xl border border-border bg-card p-3.5">
           <h3 className="text-[15px] font-semibold">{R.hooks}</h3>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+          <ol className="mt-2 list-decimal space-y-3 pl-5 text-[15px]">
             {results.hooks.map((h) => (
-              <li key={h}>{h}</li>
+              <HookVariant key={h.text} item={h} t={t} />
             ))}
           </ol>
         </section>
@@ -372,6 +400,34 @@ function Results({
         </section>
       )}
       {assumptions && <p className="px-1 text-[13px] text-muted-foreground">{R.assumptions}</p>}
+      {upsell && (
+        <div className="rounded-2xl border border-border bg-card p-3.5">
+          <p className="text-[15px] leading-snug">{R.upsell}</p>
+          {onOpenPlan && (
+            <Button
+              variant="hero"
+              size="lg"
+              className={cn(cabinetCtaClass, "mt-3 w-full sm:w-auto")}
+              onClick={onOpenPlan}
+            >
+              {R.upsellButton}
+            </Button>
+          )}
+        </div>
+      )}
+      {extend && onExtend && (
+        <div className="rounded-2xl border border-border bg-card p-3.5">
+          <p className="text-[15px] leading-snug">{t.onboardingChat.q.extend}</p>
+          <Button
+            variant="hero"
+            size="lg"
+            className={cn(cabinetCtaClass, "mt-3 w-full sm:w-auto")}
+            onClick={onExtend}
+          >
+            {R.extendButton}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -386,6 +442,7 @@ export function OnboardingChat({
   start,
   onDone,
   onClose,
+  onOpenPlan,
   initialState,
 }: OnboardingChatProps) {
   const t = useT();
@@ -450,14 +507,27 @@ export function OnboardingChat({
       }
       if (start === "refine" && res.state.direction?.confirmed && res.state.step !== "refine") {
         setState(res.state);
+        if (res.state.tier === "paid" && !res.state.full) {
+          await act({ type: "extend" }, C.q.extend);
+          return;
+        }
         await act({ type: "reopen_refine" }, C.typing);
+        return;
+      }
+      if (
+        res.state.tier === "paid" &&
+        !res.state.full &&
+        res.state.completedAt &&
+        res.state.direction
+      ) {
+        setState(res.state);
         return;
       }
       setState(res.state);
     } catch {
       setLoadFailed(true);
     }
-  }, [act, start, C.typing]);
+  }, [act, start, C.typing, C.q.extend]);
 
   useEffect(() => {
     if (initialState) return;
@@ -478,11 +548,20 @@ export function OnboardingChat({
       autoRef.current !== "generate"
     ) {
       autoRef.current = "generate";
-      void act({ type: "generate" }, C.q.generating);
+      void act({ type: "generate" }, state.tier === "free" ? C.q.generatingFree : C.q.generating);
     } else if (state.step !== "direction" && state.step !== "results") {
       autoRef.current = "";
     }
-  }, [state, busy, error, act, C.q.directionThinking, C.q.generating, initialState]);
+  }, [
+    state,
+    busy,
+    error,
+    act,
+    C.q.directionThinking,
+    C.q.generating,
+    C.q.generatingFree,
+    initialState,
+  ]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
@@ -528,9 +607,9 @@ export function OnboardingChat({
   const branch: NicheId = guessDirection(
     `${state.answers.who ?? ""} ${state.answers.what ?? ""}`,
   ).niche;
-  const textStep = (["who", "what", "whom", "goal", "combined", "topics"] as const).includes(
-    step as OnbTextStep,
-  )
+  const textStep = (
+    ["who", "what", "whom", "goal", "combined", "topics", "focus"] as const
+  ).includes(step as OnbTextStep)
     ? (step as OnbTextStep)
     : null;
   const composer = textStep !== null || step === "links" || step === "refine";
@@ -632,6 +711,8 @@ export function OnboardingChat({
     switch (s) {
       case "who":
         return C.chips.who;
+      case "focus":
+        return C.chips.focus;
       case "what":
         return C.chips.what[branch];
       case "whom":
@@ -714,7 +795,9 @@ export function OnboardingChat({
       </header>
 
       <div className="mt-4 space-y-3" aria-live="polite">
-        {history.length === 0 && <BotBubble>{C.lead}</BotBubble>}
+        {history.length === 0 && (
+          <BotBubble>{state.tier === "free" ? C.leadFree : C.lead}</BotBubble>
+        )}
         {history.map((s) => (
           <div key={s} className="space-y-2">
             <BotBubble>{question(s)}</BotBubble>
@@ -779,13 +862,15 @@ export function OnboardingChat({
                 {c}
               </Chip>
             ))}
-            <Chip
-              muted
-              onClick={() => void act({ type: "skip", step }, C.typing, C.skipped)}
-              disabled={disabled}
-            >
-              {C.skip}
-            </Chip>
+            {step !== "focus" && (
+              <Chip
+                muted
+                onClick={() => void act({ type: "skip", step }, C.typing, C.skipped)}
+                disabled={disabled}
+              >
+                {C.skip}
+              </Chip>
+            )}
           </div>
         )}
         {!busy && step === "links" && (
@@ -929,7 +1014,15 @@ export function OnboardingChat({
 
         {step === "results" && state.results && (
           <>
-            <Results results={state.results} t={t} assumptions={onbAssumptions(state).length > 0} />
+            <Results
+              results={state.results}
+              t={t}
+              assumptions={state.tier === "paid" && onbAssumptions(state).length > 0}
+              upsell={state.tier === "free"}
+              onOpenPlan={onOpenPlan}
+              extend={state.tier === "paid" && !state.full && Boolean(state.completedAt)}
+              onExtend={() => void act({ type: "extend" }, C.q.extend)}
+            />
             {!busy && (
               <div className="flex flex-col gap-2 pt-1 sm:flex-row">
                 <Button

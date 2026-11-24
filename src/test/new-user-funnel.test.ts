@@ -10,6 +10,7 @@ import {
   funnelStepNumber,
   migrateStep,
   readFunnel,
+  adjustFunnelForTier,
   resumeFunnel,
   shouldEnterFunnel,
   writeFunnel,
@@ -120,5 +121,13 @@ describe("new user funnel rules", () => {
         { ...idle, readyId: "old", latestId: "old", latestStatus: "ready" },
       ),
     ).toBe("working");
+  });
+
+  it("starts with the chat when there are no backings yet, and keeps an already started demo funnel", () => {
+    expect(adjustFunnelForTier(FUNNEL_START, false, false).step).toBe("niche");
+    expect(adjustFunnelForTier(FUNNEL_START, true, false).step).toBe("niche");
+    const mid = { step: "backings" as const, paths: ["u/a.mp4"] };
+    expect(adjustFunnelForTier(mid, false, false)).toEqual(mid);
+    expect(adjustFunnelForTier({ step: "backings", paths: [] }, true, true).step).toBe("backings");
   });
 });

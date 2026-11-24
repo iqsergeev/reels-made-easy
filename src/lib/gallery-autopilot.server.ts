@@ -553,7 +553,14 @@ export async function runGalleryAutopilot(args: {
     });
     const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
     const usedHooks = await usedHooksByPath(args.db, uniquePaths);
-    const saved = freshOnboardingHeadlines(onboarding, claimedItems.length).map((hook) => hookForVideo(hook));
+    const savedItems = freshOnboardingHeadlines(onboarding, claimedItems.length);
+    const saved = savedItems.map((item) => hookForVideo(item.text));
+    const captionByHook = new Map<string, string>();
+    for (const item of savedItems) {
+      const hook = hookForVideo(item.text);
+      const caption = item.caption.trim();
+      if (hook && caption) captionByHook.set(hook, caption);
+    }
     const hooks = assignUnusedHooks({
       paths: claimedItems.map((item) => item.path),
       pool: [...saved, ...generated.map((hook) => hookForVideo(hook)), ...templates.map((hook) => hookForVideo(hook))],
@@ -567,15 +574,20 @@ export async function runGalleryAutopilot(args: {
       profile?.code_word_reward,
       claimedItems.length,
     );
-    assets = claimedItems.map((item, i) => ({
-      path: item.path,
-      name: item.name,
-      size: item.size,
-      contentType: item.contentType,
-      hookText: hookForVideo(hooks[i] ?? ""),
-      ...(words.words[i] ? { codeWord: words.words[i] } : {}),
-      ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
-    }));
+    assets = claimedItems.map((item, i) => {
+      const hook = hookForVideo(hooks[i] ?? "");
+      const postCaption = captionByHook.get(hook);
+      return {
+        path: item.path,
+        name: item.name,
+        size: item.size,
+        contentType: item.contentType,
+        hookText: hook,
+        ...(postCaption ? { postCaption } : {}),
+        ...(words.words[i] ? { codeWord: words.words[i] } : {}),
+        ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
+      };
+    });
   }
 
   const queued = await queueRegularReelBatch({

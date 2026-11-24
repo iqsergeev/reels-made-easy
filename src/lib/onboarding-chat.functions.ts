@@ -9,6 +9,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NICHE_IDS } from "./cabinet-content";
 import { isMissingRelation } from "./reach-section";
+import { hasActiveSubscription } from "./subscription";
 import {
   ONB_AI_CALLS_PER_DAY,
   ONB_ANSWER_MAX,
@@ -16,6 +17,7 @@ import {
   ONB_START,
   ONB_STEPS,
   ONB_TEXT_STEPS,
+  applyOnboardingTier,
   onbBrief,
   onbReduce,
   parseLinks,
@@ -37,6 +39,30 @@ type Row = {
 async function admin() {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
+}
+
+async function isPaidUser(userId: string): Promise<boolean> {
+  const db = await admin();
+  const { data, error } = await db
+    .from("profiles")
+    .select("subscription_status, subscription_expires_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    console.error("onboarding subscription read failed", error.message);
+    return false;
+  }
+  const row = data as {
+    subscription_status: string;
+    subscription_expires_at: string | null;
+  } | null;
+  return hasActiveSubscription(row);
+}
+
+function paidOnlyError(en: boolean): string {
+  return en
+    ? "The extended intro is available with a subscription."
+    : "Расширенная распаковка доступна с подпиской.";
 }
 
 async function loadRow(userId: string): Promise<{ row: Row | null; missing: boolean }> {
@@ -87,13 +113,23 @@ export const getOnboardingChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<OnboardingChatResult> => {
     try {
-      const { row, missing } = await loadRow(context.userId);
+      const [loaded, paid] = await Promise.all([
+        loadRow(context.userId),
+        isPaidUser(context.userId),
+      ]);
+      const { row, missing } = loaded;
       if (missing)
-        return { ok: true, available: false, state: { ...ONB_START }, completedAt: null };
+        return {
+          ok: true,
+          available: false,
+          state: applyOnboardingTier({ ...ONB_START }, paid),
+          completedAt: null,
+        };
+      const state = applyOnboardingTier(parseOnboardingState(row?.state), paid);
       return {
         ok: true,
         available: true,
-        state: parseOnboardingState(row?.state),
+        state,
         completedAt: row?.completed_at ?? null,
       };
     } catch (e) {
@@ -133,6 +169,7 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("goto"), step: stepEnum }),
   z.object({ type: z.literal("complete") }),
   z.object({ type: z.literal("restart") }),
+  z.object({ type: z.literal("extend") }),
 ]);
 
 export type OnboardingChatAction = z.infer<typeof action>;
@@ -168,15 +205,65 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
     if (loaded.missing)
       return fail(en ? "Onboarding is not available yet." : "Онбординг пока недоступен.", "failed");
     const row = loaded.row;
-    let state = parseOnboardingState(row?.state);
+    const paid = await isPaidUser(context.userId);
+    let state = applyOnboardingTier(parseOnboardingState(row?.state), paid);
     const a = data.action;
     let extra: Partial<Omit<Row, "state">> & { headlines_used?: number } = {};
 
+    const paidOnly = new Set([
+      "links",
+      "detect",
+      "confirm",
+      "change",
+      "pick",
+      "refine",
+      "refine_ok",
+      "reopen_refine",
+      "extend",
+    ]);
+
     try {
+      if (!paid && paidOnly.has(a.type)) return fail(paidOnlyError(en), "failed", state);
+      if (!paid && a.type === "skip") return fail(paidOnlyError(en), "failed", state);
+      if (!paid && a.type === "goto" && a.step !== "focus" && a.step !== "results")
+        return fail(paidOnlyError(en), "failed", state);
+      if (!paid && a.type === "answer" && a.step !== "focus")
+        return fail(paidOnlyError(en), "failed", state);
+      if (!paid && a.type === "tone") return fail(paidOnlyError(en), "failed", state);
+
       switch (a.type) {
-        case "answer":
+        case "answer": {
+          if (!paid && a.step === "focus") {
+            const quota = takeAiCall(row);
+            if (!quota.ok)
+              return fail(
+                en
+                  ? "Daily limit reached. Try tomorrow."
+                  : "На сегодня лимит генераций исчерпан. Попробуй завтра.",
+                "limit",
+                state,
+              );
+            extra = { ...quota.patch };
+            const { generateFreeOnboarding } = await import("./onboarding-chat.server");
+            const pack = await generateFreeOnboarding(a.text, data.lang);
+            state = onbReduce(state, { type: "answer", step: "focus", text: a.text });
+            state = onbReduce(state, { type: "detected", direction: pack.direction });
+            state = onbReduce(state, { type: "confirm" });
+            state = onbReduce(state, {
+              type: "results",
+              results: {
+                headlines: [],
+                hooks: pack.hooks,
+                scripts: [],
+                checks: [],
+                generatedAt: new Date().toISOString(),
+              },
+            });
+            break;
+          }
           state = onbReduce(state, { type: "answer", step: a.step, text: a.text });
           break;
+        }
         case "skip":
           state = onbReduce(state, { type: "skip", step: a.step });
           break;
@@ -237,11 +324,32 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
               state,
             );
           extra = { ...quota.patch };
+          if (!paid) {
+            const text = state.answers.focus ?? state.answers.who ?? "";
+            if (!text) break;
+            const { generateFreeOnboarding } = await import("./onboarding-chat.server");
+            const pack = await generateFreeOnboarding(text, data.lang);
+            state = onbReduce(state, {
+              type: "results",
+              results: {
+                headlines: [],
+                hooks: pack.hooks,
+                scripts: [],
+                checks: [],
+                generatedAt: new Date().toISOString(),
+              },
+            });
+            break;
+          }
           const { generateOnboardingResults } = await import("./onboarding-chat.server");
           const results = await generateOnboardingResults(state, data.lang);
           state = onbReduce(state, { type: "results", results });
           break;
         }
+        case "extend":
+          state = onbReduce(state, { type: "extend" });
+          extra = { completed_at: null };
+          break;
         case "refine": {
           if (!state.direction?.confirmed) break;
           const quota = takeAiCall(row);
