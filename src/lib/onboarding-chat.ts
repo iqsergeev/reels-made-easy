@@ -1,0 +1,600 @@
+/**
+ * Онбординг-чат: вопросы по одному, как в мессенджере.
+ *
+ * Кто ты → что продаёшь → кому → цель → ссылки (Telegram, Instagram, сайт) →
+ * [один общий вопрос, если почти всё пропущено] → [пара вопросов, если ссылки не прочитались] →
+ * [обращение «ты»/«вы», если ссылок нет] → направление («Похоже, твоё направление - …. Верно?») →
+ * [выбор направления вручную] → заголовки, хуки и сценарии.
+ *
+ * Здесь только чистые функции: порядок шагов, ветвления, проверка сохранённого состояния,
+ * разбор ссылок и запасное определение направления по ключевым словам.
+ * Сервер - onboarding-chat.functions.ts, экран - components/cabinet/OnboardingChat.tsx.
+ */
+import { NICHES, NICHE_SUBTYPE_MAX, cleanSubtype, isNicheId, type NicheId } from "./cabinet-content";
+import { sanitizeDashes } from "./hook-text";
+
+export const ONB_STEPS = [
+  "who",
+  "what",
+  "whom",
+  "goal",
+  "links",
+  "combined",
+  "topics",
+  "tone",
+  "direction",
+  "direction_pick",
+  "results",
+] as const;
+export type OnbStep = (typeof ONB_STEPS)[number];
+
+/** Шаги с текстовым ответом. */
+export const ONB_TEXT_STEPS = ["who", "what", "whom", "goal", "combined", "topics"] as const;
+export type OnbTextStep = (typeof ONB_TEXT_STEPS)[number];
+
+export const ONB_ANSWER_MAX = 300;
+export const ONB_LINKS_MAX = 3;
+export const ONB_LINK_MAX = 300;
+/** Разборов ссылок и генераций в сутки на человека. */
+export const ONB_AI_CALLS_PER_DAY = 15;
+
+export type OnbLinkKind = "telegram" | "instagram" | "site";
+
+export type OnbLink = { url: string; kind: OnbLinkKind; handle: string };
+
+export type OnbLinkResult = OnbLink & {
+  ok: boolean;
+  /** Почему не прочитали: blocked - сайт не пускает без входа, empty - нет публичного текста, error - не открылся. */
+  reason?: "blocked" | "empty" | "error" | "limit";
+  /** Что удалось прочитать: название, число подписчиков, описание. Только факты со страницы. */
+  title?: string;
+  subscribers?: string;
+};
+
+export type OnbLinkSummary = {
+  topic: string;
+  tone: string;
+  audience: string;
+  /** 3-5 коротких пунктов: что сильное и что слабое в шапке и описании. */
+  points: { kind: "plus" | "minus"; text: string }[];
+};
+
+export type OnbLinkReport = {
+  results: OnbLinkResult[];
+  /** null - читать было нечего или модель не ответила (тогда честно говорим об этом). */
+  summary: OnbLinkSummary | null;
+};
+
+export type OnbDirection = {
+  niche: NicheId;
+  subtype: string;
+  source: "ai" | "keywords" | "user";
+  confirmed: boolean;
+};
+
+export type OnbScript = {
+  title: string;
+  /** Первая фраза ролика. */
+  hook: string;
+  /** Текст речи целиком. {{…}} - то, что автор вписывает сам (свой опыт, цифры). */
+  speech: string;
+  /** План съёмки: начало, середина, финал. */
+  shots: string[];
+  /** Короткий текст на экране. */
+  onScreen: string;
+};
+
+export type OnbResults = {
+  /** Заголовки на видео (как у «Роликов с заголовками»): их же берёт автопилот. */
+  headlines: string[];
+  /** Первые фразы для говорящего видео. */
+  hooks: string[];
+  /** Сценарии для съёмки. */
+  scripts: OnbScript[];
+  /** Что автору проверить перед публикацией (поля {{…}} и т.п.). */
+  checks: string[];
+  generatedAt: string;
+};
+
+export type OnbState = {
+  v: 1;
+  step: OnbStep;
+  answers: Partial<Record<OnbTextStep, string>> & { tone?: "ty" | "vy" };
+  skipped: OnbStep[];
+  links: OnbLink[];
+  linkReport: OnbLinkReport | null;
+  direction: OnbDirection | null;
+  results: OnbResults | null;
+  completedAt: string | null;
+};
+
+export const ONB_START: OnbState = {
+  v: 1,
+  step: "who",
+  answers: {},
+  skipped: [],
+  links: [],
+  linkReport: null,
+  direction: null,
+  results: null,
+  completedAt: null,
+};
+
+const CORE: OnbTextStep[] = ["who", "what", "whom", "goal"];
+
+function isStep(v: unknown): v is OnbStep {
+  return typeof v === "string" && (ONB_STEPS as readonly string[]).includes(v);
+}
+
+/** Чистый текст ответа: одна строка без длинных тире, до ONB_ANSWER_MAX знаков. */
+export function cleanAnswer(raw: unknown, max = ONB_ANSWER_MAX): string {
+  if (typeof raw !== "string") return "";
+  return sanitizeDashes(raw).replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+function answered(state: OnbState, step: OnbStep): boolean {
+  if (state.skipped.includes(step)) return true;
+  switch (step) {
+    case "links":
+      return state.linkReport !== null || state.skipped.includes("links");
+    case "tone":
+      return Boolean(state.answers.tone);
+    case "direction":
+      return Boolean(state.direction?.confirmed) || state.skipped.includes("direction");
+    case "direction_pick":
+      return Boolean(state.direction?.confirmed);
+    case "results":
+      return Boolean(state.completedAt);
+    default:
+      return Boolean(state.answers[step as OnbTextStep]);
+  }
+}
+
+/** Почти ничего не рассказал (пропустил 2+ из четырёх главных вопросов) - один общий вопрос. */
+export function needsCombined(state: OnbState): boolean {
+  return CORE.filter((s) => state.skipped.includes(s) || !state.answers[s]).length >= 2;
+}
+
+/** Ссылки дали, но ни одну не прочитали - спрашиваем пару вопросов вместо разбора. */
+export function linksUnread(state: OnbState): boolean {
+  const r = state.linkReport;
+  return Boolean(r && r.results.length > 0 && !r.results.some((x) => x.ok));
+}
+
+/** Обращение спрашиваем, только если его не видно по разбору ссылок. */
+export function needsTone(state: OnbState): boolean {
+  return !state.linkReport?.summary?.tone;
+}
+
+/**
+ * Порядок шагов для текущих ответов. «Выбор направления» - только если человек
+ * сказал «Нет, другое» (направление не подтверждено и источник не он сам).
+ */
+export function onbPath(state: OnbState): OnbStep[] {
+  const path: OnbStep[] = ["who", "what", "whom", "goal", "links"];
+  if (needsCombined(state)) path.push("combined");
+  if (linksUnread(state)) path.push("topics");
+  if (needsTone(state)) path.push("tone");
+  path.push("direction");
+  if (state.step === "direction_pick" || state.direction?.source === "user") path.push("direction_pick");
+  path.push("results");
+  return path;
+}
+
+/** Первый шаг пути, на который ещё нет ответа. */
+export function firstPending(state: OnbState): OnbStep {
+  const path = onbPath(state);
+  for (const step of path) {
+    if (step === "direction_pick") continue;
+    if (!answered(state, step)) return step;
+  }
+  return "results";
+}
+
+/** Шаг назад: предыдущий в пути (с первого - никуда). */
+export function prevStep(state: OnbState): OnbStep | null {
+  const path = onbPath(state);
+  const i = path.indexOf(state.step);
+  if (i <= 0) return null;
+  const prev = path[i - 1]!;
+  // С результатов назад - к направлению: выбор вручную открывается из него.
+  return prev === "direction_pick" ? "direction" : prev;
+}
+
+/** Прогресс 0..1 для полоски сверху. */
+export function onbProgress(state: OnbState): number {
+  if (state.completedAt) return 1;
+  const path = onbPath(state).filter((s) => s !== "direction_pick");
+  const i = path.indexOf(state.step === "direction_pick" ? "direction" : state.step);
+  return Math.max(0, Math.min(1, (i < 0 ? 0 : i) / Math.max(1, path.length - 1)));
+}
+
+/** Шаги, которые уже позади (для ленты сообщений), в порядке пути. */
+export function onbHistory(state: OnbState): OnbStep[] {
+  const path = onbPath(state);
+  const i = path.indexOf(state.step);
+  return (i < 0 ? path : path.slice(0, i)).filter((s) => answered(state, s) || s === "direction");
+}
+
+/** Ответ влияет на направление - старое определение и результаты сбрасываем. */
+const RESETS_DIRECTION: OnbStep[] = ["who", "what", "whom", "combined", "topics", "links"];
+
+export type OnbAction =
+  | { type: "answer"; step: OnbTextStep; text: string }
+  | { type: "skip"; step: OnbStep }
+  | { type: "tone"; tone: "ty" | "vy" }
+  | { type: "links"; links: OnbLink[]; report: OnbLinkReport }
+  | { type: "detected"; direction: Omit<OnbDirection, "confirmed"> }
+  | { type: "confirm" }
+  | { type: "change" }
+  | { type: "pick"; niche: NicheId; subtype: string }
+  | { type: "results"; results: OnbResults }
+  | { type: "goto"; step: OnbStep }
+  | { type: "complete"; at: string }
+  | { type: "restart" };
+
+/** Один ход чата. Состояние не мутируем. */
+export function onbReduce(state: OnbState, action: OnbAction): OnbState {
+  const next = (s: OnbState): OnbState => ({ ...s, step: firstPending(s) });
+  const resetDirection = (s: OnbState, step: OnbStep): OnbState =>
+    RESETS_DIRECTION.includes(step) && s.direction?.source !== "user"
+      ? { ...s, direction: null, results: null, completedAt: null }
+      : s;
+  switch (action.type) {
+    case "answer": {
+      const text = cleanAnswer(action.text);
+      if (!text) return state;
+      const s: OnbState = {
+        ...state,
+        answers: { ...state.answers, [action.step]: text },
+        skipped: state.skipped.filter((x) => x !== action.step),
+      };
+      return next(resetDirection(s, action.step));
+    }
+    case "skip": {
+      const answers = { ...state.answers };
+      if ((ONB_TEXT_STEPS as readonly string[]).includes(action.step)) delete answers[action.step as OnbTextStep];
+      const s: OnbState = {
+        ...state,
+        answers,
+        skipped: state.skipped.includes(action.step) ? state.skipped : [...state.skipped, action.step],
+        ...(action.step === "links" ? { links: [], linkReport: null } : {}),
+      };
+      return next(resetDirection(s, action.step));
+    }
+    case "tone":
+      return next({ ...state, answers: { ...state.answers, tone: action.tone } });
+    case "links":
+      return next(
+        resetDirection(
+          {
+            ...state,
+            links: action.links.slice(0, ONB_LINKS_MAX),
+            linkReport: action.report,
+            skipped: state.skipped.filter((x) => x !== "links"),
+          },
+          "links",
+        ),
+      );
+    case "detected":
+      return { ...state, direction: { ...action.direction, confirmed: false }, step: "direction" };
+    case "confirm":
+      if (!state.direction) return state;
+      return next({ ...state, direction: { ...state.direction, confirmed: true }, results: null });
+    case "change":
+      return { ...state, step: "direction_pick" };
+    case "pick": {
+      const subtype = cleanSubtype(action.niche, action.subtype);
+      return next({
+        ...state,
+        direction: { niche: action.niche, subtype, source: "user", confirmed: true },
+        results: null,
+        completedAt: null,
+      });
+    }
+    case "results":
+      return { ...state, results: action.results, step: "results" };
+    case "goto": {
+      if (!onbPath(state).includes(action.step) && action.step !== "direction_pick") return state;
+      // К направлению возвращаемся заново: определение показываем, подтверждение снимаем.
+      if (action.step === "direction" && state.direction) {
+        return { ...state, step: "direction", direction: { ...state.direction, confirmed: false }, completedAt: null };
+      }
+      return { ...state, step: action.step, completedAt: null };
+    }
+    case "complete":
+      return { ...state, completedAt: action.at, step: "results" };
+    case "restart":
+      return { ...ONB_START };
+  }
+}
+
+/** Объект из JSON с известными ключами (без индексной сигнатуры). */
+export type Loose = Partial<Record<"url" | "results" | "reason" | "ok" | "title" | "subscribers" | "summary" | "topic" | "tone" | "audience" | "points" | "kind" | "text" | "speech" | "hook" | "shots" | "onScreen" | "headlines" | "hooks" | "scripts" | "checks" | "generatedAt" | "answers" | "skipped" | "links" | "direction" | "niche" | "subtype" | "source" | "confirmed" | "step" | "completedAt" | "linkReport" | "who" | "what" | "whom" | "goal" | "combined" | "topics", unknown>>;
+
+// ---------- Проверка сохранённого состояния (jsonb из базы или тело запроса) ----------
+
+function str(v: unknown, max: number): string {
+  return typeof v === "string" ? cleanAnswer(v, max) : "";
+}
+
+function strList(v: unknown, maxItems: number, maxLen: number): string[] {
+  return Array.isArray(v) ? v.map((x) => str(x, maxLen)).filter(Boolean).slice(0, maxItems) : [];
+}
+
+function parseLink(v: unknown): OnbLink | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Loose;
+  const parsed = parseLinks(typeof o.url === "string" ? o.url : "");
+  return parsed[0] ?? null;
+}
+
+function parseReport(v: unknown): OnbLinkReport | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Loose;
+  const results: OnbLinkResult[] = (Array.isArray(o.results) ? o.results : [])
+    .slice(0, ONB_LINKS_MAX)
+    .map((r) => {
+      const link = parseLink(r);
+      if (!link) return null;
+      const x = r as Loose;
+      const reason = ["blocked", "empty", "error", "limit"].includes(String(x.reason)) ? (x.reason as OnbLinkResult["reason"]) : undefined;
+      const res: OnbLinkResult = { ...link, ok: x.ok === true };
+      if (reason) res.reason = reason;
+      const title = str(x.title, 120);
+      if (title) res.title = title;
+      const subs = str(x.subscribers, 40);
+      if (subs) res.subscribers = subs;
+      return res;
+    })
+    .filter((r): r is OnbLinkResult => r !== null);
+  let summary: OnbLinkSummary | null = null;
+  if (o.summary && typeof o.summary === "object") {
+    const s = o.summary as Loose;
+    const points = (Array.isArray(s.points) ? s.points : [])
+      .map((p) => {
+        const q = (p ?? {}) as Loose;
+        const text = str(q.text, 200);
+        return text ? { kind: q.kind === "minus" ? ("minus" as const) : ("plus" as const), text } : null;
+      })
+      .filter((p): p is { kind: "plus" | "minus"; text: string } => p !== null)
+      .slice(0, 5);
+    summary = { topic: str(s.topic, 200), tone: str(s.tone, 120), audience: str(s.audience, 200), points };
+  }
+  return { results, summary };
+}
+
+export function parseScript(v: unknown): OnbScript | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Loose;
+  const speech = typeof o.speech === "string" ? sanitizeDashes(o.speech).trim().slice(0, 2000) : "";
+  const hook = str(o.hook, 200);
+  if (!speech || !hook) return null;
+  return {
+    title: str(o.title, 120) || hook.slice(0, 60),
+    hook,
+    speech,
+    shots: strList(o.shots, 5, 200),
+    onScreen: str(o.onScreen, 120),
+  };
+}
+
+function parseResults(v: unknown): OnbResults | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Loose;
+  const headlines = strList(o.headlines, 12, 140);
+  const hooks = strList(o.hooks, 12, 200);
+  const scripts = (Array.isArray(o.scripts) ? o.scripts : []).map(parseScript).filter((s): s is OnbScript => s !== null).slice(0, 4);
+  if (!headlines.length && !hooks.length && !scripts.length) return null;
+  return {
+    headlines,
+    hooks,
+    scripts,
+    checks: strList(o.checks, 5, 200),
+    generatedAt: typeof o.generatedAt === "string" ? o.generatedAt.slice(0, 40) : "",
+  };
+}
+
+/** Состояние из базы: всё лишнее и битое отбрасываем, шаг пересчитываем. */
+export function parseOnboardingState(raw: unknown): OnbState {
+  if (!raw || typeof raw !== "object") return { ...ONB_START };
+  const o = raw as Loose;
+  const a = (o.answers && typeof o.answers === "object" ? o.answers : {}) as Loose;
+  const answers: OnbState["answers"] = {};
+  for (const k of ONB_TEXT_STEPS) {
+    const t = str(a[k], ONB_ANSWER_MAX);
+    if (t) answers[k] = t;
+  }
+  if (a.tone === "ty" || a.tone === "vy") answers.tone = a.tone;
+  const skipped = (Array.isArray(o.skipped) ? o.skipped : []).filter(isStep);
+  const links = (Array.isArray(o.links) ? o.links : []).map(parseLink).filter((l): l is OnbLink => l !== null).slice(0, ONB_LINKS_MAX);
+  let direction: OnbDirection | null = null;
+  if (o.direction && typeof o.direction === "object") {
+    const d = o.direction as Loose;
+    if (isNicheId(d.niche)) {
+      direction = {
+        niche: d.niche,
+        subtype: cleanSubtype(d.niche, typeof d.subtype === "string" ? d.subtype : ""),
+        source: d.source === "ai" || d.source === "user" ? d.source : "keywords",
+        confirmed: d.confirmed === true,
+      };
+    }
+  }
+  const state: OnbState = {
+    v: 1,
+    step: isStep(o.step) ? o.step : "who",
+    answers,
+    skipped: [...new Set(skipped)],
+    links,
+    linkReport: parseReport(o.linkReport),
+    direction,
+    results: parseResults(o.results),
+    completedAt: typeof o.completedAt === "string" && o.completedAt ? o.completedAt.slice(0, 40) : null,
+  };
+  // Шаг, до которого человек ещё не дошёл, не открываем: продолжаем с первого без ответа.
+  const pending = firstPending(state);
+  const path = onbPath(state);
+  if (state.step === "direction_pick") return state;
+  if (path.indexOf(state.step) < 0 || path.indexOf(state.step) > path.indexOf(pending)) state.step = pending;
+  return state;
+}
+
+// ---------- Ссылки ----------
+
+const TG_NAME = /^[a-z][a-z0-9_]{3,31}$/i;
+const IG_NAME = /^[a-z0-9._]{1,30}$/i;
+const TG_RESERVED = new Set(["s", "joinchat", "share", "addstickers", "proxy", "socks", "c", "iv", "login", "setlanguage"]);
+const IG_RESERVED = new Set(["p", "reel", "reels", "explore", "stories", "accounts", "tv", "direct"]);
+
+/** Обычный публичный адрес сайта: только http(s), доменное имя, стандартный порт. */
+export function publicSiteUrl(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password) return null;
+  if (url.port && url.port !== "80" && url.port !== "443") return null;
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  if (!host.includes(".")) return null;
+  if (/^[\d.]+$/.test(host) || host.startsWith("[")) return null;
+  if (/(^|\.)(localhost|local|internal|lan|home|corp|intranet)$/.test(host)) return null;
+  url.hash = "";
+  const out = url.toString();
+  return out.length > ONB_LINK_MAX ? null : out;
+}
+
+/**
+ * Ссылки из сообщения: Telegram-канал (t.me/name или @name рядом со словом «телеграм»
+ * не угадываем - только ссылка), Instagram (instagram.com/name) и любой публичный сайт.
+ * Не больше трёх, без повторов. Закрытые инвайты Telegram (t.me/+…) не берём.
+ */
+export function parseLinks(text: string): OnbLink[] {
+  const out: OnbLink[] = [];
+  const seen = new Set<string>();
+  for (const token of (text ?? "").split(/[\s,;]+/)) {
+    const raw = token.replace(/^[<(«"']+|[>)»"'.!?]+$/g, "");
+    if (!raw || !/[./]/.test(raw)) continue;
+    const site = publicSiteUrl(raw);
+    if (!site) continue;
+    const url = new URL(site);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    const parts = url.pathname.split("/").filter(Boolean);
+    let link: OnbLink | null = null;
+    if (host === "t.me" || host === "telegram.me") {
+      const name = parts[0] === "s" ? parts[1] : parts[0];
+      if (name && TG_NAME.test(name) && !TG_RESERVED.has(name.toLowerCase())) {
+        link = { kind: "telegram", handle: name, url: `https://t.me/${name}` };
+      } else continue;
+    } else if (host === "instagram.com" || host === "instagr.am") {
+      const name = parts[0];
+      if (name && IG_NAME.test(name) && !IG_RESERVED.has(name.toLowerCase())) {
+        link = { kind: "instagram", handle: name, url: `https://www.instagram.com/${name}/` };
+      } else continue;
+    } else {
+      link = { kind: "site", handle: host, url: site };
+    }
+    const key = link.url.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(link);
+    if (out.length >= ONB_LINKS_MAX) break;
+  }
+  return out;
+}
+
+// ---------- Направление по ключевым словам (если модель не ответила) ----------
+
+const REALTY = ["риелт", "риэлт", "недвиж", "квартир", "новостро", "ипотек", "аренд", "жилой комплекс", "застройщ", "брокер", "realtor", "real estate", "realty", "property", "mortgage"];
+const BROKER = ["брокер", "ипотечн", "broker", "mortgage"];
+const MLM = ["млм", "mlm", "сетев", "нетворк", "network marketing", "дистрибьют", "структур", "партнёрск", "партнерск", "орифлейм", "oriflame", "амвэй", "amway", "фаберлик", "faberlic", "гербалайф", "herbalife", "сибирское здоровье", "гринвей", "greenway", "атоми", "atomy", "nl international"];
+const PSY = ["психолог", "психотерап", "терапевт", "гештальт", "psycholog", "therap"];
+const TAROT = ["таро", "таролог", "расклад", "эзотер", "астролог", "нумеролог", "tarot", "astrolog"];
+const PERSONAL = ["личный блог", "лайфстайл", "lifestyle", "о жизни", "мамин блог", "блог о себе", "personal blog", "влог", "vlog"];
+
+function score(hay: string, words: string[]): number {
+  return words.reduce((n, w) => (hay.includes(w) ? n + 1 : n), 0);
+}
+
+/** Направление и подтип по словам. Ничего не нашлось - «Личный блог / эксперт» без подтипа. */
+export function guessDirection(text: string): { niche: NicheId; subtype: string } {
+  const hay = ` ${(text ?? "").toLowerCase().replace(/ё/g, "е")} `;
+  const realty = score(hay, REALTY);
+  const mlm = score(hay, MLM);
+  if (realty > 0 && realty >= mlm) return { niche: "realty", subtype: score(hay, BROKER) > 0 ? "broker" : "realtor" };
+  if (mlm > 0) return { niche: "mlm", subtype: "" };
+  if (score(hay, TAROT) > 0) return { niche: "blog", subtype: "tarot" };
+  if (score(hay, PSY) > 0) return { niche: "blog", subtype: "psychologist" };
+  if (score(hay, PERSONAL) > 0) return { niche: "blog", subtype: "personal" };
+  return { niche: "blog", subtype: "" };
+}
+
+/** Всё, что человек рассказал, одной строкой: для модели и для запасного разбора. */
+export function onbContextText(state: OnbState): string {
+  const a = state.answers;
+  const s = state.linkReport?.summary;
+  return [
+    a.who && `Кто: ${a.who}`,
+    a.what && `Что продаёт: ${a.what}`,
+    a.whom && `Кому: ${a.whom}`,
+    a.goal && `Цель роликов: ${a.goal}`,
+    a.combined && `О себе одним сообщением: ${a.combined}`,
+    a.topics && `О чём пишет и снимает: ${a.topics}`,
+    s?.topic && `Тематика по ссылкам: ${s.topic}`,
+    s?.audience && `Аудитория по ссылкам: ${s.audience}`,
+    ...(state.linkReport?.results ?? []).filter((r) => r.ok && r.title).map((r) => `Название (${r.kind}): ${r.title}`),
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Подтипы направления для чипов: известные id. Свой текст - только там, где allowCustom. */
+export function directionSubtypes(niche: NicheId): { ids: string[]; custom: boolean } {
+  const n = NICHES.find((x) => x.id === niche)!;
+  return { ids: n.subtypes.map((s) => s.id), custom: n.allowCustom };
+}
+
+export { NICHE_SUBTYPE_MAX };
+
+/**
+ * Бриф для профиля из ответов чата. Пропущенное заполняем рабочими предположениями
+ * только там, где без них генерация станет пустой, и помечаем их в notes.
+ * Опыт, клиентов и цифры не придумываем.
+ */
+export function onbBrief(state: OnbState): {
+  about: string;
+  product: string;
+  audience: string;
+  tone: "ty" | "vy";
+  notes: string[];
+  goal: string;
+} {
+  const a = state.answers;
+  const s = state.linkReport?.summary;
+  const about = [a.who, a.combined, a.topics].filter(Boolean).join(". ").slice(0, 600);
+  const product = (a.what || "").slice(0, 200);
+  const audience = (a.whom || s?.audience || "").slice(0, 200);
+  const tone: "ty" | "vy" = a.tone ?? (/(^|\s)(на\s*«?вы|вы,|вас|вам)\b/i.test(s?.tone ?? "") ? "vy" : "ty");
+  const goal = a.goal || "";
+  const notes = [
+    goal && `Цель роликов: ${goal}`.slice(0, 300),
+    s?.topic && `Тематика по ссылкам: ${s.topic}`.slice(0, 300),
+    s?.tone && `Тон по ссылкам: ${s.tone}`.slice(0, 300),
+    ...(s?.points ?? []).filter((p) => p.kind === "plus").slice(0, 2).map((p) => `Сильное в профиле: ${p.text}`.slice(0, 300)),
+  ].filter((x): x is string => Boolean(x));
+  return { about, product, audience, tone, notes: notes.slice(0, 5), goal };
+}
+
+/** Рабочие предположения, которые чат взял вместо пропущенных ответов (показываем человеку). */
+export function onbAssumptions(state: OnbState): string[] {
+  const a = state.answers;
+  const out: string[] = [];
+  if (!a.what) out.push("what");
+  if (!a.whom && !state.linkReport?.summary?.audience) out.push("whom");
+  if (!a.goal) out.push("goal");
+  return out;
+}

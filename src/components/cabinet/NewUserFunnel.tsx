@@ -33,7 +33,7 @@ import { ReelPosterPreview } from "./ReelPosterPreview";
 import type { BackingLibrary } from "./SharedBackings";
 import type { UploadedClip } from "./StartStep";
 import type { Brief } from "@/lib/cabinet-content";
-import { DirectionPicker } from "./DirectionPicker";
+import { OnboardingChat } from "./OnboardingChat";
 import type { CabinetBatch, CabinetOutput } from "@/lib/cabinet.functions";
 import { isReadableVideo, partitionVideoFiles } from "@/lib/upload-queue";
 import { probeVideoMetadata } from "@/lib/video-preview";
@@ -423,34 +423,26 @@ function BackingsStep({
 }
 
 /** Шаг 2: «Выбери своё направление». */
+/**
+ * Шаг 2: онбординг-чат вместо выбора ниши. Вопросы по одному, направление чат
+ * определяет сам и сохраняет в профиль вместе с брифом.
+ */
 function NicheStep({
-  brief,
   onBriefChange,
-  onBriefSave,
   eyebrow,
   onBack,
   onNext,
 }: NewUserFunnelProps & { eyebrow: string; onBack: () => void; onNext: () => void }) {
-  const t = useT();
   return (
     <section className="max-w-[640px]">
-      <StepHead eyebrow={eyebrow} title={t.funnel.nicheTitle} lead={t.funnel.nicheLead} />
-      <div className="mt-6">
-        <DirectionPicker brief={brief} onChange={onBriefChange} ariaLabel={t.funnel.nicheTitle} />
-      </div>
-      <Button
-        variant="hero"
-        size="xl"
-        className={`mt-6 sm:w-auto ${cabinetCtaClass}`}
-        disabled={!brief.niche}
-        onClick={() => {
-          onBriefSave(brief);
+      <OnboardingChat
+        variant="funnel"
+        eyebrow={eyebrow}
+        onDone={(b) => {
+          onBriefChange(b);
           onNext();
         }}
-      >
-        {t.funnel.next}
-        <ArrowRight aria-hidden="true" />
-      </Button>
+      />
       <div>
         <BackButton onClick={onBack} />
       </div>

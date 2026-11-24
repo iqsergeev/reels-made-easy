@@ -23,6 +23,11 @@ export type ScenarioBrief = {
   lang: HookLang;
   /** Ник Instagram для «❤️ Подпишись @…», если подключён. */
   handle?: string | null;
+  /**
+   * Прошёл онбординг-чат: не выдаём историю за реальный случай автора или клиента,
+   * пишем явно условный пример без выдуманных результатов и цифр (правила «AI-контент-старта»).
+   */
+  honest?: boolean;
 };
 
 export type ScenarioItem = { hook: string; caption: string };
@@ -31,8 +36,26 @@ export type ScenarioItem = { hook: string; caption: string };
 const EXAMPLE_HOOK =
   "Курьер привёз в Москва-Сити пиццу за 2 300 рублей. Клиент перевёл ему 230 ТЫСЯЧ и написал: «Не возвращай» (а утром позвонила его ЖЕНА и потребовала вернуть всё до рубля):";
 
-function instructions(lang: HookLang, personal = false): string {
+/** Правила «честного» режима: условный пример вместо выдуманного случая. */
+const HONEST_RULES_RU = [
+  "Это явно условный пример, а не реальный случай автора или его клиента: hook начинается со слов «Представь:» или «Допустим,».",
+  "Не придумывай опыт автора, результаты клиентов, отзывы и кейсы. Цифры бери только из того, что рассказал автор; если их нет - пиши без точных сумм или явно условно («например, пара сотен тысяч»).",
+  "В 5️⃣ вместо «результата клиента» - вывод и полезный шаг для зрителя.",
+].join("\n");
+
+function instructions(lang: HookLang, personal = false, honest = false): string {
   const language = lang === "en" ? "English" : "Russian";
+  if (honest) {
+    return [
+      `You write "scenario" Instagram Reels for a small creator. Language: ${language}.`,
+      "Each reel is ONE clearly hypothetical example from the creator's field (start the hook with 'Представь:' / 'Допустим,' or 'Imagine:'), with a situation, a twist and a practical takeaway for the viewer.",
+      "Never present it as a real case of the author or a real client. Never invent the author's experience, client results, testimonials or exact amounts; use numbers only if the author gave them, otherwise stay general or mark them as an example.",
+      "Never use real people, celebrities, known brands, real company names.",
+      "Never promise a sequel or continuation. Never ask to comment a code word. No links.",
+      "Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus '-' only.",
+      "No emoji in the hook.",
+    ].join(" ");
+  }
   return [
     `You write "scenario" Instagram Reels for a small creator. Language: ${language}.`,
     personal
@@ -64,6 +87,7 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
     brief.notes.length ? `Наблюдения по профилю: ${brief.notes.join("; ")}.` : "",
     `Обращение к зрителю в подписи: ${address}.`,
     `Герой истории: ${archetype}.`,
+    brief.honest ? HONEST_RULES_RU : "",
     avoid.length ? `Не повторяй сюжеты: ${avoid.join(" | ")}.` : "",
   ]
     .filter(Boolean)
@@ -71,22 +95,34 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
   const rules = ru
     ? [
         "Напиши одну историю: поле hook и поле caption.",
-        `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: [персонаж] [сделал/получил что-то необычное, связанное с деньгами или результатом по теме автора] [точная сумма или цифра]. [деталь-контраст] ([поворот без ответа: «а потом узнала почему», «но с одним условием», «его ответ обсуждают до сих пор»]):`,
+        brief.honest
+          ? `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: «Представь:» или «Допустим,» [персонаж] [типичная ситуация по теме автора]. [деталь-контраст] ([поворот без ответа: «а потом выяснилось почему», «но с одним условием»]):`
+          : `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: [персонаж] [сделал/получил что-то необычное, связанное с деньгами или результатом по теме автора] [точная сумма или цифра]. [деталь-контраст] ([поворот без ответа: «а потом узнала почему», «но с одним условием», «его ответ обсуждают до сих пор»]):`,
         "В hook 1-3 ключевых слова КАПСОМ (сумма, СЧЁТ, ОТКАЗАЛСЯ и т.п.), поворот обязательно в круглых скобках, hook заканчивается ровно на «):».",
-        `Пример формулы (другая тема, сюжет не копируй): ${EXAMPLE_HOOK}`,
+        brief.honest ? "" : `Пример формулы (другая тема, сюжет не копируй): ${EXAMPLE_HOOK}`,
         `caption - подпись к посту, около ${SCENARIO_CAPTION_TARGET} знаков (не больше 2100). Структура по абзацам через пустую строку:`,
-        "1) драматичный лид в 2-3 предложения: та же история, но сильнее, с деталью и цифрой;",
-        "2) пять абзацев «1️⃣ …», «2️⃣ …», «3️⃣ …», «4️⃣ …», «5️⃣ …» - развитие истории с цифрами, сроками, короткими диалогами в «ёлочках», в 5️⃣ развязка и результат;",
+        brief.honest
+          ? "1) лид в 2-3 предложения: та же условная ситуация, с живой деталью;"
+          : "1) драматичный лид в 2-3 предложения: та же история, но сильнее, с деталью и цифрой;",
+        brief.honest
+          ? "2) пять абзацев «1️⃣ …», «2️⃣ …», «3️⃣ …», «4️⃣ …», «5️⃣ …» - развитие примера, короткие диалоги в «ёлочках», в 5️⃣ вывод и полезный шаг для зрителя;"
+          : "2) пять абзацев «1️⃣ …», «2️⃣ …», «3️⃣ …», «4️⃣ …», «5️⃣ …» - развитие истории с цифрами, сроками, короткими диалогами в «ёлочках», в 5️⃣ развязка и результат;",
         "3) абзац «Кто прав: X или Y?» - две стороны спора, одним-двумя предложениями каждая;",
         "4) абзац «Напиши …. Перешли тому, кто …. Сохрани, …» - три коротких призыва по теме истории;",
         `5) строка ${subscribe};`,
         "6) последняя строка - 2-4 хэштега по теме автора.",
         "Без обещаний продолжения, без кодового слова, без реальных имён брендов и компаний.",
-        "Не пиши, что история вымышленная или придуманная, и не добавляй оговорок вроде «имена изменены» или «все совпадения случайны»: просто рассказывай историю.",
-      ].join("\n")
+        brief.honest
+          ? "Не выдавай пример за реальный случай и не добавляй оговорок вроде «имена изменены»."
+          : "Не пиши, что история вымышленная или придуманная, и не добавляй оговорок вроде «имена изменены» или «все совпадения случайны»: просто рассказывай историю.",
+      ]
+        .filter(Boolean)
+        .join("\n")
     : [
         "Write one story: fields hook and caption.",
-        `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: [character] [did/got something unusual about money or results] [exact number]. [contrast detail] ([unresolved twist]):`,
+        brief.honest
+          ? `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: "Imagine:" [character] [typical situation in the author's field]. [contrast detail] ([unresolved twist]):`
+          : `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: [character] [did/got something unusual about money or results] [exact number]. [contrast detail] ([unresolved twist]):`,
         "1-3 key words in CAPS, the twist in parentheses, the hook ends exactly with \"):\".",
         `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"❤️ Follow @${handle} for ..."` : '"❤️ Follow for ..." (no @)'}; last line 2-4 hashtags. Never say the story is fictional or made up and add no disclaimers.`,
       ].join("\n");
@@ -97,7 +133,7 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[]):
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
     model: "openai/gpt-6-astra",
-    instructions: instructions(brief.lang, nichePrompt(brief.niche, brief.nicheSubtype).personal),
+    instructions: instructions(brief.lang, nichePrompt(brief.niche, brief.nicheSubtype).personal, Boolean(brief.honest)),
     input: prompt(brief, archetype, avoid),
     text: {
       format: {

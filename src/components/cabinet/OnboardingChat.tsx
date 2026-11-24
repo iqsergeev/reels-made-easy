@@ -1,0 +1,759 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, Check, Copy, LoaderCircle, Pencil, RotateCcw, Send, X } from "lucide-react";
+import { Button, cabinetCtaClass } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { NICHES, type Brief, type NicheId } from "@/lib/cabinet-content";
+import { subtypeLabel } from "@/lib/niche-label";
+import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
+import { getOnboardingChat, onboardingChatAct, type OnboardingChatAction } from "@/lib/onboarding-chat.functions";
+import {
+  NICHE_SUBTYPE_MAX,
+  ONB_ANSWER_MAX,
+  ONB_START,
+  guessDirection,
+  onbAssumptions,
+  onbBrief,
+  onbHistory,
+  onbProgress,
+  prevStep,
+  type OnbLinkReport,
+  type OnbResults,
+  type OnbState,
+  type OnbStep,
+  type OnbTextStep,
+} from "@/lib/onboarding-chat";
+
+type Action = OnboardingChatAction;
+
+/** Что чат отдаёт кабинету после завершения: то же, что сервер уже сохранил в профиль. */
+export type OnboardingDone = Pick<Brief, "niche" | "nicheSubtype" | "about" | "product" | "audience" | "tone" | "notes">;
+
+export type OnboardingChatProps = {
+  /** funnel - шаг воронки нового пользователя, overlay - повторный запуск из «Профиля». */
+  variant: "funnel" | "overlay";
+  /** Подпись шага воронки («Шаг 2 из 6»). */
+  eyebrow?: string;
+  /** Пройденный чат начать заново (кнопка в «Профиле»). */
+  fresh?: boolean;
+  onDone: (brief: OnboardingDone) => void;
+  onClose?: () => void;
+  /** Тесты: начальное состояние без сервера. */
+  initialState?: OnbState;
+};
+
+const bubbleBase = "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug";
+
+function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className="flex justify-start" data-role="bot">
+      <div className={cn(bubbleBase, "rounded-bl-md border border-border bg-card text-foreground", className)}>{children}</div>
+    </div>
+  );
+}
+
+function UserBubble({ children, onEdit, editLabel }: { children: ReactNode; onEdit?: (() => void) | undefined; editLabel: string }) {
+  const body = (
+    <>
+      <span>{children}</span>
+      {onEdit && <Pencil className="ml-2 inline size-3.5 shrink-0 align-[-2px] opacity-70" aria-hidden="true" />}
+    </>
+  );
+  return (
+    <div className="flex justify-end" data-role="user">
+      {onEdit ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          aria-label={`${editLabel}: ${typeof children === "string" ? children : ""}`}
+          className={cn(bubbleBase, "cursor-pointer rounded-br-md bg-peach text-left text-peach-foreground transition-[filter] hover:brightness-105")}
+        >
+          {body}
+        </button>
+      ) : (
+        <div className={cn(bubbleBase, "rounded-br-md bg-peach text-peach-foreground")}>{body}</div>
+      )}
+    </div>
+  );
+}
+
+function Typing({ label }: { label: string }) {
+  return (
+    <div className="flex justify-start" role="status" aria-live="polite">
+      <div className={cn(bubbleBase, "rounded-bl-md border border-border bg-card text-muted-foreground")}>
+        <LoaderCircle className="mr-2 inline size-4 animate-spin align-[-3px]" aria-hidden="true" />
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function Chip({ children, onClick, disabled, muted }: { children: ReactNode; onClick: () => void; disabled?: boolean; muted?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "min-h-[40px] cursor-pointer rounded-full border-2 px-3.5 py-1.5 text-[14px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        muted
+          ? "border-border bg-transparent text-muted-foreground hover:text-foreground"
+          : "border-peach/70 bg-card text-foreground hover:border-peach hover:bg-accent",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Подпись направления для фразы «Похоже, твоё направление - Недвижимость, риелтор». */
+export function directionPhrase(t: CabinetDict, niche: NicheId, subtype: string): string {
+  const sub = subtypeLabel(t, niche, subtype);
+  return sub ? `${t.niches[niche].label}, ${sub.toLowerCase()}` : t.niches[niche].label;
+}
+
+/** {{поле}} в сценарии - подсветкой: это человек вписывает сам. */
+function Placeholders({ text }: { text: string }) {
+  const parts = text.split(/(\{\{[^{}]{1,80}\}\})/g);
+  return (
+    <>
+      {parts.map((p, i) =>
+        /^\{\{.*\}\}$/.test(p) ? (
+          <mark key={i} className="rounded bg-accent px-1 text-brand">
+            {p}
+          </mark>
+        ) : (
+          <span key={i}>{p}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+function LinkReport({ report, t }: { report: OnbLinkReport; t: CabinetDict }) {
+  const L = t.onboardingChat.links;
+  const anyRead = report.results.some((r) => r.ok);
+  return (
+    <BotBubble>
+      <ul className="space-y-1">
+        {report.results.map((r) => (
+          <li key={r.url} className="flex gap-1.5">
+            <span aria-hidden="true">{r.ok ? "✓" : "✕"}</span>
+            <span className="min-w-0 break-words">
+              <b>{L.kind[r.kind]}</b> {r.kind === "site" ? r.handle : `@${r.handle}`}
+              {" - "}
+              {r.ok ? [L.read, r.subscribers ? L.subscribers(r.subscribers) : ""].filter(Boolean).join(", ") : L.reason[r.reason ?? "error"]}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {!anyRead && <p className="mt-2">{L.noneRead}</p>}
+      {anyRead && !report.summary && <p className="mt-2">{L.noSummary}</p>}
+      {report.summary && (
+        <div className="mt-2 space-y-1.5">
+          {report.summary.topic && (
+            <p>
+              <b>{L.topic}:</b> {report.summary.topic}
+            </p>
+          )}
+          {report.summary.tone && (
+            <p>
+              <b>{L.tone}:</b> {report.summary.tone}
+            </p>
+          )}
+          {report.summary.audience && (
+            <p>
+              <b>{L.audience}:</b> {report.summary.audience}
+            </p>
+          )}
+          {(["plus", "minus"] as const).map((kind) => {
+            const pts = report.summary!.points.filter((p) => p.kind === kind);
+            if (!pts.length) return null;
+            return (
+              <div key={kind}>
+                <b>{kind === "plus" ? L.plus : L.minus}:</b>
+                <ul className="mt-0.5 list-disc pl-5">
+                  {pts.map((p) => (
+                    <li key={p.text}>{p.text}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </BotBubble>
+  );
+}
+
+function CopyButton({ text, t }: { text: string; t: CabinetDict }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-2 text-[13px] font-semibold text-brand hover:underline"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+      {done ? t.onboardingChat.results.copied : t.onboardingChat.results.copy}
+    </button>
+  );
+}
+
+function Results({ results, t, assumptions }: { results: OnbResults; t: CabinetDict; assumptions: boolean }) {
+  const R = t.onboardingChat.results;
+  const hasPlaceholders = results.scripts.some((s) => /\{\{/.test(s.speech));
+  return (
+    <div className="space-y-3" data-testid="onboarding-results">
+      {results.headlines.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-3.5">
+          <h3 className="text-[15px] font-semibold">{R.headlines}</h3>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+            {results.headlines.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ol>
+          <p className="mt-2 text-[13px] text-muted-foreground">{R.headlinesNote}</p>
+        </section>
+      )}
+      {results.hooks.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-3.5">
+          <h3 className="text-[15px] font-semibold">{R.hooks}</h3>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-[15px]">
+            {results.hooks.map((h) => (
+              <li key={h}>{h}</li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {results.scripts.length > 0 && (
+        <section className="space-y-3">
+          <h3 className="px-1 text-[15px] font-semibold">{R.scripts}</h3>
+          {hasPlaceholders && <p className="px-1 text-[13px] text-muted-foreground">{R.placeholderNote}</p>}
+          {results.scripts.map((s, i) => (
+            <article key={`${i}-${s.title}`} className="rounded-2xl border border-border bg-card p-3.5 text-[15px]">
+              <div className="flex items-start justify-between gap-2">
+                <h4 className="font-semibold">{s.title}</h4>
+                <CopyButton text={`${s.hook}\n\n${s.speech}`} t={t} />
+              </div>
+              <p className="mt-1.5 font-semibold text-brand">«{s.hook}»</p>
+              <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{R.speech}</div>
+              <p className="mt-0.5 whitespace-pre-line">
+                <Placeholders text={s.speech} />
+              </p>
+              {s.shots.length > 0 && (
+                <>
+                  <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{R.shots}</div>
+                  <ol className="mt-0.5 list-decimal pl-5">
+                    {s.shots.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ol>
+                </>
+              )}
+              {s.onScreen && (
+                <>
+                  <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{R.onScreen}</div>
+                  <p className="mt-0.5">{s.onScreen}</p>
+                </>
+              )}
+            </article>
+          ))}
+        </section>
+      )}
+      {results.checks.length > 0 && (
+        <section className="rounded-2xl border border-border bg-card p-3.5 text-[15px]">
+          <h3 className="font-semibold">{R.checks}</h3>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5">
+            {results.checks.map((c) => (
+              <li key={c}>
+                <Placeholders text={c} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {assumptions && <p className="px-1 text-[13px] text-muted-foreground">{R.assumptions}</p>}
+    </div>
+  );
+}
+
+/**
+ * Онбординг-чат: вопросы по одному, ответы чипами или текстом, правка любого ответа,
+ * разбор ссылок, направление с подтверждением и готовые тексты. Ход хранится на сервере.
+ */
+export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initialState }: OnboardingChatProps) {
+  const t = useT();
+  const { lang } = useLang();
+  const C = t.onboardingChat;
+  const [state, setState] = useState<OnbState | null>(initialState ?? null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const [busy, setBusy] = useState<null | { label: string; echo?: string }>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [pickNiche, setPickNiche] = useState<NicheId | null>(null);
+  const [other, setOther] = useState("");
+  const endRef = useRef<HTMLDivElement | null>(null);
+  const autoRef = useRef<string>("");
+  const doneRef = useRef(false);
+
+  const act = useCallback(
+    async (action: Action, label: string, echo?: string): Promise<OnbState | null> => {
+      setBusy({ label, ...(echo ? { echo } : {}) });
+      setError(null);
+      try {
+        const res = await onboardingChatAct({ data: { action, lang } });
+        if (res.ok) {
+          setState(res.state);
+          return res.state;
+        }
+        if (res.state) setState(res.state);
+        setError(res.error);
+        return null;
+      } catch {
+        setError(lang === "en" ? "Something went wrong. Try again." : "Что-то пошло не так. Попробуй ещё раз.");
+        return null;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [lang],
+  );
+
+  const load = useCallback(async () => {
+    setLoadFailed(false);
+    try {
+      const res = await getOnboardingChat();
+      if (!res.ok) {
+        setLoadFailed(true);
+        return;
+      }
+      if (!res.available) {
+        setUnavailable(true);
+        setState({ ...ONB_START });
+        return;
+      }
+      if (fresh && res.state.completedAt) {
+        setState(res.state);
+        await act({ type: "restart" }, C.typing);
+        return;
+      }
+      setState(res.state);
+    } catch {
+      setLoadFailed(true);
+    }
+  }, [act, fresh, C.typing]);
+
+  useEffect(() => {
+    if (initialState) return;
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Автоматические ходы: определить направление, подготовить тексты.
+  useEffect(() => {
+    if (!state || busy || error || initialState) return;
+    if (state.step === "direction" && !state.direction && autoRef.current !== "detect") {
+      autoRef.current = "detect";
+      void act({ type: "detect" }, C.q.directionThinking);
+    } else if (state.step === "results" && state.direction?.confirmed && !state.results && autoRef.current !== "generate") {
+      autoRef.current = "generate";
+      void act({ type: "generate" }, C.q.generating);
+    } else if (state.step !== "direction" && state.step !== "results") {
+      autoRef.current = "";
+    }
+  }, [state, busy, error, act, C.q.directionThinking, C.q.generating, initialState]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+  }, [state?.step, busy, state?.results, error]);
+
+  const finish = (s: OnbState) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    const b = onbBrief(s);
+    onDone({
+      niche: s.direction?.niche ?? "",
+      nicheSubtype: s.direction?.subtype ?? "",
+      about: b.about,
+      product: b.product,
+      audience: b.audience,
+      tone: b.tone,
+      notes: b.notes,
+    });
+  };
+
+  if (loadFailed) {
+    return (
+      <div className="rounded-lg border border-border bg-card p-5" role="alert">
+        <p className="font-semibold">{C.loadError}</p>
+        <Button variant="outline" size="lg" className="mt-4" onClick={() => void load()}>
+          {C.retry}
+        </Button>
+      </div>
+    );
+  }
+  if (!state) {
+    return (
+      <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
+        <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> {C.typing}
+      </div>
+    );
+  }
+
+  const step = state.step;
+  const history = onbHistory(state);
+  const progress = Math.round(onbProgress(state) * 100);
+  const back = prevStep(state);
+  const branch: NicheId = guessDirection(`${state.answers.who ?? ""} ${state.answers.what ?? ""}`).niche;
+  const textStep = (["who", "what", "whom", "goal", "combined", "topics"] as const).includes(step as OnbTextStep)
+    ? (step as OnbTextStep)
+    : null;
+  const composer = textStep !== null || step === "links";
+  const disabled = Boolean(busy) || unavailable;
+
+  const question = (s: OnbStep): string => {
+    switch (s) {
+      case "direction":
+        if (!state.direction) return C.q.directionThinking;
+        return state.direction.source === "user"
+          ? C.q.directionManual(directionPhrase(t, state.direction.niche, state.direction.subtype))
+          : C.q.direction(directionPhrase(t, state.direction.niche, state.direction.subtype));
+      case "direction_pick":
+        return C.q.directionPick;
+      case "results":
+        return state.results ? C.q.results : C.q.generating;
+      default:
+        return C.q[s];
+    }
+  };
+
+  const answerOf = (s: OnbStep): string => {
+    if (state.skipped.includes(s)) return C.skipped;
+    switch (s) {
+      case "links":
+        return state.links.length ? state.links.map((l) => l.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")).join("\n") : C.links.none;
+      case "tone":
+        return state.answers.tone ? C.toneAnswer[state.answers.tone] : "";
+      case "direction":
+        return state.direction?.source === "user" ? C.chips.no : C.chips.yes;
+      case "direction_pick":
+        return state.direction ? directionPhrase(t, state.direction.niche, state.direction.subtype) : "";
+      case "results":
+        return "";
+      default:
+        return state.answers[s as OnbTextStep] ?? "";
+    }
+  };
+
+  const send = (value?: string) => {
+    const v = (value ?? text).trim();
+    if (!v || disabled) return;
+    if (step === "links") {
+      void act({ type: "links", text: v }, C.typing, v).then((s) => {
+        if (s) setText("");
+      });
+      return;
+    }
+    if (!textStep) return;
+    void act({ type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) }, C.typing, v).then((s) => {
+      if (s) setText("");
+    });
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  };
+
+  const chipsFor = (s: OnbStep): string[] => {
+    switch (s) {
+      case "who":
+        return C.chips.who;
+      case "what":
+        return C.chips.what[branch];
+      case "whom":
+        return C.chips.whom[branch];
+      case "goal":
+        return C.chips.goal;
+      default:
+        return [];
+    }
+  };
+
+  const goto = (s: OnbStep) => {
+    setPickNiche(null);
+    setText("");
+    void act({ type: "goto", step: s }, C.typing);
+  };
+
+  const pickedNiche = pickNiche ? NICHES.find((n) => n.id === pickNiche)! : null;
+
+  return (
+    <section
+      className={cn("mx-auto w-full max-w-[640px]", variant === "overlay" && "px-4 pb-6 pt-3")}
+      aria-label={C.title}
+      data-onboarding-step={step}
+    >
+      <header
+        className={cn(
+          "border-b border-border pb-3",
+          variant === "overlay" && "sticky top-0 z-20 -mx-4 bg-background/95 px-4 pt-2 backdrop-blur",
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            {eyebrow && <div className="text-xs font-extrabold uppercase tracking-wide text-brand">{eyebrow}</div>}
+            <h2 className="text-[22px] font-semibold leading-tight">{C.title}</h2>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={C.close}
+              className="-mr-1 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+            >
+              <X className="size-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="mt-2 flex items-center gap-3">
+          <div
+            className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress}
+            aria-label={C.progress(progress)}
+          >
+            <div className="h-full rounded-full bg-peach transition-[width] duration-300" style={{ width: `${Math.max(4, progress)}%` }} />
+          </div>
+          <span className="shrink-0 text-[12px] text-muted-foreground">{C.progress(progress)}</span>
+        </div>
+        {back && !state.completedAt && (
+          <button
+            type="button"
+            onClick={() => goto(back)}
+            disabled={disabled}
+            className="mt-1.5 inline-flex min-h-[32px] cursor-pointer items-center gap-1 text-[13px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-50"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden="true" />
+            {C.back}
+          </button>
+        )}
+      </header>
+
+      <div className="mt-4 space-y-3" aria-live="polite">
+        {history.length === 0 && <BotBubble>{C.lead}</BotBubble>}
+        {history.map((s) => (
+          <div key={s} className="space-y-2">
+            <BotBubble>{question(s)}</BotBubble>
+            {answerOf(s) && (
+              <UserBubble editLabel={C.edit} onEdit={disabled || s === "results" ? undefined : () => goto(s)}>
+                {answerOf(s)}
+              </UserBubble>
+            )}
+            {s === "links" && state.linkReport && <LinkReport report={state.linkReport} t={t} />}
+          </div>
+        ))}
+
+        {/* Текущий вопрос */}
+        {!(step === "direction" && !state.direction && busy) && !(step === "results" && !state.results && busy) && (
+          <BotBubble>{question(step)}</BotBubble>
+        )}
+        {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
+        {busy && <Typing label={busy.label} />}
+        {error && (
+          <div className="flex justify-start" role="alert">
+            <div className={cn(bubbleBase, "rounded-bl-md border border-destructive/50 bg-card text-foreground")}>
+              {error}
+              {(step === "results" || step === "direction") && (
+                <div className="mt-2">
+                  <Chip
+                    onClick={() => {
+                      autoRef.current = "";
+                      setError(null);
+                    }}
+                  >
+                    <RotateCcw className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
+                    {C.retry}
+                  </Chip>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Ответы чипами */}
+        {!busy && textStep && (
+          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={question(step)}>
+            {chipsFor(step).map((c) => (
+              <Chip key={c} onClick={() => send(c)} disabled={disabled}>
+                {c}
+              </Chip>
+            ))}
+            <Chip muted onClick={() => void act({ type: "skip", step }, C.typing, C.skipped)} disabled={disabled}>
+              {C.skip}
+            </Chip>
+          </div>
+        )}
+        {!busy && step === "links" && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            <Chip muted onClick={() => void act({ type: "skip", step: "links" }, C.typing, C.links.none)} disabled={disabled}>
+              {C.chips.noLinks}
+            </Chip>
+          </div>
+        )}
+        {!busy && step === "tone" && (
+          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={C.q.tone}>
+            <Chip onClick={() => void act({ type: "tone", tone: "ty" }, C.typing, C.toneAnswer.ty)}>{C.chips.ty}</Chip>
+            <Chip onClick={() => void act({ type: "tone", tone: "vy" }, C.typing, C.toneAnswer.vy)}>{C.chips.vy}</Chip>
+          </div>
+        )}
+        {!busy && step === "direction" && state.direction && (
+          <div className="flex flex-wrap gap-2 pt-1" role="group">
+            <Chip onClick={() => void act({ type: "confirm" }, C.typing, C.chips.yes)}>{C.chips.yes}</Chip>
+            <Chip muted onClick={() => void act({ type: "change" }, C.typing, C.chips.no)}>
+              {C.chips.no}
+            </Chip>
+          </div>
+        )}
+        {!busy && step === "direction_pick" && (
+          <div className="space-y-2 pt-1">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={C.q.directionPick}>
+              {NICHES.map((n) => (
+                <Chip
+                  key={n.id}
+                  muted={pickNiche !== null && pickNiche !== n.id}
+                  onClick={() => {
+                    setOther("");
+                    if (!n.subtypes.length && !n.allowCustom) {
+                      void act({ type: "pick", niche: n.id, subtype: "" }, C.typing, t.niches[n.id].label);
+                      return;
+                    }
+                    setPickNiche(n.id);
+                  }}
+                >
+                  {t.niches[n.id].label}
+                </Chip>
+              ))}
+            </div>
+            {pickedNiche && (
+              <>
+                <BotBubble>{C.q.subtypePick}</BotBubble>
+                <div className="flex flex-wrap gap-2" role="group" aria-label={C.q.subtypePick}>
+                  {pickedNiche.subtypes.map((s) => (
+                    <Chip
+                      key={s.id}
+                      onClick={() =>
+                        void act({ type: "pick", niche: pickedNiche.id, subtype: s.id }, C.typing, directionPhrase(t, pickedNiche.id, s.id))
+                      }
+                    >
+                      {t.nicheSubtypes[s.id] ?? s.id}
+                    </Chip>
+                  ))}
+                  <Chip muted onClick={() => void act({ type: "pick", niche: pickedNiche.id, subtype: "" }, C.typing, t.niches[pickedNiche.id].label)}>
+                    {C.q.subtypeAny}
+                  </Chip>
+                </div>
+                {pickedNiche.allowCustom && (
+                  <form
+                    className="flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const v = other.trim().slice(0, NICHE_SUBTYPE_MAX);
+                      if (v) void act({ type: "pick", niche: pickedNiche.id, subtype: v }, C.typing, directionPhrase(t, pickedNiche.id, v));
+                    }}
+                  >
+                    <input
+                      value={other}
+                      maxLength={NICHE_SUBTYPE_MAX}
+                      onChange={(e) => setOther(e.target.value)}
+                      placeholder={C.q.subtypeOtherPlaceholder}
+                      aria-label={C.q.subtypeOtherPlaceholder}
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3 text-[15px] outline-none focus:border-peach"
+                    />
+                    <Button type="submit" variant="outline" className="h-11 shrink-0" disabled={!other.trim()}>
+                      {C.send}
+                    </Button>
+                  </form>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {step === "results" && state.results && (
+          <>
+            <Results results={state.results} t={t} assumptions={onbAssumptions(state).length > 0} />
+            {!busy && (
+              <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+                <Button
+                  variant="hero"
+                  size="xl"
+                  className={cn(cabinetCtaClass, "sm:w-auto")}
+                  onClick={() => {
+                    if (state.completedAt) {
+                      finish(state);
+                      return;
+                    }
+                    void act({ type: "complete" }, C.typing).then((s) => {
+                      if (s?.completedAt) finish(s);
+                    });
+                  }}
+                >
+                  {variant === "funnel" ? C.results.next : C.results.done}
+                  {variant === "funnel" && <ArrowRight aria-hidden="true" />}
+                </Button>
+                <Button variant="outline" size="lg" className="min-h-12" onClick={() => void act({ type: "generate" }, C.q.generating)}>
+                  <RotateCcw aria-hidden="true" />
+                  {C.results.again}
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+        <div ref={endRef} className={composer ? "h-2" : "h-6"} />
+      </div>
+
+      {composer && (
+        <form
+          className="sticky bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-20 mt-4 flex items-end gap-2 rounded-2xl border border-border bg-background/95 p-2 shadow-card backdrop-blur"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            rows={1}
+            maxLength={step === "links" ? 1200 : ONB_ANSWER_MAX}
+            placeholder={step === "links" ? C.linksPlaceholder : C.placeholder}
+            aria-label={question(step)}
+            disabled={disabled}
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-card px-3 py-2.5 text-[16px] leading-snug outline-none focus:border-peach disabled:opacity-60"
+          />
+          <button
+            type="submit"
+            aria-label={C.send}
+            disabled={disabled || !text.trim()}
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-peach text-peach-foreground transition-[filter] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Send className="size-5" aria-hidden="true" />
+          </button>
+        </form>
+      )}
+      {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}
+    </section>
+  );
+}
