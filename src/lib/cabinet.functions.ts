@@ -229,15 +229,18 @@ export const getCabinetState = createServerFn({ method: "GET" })
         }
       }
     }
-    const latest = batches?.[0] ?? null;
-    const ready = batches?.find((b) => b.status === "ready") ?? null;
+    // Служебные партии «Нарезки видео» (0042) нужны только календарю: в «Студии»,
+    // очереди и демо-лимите их нет.
+    const studioBatches = (batches ?? []).filter((b) => b.kind !== "cuts");
+    const latest = studioBatches[0] ?? null;
+    const ready = studioBatches.find((b) => b.status === "ready") ?? null;
 
     // Сколько подложек уже ушло в демо: после трёх без подписки показываем оплату.
     let usedDemoVideos = 0;
     if (!active) {
       const { data: counted, error: usedError } = await db
         .from("reel_batches")
-        .select("source_count, status")
+        .select("source_count, status, kind")
         .eq("user_id", context.userId)
         .in("status", [...COUNTED_BATCH_STATUSES]);
       if (usedError) console.error("cabinet demo usage failed", usedError);
@@ -362,7 +365,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
         CALENDAR_MAX_REELS,
         postingSlots,
       );
-      const fresh = assigned.filter((s) => s.assigned && !s.movedFrom);
+      // Клипы из «Нарезки видео» (0042) встают в календарь только по нажатию человека.
+      const cutOutputs = new Set(ordered.filter((r) => kindByBatch.get(r.batch_id) === "cuts").map((r) => r.id));
+      const fresh = assigned.filter((s) => s.assigned && !s.movedFrom && !cutOutputs.has(s.id));
       const wroteFresh = new Set<string>();
       if (fresh.length) {
         const results = await Promise.all(
@@ -406,7 +411,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         }
       }
 
-      const ready = readyBatches[0] ?? null;
+      const ready = readyBatches.find((b) => b.kind !== "cuts") ?? null;
       const studioRows = ready ? withSlots.filter((r) => r.batch_id === ready.id) : [];
       totalOutputs = studioRows.length;
       const visible = studioRows.slice(0, active ? undefined : DEMO_REELS);
@@ -561,11 +566,11 @@ export const getCabinetState = createServerFn({ method: "GET" })
     }
 
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
-    for (const b of batches ?? []) {
+    for (const b of studioBatches) {
       if (b.status in queue) queue[b.status as keyof CabinetQueue] += 1;
     }
     // Старые партии сверху вниз: первая в очереди будет взята воркером раньше.
-    const activeBatches = (batches ?? [])
+    const activeBatches = studioBatches
       .filter((b) => b.status === "queued" || b.status === "processing")
       .reverse()
       .map(toBatch);

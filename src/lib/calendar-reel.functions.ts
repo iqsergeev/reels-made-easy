@@ -37,6 +37,13 @@ export const deleteCalendarReel = createServerFn({ method: "POST" })
       return { ok: false as const, error: "delete" as const };
     }
     if (!removed?.length) return { ok: false as const, error: "scheduled" as const };
+    // Клип из «Нарезки видео» (0042): файл остаётся в нарезке, убираем только из календаря.
+    const { data: cutClip } = await supabaseAdmin
+      .from("video_cut_clips")
+      .select("id")
+      .eq("object_path", row.object_path)
+      .maybeSingle();
+    if (cutClip) return { ok: true as const };
     const { error: storageError } = await supabaseAdmin.storage
       .from(READY_BUCKET)
       .remove([row.object_path]);

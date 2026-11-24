@@ -441,7 +441,7 @@ export async function runGalleryAutopilot(args: {
   if (!active) {
     const { data: counted, error: countError } = await args.db
       .from("reel_batches")
-      .select("source_count, status")
+      .select("source_count, status, kind")
       .eq("user_id", args.userId)
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {
@@ -668,11 +668,13 @@ export const loadPendingAutopilotItems = loadUnassembledAutopilotItems;
 export async function cancelScheduledAutoPublish(userId: string): Promise<{ cancelled: number }> {
   const key = process.env["ZERNIO_API_KEY"];
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: batches, error: batchError } = await supabaseAdmin
+  const { data: allBatches, error: batchError } = await supabaseAdmin
     .from("reel_batches")
-    .select("id")
+    .select("id, kind")
     .eq("user_id", userId);
-  if (batchError || !batches?.length) {
+  // Клипы из «Нарезки видео» (0042) человек ставил сам - выключение автопилота их не снимает.
+  const batches = (allBatches ?? []).filter((row) => row.kind !== "cuts");
+  if (batchError || !batches.length) {
     if (batchError) console.error("autopilot cancel batches failed", batchError.message);
     return { cancelled: 0 };
   }

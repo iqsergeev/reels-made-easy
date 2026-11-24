@@ -34,10 +34,12 @@ export function remainingDemoVideos(usedVideos: number): number {
 
 /** Сумма source_count по партиям, которые считаются в демо. */
 export function usedVideosFromBatches(
-  rows: { source_count?: number | null; sourceCount?: number | null; status?: string }[] | null | undefined,
+  rows: { source_count?: number | null; sourceCount?: number | null; status?: string; kind?: string | null }[] | null | undefined,
 ): number {
   return (rows ?? []).reduce((sum, row) => {
     if (row.status !== undefined && !countsTowardDemo(row.status)) return sum;
+    // Партия «Нарезки видео» (0042) - служебная, подложек в ней нет.
+    if (row.kind === "cuts") return sum;
     return sum + (row.source_count ?? row.sourceCount ?? 0);
   }, 0);
 }

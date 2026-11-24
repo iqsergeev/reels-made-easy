@@ -103,6 +103,8 @@
   --reel-regular-foreground: #0e0f12;
   --reel-expert: #d4a0ff;
   --reel-expert-foreground: #0e0f12;
+  --reel-cuts: #ffb86b;
+  --reel-cuts-foreground: #0e0f12;
   --ink: #0e0f12;
   --ink-foreground: var(--foreground);
   --destructive: oklch(0.577 0.245 27.325);
@@ -198,6 +200,8 @@
   --reel-regular-foreground: #ffffff;
   --reel-expert: #7c3aed;
   --reel-expert-foreground: #ffffff;
+  --reel-cuts: #b45309;
+  --reel-cuts-foreground: #ffffff;
   --ink: #15171a;
   --ink-foreground: #f4f3ee;
   --gradient-stage: linear-gradient(145deg, #ffffff, #f1f3ea);

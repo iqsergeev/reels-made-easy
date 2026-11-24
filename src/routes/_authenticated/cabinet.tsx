@@ -1657,6 +1657,12 @@ function CabinetPage() {
             <VideoCutsStudio
               locked={plan !== "active" && !(features.admin && !viewAsActive)}
               onOpenPlan={() => openProfile("plan")}
+              connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
+              slots={postingSlots}
+              music={musicApi}
+              onOpenNetworks={() => openProfile("instagram")}
+              onOpenCalendar={() => go("calendar")}
+              onCalendarChanged={() => void refresh(false)}
             />
           )}
 

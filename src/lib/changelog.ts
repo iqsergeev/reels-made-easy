@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.50",
+    date: "2026-11-24",
+    bullets: {
+      ru: [
+        "Клипы из «Нарезки видео» можно поставить в календарь: на ближайший свободный слот или на выбранный день и время",
+        "Там же можно сразу опубликовать клип в Instagram, TikTok или Facebook с твоей подписью",
+        "Автопилот клипы из нарезки сам не выкладывает - только когда ты нажмёшь",
+      ],
+      en: [
+        "Clips from Video cuts can go to the calendar: the nearest free slot or a day and time you pick",
+        "You can also publish a clip right away to Instagram, TikTok or Facebook with your caption",
+        "Autopilot never posts cut clips on its own - only when you press the button",
+      ],
+    },
+  },
+  {
     version: "1.49",
     date: "2026-11-24",
     bullets: {
@@ -29,7 +45,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.48",
     date: "2026-11-24",

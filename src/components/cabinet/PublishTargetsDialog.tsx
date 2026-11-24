@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -48,6 +48,11 @@ export function PublishTargetsDialog({
   musicNeedFacebook = false,
   reelsDefault,
   locked = NO_LOCKED,
+  title,
+  confirmLabel,
+  allowEmpty = false,
+  emptyHint,
+  children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -69,6 +74,16 @@ export function PublishTargetsDialog({
   reelsDefault?: InstagramReelsSetting;
   /** Подключённые сети без доплаты за аккаунт: видны, но выбрать нельзя. */
   locked?: PublishNetwork[];
+  /** Заголовок окна; по умолчанию «Куда опубликовать». */
+  title?: string;
+  /** Текст кнопки; по умолчанию «Опубликовать сейчас». */
+  confirmLabel?: string;
+  /** Можно подтвердить без сетей (например, «В календарь» без публикации). */
+  allowEmpty?: boolean;
+  /** Подсказка, когда ни одна сеть не отмечена и allowEmpty. */
+  emptyHint?: string;
+  /** Блок над списком сетей (например, выбор дня и времени). */
+  children?: ReactNode;
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -99,12 +114,13 @@ export function PublishTargetsDialog({
     setSelected((cur) => (on ? [...new Set([...cur, network])] : cur.filter((item) => item !== network)));
   };
 
-  const canSubmit = selected.length > 0 && !busy;
+  const canSubmit = (allowEmpty || selected.length > 0) && !busy;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] w-[min(92vw,420px)] max-w-none gap-4 overflow-y-auto p-5" aria-describedby={undefined}>
-        <DialogTitle className="text-[17px] font-semibold leading-tight">{t.calendar.publishWhere}</DialogTitle>
+        <DialogTitle className="text-[17px] font-semibold leading-tight">{title ?? t.calendar.publishWhere}</DialogTitle>
+        {children}
         <div className="flex flex-col gap-3">
           {/* Facebook показываем, только если страница подключена: у большинства её нет. */}
           {PUBLISH_NETWORKS.filter((network) => network !== "facebook" || Boolean(connected.facebook)).map((network) => {
@@ -162,6 +178,9 @@ export function PublishTargetsDialog({
             {t.profile.toInstagram}
           </Button>
         )}
+        {allowEmpty && emptyHint && selected.length === 0 && (
+          <p className="text-[13px] leading-snug text-muted-foreground">{emptyHint}</p>
+        )}
         {error && (
           <p role="alert" className="text-sm text-destructive">
             {error}
@@ -182,7 +201,7 @@ export function PublishTargetsDialog({
           }}
         >
           {busy && <LoaderCircle className="animate-spin" aria-hidden="true" />}
-          {t.calendar.publishNow}
+          {confirmLabel ?? t.calendar.publishNow}
         </Button>
       </DialogContent>
     </Dialog>
