@@ -226,7 +226,7 @@ const ru = {
   demoDone: "Готово!",
   demoWorking: "Монтирую рилс…",
   demoCount: ["готовых рилс", "из твоих хуков и подложек"],
-  demoNote: "Демонстрация сборки: 30 хуков × 30 подложек.",
+  demoNote: "Демонстрация сборки: 30 хуков и 30 подложек - 30 готовых рилс.",
   hooks: [
     "Ты всё ещё снимаешь каждый день?",
     "Один кадр. Десять разных рилс.",
@@ -477,7 +477,7 @@ const en: Content = {
   demoDone: "Done!",
   demoWorking: "Editing Reels…",
   demoCount: ["ready Reels", "from your hooks and footage"],
-  demoNote: "Assembly demo: 30 hooks × 30 backgrounds.",
+  demoNote: "Assembly demo: 30 hooks and 30 clips - 30 ready Reels.",
   hooks: [
     "Still filming every single day?",
     "One shot. Ten different Reels.",
