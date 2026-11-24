@@ -54,24 +54,25 @@ describe("site text", () => {
 });
 
 describe("fallback inference (model unavailable)", () => {
-  it("guesses niches from keywords in Russian and English", () => {
-    expect(guessNiche("Делаю маникюр и наращивание ресниц")).toBe("beauty");
+  it("guesses directions from keywords in Russian and English", () => {
     expect(guessNiche("Помогаю купить квартиру в новостройке, ипотека")).toBe("realty");
-    expect(guessNiche("Персональный тренер, тренировки и питание")).toBe("fitness");
-    expect(guessNiche("Coffee shop and bakery downtown")).toBe("food");
-    expect(guessNiche("Детейлинг и автосервис")).toBe("auto");
-    expect(guessNiche("Психолог, консультации онлайн")).toBe("expert");
-    expect(guessNiche("просто живу")).toBeNull();
+    expect(guessNiche("Ипотечный брокер, real estate")).toBe("realty");
+    expect(guessNiche("Сетевой бизнес, строю команду дистрибьюторов")).toBe("mlm");
+    expect(guessNiche("Network marketing, MLM")).toBe("mlm");
+    expect(guessNiche("Психолог, консультации онлайн")).toBe("blog");
+    expect(guessNiche("Таролог, расклады")).toBe("blog");
+    expect(guessNiche("Личный блог про жизнь")).toBe("blog");
+    expect(guessNiche("просто иду")).toBeNull();
   });
-  it("builds a usable brief: niche (expert by default), product from the first sentence, tone", () => {
-    expect(fallbackBrief("Просто живу и пишу. Иногда.")).toEqual({
-      niche: "expert",
-      product: "Просто живу и пишу.",
+  it("builds a usable brief: direction (personal blog / expert by default), product from the first sentence, tone", () => {
+    expect(fallbackBrief("Просто иду и пишу. Иногда.")).toEqual({
+      niche: "blog",
+      product: "Просто иду и пишу.",
       audience: "",
       tone: "ty",
       notes: [],
     });
     expect(fallbackBrief("Помогу вам с ипотекой").tone).toBe("vy");
-    expect(fallbackBrief("Кофейня", "Лучший кофе").niche).toBe("food");
+    expect(fallbackBrief("Помогаю", "Квартиры в новостройках").niche).toBe("realty");
   });
 });

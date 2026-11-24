@@ -11,7 +11,7 @@ import { createReelBatch } from "@/lib/reel-batches.functions";
 import { HOOK_TEXT_MAX, codeWordCall, hookForVideo, normalizeCodeWord, optionalReward } from "@/lib/hook-text";
 import { resolveCodeWords, resolveRewards, retargetHook, type CodeWordMode } from "@/lib/code-words";
 import { CodeWordInput, CodeWordPicker, CodeWordRewardInput } from "./CodeWordPicker";
-import type { Brief } from "@/lib/cabinet-content";
+import { cleanSubtype, type Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { ReelStylePicker } from "./ReelStylePicker";
@@ -88,6 +88,7 @@ export function HookPreview({
       generate({
         data: {
           niche: brief.niche || null,
+          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
           codeWord: word,
           ...(perReel ? { codeWords: perReel } : {}),
           product: brief.product.slice(0, 200),
@@ -176,6 +177,7 @@ export function HookPreview({
             ...(gifts[i] ? { codeWordReward: gifts[i] } : {}),
           })),
           niche: brief.niche || null,
+          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
           lang,
         },
       });

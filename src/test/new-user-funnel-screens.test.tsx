@@ -222,7 +222,7 @@ describe("NewUserFunnel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
 
     expect(screen.getByText("Шаг 2 из 6")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Выбери свою нишу");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Выбери своё направление");
     const next = screen.getByRole("button", { name: /Дальше/ });
     expect(next).toBeDisabled();
     fireEvent.click(screen.getAllByRole("button", { pressed: false })[0]!);

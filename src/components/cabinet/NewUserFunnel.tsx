@@ -25,14 +25,15 @@ import {
   funnelStickyBarClass,
 } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { ChoiceChip, Eyebrow } from "./ChoiceChip";
+import { Eyebrow } from "./ChoiceChip";
 import { BackingExamples } from "./BackingExamples";
 import { HookPreview } from "./HookPreview";
 import { BackingThumb } from "./BackingThumb";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import type { BackingLibrary } from "./SharedBackings";
 import type { UploadedClip } from "./StartStep";
-import { NICHES, type Brief } from "@/lib/cabinet-content";
+import type { Brief } from "@/lib/cabinet-content";
+import { DirectionPicker } from "./DirectionPicker";
 import type { CabinetBatch, CabinetOutput } from "@/lib/cabinet.functions";
 import { isReadableVideo, partitionVideoFiles } from "@/lib/upload-queue";
 import { probeVideoMetadata } from "@/lib/video-preview";
@@ -65,7 +66,7 @@ export type NewUserFunnelProps = {
   store: BackingLibrary;
   brief: Brief;
   onBriefChange: (patch: Partial<Brief>) => void;
-  /** Сохранить бриф (ниша и разбор профиля) в профиль. */
+  /** Сохранить бриф (направление и разбор профиля) в профиль. */
   onBriefSave: (brief: Brief) => void;
   activeBatches: CabinetBatch[];
   readyBatch: CabinetBatch | null;
@@ -79,7 +80,7 @@ export type NewUserFunnelProps = {
 
 /**
  * Воронка нового пользователя - семь экранов по порядку:
- * подложки → ниша → «Сгенерировать хуки» → хуки → сборка → готовые ролики.
+ * подложки → направление → «Сгенерировать хуки» → хуки → сборка → готовые ролики.
  */
 export function NewUserFunnel(props: NewUserFunnelProps) {
   const { state, onState } = props;
@@ -421,7 +422,7 @@ function BackingsStep({
   );
 }
 
-/** Шаг 2: «Выбери свою нишу». */
+/** Шаг 2: «Выбери своё направление». */
 function NicheStep({
   brief,
   onBriefChange,
@@ -434,21 +435,8 @@ function NicheStep({
   return (
     <section className="max-w-[640px]">
       <StepHead eyebrow={eyebrow} title={t.funnel.nicheTitle} lead={t.funnel.nicheLead} />
-      <div
-        className="mt-6 grid gap-2.5 sm:grid-cols-2"
-        role="group"
-        aria-label={t.funnel.nicheTitle}
-      >
-        {NICHES.map((n) => (
-          <ChoiceChip
-            key={n.id}
-            active={brief.niche === n.id}
-            onClick={() => onBriefChange({ niche: n.id })}
-            className="min-h-[52px] py-3"
-          >
-            {t.niches[n.id].label}
-          </ChoiceChip>
-        ))}
+      <div className="mt-6">
+        <DirectionPicker brief={brief} onChange={onBriefChange} ariaLabel={t.funnel.nicheTitle} />
       </div>
       <Button
         variant="hero"

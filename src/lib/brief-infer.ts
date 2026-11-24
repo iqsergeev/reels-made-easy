@@ -83,17 +83,14 @@ export function extractSiteText(html: string, max = SITE_TEXT_MAX): string {
   return unique.join("\n").slice(0, max);
 }
 
-/** Ключевые слова ниш (основы слов, ru + en). Порядок важен при равенстве. */
+/** Ключевые слова направлений (основы слов, ru + en). Порядок важен при равенстве. */
 const NICHE_WORDS: Record<NicheId, string[]> = {
-  beauty: ["бьюти", "маникюр", "ногт", "ресниц", "бров", "визаж", "макияж", "косметолог", "космет", "уход за кож", "парикмах", "стрижк", "окрашиван", "салон красоты", "spa", "спа", "beauty", "nail", "lash", "brow", "makeup", "skincare", "hair"],
-  realty: ["недвижим", "риелтор", "риэлтор", "квартир", "новостро", "ипотек", "аренд", "жиль", "застройщ", "realty", "real estate", "realtor", "apartment", "mortgage", "property"],
-  auto: ["авто", "машин", "автомобил", "шиномонтаж", "детейлинг", "автосервис", "тюнинг", "car ", "cars", "auto", "detailing", "garage", "vehicle"],
-  fitness: ["фитнес", "тренер", "тренировк", "спортзал", "похуд", "питани", "нутрициолог", "йог", "пилатес", "зож", "fitness", "trainer", "workout", "gym", "yoga", "pilates", "nutrition", "weight loss"],
-  food: ["кафе", "кофейн", "ресторан", "пекарн", "кондитер", "торт", "доставк еды", "бургер", "пицц", "шаурм", "бар ", "кухн", "cafe", "coffee", "restaurant", "bakery", "pizza", "burger", "food"],
-  expert: ["эксперт", "консульт", "коуч", "психолог", "наставни", "курс", "обучени", "юрист", "бухгалтер", "маркетолог", "smm", "таролог", "expert", "consult", "coach", "mentor", "course", "lawyer", "marketing"],
+  realty: ["недвижим", "риелтор", "риэлтор", "квартир", "новостро", "ипотек", "аренд", "жиль", "застройщ", "брокер", "realty", "real estate", "realtor", "apartment", "mortgage", "property", "broker"],
+  mlm: ["млм", "сетев", "network marketing", "mlm", "дистрибьют", "дистрибут", "структур", "пассивн", "партнерск", "команд", "direct selling", "distributor", "downline"],
+  blog: ["блог", "личн", "жизн", "лайфстайл", "эксперт", "консульт", "коуч", "психолог", "таролог", "таро", "астролог", "наставни", "курс", "обучени", "нутрициолог", "blog", "lifestyle", "personal", "expert", "consult", "coach", "mentor", "psycholog", "tarot"],
 };
 
-/** Ниша по ключевым словам; null — ничего не нашлось. */
+/** Направление по ключевым словам; null - ничего не нашлось. */
 export function guessNiche(text: string): NicheId | null {
   const hay = ` ${text.toLowerCase().replace(/ё/g, "е")} `;
   let best: NicheId | null = null;
@@ -108,12 +105,12 @@ export function guessNiche(text: string): NicheId | null {
   return best;
 }
 
-/** Бриф без модели: ниша по словам (иначе «эксперт»), продукт — первая фраза о себе. */
+/** Бриф без модели: направление по словам (иначе «Личный блог / эксперт»), продукт — первая фраза о себе. */
 export function fallbackBrief(about: string, siteText = ""): InferredBrief {
   const clean = about.replace(/\s+/g, " ").trim();
   const first = clean.split(/(?<=[.!?])\s/)[0] ?? clean;
   return {
-    niche: guessNiche(`${clean} ${siteText}`) ?? "expert",
+    niche: guessNiche(`${clean} ${siteText}`) ?? "blog",
     product: first.slice(0, 120),
     audience: "",
     tone: /(^|[^а-яё])(вы|вас|вам|ваш[а-я]*)(?=[^а-яё]|$)/i.test(clean) ? "vy" : "ty",

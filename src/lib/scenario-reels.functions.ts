@@ -1,11 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { NICHE_IDS } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ABOUT_MAX } from "./brief-infer";
 import { SCENARIO_HOOK_MAX } from "./scenario-reels";
 
 const input = z.object({
-  niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
+  niche: z.enum(NICHE_IDS).nullable(),
+  nicheSubtype: z.string().max(200).default(""),
   product: z.string().max(200).default(""),
   audience: z.string().max(200).default(""),
   tone: z.enum(["ty", "vy"]).default("ty"),
@@ -41,6 +43,7 @@ export const generateScenarioPreview = createServerFn({ method: "POST" })
     }
     const brief = {
       niche: data.niche,
+      nicheSubtype: data.nicheSubtype,
       product: data.product,
       audience: data.audience,
       tone: data.tone,

@@ -13,7 +13,7 @@ import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, t
 import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
 import { INSTAGRAM_REELS_MODES, TRIAL_GRADUATIONS, trialParams } from "./instagram-trial";
 import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, publishErrorCode, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
-import type { HookLang } from "./cabinet-content";
+import { NICHE_IDS, cleanSubtype, normalizeNicheId, type HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
 import { parseSkippedSources } from "./skipped-sources";
@@ -22,13 +22,18 @@ import { loadUserFeatures } from "./user-features";
 const READY_BUCKET = "reel-ready-videos";
 const POSTER_BUCKET = "reel-posters";
 const DEMO_REELS = 3;
-const nicheEnum = z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]);
+const nicheEnum = z.enum(NICHE_IDS);
 
 export const saveNiche = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ niche: nicheEnum }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ niche: nicheEnum, nicheSubtype: z.string().max(200).default("") }).parse(d),
+  )
   .handler(async ({ data, context }) => {
-    const { error } = await context.supabase.rpc("set_profile_niche", { p_niche: data.niche });
+    const { error } = await context.supabase.rpc("set_profile_niche", {
+      p_niche: data.niche,
+      p_subtype: cleanSubtype(data.niche, data.nicheSubtype) || null,
+    });
     if (error) console.error("save niche failed", error);
     return { ok: !error };
   });
@@ -107,7 +112,7 @@ const BATCH_WINDOW = 50;
 const SIGNED_URL_TTL = 3600;
 
 /**
- * Ниша, тариф, последняя партия и ролики последней ГОТОВОЙ партии.
+ * Направление, тариф, последняя партия и ролики последней ГОТОВОЙ партии.
  * Готовые ролики берутся отдельно от последней партии: если человек уже загрузил
  * новую партию (она в очереди или упала), прошлые ролики не пропадают из кабинета.
  */
@@ -117,7 +122,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const db = context.supabase;
     const { data: profile, error: profileError } = await db
       .from("profiles")
-      .select("niche, subscription_status, subscription_expires_at")
+      .select("niche, niche_subtype, subscription_status, subscription_expires_at")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (profileError) {
@@ -580,7 +585,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       .reverse()
       .map(toBatch);
     return {
-      niche: profile?.niche ?? null,
+      niche: normalizeNicheId(profile?.niche),
+      nicheSubtype: cleanSubtype(normalizeNicheId(profile?.niche), profile?.niche_subtype),
       codeWord: brief?.code_word ?? null,
       codeWordMode: parseCodeWordMode(saved?.code_word_mode),
       codeWordReward,

@@ -11,7 +11,7 @@ const ru = {
   titleA: "Хитрые",
   subtitle: "Получай охваты и новых подписчиков",
   heroText:
-    "Загрузи ролики из галереи, а сервис добавит хуки-заголовки под твою нишу и сам опубликует их по расписанию.",
+    "Загрузи ролики из галереи, а сервис добавит хуки-заголовки под твоё направление и сам опубликует их по расписанию.",
   heroPoints: [
     {
       lead: "База из 1000+ трендовых роликов*",
@@ -51,7 +51,7 @@ const ru = {
     },
     {
       t: "Сервис пишет хуки",
-      d: "Берёт механики хуков из роликов-миллионников и адаптирует их под твою нишу.",
+      d: "Берёт механики хуков из роликов-миллионников и адаптирует их под твоё направление.",
     },
     {
       t: "Сервис собирает ролики",
@@ -106,7 +106,7 @@ const ru = {
       d: "Разбирает твои видео по сюжетам и убирает дубли, тёмное и размытое.",
     },
     {
-      t: "Хуки под твою нишу",
+      t: "Хуки под твоё направление",
       d: "Один раз спрашивает, про что твой блог, и дальше пишет хуки по механикам роликов-миллионников.",
     },
     {
@@ -135,7 +135,7 @@ const ru = {
       d: "Подборки роликов, снятых и собранных нами. Их можно выкладывать без спроса и без претензий.",
     },
     { t: "Твой кадр", d: "Берём из галереи кадр, где ты смотришь в камеру. Говорить не нужно." },
-    { t: "Фраза под нишу", d: "Сервис пишет строку, в которой зритель узнаёт себя." },
+    { t: "Фраза под направление", d: "Сервис пишет строку, в которой зритель узнаёт себя." },
   ],
   faqEyebrow: "Перед тем как забрать",
   faqTitle: "Остались вопросы?",
@@ -158,7 +158,7 @@ const ru = {
     ],
     [
       "Это просто промпты?",
-      "Нет. Это сервис: он сам разбирает твои видео по сюжетам, пишет хуки под твою нишу и собирает из них готовые ролики.",
+      "Нет. Это сервис: он сам разбирает твои видео по сюжетам, пишет хуки под твоё направление и собирает из них готовые ролики.",
     ],
   ],
   buyTitle: "Собери первые ролики бесплатно",
@@ -240,12 +240,12 @@ const ru = {
     "Пока ты спишь, рилс выходят сами",
   ],
   buyers: [
-    ["Лилия Романова", "маникюр", true],
+    ["Лилия Романова", "личный блог", true],
     ["Анна", "нутрициолог", true],
     ["Марина", "психолог", true],
-    ["Дмитрий", "фитнес-тренер", false],
-    ["Екатерина", "бровист", true],
-    ["Ольга", "косметолог", true],
+    ["Дмитрий", "брокер", false],
+    ["Екатерина", "сетевой бизнес", true],
+    ["Ольга", "МЛМ", true],
     ["Игорь", "риелтор", false],
     ["Светлана", "таролог", true],
   ] as [string, string, boolean][],
@@ -265,7 +265,7 @@ const en: Content = {
   titleA: "Clever",
   subtitle: "Get reach and new followers",
   heroText:
-    "Upload clips from your gallery, and the service will add hook titles for your niche and publish them on a schedule.",
+    "Upload clips from your gallery, and the service will add hook titles for your focus and publish them on a schedule.",
   heroPoints: [
     {
       lead: "A library of 1000+ trending reels*",
@@ -305,7 +305,7 @@ const en: Content = {
     },
     {
       t: "The agent writes hooks and captions",
-      d: "It takes hook mechanics from million-view videos and adapts them to your niche.",
+      d: "It takes hook mechanics from million-view videos and adapts them to your focus.",
     },
     {
       t: "The service builds the reels",
@@ -360,7 +360,7 @@ const en: Content = {
       d: "Sorts your videos by subject and drops duplicates, dark and blurry takes.",
     },
     {
-      t: "Hooks for your niche",
+      t: "Hooks for your focus",
       d: "Asks once what your blog is about, then writes hooks using mechanics from million-view reels.",
     },
     {
@@ -393,7 +393,7 @@ const en: Content = {
       d: "We take a clip from your gallery where you look at the camera. No talking.",
     },
     {
-      t: "A line for your niche",
+      t: "A line for your focus",
       d: "The service writes the line your viewer recognises themselves in.",
     },
   ],
@@ -418,7 +418,7 @@ const en: Content = {
     ],
     [
       "Is it just prompts?",
-      "No. It is a service: it sorts your footage by subject, writes hooks for your niche and builds a batch of reels from them.",
+      "No. It is a service: it sorts your footage by subject, writes hooks for your focus and builds a batch of reels from them.",
     ],
   ],
   buyTitle: "Make your first batch free",
@@ -493,12 +493,12 @@ const en: Content = {
     "Reels go out while you sleep",
   ],
   buyers: [
-    ["Emily", "nail artist", true],
+    ["Emily", "personal blog", true],
     ["Anna", "nutritionist", true],
     ["Maria", "psychologist", true],
-    ["Daniel", "fitness coach", false],
-    ["Kate", "brow artist", true],
-    ["Olivia", "cosmetologist", true],
+    ["Daniel", "broker", false],
+    ["Kate", "network marketing", true],
+    ["Olivia", "MLM", true],
     ["Michael", "realtor", false],
     ["Sophie", "tarot reader", true],
   ],

@@ -42,7 +42,7 @@ const SERVER_ERRORS: Record<string, string> = {
   "Подписку можно оплатить только картой": "The subscription can only be paid by card",
   "Сервис сейчас занят, попробуй через минуту": "The service is busy, try again in a minute",
   "Не получилось разобрать скриншоты. Попробуй другие или выбери нишу вручную.":
-    "Couldn't read the screenshots. Try other ones or pick a niche manually.",
+    "Couldn't read the screenshots. Try other ones or pick a focus manually.",
   "Не удалось подтвердить владельца подложки.": "Couldn't verify the owner of the clip.",
   "Шаблоны охватных роликов пока недоступны.": "Reach reel templates aren't available yet.",
   "Шаблон больше недоступен. Обнови страницу и выбери другой.":
@@ -74,38 +74,17 @@ export const en: CabinetDict = {
     title: "Clever Reels - your dashboard",
   },
   niches: {
-    expert: {
-      label: "Expert / consultant",
-      sampleHook: "Clients don't pay for the hour. Here's what for",
-      placeholders: ["Consulting on…", "Founders who…"],
-    },
-    beauty: {
-      label: "Beauty & skincare",
-      sampleHook: "This skincare mistake adds five years",
-      placeholders: ["Skincare and treatments", "Women 30-45 who…"],
-    },
-    realty: {
-      label: "Real estate",
-      sampleHook: "40 viewings, no buyer. Here's why",
-      placeholders: ["Apartment search", "Families who are moving"],
-    },
-    auto: {
-      label: "Cars",
-      sampleHook: "Skip this mileage, even if it's cheap",
-      placeholders: ["Used car inspection", "People afraid of buying a crashed car"],
-    },
-    fitness: {
-      label: "Fitness & nutrition",
-      sampleHook: "Eating after 6pm isn't why you gain weight",
-      placeholders: ["Meal plans", "People who lost weight and gained it back"],
-    },
-    food: {
-      label: "Cafés & food",
-      sampleHook: "Why home coffee never tastes like a café's",
-      placeholders: ["Coffee shop by the station", "People who work nearby"],
-    },
+    realty: { label: "Real estate" },
+    mlm: { label: "MLM / network marketing" },
+    blog: { label: "Personal blog / expert" },
   },
-  defaultPlaceholders: ["For example: nutrition coaching", "For example: women 30-45"],
+  nicheSubtypes: {
+    realtor: "Realtor",
+    broker: "Broker",
+    personal: "Personal blog",
+    psychologist: "Psychologist",
+    tarot: "Tarot reader",
+  },
   periods: {
     week: { label: "1 week", short: "a week" },
     two: { label: "2 weeks", short: "2 weeks" },
@@ -113,8 +92,8 @@ export const en: CabinetDict = {
   },
 
   page: {
-    nicheHeader: (label) => `Niche: ${label}`,
-    nicheHeaderOpen: (label) => `Open the niche in Profile: ${label}`,
+    nicheHeader: (label) => `Focus: ${label}`,
+    nicheHeaderOpen: (label) => `Open your focus in Profile: ${label}`,
     nicheNone: "not selected",
     loading: "Loading your dashboard…",
     loadErrorTitle: "Couldn't load your dashboard.",
@@ -318,11 +297,11 @@ export const en: CabinetDict = {
     uploading: (p: number) => `${p}%`,
     remove: (name: string) => `Remove ${name}`,
     tooMany: (max: number) => `Up to ${max} videos, we took the first ones.`,
-    nicheTitle: "Pick your niche",
+    nicheTitle: "Pick your focus",
     nicheLead: "We'll write the hooks for it.",
     generateTitle: "Let's generate hook titles",
     generateLead: (n: number) =>
-      `The service will write a catchy title for ${n === 1 ? "your base video" : `each of your ${n} base videos`} for your niche.`,
+      `The service will write a catchy title for ${n === 1 ? "your base video" : `each of your ${n} base videos`} for your focus.`,
     generate: "Generate hooks",
     noBackings: "Base videos not found. Please upload them again.",
     hooksTitle: "Hook titles for your videos",
@@ -362,13 +341,17 @@ export const en: CabinetDict = {
   },
 
   niche: {
-    aria: "Niche",
-    sectionTitle: "Niche settings",
-    sectionLead: "The niche for your next reels and the Instagram account for publishing.",
-    title: "Niche",
+    aria: "Focus",
+    sectionTitle: "Focus settings",
+    sectionLead: "The focus for your next reels and the Instagram account for publishing.",
+    title: "Focus",
     none: "Not selected",
-    saved: "Saved. The next reels will be made for this niche.",
-    reconfigure: "Change niche",
+    saved: "Saved. The next reels will be made for this focus.",
+    reconfigure: "Change focus",
+    subtypeTitle: "What exactly do you do",
+    subtypeOther: "Other",
+    subtypeOtherPlaceholder: "For example: coach or nutritionist",
+    subtypeOtherLabel: "Your option",
     product: "What you sell",
     productPlaceholder: "For example: nutrition coaching",
     save: "Save",
@@ -529,7 +512,7 @@ export const en: CabinetDict = {
     eyebrow: "Step 3 of 3 · hooks",
     title: "Hooks for your clips",
     regenerateAll: "Regenerate all",
-    templates: "Generation is unavailable right now - we used proven templates for your niche.",
+    templates: "Generation is unavailable right now - we used proven templates for your focus.",
     writing: "Writing a hook…",
     clipLabel: (i, name) => `Clip ${i} · ${name}`,
     captionHint: (call) => `In the post caption: ${call}`,
@@ -540,11 +523,11 @@ export const en: CabinetDict = {
     errStart: "Couldn't start editing. Check your connection and try again.",
     styleLabel: "Which reels to make",
     styleSimple: "Simple reels",
-    styleSimpleHint: "A short headline for your niche, optional code word in the caption",
+    styleSimpleHint: "A short headline for your focus, optional code word in the caption",
     styleScenario: "Story reels",
     styleScenarioHint: "A client story on the video and a long hooky caption. No code word",
     scenarioRegenerateAll: "Write new stories",
-    scenarioNote: "Stories are invented for your niche: no real people, brands or companies. You can edit the text before editing starts.",
+    scenarioNote: "Stories are invented for your focus: no real people, brands or companies. You can edit the text before editing starts.",
     scenarioWriting: "Writing a story…",
     scenarioCaption: (n) => (n ? `Post caption · ${n} characters` : "Post caption"),
     scenarioCaptionAria: (i) => `Caption for reel ${i}`,
@@ -567,7 +550,7 @@ export const en: CabinetDict = {
     aria: "Reels progress",
     sorting: "Sorting clips",
     sortingNote: (n) => `${n} ${backingWord(n)} picked out of 47 files`,
-    writing: "Writing niche hooks",
+    writing: "Writing hooks for your focus",
     writingNote: (d, t) => `${d} of ${t} done`,
     editing: "Editing reels",
     editingNote: (d, t) => `${d} of ${t} made`,
@@ -631,12 +614,12 @@ export const en: CabinetDict = {
     demoNote: "The demo makes one reel with a watermark.",
   },
 
-  /** "Reels with hooks" tab: clips from the shared block, hooks for the niche. */
+  /** "Reels with hooks" tab: clips from the shared block, hooks for the focus. */
   gallery: {
     title: "Reels with hooks",
-    nicheHint: (niche: string) => `We'll write hooks for your niche: ${niche}.`,
-    nicheNone: "No niche picked, hooks will be general.",
-    nicheChange: "Change niche",
+    nicheHint: (niche: string) => `We'll write hooks for your focus: ${niche}.`,
+    nicheNone: "No focus picked, hooks will be general.",
+    nicheChange: "Change focus",
     picked: (n: number) => `Clips picked: ${n}. Each one becomes its own reel.`,
     needPick: "Tick clips in \"Video backgrounds\" below or upload new ones.",
     overLimit: (n: number) => `Up to ${n} at a time, we'll take the first ${n}.`,
@@ -958,7 +941,7 @@ export const en: CabinetDict = {
     title: "Unlock full access",
     subscriptionLabel: "Subscription",
     includes: (n) => [
-      "Reels from your clips, with hooks for your niche",
+      "Reels from your clips, with hooks for your focus",
       `${n} ${reelWord(n)} per build without a watermark`,
       "Unlimited uploads of new clips",
       "A publishing calendar in the dashboard",
@@ -1000,7 +983,7 @@ export const en: CabinetDict = {
 
   profile: {
     title: "Profile",
-    lead: "Niche, Instagram and invites.",
+    lead: "Focus, Instagram and invites.",
     planTitle: "Plan",
     planActive: "Full access",
     planDemo: "Demo",
@@ -1113,7 +1096,7 @@ export const en: CabinetDict = {
     reset: "Test mode",
     resetTitle: "Reset the cabinet?",
     resetText:
-      "All clips and finished reels, the niche and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
+      "All clips and finished reels, the focus and the code word will be deleted, and the subscription will be turned off. The cabinet will start from onboarding. This can't be undone.",
     resetConfirm: "Reset",
     cancel: "Cancel",
     processingTitle: "Rendering in progress",

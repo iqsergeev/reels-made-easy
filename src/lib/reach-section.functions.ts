@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { NICHE_IDS } from "./cabinet-content";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -446,7 +447,7 @@ const createSchema = z.object({
     )
     .max(REACH_MAX_PER_REQUEST)
     .optional(),
-  niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
+  niche: z.enum(NICHE_IDS).nullable(),
   lang: z.enum(["ru", "en"]),
 });
 

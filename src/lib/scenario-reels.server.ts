@@ -1,4 +1,4 @@
-import { NICHES, isNicheId, type HookLang } from "./cabinet-content";
+import { nichePrompt, type HookLang } from "./cabinet-content";
 import {
   SCENARIO_CAPTION_TARGET,
   SCENARIO_HOOK_TARGET_MAX,
@@ -8,10 +8,13 @@ import {
   isScenarioCaptionUsable,
   isScenarioHookUsable,
   scenarioArchetype,
+  scenarioPersonalArchetype,
 } from "./scenario-reels";
 
 export type ScenarioBrief = {
   niche: string | null;
+  /** Подтип направления: id (realtor, personal…) или свой текст. */
+  nicheSubtype?: string | null;
   product: string;
   audience: string;
   tone: "ty" | "vy";
@@ -24,15 +27,17 @@ export type ScenarioBrief = {
 
 export type ScenarioItem = { hook: string; caption: string };
 
-/** Пример формулы из разбора охватных Reels (другая ниша - чтобы модель не копировала сюжет). */
+/** Пример формулы из разбора охватных Reels (другое направление - чтобы модель не копировала сюжет). */
 const EXAMPLE_HOOK =
   "Курьер привёз в Москва-Сити пиццу за 2 300 рублей. Клиент перевёл ему 230 ТЫСЯЧ и написал: «Не возвращай» (а утром позвонила его ЖЕНА и потребовала вернуть всё до рубля):";
 
-function instructions(lang: HookLang): string {
+function instructions(lang: HookLang, personal = false): string {
   const language = lang === "en" ? "English" : "Russian";
   return [
     `You write "scenario" Instagram Reels for a small creator. Language: ${language}.`,
-    "Each reel is ONE invented but plausible story about a fictional client or person from the creator's niche: a character, a situation with concrete numbers (money, days, percent), a twist, and a result.",
+    personal
+      ? "This is a personal blog. Each reel is ONE plausible story from the author's own everyday life (family, friends, travel, home, work, money, choices): a character, a situation with a concrete detail or number, a twist, and a takeaway. Never turn it into a story about clients, consultations, contracts, deals or selling a service."
+      : "Each reel is ONE invented but plausible story about a fictional client or person from the creator's field: a character, a situation with concrete numbers (money, days, percent), a twist, and a result.",
     "Never use real people, celebrities, known brands, real company names, or anything that identifies a real person or company. Use only first names (or none).",
     "Tell the story as a plain first-hand story. Never say or hint that it is invented, fictional, made up, a composite, or 'based on real events'; no disclaimers like 'Это вымышленная история', 'имена изменены', 'все совпадения случайны'.",
     "Never promise a sequel or continuation (no 'скоро продолжение', 'part 2', 'продолжение следует').",
@@ -43,16 +48,16 @@ function instructions(lang: HookLang): string {
 }
 
 function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): string {
-  const id = isNicheId(brief.niche) ? brief.niche : "expert";
-  const label = NICHES.find((n) => n.id === id)!.label;
+  const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
   const ru = brief.lang !== "en";
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const handle = (brief.handle ?? "").replace(/^@+/, "").trim();
   const subscribe = handle
-    ? `«❤️ Подпишись @${handle}, здесь …» (одна строка: о чём аккаунт, по нише)`
-    : "«❤️ Подпишись, здесь …» (одна строка: о чём аккаунт, по нише; без @)";
+    ? `«❤️ Подпишись @${handle}, здесь …» (одна строка: о чём аккаунт, по теме автора)`
+    : "«❤️ Подпишись, здесь …» (одна строка: о чём аккаунт, по теме автора; без @)";
   const context = [
-    `Ниша автора: ${label}.`,
+    `Направление автора: ${label}.`,
+    personal ? "Это личный блог: история из жизни автора, без клиентов, договоров, консультаций и продаж." : "",
     brief.about && `Автор о себе: ${brief.about}.`,
     brief.product && `Что продаёт автор: ${brief.product}.`,
     brief.audience && `Кому это нужно: ${brief.audience}.`,
@@ -66,16 +71,16 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
   const rules = ru
     ? [
         "Напиши одну историю: поле hook и поле caption.",
-        `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: [персонаж] [сделал/получил что-то необычное, связанное с деньгами или результатом в нише] [точная сумма или цифра]. [деталь-контраст] ([поворот без ответа: «а потом узнала почему», «но с одним условием», «его ответ обсуждают до сих пор»]):`,
+        `hook - текст на видео, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} знаков, одна сплошная строка. Формула: [персонаж] [сделал/получил что-то необычное, связанное с деньгами или результатом по теме автора] [точная сумма или цифра]. [деталь-контраст] ([поворот без ответа: «а потом узнала почему», «но с одним условием», «его ответ обсуждают до сих пор»]):`,
         "В hook 1-3 ключевых слова КАПСОМ (сумма, СЧЁТ, ОТКАЗАЛСЯ и т.п.), поворот обязательно в круглых скобках, hook заканчивается ровно на «):».",
-        `Пример формулы (другая ниша, сюжет не копируй): ${EXAMPLE_HOOK}`,
+        `Пример формулы (другая тема, сюжет не копируй): ${EXAMPLE_HOOK}`,
         `caption - подпись к посту, около ${SCENARIO_CAPTION_TARGET} знаков (не больше 2100). Структура по абзацам через пустую строку:`,
         "1) драматичный лид в 2-3 предложения: та же история, но сильнее, с деталью и цифрой;",
         "2) пять абзацев «1️⃣ …», «2️⃣ …», «3️⃣ …», «4️⃣ …», «5️⃣ …» - развитие истории с цифрами, сроками, короткими диалогами в «ёлочках», в 5️⃣ развязка и результат;",
         "3) абзац «Кто прав: X или Y?» - две стороны спора, одним-двумя предложениями каждая;",
         "4) абзац «Напиши …. Перешли тому, кто …. Сохрани, …» - три коротких призыва по теме истории;",
         `5) строка ${subscribe};`,
-        "6) последняя строка - 2-4 хэштега по нише.",
+        "6) последняя строка - 2-4 хэштега по теме автора.",
         "Без обещаний продолжения, без кодового слова, без реальных имён брендов и компаний.",
         "Не пиши, что история вымышленная или придуманная, и не добавляй оговорок вроде «имена изменены» или «все совпадения случайны»: просто рассказывай историю.",
       ].join("\n")
@@ -92,7 +97,7 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[]):
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
     model: "openai/gpt-6-astra",
-    instructions: instructions(brief.lang),
+    instructions: instructions(brief.lang, nichePrompt(brief.niche, brief.nicheSubtype).personal),
     input: prompt(brief, archetype, avoid),
     text: {
       format: {
@@ -119,7 +124,9 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[]):
 
 /** Одна история с повтором, если модель не попала в формулу. Бросает ошибку при сбое. */
 export async function generateScenarioItem(brief: ScenarioBrief, index: number, avoid: string[] = [], offset = 0): Promise<ScenarioItem> {
-  const archetype = scenarioArchetype(index, brief.lang, offset);
+  const archetype = nichePrompt(brief.niche, brief.nicheSubtype).personal
+    ? scenarioPersonalArchetype(index, brief.lang, offset)
+    : scenarioArchetype(index, brief.lang, offset);
   let last: ScenarioItem | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {

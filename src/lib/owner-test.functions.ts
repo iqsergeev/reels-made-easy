@@ -133,6 +133,7 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
       .from("profiles")
       .update({
         niche: null,
+        niche_subtype: null,
         code_word: null,
         subscription_status: "demo",
         subscription_expires_at: null,

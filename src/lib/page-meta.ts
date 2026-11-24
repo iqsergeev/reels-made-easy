@@ -7,7 +7,7 @@ const META: Record<Lang, Record<PageId, { title: string; description: string; og
     home: {
       title: "Хитрые Reels — рилс пачками без говорящей головы",
       description:
-        "Сервис сам разбирает твои видео, пишет хуки под нишу и собирает партию Reels. Снимать и монтировать не нужно.",
+        "Сервис сам разбирает твои видео, пишет хуки под твоё направление и собирает партию Reels. Снимать и монтировать не нужно.",
       ogTitle: "Хитрые Reels — рилс пачками",
     },
     login: {
@@ -35,7 +35,7 @@ const META: Record<Lang, Record<PageId, { title: string; description: string; og
     home: {
       title: "Clever Reels — batches of Reels without talking-head videos",
       description:
-        "The service sorts your videos, writes hooks for your niche and assembles a batch of Reels. No filming or editing needed.",
+        "The service sorts your videos, writes hooks for your focus and assembles a batch of Reels. No filming or editing needed.",
       ogTitle: "Clever Reels — Reels in batches",
     },
     login: {

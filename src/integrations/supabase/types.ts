@@ -140,6 +140,7 @@ export type Database = {
           lava_contract_id: string | null
           lava_event_at: string | null
           niche: string | null
+          niche_subtype: string | null
           posting_slots: string[] | null
           site_url: string | null
           subscription_expires_at: string | null
@@ -181,6 +182,7 @@ export type Database = {
           lava_contract_id?: string | null
           lava_event_at?: string | null
           niche?: string | null
+          niche_subtype?: string | null
           posting_slots?: string[] | null
           site_url?: string | null
           subscription_expires_at?: string | null
@@ -222,6 +224,7 @@ export type Database = {
           lava_contract_id?: string | null
           lava_event_at?: string | null
           niche?: string | null
+          niche_subtype?: string | null
           posting_slots?: string[] | null
           site_url?: string | null
           subscription_expires_at?: string | null
@@ -1038,7 +1041,10 @@ export type Database = {
         Args: { p_graduation: string; p_mode: string }
         Returns: undefined
       }
-      set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
+      set_profile_niche: {
+        Args: { p_niche: string; p_subtype?: string | null }
+        Returns: undefined
+      }
       set_profile_posting_slots: {
         Args: { p_slots: string[] }
         Returns: undefined

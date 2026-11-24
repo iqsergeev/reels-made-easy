@@ -41,7 +41,7 @@ function renderPreview(styles: boolean, onQueued = vi.fn()) {
     <LangProvider initialLang="ru" initialSource="saved">
       <HookPreview
         clips={clips}
-        brief={{ ...EMPTY_BRIEF, niche: "expert", codeWord: "ГАЙД", codeWordMode: "single" }}
+        brief={{ ...EMPTY_BRIEF, niche: "blog", codeWord: "ГАЙД", codeWordMode: "single" }}
         onCodeWord={() => undefined}
         onQueued={onQueued}
         onBack={() => undefined}

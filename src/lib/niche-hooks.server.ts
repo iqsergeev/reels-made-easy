@@ -1,11 +1,15 @@
-import { HOOK_MAX, NICHES, NICHE_HOOKS, isNicheId, type HookLang } from "./cabinet-content";
+import { HOOK_MAX, NICHE_HOOKS, nichePrompt, type HookLang } from "./cabinet-content";
 
-/** Генерирует хуки для первого кадра под нишу через AI gateway.
+/** Генерирует хуки для первого кадра под направление через AI gateway.
  *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
-export async function generateNicheHooks(niche: string | null, lang: HookLang, count: number): Promise<string[]> {
+export async function generateNicheHooks(
+  niche: string | null,
+  lang: HookLang,
+  count: number,
+  nicheSubtype?: string | null,
+): Promise<string[]> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
-  const id = isNicheId(niche) ? niche : "expert";
-  const label = NICHES.find((n) => n.id === id)!.label;
+  const { id, label } = nichePrompt(niche, nicheSubtype);
   const examples = NICHE_HOOKS[id][lang].join("\n");
   const language = lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
@@ -37,6 +41,8 @@ export async function generateNicheHooks(niche: string | null, lang: HookLang, c
 
 export type HookBrief = {
   niche: string | null;
+  /** Подтип направления: id (realtor, psychologist…) или свой текст. */
+  nicheSubtype?: string | null;
   codeWord: string;
   product: string;
   audience: string;
@@ -47,17 +53,17 @@ export type HookBrief = {
   lang: HookLang;
 };
 
-/** Хуки для конкретных подложек: ниша + бриф + разбор профиля, с кодовым словом.
+/** Хуки для конкретных подложек: направление + бриф + разбор профиля, с кодовым словом.
  *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
 export async function generateBriefHooks(brief: HookBrief, count: number): Promise<unknown[]> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const { HOOK_TEXT_MAX } = await import("./hook-text");
-  const id = isNicheId(brief.niche) ? brief.niche : "expert";
-  const label = NICHES.find((n) => n.id === id)!.label;
+  const { id, label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
   const language = brief.lang === "en" ? "English" : "Russian";
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const context = [
-    `Ниша: ${label}.`,
+    `Направление автора: ${label}.`,
+    personal ? "Это личный блог: хуки про жизнь автора, мысли и личные истории, а не про клиентов и продажи." : "",
     brief.about && `Автор о себе: ${brief.about}.`,
     brief.product && `Что продаёт автор: ${brief.product}.`,
     brief.audience && `Кому это нужно: ${brief.audience}.`,

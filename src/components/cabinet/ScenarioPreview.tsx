@@ -9,7 +9,7 @@ import { createReelBatch } from "@/lib/reel-batches.functions";
 import { generateScenarioPreview } from "@/lib/scenario-reels.functions";
 import { SCENARIO_CAPTION_MAX, SCENARIO_HOOK_MAX, finalizeScenarioHook } from "@/lib/scenario-reels";
 import { sanitizeDashes } from "@/lib/hook-text";
-import type { Brief } from "@/lib/cabinet-content";
+import { cleanSubtype, type Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
@@ -47,6 +47,7 @@ export function ScenarioPreview({
   const base = useCallback(
     () => ({
       niche: brief.niche || null,
+      nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
       product: brief.product.slice(0, 200),
       audience: brief.audience.slice(0, 200),
       tone: brief.tone,
@@ -109,6 +110,7 @@ export function ScenarioPreview({
             scenarioCaption: sanitizeDashes(items[i]!.caption).trim(),
           })),
           niche: brief.niche || null,
+          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
           lang,
         },
       });

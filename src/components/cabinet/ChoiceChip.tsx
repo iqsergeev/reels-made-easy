@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import type { ButtonHTMLAttributes } from "react";
 
-/** Кнопка выбора: ниша, период, обращение. */
+/** Кнопка выбора: направление, период, обращение. */
 export function ChoiceChip({
   active,
   className,

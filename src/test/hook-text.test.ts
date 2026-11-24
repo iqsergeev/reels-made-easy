@@ -94,21 +94,22 @@ describe("hook for video and caption", () => {
 
 describe("hook fallback", () => {
   it("template hooks follow the niche and do not append a comment call", () => {
-    const hooks = templateHooks("auto", "тачка", 3);
+    const hooks = templateHooks("realty", "квартира", 3);
     expect(hooks).toHaveLength(3);
-    expect(hooks[0]).toContain("Не бери этот пробег");
+    expect(hooks[0]).toContain("Эту квартиру смотрели");
     expect(hooks.every((h) => !h.includes("комментариях"))).toBe(true);
   });
-  it("unknown niche falls back to expert presets", () => {
-    expect(templateHooks(null, "гайд", 1)[0]).toContain("Клиенты платят не за час");
+  it("unknown or old niche falls back to personal blog / expert presets", () => {
+    expect(templateHooks(null, "гайд", 1)[0]).toContain("Я долго молчал об этом");
+    expect(templateHooks("fitness", "гайд", 1)[0]).toContain("Я долго молчал об этом");
   });
   it("fills missing answers with templates and strips a call the model added", () => {
     const hooks = finalizeHooks(
       ["«Ты делаешь это неправильно. Напиши «ПЛАН» в комментариях»", "", 42],
-      { niche: "fitness", codeWord: "план", count: 3 },
+      { niche: "mlm", codeWord: "план", count: 3 },
     );
     expect(hooks[0]).toBe("Ты делаешь это неправильно.");
-    expect(hooks[1]).toContain("Почему вес возвращается");
+    expect(hooks[1]).toContain("Почему моя команда растёт");
     expect(hooks.every((h) => !h.includes("комментариях"))).toBe(true);
   });
 });

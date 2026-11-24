@@ -1,15 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { NICHE_IDS } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, finalizeHooks, normalizeCodeWord, optionalReward, templateHooks } from "./hook-text";
 import { isMissingRpc } from "./reel-batches.functions";
 import { applyCodeWords } from "./code-words";
 import { ABOUT_MAX } from "./brief-infer";
 
-const nicheEnum = z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]);
+const nicheEnum = z.enum(NICHE_IDS);
 
 const input = z.object({
   niche: nicheEnum.nullable(),
+  nicheSubtype: z.string().max(200).default(""),
   codeWord: z.string().max(CODE_WORD_MAX * 2),
   product: z.string().max(200).default(""),
   audience: z.string().max(200).default(""),
@@ -22,7 +24,7 @@ const input = z.object({
   count: z.number().int().min(1).max(10),
 });
 
-/** Хуки для предпросмотра перед сборкой: через AI gateway, при сбое — заготовки ниши.
+/** Хуки для предпросмотра перед сборкой: через AI gateway, при сбое - заготовки направления.
  *  Призыв с кодовым словом в хук не входит: он только в подписи к ролику. */
 export const generateHookPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
