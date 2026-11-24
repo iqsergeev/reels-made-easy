@@ -113,6 +113,13 @@ export type Database = {
       profiles: {
         Row: {
           about: string | null
+          autopilot_music_artist: string | null
+          autopilot_music_audio_id: string | null
+          autopilot_music_keep_video_sound: boolean
+          autopilot_music_mode: string
+          autopilot_music_title: string | null
+          autopilot_reel_type: string
+          autopilot_reel_type_last: string | null
           brief_audience: string | null
           brief_notes: string[] | null
           brief_product: string | null
@@ -126,13 +133,6 @@ export type Database = {
           facebook_page_name: string | null
           gallery_autopilot: boolean
           gallery_autopilot_cursor: string | null
-          autopilot_music_mode: string
-          autopilot_reel_type: string
-          autopilot_reel_type_last: string | null
-          autopilot_music_keep_video_sound: boolean
-          autopilot_music_audio_id: string | null
-          autopilot_music_title: string | null
-          autopilot_music_artist: string | null
           instagram_connected_at: string | null
           instagram_reels_mode: string
           instagram_trial_graduation: string
@@ -154,6 +154,13 @@ export type Database = {
         }
         Insert: {
           about?: string | null
+          autopilot_music_artist?: string | null
+          autopilot_music_audio_id?: string | null
+          autopilot_music_keep_video_sound?: boolean
+          autopilot_music_mode?: string
+          autopilot_music_title?: string | null
+          autopilot_reel_type?: string
+          autopilot_reel_type_last?: string | null
           brief_audience?: string | null
           brief_notes?: string[] | null
           brief_product?: string | null
@@ -167,13 +174,6 @@ export type Database = {
           facebook_page_name?: string | null
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
-          autopilot_music_mode?: string
-          autopilot_reel_type?: string
-          autopilot_reel_type_last?: string | null
-          autopilot_music_keep_video_sound?: boolean
-          autopilot_music_audio_id?: string | null
-          autopilot_music_title?: string | null
-          autopilot_music_artist?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -195,6 +195,13 @@ export type Database = {
         }
         Update: {
           about?: string | null
+          autopilot_music_artist?: string | null
+          autopilot_music_audio_id?: string | null
+          autopilot_music_keep_video_sound?: boolean
+          autopilot_music_mode?: string
+          autopilot_music_title?: string | null
+          autopilot_reel_type?: string
+          autopilot_reel_type_last?: string | null
           brief_audience?: string | null
           brief_notes?: string[] | null
           brief_product?: string | null
@@ -208,13 +215,6 @@ export type Database = {
           facebook_page_name?: string | null
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
-          autopilot_music_mode?: string
-          autopilot_reel_type?: string
-          autopilot_reel_type_last?: string | null
-          autopilot_music_keep_video_sound?: boolean
-          autopilot_music_audio_id?: string | null
-          autopilot_music_title?: string | null
-          autopilot_music_artist?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
@@ -513,12 +513,12 @@ export type Database = {
           kind: string
           lang: string
           niche: string | null
+          reel_style: string
           skipped_sources: number
           source_count: number
           status: string
           template_id: string | null
           user_id: string
-          reel_style: string
         }
         Insert: {
           created_at?: string
@@ -526,12 +526,12 @@ export type Database = {
           kind?: string
           lang?: string
           niche?: string | null
+          reel_style?: string
           skipped_sources?: number
           source_count: number
           status?: string
           template_id?: string | null
           user_id: string
-          reel_style?: string
         }
         Update: {
           created_at?: string
@@ -539,12 +539,12 @@ export type Database = {
           kind?: string
           lang?: string
           niche?: string | null
+          reel_style?: string
           skipped_sources?: number
           source_count?: number
           status?: string
           template_id?: string | null
           user_id?: string
-          reel_style?: string
         }
         Relationships: [
           {
@@ -868,30 +868,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      claim_video_cut_job: {
-        Args: never
-        Returns: {
-          attempts: number
-          claimed_at: string | null
-          created_at: string
-          duration_sec: number | null
-          error: string | null
-          finished_at: string | null
-          id: string
-          source_url: string
-          stats: Json
-          status: string
-          title: string | null
-          user_id: string
-          video_id: string | null
-        }[]
-      }
       apply_lava_addon: {
         Args: {
           p_by_offer: boolean
           p_contract_id: string
           p_contract_ids: string[]
-          p_currency: string | null
+          p_currency: string
           p_email: string
           p_event_at: string
           p_expires_at: string
@@ -899,8 +881,6 @@ export type Database = {
         }
         Returns: string
       }
-      enable_account_addons: { Args: { p_offer_id: string }; Returns: number }
-      grandfather_account_addons: { Args: never; Returns: number }
       apply_lava_subscription: {
         Args: {
           p_contract_id: string
@@ -956,11 +936,37 @@ export type Database = {
         }[]
       }
       claim_referral: { Args: { p_code: string }; Returns: string }
+      claim_video_cut_job: {
+        Args: never
+        Returns: {
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          duration_sec: number | null
+          error: string | null
+          finished_at: string | null
+          id: string
+          source_url: string
+          stats: Json
+          status: string
+          title: string | null
+          user_id: string
+          video_id: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "video_cut_jobs"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       complete_reel_batch: {
         Args: { p_batch_id: string; p_outputs: Json }
         Returns: boolean
       }
       demo_counted_video_count: { Args: { p_user_id: string }; Returns: number }
+      enable_account_addons: { Args: { p_offer_id: string }; Returns: number }
+      grandfather_account_addons: { Args: never; Returns: number }
       record_referral_earning: {
         Args: {
           p_amount: number
@@ -981,6 +987,20 @@ export type Database = {
           paid: number
         }[]
       }
+      set_profile_autopilot_music: {
+        Args: {
+          p_artist: string
+          p_audio_id: string
+          p_keep_video_sound: boolean
+          p_mode: string
+          p_title: string
+        }
+        Returns: undefined
+      }
+      set_profile_autopilot_reel_type: {
+        Args: { p_type: string }
+        Returns: undefined
+      }
       set_profile_brief: {
         Args: {
           p_about: string
@@ -1000,10 +1020,6 @@ export type Database = {
         Args: { p_mode: string }
         Returns: undefined
       }
-      set_profile_instagram_reels_mode: {
-        Args: { p_mode: string; p_graduation: string }
-        Returns: undefined
-      }
       set_profile_code_word_reward: {
         Args: { p_reward: string }
         Returns: undefined
@@ -1012,17 +1028,10 @@ export type Database = {
         Args: { p_enabled: boolean }
         Returns: undefined
       }
-      set_profile_autopilot_music: {
-        Args: {
-          p_mode: string
-          p_keep_video_sound: boolean
-          p_audio_id: string | null
-          p_title: string | null
-          p_artist: string | null
-        }
+      set_profile_instagram_reels_mode: {
+        Args: { p_graduation: string; p_mode: string }
         Returns: undefined
       }
-      set_profile_autopilot_reel_type: { Args: { p_type: string }; Returns: undefined }
       set_profile_niche: { Args: { p_niche: string }; Returns: undefined }
       set_profile_posting_slots: {
         Args: { p_slots: string[] }
