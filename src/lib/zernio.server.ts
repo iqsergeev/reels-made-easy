@@ -574,3 +574,160 @@ export async function probeInstagramMusic(
 export function clearMusicAccessCache() {
   musicAccessCache.clear();
 }
+
+/* ---------- «Статистика»: метрики постов ---------- */
+
+export type ZernioSourceState = "ok" | "pending" | "not_connected" | "unavailable";
+
+/** Опубликованный пост Zernio: подпись и id поста в каждой соцсети. null - поста нет или сбой. */
+export async function getPostDetails(
+  key: string,
+  postId: string,
+): Promise<{
+  content: string;
+  platforms: Array<{ platform: string; platformPostId: string; accountId: string }>;
+} | null> {
+  const { status, body } = await request(key, `/posts/${encodeURIComponent(postId)}`);
+  if (status !== 200) return null;
+  const post = (body["post"] ?? body) as { content?: unknown; platforms?: unknown };
+  const list = Array.isArray(post.platforms)
+    ? (post.platforms as Array<Record<string, unknown>>)
+    : [];
+  return {
+    content: typeof post.content === "string" ? post.content : "",
+    platforms: list.map((p) => {
+      const acc = p["accountId"];
+      const accountId =
+        typeof acc === "string"
+          ? acc
+          : acc && typeof acc === "object"
+            ? String((acc as { _id?: unknown })._id ?? "")
+            : "";
+      return {
+        platform: String(p["platform"] ?? ""),
+        platformPostId: String(p["platformPostId"] ?? ""),
+        accountId,
+      };
+    }),
+  };
+}
+
+export type ZernioPostMetrics = {
+  views: number | null;
+  comments: number | null;
+  completionRate: number | null;
+  avgWatchMs: number | null;
+};
+
+const num = (v: unknown): number | null =>
+  typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+
+/** Состояние ответа Zernio для метрик: 402/403 - пакет не подключён, 202 - ещё синхронизируется. */
+export function zernioMetricsState(
+  status: number,
+  body: Record<string, unknown>,
+): ZernioSourceState {
+  if (status === 200) return "ok";
+  if (status === 202) return "pending";
+  const code = String(body["code"] ?? "");
+  if (
+    status === 402 ||
+    code === "analytics_addon_required" ||
+    code === "INBOX_REQUIRED" ||
+    body["requiresAddon"] === true
+  )
+    return "not_connected";
+  return "unavailable";
+}
+
+/** Метрики поста по соцсетям из GET /v1/analytics?postId= (нужен пакет Analytics). */
+export async function getPostMetrics(
+  key: string,
+  postId: string,
+): Promise<{ state: ZernioSourceState; byPlatform: Map<string, ZernioPostMetrics> }> {
+  const byPlatform = new Map<string, ZernioPostMetrics>();
+  let res: { status: number; body: Record<string, unknown> };
+  try {
+    res = await request(key, `/analytics?postId=${encodeURIComponent(postId)}`);
+  } catch {
+    return { state: "unavailable", byPlatform };
+  }
+  const state = zernioMetricsState(res.status, res.body);
+  if (state !== "ok") return { state, byPlatform };
+  const list = Array.isArray(res.body["platformAnalytics"])
+    ? (res.body["platformAnalytics"] as Array<Record<string, unknown>>)
+    : [];
+  for (const p of list) {
+    const a = (p["analytics"] ?? {}) as Record<string, unknown>;
+    const rate = num(a["completionRate"]);
+    byPlatform.set(String(p["platform"] ?? ""), {
+      views: num(a["views"]),
+      comments: num(a["comments"]),
+      completionRate: rate !== null && rate > 0 && rate <= 1 ? rate : null,
+      avgWatchMs: num(a["igReelsAvgWatchTime"]) || null,
+    });
+  }
+  return { state, byPlatform };
+}
+
+/** Тексты комментариев поста из GET /v1/inbox/comments (нужен Inbox). Не больше maxPages страниц по 100. */
+export async function getPostCommentTexts(
+  key: string,
+  platformPostId: string,
+  accountId: string,
+  maxPages = 3,
+): Promise<{ state: ZernioSourceState; texts: string[] }> {
+  const texts: string[] = [];
+  let cursor = "";
+  for (let page = 0; page < maxPages; page++) {
+    const q = new URLSearchParams({ accountId, limit: "100" });
+    if (cursor) q.set("cursor", cursor);
+    let res: { status: number; body: Record<string, unknown> };
+    try {
+      res = await request(
+        key,
+        `/inbox/comments/${encodeURIComponent(platformPostId)}?${q.toString()}`,
+      );
+    } catch {
+      return { state: page ? "ok" : "unavailable", texts };
+    }
+    if (res.status !== 200) {
+      if (page) break;
+      const code = String(res.body["code"] ?? "");
+      if (res.status === 400 && code === "PLATFORM_LIMITATION")
+        return { state: "unavailable", texts };
+      return { state: zernioMetricsState(res.status, res.body), texts };
+    }
+    const list = Array.isArray(res.body["comments"])
+      ? (res.body["comments"] as Array<Record<string, unknown>>)
+      : [];
+    // Комментарии самого автора (ответы подписчикам) не считаем.
+    const push = (c: Record<string, unknown>) => {
+      const from = (c["from"] ?? {}) as { isOwner?: unknown };
+      if (from.isOwner === true) return;
+      const text = c["message"] ?? c["text"];
+      if (typeof text === "string") texts.push(text);
+    };
+    for (const c of list) {
+      push(c);
+      const replies = Array.isArray(c["replies"])
+        ? (c["replies"] as Array<Record<string, unknown>>)
+        : [];
+      for (const r of replies) push(r);
+    }
+    const pag = (res.body["pagination"] ?? {}) as {
+      hasMore?: unknown;
+      cursor?: unknown;
+      nextCursor?: unknown;
+    };
+    const next =
+      typeof pag.cursor === "string"
+        ? pag.cursor
+        : typeof pag.nextCursor === "string"
+          ? pag.nextCursor
+          : "";
+    if (!pag.hasMore || !next) break;
+    cursor = next;
+  }
+  return { state: "ok", texts };
+}

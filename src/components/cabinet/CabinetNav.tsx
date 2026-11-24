@@ -1,4 +1,4 @@
-import { Library, UserCog, Wand2, type LucideIcon } from "lucide-react";
+import { BarChart3, Library, UserCog, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Screen } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -22,13 +22,18 @@ export function isReelsScreen(screen: Screen) {
   );
 }
 
-/** Три раздела: «Студия» (сборка роликов), «Библиотека» (вкладки «Готовые ролики» и «Календарь»; id экрана - "calendar")
+/** Четыре раздела: «Студия» (сборка роликов), «Библиотека» (вкладки «Готовые ролики» и «Календарь»; id экрана - "calendar"), «Статистика»
  *  и «Профиль» (ниша, Instagram, тариф, рефералка). «Настройки аккаунта» не вкладка:
  *  их открывает меню аккаунта, а в панели при этом подсвечен «Профиль».
  *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
-export const SECTIONS: { id: Screen; key: "reels" | "library" | "profile"; icon: LucideIcon }[] = [
+export const SECTIONS: {
+  id: Screen;
+  key: "reels" | "library" | "stats" | "profile";
+  icon: LucideIcon;
+}[] = [
   { id: REELS_TAB, key: "reels", icon: Wand2 },
   { id: "calendar", key: "library", icon: Library },
+  { id: "stats", key: "stats", icon: BarChart3 },
   { id: "profile", key: "profile", icon: UserCog },
 ];
 
@@ -91,7 +96,7 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
       className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card/95 backdrop-blur lg:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      {/* Три раздела: держим их по центру, чтобы на планшете не разъезжались по краям. */}
+      {/* Разделы: держим их по центру, чтобы на планшете не разъезжались по краям. */}
       <div className="mx-auto flex h-[60px] max-w-[480px]">
         {SECTIONS.map((s) => {
           const active = isActive(s.id, screen);

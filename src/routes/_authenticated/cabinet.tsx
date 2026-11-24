@@ -94,6 +94,9 @@ import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autop
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { AutopostCalendar, type LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
+import { StatsScreen } from "@/components/cabinet/StatsScreen";
+import { getStats } from "@/lib/stats.functions";
+import type { StatsPeriod } from "@/lib/stats";
 import {
   profileAnchor,
   settingsAnchor,
@@ -242,6 +245,8 @@ function CabinetPage() {
   const igError = socialStatus.instagram?.error ?? null;
   const startConnect = useServerFn(startInstagramConnect);
   const addonCheckout = useServerFn(startAddonCheckout);
+  const statsFn = useServerFn(getStats);
+  const loadStats = useCallback((periodDays: StatsPeriod) => statsFn({ data: { periodDays } }), [statsFn]);
   const finishConnect = useServerFn(finishInstagramConnect);
   const finishFbConnect = useServerFn(finishFacebookConnect);
   const listConnectOptions = useServerFn(listConnectPages);
@@ -1774,6 +1779,10 @@ function CabinetPage() {
                 return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
               }}
             />
+          )}
+
+          {loaded && screen === "stats" && (
+            <StatsScreen load={loadStats} adminHints={features.admin && !viewAsActive} />
           )}
 
           {loaded && screen === "profile" && (

@@ -1,0 +1,50 @@
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import { StatsScreen } from "@/components/cabinet/StatsScreen";
+import { buildStats } from "@/lib/stats";
+import { CABINET_DICTS } from "@/lib/cabinet-i18n";
+
+const NOW = new Date("2026-11-25T12:00:00Z");
+
+describe("StatsScreen", () => {
+  it("shows honest empty states and the real reel count", async () => {
+    const posts = [
+      { zernioPostId: "a", platform: "instagram" as const, publishedAt: "2026-11-24T10:00:00Z" },
+    ];
+    const rows = [
+      {
+        zernio_post_id: "a",
+        platform: "instagram",
+        published_at: null,
+        code_word: null,
+        views: null,
+        comments: null,
+        completion_rate: null,
+        avg_watch_ms: null,
+        code_word_comments: null,
+        analytics_state: "not_connected",
+        comments_state: "not_connected",
+        fetched_at: NOW.toISOString(),
+      },
+    ];
+    const load = vi
+      .fn()
+      .mockResolvedValue({ ok: true, ...buildStats({ periodDays: 7, now: NOW, posts, rows }) });
+    render(<StatsScreen load={load} adminHints />);
+    await waitFor(() => expect(screen.getByTestId("stats-views")).toBeInTheDocument());
+    expect(load).toHaveBeenCalledWith(7);
+    expect(screen.getByRole("heading", { level: 1, name: "Статистика" })).toBeInTheDocument();
+    expect(screen.getByTestId("stats-note")).toHaveTextContent("скоро подключим");
+    expect(screen.getByTestId("stats-codewords")).toHaveTextContent("Скоро");
+    expect(screen.getAllByText("Нет данных").length).toBeGreaterThan(3);
+    expect(screen.getByTestId("stats-admin-hint")).toHaveTextContent("Analytics");
+  });
+
+  it("stats copy uses only the short dash and no forbidden words", () => {
+    for (const dict of Object.values(CABINET_DICTS)) {
+      const text = JSON.stringify(dict.stats) + dict.nav.stats;
+      expect(text).not.toMatch(/[\u2013\u2014]/);
+      expect(text.toLowerCase()).not.toContain("парти");
+    }
+  });
+});
