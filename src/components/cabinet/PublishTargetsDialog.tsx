@@ -10,15 +10,18 @@ import {
   type ConnectedNetworks,
   type PublishNetwork,
 } from "@/lib/publish-targets";
-import { availablePublishTargets, type PlatformPublication } from "@/lib/publish-status";
+import { availableAccountTargets, availablePublishTargets, type PlatformPublication } from "@/lib/publish-status";
+import { publicationMatchesAccount, type SocialAccountItem } from "@/lib/social-accounts";
+import { usePublishAccess } from "./publish-access-context";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import { InstagramMusicPicker } from "./InstagramMusicPicker";
 import { InstagramReelsModePicker } from "./InstagramReelsModePicker";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
-import { addonPrice, withoutLocked } from "@/lib/account-addons";
+import { accountCovered, addonPrice, withoutLocked } from "@/lib/account-addons";
 import { useLang } from "@/lib/i18n";
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
+const EMPTY_ACCOUNTS: SocialAccountItem[] = [];
 const NO_LOCKED: PublishNetwork[] = [];
 
 const networkTitle = (t: ReturnType<typeof useT>, network: PublishNetwork) =>
@@ -64,7 +67,13 @@ export function PublishTargetsDialog({
   busy?: boolean;
   error?: string | null;
   /** Второй аргумент - трек для Instagram, только если его выбрали; третий - режим Reels, если есть блок выбора. */
-  onConfirm: (platforms: PublishNetwork[], music?: MusicChoice, reels?: InstagramReelsSetting) => void;
+  onConfirm: (
+    platforms: PublishNetwork[],
+    music?: MusicChoice,
+    reels?: InstagramReelsSetting,
+    /** Отмеченные аккаунты, когда у сети их несколько (0046). */
+    accountIds?: string[],
+  ) => void;
   onOpenProfile?: () => void;
   /** Музыка из каталога Instagram. Без неё блока «Музыка» нет. */
   music?: InstagramMusicApi;
@@ -91,6 +100,47 @@ export function PublishTargetsDialog({
   const openTargets = availablePublishTargets(openConnected, publications);
   const [selected, setSelected] = useState<PublishNetwork[]>(() => defaultPublishTargets(openConnected).filter((n) => openTargets.includes(n)));
 
+  // Несколько аккаунтов Instagram или TikTok (0046): выбор по аккаунтам, а не по сетям.
+  const access = usePublishAccess();
+  const socialAccounts = access.socialAccounts ?? EMPTY_ACCOUNTS;
+  const multiMode = useMemo(
+    () =>
+      (["instagram", "tiktok"] as const).some(
+        (network) => socialAccounts.filter((acc) => acc.platform === network).length > 1,
+      ),
+    [socialAccounts],
+  );
+  const accountRows = useMemo(
+    () => (multiMode ? socialAccounts.filter((acc) => Boolean(connected[acc.platform])) : EMPTY_ACCOUNTS),
+    [multiMode, socialAccounts, connected],
+  );
+  const accountState = (acc: SocialAccountItem) => {
+    const pub = publications.find((row) => publicationMatchesAccount(row, acc));
+    const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
+    const isLocked = !accountCovered(access, acc.id);
+    return { pub, taken, isLocked, enabled: !taken && !isLocked };
+  };
+  const freeAccountIds = () =>
+    availableAccountTargets(accountRows, publications)
+      .filter((acc) => accountCovered(access, acc.id))
+      .map((acc) => acc.id);
+  const [selectedAccounts, setSelectedAccounts] = useState<string[]>(freeAccountIds);
+  useEffect(() => {
+    if (open) setSelectedAccounts(freeAccountIds());
+    // freeAccountIds читает только аккаунты, публикации и доступ из этих зависимостей.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, accountRows, publications]);
+  const toggleAccount = (id: string, on: boolean) =>
+    setSelectedAccounts((cur) => (on ? [...new Set([...cur, id])] : cur.filter((item) => item !== id)));
+  const multiNetworks: PublishNetwork[] = multiMode
+    ? [
+        ...new Set([
+          ...accountRows.filter((acc) => selectedAccounts.includes(acc.id)).map((acc) => acc.platform),
+          ...selected.filter((network) => network === "facebook"),
+        ]),
+      ]
+    : selected;
+
   const [track, setTrack] = useState<MusicChoice | null>(null);
   const [reels, setReels] = useState<InstagramReelsSetting | undefined>(reelsDefault);
 
@@ -107,14 +157,14 @@ export function PublishTargetsDialog({
     if (open) setReels(reelsDefault);
   }, [open, reelsDefault]);
 
-  const withInstagram = selected.includes("instagram");
+  const withInstagram = multiNetworks.includes("instagram");
 
   const toggle = (network: PublishNetwork, on: boolean) => {
     if (!openConnected[network] || !openTargets.includes(network)) return;
     setSelected((cur) => (on ? [...new Set([...cur, network])] : cur.filter((item) => item !== network)));
   };
 
-  const canSubmit = (allowEmpty || selected.length > 0) && !busy;
+  const canSubmit = (allowEmpty || multiNetworks.length > 0) && !busy;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -123,7 +173,43 @@ export function PublishTargetsDialog({
         {children}
         <div className="flex flex-col gap-3">
           {/* Facebook показываем, только если страница подключена: у большинства её нет. */}
-          {PUBLISH_NETWORKS.filter((network) => network !== "facebook" || Boolean(connected.facebook)).map((network) => {
+          {accountRows.map((acc) => {
+            const state = accountState(acc);
+            const checked = state.enabled && selectedAccounts.includes(acc.id);
+            const id = `publish-account-${acc.id}`;
+            return (
+              <label
+                key={acc.id}
+                htmlFor={id}
+                data-testid={`publish-account-${acc.platform}`}
+                className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-3 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70"
+              >
+                <Checkbox
+                  id={id}
+                  checked={checked}
+                  disabled={!state.enabled || busy}
+                  onCheckedChange={(value) => toggleAccount(acc.id, value === true)}
+                  className="mt-0.5"
+                />
+                <span className="min-w-0 flex-1 text-sm">
+                  <span className="block text-[15px] font-semibold">{networkTitle(t, acc.platform)}</span>
+                  <span className="mt-0.5 block break-all text-muted-foreground">
+                    {handle(acc.platform, acc.username || acc.id)}
+                    {state.isLocked && !state.taken
+                      ? ` · ${t.addons.dialogLocked(addonPrice(lang))}`
+                      : state.taken
+                        ? ` · ${state.pub?.status === "published" ? t.calendar.alreadyPublished : state.pub?.status === "publishing" ? t.calendar.alreadyPublishing : t.calendar.alreadyScheduled}`
+                        : ""}
+                  </span>
+                </span>
+              </label>
+            );
+          })}
+          {PUBLISH_NETWORKS.filter(
+            (network) =>
+              (network !== "facebook" || Boolean(connected.facebook)) &&
+              !(multiMode && network !== "facebook" && accountRows.some((acc) => acc.platform === network)),
+          ).map((network) => {
             const account = connected[network] ?? null;
             const pub = publications.find((row) => row.platform === network);
             const taken = Boolean(pub && (pub.status === "published" || pub.status === "scheduled" || pub.status === "publishing"));
@@ -171,14 +257,14 @@ export function PublishTargetsDialog({
           </div>
         )}
         {music && withInstagram && (
-          <InstagramMusicPicker api={music} value={track} onChange={setTrack} disabled={busy} needFacebook={musicNeedFacebook} tiktokToo={selected.includes("tiktok")} />
+          <InstagramMusicPicker api={music} value={track} onChange={setTrack} disabled={busy} needFacebook={musicNeedFacebook} tiktokToo={multiNetworks.includes("tiktok")} />
         )}
         {!connected.instagram && !connected.tiktok && onOpenProfile && (
           <Button type="button" variant="outline" className="w-full" onClick={onOpenProfile}>
             {t.profile.toInstagram}
           </Button>
         )}
-        {allowEmpty && emptyHint && selected.length === 0 && (
+        {allowEmpty && emptyHint && multiNetworks.length === 0 && (
           <p className="text-[13px] leading-snug text-muted-foreground">{emptyHint}</p>
         )}
         {error && (
@@ -195,7 +281,12 @@ export function PublishTargetsDialog({
           onClick={() => {
             const reelsChoice = reels && withInstagram ? reels : undefined;
             const trackChoice = music && withInstagram && track ? track : undefined;
-            if (reelsChoice) onConfirm(selected, trackChoice, reelsChoice);
+            if (multiMode) {
+              const ids = accountRows
+                .filter((acc) => selectedAccounts.includes(acc.id) && accountState(acc).enabled)
+                .map((acc) => acc.id);
+              onConfirm(multiNetworks, trackChoice, reelsChoice, ids);
+            } else if (reelsChoice) onConfirm(selected, trackChoice, reelsChoice);
             else if (trackChoice) onConfirm(selected, trackChoice);
             else onConfirm(selected);
           }}

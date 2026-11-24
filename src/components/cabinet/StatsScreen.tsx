@@ -24,7 +24,8 @@ import {
 } from "@/lib/stats";
 import type { GetStatsResult } from "@/lib/stats.functions";
 
-type Loader = (periodDays: StatsPeriod) => Promise<GetStatsResult>;
+type Loader = (periodDays: StatsPeriod, accountId?: string | null) => Promise<GetStatsResult>;
+type StatsAccountsList = Extract<GetStatsResult, { ok: true }>["accounts"];
 
 /**
  * Раздел «Статистика»: три блока (просмотры, кодовые слова, комментарии) со сравнением с прошлым периодом
@@ -37,15 +38,21 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
   const [period, setPeriod] = useState<StatsPeriod>(DEFAULT_STATS_PERIOD);
   const [res, setRes] = useState<GetStatsResult | null>(null);
   const [busy, setBusy] = useState(true);
+  /** Один аккаунт Instagram или TikTok (0046); null - все вместе. */
+  const [account, setAccount] = useState<string | null>(null);
+  /** Список аккаунтов из последнего ответа: переключатель не пропадает на время загрузки. */
+  const [accounts, setAccounts] = useState<StatsAccountsList>([]);
   const req = useRef(0);
 
   const fetchStats = useCallback(
-    (p: StatsPeriod) => {
+    (p: StatsPeriod, acc: string | null) => {
       const id = ++req.current;
       setBusy(true);
-      load(p)
+      (acc ? load(p, acc) : load(p))
         .then((r) => {
-          if (id === req.current) setRes(r);
+          if (id !== req.current) return;
+          setRes(r);
+          if (r.ok) setAccounts(r.accounts ?? []);
         })
         .catch(() => {
           if (id === req.current) setRes({ ok: false, error: "load" });
@@ -57,7 +64,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
     [load],
   );
 
-  useEffect(() => fetchStats(period), [fetchStats, period]);
+  useEffect(() => fetchStats(period, account), [fetchStats, period, account]);
 
   const fmt = (n: number) => n.toLocaleString(lang === "en" ? "en-US" : "ru-RU");
   const data = res && res.ok ? res : null;
@@ -101,10 +108,37 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
         </div>
       </div>
 
+      {accounts.length > 1 && (
+        <div
+          role="tablist"
+          aria-label={t.stats.accountsAria}
+          className="mt-4 flex gap-1.5 overflow-x-auto pb-1"
+          data-testid="stats-accounts"
+        >
+          {[{ id: null as string | null, label: t.stats.allAccounts }, ...accounts.map((acc) => ({ id: acc.id as string | null, label: `${acc.platform === "tiktok" ? "TikTok" : "Instagram"} @${acc.username || acc.id}` }))].map((item) => (
+            <button
+              key={item.id ?? "all"}
+              type="button"
+              role="tab"
+              aria-selected={item.id === account}
+              onClick={() => setAccount(item.id)}
+              className={cn(
+                "min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-border px-3.5 text-[13px] font-semibold transition-colors",
+                item.id === account
+                  ? "bg-peach text-peach-foreground"
+                  : "bg-card text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       {res && !res.ok && (
         <div className="mt-6 rounded-2xl border border-border bg-card p-4 text-[15px]">
           <p>{t.stats.loadError}</p>
-          <Button variant="outline" size="sm" className="mt-3" onClick={() => fetchStats(period)}>
+          <Button variant="outline" size="sm" className="mt-3" onClick={() => fetchStats(period, account)}>
             {t.stats.retry}
           </Button>
         </div>
@@ -213,7 +247,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
             </span>
             <button
               type="button"
-              onClick={() => fetchStats(period)}
+              onClick={() => fetchStats(period, account)}
               className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-2 hover:text-foreground"
             >
               <RefreshCw className={cn("size-3.5", busy && "animate-spin")} aria-hidden="true" />

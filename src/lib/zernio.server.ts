@@ -248,13 +248,17 @@ function connectTokenHeaders(tempToken: string, connectToken?: string): Record<s
 /** Ссылка OAuth: сразу на вход Instagram или Facebook, выбор страницы - на нашем экране. */
 export async function connectUrl(
   key: string,
-  platform: "instagram" | "facebook",
+  platform: "instagram" | "facebook" | "tiktok",
   profileId: string,
   redirectUrl: string,
   loginMethod: "instagram" | "facebook" = "instagram",
+  /** «Подключить ещё»: Instagram заново спрашивает логин, чтобы зайти в другой аккаунт. */
+  another = false,
 ): Promise<string> {
-  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl, headless: "true" });
+  // TikTok - обычный поток: выбирать нечего, Zernio сразу возвращает connected=tiktok&accountId=….
+  const q = new URLSearchParams({ profileId, redirect_url: redirectUrl, headless: platform === "tiktok" ? "false" : "true" });
   if (platform === "instagram" && loginMethod === "facebook") q.set("loginMethod", "facebook_login");
+  if (platform === "instagram" && another && loginMethod !== "facebook") q.set("forceReauth", "true");
   const { status, body } = await request(key, `/connect/${platform}?${q.toString()}`);
   if (status !== 200) throw new ConnectUrlError(connectUrlErrorCode(status, body));
   const url = body["authUrl"];

@@ -30,12 +30,15 @@ import {
   disconnectSocial,
   finishFacebookConnect,
   finishInstagramConnect,
+  finishTiktokConnect,
   getSocialLinks,
   listConnectPages,
   relinkExistingAccount,
   selectConnectPage,
+  setSocialAccountAutopilot,
   startInstagramConnect,
 } from "@/lib/instagram.functions";
+import type { MultiAccountPlatform, SocialAccountItem } from "@/lib/social-accounts";
 import { connectErrorKind, openConnectTab } from "@/lib/social-connect";
 import type { SocialNetworkId } from "@/lib/social-networks";
 import { getInstagramMusicAccess, searchInstagramMusic } from "@/lib/instagram-music.functions";
@@ -123,7 +126,7 @@ import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
 import { PublishAccessContext, type PublishAccessUi } from "@/components/cabinet/publish-access-context";
-import type { SocialAddonState } from "@/lib/social-networks";
+import type { MultiAccountsUi, SocialAddonState } from "@/lib/social-networks";
 import { cn } from "@/lib/utils";
 import { regularReadyItems } from "@/lib/regular-ready-items";
 import {
@@ -213,9 +216,14 @@ function CabinetPage() {
   const [facebook, setFacebook] = useState<{ pageName: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
   /** Доплата за аккаунт автопубликации (0039): включена ли и что оплачено. */
-  const [addons, setAddons] = useState<PublishAccess>({ enforced: false, accounts: {} });
-  const [addonBusy, setAddonBusy] = useState<SocialNetworkId | null>(null);
-  const [addonNotice, setAddonNotice] = useState<{ network: SocialNetworkId | null; kind: "ok" | "error"; text: string } | null>(null);
+  const [addons, setAddons] = useState<PublishAccess>({ enforced: false, accounts: {}, byAccount: {} });
+  /** Ключ занятости и итога оплаты: сеть (основной аккаунт) или id аккаунта Zernio. */
+  const [addonBusy, setAddonBusy] = useState<string | null>(null);
+  const [addonNotice, setAddonNotice] = useState<{ network: string | null; kind: "ok" | "error"; text: string } | null>(null);
+  /** Все аккаунты Instagram и TikTok (0046). */
+  const [socialAccounts, setSocialAccounts] = useState<SocialAccountItem[]>([]);
+  const [socialAccountsPersistable, setSocialAccountsPersistable] = useState(false);
+  const [accountBusy, setAccountBusy] = useState<string | null>(null);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
   /** «Продлить»: платный открыл оплату в разделе «Тариф» — показываем карточку оплаты. */
@@ -254,9 +262,15 @@ function CabinetPage() {
   const startConnect = useServerFn(startInstagramConnect);
   const addonCheckout = useServerFn(startAddonCheckout);
   const statsFn = useServerFn(getStats);
-  const loadStats = useCallback((periodDays: StatsPeriod) => statsFn({ data: { periodDays } }), [statsFn]);
+  const loadStats = useCallback(
+    (periodDays: StatsPeriod, accountId?: string | null) =>
+      statsFn({ data: { periodDays, ...(accountId ? { accountId } : {}) } }),
+    [statsFn],
+  );
   const finishConnect = useServerFn(finishInstagramConnect);
   const finishFbConnect = useServerFn(finishFacebookConnect);
+  const finishTtConnect = useServerFn(finishTiktokConnect);
+  const writeAccountAutopilot = useServerFn(setSocialAccountAutopilot);
   const listConnectOptions = useServerFn(listConnectPages);
   const confirmConnectPage = useServerFn(selectConnectPage);
   const relinkAccount = useServerFn(relinkExistingAccount);
@@ -524,6 +538,7 @@ function CabinetPage() {
   /** Понятный текст ошибки подключения по коду Zernio. */
   const connectErrorText = (id: SocialNetworkId, code: string): string => {
     const e = t.socials.connectErrors;
+    if (code === "multi_paid") return t.socials.multiPaid;
     const kind = connectErrorKind(code);
     if (kind === "duplicate") return id === "facebook" ? e.duplicateFacebook : e.duplicate(networkName(id));
     if (kind === "limit") return e.limit;
@@ -612,6 +627,10 @@ function CabinetPage() {
       // аккаунт уже в профиле Zernio - возвращаем локальную связь, если он там один.
       if (kind === "duplicate" || ret.error === "code_already_redeemed") {
         patchSocial(id, { busy: true });
+        if (id === "tiktok") {
+          patchSocial(id, { busy: false, error: "connect", errorText: connectErrorText(id, ret.error) });
+          return;
+        }
         void relinkAccount({ data: { platform: id } })
           .then((res) => {
             if (res.ok) {
@@ -641,31 +660,61 @@ function CabinetPage() {
         .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
       return;
     }
+    const reloadAccounts = () =>
+      void readSocialLinks()
+        .then((links) => {
+          setInstagram(links.instagram);
+          setTiktok(links.tiktok);
+          setSocialAccounts(links.accounts ?? []);
+        })
+        .catch(() => undefined);
+    if (id === "tiktok") {
+      void finishTtConnect({ data: { accountId: ret.accountId } })
+        .then((res) => {
+          if (!res.ok)
+            return patchSocial(id, {
+              busy: false,
+              error: "connect",
+              errorText: res.error === "multi_paid" ? t.socials.multiPaid : null,
+            });
+          reloadAccounts();
+          patchSocial(id, { busy: false });
+        })
+        .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
+      return;
+    }
     // Из «Настроек профиля» (или старых адресов «Календаря»/«Студии»): нишу не трогаем, только сохраняем аккаунт.
     void finishConnect({ data: { accountId: ret.accountId, infer: false } })
       .then((res) => {
-        if (!res.ok) return patchSocial(id, { busy: false, error: "connect", errorText: null });
-        setInstagram({ username: res.username });
+        if (!res.ok)
+          return patchSocial(id, {
+            busy: false,
+            error: "connect",
+            errorText: res.error === "multi_paid" ? t.socials.multiPaid : null,
+          });
+        reloadAccounts();
         patchSocial(id, { busy: false });
       })
       .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
     // patchSocial/connectErrorText берут только стабильные setState и словарь.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishConnect, finishFbConnect, relinkAccount, listConnectOptions]);
+  }, [finishConnect, finishFbConnect, finishTtConnect, readSocialLinks, relinkAccount, listConnectOptions]);
 
   /**
    * «Подключить» Instagram или Facebook: OAuth Zernio открываем в новой вкладке
    * (вкладка открывается сразу по клику), если браузер не дал - в этой же.
    */
   const connectNetwork = async (
-    platform: "instagram" | "facebook",
+    platform: "instagram" | "facebook" | "tiktok",
     from: ConnectFrom = "profile",
     loginMethod: "instagram" | "facebook" = "instagram",
+    /** «Подключить ещё» (0046): ещё один аккаунт той же сети. */
+    another = false,
   ) => {
     patchSocial(platform, { busy: true, error: null, errorText: null });
     try {
       const mode = await openConnectTab(async () => {
-        const res = await startConnect({ data: { origin: window.location.origin, from, loginMethod, platform } });
+        const res = await startConnect({ data: { origin: window.location.origin, from, loginMethod, platform, another } });
         if (!res.ok) throw new Error(res.error);
         return res.url;
       }, window);
@@ -678,7 +727,8 @@ function CabinetPage() {
       patchSocial(platform, {
         busy: false,
         error: "connect",
-        errorText: code === "limit" ? t.socials.connectErrors.limit : null,
+        errorText:
+          code === "limit" ? t.socials.connectErrors.limit : code === "multi_paid" ? t.socials.multiPaid : null,
       });
     }
   };
@@ -698,12 +748,13 @@ function CabinetPage() {
           setInstagram(links.instagram);
           setTiktok(links.tiktok);
           setFacebook(links.facebook);
+          setSocialAccounts(links.accounts ?? []);
           musicFreshRef.current = true;
           setMusicProbeTick((n) => n + 1);
           setSocialStatus((prev) => {
             const next = { ...prev };
-            for (const id of ["instagram", "facebook"] as const) {
-              const connectedNow = id === "instagram" ? links.instagram : links.facebook;
+            for (const id of ["instagram", "facebook", "tiktok"] as const) {
+              const connectedNow = id === "instagram" ? links.instagram : id === "tiktok" ? links.tiktok : links.facebook;
               if (connectedNow && next[id]?.error === "connect") next[id] = { busy: false, error: null, errorText: null };
             }
             return next;
@@ -858,6 +909,42 @@ function CabinetPage() {
     }
   };
 
+  /** «Отключить» один из нескольких аккаунтов Instagram или TikTok. */
+  const disconnectAccount = async (platform: MultiAccountPlatform, accountId: string) => {
+    setAccountBusy(accountId);
+    patchSocial(platform, { error: null, errorText: null });
+    try {
+      const res = await stopSocial({ data: { platform, accountId } });
+      if (!res.ok) {
+        patchSocial(platform, { busy: false, error: "disconnect", errorText: res.error });
+        return;
+      }
+      const links = await readSocialLinks();
+      setInstagram(links.instagram);
+      setTiktok(links.tiktok);
+      setSocialAccounts(links.accounts ?? []);
+    } catch {
+      patchSocial(platform, { busy: false, error: "disconnect", errorText: null });
+    } finally {
+      setAccountBusy(null);
+    }
+  };
+
+  /** Автопилот публикует (или нет) в этот аккаунт. */
+  const toggleAccountAutopilot = async (accountId: string, on: boolean) => {
+    const before = socialAccounts;
+    setSocialAccounts((prev) => prev.map((item) => (item.id === accountId ? { ...item, autopilot: on } : item)));
+    setAccountBusy(accountId);
+    try {
+      const res = await writeAccountAutopilot({ data: { accountId, on } });
+      if (!res.ok) setSocialAccounts(before);
+    } catch {
+      setSocialAccounts(before);
+    } finally {
+      setAccountBusy(null);
+    }
+  };
+
   /** Возврат с оплаты доплаты за аккаунт: статус меняет вебхук, несколько раз обновляем состояние. */
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -948,7 +1035,9 @@ function CabinetPage() {
       setTiktok(st.tiktok);
       setFacebook(st.facebook);
       setAutopostActive(st.autopostActive);
-      setAddons(st.addons ?? { enforced: false, accounts: {} });
+      setAddons(st.addons ?? { enforced: false, accounts: {}, byAccount: {} });
+      setSocialAccounts(st.socialAccounts ?? []);
+      setSocialAccountsPersistable(Boolean(st.socialAccountsPersistable));
       setSubscriptionExpiresAt(st.subscriptionExpiresAt);
       setCalendarItems(st.calendar);
       setPostingSlots(st.postingSlots);
@@ -1312,25 +1401,31 @@ function CabinetPage() {
   };
 
   /** «Оплатить автопубликацию - 600 ₽/мес»: своя подписка lava.top на этот аккаунт. */
-  const payAddon = async (network: SocialNetworkId) => {
-    setAddonBusy(network);
+  const payAddon = async (network: SocialNetworkId, accountId?: string) => {
+    const key = accountId ?? network;
+    setAddonBusy(key);
     setAddonNotice(null);
     try {
       const res = await addonCheckout({
-        data: { platform: network, currency: lang === "en" ? "USD" : "RUB", origin: window.location.origin },
+        data: {
+          platform: network,
+          currency: lang === "en" ? "USD" : "RUB",
+          origin: window.location.origin,
+          ...(accountId ? { accountId } : {}),
+        },
       });
       if (res.ok && "paymentUrl" in res && res.paymentUrl) {
         window.location.href = res.paymentUrl;
         return;
       }
       if (res.ok) {
-        setAddonNotice({ network, kind: "ok", text: "assigned" in res ? t.addons.assigned : t.addons.already });
+        setAddonNotice({ network: key, kind: "ok", text: "assigned" in res ? t.addons.assigned : t.addons.already });
         void refreshRef.current?.(false);
       } else {
-        setAddonNotice({ network, kind: "error", text: t.serverError(res.error) });
+        setAddonNotice({ network: key, kind: "error", text: t.serverError(res.error) });
       }
     } catch {
-      setAddonNotice({ network, kind: "error", text: t.serverError("Не удалось создать оплату, попробуй ещё раз") });
+      setAddonNotice({ network: key, kind: "error", text: t.serverError("Не удалось создать оплату, попробуй ещё раз") });
     }
     setAddonBusy(null);
   };
@@ -1346,8 +1441,32 @@ function CabinetPage() {
     };
   };
 
+  /** Доплата за конкретный аккаунт (несколько аккаунтов одной сети). */
+  const addonFor = (platform: MultiAccountPlatform, accountId: string): SocialAddonState | undefined => {
+    const access = addons.byAccount?.[accountId];
+    if (!addons.enforced || !access) return undefined;
+    return {
+      access,
+      onPay: () => void payAddon(platform, accountId),
+      busy: addonBusy === accountId,
+      notice: addonNotice && addonNotice.network === accountId ? { kind: addonNotice.kind, text: addonNotice.text } : null,
+    };
+  };
+
+  const multiAccounts: MultiAccountsUi = {
+    accounts: socialAccounts,
+    canAddMore: plan === "active" && socialAccountsPersistable,
+    onConnectMore: (platform) => void connectNetwork(platform, "profile", "instagram", true),
+    onDisconnectAccount: (platform, accountId) => void disconnectAccount(platform, accountId),
+    onToggleAutopilot: (accountId, on) => void toggleAccountAutopilot(accountId, on),
+    addonFor,
+    ...(plan !== "active" ? { onUpgrade: openSubscription } : {}),
+    busyAccountId: accountBusy,
+  };
+
   const publishAccessUi: PublishAccessUi = {
     ...addons,
+    socialAccounts,
     onOpenAddons: (network) => openProfile(network),
   };
 
@@ -1641,7 +1760,7 @@ function CabinetPage() {
               connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
               music={musicApi}
               onOpenProfile={openProfile}
-              onPublish={async ({ id, batchId, platforms, mode, music, reels }) => {
+              onPublish={async ({ id, batchId, platforms, accountIds, mode, music, reels }) => {
                 const res = await publishReels({
                   data: {
                     batchId,
@@ -1649,6 +1768,7 @@ function CabinetPage() {
                     mode,
                     periodDays: 7,
                     platforms,
+                    ...(accountIds?.length ? { accountIds } : {}),
                     ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
                     ...(reels ? { reels } : {}),
                   },
@@ -1857,7 +1977,7 @@ function CabinetPage() {
               {...(autopilotPanel
                 ? { autopilot: { ...autopilotPanel, onOpen: () => openProfile("autopilot") } }
                 : {})}
-              onPublish={async ({ id, batchId, platforms, mode, music, reels }) => {
+              onPublish={async ({ id, batchId, platforms, accountIds, mode, music, reels }) => {
                 const res = await publishReels({
                   data: {
                     batchId,
@@ -1865,6 +1985,7 @@ function CabinetPage() {
                     mode,
                     periodDays: 7,
                     platforms,
+                    ...(accountIds?.length ? { accountIds } : {}),
                     ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
                     ...(reels ? { reels } : {}),
                   },
@@ -1918,9 +2039,12 @@ function CabinetPage() {
                 busy: Boolean(socialStatus.tiktok?.busy),
                 error: socialStatus.tiktok?.error ?? null,
                 errorText: socialStatus.tiktok?.errorText ?? null,
+                onConnect: () => void connectNetwork("tiktok"),
+                connectEnabled: autopostActive,
                 onDisconnect: () => void disconnectNetwork("tiktok"),
                 ...(addonState("tiktok") ? { addon: addonState("tiktok")! } : {}),
               }}
+              multi={multiAccounts}
               facebook={{
                 username: facebook?.pageName ?? "",
                 busy: Boolean(socialStatus.facebook?.busy),

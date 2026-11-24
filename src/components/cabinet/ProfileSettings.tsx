@@ -8,7 +8,7 @@ import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
-import type { SocialAccountState, SocialAddonState } from "@/lib/social-networks";
+import type { MultiAccountsUi, SocialAccountState, SocialAddonState } from "@/lib/social-networks";
 
 export type ProfileSettingsProps = {
   brief: Brief;
@@ -34,6 +34,8 @@ export type ProfileSettingsProps = {
   onReconnectFacebook?: () => void;
   /** Доплата за аккаунт автопубликации включена: подсказка о цене под «Соцсетями». */
   addonsEnforced?: boolean;
+  /** Несколько аккаунтов Instagram и TikTok (0046). */
+  multi?: MultiAccountsUi;
   /** Доплата за Instagram: статус и «Оплатить автопубликацию». */
   igAddon?: SocialAddonState | undefined;
   /** «Выбрать тариф» в «Соцсетях», пока подписки нет и подключать сети нельзя. */
@@ -119,6 +121,7 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           ...(p.facebook ? { facebook: p.facebook } : {}),
         }}
         addonsEnforced={Boolean(p.addonsEnforced)}
+        multi={p.multi}
         {...(!p.autopostActive && p.onOpenPlan ? { onOpenPlan: p.onOpenPlan } : {})}
       />
 

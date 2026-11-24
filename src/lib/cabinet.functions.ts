@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
-import { ADDON_REQUIRED_ERROR, coveredAccountIds, type PublishAccess } from "./account-addons";
+import { ADDON_REQUIRED_ERROR, accountCovered, type PublishAccess } from "./account-addons";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { pickPublishAccounts, splitIntoPosts, type SocialAccountItem } from "./social-accounts";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
@@ -9,10 +11,10 @@ import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { HOOK_SCENARIO_MAX, captionWord, hookForVideo } from "./hook-text";
 import { parseReelStyle, type ReelStyle } from "./scenario-reels";
-import { defaultPublishTargets, publishIdempotencyKey, resolvePublishAccounts, type PublishNetwork } from "./publish-targets";
+import { PUBLISH_NETWORKS, publishIdempotencyKey, type PublishNetwork } from "./publish-targets";
 import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
 import { INSTAGRAM_REELS_MODES, TRIAL_GRADUATIONS, trialParams } from "./instagram-trial";
-import { aggregatePublishStatus, availablePublishTargets, publicationsFromZernioPost, publishErrorCode, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
+import { aggregatePublishStatus, availableAccountTargets, publicationsFromZernioPost, publishErrorCode, replacePublications, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
 import { NICHE_IDS, cleanSubtype, normalizeNicheId, type HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
@@ -176,16 +178,29 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const facebookRow = fbError && isMissingColumn(fbError) ? null : fb;
     if (fbError && !isMissingColumn(fbError)) console.error("cabinet facebook failed", fbError);
     // Доплата за аккаунт автопубликации (0039): что оплачено по каждой подключённой сети.
-    let addons: PublishAccess = { enforced: false, accounts: {} };
+    let addons: PublishAccess = { enforced: false, accounts: {}, byAccount: {} };
+    // Все аккаунты Instagram и TikTok (0046). До миграции - только основной из profiles.
+    let socialAccounts: SocialAccountItem[] = [];
+    let socialAccountsPersistable = false;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { loadSocialAccounts } = await import("./social-accounts.server");
+      const loadedAccounts = await loadSocialAccounts(supabaseAdmin as unknown as SupabaseClient, context.userId);
+      socialAccounts = loadedAccounts.items;
+      socialAccountsPersistable = loadedAccounts.persistable;
       const { loadPublishAccess } = await import("./account-addons.server");
-      const loaded = await loadPublishAccess(supabaseAdmin, context.userId, {
-        instagram: insta?.zernio_account_id ?? null,
-        tiktok: tiktokRow?.zernio_tiktok_account_id ?? null,
-        facebook: facebookRow?.zernio_facebook_account_id ?? null,
-      });
-      addons = { enforced: loaded.enforced, accounts: loaded.accounts };
+      const loaded = await loadPublishAccess(
+        supabaseAdmin,
+        context.userId,
+        {
+          instagram: insta?.zernio_account_id ?? null,
+          tiktok: tiktokRow?.zernio_tiktok_account_id ?? null,
+          facebook: facebookRow?.zernio_facebook_account_id ?? null,
+        },
+        undefined,
+        socialAccounts.map((acc) => acc.id),
+      );
+      addons = { enforced: loaded.enforced, accounts: loaded.accounts, byAccount: loaded.byAccount ?? {} };
     } catch (e) {
       console.error("cabinet addons failed", e instanceof Error ? e.message : "error");
     }
@@ -595,6 +610,10 @@ export const getCabinetState = createServerFn({ method: "GET" })
       instagram: insta?.zernio_account_id ? { username: insta.instagram_username ?? "" } : null,
       tiktok: tiktokRow?.zernio_tiktok_account_id ? { username: tiktokRow.tiktok_username ?? "" } : null,
       facebook: facebookRow?.zernio_facebook_account_id ? { pageName: facebookRow.facebook_page_name ?? "" } : null,
+      /** Все аккаунты Instagram и TikTok (0046): основной отмечен primary. */
+      socialAccounts,
+      /** false - миграции 0046 ещё нет: «Подключить ещё» не показываем. */
+      socialAccountsPersistable,
       autopostActive,
       /** Доплата за аккаунт автопубликации: включена ли и что оплачено по сетям. */
       addons,
@@ -652,6 +671,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
         mode: z.enum(["now", "schedule"]),
         periodDays: z.union([z.literal(7), z.literal(14), z.literal(30)]),
         platforms: z.array(z.enum(["instagram", "tiktok", "facebook"])).min(1).max(3).optional(),
+        /** Конкретные аккаунты (0046): только свои id, чужие отбрасываются. Без них - основной аккаунт сети. */
+        accountIds: z.array(z.string().regex(/^[A-Za-z0-9_-]{1,64}$/)).min(1).max(200).optional(),
         /** Трек из каталога Instagram: уходит только в запись instagram, видео не меняется. */
         music: z
           .object({ audioId: z.string().regex(AUDIO_ID_RE), keepVideoSound: z.boolean().default(true) })
@@ -740,51 +761,38 @@ export const publishOutputs = createServerFn({ method: "POST" })
     const { createVideoPost, deleteVideoPost } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadPublications, upsertPublications, updateOutputPublishStatus, failedPublicationsForAccounts } = await import("./publish-status.server");
-    // Только аккаунты из профиля пользователя: общий аккаунт Zernio не используем.
-    const { data: own, error: ownError } = await supabaseAdmin
-      .from("profiles")
-      .select("zernio_account_id, zernio_tiktok_account_id, zernio_facebook_account_id")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    // Только аккаунты из профиля пользователя (0046: несколько аккаунтов сети): общий аккаунт Zernio не используем.
+    const { loadOwnPublishAccounts } = await import("./social-accounts.server");
+    const adminDb = supabaseAdmin as unknown as SupabaseClient;
+    const own = (await loadOwnPublishAccounts(adminDb, context.userId)).accounts;
+    const primaryOf = (network: PublishNetwork) =>
+      own.find((acc) => acc.platform === network && acc.primary)?.id ?? null;
     const ids: Partial<Record<PublishNetwork, string | null>> = {
-      instagram: own?.zernio_account_id ?? null,
-      tiktok: own?.zernio_tiktok_account_id ?? null,
-      facebook: own?.zernio_facebook_account_id ?? null,
+      instagram: primaryOf("instagram"),
+      tiktok: primaryOf("tiktok"),
+      facebook: primaryOf("facebook"),
     };
-    if (ownError && isMissingColumn(ownError)) {
-      const retry = await supabaseAdmin
-        .from("profiles")
-        .select("zernio_account_id")
-        .eq("user_id", context.userId)
-        .maybeSingle();
-      ids.instagram = retry.data?.zernio_account_id ?? null;
-      ids.tiktok = null;
-      ids.facebook = null;
-    }
     // Доплата за аккаунт (0039): без неё в аккаунт не публикуем. Пока доплата не включена - как раньше.
     const { loadPublishAccess } = await import("./account-addons.server");
-    const access = await loadPublishAccess(supabaseAdmin, context.userId, ids);
-    const lockedNetworks = (Object.keys(ids) as PublishNetwork[]).filter(
-      (network) => ids[network] && access.accounts[network]?.covered === false,
-    );
-    Object.assign(ids, coveredAccountIds(ids, access));
-    const connected = {
-      instagram: ids.instagram ? { username: "" } : null,
-      tiktok: ids.tiktok ? { username: "" } : null,
-      facebook: ids.facebook ? { username: "" } : null,
-    };
-    const requested: PublishNetwork[] = data.platforms ?? defaultPublishTargets(connected);
-    if (!resolvePublishAccounts(requested, ids).length) {
-      if (lockedNetworks.some((network) => !data.platforms || data.platforms.includes(network)))
-        return { ok: false as const, error: ADDON_REQUIRED_ERROR };
+    const access = await loadPublishAccess(supabaseAdmin, context.userId, ids, undefined, own.map((acc) => acc.id));
+    const requestedPlatforms: PublishNetwork[] =
+      data.platforms ?? PUBLISH_NETWORKS.filter((network) => own.some((acc) => acc.platform === network));
+    const picked = pickPublishAccounts({ own, accountIds: data.accountIds, platforms: requestedPlatforms });
+    const allowedAccounts = picked.filter((acc) => accountCovered(access, acc.id));
+    if (!allowedAccounts.length) {
+      if (picked.length) return { ok: false as const, error: ADDON_REQUIRED_ERROR };
       return { ok: false as const, error: "Подключи Instagram, TikTok или Facebook в «Профиле», чтобы публиковать." };
     }
+    const requested = [...new Set(allowedAccounts.map((acc) => acc.platform))];
+    const firstInstagram =
+      allowedAccounts.find((acc) => acc.platform === "instagram" && acc.primary) ??
+      allowedAccounts.find((acc) => acc.platform === "instagram");
 
     // Музыка: перепроверяем трек перед публикацией (Meta мог его убрать), иначе пост упадёт.
     let instagramAudio: ReturnType<typeof audioConfiguration> | undefined;
-    if (data.music && requested.includes("instagram") && ids.instagram) {
+    if (data.music && firstInstagram) {
       const { getInstagramAudio } = await import("./zernio.server");
-      const check = await getInstagramAudio(key, ids.instagram, data.music.audioId);
+      const check = await getInstagramAudio(key, firstInstagram.id, data.music.audioId);
       if (!check.ok) {
         const code =
           check.error === "facebook_login" ? "music_login" : check.error === "missing" ? "music_track" : check.error === "key" ? "key" : "network";
@@ -795,7 +803,7 @@ export const publishOutputs = createServerFn({ method: "POST" })
 
     // Пробный ролик Instagram (Trial Reels): выбор в окне или режим по умолчанию из «Профиля».
     let instagramTrial: ReturnType<typeof trialParams>;
-    if (requested.includes("instagram") && ids.instagram) {
+    if (requested.includes("instagram")) {
       const { loadReelsSetting } = await import("./instagram-trial.server");
       instagramTrial = trialParams(data.reels ?? (await loadReelsSetting(db, context.userId)).setting);
     }
@@ -807,9 +815,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
     let lastError: string | undefined;
     for (const row of rows) {
       const currentPubs = byOutput.get(row.id) ?? [];
-      const open = availablePublishTargets(connected, currentPubs).filter((network) => requested.includes(network));
-      const accounts = resolvePublishAccounts(open, ids);
-      if (!accounts.length) continue;
+      const open = availableAccountTargets(allowedAccounts, currentPubs);
+      if (!open.length) continue;
       attempted += 1;
       const stored = row.scheduled_for && Date.parse(row.scheduled_for) > Date.now() ? row.scheduled_for : null;
       const when = data.mode === "schedule" ? stored ?? undefined : undefined;
@@ -831,8 +838,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
         }
         if (!cancelled) {
           lastError = "generic";
-          const failedPubs = failedPublicationsForAccounts(accounts, "generic", row.scheduled_for);
-          const merged = [...currentPubs.filter((pub) => !failedPubs.some((rowPub) => rowPub.platform === pub.platform)), ...failedPubs];
+          const failedPubs = failedPublicationsForAccounts(open, "generic", row.scheduled_for);
+          const merged = replacePublications(currentPubs, failedPubs);
           await upsertPublications(supabaseAdmin, row.id, failedPubs);
           await updateOutputPublishStatus(supabaseAdmin, row.id, merged);
           failed += 1;
@@ -842,69 +849,79 @@ export const publishOutputs = createServerFn({ method: "POST" })
       // The link must stay valid until the scheduled publish time.
       const ttl = when ? Math.ceil((Date.parse(when) - Date.now()) / 1000) + 86400 : 3600;
       const { data: signed } = await supabaseAdmin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
-      try {
-        if (!signed) throw new Error("sign failed");
-        const post = await createVideoPost(key, {
-          accounts,
-          videoUrl: signed.signedUrl,
-          caption: displayReelCaption(
-            row.hook_text,
-            wordFor(row),
-            publishCaptionColumn ? (row as { caption?: string | null }).caption : null,
-            publishLang,
-            publishTone,
-            rewardFor(row),
-            reelCaptionFallback(batchInfo?.kind, row.hook_text),
-          ),
-          scheduledFor: when,
-          instagramAudio,
-          instagramTrial,
-          idempotencyKey: publishIdempotencyKey(
-            row.id,
-            when,
-            accounts.map((a) => a.platform),
-            instagramAudio && accounts.some((a) => a.platform === "instagram") ? instagramAudio.audioId : null,
-            instagramTrial && accounts.some((a) => a.platform === "instagram") ? instagramTrial.graduationStrategy : null,
-          ),
-        });
-        let incoming = publicationsFromZernioPost({
-          _id: post.id,
-          status: post.status,
-          scheduledFor: post.scheduledFor ?? when ?? null,
-          platforms: post.platforms,
-        });
-        if (!incoming.length) {
-          incoming = accounts.map((account) => ({
-            platform: account.platform,
-            status: (when ? "scheduled" : post.status === "published" ? "published" : "publishing") as PlatformPublication["status"],
-            scheduledFor: when ?? null,
-            zernioPostId: post.id,
-            postUrl: null,
-            error: null,
-          }));
+      const caption = displayReelCaption(
+        row.hook_text,
+        wordFor(row),
+        publishCaptionColumn ? (row as { caption?: string | null }).caption : null,
+        publishLang,
+        publishTone,
+        rewardFor(row),
+        reelCaptionFallback(batchInfo?.kind, row.hook_text),
+      );
+      let rowPubs = currentPubs;
+      let anyOk = false;
+      // В одном посте Zernio - не больше одного аккаунта каждой сети (статистика по аккаунтам).
+      const groups = splitIntoPosts(open);
+      for (const [index, group] of groups.entries()) {
+        const accounts = group.map((acc) => ({ platform: acc.platform, id: acc.id }));
+        try {
+          if (!signed) throw new Error("sign failed");
+          const post = await createVideoPost(key, {
+            accounts,
+            videoUrl: signed.signedUrl,
+            caption,
+            scheduledFor: when,
+            instagramAudio,
+            instagramTrial,
+            idempotencyKey: publishIdempotencyKey(
+              row.id,
+              when,
+              accounts.map((a) => a.platform),
+              instagramAudio && accounts.some((a) => a.platform === "instagram") ? instagramAudio.audioId : null,
+              instagramTrial && accounts.some((a) => a.platform === "instagram") ? instagramTrial.graduationStrategy : null,
+              group.filter((acc) => !acc.primary).map((acc) => acc.id),
+            ),
+          });
+          let incoming = publicationsFromZernioPost({
+            _id: post.id,
+            status: post.status,
+            scheduledFor: post.scheduledFor ?? when ?? null,
+            platforms: post.platforms,
+          });
+          if (!incoming.length) {
+            incoming = accounts.map((account) => ({
+              platform: account.platform,
+              status: (when ? "scheduled" : post.status === "published" ? "published" : "publishing") as PlatformPublication["status"],
+              scheduledFor: when ?? null,
+              zernioPostId: post.id,
+              postUrl: null,
+              error: null,
+              accountId: account.id,
+            }));
+          }
+          rowPubs = replacePublications(rowPubs, incoming);
+          await upsertPublications(supabaseAdmin, row.id, incoming);
+          await supabaseAdmin
+            .from("reel_batch_outputs")
+            .update({
+              ...(index === 0 ? { zernio_post_id: post.id } : {}),
+              publish_status: aggregatePublishStatus(rowPubs),
+              scheduled_for: when ?? row.scheduled_for ?? null,
+            })
+            .eq("id", row.id);
+          if (!incoming.every((pub) => pub.status === "failed")) anyOk = true;
+        } catch (e) {
+          console.error("zernio post failed", row.id, e);
+          const message = publishErrorCode(e instanceof Error ? e.message : "");
+          lastError = message;
+          const failedPubs = failedPublicationsForAccounts(accounts, message, when ?? row.scheduled_for);
+          rowPubs = replacePublications(rowPubs, failedPubs);
+          await upsertPublications(supabaseAdmin, row.id, failedPubs);
+          await updateOutputPublishStatus(supabaseAdmin, row.id, rowPubs);
         }
-        const merged = [...currentPubs.filter((pub) => !incoming.some((rowPub) => rowPub.platform === pub.platform)), ...incoming];
-        await upsertPublications(supabaseAdmin, row.id, incoming);
-        await supabaseAdmin
-          .from("reel_batch_outputs")
-          .update({
-            zernio_post_id: post.id,
-            publish_status: aggregatePublishStatus(merged),
-            scheduled_for: when ?? row.scheduled_for ?? null,
-          })
-          .eq("id", row.id);
-        if (incoming.every((pub) => pub.status === "failed")) failed += 1;
-        else published += 1;
-      } catch (e) {
-        console.error("zernio post failed", row.id, e);
-        const message = publishErrorCode(e instanceof Error ? e.message : "");
-        lastError = message;
-        const failedPubs = failedPublicationsForAccounts(accounts, message, when ?? row.scheduled_for);
-        const merged = [...currentPubs.filter((pub) => !failedPubs.some((rowPub) => rowPub.platform === pub.platform)), ...failedPubs];
-        await upsertPublications(supabaseAdmin, row.id, failedPubs);
-        await updateOutputPublishStatus(supabaseAdmin, row.id, merged);
-        failed += 1;
       }
+      if (anyOk) published += 1;
+      else failed += 1;
     }
     if (!attempted) return { ok: true as const, published: 0, failed: 0 };
     if (published === 0 && failed > 0) return { ok: false as const, error: lastError ?? "generic" };

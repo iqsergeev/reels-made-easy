@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.60",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "С подпиской можно подключить сколько угодно аккаунтов Instagram и TikTok: в «Профиле» → «Соцсети» кнопка «Подключить ещё», у каждого аккаунта своё «Отключить»",
+        "В окне «Опубликовать» отмечаешь нужные аккаунты, а автопилот выкладывает ролики во все аккаунты, где он включён - переключатель у каждого аккаунта",
+        "В «Статистике» можно смотреть цифры по каждому аккаунту отдельно или по всем вместе",
+      ],
+      en: [
+        "With a subscription you can connect as many Instagram and TikTok accounts as you like: «Connect another» in Profile → Social networks, and each account has its own Disconnect",
+        "In the Publish window you pick the accounts, and Autopilot posts to every account where it is on - each account has its own switch",
+        "Statistics shows numbers for each account separately or for all of them together",
+      ],
+    },
+  },
+  {
     version: "1.59",
     date: "2026-11-25",
     bullets: {

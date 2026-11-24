@@ -36,7 +36,7 @@ export async function loadPublishedPosts(
   const since = new Date(now.getTime() - maxDays * 24 * 3600 * 1000).toISOString();
   const { data, error } = await db
     .from("reel_output_publications")
-    .select("zernio_post_id, platform, published_at")
+    .select("zernio_post_id, platform, published_at, account_id")
     .eq("status", "published")
     .not("zernio_post_id", "is", null)
     .gte("published_at", since)
@@ -51,9 +51,15 @@ export async function loadPublishedPosts(
     zernio_post_id: string | null;
     platform: string;
     published_at: string | null;
+    account_id?: string | null;
   }>) {
     if (!r.zernio_post_id || !r.published_at || !isStatsPlatform(r.platform)) continue;
-    out.push({ zernioPostId: r.zernio_post_id, platform: r.platform, publishedAt: r.published_at });
+    out.push({
+      zernioPostId: r.zernio_post_id,
+      platform: r.platform,
+      publishedAt: r.published_at,
+      accountId: r.account_id || null,
+    });
   }
   return out;
 }

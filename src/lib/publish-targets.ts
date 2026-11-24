@@ -51,8 +51,11 @@ export function publishIdempotencyKey(
   audioId?: string | null,
   /** Пробный ролик Instagram: другой ключ, чтобы смена режима не вернула старый пост. */
   trialGraduation?: "MANUAL" | "SS_PERFORMANCE" | null,
+  /** Не основные аккаунты (0046): свой ключ на каждый пост, иначе Zernio вернёт первый. */
+  extraAccountIds?: string[] | null,
 ): string {
-  const base = `${outputId}-${when ?? "now"}-${[...platforms].sort().join(",")}`;
+  const extra = extraAccountIds?.length ? `-a${[...extraAccountIds].sort().join(",")}` : "";
+  const base = `${outputId}-${when ?? "now"}-${[...platforms].sort().join(",")}${extra}`;
   const withAudio = audioId ? `${base}-m${audioId}` : base;
   return trialGraduation ? `${withAudio}-t${trialGraduation === "MANUAL" ? "m" : "a"}` : withAudio;
 }

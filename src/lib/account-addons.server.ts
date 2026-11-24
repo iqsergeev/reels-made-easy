@@ -76,19 +76,20 @@ export async function loadPublishAccess(
   userId: string,
   ids: Partial<Record<PublishNetwork, string | null>>,
   configIn?: AddonConfig,
+  extraIds: string[] = [],
 ): Promise<PublishAccess & { config: AddonConfig }> {
   const config = configIn ?? (await loadAddonConfig(admin));
   if (!addonEnforced(config))
-    return { ...publishAccess({ config, isOwner: false, rows: [], ids }), config };
+    return { ...publishAccess({ config, isOwner: false, rows: [], ids, extraIds }), config };
   const [isOwner, rows] = await Promise.all([
     isAddonOwner(admin, userId),
     loadAddonRows(admin, userId),
   ]);
   if (rows === null)
     return {
-      ...publishAccess({ config: ADDON_CONFIG_OFF, isOwner, rows: [], ids }),
+      ...publishAccess({ config: ADDON_CONFIG_OFF, isOwner, rows: [], ids, extraIds }),
       enforced: true,
       config,
     };
-  return { ...publishAccess({ config, isOwner, rows, ids }), config };
+  return { ...publishAccess({ config, isOwner, rows, ids, extraIds }), config };
 }

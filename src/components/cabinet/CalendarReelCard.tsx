@@ -94,6 +94,8 @@ export type CalendarReelCardProps = {
     id: string;
     batchId: string;
     platforms: PublishNetwork[];
+    /** Конкретные аккаунты (несколько аккаунтов одной сети). */
+    accountIds?: string[];
     mode: "now" | "schedule";
     music?: MusicChoice;
     reels?: InstagramReelsSetting;
@@ -204,7 +206,12 @@ export function CalendarReelCard({
     e.stopPropagation();
   }
 
-  async function sendPublish(platforms: PublishNetwork[], track?: MusicChoice, reels?: InstagramReelsSetting) {
+  async function sendPublish(
+    platforms: PublishNetwork[],
+    track?: MusicChoice,
+    reels?: InstagramReelsSetting,
+    accountIds?: string[],
+  ) {
     if (!onPublish || !item.batchId) return;
     if (!platforms.length) {
       setPublishError(t.calendar.publishEmpty);
@@ -217,6 +224,7 @@ export function CalendarReelCard({
         id: item.id,
         batchId: item.batchId,
         platforms,
+        ...(accountIds?.length ? { accountIds } : {}),
         mode: "now",
         ...(track ? { music: track } : {}),
         ...(reels ? { reels } : {}),
@@ -423,7 +431,7 @@ export function CalendarReelCard({
             mode="now"
             busy={publishBusy}
             error={publishError}
-            onConfirm={(platforms, track, reels) => void sendPublish(platforms, track, reels)}
+            onConfirm={(platforms, track, reels, accountIds) => void sendPublish(platforms, track, reels, accountIds)}
             {...(reelsDefault ? { reelsDefault } : {})}
             {...(music ? { music, musicNeedFacebook } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
@@ -748,7 +756,7 @@ export function CalendarReelCard({
             mode="now"
             busy={publishBusy}
             error={publishError}
-            onConfirm={(platforms, track, reels) => void sendPublish(platforms, track, reels)}
+            onConfirm={(platforms, track, reels, accountIds) => void sendPublish(platforms, track, reels, accountIds)}
             {...(reelsDefault ? { reelsDefault } : {})}
             {...(music ? { music, musicNeedFacebook } : {})}
             {...(onOpenProfile ? { onOpenProfile: () => onOpenProfile("instagram") } : {})}
@@ -788,6 +796,15 @@ function PlatformPublishStatusList({
   onRetry: (platform: PublishNetwork) => void;
 }) {
   const visible = publications.filter((row) => row.status !== "none");
+  // Несколько аккаунтов одной сети (0046): подписываем строку @username аккаунта.
+  const { socialAccounts = [] } = usePublishAccess();
+  const accountHandle = (row: PlatformPublication): string => {
+    if (!row.accountId || row.platform === "facebook") return "";
+    const sameNetwork = socialAccounts.filter((acc) => acc.platform === row.platform);
+    if (sameNetwork.length < 2) return "";
+    const acc = sameNetwork.find((item) => item.id === row.accountId);
+    return acc?.username ? `@${acc.username}` : "";
+  };
   if (!visible.length) return null;
   return (
     <ul className="mt-1.5 flex flex-col gap-1" onClick={stopBubble}>
@@ -800,8 +817,11 @@ function PlatformPublishStatusList({
               : labels.tiktok;
         const when = row.scheduledFor ? formatSlotStamp(row.scheduledFor, locale) : "";
         return (
-          <li key={row.platform} className="text-[11px] leading-snug">
-            <span className="font-semibold text-foreground">{name}: </span>
+          <li key={`${row.platform}:${row.accountId ?? ""}`} className="text-[11px] leading-snug">
+            <span className="font-semibold text-foreground">
+              {name}
+              {accountHandle(row) ? ` ${accountHandle(row)}` : ""}:{" "}
+            </span>
             {row.status === "published" ? (
               <>
                 {row.postUrl ? (
