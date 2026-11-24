@@ -10,9 +10,15 @@
 import { isFunnelSourcePath } from "./funnel-clean";
 import { isOwnBackingPath } from "./reach-section";
 import { UPLOAD_MAX } from "./upload-limits";
-import { moscowDateKey, scheduledOnMoscowDay, shiftMoscowDateKey } from "./calendar-slots";
+import { DEFAULT_SLOT_TIMES, moscowDateKey, moscowSlotUtc, scheduledOnMoscowDay, shiftMoscowDateKey } from "./calendar-slots";
 import { parseCodeWordMode, type CodeWordMode } from "./code-words";
 import { normalizeCodeWord, optionalReward } from "./hook-text";
+
+/** «2026-11-24» → гражданская дата для moscowSlotUtc. */
+function civilFromKey(key: string): { year: number; month: number; day: number } {
+  const [year, month, day] = key.split("-").map(Number);
+  return { year: year!, month: month!, day: day! };
+}
 
 export const AUTOPILOT_STATUSES = ["pending", "running", "done", "skipped", "failed"] as const;
 export type AutopilotStatus = (typeof AUTOPILOT_STATUSES)[number];
@@ -220,6 +226,8 @@ export function tomorrowBuffer(args: {
   scheduledFor: readonly (string | null | undefined)[];
   /** Ролики в очереди, в монтаже или готовые без слота - они займут ближайшие свободные. */
   inPipeline?: number;
+  /** Времена слотов HH:MM по Москве. Нужны, чтобы не считать уже прошедшие слоты сегодня. */
+  slots?: readonly string[];
 }): TomorrowBuffer {
   const now = args.now ?? new Date();
   const slotsPerDay = Math.max(0, Math.floor(args.slotsPerDay));
@@ -227,12 +235,26 @@ export function tomorrowBuffer(args: {
   const tomorrowKey = shiftMoscowDateKey(todayKey, 1);
   const scheduledToday = args.scheduledFor.filter((value) => scheduledOnMoscowDay(value, todayKey)).length;
   const scheduledTomorrow = args.scheduledFor.filter((value) => scheduledOnMoscowDay(value, tomorrowKey)).length;
-  const todayNeed = Math.max(0, slotsPerDay - scheduledToday);
+  // Сегодня считаем только слоты, которые ещё впереди: прошедший пустой слот
+  // уже не заполнить, и раньше из-за него каждый заход собирал лишний ролик.
+  const nowMs = now.getTime();
+  const slotTimes = args.slots ?? (slotsPerDay === DEFAULT_SLOT_TIMES.length ? DEFAULT_SLOT_TIMES : null);
+  const todayDate = civilFromKey(todayKey);
+  const remainingToday = slotTimes
+    ? slotTimes.filter((time) => moscowSlotUtc(todayDate, time).getTime() > nowMs).length
+    : slotsPerDay;
+  const scheduledTodayAhead = args.scheduledFor.filter((value) => {
+    if (!scheduledOnMoscowDay(value, todayKey)) return false;
+    return slotTimes ? Date.parse(value as string) > nowMs : true;
+  }).length;
+  const todayNeed = Math.max(0, remainingToday - scheduledTodayAhead);
   const pipeline = Math.max(0, args.inPipeline ?? 0);
   const pipelineForTomorrow = Math.max(0, pipeline - todayNeed);
   const tomorrowReady = scheduledTomorrow + pipelineForTomorrow;
   const tomorrowNeed = Math.max(0, slotsPerDay - tomorrowReady);
-  const assemble = todayNeed + tomorrowNeed;
+  // То, что уже в работе или готово без слота, закроет сегодняшние слоты первым.
+  const todayShort = Math.max(0, todayNeed - pipeline);
+  const assemble = todayShort + tomorrowNeed;
   return {
     todayKey,
     tomorrowKey,

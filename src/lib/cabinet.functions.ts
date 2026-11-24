@@ -394,7 +394,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
       );
       const withSlots = ordered.map((r) => ({ ...r, scheduled_for: slotById.get(r.id) ?? r.scheduled_for }));
       // Только впервые назначенные слоты. Уже лежащие в календаре ролики не трогаем.
-      if (active && wroteFresh.size) {
+      // Переехавшие пропущенные ролики тоже ставим, иначе они кочуют по календарю без публикации.
+      const toSchedule = [...new Set([...wroteFresh, ...[...movedMissed].filter((id) => !cutOutputs.has(id))])];
+      if (active && toSchedule.length) {
         try {
           const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
           const flag = await loadAutopilotFlag(db, context.userId);
@@ -403,7 +405,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
             await autoScheduleFreshOutputs({
               admin: supabaseAdmin,
               userId: context.userId,
-              outputIds: [...wroteFresh],
+              outputIds: toSchedule,
             });
           }
         } catch (err) {

@@ -45,6 +45,14 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
       lang: data.lang ?? "ru",
       resume: true,
     });
+    // Ролики, которые уже стоят в календаре, но сняты с публикации прошлым выключением, снова ставим в Zernio.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
+      await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId: context.userId });
+    } catch (e) {
+      console.error("autopilot reschedule slotted failed", e instanceof Error ? e.message : e);
+    }
     return { ok: true as const, ...result, enabled: true };
   });
 
