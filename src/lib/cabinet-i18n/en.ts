@@ -394,6 +394,19 @@ export const en: CabinetDict = {
       subtypeOtherPlaceholder: "Your own, e.g. coach",
       generating: "Preparing headlines, hooks and scripts. This takes up to a minute…",
       results: "Done! Here is what I prepared for you.",
+      refine: "Here is how I understood you:",
+      refineAsk: "Want to clarify or add something? Write it in your own words. If everything is right, tap «All correct».",
+      refineUpdated: "Updated your profile with the clarification:",
+      refineUpdatedTexts: "I also rewrote the texts for the updated profile.",
+      refining: "Applying your clarification…",
+    },
+    verdict: {
+      who: "Who you are",
+      what: "What you sell",
+      whom: "Who it's for",
+      goal: "Goal of reels",
+      direction: "Focus",
+      unknown: "not set",
     },
     chips: {
       who: ["Realtor", "Mortgage broker", "Network marketing / MLM", "Psychologist", "Tarot reader", "Personal blog"],
@@ -413,7 +426,9 @@ export const en: CabinetDict = {
       vy: "Formal",
       yes: "Yes, right",
       no: "No, something else",
+      allRight: "All correct",
     },
+    refinePlaceholder: "Clarify: e.g. «I only work with new builds»",
     links: {
       kind: { telegram: "Telegram", instagram: "Instagram", site: "Website" },
       read: "read",
@@ -453,8 +468,9 @@ export const en: CabinetDict = {
       assumptions: "Where you didn't answer, I used general wording. You can fix it in Profile.",
     },
     profileTitle: "Onboarding",
-    profileLead: "Answer a few questions again and I'll re-detect your direction and prepare headlines, hooks and scripts.",
+    profileLead: "Correct what the service understood about you or answer the questions again - headlines, hooks and scripts will adapt.",
     profileButton: "Retake onboarding",
+    profileRefine: "Clarify",
   },
 
   igAccount: {

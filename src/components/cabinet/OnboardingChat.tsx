@@ -1,21 +1,44 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, Copy, LoaderCircle, Pencil, RotateCcw, Send, X } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Copy,
+  LoaderCircle,
+  Pencil,
+  RotateCcw,
+  Send,
+  X,
+} from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { NICHES, type Brief, type NicheId } from "@/lib/cabinet-content";
 import { subtypeLabel } from "@/lib/niche-label";
 import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
-import { getOnboardingChat, onboardingChatAct, type OnboardingChatAction } from "@/lib/onboarding-chat.functions";
+import {
+  getOnboardingChat,
+  onboardingChatAct,
+  type OnboardingChatAction,
+} from "@/lib/onboarding-chat.functions";
 import {
   NICHE_SUBTYPE_MAX,
   ONB_ANSWER_MAX,
+  ONB_REFINE_MAX,
   ONB_START,
   guessDirection,
   onbAssumptions,
   onbBrief,
   onbHistory,
   onbProgress,
+  onbVerdict,
   prevStep,
   type OnbLinkReport,
   type OnbResults,
@@ -27,36 +50,61 @@ import {
 type Action = OnboardingChatAction;
 
 /** Что чат отдаёт кабинету после завершения: то же, что сервер уже сохранил в профиль. */
-export type OnboardingDone = Pick<Brief, "niche" | "nicheSubtype" | "about" | "product" | "audience" | "tone" | "notes">;
+export type OnboardingDone = Pick<
+  Brief,
+  "niche" | "nicheSubtype" | "about" | "product" | "audience" | "tone" | "notes"
+>;
 
 export type OnboardingChatProps = {
   /** funnel - шаг воронки нового пользователя, overlay - повторный запуск из «Профиля». */
   variant: "funnel" | "overlay";
   /** Подпись шага воронки («Шаг 2 из 6»). */
   eyebrow?: string;
-  /** Пройденный чат начать заново (кнопка в «Профиле»). */
-  fresh?: boolean;
+  /** fresh - пройденный чат начать заново, refine - открыть «Уточнить» (кнопки в «Профиле»). */
+  start?: "fresh" | "refine";
   onDone: (brief: OnboardingDone) => void;
   onClose?: () => void;
   /** Тесты: начальное состояние без сервера. */
   initialState?: OnbState;
 };
 
-const bubbleBase = "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug";
+const bubbleBase =
+  "max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-[15px] leading-snug";
 
 function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="flex justify-start" data-role="bot">
-      <div className={cn(bubbleBase, "rounded-bl-md border border-border bg-card text-foreground", className)}>{children}</div>
+      <div
+        className={cn(
+          bubbleBase,
+          "rounded-bl-md border border-border bg-card text-foreground",
+          className,
+        )}
+      >
+        {children}
+      </div>
     </div>
   );
 }
 
-function UserBubble({ children, onEdit, editLabel }: { children: ReactNode; onEdit?: (() => void) | undefined; editLabel: string }) {
+function UserBubble({
+  children,
+  onEdit,
+  editLabel,
+}: {
+  children: ReactNode;
+  onEdit?: (() => void) | undefined;
+  editLabel: string;
+}) {
   const body = (
     <>
       <span>{children}</span>
-      {onEdit && <Pencil className="ml-2 inline size-3.5 shrink-0 align-[-2px] opacity-70" aria-hidden="true" />}
+      {onEdit && (
+        <Pencil
+          className="ml-2 inline size-3.5 shrink-0 align-[-2px] opacity-70"
+          aria-hidden="true"
+        />
+      )}
     </>
   );
   return (
@@ -66,7 +114,10 @@ function UserBubble({ children, onEdit, editLabel }: { children: ReactNode; onEd
           type="button"
           onClick={onEdit}
           aria-label={`${editLabel}: ${typeof children === "string" ? children : ""}`}
-          className={cn(bubbleBase, "cursor-pointer rounded-br-md bg-peach text-left text-peach-foreground transition-[filter] hover:brightness-105")}
+          className={cn(
+            bubbleBase,
+            "cursor-pointer rounded-br-md bg-peach text-left text-peach-foreground transition-[filter] hover:brightness-105",
+          )}
         >
           {body}
         </button>
@@ -80,7 +131,12 @@ function UserBubble({ children, onEdit, editLabel }: { children: ReactNode; onEd
 function Typing({ label }: { label: string }) {
   return (
     <div className="flex justify-start" role="status" aria-live="polite">
-      <div className={cn(bubbleBase, "rounded-bl-md border border-border bg-card text-muted-foreground")}>
+      <div
+        className={cn(
+          bubbleBase,
+          "rounded-bl-md border border-border bg-card text-muted-foreground",
+        )}
+      >
         <LoaderCircle className="mr-2 inline size-4 animate-spin align-[-3px]" aria-hidden="true" />
         {label}
       </div>
@@ -88,7 +144,17 @@ function Typing({ label }: { label: string }) {
   );
 }
 
-function Chip({ children, onClick, disabled, muted }: { children: ReactNode; onClick: () => void; disabled?: boolean; muted?: boolean }) {
+function Chip({
+  children,
+  onClick,
+  disabled,
+  muted,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  muted?: boolean;
+}) {
   return (
     <button
       type="button"
@@ -142,7 +208,11 @@ function LinkReport({ report, t }: { report: OnbLinkReport; t: CabinetDict }) {
             <span className="min-w-0 break-words">
               <b>{L.kind[r.kind]}</b> {r.kind === "site" ? r.handle : `@${r.handle}`}
               {" - "}
-              {r.ok ? [L.read, r.subscribers ? L.subscribers(r.subscribers) : ""].filter(Boolean).join(", ") : L.reason[r.reason ?? "error"]}
+              {r.ok
+                ? [L.read, r.subscribers ? L.subscribers(r.subscribers) : ""]
+                    .filter(Boolean)
+                    .join(", ")
+                : L.reason[r.reason ?? "error"]}
             </span>
           </li>
         ))}
@@ -199,13 +269,25 @@ function CopyButton({ text, t }: { text: string; t: CabinetDict }) {
         });
       }}
     >
-      {done ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+      {done ? (
+        <Check className="size-3.5" aria-hidden="true" />
+      ) : (
+        <Copy className="size-3.5" aria-hidden="true" />
+      )}
       {done ? t.onboardingChat.results.copied : t.onboardingChat.results.copy}
     </button>
   );
 }
 
-function Results({ results, t, assumptions }: { results: OnbResults; t: CabinetDict; assumptions: boolean }) {
+function Results({
+  results,
+  t,
+  assumptions,
+}: {
+  results: OnbResults;
+  t: CabinetDict;
+  assumptions: boolean;
+}) {
   const R = t.onboardingChat.results;
   const hasPlaceholders = results.scripts.some((s) => /\{\{/.test(s.speech));
   return (
@@ -234,21 +316,30 @@ function Results({ results, t, assumptions }: { results: OnbResults; t: CabinetD
       {results.scripts.length > 0 && (
         <section className="space-y-3">
           <h3 className="px-1 text-[15px] font-semibold">{R.scripts}</h3>
-          {hasPlaceholders && <p className="px-1 text-[13px] text-muted-foreground">{R.placeholderNote}</p>}
+          {hasPlaceholders && (
+            <p className="px-1 text-[13px] text-muted-foreground">{R.placeholderNote}</p>
+          )}
           {results.scripts.map((s, i) => (
-            <article key={`${i}-${s.title}`} className="rounded-2xl border border-border bg-card p-3.5 text-[15px]">
+            <article
+              key={`${i}-${s.title}`}
+              className="rounded-2xl border border-border bg-card p-3.5 text-[15px]"
+            >
               <div className="flex items-start justify-between gap-2">
                 <h4 className="font-semibold">{s.title}</h4>
                 <CopyButton text={`${s.hook}\n\n${s.speech}`} t={t} />
               </div>
               <p className="mt-1.5 font-semibold text-brand">«{s.hook}»</p>
-              <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{R.speech}</div>
+              <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {R.speech}
+              </div>
               <p className="mt-0.5 whitespace-pre-line">
                 <Placeholders text={s.speech} />
               </p>
               {s.shots.length > 0 && (
                 <>
-                  <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{R.shots}</div>
+                  <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {R.shots}
+                  </div>
                   <ol className="mt-0.5 list-decimal pl-5">
                     {s.shots.map((x) => (
                       <li key={x}>{x}</li>
@@ -258,7 +349,9 @@ function Results({ results, t, assumptions }: { results: OnbResults; t: CabinetD
               )}
               {s.onScreen && (
                 <>
-                  <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{R.onScreen}</div>
+                  <div className="mt-2 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    {R.onScreen}
+                  </div>
                   <p className="mt-0.5">{s.onScreen}</p>
                 </>
               )}
@@ -287,7 +380,14 @@ function Results({ results, t, assumptions }: { results: OnbResults; t: CabinetD
  * Онбординг-чат: вопросы по одному, ответы чипами или текстом, правка любого ответа,
  * разбор ссылок, направление с подтверждением и готовые тексты. Ход хранится на сервере.
  */
-export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initialState }: OnboardingChatProps) {
+export function OnboardingChat({
+  variant,
+  eyebrow,
+  start,
+  onDone,
+  onClose,
+  initialState,
+}: OnboardingChatProps) {
   const t = useT();
   const { lang } = useLang();
   const C = t.onboardingChat;
@@ -317,7 +417,11 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
         setError(res.error);
         return null;
       } catch {
-        setError(lang === "en" ? "Something went wrong. Try again." : "Что-то пошло не так. Попробуй ещё раз.");
+        setError(
+          lang === "en"
+            ? "Something went wrong. Try again."
+            : "Что-то пошло не так. Попробуй ещё раз.",
+        );
         return null;
       } finally {
         setBusy(null);
@@ -339,16 +443,21 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
         setState({ ...ONB_START });
         return;
       }
-      if (fresh && res.state.completedAt) {
+      if (start === "fresh" && res.state.completedAt) {
         setState(res.state);
         await act({ type: "restart" }, C.typing);
+        return;
+      }
+      if (start === "refine" && res.state.direction?.confirmed && res.state.step !== "refine") {
+        setState(res.state);
+        await act({ type: "reopen_refine" }, C.typing);
         return;
       }
       setState(res.state);
     } catch {
       setLoadFailed(true);
     }
-  }, [act, fresh, C.typing]);
+  }, [act, start, C.typing]);
 
   useEffect(() => {
     if (initialState) return;
@@ -362,7 +471,12 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
     if (state.step === "direction" && !state.direction && autoRef.current !== "detect") {
       autoRef.current = "detect";
       void act({ type: "detect" }, C.q.directionThinking);
-    } else if (state.step === "results" && state.direction?.confirmed && !state.results && autoRef.current !== "generate") {
+    } else if (
+      state.step === "results" &&
+      state.direction?.confirmed &&
+      !state.results &&
+      autoRef.current !== "generate"
+    ) {
       autoRef.current = "generate";
       void act({ type: "generate" }, C.q.generating);
     } else if (state.step !== "direction" && state.step !== "results") {
@@ -411,11 +525,15 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
   const history = onbHistory(state);
   const progress = Math.round(onbProgress(state) * 100);
   const back = prevStep(state);
-  const branch: NicheId = guessDirection(`${state.answers.who ?? ""} ${state.answers.what ?? ""}`).niche;
-  const textStep = (["who", "what", "whom", "goal", "combined", "topics"] as const).includes(step as OnbTextStep)
+  const branch: NicheId = guessDirection(
+    `${state.answers.who ?? ""} ${state.answers.what ?? ""}`,
+  ).niche;
+  const textStep = (["who", "what", "whom", "goal", "combined", "topics"] as const).includes(
+    step as OnbTextStep,
+  )
     ? (step as OnbTextStep)
     : null;
-  const composer = textStep !== null || step === "links";
+  const composer = textStep !== null || step === "links" || step === "refine";
   const disabled = Boolean(busy) || unavailable;
 
   const question = (s: OnbStep): string => {
@@ -427,6 +545,8 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
           : C.q.direction(directionPhrase(t, state.direction.niche, state.direction.subtype));
       case "direction_pick":
         return C.q.directionPick;
+      case "refine":
+        return verdictText();
       case "results":
         return state.results ? C.q.results : C.q.generating;
       default:
@@ -434,17 +554,41 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
     }
   };
 
+  const verdictText = (): string => {
+    const v = onbVerdict(state);
+    const V = C.verdict;
+    const d = state.direction;
+    return [
+      C.q.refine,
+      `${V.who}: ${v.who || V.unknown}`,
+      `${V.what}: ${v.what || V.unknown}`,
+      `${V.whom}: ${v.whom || V.unknown}`,
+      `${V.goal}: ${v.goal || V.unknown}`,
+      `${V.direction}: ${d ? directionPhrase(t, d.niche, d.subtype) : V.unknown}`,
+      "",
+      C.q.refineAsk,
+    ].join("\n");
+  };
+
   const answerOf = (s: OnbStep): string => {
     if (state.skipped.includes(s)) return C.skipped;
     switch (s) {
       case "links":
-        return state.links.length ? state.links.map((l) => l.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")).join("\n") : C.links.none;
+        return state.links.length
+          ? state.links
+              .map((l) => l.url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""))
+              .join("\n")
+          : C.links.none;
       case "tone":
         return state.answers.tone ? C.toneAnswer[state.answers.tone] : "";
       case "direction":
         return state.direction?.source === "user" ? C.chips.no : C.chips.yes;
       case "direction_pick":
-        return state.direction ? directionPhrase(t, state.direction.niche, state.direction.subtype) : "";
+        return state.direction
+          ? directionPhrase(t, state.direction.niche, state.direction.subtype)
+          : "";
+      case "refine":
+        return state.refineDone ? C.chips.allRight : "";
       case "results":
         return "";
       default:
@@ -461,8 +605,18 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
       });
       return;
     }
+    if (step === "refine") {
+      void act({ type: "refine", text: v.slice(0, ONB_REFINE_MAX) }, C.q.refining, v).then((s) => {
+        if (s) setText("");
+      });
+      return;
+    }
     if (!textStep) return;
-    void act({ type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) }, C.typing, v).then((s) => {
+    void act(
+      { type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) },
+      C.typing,
+      v,
+    ).then((s) => {
       if (s) setText("");
     });
   };
@@ -506,12 +660,17 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
       <header
         className={cn(
           "border-b border-border pb-3",
-          variant === "overlay" && "sticky top-0 z-20 -mx-4 bg-background/95 px-4 pt-2 backdrop-blur",
+          variant === "overlay" &&
+            "sticky top-0 z-20 -mx-4 bg-background/95 px-4 pt-2 backdrop-blur",
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            {eyebrow && <div className="text-xs font-extrabold uppercase tracking-wide text-brand">{eyebrow}</div>}
+            {eyebrow && (
+              <div className="text-xs font-extrabold uppercase tracking-wide text-brand">
+                {eyebrow}
+              </div>
+            )}
             <h2 className="text-[22px] font-semibold leading-tight">{C.title}</h2>
           </div>
           {onClose && (
@@ -534,7 +693,10 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
             aria-valuenow={progress}
             aria-label={C.progress(progress)}
           >
-            <div className="h-full rounded-full bg-peach transition-[width] duration-300" style={{ width: `${Math.max(4, progress)}%` }} />
+            <div
+              className="h-full rounded-full bg-peach transition-[width] duration-300"
+              style={{ width: `${Math.max(4, progress)}%` }}
+            />
           </div>
           <span className="shrink-0 text-[12px] text-muted-foreground">{C.progress(progress)}</span>
         </div>
@@ -557,7 +719,10 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
           <div key={s} className="space-y-2">
             <BotBubble>{question(s)}</BotBubble>
             {answerOf(s) && (
-              <UserBubble editLabel={C.edit} onEdit={disabled || s === "results" ? undefined : () => goto(s)}>
+              <UserBubble
+                editLabel={C.edit}
+                onEdit={disabled || s === "results" ? undefined : () => goto(s)}
+              >
                 {answerOf(s)}
               </UserBubble>
             )}
@@ -565,15 +730,29 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
           </div>
         ))}
 
+        {/* «Уточнить»: прошлые уточнения этого круга */}
+        {step === "refine" &&
+          state.refinements.map((r, i) => (
+            <div key={`${i}-${r}`} className="space-y-2">
+              <UserBubble editLabel={C.edit}>{r}</UserBubble>
+              <BotBubble>{C.q.refineUpdated}</BotBubble>
+            </div>
+          ))}
         {/* Текущий вопрос */}
-        {!(step === "direction" && !state.direction && busy) && !(step === "results" && !state.results && busy) && (
-          <BotBubble>{question(step)}</BotBubble>
-        )}
+        {!(step === "direction" && !state.direction && busy) &&
+          !(step === "results" && !state.results && busy) && (
+            <BotBubble>{question(step)}</BotBubble>
+          )}
         {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
         {busy && <Typing label={busy.label} />}
         {error && (
           <div className="flex justify-start" role="alert">
-            <div className={cn(bubbleBase, "rounded-bl-md border border-destructive/50 bg-card text-foreground")}>
+            <div
+              className={cn(
+                bubbleBase,
+                "rounded-bl-md border border-destructive/50 bg-card text-foreground",
+              )}
+            >
               {error}
               {(step === "results" || step === "direction") && (
                 <div className="mt-2">
@@ -600,27 +779,57 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
                 {c}
               </Chip>
             ))}
-            <Chip muted onClick={() => void act({ type: "skip", step }, C.typing, C.skipped)} disabled={disabled}>
+            <Chip
+              muted
+              onClick={() => void act({ type: "skip", step }, C.typing, C.skipped)}
+              disabled={disabled}
+            >
               {C.skip}
             </Chip>
           </div>
         )}
         {!busy && step === "links" && (
           <div className="flex flex-wrap gap-2 pt-1">
-            <Chip muted onClick={() => void act({ type: "skip", step: "links" }, C.typing, C.links.none)} disabled={disabled}>
+            <Chip
+              muted
+              onClick={() => void act({ type: "skip", step: "links" }, C.typing, C.links.none)}
+              disabled={disabled}
+            >
               {C.chips.noLinks}
             </Chip>
           </div>
         )}
+        {!busy && step === "refine" && (
+          <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={C.chips.allRight}>
+            <Chip
+              onClick={() => void act({ type: "refine_ok" }, C.typing, C.chips.allRight)}
+              disabled={disabled}
+            >
+              <Check className="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />
+              {C.chips.allRight}
+            </Chip>
+            {state.results && state.refinements.length > 0 && (
+              <span className="self-center text-[13px] text-muted-foreground">
+                {C.q.refineUpdatedTexts}
+              </span>
+            )}
+          </div>
+        )}
         {!busy && step === "tone" && (
           <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label={C.q.tone}>
-            <Chip onClick={() => void act({ type: "tone", tone: "ty" }, C.typing, C.toneAnswer.ty)}>{C.chips.ty}</Chip>
-            <Chip onClick={() => void act({ type: "tone", tone: "vy" }, C.typing, C.toneAnswer.vy)}>{C.chips.vy}</Chip>
+            <Chip onClick={() => void act({ type: "tone", tone: "ty" }, C.typing, C.toneAnswer.ty)}>
+              {C.chips.ty}
+            </Chip>
+            <Chip onClick={() => void act({ type: "tone", tone: "vy" }, C.typing, C.toneAnswer.vy)}>
+              {C.chips.vy}
+            </Chip>
           </div>
         )}
         {!busy && step === "direction" && state.direction && (
           <div className="flex flex-wrap gap-2 pt-1" role="group">
-            <Chip onClick={() => void act({ type: "confirm" }, C.typing, C.chips.yes)}>{C.chips.yes}</Chip>
+            <Chip onClick={() => void act({ type: "confirm" }, C.typing, C.chips.yes)}>
+              {C.chips.yes}
+            </Chip>
             <Chip muted onClick={() => void act({ type: "change" }, C.typing, C.chips.no)}>
               {C.chips.no}
             </Chip>
@@ -636,7 +845,11 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
                   onClick={() => {
                     setOther("");
                     if (!n.subtypes.length && !n.allowCustom) {
-                      void act({ type: "pick", niche: n.id, subtype: "" }, C.typing, t.niches[n.id].label);
+                      void act(
+                        { type: "pick", niche: n.id, subtype: "" },
+                        C.typing,
+                        t.niches[n.id].label,
+                      );
                       return;
                     }
                     setPickNiche(n.id);
@@ -654,13 +867,26 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
                     <Chip
                       key={s.id}
                       onClick={() =>
-                        void act({ type: "pick", niche: pickedNiche.id, subtype: s.id }, C.typing, directionPhrase(t, pickedNiche.id, s.id))
+                        void act(
+                          { type: "pick", niche: pickedNiche.id, subtype: s.id },
+                          C.typing,
+                          directionPhrase(t, pickedNiche.id, s.id),
+                        )
                       }
                     >
                       {t.nicheSubtypes[s.id] ?? s.id}
                     </Chip>
                   ))}
-                  <Chip muted onClick={() => void act({ type: "pick", niche: pickedNiche.id, subtype: "" }, C.typing, t.niches[pickedNiche.id].label)}>
+                  <Chip
+                    muted
+                    onClick={() =>
+                      void act(
+                        { type: "pick", niche: pickedNiche.id, subtype: "" },
+                        C.typing,
+                        t.niches[pickedNiche.id].label,
+                      )
+                    }
+                  >
                     {C.q.subtypeAny}
                   </Chip>
                 </div>
@@ -670,7 +896,12 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
                     onSubmit={(e) => {
                       e.preventDefault();
                       const v = other.trim().slice(0, NICHE_SUBTYPE_MAX);
-                      if (v) void act({ type: "pick", niche: pickedNiche.id, subtype: v }, C.typing, directionPhrase(t, pickedNiche.id, v));
+                      if (v)
+                        void act(
+                          { type: "pick", niche: pickedNiche.id, subtype: v },
+                          C.typing,
+                          directionPhrase(t, pickedNiche.id, v),
+                        );
                     }}
                   >
                     <input
@@ -681,7 +912,12 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
                       aria-label={C.q.subtypeOtherPlaceholder}
                       className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-card px-3 text-[15px] outline-none focus:border-peach"
                     />
-                    <Button type="submit" variant="outline" className="h-11 shrink-0" disabled={!other.trim()}>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      className="h-11 shrink-0"
+                      disabled={!other.trim()}
+                    >
                       {C.send}
                     </Button>
                   </form>
@@ -713,7 +949,12 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
                   {variant === "funnel" ? C.results.next : C.results.done}
                   {variant === "funnel" && <ArrowRight aria-hidden="true" />}
                 </Button>
-                <Button variant="outline" size="lg" className="min-h-12" onClick={() => void act({ type: "generate" }, C.q.generating)}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="min-h-12"
+                  onClick={() => void act({ type: "generate" }, C.q.generating)}
+                >
                   <RotateCcw aria-hidden="true" />
                   {C.results.again}
                 </Button>
@@ -737,8 +978,16 @@ export function OnboardingChat({ variant, eyebrow, fresh, onDone, onClose, initi
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
             rows={1}
-            maxLength={step === "links" ? 1200 : ONB_ANSWER_MAX}
-            placeholder={step === "links" ? C.linksPlaceholder : C.placeholder}
+            maxLength={
+              step === "links" ? 1200 : step === "refine" ? ONB_REFINE_MAX : ONB_ANSWER_MAX
+            }
+            placeholder={
+              step === "links"
+                ? C.linksPlaceholder
+                : step === "refine"
+                  ? C.refinePlaceholder
+                  : C.placeholder
+            }
             aria-label={question(step)}
             disabled={disabled}
             className="max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-card px-3 py-2.5 text-[16px] leading-snug outline-none focus:border-peach disabled:opacity-60"

@@ -237,7 +237,7 @@ function CabinetPage() {
   /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
   /** Онбординг-чат поверх кабинета: «Пройти онбординг заново» в «Профиле». */
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState<null | "fresh" | "refine">(null);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
   const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
@@ -1477,11 +1477,11 @@ function CabinetPage() {
             >
               <OnboardingChat
                 variant="overlay"
-                fresh
-                onClose={() => setOnboardingOpen(false)}
+                start={onboardingOpen}
+                onClose={() => setOnboardingOpen(null)}
                 onDone={(b) => {
                   patchBrief(b);
-                  setOnboardingOpen(false);
+                  setOnboardingOpen(null);
                 }}
               />
             </div>
@@ -1835,7 +1835,8 @@ function CabinetPage() {
               tiktokUsername={tiktok?.username ?? ""}
               autopostActive={autopostActive}
               onOpenPlan={openSubscription}
-              onRerunOnboarding={() => setOnboardingOpen(true)}
+              onRerunOnboarding={() => setOnboardingOpen("fresh")}
+              onRefineOnboarding={() => setOnboardingOpen("refine")}
               igBusy={igBusy}
               igError={igError}
               igErrorText={socialStatus.instagram?.errorText ?? null}

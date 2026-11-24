@@ -3,6 +3,21 @@ import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/components/cabinet/OnboardingChat", () => ({
+  OnboardingChat: (p: { eyebrow?: string; onDone: (b: Record<string, unknown>) => void }) => (
+    <section data-testid="onboarding-chat">
+      <div>{p.eyebrow}</div>
+      <button
+        type="button"
+        onClick={() =>
+          p.onDone({ niche: "realty", nicheSubtype: "realtor", about: "", product: "", audience: "", tone: "ty", notes: [] })
+        }
+      >
+        Дальше
+      </button>
+    </section>
+  ),
+}));
 vi.mock("@/components/cabinet/HookPreview", () => ({
   HookPreview: (p: {
     eyebrow?: string;
@@ -222,10 +237,8 @@ describe("NewUserFunnel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
 
     expect(screen.getByText("Шаг 2 из 6")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Выбери своё направление");
-    const next = screen.getByRole("button", { name: /Дальше/ });
-    expect(next).toBeDisabled();
-    fireEvent.click(screen.getAllByRole("button", { pressed: false })[0]!);
+    // Шаг 2 - онбординг-чат: направление он определяет сам и отдаёт бриф воронке.
+    expect(screen.getByTestId("onboarding-chat")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Дальше/ }));
 
     expect(screen.queryByText(/Instagram/)).toBeNull();

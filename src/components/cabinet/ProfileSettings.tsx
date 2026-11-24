@@ -1,4 +1,4 @@
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
@@ -42,6 +42,8 @@ export type ProfileSettingsProps = {
   showReferral?: boolean;
   /** «Пройти онбординг заново»: открывает онбординг-чат поверх кабинета. */
   onRerunOnboarding?: (() => void) | undefined;
+  /** «Уточнить»: открыть шаг уточнения пройденного чата. */
+  onRefineOnboarding?: (() => void) | undefined;
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
   autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void }) | undefined;
 };
@@ -83,10 +85,18 @@ export function ProfileSettings(p: ProfileSettingsProps) {
             data-testid="profile-onboarding"
           >
             <p className="text-sm text-muted-foreground">{t.onboardingChat.profileLead}</p>
-            <Button variant="outline" size="lg" className="mt-3 min-h-12 w-full sm:w-auto" onClick={p.onRerunOnboarding}>
-              <MessagesSquare aria-hidden="true" />
-              {t.onboardingChat.profileButton}
-            </Button>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              {p.onRefineOnboarding && (
+                <Button variant="outline" size="lg" className="min-h-12 w-full sm:w-auto" onClick={p.onRefineOnboarding}>
+                  <PencilLine aria-hidden="true" />
+                  {t.onboardingChat.profileRefine}
+                </Button>
+              )}
+              <Button variant="outline" size="lg" className="min-h-12 w-full sm:w-auto" onClick={p.onRerunOnboarding}>
+                <MessagesSquare aria-hidden="true" />
+                {t.onboardingChat.profileButton}
+              </Button>
+            </div>
           </section>
         )}
       </div>

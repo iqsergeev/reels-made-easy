@@ -22,10 +22,18 @@ export async function loadOnboardingAutopilot(userId: string): Promise<Onboardin
       .eq("user_id", userId)
       .maybeSingle();
     if (error || !data) return null;
-    const row = data as { state: unknown; completed_at: string | null; headlines_used: number | null };
+    const row = data as {
+      state: unknown;
+      completed_at: string | null;
+      headlines_used: number | null;
+    };
     if (!row.completed_at) return null;
     const state = parseOnboardingState(row.state);
-    return { completed: true, headlines: state.results?.headlines ?? [], used: Math.max(0, row.headlines_used ?? 0) };
+    return {
+      completed: true,
+      headlines: state.results?.headlines ?? [],
+      used: Math.max(0, row.headlines_used ?? 0),
+    };
   } catch (e) {
     console.error("onboarding autopilot load failed", e instanceof Error ? e.message : e);
     return null;
@@ -41,7 +49,10 @@ export function freshOnboardingHeadlines(onb: OnboardingAutopilot | null, count:
 export async function markOnboardingHeadlinesUsed(userId: string, used: number): Promise<void> {
   try {
     const db = await admin();
-    await db.from("onboarding_chats" as never).update({ headlines_used: used } as never).eq("user_id", userId);
+    await db
+      .from("onboarding_chats" as never)
+      .update({ headlines_used: used } as never)
+      .eq("user_id", userId);
   } catch (e) {
     console.error("onboarding headlines mark failed", e instanceof Error ? e.message : e);
   }
