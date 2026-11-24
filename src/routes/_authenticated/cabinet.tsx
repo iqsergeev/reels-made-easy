@@ -134,13 +134,15 @@ import {
 import { canSeeTrendAndExpertReels } from "@/lib/features";
 import {
   EMPTY_BRIEF,
-  NICHES,
   PERIODS,
   batchSize,
+  cleanSubtype,
+  isNicheId,
   type Brief,
   type PeriodId,
   type Screen,
 } from "@/lib/cabinet-content";
+import { nicheDisplayLabel } from "@/lib/niche-label";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -149,14 +151,14 @@ export const Route = createFileRoute("/_authenticated/cabinet")({
       { property: "og:title", content: "Хитрые Reels - личный кабинет" },
       {
         property: "og:description",
-        content: "Твоя ниша, подложки и готовые Reels на выбранный период.",
+        content: "Твоё направление, подложки и готовые Reels на выбранный период.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       {
         name: "description",
         content:
-          "Загружаешь подложки - кабинет сам сортирует их, пишет хуки под твою нишу и монтирует Reels на выбранный период.",
+          "Загружаешь подложки - кабинет сам сортирует их, пишет хуки под твоё направление и монтирует Reels на выбранный период.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -955,7 +957,12 @@ function CabinetPage() {
       setAutopilotFunnelOnly(Boolean(st.autopilotFunnelOnly));
       setAutopilotPending(Boolean(st.autopilotPending));
       setLoadError(false);
-      if (st.niche) setBrief((b) => ({ ...b, niche: b.niche || (st.niche as Brief["niche"]) }));
+      if (isNicheId(st.niche)) {
+        const savedNiche = st.niche;
+        setBrief((b) =>
+          b.niche ? b : { ...b, niche: savedNiche, nicheSubtype: st.nicheSubtype ?? "" },
+        );
+      }
       if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
       if (st.codeWordReward) setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
       // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
@@ -1117,11 +1124,14 @@ function CabinetPage() {
     };
   }, [refreshAuto]);
 
-  /** Бриф в профиль: ниша и всё, что нужно генерации хуков следующих партий. */
-  const persistBrief = (b: Pick<Brief, "niche" | "product" | "audience" | "tone" | "about" | "site" | "notes">) => {
+  /** Бриф в профиль: направление и всё, что нужно генерации хуков следующих партий. */
+  const persistBrief = (
+    b: Pick<Brief, "niche" | "nicheSubtype" | "product" | "audience" | "tone" | "about" | "site" | "notes">,
+  ) => {
     void storeBrief({
       data: {
         niche: b.niche || null,
+        nicheSubtype: cleanSubtype(b.niche, b.nicheSubtype),
         about: b.about.slice(0, 600),
         site: b.site.slice(0, 300),
         product: b.product.slice(0, 200),
@@ -1216,8 +1226,7 @@ function CabinetPage() {
   const { total, hooks } = batchSize(activePeriod);
   /** Сколько роликов человек получит на руки: в демо — три. */
   const delivered = plan === "active" ? total : Math.min(DEMO_REELS, total);
-  const niche = NICHES.find((n) => n.id === brief.niche);
-  const nicheLabel = niche ? t.niches[niche.id].label : t.page.nicheNone;
+  const nicheLabel = nicheDisplayLabel(t, brief.niche, brief.nicheSubtype) ?? t.page.nicheNone;
   /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
   const locked = paymentRequired && plan !== "active";
   const showTrendExpert = canSeeTrendAndExpertReels(shown.admin);

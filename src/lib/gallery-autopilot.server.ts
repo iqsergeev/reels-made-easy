@@ -15,7 +15,7 @@ import {
 } from "./demo-limit";
 import { finalizeHooks, hookForVideo, templateHooks } from "./hook-text";
 import { parseCodeWordMode } from "./code-words";
-import { isNicheId, type HookLang } from "./cabinet-content";
+import { normalizeNicheId, type HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { queueRegularReelBatch, type RegularBatchAsset } from "./reel-batches.functions";
 import {
@@ -283,6 +283,7 @@ async function claimChunk(db: Db, userId: string, paths: string[], lang: HookLan
 
 async function hooksFor(args: {
   niche: string | null;
+  nicheSubtype: string | null;
   lang: HookLang;
   tone: "ty" | "vy";
   count: number;
@@ -291,12 +292,13 @@ async function hooksFor(args: {
   notes: string[];
   about: string;
 }): Promise<string[]> {
-  const opts = { niche: isNicheId(args.niche) ? args.niche : args.niche, codeWord: "", count: args.count, lang: args.lang, tone: args.tone };
+  const opts = { niche: args.niche, codeWord: "", count: args.count, lang: args.lang, tone: args.tone };
   try {
     const { generateBriefHooks } = await import("./niche-hooks.server");
     const raw = await generateBriefHooks(
       {
         niche: args.niche,
+        nicheSubtype: args.nicheSubtype,
         codeWord: "",
         product: args.product,
         audience: args.audience,
@@ -327,6 +329,7 @@ async function scenarioAssetsFor(args: {
   tone: "ty" | "vy";
   profile: {
     niche?: string | null;
+    niche_subtype?: string | null;
     about?: string | null;
     brief_product?: string | null;
     brief_audience?: string | null;
@@ -344,6 +347,7 @@ async function scenarioAssetsFor(args: {
   }
   const brief = {
     niche: args.profile?.niche ?? null,
+    nicheSubtype: args.profile?.niche_subtype ?? null,
     product: args.profile?.brief_product ?? "",
     audience: args.profile?.brief_audience ?? "",
     tone: args.tone,
@@ -414,7 +418,7 @@ export async function runGalleryAutopilot(args: {
   }
 
   const profileSelect =
-    "subscription_status, subscription_expires_at, niche, code_word, code_word_mode, code_word_reward, about, brief_product, brief_audience, brief_tone, brief_notes";
+    "subscription_status, subscription_expires_at, niche, niche_subtype, code_word, code_word_mode, code_word_reward, about, brief_product, brief_audience, brief_tone, brief_notes";
   let profileRes = await args.db
     .from("profiles")
     .select(`${profileSelect}, gallery_autopilot_cursor`)
@@ -529,6 +533,7 @@ export async function runGalleryAutopilot(args: {
     const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
     const generated = await hooksFor({
       niche: profile?.niche ?? null,
+      nicheSubtype: profile?.niche_subtype ?? null,
       lang: args.lang,
       tone,
       count: poolCount,
@@ -565,7 +570,7 @@ export async function runGalleryAutopilot(args: {
     supabase: args.db,
     userId: args.userId,
     assets,
-    niche: isNicheId(profile?.niche) ? profile!.niche : null,
+    niche: normalizeNicheId(profile?.niche),
     lang: args.lang,
     remember: false,
     ...(style === "scenario" ? { style } : {}),

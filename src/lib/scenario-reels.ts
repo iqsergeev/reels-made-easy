@@ -1,7 +1,7 @@
 /** «Сценарные ролики» - второй вид во вкладке «Ролики с заголовками».
  *
- *  Простые - короткий хук под нишу и подпись с кодовым словом (как раньше).
- *  Сценарные - придуманная правдоподобная история клиента из ниши: длинный хук-история
+ *  Простые - короткий хук под направление и подпись с кодовым словом (как раньше).
+ *  Сценарные - придуманная правдоподобная история клиента по направлению автора (у личного блога - история из жизни): длинный хук-история
  *  на белой плашке (150-200 знаков, ключевые слова КАПСОМ, поворот в скобках, в конце «):»)
  *  и подпись-продолжение около 1900 знаков. Кодового слова и «продолжения» нет.
  *  Формула взята из разбора охватных Reels (docs в PR).
@@ -187,5 +187,36 @@ const ARCHETYPES_EN = [
 
 export function scenarioArchetype(index: number, lang: "ru" | "en" = "ru", offset = 0): string {
   const list = lang === "en" ? ARCHETYPES_EN : ARCHETYPES_RU;
+  return list[(index + offset) % list.length]!;
+}
+
+/** Герои историй личного блога: жизнь автора, без клиентов и договоров. */
+const PERSONAL_ARCHETYPES_RU = [
+  "я сам(а)",
+  "мама",
+  "лучшая подруга",
+  "сосед по подъезду",
+  "попутчик в поезде",
+  "бывший одноклассник",
+  "младший брат",
+  "бабушка",
+  "незнакомец в кафе",
+  "коллега с прошлой работы",
+];
+const PERSONAL_ARCHETYPES_EN = [
+  "me",
+  "my mom",
+  "my best friend",
+  "a neighbor",
+  "a stranger on a train",
+  "an old classmate",
+  "my younger brother",
+  "my grandma",
+  "a stranger in a cafe",
+  "a former coworker",
+];
+
+export function scenarioPersonalArchetype(index: number, lang: "ru" | "en" = "ru", offset = 0): string {
+  const list = lang === "en" ? PERSONAL_ARCHETYPES_EN : PERSONAL_ARCHETYPES_RU;
   return list[(index + offset) % list.length]!;
 }

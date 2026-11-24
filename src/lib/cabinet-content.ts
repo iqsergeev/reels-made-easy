@@ -1,61 +1,112 @@
-/** Контент кабинета: ниши, периоды, демо-данные.
+/** Контент кабинета: направления, периоды, демо-данные.
  *  Правится здесь, а не в компонентах. */
 import { DEFAULT_SLOT_TIMES } from "./calendar-slots";
 
-export type NicheId = "expert" | "beauty" | "realty" | "auto" | "fitness" | "food";
+/** «Направления» (в коде и базе по-прежнему niche): ровно три.
+ *  Старые id (expert, beauty, auto, fitness, food) остаются только в истории сборок
+ *  (reel_batches.niche) и читаются через normalizeNicheId. */
+export const NICHE_IDS = ["realty", "mlm", "blog"] as const;
+export type NicheId = (typeof NICHE_IDS)[number];
+
+/** Старые ниши (до направлений): где они ещё встречаются, считаем их «Личный блог / эксперт». */
+export const LEGACY_NICHE_IDS = ["expert", "beauty", "auto", "fitness", "food"] as const;
+
+/** Подтип направления. Новый подтип - одна строка здесь и подпись в cabinet-i18n (nicheSubtypes). */
+export type NicheSubtype = {
+  id: string;
+  /** Подпись для промптов генерации (русская). */
+  prompt: string;
+  /** «Личная» подача: сценарии про жизнь и личные истории, а не про клиентов и договоры. */
+  personal?: boolean;
+};
 
 export type Niche = {
   id: NicheId;
+  /** Подпись для промптов генерации (русская). Подписи в интерфейсе - cabinet-i18n. */
   label: string;
-  /** Пример хука — показываем сразу при выборе ниши, чтобы ответ был не вслепую. */
-  sampleHook: string;
-  /** Подсказки в полях «что продаёшь» и «кому это нужно». */
-  placeholders: [product: string, audience: string];
+  subtypes: NicheSubtype[];
+  /** Можно вписать свой подтип («Другое»). */
+  allowCustom: boolean;
 };
 
 export const NICHES: Niche[] = [
   {
-    id: "expert",
-    label: "Эксперт / консультант",
-    sampleHook: "Клиенты платят не за час консультации. Вот за что",
-    placeholders: ["Консультации по…", "Предпринимателям, которые…"],
-  },
-  {
-    id: "beauty",
-    label: "Бьюти и уход",
-    sampleHook: "Эта ошибка в уходе старит на пять лет",
-    placeholders: ["Уход и процедуры", "Женщинам 30-45, которые…"],
-  },
-  {
     id: "realty",
     label: "Недвижимость",
-    sampleHook: "Эту квартиру смотрели сорок раз и не купили. Почему",
-    placeholders: ["Подбор квартир", "Семьям, которые переезжают"],
+    subtypes: [
+      { id: "realtor", prompt: "риелтор" },
+      { id: "broker", prompt: "брокер по недвижимости" },
+    ],
+    allowCustom: false,
   },
   {
-    id: "auto",
-    label: "Авто",
-    sampleHook: "Не бери этот пробег, даже если дёшево",
-    placeholders: ["Подбор авто с пробегом", "Тем, кто боится купить битую"],
+    id: "mlm",
+    label: "МЛМ / сетевой бизнес",
+    subtypes: [],
+    allowCustom: false,
   },
   {
-    id: "fitness",
-    label: "Фитнес и питание",
-    sampleHook: "Ты не толстеешь от еды после шести. Причина в другом",
-    placeholders: ["Программы питания", "Тем, кто сбрасывал и возвращал"],
-  },
-  {
-    id: "food",
-    label: "Кафе и еда",
-    sampleHook: "Почему дома кофе никогда не будет как в кафе",
-    placeholders: ["Кофейня у метро", "Тем, кто работает рядом"],
+    id: "blog",
+    label: "Личный блог / эксперт",
+    subtypes: [
+      { id: "personal", prompt: "личный блог о своей жизни", personal: true },
+      { id: "psychologist", prompt: "психолог" },
+      { id: "tarot", prompt: "таролог" },
+    ],
+    allowCustom: true,
   },
 ];
 
-export const DEFAULT_PLACEHOLDERS: [string, string] = [
-  "Например: консультации по питанию",
-  "Например: женщинам 30-45",
-];
+/** Сколько символов в своём подтипе («Другое»). */
+export const NICHE_SUBTYPE_MAX = 40;
+
+export function isNicheId(value: unknown): value is NicheId {
+  return typeof value === "string" && (NICHE_IDS as readonly string[]).includes(value);
+}
+
+/** Текущее направление по любому сохранённому значению: старые ниши - в «Личный блог / эксперт». */
+export function normalizeNicheId(value: unknown): NicheId | null {
+  if (isNicheId(value)) return value;
+  if (typeof value === "string" && (LEGACY_NICHE_IDS as readonly string[]).includes(value)) return "blog";
+  return null;
+}
+
+export function nicheById(id: NicheId): Niche {
+  return NICHES.find((n) => n.id === id)!;
+}
+
+/** Известный подтип направления или null (тогда значение - свой текст из «Другое»). */
+export function knownSubtype(niche: NicheId, subtype: string | null | undefined): NicheSubtype | null {
+  if (!subtype) return null;
+  return nicheById(niche).subtypes.find((s) => s.id === subtype) ?? null;
+}
+
+/** Чистит подтип: известный id, свой текст (если направление разрешает) или "". */
+export function cleanSubtype(niche: string | null | undefined, subtype: string | null | undefined): string {
+  if (!isNicheId(niche)) return "";
+  const raw = (subtype ?? "").replace(/\s+/g, " ").trim().slice(0, NICHE_SUBTYPE_MAX);
+  if (!raw) return "";
+  if (knownSubtype(niche, raw)) return raw;
+  return nicheById(niche).allowCustom ? raw : "";
+}
+
+/** Контекст для промптов генерации: «Личный блог / эксперт (психолог)». */
+export function nichePrompt(
+  niche: unknown,
+  subtype?: string | null,
+): {
+  id: NicheId;
+  label: string;
+  /** Подача про жизнь и личные истории. */
+  personal: boolean;
+} {
+  const id = normalizeNicheId(niche) ?? "blog";
+  const sub = cleanSubtype(id, subtype);
+  const known = knownSubtype(id, sub);
+  const detail = known ? known.prompt : sub;
+  const base = nicheById(id).label;
+  return { id, label: detail ? `${base} (${detail})` : base, personal: Boolean(known?.personal) };
+}
 
 export type PeriodId = "week" | "two" | "month";
 
@@ -121,6 +172,8 @@ export const HOOK_STATS = [
 /** Бриф заполняется один раз и дальше кормит все хуки и подписи. */
 export type Brief = {
   niche: NicheId | "";
+  /** Подтип направления: id из NICHES[].subtypes или свой текст («Другое»); "" - не выбран. */
+  nicheSubtype: string;
   product: string;
   audience: string;
   /** Слово «на все» ролики; по умолчанию — из профиля. */
@@ -139,6 +192,7 @@ export type Brief = {
 
 export const EMPTY_BRIEF: Brief = {
   niche: "",
+  nicheSubtype: "",
   product: "",
   audience: "",
   codeWord: "",
@@ -150,7 +204,7 @@ export const EMPTY_BRIEF: Brief = {
   notes: [],
 };
 
-/** Экраны кабинета. Онбординг показывается один раз, пока ниша не выбрана. */
+/** Экраны кабинета. Онбординг показывается один раз, пока направление не выбрано. */
 export type Screen =
   | "onboard"
   | "start"
@@ -204,7 +258,7 @@ export const MEME_CLIPS: MemeClip[] = [
   { id: "joy", title: "Внезапный восторг", mood: "получилось" },
 ];
 
-/** Заготовки фраз для первого кадра. Под нишу они дописываются при сборке. */
+/** Заготовки фраз для первого кадра. Под направление они дописываются при сборке. */
 export const MEME_LINES = [
   "Когда клиент пишет «а можно скидку»",
   "Когда пообещал выложить рилс каждый день",
@@ -212,45 +266,32 @@ export const MEME_LINES = [
   "Когда снял сторис, а звук не записался",
 ];
 
-/** Заготовки фраз для первого кадра по нишам: на них опирается генерация
- *  и они же идут в ролик, если генерация не удалась. До 60 символов. */
+/** Заготовки фраз для первого кадра по направлениям: на них опирается генерация
+ *  и они же идут в ролик, если генерация не удалась. До 60 символов.
+ *  ВРЕМЕННО: хуки «МЛМ» и «Личный блог / эксперт» - заглушки до хуков от клиента. */
 export const NICHE_HOOKS: Record<NicheId, { ru: string[]; en: string[] }> = {
-  expert: {
-    ru: ["Клиенты платят не за час консультации", "Три вопроса, которые я задаю каждому клиенту", "Почему советы из интернета не работают"],
-    en: ["Clients don't pay for the hour. Here's what for", "3 questions I ask every new client", "Why free advice online never works"],
-  },
-  beauty: {
-    ru: ["Эта ошибка в уходе старит на пять лет", "Что я никогда не нанесу на лицо", "Уход, который делают все. И зря"],
-    en: ["This skincare mistake adds five years", "What I'd never put on my face", "Everyone does this routine. Don't"],
-  },
   realty: {
     ru: ["Эту квартиру смотрели сорок раз. Почему не купили", "Не подписывай договор, пока не проверишь это", "Как мы сбили цену на миллион"],
     en: ["40 viewings, no buyer. Here's why", "Don't sign until you check this", "How we cut the price by 10%"],
   },
-  auto: {
-    ru: ["Не бери этот пробег, даже если дёшево", "Что продавец скрывает под ковриком", "Три минуты, чтобы понять: машина битая"],
-    en: ["Skip this mileage, even if it's cheap", "What sellers hide under the floor mat", "3 minutes to spot a crashed car"],
+  // ВРЕМЕННЫЕ хуки: заменить на хуки от клиента.
+  mlm: {
+    ru: ["Я думал, сетевой бизнес - это развод", "Почему моя команда растёт без уговоров", "Что я не говорю на презентациях"],
+    en: ["I thought network marketing was a scam", "Why my team grows without pushing", "What I never say at presentations"],
   },
-  fitness: {
-    ru: ["Ты не толстеешь от еды после шести", "Почему вес возвращается через месяц", "Я перестал считать калории. Вот что вышло"],
-    en: ["Eating after 6pm isn't why you gain", "Why the weight comes back in a month", "I stopped counting calories. Result:"],
-  },
-  food: {
-    ru: ["Почему дома кофе не будет как в кафе", "Что мы делаем с тестом за ночь", "Этот десерт заканчивается к обеду"],
-    en: ["Why home coffee never tastes like ours", "What we do to the dough overnight", "This dessert sells out by noon"],
+  // ВРЕМЕННЫЕ хуки: заменить на хуки от клиента.
+  blog: {
+    ru: ["Я долго молчал об этом. Рассказываю", "Один день, который поменял мой год", "Чему меня научила самая глупая ошибка"],
+    en: ["I kept quiet about this for too long", "One day that changed my whole year", "What my dumbest mistake taught me"],
   },
 };
 
 export const HOOK_MAX = 60;
 export type HookLang = "ru" | "en";
 
-export function isNicheId(value: unknown): value is NicheId {
-  return typeof value === "string" && NICHES.some((n) => n.id === value);
-}
-
-/** Хуки-заготовки под нишу по кругу: запасной путь, когда генерация не ответила. */
+/** Хуки-заготовки под направление по кругу: запасной путь, когда генерация не ответила. */
 export function fallbackHooks(niche: string | null | undefined, lang: HookLang, count: number): string[] {
-  const set = NICHE_HOOKS[isNicheId(niche) ? niche : "expert"][lang];
+  const set = NICHE_HOOKS[normalizeNicheId(niche) ?? "blog"][lang];
   return Array.from({ length: count }, (_, i) => set[i % set.length]!.slice(0, HOOK_MAX));
 }
 

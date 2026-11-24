@@ -1,6 +1,7 @@
 import { funnelCopyKey, isFunnelSourcePath } from "./funnel-clean";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { NICHE_IDS, type NicheId } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_SCENARIO_MAX, HOOK_TEXT_MAX, hookForVideo, normalizeCodeWord, optionalReward } from "./hook-text";
@@ -48,7 +49,7 @@ const inputSchema = z.object({
     )
     .min(1)
     .max(UPLOAD_MAX),
-  niche: z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]).nullable(),
+  niche: z.enum(NICHE_IDS).nullable(),
   lang: z.enum(["ru", "en"]),
   /** Простые (как раньше) или сценарные ролики. */
   style: z.enum(["simple", "scenario"]).default("simple"),
@@ -80,7 +81,7 @@ export async function queueRegularReelBatch(args: {
   supabase: BatchDb;
   userId: string;
   assets: readonly RegularBatchAsset[];
-  niche: "expert" | "beauty" | "realty" | "auto" | "fitness" | "food" | null;
+  niche: NicheId | null;
   lang: "ru" | "en";
   /** false - не добавлять исходники в библиотеку (они уже там). */
   remember?: boolean;

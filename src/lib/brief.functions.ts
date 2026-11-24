@@ -11,8 +11,9 @@ import {
   type InferredBrief,
 } from "./brief-infer";
 import { aiBrief } from "./brief-ai.server";
+import { NICHE_IDS, cleanSubtype } from "./cabinet-content";
 
-const nicheEnum = z.enum(["expert", "beauty", "realty", "auto", "fitness", "food"]);
+const nicheEnum = z.enum(NICHE_IDS);
 
 /** Сколько ждём сайт и сколько читаем с него. */
 const SITE_TIMEOUT_MS = 5000;
@@ -63,8 +64,8 @@ async function readSite(url: string): Promise<string> {
 }
 
 /**
- * Ниша, продукт, аудитория и обращение из пары слов о себе (+ сайт).
- * Модель выбирает нишу строго из списка; при любом сбое — разбор по ключевым
+ * Направление, продукт, аудитория и обращение из пары слов о себе (+ сайт).
+ * Модель выбирает направление строго из списка; при любом сбое — разбор по ключевым
  * словам, чтобы онбординг не застревал.
  */
 export const inferBrief = createServerFn({ method: "POST" })
@@ -100,6 +101,7 @@ export const saveBrief = createServerFn({ method: "POST" })
     z
       .object({
         niche: nicheEnum.nullable().default(null),
+        nicheSubtype: z.string().max(200).default(""),
         about: z.string().max(ABOUT_MAX).default(""),
         site: z.string().max(SITE_MAX).default(""),
         product: z.string().max(200).default(""),
@@ -111,7 +113,10 @@ export const saveBrief = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (data.niche) {
-      const { error } = await context.supabase.rpc("set_profile_niche", { p_niche: data.niche });
+      const { error } = await context.supabase.rpc("set_profile_niche", {
+        p_niche: data.niche,
+        p_subtype: cleanSubtype(data.niche, data.nicheSubtype) || null,
+      });
       if (error) console.error("save niche failed", error.message);
     }
     const { error } = await context.supabase.rpc("set_profile_brief", {

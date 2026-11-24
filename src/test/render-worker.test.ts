@@ -43,7 +43,7 @@ describe("render worker API", () => {
   });
   it("numbers sources from 1 with one-hour download links", async () => {
     const s = setup("claim");
-    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Клиенты платят не за час консультации", kind: "video" }] });
+    expect(await (await s.run()).json()).toEqual({ batch: { id, user_id: owner }, assets: [{ sequence: 1, file_name: "source.mp4", download_url: "https://storage.example/source", hook_text: "Я долго молчал об этом. Рассказываю", kind: "video" }] });
     expect(s.store.download).toHaveBeenCalledWith(`${owner}/source.mp4`, 3600);
   });
   it("does not sign cross-user source paths", async () => {
@@ -145,17 +145,24 @@ describe("render worker API", () => {
   });
   it("claim falls back to the niche preset when generation fails", async () => {
     const s = setup("claim");
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "realty", lang: "ru" });
+    const hooks = vi.fn().mockRejectedValue(new Error("gateway down"));
+    const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
+    expect(body.assets[0].hook_text).toBe("Эту квартиру смотрели сорок раз. Почему не купили");
+  });
+  it("claim reads an old niche from history as the personal blog / expert direction", async () => {
+    const s = setup("claim");
     s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
     const hooks = vi.fn().mockRejectedValue(new Error("gateway down"));
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
-    expect(body.assets[0].hook_text).toBe("Не бери этот пробег, даже если дёшево");
+    expect(body.assets[0].hook_text).toBe("Я долго молчал об этом. Рассказываю");
   });
   it("claim replaces generated hooks longer than 60 characters", async () => {
     const s = setup("claim");
-    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
+    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "realty", lang: "ru" });
     const hooks = vi.fn().mockResolvedValue(["x".repeat(61)]);
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
-    expect(body.assets[0].hook_text).toBe("Не бери этот пробег, даже если дёшево");
+    expect(body.assets[0].hook_text).toBe("Эту квартиру смотрели сорок раз. Почему не купили");
   });
   it("claim prefers the hook the user approved for the asset and skips generation", async () => {
     const s = setup("claim");

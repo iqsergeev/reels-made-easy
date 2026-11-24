@@ -34,7 +34,7 @@ function renderPreview(codeWords: boolean, onCodeWord = vi.fn(), onQueued = vi.f
         clips={clips}
         brief={{
           ...EMPTY_BRIEF,
-          niche: "expert",
+          niche: "blog",
           codeWord: "ГАЙД",
           codeWordMode: "single",
           codeWordReward: "чек-лист",

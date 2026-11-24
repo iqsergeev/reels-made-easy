@@ -36,6 +36,7 @@ import {
 } from "@/lib/reach-section.functions";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { CodeWordMode } from "@/lib/code-words";
+import { normalizeNicheId } from "@/lib/cabinet-content";
 
 export type ReachStudioData = {
   available: boolean;
@@ -694,7 +695,7 @@ export function ReachStudio({
     );
   }
 
-  const nicheId = (["expert", "beauty", "realty", "auto", "fitness", "food"] as const).find((n) => n === niche) ?? null;
+  const nicheId = normalizeNicheId(niche);
 
   return (
     <ReachStudioView

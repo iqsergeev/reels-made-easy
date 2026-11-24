@@ -63,7 +63,7 @@ function profile(props: Partial<ProfileSettingsProps> = {}) {
   const onConnect = vi.fn();
   wrap(
     <ProfileSettings
-      brief={{ ...EMPTY_BRIEF, niche: "expert" }}
+      brief={{ ...EMPTY_BRIEF, niche: "blog" }}
       onBriefChange={() => undefined}
       onBriefSave={() => undefined}
       username=""
@@ -138,7 +138,7 @@ describe("ProfileSettings", () => {
     expect(niche && insta && tiktok).toBeTruthy();
     expect(niche!.compareDocumentPosition(insta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(insta!.compareDocumentPosition(tiktok!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Ниша")).toBeInTheDocument();
+    expect(screen.getByText("Направление")).toBeInTheDocument();
     expect(screen.getByText("Соцсети")).toBeInTheDocument();
     expect(screen.getByText("Instagram")).toBeInTheDocument();
     expect(screen.getByText("TikTok")).toBeInTheDocument();

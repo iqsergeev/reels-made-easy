@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.56",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Вместо ниши теперь направление, и их три: недвижимость, МЛМ / сетевой бизнес и личный блог / эксперт",
+        "Внутри направления можно уточнить, кто ты: риелтор или брокер, психолог, таролог или свой вариант",
+        "Хуки и сценарные ролики пишутся с учётом этого уточнения, а для личного блога сценарии теперь про жизнь, а не про клиентов",
+      ],
+      en: [
+        "Niches are now called focus, and there are three: real estate, MLM / network marketing and personal blog / expert",
+        "Inside a focus you can say what exactly you do: realtor or broker, psychologist, tarot reader or your own option",
+        "Hooks and scenario reels take this into account, and personal blog stories are now about life, not clients",
+      ],
+    },
+  },
+  {
     version: "1.55",
     date: "2026-11-25",
     bullets: {
