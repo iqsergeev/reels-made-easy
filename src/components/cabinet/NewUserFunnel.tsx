@@ -47,6 +47,7 @@ import {
   type FunnelState,
   type FunnelStep,
 } from "@/lib/new-user-funnel";
+import { SHOW_TREND_AND_EXPERT_REELS, visibleFunnelBenefits } from "@/lib/features";
 import { useT } from "@/lib/cabinet-i18n";
 
 type LocalUpload = {
@@ -639,7 +640,9 @@ function BuildStep({
           </div>
         </div>
       )}
-      {outcome !== "failed" && <BuildBenefits items={t.funnel.benefits} />}
+      {outcome !== "failed" && (
+        <BuildBenefits items={visibleFunnelBenefits(t.funnel.benefits, SHOW_TREND_AND_EXPERT_REELS)} />
+      )}
     </section>
   );
 }

@@ -122,9 +122,12 @@ import { regularReadyItems } from "@/lib/regular-ready-items";
 import {
   DEFAULT_STUDIO_KIND,
   parseStudioKind,
+  resolveStudioKind,
   studioSearch,
+  visibleStudioKinds,
   type StudioKind,
 } from "@/lib/studio-kind";
+import { canSeeTrendAndExpertReels } from "@/lib/features";
 import {
   EMPTY_BRIEF,
   NICHES,
@@ -471,9 +474,19 @@ function CabinetPage() {
     setStudioKind(parseStudioKind(window.location.search));
   }, []);
 
+  useEffect(() => {
+    if (!loaded) return;
+    const allowed = resolveStudioKind(studioKind, canSeeTrendAndExpertReels(shown.admin));
+    if (allowed === studioKind) return;
+    setStudioKind(allowed);
+    const next = studioSearch(window.location.search, allowed);
+    window.history.replaceState({}, "", window.location.pathname + next);
+  }, [loaded, shown.admin, studioKind]);
+
   const changeStudioKind = (kind: StudioKind) => {
-    setStudioKind(kind);
-    const next = studioSearch(window.location.search, kind);
+    const allowed = resolveStudioKind(kind, canSeeTrendAndExpertReels(shown.admin));
+    setStudioKind(allowed);
+    const next = studioSearch(window.location.search, allowed);
     window.history.replaceState({}, "", window.location.pathname + next);
   };
 
@@ -1201,6 +1214,10 @@ function CabinetPage() {
   const nicheLabel = niche ? t.niches[niche.id].label : t.page.nicheNone;
   /** Новая партия заблокирована до оплаты. Сервер и база проверяют то же самое. */
   const locked = paymentRequired && plan !== "active";
+  const showTrendExpert = canSeeTrendAndExpertReels(shown.admin);
+  // Пока флаги не загрузились, не сбрасываем ?studio=reach|expert: иначе админ потеряет глубокую ссылку.
+  const effectiveStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
+  const studioTabs = visibleStudioKinds(showTrendExpert);
   const showSubscribeCta = canShowSubscribeCta({
     screen,
     hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
@@ -1218,7 +1235,7 @@ function CabinetPage() {
     // Воронку нового пользователя ничем не перебиваем: оплата - уже в кабинете.
     screen !== "onboard" &&
     // На закрытой вкладке «Охватные ролики» («Скоро») плашки нет.
-    !(studioKind === "reach" && !shown.reach && isReelsScreen(screen)) &&
+    !(effectiveStudioKind === "reach" && !shown.reach && isReelsScreen(screen)) &&
     !stickyCtaShown;
 
 
@@ -1446,7 +1463,7 @@ function CabinetPage() {
           )}
 
           {/* Вверху «Студии»: ниша и выбор «Включить автопилот» / «Создать видео». */}
-          {studioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
+          {effectiveStudioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
             <GalleryHooksStep
               nicheLabel={nicheLabel}
               hasNiche={Boolean(brief.niche)}
@@ -1471,11 +1488,11 @@ function CabinetPage() {
 
           {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
               В «Нарезке видео» подложки не нужны - блок не показываем. */}
-          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && studioKind !== "cuts" && (
+          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && (
             <SharedBackings
               store={backingStore}
               onUploadMore={
-                screen === "done" && studioKind === "regular" && (plan === "active" || demoRemaining > 0)
+                screen === "done" && effectiveStudioKind === "regular" && (plan === "active" || demoRemaining > 0)
                   ? () => startReadyUpload.current?.()
                   : undefined
               }
@@ -1483,10 +1500,15 @@ function CabinetPage() {
           )}
 
           {loaded && isReelsScreen(screen) && (
-            <StudioTypeTabs value={studioKind} onChange={changeStudioKind} reachSoon={loaded && !shown.reach} />
+            <StudioTypeTabs
+              value={effectiveStudioKind}
+              onChange={changeStudioKind}
+              reachSoon={loaded && !shown.reach}
+              visibleKinds={studioTabs}
+            />
           )}
 
-          {studioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
+          {effectiveStudioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
             <ReadyReelsGrid
               items={regularReadyItems(calendarItems, outputs, batch?.id)}
               captionPersistable={calendarCaptionEditable}
@@ -1529,7 +1551,7 @@ function CabinetPage() {
             />
           )}
 
-          {studioKind === "regular" && loaded && screen === "start" && (batch || latest?.status === "failed") && (
+          {effectiveStudioKind === "regular" && loaded && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
                 <span className="text-destructive">{t.page.lastFailed}</span>
@@ -1543,13 +1565,13 @@ function CabinetPage() {
             </div>
           )}
 
-          {studioKind === "regular" && loaded && screen === "start" && locked && (
+          {effectiveStudioKind === "regular" && loaded && screen === "start" && locked && (
             <DemoPaywall onOpenPlan={() => openProfile("plan")} />
           )}
 
 
 
-          {studioKind === "regular" && loaded && screen === "hooks" && clips.length > 0 && (
+          {effectiveStudioKind === "regular" && loaded && screen === "hooks" && clips.length > 0 && (
             <HookPreview
               clips={clips}
               brief={brief}
@@ -1567,7 +1589,7 @@ function CabinetPage() {
             />
           )}
 
-          {studioKind === "regular" && loaded && screen === "queued" &&
+          {effectiveStudioKind === "regular" && loaded && screen === "queued" &&
             (activeBatches.length ? (
               <BatchQueued
                 batches={activeBatches}
@@ -1582,9 +1604,9 @@ function CabinetPage() {
               </section>
             ))}
 
-          {studioKind === "regular" && screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
+          {effectiveStudioKind === "regular" && screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
-          {studioKind === "regular" && screen === "done" && batch && (
+          {effectiveStudioKind === "regular" && screen === "done" && batch && (
             <BatchReady
               plan={plan}
               period={activePeriod}
@@ -1627,9 +1649,9 @@ function CabinetPage() {
             />
           )}
 
-          {studioKind === "reach" && loaded && isReelsScreen(screen) && !shown.reach && <ReachReelsSoon />}
+          {effectiveStudioKind === "reach" && loaded && isReelsScreen(screen) && showTrendExpert && !shown.reach && <ReachReelsSoon />}
 
-          {studioKind === "reach" && loaded && isReelsScreen(screen) && shown.reach && (
+          {effectiveStudioKind === "reach" && loaded && isReelsScreen(screen) && showTrendExpert && shown.reach && (
             <ReachStudio
               // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
               key={plan === "active" ? "reach-active" : "reach-locked"}
@@ -1656,9 +1678,9 @@ function CabinetPage() {
             />
           )}
 
-          {studioKind === "expert" && loaded && isReelsScreen(screen) && <ExpertReelsStub />}
+          {effectiveStudioKind === "expert" && loaded && isReelsScreen(screen) && showTrendExpert && <ExpertReelsStub />}
 
-          {studioKind === "cuts" && loaded && isReelsScreen(screen) && (
+          {effectiveStudioKind === "cuts" && loaded && isReelsScreen(screen) && (
             // Только по подписке; владелец/админ - без неё (в режиме «как пользователь без подписки» - замок).
             <VideoCutsStudio
               locked={plan !== "active" && !(features.admin && !viewAsActive)}
@@ -1673,7 +1695,7 @@ function CabinetPage() {
           )}
 
           {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
-          {studioKind === "regular" && loaded && screen === "done" && activeBatches.length > 0 && (
+          {effectiveStudioKind === "regular" && loaded && screen === "done" && activeBatches.length > 0 && (
             <div className="mt-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
               <span>{t.page.stillInWork(activeBatches.length)}</span>
