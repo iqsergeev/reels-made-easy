@@ -1,5 +1,7 @@
 import {
+  cloneElement,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -69,10 +71,11 @@ import {
 } from "@/lib/cabinet-help";
 import {
   CHAT_HISTORY_AT,
-  CHAT_PAYWALL_AT,
   CHAT_VIDEOS_AT,
   orderChatTimeline,
 } from "@/lib/chat-timeline";
+import { jobCreatedAt } from "@/lib/chat-jobs";
+import { ChatVideoTimelineCtx, isTimelineHost } from "./chat-video-timeline-ctx";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { ChatHelpCard } from "./ChatHelpCard";
 
@@ -1044,7 +1047,7 @@ export function OnboardingChat({
   const iconBtn =
     "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted";
 
-  return (
+  const column = (
     <section
       className={cn(
         "onb-chat mx-auto flex w-full max-w-[640px] flex-col",
@@ -1412,52 +1415,15 @@ export function OnboardingChat({
             )}
           </>
         )}
-        {orderChatTimeline([
-          { id: "history", kind: "history", at: CHAT_HISTORY_AT },
-          { id: "videos", kind: "videos", at: CHAT_VIDEOS_AT },
-          ...helpTurns.map((turn) => ({ id: turn.id, kind: "turn" as const, at: turn.at })),
-          { id: "paywall", kind: "paywall", at: CHAT_PAYWALL_AT },
-        ]).map((item) => {
-          if (item.kind === "videos") {
-            return children ? <div key={item.id}>{children}</div> : null;
-          }
-          if (item.kind === "paywall") {
-            return afterHelp ? <div key={item.id}>{afterHelp}</div> : null;
-          }
-          if (item.kind === "turn") {
-            const turn = helpTurns.find((entry) => entry.id === item.id);
-            if (!turn) return null;
-            return (
-              <div key={turn.id} className="space-y-2" data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}>
-                <div className="flex flex-col items-end gap-1">
-                  {turn.section && turn.section !== "chat" && (
-                    <span
-                      data-testid="help-section-chip"
-                      className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
-                    >
-                      {t.chatFlow.sectionChip.replace(
-                        "{section}",
-                        HELP_SECTION_LABEL[turn.section][lang === "en" ? "en" : "ru"],
-                      )}
-                    </span>
-                  )}
-                  <UserBubble editLabel={C.edit}>{turn.user}</UserBubble>
-                </div>
-                {turn.answer ? (
-                  <>
-                    <BotBubble>{turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}</BotBubble>
-                    {turn.answer.kind === "cards" && (
-                      <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
-                    )}
-                  </>
-                ) : (
-                  <TypingDots label={busy?.label ?? C.typing} />
-                )}
-              </div>
-            );
-          }
-          return null;
-        })}
+        <ChatTimelineExtras
+          helpTurns={helpTurns}
+          fallbackVideos={isTimelineHost(children) ? null : children}
+          editLabel={C.edit}
+          typingLabel={busy?.label ?? C.typing}
+          lang={lang === "en" ? "en" : "ru"}
+          sectionChip={t.chatFlow.sectionChip}
+          onOpenCalendarDay={onOpenCalendarDay}
+        />
         <div ref={endRef} className="h-2" />
       </div>
 
@@ -1466,10 +1432,15 @@ export function OnboardingChat({
         className={cn(
           "relative z-20 -mx-4 mt-auto bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
           "before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent",
-          "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+          "pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
           variant === "tab" ? "shrink-0" : "sticky bottom-0",
         )}
       >
+        {afterHelp ? (
+          <div data-testid="chat-composer-pay" className="mb-2 max-h-[40vh] overflow-y-auto overscroll-contain">
+            {afterHelp}
+          </div>
+        ) : null}
         {variant === "tab" && away && (
           <div className="mb-2 flex justify-end">
             <button
@@ -1555,5 +1526,83 @@ export function OnboardingChat({
         onOpenPlan={onOpenPlan}
       />
     </section>
+
+  );
+  if (isTimelineHost(children)) return cloneElement(children, { wrap: column });
+  return column;
+}
+
+function ChatTimelineExtras({
+  helpTurns,
+  fallbackVideos,
+  editLabel,
+  typingLabel,
+  lang,
+  sectionChip,
+  onOpenCalendarDay,
+}: {
+  helpTurns: ChatHelpTurn[];
+  fallbackVideos: ReactNode;
+  editLabel: string;
+  typingLabel: string;
+  lang: "ru" | "en";
+  sectionChip: string;
+  onOpenCalendarDay?: ((day: string | null) => void) | undefined;
+}) {
+  const video = useContext(ChatVideoTimelineCtx);
+  const items = orderChatTimeline([
+    { id: "history", kind: "history" as const, at: CHAT_HISTORY_AT },
+    ...(video
+      ? video.jobs.map((job) => ({ id: job.key, kind: "job" as const, at: jobCreatedAt(job) }))
+      : fallbackVideos
+        ? [{ id: "videos", kind: "videos" as const, at: CHAT_VIDEOS_AT }]
+        : []),
+    ...helpTurns.map((turn) => ({ id: turn.id, kind: "turn" as const, at: turn.at })),
+  ]);
+  return (
+    <>
+      {items.map((item) => {
+        if (item.kind === "videos") {
+          return fallbackVideos ? <div key={item.id}>{fallbackVideos}</div> : null;
+        }
+        if (item.kind === "job") {
+          if (!video) return null;
+          const job = video.jobs.find((entry) => entry.key === item.id);
+          if (!job) return null;
+          return <video.JobBlock key={job.key} job={job} />;
+        }
+        if (item.kind === "turn") {
+          const turn = helpTurns.find((entry) => entry.id === item.id);
+          if (!turn) return null;
+          return (
+            <div key={turn.id} className="space-y-2" data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}>
+              <div className="flex flex-col items-end gap-1">
+                {turn.section && turn.section !== "chat" && (
+                  <span
+                    data-testid="help-section-chip"
+                    className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                  >
+                    {sectionChip.replace("{section}", HELP_SECTION_LABEL[turn.section][lang])}
+                  </span>
+                )}
+                <UserBubble editLabel={editLabel}>{turn.user}</UserBubble>
+              </div>
+              {turn.answer ? (
+                <>
+                  <BotBubble>{turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}</BotBubble>
+                  {turn.answer.kind === "cards" && (
+                    <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
+                  )}
+                </>
+              ) : (
+                <TypingDots label={typingLabel} />
+              )}
+            </div>
+          );
+        }
+        return null;
+      })}
+      {video?.afterJobs}
+    </>
   );
 }

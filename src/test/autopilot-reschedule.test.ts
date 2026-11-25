@@ -30,4 +30,17 @@ describe("slotted reels without a Zernio post", () => {
     const cabinet = readFileSync("src/lib/cabinet.functions.ts", "utf8");
     expect(cabinet).toMatch(/\.\.\.\[\.\.\.movedMissed\]\.filter\(\(id\) => !cutOutputs\.has\(id\)\)/);
   });
+
+  it("refill and cabinet load retry slotted reels that never got a Zernio post", () => {
+    const refill = readFileSync("src/lib/autopilot-refill.server.ts", "utf8");
+    expect(refill).toMatch(/scheduleSlottedAutopilotOutputs/);
+    const cabinet = readFileSync("src/lib/cabinet.functions.ts", "utf8");
+    expect(cabinet).toMatch(/scheduleSlottedAutopilotOutputs/);
+    const enable = readFileSync("src/lib/gallery-autopilot.functions.ts", "utf8");
+    const enableHandler = enable.split("if (!data.enabled)")[1] ?? "";
+    const scheduleIdx = enableHandler.indexOf("scheduleSlottedAutopilotOutputs");
+    const runIdx = enableHandler.indexOf("runGalleryAutopilot");
+    expect(scheduleIdx).toBeGreaterThan(-1);
+    expect(runIdx).toBeGreaterThan(scheduleIdx);
+  });
 });

@@ -3,7 +3,7 @@
  * списке по времени создания. Новое сообщение человека сразу встаёт в конец,
  * без промежуточной позиции над карточкой готового ролика.
  */
-export type ChatTimelineKind = "history" | "videos" | "turn" | "paywall";
+export type ChatTimelineKind = "history" | "videos" | "job" | "turn" | "paywall";
 
 export type ChatTimelineItem = {
   id: string;
@@ -14,11 +14,12 @@ export type ChatTimelineItem = {
 const KIND_TIE: Record<ChatTimelineKind, number> = {
   history: 0,
   videos: 1,
+  job: 1,
   turn: 2,
   paywall: 3,
 };
 
-/** Стабильный порядок: сначала по времени, при равенстве - история, ролики, ход, подписка. */
+/** Стабильный порядок: сначала по времени, при равенстве - история, ролики/заказы, ход, подписка. */
 export function orderChatTimeline(items: readonly ChatTimelineItem[]): ChatTimelineItem[] {
   return [...items].sort((a, b) => a.at - b.at || KIND_TIE[a.kind] - KIND_TIE[b.kind] || a.id.localeCompare(b.id));
 }

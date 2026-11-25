@@ -62,8 +62,8 @@ async function isPaidUser(userId: string): Promise<boolean> {
 
 function paidOnlyError(en: boolean): string {
   return en
-    ? "The extended intro is available with a subscription."
-    : "Расширенная распаковка доступна с подпиской.";
+    ? "Full unpacking is available with a subscription."
+    : "Полная распаковка доступна с подпиской.";
 }
 
 async function loadRow(userId: string): Promise<{ row: Row | null; missing: boolean }> {
@@ -225,7 +225,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
       );
     }
     if (loaded.missing)
-      return fail(en ? "Onboarding is not available yet." : "Онбординг пока недоступен.", "failed");
+      return fail(en ? "Unpacking is not available yet." : "Распаковка пока недоступна.", "failed");
     const row = loaded.row;
     const paid = await isPaidUser(context.userId);
     let state = applyOnboardingTier(parseOnboardingState(row?.state), paid);

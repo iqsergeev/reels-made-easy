@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.68",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Автопилот снова ставит в публикацию ролики, которые уже стоят в календаре, но пост не создался - ближайшие слоты не будут пропущены из-за сбоя постановки",
+        "Короткое знакомство без подписки называется «экспресс-распаковка», а полный разбор после оплаты - «полная распаковка»",
+        "Поле чата чуть выше нижнего края, кнопка подписки держится в этой же панели, а новые сообщения и статусы сборки ролика появляются в самом низу ленты",
+      ],
+      en: [
+        "Autopilot again schedules reels that already have a calendar slot but never got a post, so the next slots are not skipped after a scheduling glitch",
+        "The short free intro is now called Express unpacking, and the full review after payment is Full unpacking",
+        "The chat field sits a little higher, the subscribe button stays in that same bar, and new messages and video-build status appear at the very bottom of the thread",
+      ],
+    },
+  },
+  {
     version: "1.67",
     date: "2026-11-25",
     bullets: {
@@ -161,12 +177,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Под каждым заголовком и хуком в знакомстве теперь есть короткое описание ролика для Instagram и TikTok - его можно скопировать, а автопилот подставит его к ролику",
-        "Без подписки знакомство короткое: ты пишешь направление своими словами и сразу получаешь первые хуки, а расширенная распаковка и сборка роликов открываются с тарифом",
+        "Без подписки знакомство короткое: ты пишешь направление своими словами и сразу получаешь первые хуки, а полная распаковка и сборка роликов открываются с тарифом",
         "С подпиской чат идёт полностью: ссылки, уточнения, заголовки с описаниями и сборка трёх роликов. Если ты уже прошёл короткий чат, продолжим с твоих ответов, а не сначала",
       ],
       en: [
         "Each headline and hook in onboarding now has a short Instagram and TikTok caption you can copy, and Autopilot will use it on the reel",
-        "Without a subscription, onboarding is short: you describe your focus in your own words and get the first hooks, and the deeper intro plus building reels opens with a plan",
+        "Without a subscription, onboarding is short: you describe your focus in your own words and get the first hooks, and the full unpacking plus building reels opens with a plan",
         "With a subscription the chat is full: links, refinements, headlines with captions and a three-reel build. If you already did the short chat, we continue from your answers instead of starting over",
       ],
     },
