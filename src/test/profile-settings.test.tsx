@@ -120,29 +120,29 @@ describe("ProfileSettings", () => {
     expect(screen.getByText("Пришли по ссылке").nextSibling).toHaveTextContent("3");
     expect(screen.getByText("Оплатили").nextSibling).toHaveTextContent("1");
     expect(screen.getByText("Начислено").nextSibling).toHaveTextContent("795 ₽");
-    const insta = document.getElementById(profileAnchor("instagram"))!;
-    const tiktok = document.getElementById(profileAnchor("tiktok"))!;
-    const ref = document.getElementById(profileAnchor("referral"))!;
-    expect(insta.compareDocumentPosition(tiktok) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(tiktok.compareDocumentPosition(ref) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Соцсети - отдельный экран (v1.63): в «Профиле» их нет.
+    expect(document.getElementById(profileAnchor("instagram"))).toBeNull();
+    expect(document.getElementById(profileAnchor("referral"))).toBeTruthy();
     referral.summary = null;
   });
 
   it("holds niche and Instagram; referral is hidden without the flag; no plan section", async () => {
     referral.summary = null;
-    profile();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
-    const niche = document.getElementById(profileAnchor("niche"));
+    profile({ part: "socials" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Соцсети");
     const insta = document.getElementById(profileAnchor("instagram"));
     const tiktok = document.getElementById(profileAnchor("tiktok"));
-    expect(niche && insta && tiktok).toBeTruthy();
-    expect(niche!.compareDocumentPosition(insta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(insta!.compareDocumentPosition(tiktok!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByText("Направление")).toBeInTheDocument();
-    expect(screen.getByText("Соцсети")).toBeInTheDocument();
+    expect(insta && tiktok).toBeTruthy();
+    expect(document.getElementById(profileAnchor("niche"))).toBeNull();
     expect(screen.getByText("Instagram")).toBeInTheDocument();
     expect(screen.getByText("TikTok")).toBeInTheDocument();
     expect(screen.getAllByText("Не подключён").length).toBeGreaterThanOrEqual(2);
+    cleanup();
+    profile();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
+    expect(document.getElementById(profileAnchor("niche"))).toBeTruthy();
+    expect(document.getElementById(profileAnchor("instagram"))).toBeNull();
+    expect(screen.getByText("Направление")).toBeInTheDocument();
     // Блок «Реферальная ссылка» (и старая карточка «Скоро») у всех без флага скрыт полностью.
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("Реферальная ссылка")).toBeNull();
@@ -180,14 +180,14 @@ describe("ProfileSettings", () => {
   });
 
   it("shows a connected TikTok username without connect or disconnect buttons", () => {
-    profile({ tiktokUsername: "avatarsergeev" });
+    profile({ tiktokUsername: "avatarsergeev", part: "socials" });
     expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
     expect(screen.getByText(ru.socials.hint)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /TikTok/ })).toBeNull();
   });
 
   it("connects Instagram from the profile tab for paid users", () => {
-    const { onConnect } = profile({ autopostActive: true });
+    const { onConnect } = profile({ autopostActive: true, part: "socials" });
     fireEvent.click(screen.getByRole("button", { name: "Подключить Instagram" }));
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
@@ -289,8 +289,8 @@ describe("Studio gates to profile settings", () => {
     const onOpenPlan = vi.fn();
     wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    expect(screen.getByText("Тарифы и оплата - в «Подписке» в меню аккаунта.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
+    expect(screen.getByText("Подписку можно оформить прямо в чате.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Оформить подписку/ }));
     expect(onOpenPlan).toHaveBeenCalledTimes(1);
   });
 
@@ -324,7 +324,7 @@ describe("Studio gates to profile settings", () => {
   it("used-up demo: no plan cards in Studio, a button to the plan section", () => {
     const onOpenProfile = ready({ plan: "demo", demoRemaining: 0 });
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Оформить подписку/ }));
     expect(onOpenProfile).toHaveBeenCalledWith("plan");
   });
 });

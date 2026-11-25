@@ -69,7 +69,7 @@ function NavList({ items, collapsed, onPicked }: { items: SidebarItem[]; collaps
 /**
  * Общая навигация кабинета, как у чатов с ИИ: слева панель разделов. На компьютере
  * она сворачивается в узкую полосу иконок (состояние помнит localStorage), на телефоне -
- * шторка по кнопке в левом верхнем углу. Автопилот, направление, тема, аккаунт и
+ * шторка по кнопке в левом верхнем углу. Автопилот, направление, аккаунт и
  * тестовые кнопки владельца живут внизу панели, а не в шапке.
  * Окна подтверждения рисуются выше (z-[100]): панель - z-40, шторка - z-[90].
  */
@@ -80,7 +80,7 @@ export function CabinetSidebar({
   account,
 }: {
   items: SidebarItem[];
-  /** Развёрнутая панель: автопилот, направление, тема, тестовые кнопки. */
+  /** Развёрнутая панель: автопилот, направление, тестовые кнопки. Тема - только в «Настройках». */
   footer?: ReactNode;
   /** Свёрнутая полоса: только самое нужное иконками. */
   collapsedFooter?: ReactNode;
@@ -172,7 +172,6 @@ export function CabinetSidebar({
           <Menu className="size-5" aria-hidden="true" />
         </button>
         <Wordmark className="text-[17px]" />
-        <div className="ml-auto flex items-center pr-1">{account}</div>
       </div>
       {drawer && (
         <div className="fixed inset-0 z-[90] lg:hidden" data-testid="cabinet-drawer">
@@ -204,7 +203,21 @@ export function CabinetSidebar({
             <div className="min-h-0 flex-1 overflow-y-auto">
               <NavList items={items} collapsed={false} onPicked={() => setDrawer(false)} />
             </div>
-            <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">{footer}</div>
+            <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
+              {footer}
+              {/* Аватар с меню аккаунта - в самом низу шторки, как на компьютере. Меню рисуется
+                  поверх шторки (z-[110]); выбор пункта меню закрывает шторку. */}
+              {account ? (
+                <div
+                  data-testid="drawer-account"
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest?.("[role=menuitem]")) setDrawer(false);
+                  }}
+                >
+                  {account}
+                </div>
+              ) : null}
+            </div>
           </div>
         </div>
       )}

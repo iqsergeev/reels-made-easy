@@ -37,6 +37,9 @@ export type ChatVideoFlowProps = {
   jobs: ChatJob[];
   setJobs: Dispatch<SetStateAction<ChatJob[]>>;
   store: BackingLibrary;
+  /** Подложка из ленты под полем: новое «Создать видео» сразу собирается на ней. */
+  chosenBacking?: string | null;
+  onChosenUsed?: () => void;
   niche: NicheId | null;
   paid: boolean;
   email: string | null;
@@ -58,7 +61,7 @@ export type ChatVideoFlowProps = {
 
 /**
  * Ролики прямо в чате: «Создать видео» под хуком → подложка (своя или новая загрузка) →
- * та же серверная сборка, что в «Студии» (createReelBatch, демо-лимит и водяной знак) →
+ * та же серверная сборка, что в «Студии» (createReelBatch и демо-лимит) →
  * ход сборки сообщениями → готовые видео карточками, выбор и публикация. Подписка - тоже здесь.
  */
 export function ChatVideoFlow(p: ChatVideoFlowProps) {
@@ -132,6 +135,40 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
     if (readyCount > seenReady.current) onQueuedRef.current();
     seenReady.current = readyCount;
   }, [readyCount]);
+
+  // Подложка уже выбрана в ленте под полем: новое «Создать видео» собирается на ней без вопроса.
+  const autoBuilt = useRef(new Set<string>());
+  useEffect(() => {
+    const job = jobs[jobs.length - 1];
+    if (!job || job.stage !== "pick" || job.batchId || !p.chosenBacking || autoBuilt.current.has(job.key)) return;
+    const backing = store.backings.find((b) => b.path === p.chosenBacking);
+    if (!backing) return;
+    autoBuilt.current.add(job.key);
+    p.onChosenUsed?.();
+    void build(job, backing);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobs, p.chosenBacking, store.backings]);
+
+  // Готовый ролик закрепляем внизу чата, прямо над полем ввода: видно без прокрутки.
+  const readyKeys = jobs
+    .filter((j) => j.batchId && batches[j.batchId]?.status === "ready")
+    .map((j) => j.key)
+    .join(",");
+  const seenReadyKeys = useRef<string | null>(null);
+  useEffect(() => {
+    const prev = seenReadyKeys.current;
+    seenReadyKeys.current = readyKeys;
+    if (prev === null) return; // первая загрузка чата - не дёргаем
+    const fresh = readyKeys.split(",").filter((k) => k && !prev.split(",").includes(k));
+    const key = fresh[fresh.length - 1];
+    if (!key) return;
+    const raf = requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-job-key="${key}"] [data-testid=chat-ready]`)
+        ?.scrollIntoView({ block: "end", behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [readyKeys]);
 
   // Новое сообщение - прокручиваем к нему, как в мессенджере.
   const lastKey = jobs[jobs.length - 1]?.key;
@@ -265,7 +302,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
         const status = job.batchId ? (b?.status ?? "queued") : null;
         const last = i === jobs.length - 1;
         return (
-          <div key={job.key} ref={last ? lastJobRef : undefined} className="space-y-3 scroll-mt-4" data-testid="chat-video-job" data-stage={status ?? job.stage}>
+          <div key={job.key} ref={last ? lastJobRef : undefined} className="space-y-3 scroll-mt-4" data-job-key={job.key} data-testid="chat-video-job" data-stage={status ?? job.stage}>
             <UserBubble editLabel="">{F.ask(job.hook)}</UserBubble>
 
             {!job.batchId && job.stage === "pick" && (
@@ -377,15 +414,17 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
               </BotBubble>
             )}
             {status === "ready" && b && (
-              <BotBubble className="max-w-full">
-                <p>{F.ready}</p>
-                {!p.paid && <p className="mt-1 text-[13px] text-muted-foreground">{F.readyDemo}</p>}
-                <div className="mt-3 flex flex-wrap gap-3">
-                  {b.videos.map((v) => (
-                    <ChatVideoCard key={v.id} video={v} selected={selected.includes(v.id)} onToggle={() => toggle(v.id)} />
-                  ))}
-                </div>
-              </BotBubble>
+              <div data-testid="chat-ready" className="scroll-mb-44">
+                <BotBubble className="max-w-full">
+                  <p>{F.ready}</p>
+                  {!p.paid && <p className="mt-1 text-[13px] text-muted-foreground">{F.readyDemo}</p>}
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    {b.videos.map((v) => (
+                      <ChatVideoCard key={v.id} video={v} selected={selected.includes(v.id)} onToggle={() => toggle(v.id)} />
+                    ))}
+                  </div>
+                </BotBubble>
+              </div>
             )}
           </div>
         );

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Archive, ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -148,8 +148,6 @@ export function AutopostCalendar({
     const split = splitLibraryItems(items);
     return { ready: sortReadyItems(split.ready), archive: sortArchiveItems(split.archive) };
   }, [items]);
-  const libraryTabLabel = (id: LibraryTab) =>
-    id === "ready" ? t.library.ready : id === "calendar" ? t.library.calendar : t.library.archive;
   const [slotsEditor, setSlotsEditor] = useState<"day" | null>(null);
   const [cursor, setCursor] = useState(() => parseYearMonth(openDay ?? today));
   /** Этот день мы сами положили в историю — «Назад» в браузере его закроет. */
@@ -315,38 +313,46 @@ export function AutopostCalendar({
 
   return (
     <>
+      {/* Без переключателя разделов (v1.63): «Календарь» и «Библиотека» - отдельные пункты боковой
+          панели, архив - кнопка справа вверху «Библиотеки» со ссылкой назад. */}
+      {tab === "archive" && (
+        <button
+          type="button"
+          onClick={() => pickTab("ready")}
+          data-testid="library-back"
+          className="mb-2 inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full pr-3 text-[14px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t.library.title}
+        </button>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-[32px] leading-tight">{t.library.title}</h1>
+        <div className="min-w-0">
+          <h1 className="text-[32px] leading-tight">
+            {tab === "calendar" ? t.calendar.title : tab === "archive" ? t.library.archive : t.library.title}
+          </h1>
           {username && <p className="mt-1 text-muted-foreground">@{username}</p>}
         </div>
-        {!autopilot && autopostActive && username && (
-          <span className="inline-flex min-h-9 items-center rounded-full bg-peach px-4 text-[13px] font-bold text-peach-foreground">
-            {t.calendar.autopilot}
-          </span>
-        )}
-      </div>
-
-      <div
-        role="tablist"
-        aria-label={t.library.tabs}
-        className="mt-5 grid w-full max-w-[560px] grid-cols-3 gap-1 rounded-full border border-border bg-card p-1"
-      >
-        {LIBRARY_TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => pickTab(id)}
-            className={cn(
-              "min-h-10 cursor-pointer rounded-full px-2 text-[13px] font-semibold transition-colors sm:px-3 sm:text-sm",
-              tab === id ? "bg-peach text-peach-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {libraryTabLabel(id)}
-          </button>
-        ))}
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === "calendar" && !autopilot && autopostActive && username && (
+            <span className="inline-flex min-h-9 items-center rounded-full bg-peach px-4 text-[13px] font-bold text-peach-foreground">
+              {t.calendar.autopilot}
+            </span>
+          )}
+          {tab === "ready" && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-full px-4"
+              onClick={() => pickTab("archive")}
+              data-testid="library-archive"
+            >
+              <Archive aria-hidden="true" />
+              {t.library.archive}
+              {archiveItems.length > 0 && <span className="text-muted-foreground">{archiveItems.length}</span>}
+            </Button>
+          )}
+        </div>
       </div>
 
       {autopilot && (
@@ -399,7 +405,6 @@ export function AutopostCalendar({
         </div>
       ) : tab === "archive" ? (
         <div className="mt-6 flex w-full max-w-[420px] flex-col gap-2" role="tabpanel" aria-label={t.library.archiveTitle}>
-          <h2 className="text-[15px] font-semibold">{t.library.archiveTitle}</h2>
           {archiveItems.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t.library.archiveEmpty}</p>
           ) : (

@@ -207,6 +207,6 @@ describe("OnboardingChat tab", () => {
     expect(screen.getByRole("button", { name: ru.onboardingChat.profileRefine })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: ru.onboardingChat.profileButton })).toBeInTheDocument();
     // Поле ввода на итогах не пропадает: написанное уходит как уточнение.
-    expect(screen.getByPlaceholderText(ru.onboardingChat.resultsPlaceholder)).toBeInTheDocument();
+    expect(document.querySelector("[data-testid=onb-composer] textarea")?.getAttribute("placeholder")).toBe("");
   });
 });

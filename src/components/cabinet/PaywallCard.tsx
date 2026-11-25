@@ -40,6 +40,8 @@ export function PaywallCard({
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Счёт через API не создался: страница оплаты оффера, на ней нужно указать почту аккаунта.
+  const [direct, setDirect] = useState<string | null>(null);
 
   async function pay() {
     if (!agreed) {
@@ -61,6 +63,11 @@ export function PaywallCard({
         kind: "subscription",
       },
     });
+    if (result.ok && result.direct) {
+      setBusy(false);
+      setDirect(result.paymentUrl);
+      return;
+    }
     if (result.ok) {
       window.location.href = result.paymentUrl;
       return;
@@ -137,6 +144,18 @@ export function PaywallCard({
         </span>
       </label>
 
+      {direct && email && (
+        <div role="status" data-testid="paywall-direct" className="mt-4 rounded-xl border border-border bg-background p-3 text-sm">
+          <p>{t.paywall.direct(email)}</p>
+          <a
+            href={direct}
+            data-testid="paywall-direct-go"
+            className="mt-3 inline-flex h-10 items-center justify-center rounded-xl bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90"
+          >
+            {t.paywall.directGo}
+          </a>
+        </div>
+      )}
       {error && (
         <p role="alert" className="mt-4 text-sm text-destructive">
           {error}

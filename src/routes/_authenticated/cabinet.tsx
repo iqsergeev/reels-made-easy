@@ -28,8 +28,8 @@ import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/cha
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
-import { ThemeToggle } from "@/components/landing/PageControls";
 import { AccountMenu } from "@/components/cabinet/AccountMenu";
+import { useChatBackingsDock } from "@/components/cabinet/ChatBackingsDock";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
 import { NewUserFunnel } from "@/components/cabinet/NewUserFunnel";
@@ -265,6 +265,13 @@ function CabinetPage() {
   const [connectSubmittingId, setConnectSubmittingId] = useState<string | null>(null);
   /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
+  // «Профиль» и «Соцсети» - разные пункты боковой панели, один экран "profile" с двумя частями.
+  const [profilePart, setProfilePart] = useState<"profile" | "socials">("profile");
+  const SOCIAL_SECTIONS: readonly ProfileSection[] = ["instagram", "tiktok", "facebook"];
+  useEffect(() => {
+    if (profileFocus) setProfilePart(SOCIAL_SECTIONS.includes(profileFocus) ? "socials" : "profile");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileFocus]);
   /** Онбординг-чат поверх кабинета: «Пройти онбординг заново» в «Профиле». */
   const [onboardingOpen, setOnboardingOpen] = useState<null | "fresh" | "refine">(null);
   const extendOffered = useRef(false);
@@ -417,6 +424,9 @@ function CabinetPage() {
   const [funnel, setFunnel] = useState<FunnelState>(FUNNEL_START);
   const userIdRef = useRef<string | null>(null);
   const backingStore = useBackingLibrary(studioSeen, { lang });
+  // Подложка, выбранная в ленте под полем чата: на ней соберётся следующее «Создать видео».
+  const [chosenBacking, setChosenBacking] = useState<string | null>(null);
+  const backingsDock = useChatBackingsDock(backingStore, chosenBacking, setChosenBacking);
   const reloadBackings = backingStore.reload;
   const [optimisticReach, setOptimisticReach] = useState(0);
   const [reachWave, setReachWave] = useState(0);
@@ -1331,6 +1341,7 @@ function CabinetPage() {
   /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
   const openProfile = (section: ProfileTarget | null = null) => {
     if (section === "plan") return openSubscription();
+    setProfilePart(section && SOCIAL_SECTIONS.includes(section) ? "socials" : "profile");
     go("profile");
     if (section) setProfileFocus(section);
     else window.scrollTo({ top: 0 });
@@ -1543,11 +1554,11 @@ function CabinetPage() {
   const sidebarItems: SidebarItem[] = [
     { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: () => { setChatPaywall(false); go("chat"); } },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
-    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab === "ready", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
+    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); } },
-    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile", onSelect: () => openProfile() },
-    { id: "socials", label: t.nav.socials, icon: Share2, active: false, onSelect: () => openProfile("instagram") },
+    { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); } },
+    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart === "profile", onSelect: () => openProfile() },
     { id: "settings", label: t.nav.settings, icon: SettingsIcon, active: screen === "settings", onSelect: openAccountSettings },
     { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "chat" && chatPaywall, onSelect: openSubscription },
   ];
@@ -1577,9 +1588,6 @@ function CabinetPage() {
             {loaded && screen !== "onboard" && (
               <NicheHeaderButton label={nicheLabel} onOpen={() => openProfile("niche")} variant="sidebar" />
             )}
-            <div className="flex items-center gap-2 px-1">
-              <ThemeToggle />
-            </div>
             {viewAsActive ? null : (
               <OwnerTestBar
                 variant="sidebar"
@@ -1591,7 +1599,6 @@ function CabinetPage() {
             )}
           </>
         }
-        collapsedFooter={<ThemeToggle />}
         account={
           <AccountMenu
             onSettings={screen === "onboard" ? undefined : openAccountSettings}
@@ -2079,10 +2086,14 @@ function CabinetPage() {
               onDone={(b) => patchBrief(b)}
               nav={chatNav}
               onCreateVideo={(hook) => setChatJobs((list) => [...list, newChatJob(hook)])}
+              composerLead={backingsDock.button}
+              composerBelow={backingsDock.below}
             >
               <ChatVideoFlow
                 jobs={chatJobs}
                 setJobs={setChatJobs}
+                chosenBacking={chosenBacking}
+                onChosenUsed={() => setChosenBacking(null)}
                 store={backingStore}
                 niche={brief.niche || null}
                 paid={plan === "active"}
@@ -2126,6 +2137,7 @@ function CabinetPage() {
 
           {loaded && screen === "profile" && (
             <ProfileSettings
+              part={profilePart}
               {...(autopilotPanel
                 ? {
                     autopilot: {

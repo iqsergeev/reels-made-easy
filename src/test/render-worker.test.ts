@@ -202,62 +202,15 @@ describe("render worker API", () => {
     const s = setup("claim"); s.store.claim.mockRejectedValue(new Error("private database detail"));
     const response = await s.run(); expect(response.status).toBe(500); expect(await response.json()).toEqual({ error: "Worker operation failed" });
   });
-  it("claim adds watermark_text for a demo account in the batch language", async () => {
-    const s = setup("claim");
-    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
-    const hasActivePlan = vi.fn().mockResolvedValue(false);
-    (s.store as WorkerStore).hasActivePlan = hasActivePlan;
-    const body = await (await s.run()).json();
-    expect(hasActivePlan).toHaveBeenCalledWith(owner);
-    expect(body.watermark_text).toBe("Хитрые Reels · демо");
-    expect(body.batch).toEqual({ id, user_id: owner });
-  });
-  it("claim uses the English demo watermark when the batch language is en", async () => {
-    const s = setup("claim");
-    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", lang: "en" });
-    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
-    const body = await (await s.run()).json();
-    expect(body.watermark_text).toBe("Clever Reels · demo");
-  });
-  it("claim omits watermark_text for an active subscription", async () => {
-    const s = setup("claim");
-    const hasActivePlan = vi.fn().mockResolvedValue(true);
-    (s.store as WorkerStore).hasActivePlan = hasActivePlan;
-    const body = await (await s.run()).json();
-    expect(hasActivePlan).toHaveBeenCalledWith(owner);
-    expect(body).not.toHaveProperty("watermark_text");
-  });
-  it("claim omits watermark_text for the first build from the new-user funnel", async () => {
-    const s = setup("claim");
-    s.store.assets.mockResolvedValue([{ object_path: `${owner}/funnel/abc-source.mp4`, file_name: "source.mp4" }]);
-    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
-    const earlierBatches = vi.fn().mockResolvedValue(0);
-    (s.store as WorkerStore).earlierBatches = earlierBatches;
-    const body = await (await s.run()).json();
-    expect(earlierBatches).toHaveBeenCalledWith(owner, id);
-    expect(body).not.toHaveProperty("watermark_text");
-  });
-  it("claim keeps the demo watermark for funnel videos used after the first build", async () => {
-    const s = setup("claim");
-    s.store.assets.mockResolvedValue([{ object_path: `${owner}/reach/funnel-ab12cd34-source.mp4`, file_name: "source.mp4" }]);
-    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
-    (s.store as WorkerStore).earlierBatches = vi.fn().mockResolvedValue(1);
-    expect((await (await s.run()).json()).watermark_text).toBe("Хитрые Reels · демо");
-  });
-  it("claim keeps the demo watermark for regular cabinet uploads and does not count batches", async () => {
-    const s = setup("claim");
-    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
-    const earlierBatches = vi.fn().mockResolvedValue(0);
-    (s.store as WorkerStore).earlierBatches = earlierBatches;
-    expect((await (await s.run()).json()).watermark_text).toBe("Хитрые Reels · демо");
-    expect(earlierBatches).not.toHaveBeenCalled();
-  });
-  it("claim keeps the demo watermark when the batch count read fails", async () => {
-    const s = setup("claim");
-    s.store.assets.mockResolvedValue([{ object_path: `${owner}/funnel/abc-source.mp4`, file_name: "source.mp4" }]);
-    (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(false);
-    (s.store as WorkerStore).earlierBatches = vi.fn().mockRejectedValue(new Error("db"));
-    expect((await (await s.run()).json()).watermark_text).toBe("Хитрые Reels · демо");
+  it("claim never sends watermark_text: demo, paid or funnel", async () => {
+    for (const paid of [false, true]) {
+      const s = setup("claim");
+      s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "auto", lang: "ru" });
+      (s.store as WorkerStore).hasActivePlan = vi.fn().mockResolvedValue(paid);
+      const body = await (await s.run()).json();
+      expect(body).not.toHaveProperty("watermark_text");
+      expect(body.batch).toEqual({ id, user_id: owner });
+    }
   });
 });
 import { scheduleSlots } from "@/lib/cabinet-content";

@@ -41,32 +41,31 @@ describe("«Библиотека»", () => {
     expect(en.nav.library).toBe("Library");
   });
 
-  it("сначала вкладка «Готовые ролики», потом «Календарь»; по умолчанию открыты готовые", () => {
+  it("без переключателя: «Библиотека» - готовые ролики и кнопка «Архив», «Календарь» - только календарь", () => {
+    const items = [
+      item("a", "2026-11-17T10:00:00+03:00", "Старый хук"),
+      item("b", "2026-11-18T10:00:00+03:00", "Новый хук"),
+    ];
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <AutopostCalendar
-          items={[
-            item("a", "2026-11-17T10:00:00+03:00", "Старый хук"),
-            item("b", "2026-11-18T10:00:00+03:00", "Новый хук"),
-          ]}
-          autopostActive={false}
-          onOpenProfile={() => {}}
-          onCreate={() => {}}
-          now={now}
-        />
+        <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Библиотека");
-    const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((t) => t.textContent)).toEqual(["Готовые ролики", "Календарь", "Архив"]);
-    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.getByRole("button", { name: /Архив/ })).toBeInTheDocument();
     expect(screen.getByText("2 ролика")).toBeInTheDocument();
     expect(screen.queryByLabelText("Предыдущий месяц")).toBeNull();
-
-    fireEvent.click(tabs[1]!);
-    expect(screen.getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
+    cleanup();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar tab="calendar" items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
+      </LangProvider>,
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Календарь");
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /Архив/ })).toBeNull();
     expect(screen.getByRole("button", { name: ru.calendar.prevMonth })).toBeInTheDocument();
-    // Строки «09:00, 13:00 и 18:00 по Москве · Изменить время» под заголовком нет.
     expect(screen.queryByText(/по Москве/)).toBeNull();
   });
 
@@ -119,8 +118,9 @@ describe("«Библиотека»", () => {
     expect(screen.getByText("Ждёт публикации")).toBeInTheDocument();
     expect(screen.queryByText("Вышел в Instagram")).toBeNull();
 
-    fireEvent.click(screen.getByRole("tab", { name: ru.library.archive }));
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(ru.library.archiveTitle);
+    fireEvent.click(screen.getByRole("button", { name: /Архив/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(ru.library.archive);
+    expect(screen.getByRole("button", { name: "Библиотека" })).toBeInTheDocument();
     expect(screen.getByText("Вышел в Instagram")).toBeInTheDocument();
     expect(screen.queryByText("Ждёт публикации")).toBeNull();
     expect(screen.getByText(ru.library.archiveCount(1))).toBeInTheDocument();
@@ -132,7 +132,7 @@ describe("«Библиотека»", () => {
         <AutopostCalendar items={[]} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
-    fireEvent.click(screen.getByRole("tab", { name: ru.library.archive }));
+    fireEvent.click(screen.getByRole("button", { name: /Архив/ }));
     expect(screen.getByText(ru.library.archiveEmpty)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ru.calendar.emptyAction })).toBeNull();
   });
