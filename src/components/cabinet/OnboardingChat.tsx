@@ -732,6 +732,21 @@ export function OnboardingChat({
     });
   }, [variant, state, busy, act, C.typing]);
 
+  useEffect(() => {
+    if (!composeRequest) return;
+    const req = composeRequest;
+    onComposeConsumed?.();
+    if (req.autoSend && req.text.trim()) {
+      sendRef.current(req.text, {
+        ...(req.section ? { section: req.section } : {}),
+        ...(req.context ? { context: req.context } : {}),
+      });
+    } else {
+      if (req.text) setText(req.text);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [composeRequest, onComposeConsumed]);
+
   if (loadFailed) {
     return (
       <div
@@ -944,21 +959,6 @@ export function OnboardingChat({
 
   };
   sendRef.current = send;
-
-  useEffect(() => {
-    if (!composeRequest) return;
-    const req = composeRequest;
-    onComposeConsumed?.();
-    if (req.autoSend && req.text.trim()) {
-      sendRef.current(req.text, {
-        ...(req.section ? { section: req.section } : {}),
-        ...(req.context ? { context: req.context } : {}),
-      });
-    } else {
-      if (req.text) setText(req.text);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    }
-  }, [composeRequest, onComposeConsumed]);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
