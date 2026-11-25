@@ -66,8 +66,22 @@ import {
   type HelpContext,
   type HelpSection,
 } from "@/lib/cabinet-help";
+import {
+  CHAT_HISTORY_AT,
+  CHAT_PAYWALL_AT,
+  CHAT_VIDEOS_AT,
+  orderChatTimeline,
+} from "@/lib/chat-timeline";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { ChatHelpCard } from "./ChatHelpCard";
+
+type ChatHelpTurn = {
+  id: string;
+  at: number;
+  user: string;
+  section?: HelpSection;
+  answer?: HelpAnswer;
+};
 
 type Action = OnboardingChatAction;
 
@@ -564,7 +578,7 @@ export function OnboardingChat({
   const autoRef = useRef<string>("");
   const doneRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
-  const [helpTurns, setHelpTurns] = useState<Array<{ id: string; user: string; section?: HelpSection; answer: HelpAnswer }>>([]);
+  const [helpTurns, setHelpTurns] = useState<ChatHelpTurn[]>([]);
   const sendRef = useRef<(value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => void>(() => {});
 
   const act = useCallback(
@@ -677,7 +691,7 @@ export function OnboardingChat({
     initialState,
   ]);
 
-  const scrollToBottom = (smooth = true) => {
+  const scrollToBottom = (smooth = false) => {
     const el = scrollerRef.current;
     if (!el) return;
     if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
@@ -694,7 +708,7 @@ export function OnboardingChat({
     const el = scrollerRef.current;
     if (!el) return;
     const maybe = () => {
-      if (pinnedToBottom.current) scrollToBottom(true);
+      if (pinnedToBottom.current) scrollToBottom(false);
     };
     const mo = new MutationObserver(maybe);
     mo.observe(el, { childList: true, subtree: true, characterData: true });
@@ -923,9 +937,15 @@ export function OnboardingChat({
     const helpSection = meta?.section && isHelpSection(meta.section) ? meta.section : undefined;
     const shouldHelp = Boolean(helpSection && helpSection !== "chat") || isHelpIntent(v);
     if (shouldHelp) {
+      const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const at = Date.now();
+      setHelpTurns((cur) => [
+        ...cur,
+        { id: turnId, at, user: v, ...(helpSection ? { section: helpSection } : {}) },
+      ]);
+      setBusy({ label: C.typing });
+      setError(null);
       void (async () => {
-        setBusy({ label: C.typing, echo: v });
-        setError(null);
         try {
           const ctx = {
             section: (helpSection ?? "chat") as HelpSection,
@@ -933,20 +953,22 @@ export function OnboardingChat({
           };
           const res = await askCabinetHelp({ data: { question: v.slice(0, 500), context: ctx } });
           if (!res.ok) {
+            setHelpTurns((cur) => cur.filter((turn) => turn.id !== turnId));
             setError(res.error);
             restore(null);
             return;
           }
           if (res.intent === "hooks") {
+            setHelpTurns((cur) => cur.filter((turn) => turn.id !== turnId));
             setBusy(null);
             submitAnswer();
             return;
           }
-          setHelpTurns((cur) => [
-            ...cur,
-            { id: `${Date.now()}-${cur.length}`, user: v, ...(helpSection ? { section: helpSection } : {}), answer: res.answer },
-          ]);
+          setHelpTurns((cur) =>
+            cur.map((turn) => (turn.id === turnId ? { ...turn, answer: res.answer } : turn)),
+          );
         } catch {
+          setHelpTurns((cur) => cur.filter((turn) => turn.id !== turnId));
           setError(C.unavailable);
           restore(null);
         } finally {
@@ -1134,7 +1156,7 @@ export function OnboardingChat({
             </BotBubble>
           )}
         {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
-        {busy && <TypingDots label={busy.label} />}
+        {busy && busy.echo && <TypingDots label={busy.label} />}
         {error && (
           <div className="flex justify-start" role="alert">
             <div
@@ -1363,30 +1385,52 @@ export function OnboardingChat({
             )}
           </>
         )}
-        {children}
-        {helpTurns.map((turn) => (
-          <div key={turn.id} className="space-y-2">
-            <div className="flex flex-col items-end gap-1">
-              {turn.section && turn.section !== "chat" && (
-                <span
-                  data-testid="help-section-chip"
-                  className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
-                >
-                  {t.chatFlow.sectionChip.replace(
-                    "{section}",
-                    HELP_SECTION_LABEL[turn.section][lang === "en" ? "en" : "ru"],
+        {orderChatTimeline([
+          { id: "history", kind: "history", at: CHAT_HISTORY_AT },
+          { id: "videos", kind: "videos", at: CHAT_VIDEOS_AT },
+          ...helpTurns.map((turn) => ({ id: turn.id, kind: "turn" as const, at: turn.at })),
+          { id: "paywall", kind: "paywall", at: CHAT_PAYWALL_AT },
+        ]).map((item) => {
+          if (item.kind === "videos") {
+            return children ? <div key={item.id}>{children}</div> : null;
+          }
+          if (item.kind === "paywall") {
+            return afterHelp ? <div key={item.id}>{afterHelp}</div> : null;
+          }
+          if (item.kind === "turn") {
+            const turn = helpTurns.find((entry) => entry.id === item.id);
+            if (!turn) return null;
+            return (
+              <div key={turn.id} className="space-y-2" data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}>
+                <div className="flex flex-col items-end gap-1">
+                  {turn.section && turn.section !== "chat" && (
+                    <span
+                      data-testid="help-section-chip"
+                      className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                    >
+                      {t.chatFlow.sectionChip.replace(
+                        "{section}",
+                        HELP_SECTION_LABEL[turn.section][lang === "en" ? "en" : "ru"],
+                      )}
+                    </span>
                   )}
-                </span>
-              )}
-              <UserBubble editLabel={C.edit}>{turn.user}</UserBubble>
-            </div>
-            <BotBubble>{turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}</BotBubble>
-            {turn.answer.kind === "cards" && (
-              <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
-            )}
-          </div>
-        ))}
-        {afterHelp}
+                  <UserBubble editLabel={C.edit}>{turn.user}</UserBubble>
+                </div>
+                {turn.answer ? (
+                  <>
+                    <BotBubble>{turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}</BotBubble>
+                    {turn.answer.kind === "cards" && (
+                      <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
+                    )}
+                  </>
+                ) : (
+                  <TypingDots label={busy?.label ?? C.typing} />
+                )}
+              </div>
+            );
+          }
+          return null;
+        })}
         <div ref={endRef} className="h-2" />
       </div>
 

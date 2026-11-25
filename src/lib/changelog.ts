@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.65",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Новое сообщение в чате сразу появляется в самом низу, под готовым роликом, и больше не всплывает над ним на мгновение",
+        "На телефоне «Чат» убран из меню: открывается кнопкой в нижней панели. В меню снова есть «Профиль»: почта, подписка, соцсети, режим Reels, музыка и выход",
+        "В карточке подписки - полный и точный список того, что входит в 1 590 ₽/мес, с лимитами как в кабинете",
+      ],
+      en: [
+        "A new chat message now appears at the very bottom, under the ready reel, and no longer flashes above it first",
+        "On the phone, Chat is gone from the menu: open it from the bottom bar. Profile is back: email, subscription, socials, Reels mode, music and sign out",
+        "The subscription card lists everything included in 1,590 ₽/mo, with the same limits as in the dashboard",
+      ],
+    },
+  },
+  {
     version: "1.64",
     date: "2026-11-25",
     bullets: {

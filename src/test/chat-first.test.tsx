@@ -67,6 +67,24 @@ describe("CabinetSidebar", () => {
     expect(onChat).toHaveBeenCalled();
     expect(screen.queryByTestId("cabinet-drawer")).toBeNull();
   });
+
+  it("hides mobileHidden items in the phone drawer but keeps them in the desktop rail", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar
+          items={[
+            { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: vi.fn(), mobileHidden: true },
+            { id: "profile", label: "Профиль", icon: Wand2, active: false, onSelect: vi.fn() },
+          ]}
+        />
+      </LangProvider>,
+    );
+    expect(screen.getByTestId("cabinet-sidebar").querySelector('[data-nav="chat"]')).toBeTruthy();
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    const drawer = screen.getByTestId("cabinet-drawer");
+    expect(drawer.querySelector('[data-nav="chat"]')).toBeNull();
+    expect(drawer.querySelector('[data-nav="profile"]')).toBeTruthy();
+  });
 });
 
 describe("chat jobs storage", () => {

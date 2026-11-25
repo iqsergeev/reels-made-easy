@@ -174,8 +174,13 @@ describe("localized helpers", () => {
   it("subscription checkout names the 1 590 ₽ price", () => {
     expect(ru.paywall.subscribeFor(SUBSCRIPTION_PRICE)).toBe("Оформить подписку за 1 590 ₽");
     expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for $19.40");
-    expect(ru.paywall.includes(3)).toContain("Автопубликация - отдельно, 600 ₽/мес за аккаунт");
-    expect(en.paywall.includes(3)).toContain("Autoposting - extra $7.32/mo per account");
+    expect(ru.paywall.includes(3)).toContain("Автопубликация в подключенный аккаунт - отдельно, 600 ₽/мес за аккаунт");
+    expect(en.paywall.includes(3)).toContain("Autoposting to a connected account is extra - $7.32/mo per account");
+    expect(ru.paywall.includes(3)[0]).toContain("до 42 роликов: 14 подложек, по 3 хука");
+    expect(ru.paywall.includes(3).join(" ")).not.toContain("без лимита - до");
+    expect(ru.paywall.includesNote).toContain("до 3 подложек суммарно");
+    expect(en.paywall.includesNote).toContain("up to 3 backing clips in total");
+    expect(ru.paywall.includes(3).join(" ")).not.toMatch(/[—–]/);
   });
   it("server errors are shown in the selected language", () => {
     expect(ru.serverError("Ролики не найдены.")).toBe("Ролики не найдены.");

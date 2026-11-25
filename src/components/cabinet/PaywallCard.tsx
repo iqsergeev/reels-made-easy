@@ -108,6 +108,9 @@ export function PaywallCard({
           </li>
         ))}
       </ul>
+      <p className="mt-3 text-[13px] leading-snug text-muted-foreground" data-testid="paywall-includes-note">
+        {t.paywall.includesNote}
+      </p>
 
       <div className="mt-4 flex flex-wrap gap-2">
         {methods.map((id) => {

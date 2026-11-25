@@ -12,6 +12,8 @@ export type SidebarItem = {
   onSelect: () => void;
   /** Маленький счётчик (например, ролики в работе). */
   badge?: number | undefined;
+  /** Скрыть пункт в телефонной шторке (на компьютере он остаётся). */
+  mobileHidden?: boolean | undefined;
 };
 
 /** Ключ состояния «свёрнута / развёрнута» в localStorage - одно на все экраны кабинета. */
@@ -203,7 +205,7 @@ export function CabinetSidebar({
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-              <NavList items={items} collapsed={false} onPicked={() => setDrawer(false)} />
+              <NavList items={items.filter((it) => !it.mobileHidden)} collapsed={false} onPicked={() => setDrawer(false)} />
             </div>
             <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
               <div
