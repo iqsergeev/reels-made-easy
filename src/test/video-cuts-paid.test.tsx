@@ -57,7 +57,7 @@ describe("video cuts: paid only", () => {
     expect(screen.getByText("Нарезка видео - в подписке")).toBeInTheDocument();
     const input = document.getElementById("video-cut-url-locked") as HTMLInputElement;
     expect(input.closest("fieldset")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: /Выбрать тариф/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Оформить подписку/ }));
     expect(onOpenPlan).toHaveBeenCalledOnce();
   });
 });

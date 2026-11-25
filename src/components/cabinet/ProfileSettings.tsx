@@ -47,6 +47,8 @@ export type ProfileSettingsProps = {
   /** «Уточнить»: открыть шаг уточнения пройденного чата. */
   onRefineOnboarding?: (() => void) | undefined;
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
+  /** "socials" - отдельный экран «Соцсети» (только подключение сетей), "profile" - всё остальное. */
+  part?: "profile" | "socials";
   autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void }) | undefined;
 };
 
@@ -57,6 +59,41 @@ export type ProfileSettingsProps = {
  */
 export function ProfileSettings(p: ProfileSettingsProps) {
   const t = useT();
+  const part = p.part ?? "profile";
+
+  const socials = (
+    <SocialNetworksCard
+      accounts={{
+        instagram: {
+          username: p.username,
+          busy: p.igBusy ?? false,
+          error: p.igError ?? null,
+          errorText: p.igErrorText ?? null,
+          onConnect: p.onConnect,
+          onDisconnect: p.onDisconnect,
+          connectEnabled: p.autopostActive,
+          musicAccess: p.igMusicAccess ?? null,
+          ...(p.onReconnectFacebook ? { onReconnectFacebook: p.onReconnectFacebook } : {}),
+          ...(p.igAddon ? { addon: p.igAddon } : {}),
+        },
+        tiktok: p.tiktok ?? { username: p.tiktokUsername ?? "" },
+        ...(p.facebook ? { facebook: p.facebook } : {}),
+      }}
+      addonsEnforced={Boolean(p.addonsEnforced)}
+      multi={p.multi}
+      {...(!p.autopostActive && p.onOpenPlan ? { onOpenPlan: p.onOpenPlan } : {})}
+    />
+  );
+
+  // «Соцсети» - отдельный пункт боковой панели (v1.63): здесь только подключение сетей.
+  if (part === "socials") {
+    return (
+      <>
+        <h1 className="text-[32px] leading-tight">{t.nav.socials}</h1>
+        <div className="mt-6" data-testid="socials-screen">{socials}</div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -102,28 +139,6 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           </section>
         )}
       </div>
-
-      <SocialNetworksCard
-        accounts={{
-          instagram: {
-            username: p.username,
-            busy: p.igBusy ?? false,
-            error: p.igError ?? null,
-            errorText: p.igErrorText ?? null,
-            onConnect: p.onConnect,
-            onDisconnect: p.onDisconnect,
-            connectEnabled: p.autopostActive,
-            musicAccess: p.igMusicAccess ?? null,
-            ...(p.onReconnectFacebook ? { onReconnectFacebook: p.onReconnectFacebook } : {}),
-            ...(p.igAddon ? { addon: p.igAddon } : {}),
-          },
-          tiktok: p.tiktok ?? { username: p.tiktokUsername ?? "" },
-          ...(p.facebook ? { facebook: p.facebook } : {}),
-        }}
-        addonsEnforced={Boolean(p.addonsEnforced)}
-        multi={p.multi}
-        {...(!p.autopostActive && p.onOpenPlan ? { onOpenPlan: p.onOpenPlan } : {})}
-      />
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
       {p.showReferral !== false && <ReferralCard />}

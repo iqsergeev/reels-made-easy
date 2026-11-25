@@ -85,6 +85,10 @@ export type OnboardingChatProps = {
   onCreateVideo?: ((hook: ChatHook) => void) | undefined;
   /** Сообщения кабинета после итогов: сборка роликов, готовые видео, подписка. */
   children?: ReactNode;
+  /** Вместо шестерёнки слева от поля: кнопка «Загрузить» с подложками (вкладка «Чат»). */
+  composerLead?: ReactNode;
+  /** Под полем ввода: лента подложек и ход загрузки. */
+  composerBelow?: ReactNode;
 };
 
 const bubbleBase =
@@ -499,6 +503,8 @@ export function OnboardingChat({
   initialState,
   onCreateVideo,
   children,
+  composerLead,
+  composerBelow,
 }: OnboardingChatProps) {
   const t = useT();
   const theme = useOnbTheme();
@@ -1203,15 +1209,19 @@ export function OnboardingChat({
         )}
       >
         <div className="flex items-end gap-2">
-          <button
-            type="button"
-            onClick={() => setPanel("settings")}
-            aria-label={S.settings}
-            aria-haspopup="dialog"
-            className="mb-0.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Settings className="size-5" aria-hidden="true" />
-          </button>
+          {composerLead !== undefined ? (
+            composerLead
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPanel("settings")}
+              aria-label={S.settings}
+              aria-haspopup="dialog"
+              className="mb-0.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Settings className="size-5" aria-hidden="true" />
+            </button>
+          )}
           {composer ? (
             <form
               className="flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-muted/60 p-1 pl-3"
@@ -1238,9 +1248,8 @@ export function OnboardingChat({
                     : step === "refine"
                       ? C.refinePlaceholder
                       : resultsInput
-                        ? state.tier === "free"
-                          ? C.resultsPlaceholderFree
-                          : C.resultsPlaceholder
+                        ? // После хуков поле без подсказки: пишешь что угодно (v1.63).
+                          ""
                         : C.placeholder
                 }
                 aria-label={currentQuestion}
@@ -1262,6 +1271,7 @@ export function OnboardingChat({
             </div>
           )}
         </div>
+        {composerBelow}
       </div>
       {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}
       {variant !== "tab" && <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />}

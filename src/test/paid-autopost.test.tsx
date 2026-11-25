@@ -85,7 +85,7 @@ describe("Calendar for a paid user", () => {
   it("does not show the autopost price card to users without a subscription", () => {
     calendar({ autopostActive: false });
     expect(screen.queryByText(HINT)).toBeNull();
-    expect(screen.queryByRole("button", { name: /Выбрать тариф/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Оформить подписку/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Подключить Instagram" })).toBeNull();
   });
 });

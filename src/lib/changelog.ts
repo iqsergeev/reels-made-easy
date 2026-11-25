@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.63",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Ролики без водяного знака у всех, в том числе в демо. «Оформить подписку» снова ведёт на оплату, а в карточке подписки - точный список того, что она открывает",
+        "В чате слева от поля - кнопка «Загрузить» со счётчиком подложек: лента миниатюр под полем, загрузка новых и выбор подложки для следующего видео. Готовый ролик закрепляется внизу чата",
+        "Боковая панель проще: «Библиотека», «Календарь», «Соцсети» и «Профиль» - отдельные пункты без вкладок, архив - кнопкой в «Библиотеке», тема - в «Настройках», на телефоне аккаунт внизу шторки",
+      ],
+      en: [
+        "No watermark on any reel, demo included. Subscribe takes you to payment again, and the subscription card lists exactly what it unlocks",
+        "In the chat, an Upload button with a backgrounds counter sits left of the field: a thumbnail strip under it, new uploads and picking the background for the next video. A finished reel is pinned at the bottom of the chat",
+        "A simpler sidebar: Library, Calendar, Socials and Profile are separate items without tabs, the archive is a button in Library, the theme lives in Settings, and on the phone the account sits at the bottom of the drawer",
+      ],
+    },
+  },
+  {
     version: "1.62",
     date: "2026-11-25",
     bullets: {

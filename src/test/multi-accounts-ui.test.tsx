@@ -86,7 +86,7 @@ describe("несколько аккаунтов в «Соцсетях»", () => 
     expect(
       screen.getByText(/Несколько аккаунтов Instagram и TikTok - по подписке/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Выбрать тариф" }));
+    fireEvent.click(screen.getByRole("button", { name: "Оформить подписку" }));
     expect(onUpgrade).toHaveBeenCalled();
   });
 });
