@@ -1204,7 +1204,9 @@ export function OnboardingChat({
       <div
         data-testid="onb-composer"
         className={cn(
-          "sticky z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-80% to-transparent px-3 pt-4 sm:-mx-5 sm:px-4",
+          // Фон сплошной (лента подложек под полем делает блок выше), сверху - мягкий переход.
+          "sticky z-20 -mx-4 mt-3 bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
+          "before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent",
           "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
         )}
       >
