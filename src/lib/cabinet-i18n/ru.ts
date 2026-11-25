@@ -412,7 +412,8 @@ export const ru = {
       allRight: "Всё верно",
     },
     refinePlaceholder: "Уточнить, например: только новостройки",
-    resultsPlaceholder: "Напиши, что поменять в хуках или о себе",
+    resultsPlaceholderFree: "О чём сделать новые хуки?",
+    resultsPlaceholder: "Что поменять в хуках?",
     links: {
       kind: { telegram: "Telegram", instagram: "Instagram", site: "Сайт" },
       read: "прочитал",
