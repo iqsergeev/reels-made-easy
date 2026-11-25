@@ -436,7 +436,10 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
 
   return (
     <ChatVideoTimelineCtx.Provider value={{ jobs, JobBlock, afterJobs }}>
-      <div className="space-y-4" data-testid="chat-video-flow">
+      <div
+        className={p.wrap ? "flex h-full min-h-0 flex-col overflow-hidden" : "space-y-4"}
+        data-testid="chat-video-flow"
+      >
         <input
           ref={fileInput}
           type="file"
@@ -451,7 +454,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
             if (file && job) void uploadAndBuild(job, file);
           }}
         />
-        {p.wrap ? p.wrap : (
+        {p.wrap ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{p.wrap}</div> : (
           <>
             {list}
             {afterJobs}

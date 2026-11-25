@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.69",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Поле чата снова всегда внизу экрана и чуть выше края: обёртка ленты больше не растягивает кабинет ниже окна",
+      ],
+      en: [
+        "The chat field stays at the bottom of the screen again, a little above the edge: the thread wrapper no longer stretches the dashboard past the window",
+      ],
+    },
+  },
+  {
     version: "1.68",
     date: "2026-11-26",
     bullets: {
