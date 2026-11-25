@@ -789,8 +789,13 @@ export async function cancelScheduledAutoPublish(userId: string): Promise<{ canc
   }
   const rows = outputs ?? [];
   if (!rows.length) return { cancelled: 0 };
+  // Без ключа Zernio посты не снимаются: календарь не очищаем, иначе в очереди останутся сироты.
+  if (!key) {
+    console.error("autopilot cancel skipped: no zernio key");
+    return { cancelled: 0 };
+  }
   const { loadPublications, upsertPublications, updateOutputPublishStatus } = await import("./publish-status.server");
-  const { scheduledZernioPostIds } = await import("./publish-status");
+  const { canClearAfterZernioCancel, scheduledZernioPostIds } = await import("./publish-status");
   const { deleteVideoPost } = await import("./zernio.server");
   const { PUBLISH_NETWORKS } = await import("./publish-targets");
   const { byOutput } = await loadPublications(supabaseAdmin, rows.map((row) => row.id));
@@ -798,12 +803,15 @@ export async function cancelScheduledAutoPublish(userId: string): Promise<{ canc
   for (const row of rows) {
     const pubs = byOutput.get(row.id) ?? [];
     const postIds = scheduledZernioPostIds(pubs, [...PUBLISH_NETWORKS]);
-    if (key) {
-      for (const postId of postIds) {
-        const result = await deleteVideoPost(key, postId);
-        if (result === "rejected") console.error("autopilot cancel zernio rejected", postId);
-      }
+    const leftover = typeof row.zernio_post_id === "string" ? row.zernio_post_id.trim() : "";
+    if (leftover && !postIds.includes(leftover)) postIds.push(leftover);
+    const results: ("ok" | "missing" | "rejected")[] = [];
+    for (const postId of postIds) {
+      const result = await deleteVideoPost(key, postId);
+      results.push(result);
+      if (result === "rejected") console.error("autopilot cancel zernio rejected", postId);
     }
+    if (!canClearAfterZernioCancel(results)) continue;
     const cleared = pubs.map((pub) =>
       pub.status === "scheduled"
         ? { ...pub, status: "none" as const, zernioPostId: null, scheduledFor: null, error: null }

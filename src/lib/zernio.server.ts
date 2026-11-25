@@ -200,6 +200,33 @@ export async function deleteVideoPost(key: string, postId: string): Promise<"ok"
   return "rejected";
 }
 
+export type ListedZernioPost = {
+  id: string;
+  status: string;
+  scheduledFor: string | null;
+  platforms: { platform?: string; accountId?: unknown }[];
+};
+
+/** Отложенные посты в Zernio, чтобы снять чужие или осиротевшие на том же слоте. */
+export async function listScheduledVideoPosts(key: string, limit = 100): Promise<ListedZernioPost[]> {
+  const size = Math.min(Math.max(limit, 1), 100);
+  const { status, body } = await request(key, `/posts?status=scheduled&limit=${size}`);
+  if (status !== 200) throw new Error(`Zernio /posts ${status}: ${String(body["error"] ?? "")}`);
+  const posts = (body["posts"] as Record<string, unknown>[] | undefined) ?? [];
+  const out: ListedZernioPost[] = [];
+  for (const post of posts) {
+    const id = String(post["_id"] ?? post["id"] ?? "").trim();
+    if (!id) continue;
+    out.push({
+      id,
+      status: String(post["status"] ?? ""),
+      scheduledFor: typeof post["scheduledFor"] === "string" ? post["scheduledFor"] : null,
+      platforms: Array.isArray(post["platforms"]) ? (post["platforms"] as ListedZernioPost["platforms"]) : [],
+    });
+  }
+  return out;
+}
+
 /**
  * Профиль Zernio пользователя («reels-<user id>»): находим или создаём.
  * Имя профиля уникально — при гонке 409 отдаёт id уже созданного.

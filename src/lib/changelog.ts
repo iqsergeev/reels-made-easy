@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.70",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Если постановка ролика в публикацию не удалась, ошибка больше не пропадает: слот не остаётся пустым без следа, и автопилот повторит попытку",
+        "Старый пост, который остался в очереди после смены ролика на слоте, снимается, чтобы в ту же минуту не ушли два ролика",
+      ],
+      en: [
+        "If scheduling a reel for publication fails, the error is kept: the slot is not left empty without a trace, and autopilot will try again",
+        "An old post that stayed in the queue after the reel on a slot was replaced is removed, so two reels do not go out at the same minute",
+      ],
+    },
+  },
+  {
     version: "1.69",
     date: "2026-11-26",
     bullets: {

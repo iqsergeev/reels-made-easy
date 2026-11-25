@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { assetRewardAt, displayReelCaption, reelCaptionFallback } from "./calendar-caption";
 import { captionWord } from "./hook-text";
 import { publishIdempotencyKey, type PublishNetwork } from "./publish-targets";
-import { canAutoScheduleOutput, publicationsFromZernioPost, replacePublications } from "./publish-status";
+import { canAutoScheduleOutput, publicationsFromZernioPost, replacePublications, shortPublishError, unlinkedScheduledPostIds } from "./publish-status";
 import { splitIntoPosts } from "./social-accounts";
 import { isMissingColumn } from "./reel-batches.functions";
 import { hasActiveSubscription } from "./subscription";
@@ -22,6 +22,80 @@ type OutputRow = {
   scheduled_for: string | null;
   caption?: string | null;
 };
+
+async function knownZernioPostIds(admin: SupabaseClient, userId: string): Promise<Set<string>> {
+  const { data: batches } = await admin.from("reel_batches").select("id").eq("user_id", userId);
+  const batchIds = (batches ?? []).map((row) => row.id as string);
+  if (!batchIds.length) return new Set();
+  const { data: outputs } = await admin.from("reel_batch_outputs").select("id").in("batch_id", batchIds);
+  const outputIds = (outputs ?? []).map((row) => row.id as string);
+  if (!outputIds.length) return new Set();
+  const { data: pubs } = await admin
+    .from("reel_output_publications")
+    .select("zernio_post_id")
+    .in("output_id", outputIds)
+    .not("zernio_post_id", "is", null);
+  return new Set((pubs ?? []).map((row) => String(row.zernio_post_id ?? "")).filter(Boolean));
+}
+
+/**
+ * Снимает посты Zernio на слотах пользователя, которых нет в нашей базе
+ * (например, остались после выключения автопилота, когда удаление в Zernio не прошло).
+ */
+export async function cancelOrphanedAutopilotPosts(p: {
+  admin: SupabaseClient;
+  userId: string;
+  accountIds: string[];
+  slotTimes: string[];
+}): Promise<{ cancelled: number }> {
+  let cancelled = 0;
+  const key = process.env["ZERNIO_API_KEY"];
+  if (!key || !p.accountIds.length) return { cancelled };
+  try {
+    const { listScheduledVideoPosts, deleteVideoPost } = await import("./zernio.server");
+    const posts = await listScheduledVideoPosts(key);
+    const keepPostIds = await knownZernioPostIds(p.admin, p.userId);
+    const toDelete = unlinkedScheduledPostIds({
+      posts,
+      accountIds: new Set(p.accountIds),
+      keepPostIds,
+    });
+    for (const id of toDelete) {
+      const result = await deleteVideoPost(key, id);
+      if (result === "ok" || result === "missing") cancelled += 1;
+      else console.error("auto-schedule orphan cancel rejected", id);
+    }
+  } catch (err) {
+    console.error("auto-schedule orphan cancel failed", err instanceof Error ? err.message : "error");
+  }
+  return { cancelled };
+}
+
+async function writeScheduleError(p: {
+  admin: SupabaseClient;
+  outputId: string;
+  when: string;
+  message: string;
+  accounts: { platform: string; id: string }[];
+}): Promise<void> {
+  const error = shortPublishError(p.message);
+  if (!error || !p.accounts.length) return;
+  const incoming = p.accounts.map((account) => ({
+    platform: account.platform as "instagram" | "tiktok",
+    status: "none" as const,
+    error,
+    scheduledFor: p.when,
+    zernioPostId: null,
+    postUrl: null,
+    accountId: account.id,
+  }));
+  try {
+    const { upsertPublications } = await import("./publish-status.server");
+    await upsertPublications(p.admin, p.outputId, incoming);
+  } catch (err) {
+    console.error("auto-schedule error write failed", p.outputId, err instanceof Error ? err.message : "error");
+  }
+}
 
 /**
  * Для роликов, которым только что впервые назначили слот: создаёт отложенный пост Zernio
@@ -160,8 +234,16 @@ export async function autoScheduleFreshOutputs(p: {
       skipped += 1;
       continue;
     }
-    const { data: signed } = await p.admin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
-    if (!signed) {
+    const { data: signed, error: signError } = await p.admin.storage.from("reel-ready-videos").createSignedUrl(row.object_path, ttl);
+    if (!signed?.signedUrl) {
+      console.error("auto-schedule signed url failed", row.id, signError?.message ?? "no url");
+      await writeScheduleError({
+        admin: p.admin,
+        outputId: row.id,
+        when,
+        message: signError?.message || "signed url failed",
+        accounts: allAccounts.map((acc) => ({ platform: acc.platform, id: acc.id })),
+      });
       skipped += 1;
       continue;
     }
@@ -233,14 +315,30 @@ export async function autoScheduleFreshOutputs(p: {
           anyOk = true;
         } catch (err) {
           // Не пишем failed: слот останется, повтор на следующей загрузке кабинета.
-          console.error("auto-schedule zernio failed", row.id, err instanceof Error ? err.message : "error");
+          const message = err instanceof Error ? err.message : "error";
+          console.error("auto-schedule zernio failed", row.id, message);
+          await writeScheduleError({
+            admin: p.admin,
+            outputId: row.id,
+            when,
+            message,
+            accounts,
+          });
         }
       }
       if (anyOk) scheduled += 1;
       else skipped += 1;
     } catch (err) {
       // Не пишем failed: слот останется, повтор на следующей загрузке кабинета.
-      console.error("auto-schedule zernio failed", row.id, err instanceof Error ? err.message : "error");
+      const message = err instanceof Error ? err.message : "error";
+      console.error("auto-schedule zernio failed", row.id, message);
+      await writeScheduleError({
+        admin: p.admin,
+        outputId: row.id,
+        when,
+        message,
+        accounts: allAccounts.map((acc) => ({ platform: acc.platform, id: acc.id })),
+      });
       skipped += 1;
     }
   }
@@ -300,7 +398,22 @@ export async function scheduleSlottedAutopilotOutputs(p: {
     console.error("slotted schedule outputs failed", outError.message);
     return { scheduled: 0, skipped: 0 };
   }
-  const pick = slottedOutputsToSchedule((outputs ?? []) as SlottedOutput[], cuts);
+  const rows = (outputs ?? []) as SlottedOutput[];
+  try {
+    const { loadOwnPublishAccounts } = await import("./social-accounts.server");
+    const own = (await loadOwnPublishAccounts(p.admin, p.userId)).accounts.filter(
+      (acc) => (acc.platform === "instagram" || acc.platform === "tiktok") && acc.autopilot,
+    );
+    await cancelOrphanedAutopilotPosts({
+      admin: p.admin,
+      userId: p.userId,
+      accountIds: own.map((acc) => acc.id),
+      slotTimes: rows.map((row) => row.scheduled_for).filter((when): when is string => Boolean(when)),
+    });
+  } catch (err) {
+    console.error("slotted schedule orphan cancel failed", err instanceof Error ? err.message : "error");
+  }
+  const pick = slottedOutputsToSchedule(rows, cuts);
   if (!pick.length) return { scheduled: 0, skipped: 0 };
   return autoScheduleFreshOutputs({ admin: p.admin, userId: p.userId, outputIds: pick });
 }
