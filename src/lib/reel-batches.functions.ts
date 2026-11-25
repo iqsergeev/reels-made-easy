@@ -45,6 +45,8 @@ const inputSchema = z.object({
         codeWordReward: z.string().trim().max(CODE_WORD_REWARD_MAX * 2).optional(),
         /** «Сценарные ролики»: подпись-история к этому ролику (уйдёт в reel_batch_outputs.caption, 0036). */
         scenarioCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
+        /** Готовая подпись к посту (простые ролики): хук из чата приходит вместе со своей подписью. */
+        postCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
       }),
     )
     .min(1)

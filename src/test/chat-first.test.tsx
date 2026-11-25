@@ -1,0 +1,126 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { MessageCircle, Wand2 } from "lucide-react";
+
+vi.mock("@/lib/onboarding-chat.functions", () => ({
+  getOnboardingChat: vi.fn(),
+  onboardingChatAct: vi.fn(),
+}));
+
+import { CabinetSidebar, SIDEBAR_KEY } from "@/components/cabinet/CabinetSidebar";
+import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
+import { LangProvider } from "@/lib/i18n";
+import { ru } from "@/lib/cabinet-i18n/ru";
+import { ONB_START, applyOnboardingTier, type OnbState } from "@/lib/onboarding-chat";
+import { CHAT_JOBS_MAX, newChatJob, readChatJobs, writeChatJobs } from "@/lib/chat-jobs";
+import { SUBSCRIBE_BAR_HIDDEN_ON } from "@/lib/subscribe-cta";
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+function memory() {
+  const m = new Map<string, string>();
+  return {
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, v),
+    removeItem: (k: string) => void m.delete(k),
+  };
+}
+
+describe("CabinetSidebar", () => {
+  const items = (onChat = vi.fn()) => [
+    { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: onChat },
+    { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: vi.fn(), badge: 2 },
+  ];
+
+  it("collapses to an icon rail and remembers it", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar items={items()} />
+      </LangProvider>,
+    );
+    const aside = screen.getByTestId("cabinet-sidebar");
+    expect(aside.dataset["collapsed"]).toBe("false");
+    fireEvent.click(screen.getByTestId("sidebar-toggle"));
+    expect(aside.dataset["collapsed"]).toBe("true");
+    expect(window.localStorage.getItem(SIDEBAR_KEY)).toBe("collapsed");
+    // В свёрнутой полосе подпись раздела - в aria-label.
+    expect(aside.querySelector('[data-nav="chat"]')?.getAttribute("aria-label")).toBe("Чат");
+    fireEvent.click(screen.getByTestId("sidebar-toggle"));
+    expect(window.localStorage.getItem(SIDEBAR_KEY)).toBeNull();
+  });
+
+  it("opens the mobile drawer and closes it after picking a section", () => {
+    const onChat = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar items={items(onChat)} />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    const drawer = screen.getByTestId("cabinet-drawer");
+    // Шторка ниже окон подтверждения (z-[100]).
+    expect(drawer.className).toContain("z-[90]");
+    fireEvent.click(drawer.querySelector('[data-nav="chat"]')!);
+    expect(onChat).toHaveBeenCalled();
+    expect(screen.queryByTestId("cabinet-drawer")).toBeNull();
+  });
+});
+
+describe("chat jobs storage", () => {
+  it("keeps only queued reels, newest last, capped", () => {
+    const kv = memory();
+    const pick = newChatJob({ text: "Хук", caption: "" });
+    const queued = Array.from({ length: CHAT_JOBS_MAX + 3 }, (_, i) => ({
+      ...newChatJob({ text: `Хук ${i}`, caption: "Подпись" }, i),
+      stage: "queued" as const,
+      batchId: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    }));
+    writeChatJobs(kv, "u1", [pick, ...queued]);
+    const back = readChatJobs(kv, "u1");
+    expect(back).toHaveLength(CHAT_JOBS_MAX);
+    expect(back.every((j) => j.batchId && j.stage === "queued")).toBe(true);
+    expect(back.at(-1)?.hook).toBe(`Хук ${CHAT_JOBS_MAX + 2}`);
+    expect(readChatJobs(kv, "other")).toEqual([]);
+  });
+});
+
+describe("chat-first results", () => {
+  it("offers «Создать видео» under each hook and a «Оформить подписку» button", () => {
+    let s = applyOnboardingTier({ ...ONB_START }, false);
+    s = {
+      ...s,
+      step: "results",
+      direction: { niche: "realty", subtype: "realtor", source: "ai", confirmed: true },
+      results: {
+        headlines: [{ text: "Заголовок", caption: "Подпись" }],
+        hooks: [{ text: "Хук", caption: "" }],
+        scripts: [],
+        checks: [],
+        generatedAt: "2026-11-25T00:00:00Z",
+      },
+    } as unknown as OnbState;
+    const onCreate = vi.fn();
+    const onPlan = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <OnboardingChat variant="tab" initialState={s} onDone={vi.fn()} onCreateVideo={onCreate} onOpenPlan={onPlan} />
+      </LangProvider>,
+    );
+    const buttons = screen.getAllByRole("button", { name: ru.chatFlow.createVideo });
+    expect(buttons).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: ru.onboardingChat.results.copy })).toBeNull();
+    fireEvent.click(buttons[0]!);
+    expect(onCreate).toHaveBeenCalledWith({ text: "Заголовок", caption: "Подпись" });
+    fireEvent.click(screen.getByRole("button", { name: "Оформить подписку" }));
+    expect(onPlan).toHaveBeenCalled();
+    // Своего меню «Боты и автоматизация» во вкладке нет - разделы в общей панели.
+    expect(screen.queryByRole("button", { name: ru.onboardingShell.menu })).toBeNull();
+  });
+
+  it("never covers the chat composer with the subscribe bar", () => {
+    expect(SUBSCRIBE_BAR_HIDDEN_ON).toContain("chat");
+  });
+});

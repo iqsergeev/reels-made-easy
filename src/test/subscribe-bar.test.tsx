@@ -34,12 +34,13 @@ describe("SubscribeBar", () => {
     expect(onSubscribe).toHaveBeenCalledOnce();
   });
 
-  it("sits flush on the mobile tab bar (61px + safe-area), full width, no gap", () => {
+  it("sits flush on the bottom edge on mobile (no tab bar since 1.62), full width", () => {
     renderBar();
     const region = screen.getByRole("region");
     const sticky = region.parentElement!;
-    expect(sticky.className).toContain("bottom-[calc(61px+env(safe-area-inset-bottom))]");
-    expect(sticky.className).not.toMatch(/68px/);
+    expect(sticky.className).toContain("bottom-0");
+    expect(sticky.className).toContain("pb-[env(safe-area-inset-bottom)]");
+    expect(sticky.className).not.toMatch(/61px|68px/);
     expect(sticky.className).toMatch(/\bfixed\b/);
     expect(sticky.className).toMatch(/inset-x-0/);
     expect(sticky.className).toMatch(/lg:sticky/);
