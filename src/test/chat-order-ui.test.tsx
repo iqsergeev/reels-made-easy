@@ -74,3 +74,49 @@ describe("OnboardingChat timeline after a ready video", () => {
     expect(screen.queryByTestId("chat-pending-turn")).toBeNull();
   });
 });
+
+
+describe("OnboardingChat casual messages", () => {
+  it("does not save small talk as a profile answer and clears the composer", async () => {
+    help.mockResolvedValue({
+      ok: true,
+      intent: "hooks",
+      answer: { kind: "text", text: "should not be used as a hook request" },
+    });
+    act.mockResolvedValue({ ok: true, available: true, state: ONB_START });
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <OnboardingChat variant="tab" initialState={applyOnboardingTier(ONB_START, true)} onDone={vi.fn()} />
+      </LangProvider>,
+    );
+    const composer = screen.getByTestId("chat-composer");
+    fireEvent.change(composer, { target: { value: "Тут?" } });
+    fireEvent.keyDown(composer, { key: "Enter", shiftKey: false });
+    expect((composer as HTMLTextAreaElement).value).toBe("");
+    await waitFor(() => expect(screen.getByTestId("chat-help-turn")).toBeInTheDocument());
+    expect(act).not.toHaveBeenCalled();
+    expect(screen.getByTestId("chat-help-turn")).toHaveTextContent("Тут?");
+    expect(screen.queryByText("Тут?", { selector: "[data-role=user] button" })).toBeNull();
+  });
+
+  it("does not save «Да Здорово как дела» as a direction", async () => {
+    help.mockResolvedValue({
+      ok: true,
+      intent: "help",
+      answer: { kind: "text", text: "Я здесь. Напиши направление своими словами." },
+    });
+    const who = applyOnboardingTier(ONB_START, true);
+    // start from default who; sending casual must not call pick/answer
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <OnboardingChat variant="tab" initialState={who} onDone={vi.fn()} />
+      </LangProvider>,
+    );
+    const composer = screen.getByTestId("chat-composer");
+    fireEvent.change(composer, { target: { value: "Да Здорово как дела" } });
+    fireEvent.keyDown(composer, { key: "Enter", shiftKey: false });
+    expect((composer as HTMLTextAreaElement).value).toBe("");
+    await waitFor(() => expect(screen.getByTestId("chat-help-turn")).toHaveTextContent("Да Здорово как дела"));
+    expect(act).not.toHaveBeenCalled();
+  });
+});

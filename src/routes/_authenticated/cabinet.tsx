@@ -16,7 +16,6 @@ import {
   CreditCard,
   Library,
   LoaderCircle,
-  MessageCircle,
   Settings as SettingsIcon,
   Share2,
   UserCog,
@@ -1589,7 +1588,6 @@ function CabinetPage() {
 
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: () => { setChatPaywall(false); go("chat"); }, mobileHidden: true },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
     { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
@@ -1605,7 +1603,7 @@ function CabinetPage() {
     <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
     <AutopilotMusicApiContext.Provider value={autopilotMusicEditable ? autopilotMusicApi : null}>
     <AutopilotReelTypeApiContext.Provider value={autopilotReelTypeEditable ? autopilotReelTypeApi : null}>
-    <div className="min-h-dvh bg-background text-foreground lg:flex">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground lg:flex-row">
       {/* Общая боковая панель кабинета (как у чатов с ИИ): на компьютере слева во всю высоту
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
       <CabinetSidebar
@@ -1633,34 +1631,25 @@ function CabinetPage() {
           </>
         }
         account={<SettingsGearButton onClick={openAccountSettings} />}
-        drawerBar={
-          loaded ? (
-            <CabinetBottomBar
-              variant="docked"
-              onOpenSettings={openAccountSettings}
-              onOpenChat={() => sendToChat("", false)}
-              onSendToChat={sendToChat}
-            />
-          ) : undefined
-        }
       />
 
-      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
         <main
           ref={mainRef}
           className={cn(
             "min-w-0 flex-1",
             screen === "chat"
-              ? // Чат - это и есть страница: без отступов кабинета, колонка по центру во всю высоту.
-                "flex h-[calc(100dvh-57px)] w-full flex-col overflow-hidden lg:h-dvh"
+              ? // Чат занимает оставшуюся высоту колонки: поле ввода в самом чате, без нижней панели разделов.
+                "flex h-full min-h-0 w-full flex-col overflow-hidden"
               : cn(
-                  "mx-auto max-w-[1080px] px-6 pt-8 lg:pb-16",
-                  // Плашка подписки на телефоне fixed у нижнего края: запас под неё.
+                  "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pt-8 sm:px-6 lg:pb-16",
+                  // Запас под нижнюю панель (и плашку подписки, если она есть).
                   subscribeBarShown
                     ? "pb-[calc(10rem+env(safe-area-inset-bottom))]"
                     : "pb-[calc(7rem+env(safe-area-inset-bottom))]",
                 ),
+            screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
           )}
           // Липкая кнопка «Собрать» встаёт над плашкой «Оформить подписку», а не под неё.
           style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
@@ -2221,6 +2210,7 @@ function CabinetPage() {
             <SubscribeBar aboveTabBar onSubscribe={openPaywall} />
           )}
         </main>
+        {/* Нижняя панель - единственный вход в чат из других разделов, в том числе в режиме «как пользователь». view-as её не прячет. */}
         {loaded && screen !== "chat" && screen !== "onboard" && !settingsOpen && (
           <CabinetBottomBar
             onOpenSettings={openAccountSettings}

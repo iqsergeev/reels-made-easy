@@ -60,6 +60,7 @@ import {
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import {
   HELP_SECTION_LABEL,
+  isCasualChat,
   isHelpIntent,
   isHelpSection,
   type HelpAnswer,
@@ -574,6 +575,8 @@ export function OnboardingChat({
   const endRef = useRef<HTMLDivElement | null>(null);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pinnedToBottom = useRef(true);
+  const scrollingSelf = useRef(false);
+  const lastScrollTop = useRef(0);
   const [away, setAway] = useState(false);
   const autoRef = useRef<string>("");
   const doneRef = useRef(false);
@@ -694,10 +697,15 @@ export function OnboardingChat({
   const scrollToBottom = (smooth = false) => {
     const el = scrollerRef.current;
     if (!el) return;
+    scrollingSelf.current = true;
+    pinnedToBottom.current = true;
     if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
     else el.scrollTop = el.scrollHeight;
-    pinnedToBottom.current = true;
+    lastScrollTop.current = el.scrollHeight;
     setAway(false);
+    window.setTimeout(() => {
+      scrollingSelf.current = false;
+    }, smooth ? 320 : 50);
   };
 
   useEffect(() => {
@@ -874,10 +882,9 @@ export function OnboardingChat({
   const send = (value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => {
     const v = (value ?? text).trim();
     if (!v || disabled) return;
-    const typed = value === undefined ? text : null;
-    if (typed !== null) setText("");
-    const restore = (s: OnbState | null) => {
-      if (!s && typed !== null) setText((cur) => cur || typed);
+    setText("");
+    const restore = (_s: OnbState | null) => {
+      // Поле очищаем в момент отправки и не возвращаем текст, даже если запрос не прошёл.
     };
     const submitAnswer = () => {
       if (step === "links") {
@@ -935,8 +942,11 @@ export function OnboardingChat({
     };
 
     const helpSection = meta?.section && isHelpSection(meta.section) ? meta.section : undefined;
-    const shouldHelp = Boolean(helpSection && helpSection !== "chat") || isHelpIntent(v);
+    const notAnAnswer = isCasualChat(v) || isHelpIntent(v);
+    const shouldHelp = Boolean(helpSection && helpSection !== "chat") || notAnAnswer;
     if (shouldHelp) {
+      pinnedToBottom.current = true;
+      scrollToBottom(false);
       const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const at = Date.now();
       setHelpTurns((cur) => [
@@ -953,30 +963,39 @@ export function OnboardingChat({
           };
           const res = await askCabinetHelp({ data: { question: v.slice(0, 500), context: ctx } });
           if (!res.ok) {
-            setHelpTurns((cur) => cur.filter((turn) => turn.id !== turnId));
-            setError(res.error);
-            restore(null);
+            setHelpTurns((cur) =>
+              cur.map((turn) =>
+                turn.id === turnId ? { ...turn, answer: { kind: "text", text: C.casualReply } } : turn,
+              ),
+            );
             return;
           }
-          if (res.intent === "hooks") {
+          if (res.intent === "hooks" && !notAnAnswer) {
             setHelpTurns((cur) => cur.filter((turn) => turn.id !== turnId));
             setBusy(null);
             submitAnswer();
             return;
           }
+          const answer = res.intent === "hooks" && notAnAnswer
+            ? { kind: "text" as const, text: C.casualReply }
+            : res.answer;
           setHelpTurns((cur) =>
-            cur.map((turn) => (turn.id === turnId ? { ...turn, answer: res.answer } : turn)),
+            cur.map((turn) => (turn.id === turnId ? { ...turn, answer } : turn)),
           );
         } catch {
-          setHelpTurns((cur) => cur.filter((turn) => turn.id !== turnId));
-          setError(C.unavailable);
-          restore(null);
+          setHelpTurns((cur) =>
+            cur.map((turn) =>
+              turn.id === turnId ? { ...turn, answer: { kind: "text", text: C.casualReply } } : turn,
+            ),
+          );
         } finally {
           setBusy(null);
         }
       })();
       return;
     }
+    pinnedToBottom.current = true;
+    scrollToBottom(false);
     submitAnswer();
 
   };
@@ -1033,7 +1052,7 @@ export function OnboardingChat({
           ? "min-h-dvh px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
           : variant === "tab"
             ? // Чат занимает высоту окна: лента сообщений прокручивается, поле ввода всегда внизу и ничего не перекрывает.
-              "h-[calc(100dvh-57px)] overflow-hidden px-4 sm:px-5 lg:h-dvh"
+              "h-full min-h-0 overflow-hidden px-4 sm:px-5"
             : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
       )}
       data-onb-theme={theme.theme}
@@ -1112,10 +1131,18 @@ export function OnboardingChat({
           variant === "tab"
             ? () => {
                 const el = scrollerRef.current;
-                if (!el) return;
-                const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-                pinnedToBottom.current = atBottom;
-                setAway(!atBottom);
+                if (!el || scrollingSelf.current) return;
+                const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+                const atBottom = gap < 120;
+                if (atBottom) {
+                  pinnedToBottom.current = true;
+                  setAway(false);
+                } else if (el.scrollTop < lastScrollTop.current - 2) {
+                  // Только жест человека вверх снимает «прилипание». Рост ленты сверху не должен.
+                  pinnedToBottom.current = false;
+                  setAway(true);
+                }
+                lastScrollTop.current = el.scrollTop;
               }
             : undefined
         }
@@ -1444,15 +1471,17 @@ export function OnboardingChat({
         )}
       >
         {variant === "tab" && away && (
-          <button
-            type="button"
-            data-testid="chat-to-latest"
-            onClick={() => scrollToBottom(true)}
-            aria-label={t.chatFlow.toLatest}
-            className="absolute -top-12 left-1/2 z-10 inline-flex h-9 -translate-x-1/2 items-center rounded-full border border-border bg-background px-3 text-[13px] font-medium shadow-md hover:bg-muted"
-          >
-            {t.chatFlow.toLatest}
-          </button>
+          <div className="mb-2 flex justify-end">
+            <button
+              type="button"
+              data-testid="chat-to-latest"
+              onClick={() => scrollToBottom(true)}
+              aria-label={t.chatFlow.toLatest}
+              className="inline-flex h-9 items-center rounded-full border border-border bg-background px-3 text-[13px] font-medium shadow-md hover:bg-muted"
+            >
+              {t.chatFlow.toLatest}
+            </button>
+          </div>
         )}
         <div className="flex items-end gap-2">
           {composerLead !== undefined ? (

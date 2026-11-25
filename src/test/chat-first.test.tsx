@@ -85,6 +85,23 @@ describe("CabinetSidebar", () => {
     expect(drawer.querySelector('[data-nav="chat"]')).toBeNull();
     expect(drawer.querySelector('[data-nav="profile"]')).toBeTruthy();
   });
+
+  it("can render a menu without a Chat item in the rail or the drawer", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar
+          items={[
+            { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: vi.fn() },
+            { id: "profile", label: "Профиль", icon: Wand2, active: true, onSelect: vi.fn() },
+          ]}
+        />
+      </LangProvider>,
+    );
+    expect(screen.getByTestId("cabinet-sidebar").querySelector('[data-nav="chat"]')).toBeNull();
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    expect(screen.getByTestId("cabinet-drawer").querySelector('[data-nav="chat"]')).toBeNull();
+    expect(screen.getByTestId("cabinet-drawer").querySelector('[data-nav="profile"]')).toBeTruthy();
+  });
 });
 
 describe("chat jobs storage", () => {
