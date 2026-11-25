@@ -34,10 +34,11 @@ export function hasUploadedBatch(args: {
 }
 
 /**
- * Экраны без липкой плашки «Оформить подписку»: «Профиль», «Аккаунт» и «Подписка»
+ * Экраны без липкой плашки «Оформить подписку»: «Чат», «Профиль», «Аккаунт» и «Подписка».
+ * В «Чате» плашка закрывала поле ввода - подписка там кнопкой в самих итогах.
  * (на «Подписке» своя карточка оплаты - плашка её только перекрывает).
  */
-export const SUBSCRIBE_BAR_HIDDEN_ON: readonly Screen[] = ["profile", "settings", "subscription"];
+export const SUBSCRIBE_BAR_HIDDEN_ON: readonly Screen[] = ["chat", "profile", "settings", "subscription"];
 
 export function subscribeBarAllowedOn(screen: Screen): boolean {
   return !SUBSCRIBE_BAR_HIDDEN_ON.includes(screen);

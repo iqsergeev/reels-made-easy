@@ -404,6 +404,7 @@ export const ru = {
       allRight: "Всё верно",
     },
     refinePlaceholder: "Уточнить, например: только новостройки",
+    resultsPlaceholder: "Напиши, что поменять в хуках или о себе",
     links: {
       kind: { telegram: "Telegram", instagram: "Instagram", site: "Сайт" },
       read: "прочитал",

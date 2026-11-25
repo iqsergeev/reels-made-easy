@@ -616,7 +616,9 @@ export function OnboardingChat({
   ).includes(step as OnbTextStep)
     ? (step as OnbTextStep)
     : null;
-  const composer = textStep !== null || step === "links" || step === "refine";
+  // На итогах поле тоже есть: написанное уходит как уточнение, тексты переписываются.
+  const resultsInput = step === "results" && Boolean(state.results) && Boolean(state.direction?.confirmed);
+  const composer = textStep !== null || step === "links" || step === "refine" || resultsInput;
   const disabled = Boolean(busy) || unavailable;
 
   const question = (s: OnbStep): string => {
@@ -692,7 +694,7 @@ export function OnboardingChat({
       void act({ type: "links", text: v }, C.typing, v).then(restore);
       return;
     }
-    if (step === "refine") {
+    if (step === "refine" || resultsInput) {
       void act({ type: "refine", text: v.slice(0, ONB_REFINE_MAX) }, C.q.refining, v).then(restore);
       return;
     }
@@ -1114,7 +1116,16 @@ export function OnboardingChat({
         <div ref={endRef} className="h-2" />
       </div>
 
-      <div className="sticky bottom-0 z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-70% to-transparent px-3 pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-3 sm:-mx-5 sm:px-4">
+      <div
+        data-testid="onb-composer"
+        className={cn(
+          "sticky z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-70% to-transparent px-3 pt-3 sm:-mx-5 sm:px-4",
+          // Во вкладке «Чат» на телефоне снизу панель разделов: поле стоит над ней, а не под ней.
+          variant === "tab"
+            ? "bottom-[calc(61px+env(safe-area-inset-bottom))] pb-2 lg:bottom-0 lg:pb-3"
+            : "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+        )}
+      >
         <div className="flex items-end gap-2">
           <button
             type="button"
@@ -1139,14 +1150,20 @@ export function OnboardingChat({
                 onKeyDown={onKey}
                 rows={1}
                 maxLength={
-                  step === "links" ? 1200 : step === "refine" ? ONB_REFINE_MAX : ONB_ANSWER_MAX
+                  step === "links"
+                    ? 1200
+                    : step === "refine" || resultsInput
+                      ? ONB_REFINE_MAX
+                      : ONB_ANSWER_MAX
                 }
                 placeholder={
                   step === "links"
                     ? C.linksPlaceholder
                     : step === "refine"
                       ? C.refinePlaceholder
-                      : C.placeholder
+                      : resultsInput
+                        ? C.resultsPlaceholder
+                        : C.placeholder
                 }
                 aria-label={currentQuestion}
                 disabled={disabled}
