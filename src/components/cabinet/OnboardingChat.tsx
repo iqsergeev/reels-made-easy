@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Clapperboard,
   Copy,
   LoaderCircle,
   ArrowUp,
@@ -80,13 +81,17 @@ export type OnboardingChatProps = {
   nav?: OnbShellNav;
   /** Тесты: начальное состояние без сервера. */
   initialState?: OnbState;
+  /** «Создать видео» под хуком: ролик собирается прямо в чате (вкладка «Чат»). */
+  onCreateVideo?: ((hook: ChatHook) => void) | undefined;
+  /** Сообщения кабинета после итогов: сборка роликов, готовые видео, подписка. */
+  children?: ReactNode;
 };
 
 const bubbleBase =
   "max-w-[85%] whitespace-pre-line break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug";
 
 /** Сообщение бота: просто текст слева, без пузыря - как в мессенджерах с ИИ. */
-function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
+export function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className="flex justify-start" data-role="bot">
       <div
@@ -101,7 +106,7 @@ function BotBubble({ children, className }: { children: ReactNode; className?: s
   );
 }
 
-function UserBubble({
+export function UserBubble({
   children,
   onEdit,
   editLabel,
@@ -277,20 +282,69 @@ function CopyButton({ text, t }: { text: string; t: CabinetDict }) {
   );
 }
 
-function HookVariant({ item, t }: { item: { text: string; caption: string }; t: CabinetDict }) {
+/** Маленькая кнопка «Скопировать» только иконкой: главное действие у хука - «Создать видео». */
+function CopyIconButton({ text, t }: { text: string; t: CabinetDict }) {
+  const [done, setDone] = useState(false);
+  const F = t.chatFlow;
   return (
-    <li className="pl-0.5">
+    <button
+      type="button"
+      aria-label={done ? F.copied : F.copyText}
+      title={done ? F.copied : F.copyText}
+      className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+    </button>
+  );
+}
+
+export type ChatHook = { text: string; caption: string };
+
+function HookVariant({
+  item,
+  t,
+  onCreate,
+}: {
+  item: ChatHook;
+  t: CabinetDict;
+  onCreate?: ((item: ChatHook) => void) | undefined;
+}) {
+  const copyText = item.caption ? `${item.text}\n\n${item.caption}` : item.text;
+  return (
+    <li className="pl-0.5" data-testid="chat-hook">
       <p className="font-medium">{item.text}</p>
       {item.caption ? (
         <div className="mt-1.5 rounded-xl bg-muted/60 p-2.5">
           <p className="whitespace-pre-line text-[13px] leading-snug text-muted-foreground">
             {item.caption}
           </p>
-          <div className="-mx-1 mt-1 flex justify-end">
-            <CopyButton text={item.caption} t={t} />
-          </div>
+          {!onCreate && (
+            <div className="-mx-1 mt-1 flex justify-end">
+              <CopyButton text={item.caption} t={t} />
+            </div>
+          )}
         </div>
       ) : null}
+      {onCreate && (
+        <div className="mt-2 flex items-center gap-1">
+          <Button
+            type="button"
+            size="sm"
+            className="h-10 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background hover:bg-foreground/90"
+            onClick={() => onCreate(item)}
+          >
+            <Clapperboard aria-hidden="true" />
+            {t.chatFlow.createVideo}
+          </Button>
+          <CopyIconButton text={copyText} t={t} />
+        </div>
+      )}
     </li>
   );
 }
@@ -303,7 +357,9 @@ function Results({
   onOpenPlan,
   extend,
   onExtend,
+  onCreate,
 }: {
+  onCreate?: ((item: ChatHook) => void) | undefined;
   results: OnbResults;
   t: CabinetDict;
   assumptions: boolean;
@@ -321,7 +377,7 @@ function Results({
           <h3 className="text-[15px] font-semibold">{R.headlines}</h3>
           <ol className="mt-2 list-decimal space-y-3 pl-5 text-[15px]">
             {results.headlines.map((h) => (
-              <HookVariant key={h.text} item={h} t={t} />
+              <HookVariant key={h.text} item={h} t={t} onCreate={onCreate} />
             ))}
           </ol>
           <p className="mt-2 text-[13px] text-muted-foreground">{R.headlinesNote}</p>
@@ -332,7 +388,7 @@ function Results({
           <h3 className="text-[15px] font-semibold">{R.hooks}</h3>
           <ol className="mt-2 list-decimal space-y-3 pl-5 text-[15px]">
             {results.hooks.map((h) => (
-              <HookVariant key={h.text} item={h} t={t} />
+              <HookVariant key={h.text} item={h} t={t} onCreate={onCreate} />
             ))}
           </ol>
         </section>
@@ -441,6 +497,8 @@ export function OnboardingChat({
   onOpenPlan,
   nav,
   initialState,
+  onCreateVideo,
+  children,
 }: OnboardingChatProps) {
   const t = useT();
   const theme = useOnbTheme();
@@ -588,7 +646,10 @@ export function OnboardingChat({
 
   if (loadFailed) {
     return (
-      <div className="rounded-lg border border-border bg-card p-5" role="alert">
+      <div
+        className={cn("rounded-lg border border-border bg-card p-5", variant === "tab" && "mx-4 mt-6 sm:mx-auto sm:max-w-[640px]")}
+        role="alert"
+      >
         <p className="font-semibold">{C.loadError}</p>
         <Button variant="outline" size="lg" className="mt-4" onClick={() => void load()}>
           {C.retry}
@@ -598,7 +659,10 @@ export function OnboardingChat({
   }
   if (!state) {
     return (
-      <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
+      <div
+        className={cn("flex items-center gap-3 py-16 text-muted-foreground", variant === "tab" && "mx-auto max-w-[640px] px-4")}
+        role="status"
+      >
         <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> {C.typing}
       </div>
     );
@@ -755,7 +819,10 @@ export function OnboardingChat({
         "onb-chat mx-auto flex w-full max-w-[640px] flex-col",
         variant === "overlay"
           ? "min-h-dvh px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
-          : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
+          : variant === "tab"
+            ? // Вкладка «Чат» - это и есть страница: колонка по центру во всю высоту, без рамки-карточки.
+              "min-h-[calc(100dvh-57px)] px-4 sm:px-5 lg:min-h-dvh"
+            : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
       )}
       data-onb-theme={theme.theme}
       aria-label={C.title}
@@ -770,15 +837,20 @@ export function OnboardingChat({
         )}
       >
         <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPanel("bots")}
-            aria-label={S.menu}
-            aria-haspopup="dialog"
-            className={iconBtn}
-          >
-            <Menu className="size-5" aria-hidden="true" />
-          </button>
+          {/* Во вкладке «Чат» разделы живут в общей боковой панели кабинета - своё меню чата не дублируем. */}
+          {variant === "tab" ? (
+            <span aria-hidden="true" />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setPanel("bots")}
+              aria-label={S.menu}
+              aria-haspopup="dialog"
+              className={iconBtn}
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </button>
+          )}
           <div className="min-w-0 text-center leading-tight">
             {eyebrow && (
               <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1054,6 +1126,7 @@ export function OnboardingChat({
               onOpenPlan={onOpenPlan}
               extend={state.tier === "paid" && !state.full && Boolean(state.completedAt)}
               onExtend={() => void act({ type: "extend" }, C.q.extend)}
+              onCreate={variant === "tab" ? onCreateVideo : undefined}
             />
             {!busy && (
               <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap">
@@ -1113,6 +1186,7 @@ export function OnboardingChat({
             )}
           </>
         )}
+        {children}
         <div ref={endRef} className="h-2" />
       </div>
 
@@ -1120,10 +1194,7 @@ export function OnboardingChat({
         data-testid="onb-composer"
         className={cn(
           "sticky z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-70% to-transparent px-3 pt-3 sm:-mx-5 sm:px-4",
-          // Во вкладке «Чат» на телефоне снизу панель разделов: поле стоит над ней, а не под ней.
-          variant === "tab"
-            ? "bottom-[calc(61px+env(safe-area-inset-bottom))] pb-2 lg:bottom-0 lg:pb-3"
-            : "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+          "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
         )}
       >
         <div className="flex items-end gap-2">
@@ -1186,7 +1257,7 @@ export function OnboardingChat({
         </div>
       </div>
       {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}
-      <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />
+      {variant !== "tab" && <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />}
       <SettingsSheet
         open={panel === "settings"}
         onClose={closePanel}

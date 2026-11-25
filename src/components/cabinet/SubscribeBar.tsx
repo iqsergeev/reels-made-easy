@@ -29,9 +29,9 @@ export function SubscribeBar({
       className={cn(
         "z-40 min-w-0",
         aboveTabBar
-          ? // Телефон: fixed ровно над панелью (TAB_BAR_HEIGHT_PX = 61px) и во всю ширину экрана -
+          ? // Телефон: fixed у нижнего края во всю ширину экрана (нижней панели разделов больше нет) -
             // без зазора, даже когда контента мало. Компьютер: как раньше, sticky у низа контента.
-            "fixed inset-x-0 bottom-[calc(61px+env(safe-area-inset-bottom))] w-full lg:sticky lg:inset-x-auto lg:bottom-4 lg:mt-8 lg:max-w-full"
+            "fixed inset-x-0 bottom-0 w-full pb-[env(safe-area-inset-bottom)] lg:sticky lg:pb-0 lg:inset-x-auto lg:bottom-4 lg:mt-8 lg:max-w-full"
           : "sticky mt-8 w-full max-w-full bottom-[calc(8px+env(safe-area-inset-bottom))] lg:bottom-4",
       )}
       {...(stickyCta ? { "data-sticky-cta": "" } : {})}

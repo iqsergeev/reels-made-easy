@@ -26,7 +26,10 @@ export function OwnerTestBar({
   onReset,
   onSubscription,
   onViewAsUser,
+  variant = "bar",
 }: {
+  /** sidebar - столбиком внизу боковой панели кабинета (1.62). */
+  variant?: "bar" | "sidebar";
   plan: Plan;
   /** «Смотреть как пользователь»: кабинет в браузере выглядит как у обычного пользователя. */
   onViewAsUser?: (() => void) | undefined;
@@ -105,12 +108,16 @@ export function OwnerTestBar({
     <div
       role="region"
       aria-label={t.ownerTest.label}
-      className="flex flex-wrap items-center gap-2 border-b border-dashed border-border bg-muted/40 px-6 py-2 text-[13px]"
+      className={
+        variant === "sidebar"
+          ? "flex flex-col gap-2 rounded-xl border border-dashed border-border bg-muted/40 p-2.5 text-[13px]"
+          : "flex flex-wrap items-center gap-2 border-b border-dashed border-border bg-muted/40 px-6 py-2 text-[13px]"
+      }
     >
       <span className="flex items-center gap-1.5 text-muted-foreground">
         <FlaskConical className="size-4" aria-hidden="true" /> {t.ownerTest.label}
       </span>
-      <div className="flex flex-wrap gap-2 sm:ml-auto">
+      <div className={variant === "sidebar" ? "flex flex-col gap-1.5 [&>button]:w-full [&>button]:justify-start" : "flex flex-wrap gap-2 sm:ml-auto"}>
         <Button
           size="sm"
           variant="outline"

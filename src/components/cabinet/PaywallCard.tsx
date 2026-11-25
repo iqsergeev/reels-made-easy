@@ -13,7 +13,18 @@ import { useT } from "@/lib/cabinet-i18n";
 /** Подписка lava.top - только карта: СБП для подписок не работает. */
 const METHODS: readonly PayMethodId[] = SUBSCRIPTION_PAY_METHOD_IDS;
 
-export function PaywallCard({ email, total }: { email: string | null; total: number }) {
+export function PaywallCard({
+  email,
+  total,
+  className,
+  compact = false,
+}: {
+  email: string | null;
+  total: number;
+  className?: string;
+  /** В чате: без своего заголовка и отступа сверху - карточка стоит сообщением. */
+  compact?: boolean;
+}) {
   const { lang } = useLang();
   const t = useT();
   const createInvoice = useServerFn(createLavaInvoice);
@@ -60,12 +71,18 @@ export function PaywallCard({ email, total }: { email: string | null; total: num
 
   return (
     <section
-      id="paywall"
+      id={compact ? undefined : "paywall"}
       aria-label={t.paywall.aria}
-      className="mt-7 max-w-[760px] rounded-xl border border-peach/60 bg-accent p-6"
+      data-testid="paywall-card"
+      className={cn(
+        compact
+          ? "rounded-2xl border border-border bg-card p-4 sm:p-5"
+          : "mt-7 max-w-[760px] rounded-xl border border-peach/60 bg-accent p-6",
+        className,
+      )}
     >
-      <h2 className="text-[20px]">{t.paywall.title}</h2>
-      <p className="mt-3 text-sm font-semibold">{t.paywall.subscriptionLabel}</p>
+      {!compact && <h2 className="text-[20px]">{t.paywall.title}</h2>}
+      <p className={cn("text-sm font-semibold", !compact && "mt-3")}>{t.paywall.subscriptionLabel}</p>
       <div className="mt-1 font-display text-[28px] font-bold">
         {price}{" "}
         <span className="font-sans text-[15px] font-medium text-muted-foreground">

@@ -20,12 +20,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-25",
     bullets: {
       ru: [
-        "Во вкладке «Чат» поле ввода видно всегда, и на компьютере, и на телефоне: на итогах можно написать, что поменять в хуках или о себе",
-        "Окна подтверждения (например, выключение автопилота) больше не прячутся под боковой панелью",
+        "Чат - главный экран кабинета: под каждым хуком кнопка «Создать видео», ролик собирается прямо в чате, готовые видео появляются карточками - выбери их и опубликуй или поставь в расписание. «Оформить подписку» - тоже здесь, без отдельной страницы тарифов",
+        "Новая боковая панель, как у чатов с ИИ: все разделы, автопилот, направление и тема слева, панель сворачивается в полосу иконок. На телефоне - шторка по кнопке в левом верхнем углу",
+        "Поле ввода в чате видно всегда, а окна подтверждения (например, выключение автопилота) больше не прячутся под панелью",
       ],
       en: [
-        "In the Chat tab the message field is always visible on desktop and mobile: on the results you can write what to change in the hooks or about you",
-        "Confirmation windows (like turning Autopilot off) no longer hide under the side panel",
+        "Chat is now the main screen: every hook has a Create video button, the reel is built right in the chat and finished videos show up as cards - select them and publish or schedule. Subscribe is here too, no separate plans page",
+        "A new sidebar like in AI chats: all sections, Autopilot, focus and theme on the left, and it collapses into an icon rail. On the phone it is a drawer behind the top-left button",
+        "The chat message field is always visible, and confirmation windows (like turning Autopilot off) no longer hide under the panel",
       ],
     },
   },
