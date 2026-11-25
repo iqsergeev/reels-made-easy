@@ -57,7 +57,7 @@ export const ru = {
 
   page: {
     nicheHeader: (label: string) => `Направление: ${label}`,
-    nicheHeaderOpen: (label: string) => `Открыть направление в профиле: ${label}`,
+    nicheHeaderOpen: (label: string) => `Направление: ${label}`,
     nicheNone: "не выбрано",
     loading: "Загружаем кабинет…",
     loadErrorTitle: "Не удалось загрузить данные кабинета.",
@@ -498,7 +498,7 @@ export const ru = {
     title: "TikTok-аккаунт",
     connected: "Подключён",
     notConnected: "Не подключён",
-    connectedNote: "Этот аккаунт виден в профиле. Автопубликация в TikTok пока не работает.",
+    connectedNote: "Этот аккаунт виден в «Соцсетях». Автопубликация в TikTok пока не работает.",
   },
 
   reelsMode: {
@@ -823,12 +823,12 @@ export const ru = {
     autopilotShortage: "Загрузи хотя бы одну подложку",
     autopilotShortageFunnel: "Подложки из первого запуска уже собраны в ролики. Для автопилота загрузи новые.",
     autopilotWaitingLabel: "Автопилот ждёт подписку",
-    autopilotWaitingAria: "Автопилот ждёт подписку. Открыть настройки в профиле",
+    autopilotWaitingAria: "Автопилот ждёт подписку. Открыть настройки автопилота",
     enableAutopilot: "Включить автопилот",
     autopilotOnLabel: "Автопилот включён",
     autopilotOffLabel: "Автопилот выключен",
     autopilotIndicatorAria: (on: boolean): string =>
-      on ? "Автопилот включён. Открыть настройки в профиле" : "Автопилот выключен. Открыть настройки в профиле",
+      on ? "Автопилот включён. Открыть настройки" : "Автопилот выключен. Открыть настройки",
     autopilotShortOn: "Автопилот: вкл",
     autopilotShortOff: "Автопилот: выкл",
     autopilotShortWaiting: "Автопилот: ждёт",
@@ -1018,7 +1018,7 @@ export const ru = {
     publishWhere: "Куда опубликовать",
     publishNow: "Опубликовать сейчас",
     publishScheduled: "Опубликовать по расписанию",
-    publishNeedNetwork: "Подключи аккаунт в «Профиле»",
+    publishNeedNetwork: "Подключи аккаунт в «Соцсетях»",
     publishEmpty: "Выбери хотя бы одну сеть",
     publishError: "Не получилось опубликовать. Попробуй ещё раз.",
     publishErrorKey: "Нет связи с сервисом публикации, мы уже чиним",
@@ -1056,7 +1056,7 @@ export const ru = {
       error: "Не получилось загрузить треки. Попробуй ещё раз.",
       errorKey: "Нет связи с сервисом публикации, мы уже чиним",
     },
-    publishOpenProfile: "Открыть профиль",
+    publishOpenProfile: "Открыть соцсети",
     networkInstagram: "Instagram",
     networkTiktok: "TikTok",
     networkFacebook: "Facebook",

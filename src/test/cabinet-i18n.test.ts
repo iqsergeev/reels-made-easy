@@ -75,8 +75,8 @@ describe("cabinet dictionaries", () => {
     expect(ru.studio.regular).toBe("Ролики с заголовками");
     expect(ru.studio.regularOne).toBe("Ролик с заголовком");
     expect(en.studio.regular).toBe("Reels with hooks");
-    expect(ru.page.nicheHeaderOpen("Недвижимость · Риелтор")).toBe("Открыть направление в профиле: Недвижимость · Риелтор");
-    expect(en.page.nicheHeaderOpen("Real estate · Realtor")).toBe("Open your focus in Profile: Real estate · Realtor");
+    expect(ru.page.nicheHeaderOpen("Недвижимость · Риелтор")).toBe("Направление: Недвижимость · Риелтор");
+    expect(en.page.nicheHeaderOpen("Real estate · Realtor")).toBe("Focus: Real estate · Realtor");
     expect(ru.gallery.title).toBe("Ролики с заголовками");
     expect(en.gallery.title).toBe("Reels with hooks");
     // Вкладка «Студии» — полное название, метка «Календаря» — короткое (там мало места).
