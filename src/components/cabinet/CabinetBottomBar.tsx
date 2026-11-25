@@ -43,7 +43,7 @@ export function CabinetBottomBar({
       className={
         variant === "docked"
           ? "w-full"
-          : "pointer-events-none sticky bottom-0 z-[80] mt-auto px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:px-6"
+          : "pointer-events-none relative z-[80] mt-auto shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:px-6"
       }
     >
       <div className={variant === "docked" ? "flex w-full items-center gap-2" : "pointer-events-auto mx-auto flex max-w-3xl items-center gap-2"}>

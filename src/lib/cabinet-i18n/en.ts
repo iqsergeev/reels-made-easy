@@ -388,6 +388,7 @@ export const en: CabinetDict = {
     loadError: "Could not load the chat.",
     retry: "Try again",
     unavailable: "The chat is not available yet. Try a bit later.",
+    casualReply: "I'm here. That is not an answer to the question - write it in your own words when you are ready.",
     q: {
       who: "Hi! Who are you? Tell me in a few words what you do.",
       focus: "Hi! What is your focus? Tell me in your own words what you do.",

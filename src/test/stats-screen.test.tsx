@@ -40,6 +40,49 @@ describe("StatsScreen", () => {
     expect(screen.getByTestId("stats-admin-hint")).toHaveTextContent("Analytics");
   });
 
+  it("wraps period chips and account tabs so the screen can shrink to a phone width", async () => {
+    const load = vi.fn().mockResolvedValue({
+      ok: true,
+      ...buildStats({
+        periodDays: 7,
+        now: NOW,
+        posts: [
+          { zernioPostId: "a", platform: "instagram" as const, publishedAt: "2026-11-24T10:00:00Z" },
+          { zernioPostId: "b", platform: "tiktok" as const, publishedAt: "2026-11-24T11:00:00Z" },
+        ],
+        rows: [
+          {
+            zernio_post_id: "a",
+            platform: "instagram",
+            published_at: "2026-11-24T10:00:00Z",
+            code_word: "слово",
+            views: 1_234_567,
+            comments: 89_000,
+            completion_rate: 0.5,
+            avg_watch_ms: 4000,
+            code_word_comments: 12,
+            analytics_state: "ready",
+            comments_state: "ready",
+            fetched_at: NOW.toISOString(),
+          },
+        ],
+      }),
+      accounts: [
+        { id: "ig-1", platform: "instagram", username: "very_long_account_name_for_phone" },
+        { id: "tt-1", platform: "tiktok", username: "another_long_handle" },
+      ],
+    });
+    render(<StatsScreen load={load} />);
+    await waitFor(() => expect(screen.getByTestId("stats-views")).toBeInTheDocument());
+    const root = screen.getByTestId("stats-screen");
+    expect(root.className).toMatch(/min-w-0/);
+    expect(root.className).toMatch(/w-full/);
+    expect(screen.getByTestId("stats-accounts").className).toMatch(/flex-wrap/);
+    expect(screen.getByTestId("stats-accounts").className).not.toMatch(/overflow-x-auto/);
+    expect(screen.getByRole("tablist", { name: "Период" }).className).toMatch(/flex-wrap/);
+    expect(screen.getByText("very_long_account_name_for_phone", { exact: false })).toBeInTheDocument();
+  });
+
   it("stats copy uses only the short dash and no forbidden words", () => {
     for (const dict of Object.values(CABINET_DICTS)) {
       const text = JSON.stringify(dict.stats) + dict.nav.stats;

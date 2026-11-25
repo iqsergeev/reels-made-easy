@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.66",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Чат убран из бокового меню на компьютере и на телефоне. Из любого другого раздела в него можно вернуться полем и кнопкой в нижней панели, в том числе в режиме просмотра как пользователь",
+        "Статистика на узком экране больше не уезжает вбок: карточки, периоды и длинные цифры влезают в ширину телефона",
+        "В чате приветствия и «как дела» больше не сохраняются как ответы профиля, поле очищается после отправки, кнопка «К новым сообщениям» не перекрывает ролик",
+      ],
+      en: [
+        "Chat is gone from the side menu on both the computer and the phone. From any other section you get back to it with the field and button in the bottom bar, including in view-as-user mode",
+        "Statistics no longer overflow sideways on a narrow screen: cards, period chips and long numbers fit the phone width",
+        "In chat, greetings and small talk are no longer saved as profile answers, the field clears after send, and Jump to latest no longer covers the reel",
+      ],
+    },
+  },
+  {
     version: "1.65",
     date: "2026-11-25",
     bullets: {

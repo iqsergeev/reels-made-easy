@@ -24,6 +24,7 @@ import {
   parseOnboardingState,
   type OnbState,
 } from "./onboarding-chat";
+import { isCasualChat, isHelpIntent } from "./cabinet-help";
 
 export type OnboardingChatResult =
   | { ok: true; available: boolean; state: OnbState; completedAt: string | null }
@@ -254,6 +255,15 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
 
       switch (a.type) {
         case "answer": {
+          if (isCasualChat(a.text) || isHelpIntent(a.text)) {
+            return fail(
+              en
+                ? "That is not an answer to the question. Write it in your own words when you are ready."
+                : "Это не ответ на вопрос - напиши своими словами, когда будешь готов.",
+              "failed",
+              state,
+            );
+          }
           if (!paid && a.step === "focus") {
             const quota = takeAiCall(row);
             if (!quota.ok)
@@ -331,6 +341,15 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
           state = onbReduce(state, { type: "change" });
           break;
         case "pick":
+          if (isCasualChat(a.subtype) || isHelpIntent(a.subtype)) {
+            return fail(
+              en
+                ? "That is not an answer to the question. Write it in your own words when you are ready."
+                : "Это не ответ на вопрос - напиши своими словами, когда будешь готов.",
+              "failed",
+              state,
+            );
+          }
           state = onbReduce(state, { type: "pick", niche: a.niche, subtype: a.subtype });
           break;
         case "generate": {

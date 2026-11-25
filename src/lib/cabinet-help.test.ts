@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHelpIntent } from "./cabinet-help";
+import { isCasualChat, isHelpIntent } from "./cabinet-help";
 import { buildPublishedAnswer, buildScheduleAnswer, resolveDay } from "./cabinet-help.server";
 
 describe("isHelpIntent", () => {
@@ -11,6 +11,21 @@ describe("isHelpIntent", () => {
   it("does not treat hook requests as help", () => {
     expect(isHelpIntent("хуки про утреннюю рутину")).toBe(false);
     expect(isHelpIntent("Создай видео про продажи")).toBe(false);
+  });
+});
+
+describe("isCasualChat", () => {
+  it("treats check-ins and small talk as not profile answers", () => {
+    expect(isCasualChat("Тут?")).toBe(true);
+    expect(isCasualChat("Да Здорово как дела")).toBe(true);
+    expect(isCasualChat("привет")).toBe(true);
+    expect(isCasualChat("как дела")).toBe(true);
+    expect(isCasualChat("ау")).toBe(true);
+  });
+  it("keeps real onboarding answers", () => {
+    expect(isCasualChat("Я детский психолог и веду семейный блог")).toBe(false);
+    expect(isCasualChat("Новостройки и ипотека")).toBe(false);
+    expect(isCasualChat("хуки про утреннюю рутину")).toBe(false);
   });
 });
 

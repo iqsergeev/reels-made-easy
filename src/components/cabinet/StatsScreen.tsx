@@ -77,7 +77,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
   const pending = data && !none && data.sources.analytics === "pending";
 
   return (
-    <div className="max-w-[960px]" data-testid="stats-screen">
+    <div className="w-full min-w-0 max-w-[960px]" data-testid="stats-screen">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[32px] leading-tight">{t.stats.title}</h1>
@@ -86,7 +86,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
         <div
           role="tablist"
           aria-label={t.stats.periodAria}
-          className="flex gap-1 rounded-full border border-border bg-card p-1"
+          className="flex w-full min-w-0 max-w-full flex-wrap gap-1 rounded-full border border-border bg-card p-1 sm:w-auto"
         >
           {STATS_PERIODS.map((p) => (
             <button
@@ -96,7 +96,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
               aria-selected={p === period}
               onClick={() => setPeriod(p)}
               className={cn(
-                "min-h-9 cursor-pointer rounded-full px-3.5 text-[13px] font-semibold transition-colors",
+                "min-h-9 min-w-0 flex-1 cursor-pointer rounded-full px-2.5 text-[13px] font-semibold transition-colors sm:flex-none sm:px-3.5",
                 p === period
                   ? "bg-peach text-peach-foreground"
                   : "text-muted-foreground hover:text-foreground",
@@ -112,7 +112,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
         <div
           role="tablist"
           aria-label={t.stats.accountsAria}
-          className="mt-4 flex gap-1.5 overflow-x-auto pb-1"
+          className="mt-4 flex w-full min-w-0 max-w-full flex-wrap gap-1.5"
           data-testid="stats-accounts"
         >
           {[{ id: null as string | null, label: t.stats.allAccounts }, ...accounts.map((acc) => ({ id: acc.id as string | null, label: `${acc.platform === "tiktok" ? "TikTok" : "Instagram"} @${acc.username || acc.id}` }))].map((item) => (
@@ -123,7 +123,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
               aria-selected={item.id === account}
               onClick={() => setAccount(item.id)}
               className={cn(
-                "min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-border px-3.5 text-[13px] font-semibold transition-colors",
+                "min-h-9 max-w-full cursor-pointer whitespace-normal break-words rounded-full border border-border px-3 py-1 text-[13px] font-semibold transition-colors",
                 item.id === account
                   ? "bg-peach text-peach-foreground"
                   : "bg-card text-muted-foreground hover:text-foreground",
@@ -232,8 +232,8 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
             <p className="mt-3 text-[12px] text-muted-foreground">{t.stats.watchedHint}</p>
           </section>
 
-          <div className="mt-3 flex items-center justify-between gap-3 text-[12px] text-muted-foreground">
-            <span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-muted-foreground">
+            <span className="min-w-0 break-words">
               {data.syncedAt
                 ? t.stats.syncedAt(
                     new Date(data.syncedAt).toLocaleString(lang === "en" ? "en-US" : "ru-RU", {
@@ -268,7 +268,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
     return (
       <span
         className={cn(
-          "inline-flex items-center gap-0.5 text-[12px] font-semibold",
+          "inline-flex max-w-full flex-wrap items-center gap-0.5 text-[12px] font-semibold",
           up ? "text-emerald-500" : "text-red-500",
         )}
       >
@@ -307,7 +307,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
           <Icon className="size-4" aria-hidden="true" />
           {title}
         </div>
-        <div className="mt-2 text-[30px] font-bold leading-none">
+        <div className="mt-2 break-words text-[clamp(1.25rem,8vw,1.875rem)] font-bold leading-tight">
           {cur === null ? (
             <span className="text-[20px] text-muted-foreground">
               {emptyLabel ?? t.stats.noData}
@@ -330,7 +330,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
             return (
               <div key={pl} className="min-w-0">
                 <dt className="text-muted-foreground">{t.stats[pl]}</dt>
-                <dd className="font-semibold">
+                <dd className="break-words font-semibold">
                   {v === null ? (
                     <span className="font-normal text-muted-foreground">{t.stats.noData}</span>
                   ) : (
@@ -381,7 +381,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
             return (
               <li key={s.label}>
                 <div className="flex items-baseline justify-between gap-2 text-[13px]">
-                  <span className="min-w-0 truncate">{s.label}</span>
+                  <span className="min-w-0 break-words">{s.label}</span>
                   <span className="shrink-0 font-semibold">
                     {s.value === null ? (
                       <span className="font-normal text-muted-foreground">{t.stats.noData}</span>
