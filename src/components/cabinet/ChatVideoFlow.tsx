@@ -154,20 +154,33 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
     .filter((j) => j.batchId && batches[j.batchId]?.status === "ready")
     .map((j) => j.key)
     .join(",");
-  const seenReadyKeys = useRef<string | null>(null);
+  // Какие готовые ролики человек уже видел - в localStorage: свежий ролик закрепляем и тогда,
+  // когда он дособрался, пока чат был закрыт (открыл чат - сразу видит новое видео).
   useEffect(() => {
-    const prev = seenReadyKeys.current;
-    seenReadyKeys.current = readyKeys;
-    if (prev === null) return; // первая загрузка чата - не дёргаем
-    const fresh = readyKeys.split(",").filter((k) => k && !prev.split(",").includes(k));
+    if (!readyKeys) return;
+    const KEY = "hr-chat-ready-seen";
+    let seen: string[] = [];
+    try {
+      seen = JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as string[];
+    } catch {
+      seen = [];
+    }
+    const keys = readyKeys.split(",");
+    const fresh = keys.filter((k) => !seen.includes(k));
     const key = fresh[fresh.length - 1];
     if (!key) return;
-    const raf = requestAnimationFrame(() => {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify([...seen, ...fresh].slice(-CHAT_JOBS_MAX * 2)));
+    } catch {
+      // приватный режим - просто прокрутим ещё раз в следующий раз
+    }
+    // Чуть позже собственной прокрутки чата к последнему сообщению.
+    const id = window.setTimeout(() => {
       document
         .querySelector(`[data-job-key="${key}"] [data-testid=chat-ready]`)
         ?.scrollIntoView({ block: "end", behavior: "smooth" });
-    });
-    return () => cancelAnimationFrame(raf);
+    }, 400);
+    return () => window.clearTimeout(id);
   }, [readyKeys]);
 
   // Новое сообщение - прокручиваем к нему, как в мессенджере.
