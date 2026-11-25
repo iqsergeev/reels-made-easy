@@ -80,6 +80,25 @@ type BatchDb = {
   storage: { from: (bucket: string) => any };
 };
 
+
+/** Удаляет пустую queued-партию, чтобы она не блокировала буфер автопилота. */
+export async function discardQueuedBatch(userId: string, batchId: string): Promise<boolean> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const { data, error } = await supabaseAdmin
+      .from("reel_batches")
+      .delete()
+      .eq("id", batchId)
+      .eq("user_id", userId)
+      .select("id");
+    if (!error && (data?.length ?? 0) === 1) return true;
+    if (error) console.error("discard queued batch failed", batchId, error.message ?? error);
+    if (attempt === 3) return false;
+    await new Promise((resolve) => setTimeout(resolve, attempt * 200));
+  }
+  return false;
+}
+
 /** Одна очередь роликов с заголовками: те же проверки тарифа, что у ручной сборки. */
 export async function queueRegularReelBatch(args: {
   supabase: BatchDb;
@@ -150,24 +169,10 @@ export async function queueRegularReelBatch(args: {
     }
   }
 
-  const { data: batch, error: batchError } = await supabase
-    .from("reel_batches")
-    .insert({ user_id: userId, source_count: assets.length, status: "queued", niche, lang, ...(scenario ? { reel_style: "scenario" } : {}) })
-    .select("id")
-    .single();
-  if (scenario && batchError && isMissingColumn(batchError)) {
-    // Миграция 0036 ещё не применена: молча собирать простые ролики нельзя.
-    return { ok: false, error: "Сценарные ролики пока недоступны. Попробуй позже." };
-  }
-  if (isDemoLimitError(batchError)) {
-    return { ok: false, paymentRequired: true, error: DEMO_LIMIT_MESSAGE };
-  }
-  if (batchError || !batch) {
-    console.error("create reel batch failed", batchError);
-    return { ok: false, error: "Не удалось поставить ролики в очередь. Попробуй ещё раз." };
-  }
-
-  // Подложка уже была в ролике: object_path уникален, поэтому берём копию файла.
+  // Сначала копируем исходники, и только потом пишем reel_batches. Иначе обрыв
+  // запроса оставляет queued-партию без assets: воркер её не заберёт
+  // (claim_reel_batch требует source_count = числу assets), а буфер автопилота
+  // считает её работой в очереди и больше ничего не собирает.
   const { data: usedRows, error: usedError } = await supabase
     .from("reel_batch_assets")
     .select("object_path")
@@ -193,12 +198,30 @@ export async function queueRegularReelBatch(args: {
     if (copyError) {
       console.error("gallery source copy failed", copyError);
       if (copies.length) await bucket.remove(copies);
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", userId);
       return { ok: false, error: "Не нашли одну из подложек. Загрузи её ещё раз." };
     }
     copies.push(copyPath);
     objectPaths.push(copyPath);
+  }
+
+  const { data: batch, error: batchError } = await supabase
+    .from("reel_batches")
+    .insert({ user_id: userId, source_count: assets.length, status: "queued", niche, lang, ...(scenario ? { reel_style: "scenario" } : {}) })
+    .select("id")
+    .single();
+  if (scenario && batchError && isMissingColumn(batchError)) {
+    // Миграция 0036 ещё не применена: молча собирать простые ролики нельзя.
+    if (copies.length) await bucket.remove(copies);
+    return { ok: false, error: "Сценарные ролики пока недоступны. Попробуй позже." };
+  }
+  if (isDemoLimitError(batchError)) {
+    if (copies.length) await bucket.remove(copies);
+    return { ok: false, paymentRequired: true, error: DEMO_LIMIT_MESSAGE };
+  }
+  if (batchError || !batch) {
+    console.error("create reel batch failed", batchError);
+    if (copies.length) await bucket.remove(copies);
+    return { ok: false, error: "Не удалось поставить ролики в очередь. Попробуй ещё раз." };
   }
 
   const rows = assets.map((asset, i) => ({
@@ -238,9 +261,9 @@ export async function queueRegularReelBatch(args: {
   }
   if (assetsError) {
     console.error("create reel batch assets failed", assetsError);
-    // Пустая сборка не должна съедать демо: удаляем её, чтобы можно было повторить.
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", userId);
+    // Пустая сборка не должна съедать демо и блокировать буфер автопилота.
+    const removed = await discardQueuedBatch(userId, batch.id);
+    if (!removed) console.error("queued batch left without assets", batch.id);
     if (copies.length) await bucket.remove(copies);
     return { ok: false, error: "Видео загружены, но не удалось начать сборку. Попробуй ещё раз." };
   }
