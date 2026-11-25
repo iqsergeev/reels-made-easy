@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PAY_METHOD_IDS, getPayMethod, isSubscriptionPayMethod } from "./lava-methods";
+import { lavaInvoiceFailure } from "./lava-invoice-error";
 
 // Offer (price) ID from lava.top for the one-off "Хитрые Reels" product.
 export const LAVA_OFFER_ID = "7eb343e3-a224-4563-a532-df08a27d6c51";
@@ -59,22 +60,24 @@ export const createLavaInvoice = createServerFn({ method: "POST" })
             }
           : {}),
       }),
-    });
+    }).catch(() => null);
+    if (!res) {
+      const failure = lavaInvoiceFailure("network", null);
+      console.error("lava.top invoice error", failure.reason);
+      return { ok: false as const, error: failure.error, reason: failure.reason };
+    }
 
-    const body = (await res.json().catch(() => null)) as {
-      paymentUrl?: string | null;
-      error?: string;
-    } | null;
+    const raw = await res.text().catch(() => "");
+    let body: { paymentUrl?: string | null } | null = null;
+    try {
+      body = raw ? (JSON.parse(raw) as { paymentUrl?: string | null }) : null;
+    } catch {
+      body = null;
+    }
     if (!res.ok || !body?.paymentUrl) {
-      console.error("lava.top invoice error", res.status, JSON.stringify(body));
-      // lava.top refuses the seller's own account email (and some invalid ones).
-      if (body?.error?.toLowerCase().includes("email")) {
-        return {
-          ok: false as const,
-          error: "С этой почтой оплатить нельзя. Укажи другую почту.",
-        };
-      }
-      return { ok: false as const, error: "Не удалось создать оплату, попробуй ещё раз" };
+      const failure = lavaInvoiceFailure(res.status, body ?? raw.slice(0, 300));
+      console.error("lava.top invoice error", failure.reason);
+      return { ok: false as const, error: failure.error, reason: failure.reason };
     }
     return { ok: true as const, paymentUrl: body.paymentUrl };
   });
