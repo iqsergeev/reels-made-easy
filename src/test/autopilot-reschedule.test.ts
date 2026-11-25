@@ -43,4 +43,16 @@ describe("slotted reels without a Zernio post", () => {
     expect(scheduleIdx).toBeGreaterThan(-1);
     expect(runIdx).toBeGreaterThan(scheduleIdx);
   });
+
+  it("retries cancel orphaned Zernio posts and stores a schedule error without failing the slot", () => {
+    const src = readFileSync("src/lib/auto-schedule.server.ts", "utf8");
+    const start = src.indexOf("export async function scheduleSlottedAutopilotOutputs");
+    expect(start).toBeGreaterThan(-1);
+    const slotted = src.slice(start);
+    expect(slotted).toMatch(/cancelOrphanedAutopilotPosts/);
+    expect(src).toMatch(/writeScheduleError/);
+    expect(src).toMatch(/status: "none"/);
+    const cancel = readFileSync("src/lib/gallery-autopilot.server.ts", "utf8");
+    expect(cancel).toMatch(/canClearAfterZernioCancel/);
+  });
 });

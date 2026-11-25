@@ -3,12 +3,16 @@ import {
   aggregatePublishStatus,
   availablePublishTargets,
   canAutoScheduleOutput,
+  canClearAfterZernioCancel,
   mapPlatformEntryStatus,
+  orphanScheduledPostIds,
+  unlinkedScheduledPostIds,
   mergePublications,
   publicationsFromZernioPost,
   publishButtonState,
   publishErrorCode,
   publishErrorMessage,
+  sameScheduledTime,
   safePostUrl,
   scheduledZernioPostIds,
   shortPublishError,
@@ -143,6 +147,7 @@ describe("canAutoScheduleOutput and scheduledZernioPostIds", () => {
 
   it("allows a future unsent reel and skips one already queued or published", () => {
     expect(canAutoScheduleOutput({ scheduledFor: future, publications: [], now })).toBe(true);
+    expect(canAutoScheduleOutput({ scheduledFor: future, publications: [pub({ platform: "instagram", status: "none", error: "Zernio /posts 400: too long" })], now })).toBe(true);
     expect(canAutoScheduleOutput({ scheduledFor: future, publications: [pub({ platform: "instagram", status: "failed" })], now })).toBe(false);
     expect(canAutoScheduleOutput({ scheduledFor: future, publications: [pub({ platform: "instagram", status: "scheduled" })], now })).toBe(false);
     expect(canAutoScheduleOutput({ scheduledFor: future, publishStatus: "scheduled", now })).toBe(false);
@@ -159,5 +164,57 @@ describe("canAutoScheduleOutput and scheduledZernioPostIds", () => {
         ["instagram"],
       ),
     ).toEqual(["post-ig"]);
+  });
+});
+
+describe("orphan scheduled posts and cancel clearing", () => {
+  const slot = "2026-11-26T10:00:00.000Z";
+  const slotMs = Date.parse(slot);
+  const ig = "6af50a53aa283f7c809fc996";
+  const tt = "69a77afcdc8cab9432b66623";
+  const other = "aaaaaaaaaaaaaaaaaaaaaaaa";
+
+  it("matches the same instant written in different ISO forms", () => {
+    expect(sameScheduledTime(slot, "2026-11-26T10:00:00Z")).toBe(true);
+    expect(sameScheduledTime(slot, "2026-11-26T15:00:00.000Z")).toBe(false);
+  });
+
+  it("returns only unlinked posts on the same slot and accounts", () => {
+    const posts = [
+      { id: "orphan-13", scheduledFor: slot, platforms: [{ accountId: { _id: ig } }, { accountId: tt }] },
+      { id: "kept-13", scheduledFor: slot, platforms: [{ accountId: ig }] },
+      { id: "other-user", scheduledFor: slot, platforms: [{ accountId: other }] },
+      { id: "other-time", scheduledFor: "2026-11-26T06:00:00.000Z", platforms: [{ accountId: ig }] },
+    ];
+    expect(
+      orphanScheduledPostIds({
+        posts,
+        accountIds: new Set([ig, tt]),
+        slotTimeMs: slotMs,
+        keepPostIds: new Set(["kept-13"]),
+      }),
+    ).toEqual(["orphan-13"]);
+  });
+
+  it("clears the calendar only after Zernio confirmed the delete", () => {
+    expect(canClearAfterZernioCancel([])).toBe(true);
+    expect(canClearAfterZernioCancel(["ok", "missing"])).toBe(true);
+    expect(canClearAfterZernioCancel(["ok", "rejected"])).toBe(false);
+  });
+
+  it("also lists future unlinked posts that no longer have a calendar slot", () => {
+    const now = Date.parse("2026-11-26T03:00:00.000Z");
+    expect(
+      unlinkedScheduledPostIds({
+        posts: [
+          { id: "orphan-later", scheduledFor: "2026-11-29T15:00:00.000Z", platforms: [{ accountId: ig }] },
+          { id: "kept", scheduledFor: "2026-11-27T06:00:00.000Z", platforms: [{ accountId: ig }] },
+          { id: "past", scheduledFor: "2026-11-25T15:00:00.000Z", platforms: [{ accountId: ig }] },
+        ],
+        accountIds: new Set([ig, tt]),
+        keepPostIds: new Set(["kept"]),
+        now,
+      }),
+    ).toEqual(["orphan-later"]);
   });
 });

@@ -61,6 +61,88 @@ export function shortPublishError(text: unknown): string | null {
   return trimmed.length > ERROR_MAX ? `${trimmed.slice(0, ERROR_MAX - 1)}…` : trimmed;
 }
 
+/** Одинаковый слот: сравниваем по миллисекундам, не по строке ISO. */
+export function sameScheduledTime(a: string | null | undefined, b: string | null | undefined): boolean {
+  const left = a ? Date.parse(a) : NaN;
+  const right = b ? Date.parse(b) : NaN;
+  return Number.isFinite(left) && left === right;
+}
+
+export function zernioAccountId(raw: unknown): string | null {
+  const id =
+    typeof raw === "string"
+      ? raw
+      : raw && typeof raw === "object"
+        ? String((raw as { _id?: string; id?: string })._id ?? (raw as { id?: string }).id ?? "")
+        : "";
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null;
+}
+
+export type OrphanPostRef = {
+  id: string;
+  scheduledFor?: string | null;
+  platforms?: { accountId?: unknown }[];
+};
+
+/**
+ * Посты Zernio на этот слот и эти аккаунты, которых нет в нашей базе.
+ * Их нужно снять, иначе уйдёт дубль или новая постановка не пройдёт.
+ */
+export function orphanScheduledPostIds(p: {
+  posts: readonly OrphanPostRef[];
+  accountIds: ReadonlySet<string>;
+  slotTimeMs: number;
+  keepPostIds: ReadonlySet<string>;
+}): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const post of p.posts) {
+    const id = post.id?.trim();
+    if (!id || seen.has(id) || p.keepPostIds.has(id)) continue;
+    const when = post.scheduledFor ? Date.parse(post.scheduledFor) : NaN;
+    if (when !== p.slotTimeMs) continue;
+    const onAccount = (post.platforms ?? []).some((plat) => {
+      const acc = zernioAccountId(plat.accountId);
+      return Boolean(acc && p.accountIds.has(acc));
+    });
+    if (!onAccount) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** После снятия поста в Zernio очищать календарь только если API подтвердил удаление или поста уже нет. */
+export function canClearAfterZernioCancel(results: readonly ("ok" | "missing" | "rejected")[]): boolean {
+  return results.every((result) => result === "ok" || result === "missing");
+}
+
+/** Любые будущие посты на этих аккаунтах, которых нет в нашей базе - не только на текущих слотах календаря. */
+export function unlinkedScheduledPostIds(p: {
+  posts: readonly OrphanPostRef[];
+  accountIds: ReadonlySet<string>;
+  keepPostIds: ReadonlySet<string>;
+  now?: number;
+}): string[] {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  const now = p.now ?? Date.now();
+  for (const post of p.posts) {
+    const id = post.id?.trim();
+    if (!id || seen.has(id) || p.keepPostIds.has(id)) continue;
+    const when = post.scheduledFor ? Date.parse(post.scheduledFor) : NaN;
+    if (!Number.isFinite(when) || when <= now) continue;
+    const onAccount = (post.platforms ?? []).some((plat) => {
+      const acc = zernioAccountId(plat.accountId);
+      return Boolean(acc && p.accountIds.has(acc));
+    });
+    if (!onAccount) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
 function idOf(post: ZernioPost): string {
   return post._id ?? post.id ?? "";
 }
