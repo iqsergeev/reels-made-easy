@@ -23,6 +23,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ChatSubscriptionBlock, ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
@@ -1584,20 +1585,17 @@ function CabinetPage() {
       if (screen === "settings") setSettingsOpen(true);
       go("chat");
     }
-    if (screen === "profile" && profilePart !== "socials") {
-      setSettingsOpen(true);
-      go("chat");
-    }
-  }, [screen, profilePart]);
+  }, [screen]);
 
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: () => { setChatPaywall(false); go("chat"); } },
+    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: () => { setChatPaywall(false); go("chat"); }, mobileHidden: true },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
     { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); } },
     { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); } },
+    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); } },
     { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "chat" && chatPaywall, onSelect: openSubscription },
   ];
 
@@ -2150,7 +2148,18 @@ function CabinetPage() {
             <StatsScreen load={loadStats} adminHints={features.admin && !viewAsActive} />
           )}
 
-          {loaded && screen === "profile" && (
+          {loaded && screen === "profile" && profilePart !== "socials" && (
+            <CabinetProfile
+              email={email}
+              plan={plan === "active" ? "active" : "demo"}
+              subscriptionExpiresAt={subscriptionExpiresAt}
+              accounts={connectedHandles}
+              onOpenSocials={() => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }}
+              onOpenPlan={openSubscription}
+            />
+          )}
+
+          {loaded && screen === "profile" && profilePart === "socials" && (
             <ProfileSettings
               part="socials"
               {...(autopilotPanel

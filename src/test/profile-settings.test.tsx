@@ -102,7 +102,7 @@ describe("cabinet navigation", () => {
     const onGo = vi.fn();
     wrap(<CabinetTabBar screen="profile" onGo={onGo} queue={null} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Чат", "Студия", "Библиотека", "Статистика", "Настройки"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Чат", "Студия", "Библиотека", "Статистика", "Профиль"]);
     expect(buttons[4]).toHaveAttribute("aria-current", "page");
     fireEvent.click(buttons[2]!);
     expect(onGo).toHaveBeenCalledWith("calendar");
@@ -139,7 +139,7 @@ describe("ProfileSettings", () => {
     expect(screen.getAllByText("Не подключён").length).toBeGreaterThanOrEqual(2);
     cleanup();
     profile();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Профиль");
     expect(document.getElementById(profileAnchor("niche"))).toBeTruthy();
     expect(document.getElementById(profileAnchor("instagram"))).toBeNull();
     expect(screen.getByText("Направление")).toBeInTheDocument();
@@ -212,7 +212,7 @@ describe("ProfileSettings", () => {
       />,
       "en",
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Profile");
   });
 });
 
