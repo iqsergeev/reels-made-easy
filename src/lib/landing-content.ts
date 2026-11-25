@@ -150,7 +150,7 @@ const ru = {
     ],
     [
       "Сколько это стоит?",
-      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика с водяным знаком. Дальше подписка 1 590 ₽ в месяц, отменить можно в любой момент. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
+      "Первые ролики бесплатно: регистрируешься и забираешь три готовых ролика. Дальше подписка 1 590 ₽ в месяц, отменить можно в любой момент. Своя подписка на ИИ не нужна - хуки пишутся на нашей стороне.",
     ],
     [
       "Нужно что-то устанавливать?",
@@ -179,7 +179,7 @@ const ru = {
     "политикой конфиденциальности",
     ".",
   ],
-  freeNote: "Три готовых ролика с водяным знаком. Без карты и без установки.",
+  freeNote: "Три готовых ролика бесплатно. Без карты и без установки.",
   haveAccount: "Уже есть аккаунт?",
   signInLink: "Войти",
   bonusItem: "Календарь автопубликации",
@@ -410,7 +410,7 @@ const en: Content = {
     ],
     [
       "What does it cost?",
-      "The first batch is free: sign up and take three finished reels with a watermark. After that it is 1,590 ₽ a month, cancel anytime. You don't need your own AI subscription - the hooks are written on our side.",
+      "The first reels are free: sign up and take three finished reels. After that it is 1,590 ₽ a month, cancel anytime. You don't need your own AI subscription - the hooks are written on our side.",
     ],
     [
       "Do I need to install anything?",
@@ -431,7 +431,7 @@ const en: Content = {
   freeFormTitle: "Ready to try?",
   freeCta: "Make my first reels",
   freeConsent: ["By signing up you agree to the ", "offer", " and the ", "privacy policy", "."],
-  freeNote: "Three finished reels with a watermark. No card, nothing to install.",
+  freeNote: "Three finished reels for free. No card, nothing to install.",
   haveAccount: "Already have an account?",
   signInLink: "Log in",
   discountEnds: "Discount ends in",

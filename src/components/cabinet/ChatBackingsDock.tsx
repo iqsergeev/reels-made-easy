@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, Paperclip, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, Paperclip, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { SOURCE_ACCEPT, sourceContentType } from "@/lib/upload-queue";
@@ -23,7 +23,32 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const strip = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const count = store.backings.length;
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    const onPointer = (e: PointerEvent) => {
+      // На компьютере клик снаружи сворачивает ленту. На телефоне панель занимает много места - только «Свернуть» и скрепка.
+      if (!window.matchMedia("(min-width: 1024px)").matches) return;
+      const t = e.target;
+      if (!(t instanceof Node)) return;
+      if (buttonRef.current?.contains(t) || panelRef.current?.contains(t)) return;
+      close();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointer);
+    };
+  }, [open]);
+
 
   async function onFiles(files: File[]) {
     setResult(null);
@@ -69,19 +94,21 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
           if (files.length) void onFiles(files);
         }}
       />
+      <div ref={buttonRef} className="contents">
       <button
         type="button"
         data-testid="dock-toggle"
-        aria-label={count ? D.toggleAria(count) : D.upload}
+        aria-label={open ? D.close : count ? D.toggleAria(count) : D.upload}
         aria-expanded={count ? open : undefined}
-        title={D.upload}
+        aria-pressed={open || undefined}
+        title={open ? D.close : D.upload}
         onClick={() => (count ? setOpen((o) => !o) : pick())}
         className={cn(
           "relative mb-0.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          open && "bg-muted text-foreground",
+          open && "bg-foreground text-background hover:bg-foreground hover:text-background",
         )}
       >
-        {upload ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : <Paperclip className="size-5" aria-hidden="true" />}
+        {upload ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : open ? <X className="size-5" aria-hidden="true" /> : <Paperclip className="size-5" aria-hidden="true" />}
         {count > 0 && (
           <span
             data-testid="dock-count"
@@ -91,6 +118,7 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
           </span>
         )}
       </button>
+      </div>
     </>
   );
 
@@ -109,15 +137,27 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
 
   const panel =
     open && count > 0 ? (
-      <div className="mt-2 rounded-2xl border border-border bg-card p-2" data-testid="dock-panel">
+      <div ref={panelRef} className="mt-2 rounded-2xl border border-border bg-card p-2" data-testid="dock-panel">
         <div className="mb-1.5 flex items-center justify-between px-1">
           <p className="text-[13px] font-semibold">{D.title(count)}</p>
-          <div className="hidden items-center gap-1 sm:flex">
+          <div className="flex items-center gap-1">
+            <div className="hidden items-center gap-1 sm:flex">
             <button type="button" aria-label={D.prev} onClick={() => scrollBy(-260)} className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
               <ChevronLeft className="size-4" aria-hidden="true" />
             </button>
             <button type="button" aria-label={D.next} onClick={() => scrollBy(260)} className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground">
               <ChevronRight className="size-4" aria-hidden="true" />
+            </button>
+            </div>
+            <button
+              type="button"
+              data-testid="dock-close"
+              aria-label={D.close}
+              title={D.close}
+              onClick={close}
+              className="inline-flex size-8 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <X className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>

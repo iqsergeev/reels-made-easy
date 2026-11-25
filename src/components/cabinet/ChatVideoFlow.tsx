@@ -57,6 +57,7 @@ export type ChatVideoFlowProps = {
   /** Сборка поставлена в очередь: кабинет перечитывает своё состояние (демо-лимит, библиотека). */
   onQueued: () => void;
   onOpenProfile?: () => void;
+  hidePaywall?: boolean;
 };
 
 /**
@@ -149,48 +150,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobs, p.chosenBacking, store.backings]);
 
-  // Готовый ролик закрепляем внизу чата, прямо над полем ввода: видно без прокрутки.
-  const readyKeys = jobs
-    .filter((j) => j.batchId && batches[j.batchId]?.status === "ready")
-    .map((j) => j.key)
-    .join(",");
-  // Какие готовые ролики человек уже видел - в localStorage: свежий ролик закрепляем и тогда,
-  // когда он дособрался, пока чат был закрыт (открыл чат - сразу видит новое видео).
-  useEffect(() => {
-    if (!readyKeys) return;
-    const KEY = "hr-chat-ready-seen";
-    let seen: string[] = [];
-    try {
-      seen = JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as string[];
-    } catch {
-      seen = [];
-    }
-    const keys = readyKeys.split(",");
-    const fresh = keys.filter((k) => !seen.includes(k));
-    const key = fresh[fresh.length - 1];
-    if (!key) return;
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify([...seen, ...fresh].slice(-CHAT_JOBS_MAX * 2)));
-    } catch {
-      // приватный режим - просто прокрутим ещё раз в следующий раз
-    }
-    // Чуть позже собственной прокрутки чата к последнему сообщению.
-    const id = window.setTimeout(() => {
-      document
-        .querySelector(`[data-job-key="${key}"] [data-testid=chat-ready]`)
-        ?.scrollIntoView({ block: "end", behavior: "smooth" });
-    }, 400);
-    return () => window.clearTimeout(id);
-  }, [readyKeys]);
-
-  // Новое сообщение - прокручиваем к нему, как в мессенджере.
-  const lastKey = jobs[jobs.length - 1]?.key;
-  useEffect(() => {
-    if (lastKey) lastJobRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [lastKey]);
-  useEffect(() => {
-    if (p.paywall) paywallRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [p.paywall]);
+  // Прокрутку к новым сообщениям делает сам чат (поле + лента подложек остаются внизу, ничего не наезжает).
 
   async function build(job: ChatJob, backing: Pick<ReachBacking, "path" | "name" | "size" | "contentType">) {
     patchJob(job.key, { stage: "queueing", error: undefined });
@@ -315,7 +275,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
         const status = job.batchId ? (b?.status ?? "queued") : null;
         const last = i === jobs.length - 1;
         return (
-          <div key={job.key} ref={last ? lastJobRef : undefined} className="space-y-3 scroll-mt-4" data-job-key={job.key} data-testid="chat-video-job" data-stage={status ?? job.stage}>
+          <div key={job.key} ref={last ? lastJobRef : undefined} className="space-y-3" data-job-key={job.key} data-testid="chat-video-job" data-stage={status ?? job.stage}>
             <UserBubble editLabel="">{F.ask(job.hook)}</UserBubble>
 
             {!job.batchId && job.stage === "pick" && (
@@ -427,11 +387,10 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
               </BotBubble>
             )}
             {status === "ready" && b && (
-              <div data-testid="chat-ready" className="scroll-mb-44">
+              <div data-testid="chat-ready">
                 <BotBubble className="max-w-full">
                   <p>{F.ready}</p>
-                  {!p.paid && <p className="mt-1 text-[13px] text-muted-foreground">{F.readyDemo}</p>}
-                  <div className="mt-3 flex flex-wrap gap-3">
+                    <div className="mt-3 flex flex-wrap gap-3">
                     {b.videos.map((v) => (
                       <ChatVideoCard key={v.id} video={v} selected={selected.includes(v.id)} onToggle={() => toggle(v.id)} />
                     ))}
@@ -468,26 +427,17 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
         </BotBubble>
       )}
 
-      {p.paywall && (
-        <div ref={paywallRef} className="scroll-mt-4 space-y-3" data-testid="chat-subscription">
-          <UserBubble editLabel="">{F.subscribeAsk}</UserBubble>
-          {p.paid && !p.renewing ? (
-            <BotBubble>
-              <p>{F.activeLead}</p>
-              {p.subscriptionExpiresAt && (
-                <SubscriptionUntil expiresAt={p.subscriptionExpiresAt} onRenew={p.onRenew} className="mt-3" />
-              )}
-            </BotBubble>
-          ) : (
-            <>
-              <BotBubble>{F.subscribeLead}</BotBubble>
-              <PaywallCard compact email={p.email} total={p.total} />
-            </>
-          )}
-          <Button type="button" size="sm" variant="ghost" className="h-9 rounded-full px-3 text-muted-foreground" onClick={() => p.onPaywall(false)}>
-            {F.close}
-          </Button>
-        </div>
+      {!p.hidePaywall && (
+        <ChatSubscriptionBlock
+          open={p.paywall}
+          paid={p.paid}
+          renewing={Boolean(p.renewing)}
+          email={p.email}
+          total={p.total}
+          subscriptionExpiresAt={p.subscriptionExpiresAt ?? null}
+          onRenew={p.onRenew}
+          onClose={() => p.onPaywall(false)}
+        />
       )}
 
       {publishMode && (
@@ -556,5 +506,50 @@ function ChatVideoCard({ video, selected, onToggle }: { video: ChatVideo; select
         </div>
       </figcaption>
     </figure>
+  );
+}
+
+export function ChatSubscriptionBlock({
+  open,
+  paid,
+  renewing,
+  email,
+  total,
+  subscriptionExpiresAt,
+  onRenew,
+  onClose,
+}: {
+  open: boolean;
+  paid: boolean;
+  renewing?: boolean | undefined;
+  email: string | null;
+  total: number;
+  subscriptionExpiresAt?: string | null | undefined;
+  onRenew?: (() => void) | undefined;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const F = t.chatFlow;
+  if (!open) return null;
+  return (
+    <div className="scroll-mt-4 space-y-3" data-testid="chat-subscription">
+      <UserBubble editLabel="">{F.subscribeAsk}</UserBubble>
+      {paid && !renewing ? (
+        <BotBubble>
+          <p>{F.activeLead}</p>
+          {subscriptionExpiresAt && (
+            <SubscriptionUntil expiresAt={subscriptionExpiresAt} onRenew={onRenew} className="mt-3" />
+          )}
+        </BotBubble>
+      ) : (
+        <>
+          <BotBubble>{F.subscribeLead}</BotBubble>
+          <PaywallCard compact email={email} total={total} />
+        </>
+      )}
+      <Button type="button" size="sm" variant="ghost" className="h-9 rounded-full px-3 text-muted-foreground" onClick={onClose}>
+        {F.close}
+      </Button>
+    </div>
   );
 }

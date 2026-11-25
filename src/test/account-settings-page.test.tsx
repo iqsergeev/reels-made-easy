@@ -59,7 +59,7 @@ describe("Account settings (Аккаунт)", () => {
   it("holds language, email, password and documents with the privacy policy", () => {
     const onBack = vi.fn();
     wrap(<CabinetSettings onBack={onBack} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Аккаунт");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки");
     for (const s of ACCOUNT_SETTINGS_SECTIONS) {
       expect(document.getElementById(settingsAnchor(s))).not.toBeNull();
     }
@@ -74,7 +74,7 @@ describe("Account settings (Аккаунт)", () => {
       "href",
       "/oferta",
     );
-    fireEvent.click(screen.getByRole("button", { name: /Профиль/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Назад/ }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -85,7 +85,7 @@ describe("Account settings (Аккаунт)", () => {
 
   it("renders in English", () => {
     wrap(<CabinetSettings />, "en");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Account");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
     expect(screen.getByRole("link", { name: /Privacy policy/ })).toBeInTheDocument();
   });
 
@@ -101,8 +101,8 @@ describe("Account settings (Аккаунт)", () => {
     expect(versions[0]).toHaveTextContent(`Версия ${CURRENT_VERSION.version}`);
     expect(versions.length).toBeGreaterThan(10);
     expect(screen.getByText(/музыку из каталога Instagram/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Аккаунт$/ }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Аккаунт");
+    fireEvent.click(screen.getByRole("button", { name: /^Настройки$/ }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки");
   });
 
   it("opens the update history immediately when asked from the account menu", () => {

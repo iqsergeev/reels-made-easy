@@ -1,5 +1,5 @@
-import { Clock3, LoaderCircle, RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useEffect } from "react";
+import { Clock3, LoaderCircle } from "lucide-react";
 import type { CabinetBatch } from "@/lib/cabinet.functions";
 import { useT } from "@/lib/cabinet-i18n";
 
@@ -29,7 +29,24 @@ export function BatchQueued({
   refreshing: boolean;
 }) {
   const t = useT();
+  void onNewBatch;
+  void refreshing;
   const processing = batches.some((b) => b.status === "processing");
+  // Кнопок «Обновить» и «Загрузить ещё видео» больше нет: список сам обновляется, подложки загружают в чате.
+  useEffect(() => {
+    const tick = () => onRefresh();
+    const id = window.setInterval(tick, 8000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") tick();
+    };
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener("focus", tick);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [onRefresh]);
   return (
     <section className="max-w-[760px]">
       <div className="flex size-12 items-center justify-center rounded-lg bg-accent text-brand">
@@ -69,16 +86,6 @@ export function BatchQueued({
           );
         })}
       </ul>
-
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Button variant="outline" size="lg" onClick={onRefresh} disabled={refreshing}>
-          <RefreshCw className={refreshing ? "animate-spin" : undefined} aria-hidden="true" />{" "}
-          {t.queue.refresh}
-        </Button>
-        <Button variant="outline" size="lg" onClick={onNewBatch}>
-          {t.queue.uploadMore}
-        </Button>
-      </div>
     </section>
   );
 }

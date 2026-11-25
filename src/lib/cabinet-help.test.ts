@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { isHelpIntent } from "./cabinet-help";
+import { buildPublishedAnswer, buildScheduleAnswer, resolveDay } from "./cabinet-help.server";
+
+describe("isHelpIntent", () => {
+  it("treats questions as help", () => {
+    expect(isHelpIntent("Какие ролики выйдут завтра?")).toBe(true);
+    expect(isHelpIntent("Как перенести публикацию на другой день?")).toBe(true);
+    expect(isHelpIntent("Сколько роликов в библиотеке")).toBe(true);
+  });
+  it("does not treat hook requests as help", () => {
+    expect(isHelpIntent("хуки про утреннюю рутину")).toBe(false);
+    expect(isHelpIntent("Создай видео про продажи")).toBe(false);
+  });
+});
+
+describe("schedule cards", () => {
+  const item = (id: string) => ({
+    id,
+    time: "10:00",
+    hook: "Заголовок",
+    posterUrl: null,
+    platform: "instagram" as const,
+    handle: "demo",
+    day: "2026-11-26",
+  });
+
+  it("summarizes tomorrow with up to 3 items", () => {
+    const answer = buildScheduleAnswer([item("a"), item("b"), item("c"), item("d")], "завтра", "2026-11-26");
+    expect(answer.kind).toBe("cards");
+    if (answer.kind !== "cards") return;
+    expect(answer.summary).toBe("Завтра выйдут 4 ролика.");
+    expect(answer.items).toHaveLength(3);
+    expect(answer.more).toBe(1);
+    expect(answer.calendarDay).toBe("2026-11-26");
+  });
+
+  it("has an empty-day summary", () => {
+    const answer = buildScheduleAnswer([], "завтра", "2026-11-26");
+    expect(answer.kind).toBe("cards");
+    if (answer.kind !== "cards") return;
+    expect(answer.summary).toBe("Завтра публикаций нет.");
+    expect(answer.items).toHaveLength(0);
+    expect(answer.more).toBe(0);
+  });
+
+  it("summarizes recently published", () => {
+    const answer = buildPublishedAnswer([item("a")]);
+    expect(answer.kind).toBe("cards");
+    if (answer.kind !== "cards") return;
+    expect(answer.summary).toBe("Недавно вышли 1 ролик.");
+  });
+
+  it("resolves tomorrow from Moscow today", () => {
+    const now = new Date("2026-11-25T12:00:00+03:00");
+    const range = resolveDay("tomorrow", null, now);
+    expect(range.from).toBe("2026-11-26");
+    expect(range.label).toBe("завтра");
+  });
+});

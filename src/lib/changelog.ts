@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.64",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Чат не перескакивает вверх: новые сообщения всегда внизу, поле ввода никогда не блокируется, можно ответить текстом или голосом. Из любого раздела можно написать помощнику - он знает, где ты, и по вопросам вроде «какие ролики выйдут завтра» показывает карточку из календаря",
+        "Настройки открываются шестерёнкой, как в Grok, отдельного «Профиля» больше нет: режим Reels и музыка - в автопилоте. Внизу разделов - поле «Написать в чат». Знакомство только в чате, старый онбординг больше сам не всплывает",
+        "Убрали упоминания водяного знака, лишние кнопки из чата и «Обновить» / «Загрузить ещё» в студии. Рядом с аккаунтом видны площадка и имя",
+      ],
+      en: [
+        "Chat stays at the bottom: new messages always append there, the composer is never locked, and you can answer by typing or by voice. From any section you can message the helper - it knows where you are, and questions like “what reels go out tomorrow” show a card from the calendar",
+        "Settings open from the gear, Grok-style, and Profile is gone: Reels mode and music live in Autopilot. Non-chat sections have a Message chat field at the bottom. Onboarding happens only in the chat - the old flow no longer pops up on its own",
+        "Watermark mentions are gone, extra chat buttons are gone, and Studio no longer has Refresh or Upload more. Account handles now show the platform next to the name",
+      ],
+    },
+  },
+  {
     version: "1.63",
     date: "2026-11-25",
     bullets: {
