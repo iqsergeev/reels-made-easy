@@ -328,6 +328,7 @@ type ViewProps = {
   /** На экране готовой сборки: «Загрузить ещё» запускает новую сборку из галереи, а не просто кладёт файл в библиотеку. */
   onUploadMore?: (() => void) | undefined;
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
+  hideUpload?: boolean | undefined;
 };
 
 type LocalUpload = {
@@ -359,6 +360,7 @@ export function SharedBackingsView({
   className,
   onUploadMore,
   autopilot,
+  hideUpload = false,
 }: ViewProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
@@ -619,7 +621,7 @@ export function SharedBackingsView({
                 </span>
                 <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
-              {onUploadMore ? (
+              {!hideUpload && (onUploadMore ? (
                 <button
                   type="button"
                   onClick={onUploadMore}
@@ -637,7 +639,7 @@ export function SharedBackingsView({
                 >
                   {t.backings.uploadMore}
                 </label>
-              )}
+              ))}
             </>
           )}
         </div>
@@ -884,11 +886,13 @@ export function SharedBackings({
   className,
   onUploadMore,
   autopilot,
+  hideUpload = false,
 }: {
   store: BackingLibrary;
   className?: string | undefined;
   onUploadMore?: (() => void) | undefined;
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
+  hideUpload?: boolean | undefined;
 }) {
   return (
     <SharedBackingsView
@@ -904,6 +908,7 @@ export function SharedBackings({
       className={className}
       onUploadMore={onUploadMore}
       autopilot={autopilot}
+      hideUpload={hideUpload}
     />
   );
 }
