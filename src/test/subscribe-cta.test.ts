@@ -43,6 +43,7 @@ describe("subscribeBarAllowedOn", () => {
   it("hides the sticky bar on «Подписка», «Профиль» and «Аккаунт» only", () => {
     expect(subscribeBarAllowedOn("subscription")).toBe(false);
     expect(subscribeBarAllowedOn("profile")).toBe(false);
+    expect(subscribeBarAllowedOn("chat")).toBe(false);
     expect(subscribeBarAllowedOn("settings")).toBe(false);
     for (const screen of ["start", "hooks", "queued", "magic", "done", "memes", "calendar"] as Screen[]) {
       expect(subscribeBarAllowedOn(screen), screen).toBe(true);

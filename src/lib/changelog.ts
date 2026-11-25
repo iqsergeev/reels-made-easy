@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.62",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Во вкладке «Чат» поле ввода видно всегда, и на компьютере, и на телефоне: на итогах можно написать, что поменять в хуках или о себе",
+        "Окна подтверждения (например, выключение автопилота) больше не прячутся под боковой панелью",
+      ],
+      en: [
+        "In the Chat tab the message field is always visible on desktop and mobile: on the results you can write what to change in the hooks or about you",
+        "Confirmation windows (like turning Autopilot off) no longer hide under the side panel",
+      ],
+    },
+  },
+  {
     version: "1.61",
     date: "2026-11-25",
     bullets: {
