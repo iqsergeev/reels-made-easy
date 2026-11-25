@@ -1,3 +1,4 @@
+import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { nichePrompt, type HookLang } from "./cabinet-content";
 import {
   SCENARIO_CAPTION_TARGET,
@@ -31,6 +32,16 @@ export type ScenarioBrief = {
 };
 
 export type ScenarioItem = { hook: string; caption: string };
+
+/** Параметры одного вызова генерации истории. По умолчанию - как в Студии. */
+export type ScenarioGenerateOptions = {
+  model?: ResponsesModels;
+  /** Сколько попыток, если формула не сошлась. По умолчанию 2. */
+  attempts?: number;
+  /** Повторы в шлюзе AI. 0 - не тратить бюджет автопилота на ретраи. */
+  maxRetries?: number;
+  signal?: AbortSignal;
+};
 
 /** Пример формулы из разбора охватных Reels (другое направление - чтобы модель не копировала сюжет). */
 const EXAMPLE_HOOK =
@@ -129,10 +140,10 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
   return `${context}\n\n${rules}\nReturn JSON.`;
 }
 
-async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[]): Promise<ScenarioItem> {
+async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[], options?: ScenarioGenerateOptions): Promise<ScenarioItem> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
-    model: "openai/gpt-6-astra",
+    model: options?.model ?? "openai/gpt-6-astra",
     instructions: instructions(brief.lang, nichePrompt(brief.niche, brief.nicheSubtype).personal, Boolean(brief.honest)),
     input: prompt(brief, archetype, avoid),
     text: {
@@ -148,6 +159,8 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[]):
         },
       },
     },
+    ...(options?.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
+    ...(options?.signal ? { signal: options.signal } : {}),
   });
   const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
   const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
@@ -159,18 +172,29 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[]):
 }
 
 /** Одна история с повтором, если модель не попала в формулу. Бросает ошибку при сбое. */
-export async function generateScenarioItem(brief: ScenarioBrief, index: number, avoid: string[] = [], offset = 0): Promise<ScenarioItem> {
+export async function generateScenarioItem(
+  brief: ScenarioBrief,
+  index: number,
+  avoid: string[] = [],
+  offset = 0,
+  options?: ScenarioGenerateOptions,
+): Promise<ScenarioItem> {
   const archetype = nichePrompt(brief.niche, brief.nicheSubtype).personal
     ? scenarioPersonalArchetype(index, brief.lang, offset)
     : scenarioArchetype(index, brief.lang, offset);
+  const attempts = Math.max(1, options?.attempts ?? 2);
   let last: ScenarioItem | null = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      const item = await askOne(brief, archetype, avoid);
+      const item = await askOne(brief, archetype, avoid, options);
       last = item;
       if (isScenarioHookUsable(item.hook) && isScenarioCaptionUsable(item.caption)) return item;
     } catch (e) {
-      if (attempt === 1 && !last) throw e;
+      if (options?.signal?.aborted) {
+        if (last && last.hook && last.caption) return last;
+        throw e;
+      }
+      if (attempt === attempts - 1 && !last) throw e;
     }
   }
   if (last && last.hook && last.caption) return last;
@@ -178,6 +202,11 @@ export async function generateScenarioItem(brief: ScenarioBrief, index: number, 
 }
 
 /** Истории для партии: по одной на подложку, параллельно, разные герои. */
-export async function generateScenarioItems(brief: ScenarioBrief, count: number, offset = Math.floor(Math.random() * 10)): Promise<ScenarioItem[]> {
-  return Promise.all(Array.from({ length: count }, (_, i) => generateScenarioItem(brief, i, [], offset)));
+export async function generateScenarioItems(
+  brief: ScenarioBrief,
+  count: number,
+  offset = Math.floor(Math.random() * 10),
+  options?: ScenarioGenerateOptions,
+): Promise<ScenarioItem[]> {
+  return Promise.all(Array.from({ length: count }, (_, i) => generateScenarioItem(brief, i, [], offset, options)));
 }
