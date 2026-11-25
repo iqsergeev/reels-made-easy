@@ -733,7 +733,7 @@ export function OnboardingChat({
   }, [variant, state, busy, act, C.typing]);
 
   useEffect(() => {
-    if (!composeRequest) return;
+    if (!composeRequest || !state) return;
     const req = composeRequest;
     onComposeConsumed?.();
     if (req.autoSend && req.text.trim()) {
@@ -745,7 +745,7 @@ export function OnboardingChat({
       if (req.text) setText(req.text);
       requestAnimationFrame(() => inputRef.current?.focus());
     }
-  }, [composeRequest, onComposeConsumed]);
+  }, [composeRequest, state, onComposeConsumed]);
 
   if (loadFailed) {
     return (

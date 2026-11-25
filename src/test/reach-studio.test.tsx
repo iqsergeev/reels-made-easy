@@ -202,7 +202,7 @@ describe("ReachStudioView", () => {
     const subscribe = screen.getByRole("button", { name: /Оформить подписку/i });
     const bar = subscribe.closest("[role=region]")!.parentElement!;
     expect(bar).toHaveAttribute("data-sticky-cta");
-    expect(bar.className).toContain("bottom-0");
+    expect(bar.className).toContain("bottom-[calc(4.5rem+env(safe-area-inset-bottom))]");
     fireEvent.click(subscribe);
     expect(onOpenPlan).toHaveBeenCalled();
     fireEvent.click(tile);

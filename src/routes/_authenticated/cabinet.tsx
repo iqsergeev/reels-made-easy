@@ -1647,12 +1647,12 @@ function CabinetPage() {
         }
       />
 
-      <div className="min-w-0 flex-1">
+      <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
         <main
           ref={mainRef}
           className={cn(
-            "min-w-0",
+            "min-w-0 flex-1",
             screen === "chat"
               ? // Чат - это и есть страница: без отступов кабинета, колонка по центру во всю высоту.
                 "flex h-[calc(100dvh-57px)] w-full flex-col overflow-hidden lg:h-dvh"
@@ -1793,6 +1793,7 @@ function CabinetPage() {
               В «Нарезке видео» подложки не нужны - блок не показываем. */}
           {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && (
             <SharedBackings
+              hideUpload
               store={backingStore}
               onUploadMore={
                 screen === "done" && effectiveStudioKind === "regular" && (plan === "active" || demoRemaining > 0)

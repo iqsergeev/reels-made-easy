@@ -43,11 +43,11 @@ export function CabinetBottomBar({
       className={
         variant === "docked"
           ? "w-full"
-          : "pointer-events-none fixed inset-x-0 bottom-0 z-[80] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:px-6"
+          : "pointer-events-none sticky bottom-0 z-[80] mt-auto px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:px-6"
       }
     >
       <div className={variant === "docked" ? "flex w-full items-center gap-2" : "pointer-events-auto mx-auto flex max-w-3xl items-center gap-2"}>
-        <SettingsGearButton onClick={onOpenSettings} />
+        <SettingsGearButton onClick={onOpenSettings} {...(variant === "fixed" ? { className: "border border-border bg-background text-foreground shadow-md" } : {})} />
         <form
           className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-background px-4 shadow-md"
           onSubmit={(e) => submit(true, e)}
