@@ -6,6 +6,7 @@ import { ChangelogPage, VersionRow } from "./ChangelogPage";
 import { LanguageSettings } from "./LanguageSettings";
 import { useT } from "@/lib/cabinet-i18n";
 import { settingsAnchor } from "@/lib/profile-sections";
+import { ThemePicker } from "./ThemePicker";
 
 /**
  * «Настройки аккаунта»: язык, почта для входа, пароль и документы.
@@ -52,6 +53,13 @@ export function CabinetSettings({
       <h1 className="text-[32px] leading-tight">{t.settings.title}</h1>
       <Lead>{t.settings.lead}</Lead>
 
+      <section id="settings-theme" className="scroll-mt-20" aria-label={t.onboardingShell.theme}>
+        <h2 className="mt-7 text-[17px]">{t.onboardingShell.theme}</h2>
+        <div className="mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:p-5">
+          <ThemePicker className="max-w-[420px]" />
+          <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
+        </div>
+      </section>
       <div id={settingsAnchor("language")} className="scroll-mt-20">
         <LanguageSettings />
       </div>

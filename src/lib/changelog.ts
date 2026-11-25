@@ -20,14 +20,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-25",
     bullets: {
       ru: [
-        "В меню кабинета появилась вкладка «Чат»: знакомство всегда под рукой - продолжи с того места, где остановился, уточни ответы или пройди заново",
-        "«Пройти онбординг заново» теперь всегда начинает с первого вопроса",
-        "«Расписание публикаций» в меню чата открывает календарь публикаций",
+        "В меню кабинета появилась вкладка «Чат»: продолжи знакомство с того места, где остановился, уточни ответы или пройди заново - «Пройти онбординг заново» теперь всегда начинает с первого вопроса",
+        "Весь сайт в едином монохромном стиле, как чат: кабинет, соцсети, статистика, студия, библиотека, календарь, профиль, настройки, тарифы и главная. «Расписание публикаций» в меню чата открывает календарь",
+        "Тёмная и светлая тема для всего сайта - по умолчанию как в системе, а в «Настройках» можно выбрать «Тёмная», «Светлая» или «Как в системе». Выбор общий для чата и кабинета",
       ],
       en: [
-        "The cabinet menu now has a Chat tab: onboarding is always one tap away - continue where you left off, refine your answers or start over",
-        "Restart onboarding now always begins with the first question",
-        "Posting schedule in the chat menu opens the posting calendar",
+        "The dashboard menu now has a Chat tab: continue onboarding where you left off, refine your answers or start over - Restart onboarding now always begins with the first question",
+        "The whole site now shares the chat's monochrome style: dashboard, social accounts, statistics, studio, library, calendar, profile, settings, plans and the home page. Posting schedule in the chat menu opens the calendar",
+        "Dark and light themes for the whole site - System by default, and in Settings you can pick Dark, Light or System. One choice for the chat and the dashboard",
       ],
     },
   },

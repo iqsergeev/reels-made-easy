@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: "Unbounded", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
@@ -73,50 +73,49 @@
   to { opacity: 1; transform: scale(1) translateY(0); }
 }
 
+/* Тёмная тема: чёрно-белая палитра в стиле мессенджера с ИИ.
+   peach/brand/highlight - бывшие лаймовые акценты, теперь монохромные. */
 :root {
-  --radius: 0.5rem;
-  /* Тёмная тема — основная: палитра личного кабинета. */
-  --background: #0e0f12;
-  --foreground: #f4f3ee;
-  --card: #17191e;
+  --radius: 0.75rem;
+  --background: #0a0a0a;
+  --foreground: #f5f5f5;
+  --card: #141414;
   --card-foreground: var(--foreground);
-  --popover: #17191e;
+  --popover: #161616;
   --popover-foreground: var(--foreground);
-  --primary: #d4ff3a;
-  --primary-foreground: #0e0f12;
-  --secondary: #22252c;
+  --primary: #f5f5f5;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f1f1f;
   --secondary-foreground: var(--foreground);
-  --muted: #23262d;
-  --muted-foreground: #a7a8ae;
-  --accent: #1a1f0e;
+  --muted: #1f1f1f;
+  --muted-foreground: #a3a3a3;
+  --accent: #262626;
   --accent-foreground: var(--foreground);
-  --highlight: #d4ff3a;
-  /* peach — заливка акцентом, brand — акцентный текст.
-     На светлой теме это разные цвета: лайм на белом не читается. */
-  --peach: #d4ff3a;
-  --peach-foreground: #0e0f12;
-  --brand: #d4ff3a;
-  /* Типы роликов в календаре: охватный / обычный / экспертный. */
-  --reel-reach: #d4ff3a;
-  --reel-reach-foreground: #0e0f12;
+  --highlight: #f5f5f5;
+  --peach: #f5f5f5;
+  --peach-foreground: #0a0a0a;
+  --brand: #f5f5f5;
+  /* Типы роликов в календаре: охватный / обычный / экспертный / нарезка. Цвет здесь несёт смысл, поэтому не серый. */
+  --reel-reach: #e5e5e5;
+  --reel-reach-foreground: #0a0a0a;
   --reel-regular: #7eb6ff;
-  --reel-regular-foreground: #0e0f12;
+  --reel-regular-foreground: #0a0a0a;
   --reel-expert: #d4a0ff;
-  --reel-expert-foreground: #0e0f12;
+  --reel-expert-foreground: #0a0a0a;
   --reel-cuts: #ffb86b;
-  --reel-cuts-foreground: #0e0f12;
-  --ink: #0e0f12;
+  --reel-cuts-foreground: #0a0a0a;
+  --ink: #0a0a0a;
   --ink-foreground: var(--foreground);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: #2a2d34;
-  --input: #3a3d45;
-  --ring: var(--peach);
+  --destructive: oklch(0.62 0.22 27);
+  --destructive-foreground: #ffffff;
+  --border: #2a2a2a;
+  --input: #3a3a3a;
+  --ring: #f5f5f5;
 
-  --gradient-stage: #14161a;
-  --gradient-peach: #d4ff3a;
-  --shadow-soft: 0 10px 30px -20px color-mix(in oklab, var(--foreground) 45%, transparent);
-  --shadow-card: inset 0 1px 0 color-mix(in oklab, var(--foreground) 8%, transparent), 0 12px 30px -18px var(--ink);
+  --gradient-stage: #111111;
+  --gradient-peach: #f5f5f5;
+  --shadow-soft: none;
+  --shadow-card: none;
 
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -148,7 +147,8 @@
   }
   h1, h2, h3, h4 {
     font-family: var(--font-display);
-    letter-spacing: 0;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 }
 
@@ -178,35 +178,41 @@
 }
 
 :root { color-scheme: dark; }
+:root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] {
   color-scheme: light;
-  --background: #f7f8f4;
-  --foreground: #15171a;
-  --card: #ffffff;
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #f7f7f7;
   --popover: #ffffff;
-  --secondary: #eceee6;
-  --muted: #f0f2ea;
-  --muted-foreground: #5b5f66;
-  --accent: #f1f9cf;
-  --border: #dde0d5;
-  --input: #c3c7b8;
-  /* Лайм остаётся заливкой кнопок, но акцентный текст тут тёмно-оливковый. */
-  --peach: #d4ff3a;
-  --peach-foreground: #15171a;
-  --brand: #4a6a00;
-  --reel-reach: #4a6a00;
-  --reel-reach-foreground: #f4f3ee;
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f0f0;
+  --muted: #f0f0f0;
+  --muted-foreground: #5f5f5f;
+  --accent: #ebebeb;
+  --border: #e4e4e4;
+  --input: #cfcfcf;
+  --ring: #111111;
+  --highlight: #111111;
+  --peach: #111111;
+  --peach-foreground: #ffffff;
+  --brand: #111111;
+  --reel-reach: #111111;
+  --reel-reach-foreground: #ffffff;
   --reel-regular: #1d5ec7;
   --reel-regular-foreground: #ffffff;
   --reel-expert: #7c3aed;
   --reel-expert-foreground: #ffffff;
   --reel-cuts: #b45309;
   --reel-cuts-foreground: #ffffff;
-  --ink: #15171a;
-  --ink-foreground: #f4f3ee;
-  --gradient-stage: linear-gradient(145deg, #ffffff, #f1f3ea);
-  --gradient-peach: #d4ff3a;
-  --shadow-card: 0 8px 24px -18px color-mix(in oklab, var(--foreground) 30%, transparent);
+  --ink: #111111;
+  --ink-foreground: #f5f5f5;
+  --destructive: oklch(0.55 0.22 27);
+  --gradient-stage: #f7f7f7;
+  --gradient-peach: #111111;
+  --shadow-card: none;
+  --shadow-soft: none;
 }
 .cinematic-site {
   /* Высота закреплённого меню и нижней кнопки «Начать бесплатно». */
@@ -300,59 +306,7 @@
 @keyframes gallery-bubble { 0%,100% { opacity: .55; translate: 0 6px; } 50% { opacity: 1; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .gallery-wall-bg, .gallery-phone, .gallery-bubble { animation: none; } }
 
-/* Онбординг-чат: своя чёрно-белая тема (тёмная/светлая), отдельно от темы кабинета. */
-.onb-chat[data-onb-theme="dark"] {
-  color-scheme: dark;
-  --background: #0a0a0a;
-  --foreground: #f5f5f5;
-  --card: #161616;
-  --card-foreground: #f5f5f5;
-  --popover: #161616;
-  --popover-foreground: #f5f5f5;
-  --primary: #f5f5f5;
-  --primary-foreground: #0a0a0a;
-  --secondary: #1f1f1f;
-  --secondary-foreground: #f5f5f5;
-  --muted: #1f1f1f;
-  --muted-foreground: #a3a3a3;
-  --accent: #262626;
-  --accent-foreground: #f5f5f5;
-  --border: #2a2a2a;
-  --input: #3a3a3a;
-  --ring: #f5f5f5;
-  --peach: #f5f5f5;
-  --peach-foreground: #0a0a0a;
-  --brand: #f5f5f5;
-  --gradient-peach: #f5f5f5;
-  --shadow-card: none;
-  --shadow-soft: none;
-}
-.onb-chat[data-onb-theme="light"] {
-  color-scheme: light;
-  --background: #ffffff;
-  --foreground: #111111;
-  --card: #f6f6f6;
-  --card-foreground: #111111;
-  --popover: #ffffff;
-  --popover-foreground: #111111;
-  --primary: #111111;
-  --primary-foreground: #ffffff;
-  --secondary: #f0f0f0;
-  --secondary-foreground: #111111;
-  --muted: #f0f0f0;
-  --muted-foreground: #5f5f5f;
-  --accent: #ebebeb;
-  --accent-foreground: #111111;
-  --border: #e4e4e4;
-  --input: #d4d4d4;
-  --ring: #111111;
-  --peach: #111111;
-  --peach-foreground: #ffffff;
-  --brand: #111111;
-  --gradient-peach: #111111;
-  --shadow-card: none;
-  --shadow-soft: none;
-}
+/* Онбординг-чат: цвета берёт из общей темы сайта (выше). */
 .onb-chat {
   background-color: var(--background);
   color: var(--foreground);

@@ -3,42 +3,23 @@ import { Link } from "@tanstack/react-router";
 import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useContent } from "@/lib/landing-content";
-import { THEME_KEY, resolveTheme } from "@/lib/theme";
+import { useSiteTheme } from "@/lib/theme";
 
+/** Быстрый переключатель в шапке: тёмная ↔ светлая. «Как в системе» выбирается в настройках. */
 export function ThemeToggle() {
-  const [light, setLight] = useState(true);
+  const { theme, setChoice } = useSiteTheme();
   const c = useContent();
-
-  useEffect(() => {
-    try {
-      // Светлая тема по умолчанию, тёмная - только по явному выбору (src/lib/theme.ts).
-      const theme = resolveTheme(localStorage.getItem(THEME_KEY));
-      setLight(theme === "light");
-      document.documentElement.dataset["theme"] = theme;
-    } catch {
-      document.documentElement.dataset["theme"] = "light";
-    }
-  }, []);
-
+  const light = theme === "light";
   const label = light ? c.themeDark : c.themeLight;
   return (
     <Button
       type="button"
       variant="outline"
       size="icon"
-      className="size-8 shrink-0"
+      className="size-8 shrink-0 rounded-full"
       aria-label={label}
       title={label}
-      onClick={() => {
-        const next = !light;
-        setLight(next);
-        document.documentElement.dataset["theme"] = next ? "light" : "dark";
-        try {
-          localStorage.setItem(THEME_KEY, next ? "light" : "dark");
-        } catch {
-          /* Theme still works without storage. */
-        }
-      }}
+      onClick={() => setChoice(light ? "dark" : "light")}
     >
       {light ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
     </Button>
