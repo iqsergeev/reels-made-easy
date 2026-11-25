@@ -37,6 +37,15 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
       const buffer = await loadTomorrowBuffer(context.supabase, context.userId);
       return { ok: true as const, available: true as const, enabled: false, queued: 0, leftover: 0, pendingLeft: 0, buffer };
     }
+    // Сначала возвращаем в Zernio ролики, которые уже в календаре без поста:
+    // сборка может занять весь бюджет запроса и иначе постановка не успеет.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
+      await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId: context.userId });
+    } catch (e) {
+      console.error("autopilot reschedule slotted failed", e instanceof Error ? e.message : e);
+    }
     const items = await loadUnassembledAutopilotItems(context.supabase, context.userId);
     const result = await runGalleryAutopilot({
       db: context.supabase,
@@ -45,14 +54,6 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
       lang: data.lang ?? "ru",
       resume: true,
     });
-    // Ролики, которые уже стоят в календаре, но сняты с публикации прошлым выключением, снова ставим в Zernio.
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
-      await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId: context.userId });
-    } catch (e) {
-      console.error("autopilot reschedule slotted failed", e instanceof Error ? e.message : e);
-    }
     return { ok: true as const, ...result, enabled: true };
   });
 

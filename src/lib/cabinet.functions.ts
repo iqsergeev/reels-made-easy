@@ -416,17 +416,21 @@ export const getCabinetState = createServerFn({ method: "GET" })
       // Только впервые назначенные слоты. Уже лежащие в календаре ролики не трогаем.
       // Переехавшие пропущенные ролики тоже ставим, иначе они кочуют по календарю без публикации.
       const toSchedule = [...new Set([...wroteFresh, ...[...movedMissed].filter((id) => !cutOutputs.has(id))])];
-      if (active && toSchedule.length) {
+      if (active) {
         try {
           const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
           const flag = await loadAutopilotFlag(db, context.userId);
           if (flag.enabled) {
-            const { autoScheduleFreshOutputs } = await import("./auto-schedule.server");
-            await autoScheduleFreshOutputs({
-              admin: supabaseAdmin,
-              userId: context.userId,
-              outputIds: toSchedule,
-            });
+            const { autoScheduleFreshOutputs, scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
+            if (toSchedule.length) {
+              await autoScheduleFreshOutputs({
+                admin: supabaseAdmin,
+                userId: context.userId,
+                outputIds: toSchedule,
+              });
+            }
+            // Повтор для слотов, которые уже были в календаре, но пост в Zernio не создался.
+            await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId: context.userId });
           }
         } catch (err) {
           console.error("auto-schedule failed", err);

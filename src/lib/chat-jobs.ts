@@ -14,7 +14,16 @@ export type ChatJob = {
   batchId?: string | undefined;
   percent?: number | undefined;
   error?: string | undefined;
+  /** Когда заказ появился в ленте - для единого хронологического порядка. */
+  createdAt?: number | undefined;
 };
+
+/** Время заказа: явное createdAt или префикс ключа `${Date.now()}-…`. */
+export function jobCreatedAt(job: Pick<ChatJob, "key" | "createdAt">): number {
+  if (typeof job.createdAt === "number" && Number.isFinite(job.createdAt)) return job.createdAt;
+  const n = Number(String(job.key).split("-")[0]);
+  return Number.isFinite(n) ? n : 0;
+}
 
 /** Сколько роликов чата помним. */
 export const CHAT_JOBS_MAX = 20;
@@ -42,7 +51,14 @@ export function readChatJobs(storage: KV | null | undefined, userId: string | nu
           typeof (j as ChatJob).batchId === "string",
       )
       .slice(-CHAT_JOBS_MAX)
-      .map((j) => ({ key: j.key, hook: j.hook, caption: typeof j.caption === "string" ? j.caption : "", stage: "queued" as const, batchId: j.batchId }));
+      .map((j) => ({
+        key: j.key,
+        hook: j.hook,
+        caption: typeof j.caption === "string" ? j.caption : "",
+        stage: "queued" as const,
+        batchId: j.batchId,
+        createdAt: jobCreatedAt(j as ChatJob),
+      }));
   } catch {
     return [];
   }
@@ -63,5 +79,5 @@ export function writeChatJobs(storage: KV | null | undefined, userId: string | n
 
 /** Новый ролик из хука: сначала выбор подложки. */
 export function newChatJob(hook: { text: string; caption: string }, now = Date.now()): ChatJob {
-  return { key: `${now}-${Math.random().toString(36).slice(2, 8)}`, hook: hook.text, caption: hook.caption, stage: "pick" };
+  return { key: `${now}-${Math.random().toString(36).slice(2, 8)}`, hook: hook.text, caption: hook.caption, stage: "pick", createdAt: now };
 }

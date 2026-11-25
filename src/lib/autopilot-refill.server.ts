@@ -197,12 +197,22 @@ export async function refillAutopilotUser(userId: string): Promise<AutopilotUser
     error = run.error;
   }
   const placed = await placeAutopilotReadyOutputs(userId);
+  // Слоты, которые уже стоят в календаре, но в Zernio не ушли (сбой постановки
+  // или выключение автопилота), refill раньше не повторял - только свежие назначения.
+  let scheduled = placed.scheduled;
+  try {
+    const { scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
+    const again = await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId });
+    scheduled += again.scheduled;
+  } catch (err) {
+    console.error("autopilot refill slotted schedule failed", err instanceof Error ? err.message : err);
+  }
   return {
     userId,
     queued,
     leftover,
     placed: placed.placed,
-    scheduled: placed.scheduled,
+    scheduled,
     ...(paymentRequired ? { paymentRequired: true } : {}),
     ...(error ? { error } : {}),
   };

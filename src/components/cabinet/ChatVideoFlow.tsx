@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Download, LoaderCircle, RotateCcw, Send, CalendarPlus, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { PaywallCard } from "./PaywallCard";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
 import { BotBubble, UserBubble } from "./OnboardingChat";
+import { ChatVideoTimelineCtx } from "./chat-video-timeline-ctx";
 
 /** Как часто спрашиваем статус роликов в работе. */
 const POLL_MS = 8000;
@@ -58,7 +59,10 @@ export type ChatVideoFlowProps = {
   onQueued: () => void;
   onOpenProfile?: () => void;
   hidePaywall?: boolean;
+  /** Родитель (чат) рендерит заказы в общей ленте; сюда передаёт всю колонку чата. */
+  wrap?: ReactNode;
 };
+
 
 /**
  * Ролики прямо в чате: «Создать видео» под хуком → подложка (своя или новая загрузка) →
@@ -253,29 +257,12 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
 
   const pickChoices = store.backings.slice(0, PICK_MAX);
 
-  return (
-    <div className="space-y-4" data-testid="chat-video-flow">
-      <input
-        ref={fileInput}
-        type="file"
-        accept={SOURCE_ACCEPT}
-        className="hidden"
-        data-testid="chat-backing-input"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          const job = jobs.find((j) => j.key === uploadFor.current);
-          uploadFor.current = null;
-          if (file && job) void uploadAndBuild(job, file);
-        }}
-      />
-
-      {jobs.map((job, i) => {
+  const JobBlock = ({ job }: { job: ChatJob }) => {
         const b = job.batchId ? batches[job.batchId] : undefined;
         const status = job.batchId ? (b?.status ?? "queued") : null;
-        const last = i === jobs.length - 1;
+        const last = jobs[jobs.length - 1]?.key === job.key;
         return (
-          <div key={job.key} ref={last ? lastJobRef : undefined} className="space-y-3" data-job-key={job.key} data-testid="chat-video-job" data-stage={status ?? job.stage}>
+          <div ref={last ? lastJobRef : undefined} className="space-y-3" data-job-key={job.key} data-testid="chat-video-job" data-stage={status ?? job.stage}>
             <UserBubble editLabel="">{F.ask(job.hook)}</UserBubble>
 
             {!job.batchId && job.stage === "pick" && (
@@ -400,8 +387,10 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
             )}
           </div>
         );
-      })}
+  };
 
+  const afterJobs = (
+    <>
       {selectedVideos.length > 0 && (
         <div className="rounded-2xl border border-border bg-card p-3.5" data-testid="chat-selection">
           <p className="text-[15px] font-semibold">{F.selectedCount(selectedVideos.length)}</p>
@@ -440,25 +429,56 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
         />
       )}
 
-      {publishMode && (
-        <PublishTargetsDialog
-          open
-          onOpenChange={(open) => {
-            if (!open && !publishBusy) setPublishMode(null);
+    </>
+  );
+
+  const list = jobs.map((job) => <JobBlock key={job.key} job={job} />);
+
+  return (
+    <ChatVideoTimelineCtx.Provider value={{ jobs, JobBlock, afterJobs }}>
+      <div className="space-y-4" data-testid="chat-video-flow">
+        <input
+          ref={fileInput}
+          type="file"
+          accept={SOURCE_ACCEPT}
+          className="hidden"
+          data-testid="chat-backing-input"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            const job = jobs.find((j) => j.key === uploadFor.current);
+            uploadFor.current = null;
+            if (file && job) void uploadAndBuild(job, file);
           }}
-          connected={p.connected}
-          mode={publishMode}
-          busy={publishBusy}
-          error={publishError}
-          title={publishMode === "now" ? F.publishTitle : F.scheduleTitle}
-          confirmLabel={publishMode === "now" ? F.publishNow : F.schedule}
-          onConfirm={(platforms, _music, _reels, accountIds) => void confirmPublish(platforms, accountIds)}
-          {...(p.onOpenProfile ? { onOpenProfile: p.onOpenProfile } : {})}
         />
-      )}
-    </div>
+        {p.wrap ? p.wrap : (
+          <>
+            {list}
+            {afterJobs}
+          </>
+        )}
+        {publishMode && (
+          <PublishTargetsDialog
+            open
+            onOpenChange={(open) => {
+              if (!open && !publishBusy) setPublishMode(null);
+            }}
+            connected={p.connected}
+            mode={publishMode}
+            busy={publishBusy}
+            error={publishError}
+            title={publishMode === "now" ? F.publishTitle : F.scheduleTitle}
+            confirmLabel={publishMode === "now" ? F.publishNow : F.schedule}
+            onConfirm={(platforms, _music, _reels, accountIds) => void confirmPublish(platforms, accountIds)}
+            {...(p.onOpenProfile ? { onOpenProfile: p.onOpenProfile } : {})}
+          />
+        )}
+      </div>
+    </ChatVideoTimelineCtx.Provider>
   );
 }
+
+ChatVideoFlow.wrapsTimeline = true;
 
 function ChatVideoCard({ video, selected, onToggle }: { video: ChatVideo; selected: boolean; onToggle: () => void }) {
   const t = useT();
