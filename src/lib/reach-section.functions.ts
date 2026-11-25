@@ -11,7 +11,7 @@ import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, HOOK_TEXT_MAX, hookForVideo, norma
 import { isOwnerTestUser } from "./owner-test";
 import { loadUserFeatures } from "./user-features";
 import { canUseReachStudio } from "./features";
-import { isMissingColumn } from "./reel-batches.functions";
+import { discardQueuedBatch, isMissingColumn } from "./reel-batches.functions";
 import {
   REACH_MAX_PER_REQUEST,
   REACH_BACKINGS_MAX,
@@ -588,7 +588,8 @@ export const createReachBatches = createServerFn({ method: "POST" })
       }
       if (assetError) {
         console.error("create reach asset failed", assetError);
-        await supabaseAdmin.from("reel_batches").delete().eq("id", batch.id).eq("user_id", userId);
+        const removed = await discardQueuedBatch(userId, batch.id);
+        if (!removed) console.error("queued reach batch left without assets", batch.id);
         if (copied) await bucket.remove([objectPath]);
         break;
       }
