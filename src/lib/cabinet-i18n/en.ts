@@ -1170,6 +1170,7 @@ export const en: CabinetDict = {
   },
 
   settings: {
+    themeNote: "One setting for the whole site and the chat. System follows your phone or computer.",
     title: "Account",
     lead: "Language, sign-in email, password and documents.",
     back: "Profile",

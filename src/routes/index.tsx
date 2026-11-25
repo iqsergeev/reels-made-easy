@@ -232,7 +232,7 @@ function Landing() {
           {steps.map((s, i) => (
             <div key={s.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
               <span className="font-display text-4xl font-extrabold text-brand">0{i + 1}</span>
-              <h3 className="mt-4 text-lg font-bold uppercase">{s.t}</h3>
+              <h3 className="mt-4 text-lg font-semibold tracking-tight">{s.t}</h3>
               <p className="mt-3 text-muted-foreground">{s.d}</p>
             </div>
           ))}
@@ -240,7 +240,7 @@ function Landing() {
         <p className="mt-5 text-sm text-muted-foreground">{c.needPc}</p>
         <div className="mt-8 rounded-3xl bg-secondary p-7">
           <p className="eyebrow">{c.afterEyebrow}</p>
-          <p className="mt-3 text-lg font-bold uppercase">{c.afterTitle}</p>
+          <p className="mt-3 text-lg font-semibold tracking-tight">{c.afterTitle}</p>
           <p className="mt-2 text-muted-foreground">{c.afterText}</p>
         </div>
       </section>
@@ -368,7 +368,7 @@ function Landing() {
           {getItems.map((g, i) => (
             <li key={g.t} className="rounded-3xl border border-border bg-card p-7 shadow-card">
               <span className="font-display text-sm font-bold text-muted-foreground">0{i + 1}</span>
-              <h3 className="mt-3 text-lg font-bold uppercase">{g.t}</h3>
+              <h3 className="mt-3 text-lg font-semibold tracking-tight">{g.t}</h3>
               <p className="mt-2 text-muted-foreground">{g.d}</p>
             </li>
           ))}

@@ -16,7 +16,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ERROR_COPY } from "@/lib/auth-copy";
 import { LangProvider, useLang } from "@/lib/i18n";
 import { resolveRequestLang } from "@/lib/resolve-lang";
-import { DEFAULT_THEME, THEME_INIT_SCRIPT } from "@/lib/theme";
+import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
 
 function NotFoundComponent() {
@@ -106,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   const { lang, source } = Route.useLoaderData();
   return (
-    // Светлая тема по умолчанию уже в HTML с сервера; выбранную тёмную скрипт ставит до отрисовки.
+    // Тема как в системе или выбранная вручную: скрипт в <head> ставит её до отрисовки.
     <html lang={lang} data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
@@ -122,6 +122,12 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+/** Держит data-theme на <html> в актуальном состоянии: смена системной темы и выбор в настройках. */
+function ThemeSync() {
+  useSiteTheme();
+  return null;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   // Реферальная ссылка (?ref=…): запоминаем код до регистрации, на вид страницы не влияет.
@@ -132,6 +138,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <ThemeSync />
       <Outlet />
       <Toaster position="top-center" />
     </QueryClientProvider>

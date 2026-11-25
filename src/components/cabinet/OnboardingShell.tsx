@@ -6,18 +6,16 @@ import {
   CreditCard,
   Globe,
   MessageCircle,
-  Monitor,
-  Moon,
   Scissors,
   Share2,
-  Sun,
   User,
   X,
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { ONB_THEME_CHOICES, type OnbThemeChoice } from "@/lib/onboarding-theme";
+import { type OnbThemeChoice } from "@/lib/onboarding-theme";
+import { ThemePicker } from "./ThemePicker";
 import { AutopilotHeaderToggle } from "./AutopilotHeaderToggle";
 import type { AutopilotPanelState } from "./AutopilotPanel";
 
@@ -289,16 +287,6 @@ export function SettingsSheet({
         nav.onNavigate?.(target);
       }
     : null;
-  const labels: Record<OnbThemeChoice, string> = {
-    dark: T.themeDark,
-    light: T.themeLight,
-    system: T.themeSystem,
-  };
-  const icons: Record<OnbThemeChoice, ReactNode> = {
-    dark: <Moon className="size-4" aria-hidden="true" />,
-    light: <Sun className="size-4" aria-hidden="true" />,
-    system: <Monitor className="size-4" aria-hidden="true" />,
-  };
   const later = go ? undefined : T.afterOnboarding;
   return (
     <div className="fixed inset-0 z-[80]" data-testid="onb-settings-sheet">
@@ -325,31 +313,7 @@ export function SettingsSheet({
         <div className="px-2 pb-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
           {T.theme}
         </div>
-        <div
-          role="radiogroup"
-          aria-label={T.theme}
-          className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-muted p-1"
-        >
-          {ONB_THEME_CHOICES.map((c, i) => (
-            <button
-              key={c}
-              ref={i === 0 ? firstRef : undefined}
-              type="button"
-              role="radio"
-              aria-checked={choice === c}
-              onClick={() => onChoice(c)}
-              className={cn(
-                "inline-flex min-h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-center text-[12.5px] font-medium leading-tight transition-colors",
-                choice === c
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {icons[c]}
-              <span>{labels[c]}</span>
-            </button>
-          ))}
-        </div>
+        <ThemePicker ref={firstRef} className="mb-4" choice={choice} onChoice={onChoice} />
 
         <div className="overflow-hidden rounded-2xl border border-border">
           <Row
