@@ -19,7 +19,11 @@ import { normalizeNicheId, type HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
 import { queueRegularReelBatch, type RegularBatchAsset } from "./reel-batches.functions";
 import {
+  AUTOPILOT_AI_BUDGET_MS,
+  AUTOPILOT_SCENARIO_MODEL,
   AUTOPILOT_STALE_MS,
+  remainingGenerationMs,
+  shouldSkipSlowHooks,
   autopilotRoom,
   assignUnusedHooks,
   backingShortage,
@@ -291,8 +295,14 @@ async function hooksFor(args: {
   audience: string;
   notes: string[];
   about: string;
+  /** unix ms: если времени почти не осталось, сразу шаблоны. */
+  deadline?: number;
 }): Promise<string[]> {
   const opts = { niche: args.niche, codeWord: "", count: args.count, lang: args.lang, tone: args.tone };
+  if (args.deadline != null && shouldSkipSlowHooks(args.deadline)) {
+    return templateHooks(args.niche, "", args.count, args.lang, args.tone);
+  }
+  const remaining = args.deadline != null ? remainingGenerationMs(args.deadline) : AUTOPILOT_AI_BUDGET_MS;
   try {
     const { generateBriefHooks } = await import("./niche-hooks.server");
     const raw = await generateBriefHooks(
@@ -308,6 +318,11 @@ async function hooksFor(args: {
         lang: args.lang,
       },
       args.count,
+      {
+        model: AUTOPILOT_SCENARIO_MODEL,
+        maxRetries: 0,
+        signal: AbortSignal.timeout(Math.max(1, remaining)),
+      },
     );
     return finalizeHooks(raw, opts);
   } catch (e) {
@@ -329,6 +344,8 @@ async function scenarioAssetsFor(args: {
   items: readonly AutopilotBacking[];
   lang: HookLang;
   tone: "ty" | "vy";
+  /** unix ms: обрываем генерацию, чтобы успеть записать партию. */
+  deadline?: number;
   profile: {
     niche?: string | null;
     niche_subtype?: string | null;
@@ -362,7 +379,22 @@ async function scenarioAssetsFor(args: {
   try {
     const { generateScenarioItem } = await import("./scenario-reels.server");
     const offset = Math.floor(Math.random() * 10);
-    const settled = await Promise.allSettled(args.items.map((_, i) => generateScenarioItem(brief, i, [], offset)));
+    const remaining = args.deadline != null ? remainingGenerationMs(args.deadline) : AUTOPILOT_AI_BUDGET_MS;
+    if (remaining < 1) {
+      console.error("autopilot scenario stories skipped, no time left");
+      return null;
+    }
+    const signal = AbortSignal.timeout(remaining);
+    const settled = await Promise.allSettled(
+      args.items.map((_, i) =>
+        generateScenarioItem(brief, i, [], offset, {
+          model: AUTOPILOT_SCENARIO_MODEL,
+          attempts: 1,
+          maxRetries: 0,
+          signal,
+        }),
+      ),
+    );
     const stories = settled.map((res) => (res.status === "fulfilled" ? res.value : null));
     if (stories.some((story) => !story || !story.hook || !story.caption)) {
       console.error("autopilot scenario stories incomplete, building simple reels");
@@ -514,6 +546,9 @@ export async function runGalleryAutopilot(args: {
     return { available: true, enabled: true, queued: 0, leftover, pendingLeft: leftover, buffer, freeBackings: eligible.length, shortage };
   }
 
+  let claimedSettled = false;
+  try {
+  const deadline = Date.now() + AUTOPILOT_AI_BUDGET_MS;
   const tone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
   // Вид сборки (0041): «Простые», «Сценарные» или «Чередовать» по кругу на пользователя.
   const { loadAutopilotReelType, saveAutopilotReelTypeLast } = await import("./autopilot-reel-type.server");
@@ -533,6 +568,7 @@ export async function runGalleryAutopilot(args: {
       items: claimedItems,
       lang: args.lang,
       tone,
+      deadline,
       profile,
     });
     // Истории не написались - не стопорим автопилот: эта сборка будет простой.
@@ -550,6 +586,7 @@ export async function runGalleryAutopilot(args: {
       audience: profile?.brief_audience ?? "",
       notes: profile?.brief_notes ?? [],
       about: profile?.about ?? "",
+      deadline,
     });
     const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
     const usedHooks = await usedHooksByPath(args.db, uniquePaths);
@@ -601,6 +638,7 @@ export async function runGalleryAutopilot(args: {
   });
 
   if (!queued.ok) {
+    claimedSettled = true;
     await markBackings(args.db, args.userId, claimed, {
       autopilot_status: queued.paymentRequired ? "skipped" : "failed",
       autopilot_error: (queued.error ?? "error").slice(0, 500),
@@ -620,6 +658,7 @@ export async function runGalleryAutopilot(args: {
     };
   }
 
+  claimedSettled = true;
   const now = new Date().toISOString();
   await markBackings(args.db, args.userId, claimed, {
     autopilot_status: "done",
@@ -644,6 +683,28 @@ export async function runGalleryAutopilot(args: {
     freeBackings: eligible.length,
     shortage,
   };
+  } catch (e) {
+    console.error("autopilot run aborted", e instanceof Error ? e.message : e);
+    return {
+      available: true,
+      enabled: true,
+      queued: 0,
+      leftover,
+      pendingLeft: leftover,
+      buffer,
+      freeBackings: eligible.length,
+      shortage,
+      error: e instanceof Error ? e.message.slice(0, 500) : "Сборка оборвалась до постановки в очередь.",
+    };
+  } finally {
+    if (!claimedSettled) {
+      await markBackings(args.db, args.userId, claimed, {
+        autopilot_status: "failed",
+        autopilot_error: "Сборка оборвалась до постановки в очередь.",
+        autopilot_started_at: null,
+      });
+    }
+  }
 }
 
 export type AutopilotLibrary = {

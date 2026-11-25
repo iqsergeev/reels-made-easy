@@ -29,6 +29,32 @@ export const AUTOPILOT_CHUNK = UPLOAD_MAX;
 /** «Зависший» running можно взять снова, если запрос оборвался. */
 export const AUTOPILOT_STALE_MS = 10 * 60 * 1000;
 
+/**
+ * Бюджет AI внутри одного серверного захода автопилота.
+ * Изолят/edge обрывает запрос примерно через 40 с: три истории на
+ * openai/gpt-6-astra занимают ~38 с, партия не успевает записаться,
+ * подложка остаётся running без batch_id.
+ */
+export const AUTOPILOT_AI_BUDGET_MS = 22_000;
+
+/** Если до дедлайна меньше этого, хуки берём из шаблонов, без ещё одного AI-вызова. */
+export const AUTOPILOT_HOOKS_MIN_MS = 4_000;
+
+/**
+ * Более быстрая модель для историй и хуков автопилота (ручная сборка в Студии
+ * по-прежнему ходит в gpt-6-astra). Нужна, чтобы уложиться в AUTOPILOT_AI_BUDGET_MS.
+ */
+export const AUTOPILOT_SCENARIO_MODEL = "openai/gpt-5.4-mini" as const;
+
+export function remainingGenerationMs(deadline: number, now = Date.now()): number {
+  return Math.max(0, deadline - now);
+}
+
+/** После неудачных/долгих историй не запускаем ещё один долгий вызов за хуками. */
+export function shouldSkipSlowHooks(deadline: number, now = Date.now()): boolean {
+  return remainingGenerationMs(deadline, now) < AUTOPILOT_HOOKS_MIN_MS;
+}
+
 export function isAutopilotStatus(value: unknown): value is AutopilotStatus {
   return typeof value === "string" && (AUTOPILOT_STATUSES as readonly string[]).includes(value);
 }

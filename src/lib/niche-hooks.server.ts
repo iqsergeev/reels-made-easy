@@ -1,3 +1,4 @@
+import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { HOOK_MAX, NICHE_HOOKS, nichePrompt, type HookLang } from "./cabinet-content";
 
 /** Генерирует хуки для первого кадра под направление через AI gateway.
@@ -53,9 +54,15 @@ export type HookBrief = {
   lang: HookLang;
 };
 
+export type HookGenerateOptions = {
+  model?: ResponsesModels;
+  maxRetries?: number;
+  signal?: AbortSignal;
+};
+
 /** Хуки для конкретных подложек: направление + бриф + разбор профиля, с кодовым словом.
  *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
-export async function generateBriefHooks(brief: HookBrief, count: number): Promise<unknown[]> {
+export async function generateBriefHooks(brief: HookBrief, count: number, options?: HookGenerateOptions): Promise<unknown[]> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const { HOOK_TEXT_MAX } = await import("./hook-text");
   const { id, label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
@@ -73,7 +80,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number): Promi
     .filter(Boolean)
     .join("\n");
   const res = await generateResponse({
-    model: "openai/gpt-6-astra",
+    model: options?.model ?? "openai/gpt-6-astra",
     instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
     input: `${context}\nПримеры стиля:\n${NICHE_HOOKS[id][brief.lang].join("\n")}\nWrite exactly ${count} hooks. Return JSON.`,
     text: {
@@ -89,6 +96,8 @@ export async function generateBriefHooks(brief: HookBrief, count: number): Promi
         },
       },
     },
+    ...(options?.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
+    ...(options?.signal ? { signal: options.signal } : {}),
   });
   const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
   const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";

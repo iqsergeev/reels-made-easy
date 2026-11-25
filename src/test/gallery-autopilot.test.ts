@@ -17,6 +17,11 @@ import {
   canRefillAssemble,
   AUTOPILOT_CHUNK,
   AUTOPILOT_STALE_MS,
+  AUTOPILOT_AI_BUDGET_MS,
+  AUTOPILOT_HOOKS_MIN_MS,
+  AUTOPILOT_SCENARIO_MODEL,
+  remainingGenerationMs,
+  shouldSkipSlowHooks,
 } from "@/lib/gallery-autopilot";
 import { moscowDateKey, shiftMoscowDateKey, scheduledOnMoscowDay } from "@/lib/calendar-slots";
 
@@ -264,5 +269,26 @@ describe("migration 0035", () => {
       entries: { idx: number; tag: string }[];
     };
     expect(journal.entries.find((e) => e.idx === 35)).toMatchObject({ idx: 35, tag: "0035_autopilot_rotate" });
+  });
+});
+
+describe("autopilot generation budget", () => {
+  it("leaves time to write the batch before a ~40s request timeout", () => {
+    expect(AUTOPILOT_AI_BUDGET_MS).toBeLessThanOrEqual(25_000);
+    expect(AUTOPILOT_AI_BUDGET_MS).toBeGreaterThan(AUTOPILOT_HOOKS_MIN_MS);
+    expect(AUTOPILOT_SCENARIO_MODEL).not.toMatch(/gpt-6-astra/);
+  });
+
+  it("counts remaining time down to zero", () => {
+    expect(remainingGenerationMs(1_000, 200)).toBe(800);
+    expect(remainingGenerationMs(1_000, 1_000)).toBe(0);
+    expect(remainingGenerationMs(1_000, 1_500)).toBe(0);
+  });
+
+  it("skips another AI hook call when the deadline is close", () => {
+    const deadline = 10_000;
+    expect(shouldSkipSlowHooks(deadline, deadline - AUTOPILOT_HOOKS_MIN_MS)).toBe(false);
+    expect(shouldSkipSlowHooks(deadline, deadline - AUTOPILOT_HOOKS_MIN_MS + 1)).toBe(true);
+    expect(shouldSkipSlowHooks(deadline, deadline + 1)).toBe(true);
   });
 });
