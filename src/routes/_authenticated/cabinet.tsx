@@ -23,19 +23,21 @@ import {
   Wand2,
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
-import { ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
+import { ChatSubscriptionBlock, ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
-import { AccountMenu } from "@/components/cabinet/AccountMenu";
+import { CabinetSettingsSheet, SettingsGearButton } from "@/components/cabinet/CabinetSettingsSheet";
+import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
+import { CabinetBottomBar } from "@/components/cabinet/CabinetBottomBar";
+import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
+import { OnboardingChat, type ComposeRequest } from "@/components/cabinet/OnboardingChat";
+import type { HelpContext, HelpSection } from "@/lib/cabinet-help";
 import { useChatBackingsDock } from "@/components/cabinet/ChatBackingsDock";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
-import { NewUserFunnel } from "@/components/cabinet/NewUserFunnel";
-import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
 import type { OnbShellNav } from "@/components/cabinet/OnboardingShell";
-import { getOnboardingChat } from "@/lib/onboarding-chat.functions";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
@@ -92,7 +94,6 @@ import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { ReadyReelsGrid } from "@/components/cabinet/ReadyReelsGrid";
-import { NicheHeaderButton } from "@/components/cabinet/NicheHeaderButton";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
@@ -123,9 +124,8 @@ import {
   type ProfileSection,
   type ProfileTarget,
 } from "@/lib/profile-sections";
-import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
-import { parseCalendarDay } from "@/lib/calendar-day";
+import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
 import {
   FUNNEL_START,
   clearFunnel,
@@ -202,7 +202,7 @@ const PROGRESS_TICK = 160;
 function CabinetPage() {
   const t = useT();
   const { lang } = useLang();
-  const [screen, setScreen] = useState<Screen>("onboard");
+  const [screen, setScreen] = useState<Screen>("chat");
   /** С экрана «Аккаунт» сразу открыть «Историю обновлений». */
   const [changelogOpen, setChangelogOpen] = useState(false);
   /** «Библиотека» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
@@ -272,9 +272,10 @@ function CabinetPage() {
     if (profileFocus) setProfilePart(SOCIAL_SECTIONS.includes(profileFocus) ? "socials" : "profile");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
-  /** Онбординг-чат поверх кабинета: «Пройти онбординг заново» в «Профиле». */
-  const [onboardingOpen, setOnboardingOpen] = useState<null | "fresh" | "refine">(null);
-  const extendOffered = useRef(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | "direction" | "language" | null>(null);
+  const [autopilotSheet, setAutopilotSheet] = useState(false);
+  const [composeRequest, setComposeRequest] = useState<ComposeRequest | null>(null);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
   const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
@@ -384,8 +385,7 @@ function CabinetPage() {
   const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
   /** Токен из письма «Подтвердить почту» (?verify=…): сразу убираем из адреса. */
   const [verifyToken, setVerifyToken] = useState<string | null>(null);
-  /** К какому разделу «Настроек аккаунта» прокрутить один раз после загрузки. */
-  const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | null>(null);
+  /** К какому разделу настроек прокрутить один раз после открытия листа. */
   const openSettings = useRef(false);
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
   const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
@@ -518,7 +518,7 @@ function CabinetPage() {
     openSettings.current = true;
     setSettingsLink(target);
     setSettingsFocus(target);
-    setScreen("settings");
+    setSettingsOpen(true);
     params.delete("settings");
     const token = params.get(VERIFY_PARAM);
     if (token && isEmailTokenShape(token)) setVerifyToken(token);
@@ -1131,7 +1131,7 @@ function CabinetPage() {
               Boolean(st.niche),
             ),
           );
-          setScreen("onboard");
+          setScreen("chat");
         } else {
           setScreen("profile");
           setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
@@ -1152,16 +1152,6 @@ function CabinetPage() {
         const funnelStarted = Boolean(savedFunnel && (savedFunnel.paths.length > 0 || savedFunnel.step !== "niche" && savedFunnel.step !== "backings"));
         if (enterFunnel && !funnelStarted) {
           setScreen("chat");
-        } else if (enterFunnel) {
-          // Начатая воронка: продолжаем с нужного шага.
-          setFunnel(
-            adjustFunnelForTier(
-              resumeFunnel(savedFunnel, funnelCtx),
-              st.plan === "active",
-              Boolean(st.niche),
-            ),
-          );
-          setScreen("onboard");
         } else if (openDay && canOpenCabinet) {
           setLibraryTab("calendar");
           setScreen("calendar");
@@ -1217,24 +1207,6 @@ function CabinetPage() {
     void refresh(true);
   }, [refresh]);
 
-  // Подписчик, который уже прошёл бесплатный чат: предлагаем продолжить распаковку, не начиная заново.
-  useEffect(() => {
-    if (!loaded || plan !== "active" || screen === "onboard" || onboardingOpen || extendOffered.current)
-      return;
-    void getOnboardingChat().then((res) => {
-      if (
-        res.ok &&
-        res.state.tier === "paid" &&
-        !res.state.full &&
-        res.state.direction &&
-        (res.state.completedAt || res.state.answers.focus)
-      ) {
-        extendOffered.current = true;
-        setOnboardingOpen("refine");
-      }
-    });
-  }, [loaded, plan, screen, onboardingOpen]);
-
   /** Открыли «Настройки профиля» на разделе (Instagram, тариф, аккаунт) — прокручиваем к нему. */
   useEffect(() => {
     if (!loaded || screen !== "profile" || !profileFocus) return;
@@ -1243,13 +1215,7 @@ function CabinetPage() {
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
   }, [loaded, screen, profileFocus]);
 
-  /** Открыли «Настройки аккаунта» по ссылке из письма — прокручиваем к почте или паролю. */
-  useEffect(() => {
-    if (!loaded || screen !== "settings" || !settingsFocus) return;
-    const id = settingsAnchor(settingsFocus);
-    setSettingsFocus(null);
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
-  }, [loaded, screen, settingsFocus]);
+  /** Прокрутка к разделу настроек теперь внутри листа CabinetSettingsSheet. */
 
   /** На экране очереди обновление само переключает на готовые ролики. */
   const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
@@ -1341,8 +1307,23 @@ function CabinetPage() {
   /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
   const openProfile = (section: ProfileTarget | null = null) => {
     if (section === "plan") return openSubscription();
-    setProfilePart(section && SOCIAL_SECTIONS.includes(section) ? "socials" : "profile");
-    go("profile");
+    if (section === "autopilot") {
+      setAutopilotSheet(true);
+      return;
+    }
+    if (section === "niche") {
+      setSettingsFocus("direction");
+      setSettingsOpen(true);
+      return;
+    }
+    if (section && SOCIAL_SECTIONS.includes(section)) {
+      setProfilePart("socials");
+      setProfileFocus(section);
+      go("profile");
+      return;
+    }
+    setSettingsFocus(null);
+    setSettingsOpen(true);
     if (section) setProfileFocus(section);
     else window.scrollTo({ top: 0 });
   };
@@ -1352,15 +1333,14 @@ function CabinetPage() {
     /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
   const openAccountSettings = () => {
     setChangelogOpen(false);
-    go("settings");
-    window.scrollTo({ top: 0 });
+    setSettingsFocus(null);
+    setSettingsOpen(true);
   };
 
   /** История обновлений: из пункта версии в меню аккаунта. */
   const openChangelog = () => {
     setChangelogOpen(true);
-    go("settings");
-    window.scrollTo({ top: 0 });
+    setSettingsOpen(true);
   };
 
   /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
@@ -1397,7 +1377,6 @@ function CabinetPage() {
   /** Панели онбординг-чата (оверлей и вкладка «Чат»): переходы в разделы кабинета и автопилот. */
   const chatNav: OnbShellNav = {
     onNavigate: (target) => {
-      setOnboardingOpen(null);
       // «Расписание публикаций» - вкладка «Календарь» в «Библиотеке», а не «Готовые ролики».
       if (target === "calendar") {
         setLibraryTab("calendar");
@@ -1415,14 +1394,8 @@ function CabinetPage() {
       ? {
           state: autopilotPanel,
           onToggle: autopilotPanel.onToggle,
-          onOpen: () => {
-            setOnboardingOpen(null);
-            openProfile("autopilot");
-          },
-          onOpenPlan: () => {
-            setOnboardingOpen(null);
-            openSubscription();
-          },
+          onOpen: () => openProfile("autopilot"),
+          onOpenPlan: openSubscription,
         }
       : undefined,
   };
@@ -1550,6 +1523,73 @@ function CabinetPage() {
     onOpenAddons: (network) => openProfile(network),
   };
 
+
+  const connectedHandles: HandleAccount[] = uniqueHandles([
+    ...(instagram?.username ? [{ platform: "instagram" as const, username: instagram.username }] : []),
+    ...(tiktok?.username ? [{ platform: "tiktok" as const, username: tiktok.username }] : []),
+    ...(facebook?.pageName ? [{ platform: "facebook" as const, username: facebook.pageName }] : []),
+    ...socialAccounts.map((a) => ({ platform: a.platform as HandleAccount["platform"], username: a.username })),
+  ]);
+
+  const helpSection = ((): HelpSection => {
+    if (screen === "calendar") {
+      if (libraryTab === "calendar") return "calendar";
+      if (libraryTab === "archive") return "archive";
+      return "library";
+    }
+    if (screen === "stats") return "stats";
+    if (screen === "profile") return "socials";
+    if (isReelsScreen(screen)) return "studio";
+    return "chat";
+  })();
+
+  const helpContext = (): HelpContext => ({
+    section: helpSection,
+    calendarDay: typeof window !== "undefined" ? parseCalendarDay(window.location.search) : null,
+    scheduledCount: calendarItems.filter((it) => it.scheduledFor).length,
+    libraryReady: calendarItems.filter((it) => it.publishStatus !== "published").length,
+    libraryArchive: calendarItems.filter((it) => it.publishStatus === "published").length,
+    socials: connectedHandles.map((h) => h.platform),
+    autopilotOn: Boolean(autopostActive),
+    autopilotMode: reelsSetting.mode ?? null,
+  });
+
+  const sendToChat = (text: string, autoSend: boolean) => {
+    const section = helpSection;
+    setComposeRequest({
+      text,
+      section,
+      context: { ...helpContext(), section },
+      autoSend,
+      nonce: Date.now(),
+    });
+    setChatPaywall(false);
+    go("chat");
+  };
+
+  const openCalendarDay = (day: string | null) => {
+    setLibraryTab("calendar");
+    if (typeof window !== "undefined") {
+      window.history.pushState(
+        { calendarDay: day },
+        "",
+        window.location.pathname + calendarDaySearch(window.location.search, day),
+      );
+    }
+    go("calendar");
+  };
+
+  useEffect(() => {
+    if (screen === "onboard" || screen === "settings") {
+      if (screen === "settings") setSettingsOpen(true);
+      go("chat");
+    }
+    if (screen === "profile" && profilePart !== "socials") {
+      setSettingsOpen(true);
+      go("chat");
+    }
+  }, [screen, profilePart]);
+
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
     { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: () => { setChatPaywall(false); go("chat"); } },
@@ -1558,8 +1598,6 @@ function CabinetPage() {
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); } },
     { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); } },
-    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart === "profile", onSelect: () => openProfile() },
-    { id: "settings", label: t.nav.settings, icon: SettingsIcon, active: screen === "settings", onSelect: openAccountSettings },
     { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "chat" && chatPaywall, onSelect: openSubscription },
   ];
 
@@ -1580,14 +1618,11 @@ function CabinetPage() {
               <AutopilotHeaderToggle
                 state={autopilotPanel}
                 onToggle={autopilotPanel.onToggle}
-                onOpen={() => openProfile("autopilot")}
+                onOpen={() => setAutopilotSheet(true)}
                 onOpenPlan={openSubscription}
                 className="px-2"
               />
             ) : null}
-            {loaded && screen !== "onboard" && (
-              <NicheHeaderButton label={nicheLabel} onOpen={() => openProfile("niche")} variant="sidebar" />
-            )}
             {viewAsActive ? null : (
               <OwnerTestBar
                 variant="sidebar"
@@ -1599,12 +1634,16 @@ function CabinetPage() {
             )}
           </>
         }
-        account={
-          <AccountMenu
-            onSettings={screen === "onboard" ? undefined : openAccountSettings}
-            onSubscription={screen === "onboard" ? undefined : openSubscription}
-            onChangelog={screen === "onboard" ? undefined : openChangelog}
-          />
+        account={<SettingsGearButton onClick={openAccountSettings} />}
+        drawerBar={
+          loaded ? (
+            <CabinetBottomBar
+              variant="docked"
+              onOpenSettings={openAccountSettings}
+              onOpenChat={() => sendToChat("", false)}
+              onSendToChat={sendToChat}
+            />
+          ) : undefined
         }
       />
 
@@ -1616,13 +1655,13 @@ function CabinetPage() {
             "min-w-0",
             screen === "chat"
               ? // Чат - это и есть страница: без отступов кабинета, колонка по центру во всю высоту.
-                "w-full"
+                "flex h-[calc(100dvh-57px)] w-full flex-col overflow-hidden lg:h-dvh"
               : cn(
                   "mx-auto max-w-[1080px] px-6 pt-8 lg:pb-16",
                   // Плашка подписки на телефоне fixed у нижнего края: запас под неё.
                   subscribeBarShown
-                    ? "pb-[calc(6rem+env(safe-area-inset-bottom))]"
-                    : "pb-[calc(3rem+env(safe-area-inset-bottom))]",
+                    ? "pb-[calc(10rem+env(safe-area-inset-bottom))]"
+                    : "pb-[calc(7rem+env(safe-area-inset-bottom))]",
                 ),
           )}
           // Липкая кнопка «Собрать» встаёт над плашкой «Оформить подписку», а не под неё.
@@ -1726,51 +1765,6 @@ function CabinetPage() {
               </Button>
             </div>
           )}
-          {onboardingOpen && (
-            <div
-              className="fixed inset-0 z-[60] overflow-y-auto bg-background"
-              role="dialog"
-              aria-modal="true"
-              aria-label={t.onboardingChat.title}
-            >
-              <OnboardingChat
-                variant="overlay"
-                start={onboardingOpen}
-                onOpenPlan={() => {
-                  setOnboardingOpen(null);
-                  openSubscription();
-                }}
-                onClose={() => setOnboardingOpen(null)}
-                onDone={(b) => {
-                  patchBrief(b);
-                  setOnboardingOpen(null);
-                }}
-                nav={chatNav}
-              />
-            </div>
-          )}
-          {loaded && screen === "onboard" && (
-            <NewUserFunnel
-              state={funnel}
-              onState={setFunnel}
-              paid={plan === "active"}
-              onOpenPlan={openSubscription}
-              store={backingStore}
-              brief={brief}
-              onBriefChange={patchBrief}
-              onBriefSave={persistBrief}
-              activeBatches={activeBatches}
-              readyBatch={batch}
-              latest={latest}
-              outputs={outputs}
-              onQueued={() => {
-                void refresh(false);
-                void reloadBackings();
-              }}
-              onFinish={finishFunnel}
-            />
-          )}
-
           {/* Вверху «Студии»: ниша и выбор «Включить автопилот» / «Создать видео». */}
           {effectiveStudioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
             <GalleryHooksStep
@@ -1778,7 +1772,7 @@ function CabinetPage() {
               hasNiche={Boolean(brief.niche)}
               selected={backingStore.selected}
               demoRemaining={plan === "active" ? undefined : demoRemaining}
-              onOpenNiche={() => openProfile("niche")}
+              onOpenNiche={() => go("chat")}
               onApply={(next) => {
                 setClips(next);
                 go("hooks");
@@ -2021,6 +2015,7 @@ function CabinetPage() {
               autopostActive={autopostActive}
               subscriptionExpiresAt={subscriptionExpiresAt}
               username={instagram?.username ?? ""}
+              accounts={connectedHandles}
               onOpenProfile={openProfile}
               onCreate={() => go("start")}
               onAddReels={() => {
@@ -2088,8 +2083,27 @@ function CabinetPage() {
               onCreateVideo={(hook) => setChatJobs((list) => [...list, newChatJob(hook)])}
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
+              composeRequest={composeRequest}
+              onComposeConsumed={() => setComposeRequest(null)}
+              onOpenCalendarDay={openCalendarDay}
+              afterHelp={
+                <ChatSubscriptionBlock
+                  open={chatPaywall}
+                  paid={plan === "active"}
+                  renewing={renewing}
+                  email={email}
+                  total={total}
+                  subscriptionExpiresAt={subscriptionExpiresAt}
+                  onRenew={() => setRenewing(true)}
+                  onClose={() => {
+                    setChatPaywall(false);
+                    setRenewing(false);
+                  }}
+                />
+              }
             >
               <ChatVideoFlow
+                hidePaywall
                 jobs={chatJobs}
                 setJobs={setChatJobs}
                 chosenBacking={chosenBacking}
@@ -2137,7 +2151,7 @@ function CabinetPage() {
 
           {loaded && screen === "profile" && (
             <ProfileSettings
-              part={profilePart}
+              part="socials"
               {...(autopilotPanel
                 ? {
                     autopilot: {
@@ -2156,8 +2170,6 @@ function CabinetPage() {
               tiktokUsername={tiktok?.username ?? ""}
               autopostActive={autopostActive}
               onOpenPlan={openSubscription}
-              onRerunOnboarding={() => setOnboardingOpen("fresh")}
-              onRefineOnboarding={plan === "active" ? () => setOnboardingOpen("refine") : undefined}
               igBusy={igBusy}
               igError={igError}
               igErrorText={socialStatus.instagram?.errorText ?? null}
@@ -2193,21 +2205,53 @@ function CabinetPage() {
 
           {/* Экрана «Подписка» больше нет: openSubscription открывает карточку оплаты в чате. */}
 
-          {loaded && screen === "settings" && (
-            <CabinetSettings
-              passwordReset={settingsLink === "password"}
-              verifyToken={verifyToken}
-              openChangelog={changelogOpen}
-              onBack={() => openProfile()}
-            />
-          )}
-
           {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
 
           {subscribeBarShown && (
             <SubscribeBar aboveTabBar onSubscribe={openPaywall} />
           )}
         </main>
+        {loaded && screen !== "chat" && screen !== "onboard" && !settingsOpen && (
+          <CabinetBottomBar
+            onOpenSettings={openAccountSettings}
+            onOpenChat={() => sendToChat("", false)}
+            onSendToChat={sendToChat}
+          />
+        )}
+        <CabinetSettingsSheet
+          open={settingsOpen}
+          onClose={() => {
+            setSettingsOpen(false);
+            setSettingsFocus(null);
+            setChangelogOpen(false);
+          }}
+          onSubscription={openSubscription}
+          passwordReset={settingsLink === "password"}
+          verifyToken={verifyToken}
+          focus={settingsFocus}
+          openChangelog={changelogOpen}
+        />
+        {autopilotPanel && (
+          <AutopilotSheet
+            open={autopilotSheet}
+            onClose={() => setAutopilotSheet(false)}
+            state={{
+              ...autopilotPanel,
+              onToggle: autopilotPanel.onToggle,
+              onUploadMore: () => {
+                changeStudioKind(DEFAULT_STUDIO_KIND);
+                openSection("start");
+              },
+            }}
+            onToggle={autopilotPanel.onToggle}
+            onUploadMore={() => {
+              changeStudioKind(DEFAULT_STUDIO_KIND);
+              openSection("start");
+              setAutopilotSheet(false);
+            }}
+            onOpenPlan={openSubscription}
+          />
+        )}
       </div>
     </div>
     </AutopilotReelTypeApiContext.Provider>

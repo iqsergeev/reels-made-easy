@@ -96,6 +96,27 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Тот же дневной лимит 15 вызовов, что у генераций в чате: считает вопрос помощника. */
+export async function consumeOnboardingAiCall(userId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const loaded = await loadRow(userId);
+    if (loaded.missing) return { ok: false, error: "Чат пока недоступен." };
+    const quota = takeAiCall(loaded.row);
+    if (!quota.ok)
+      return { ok: false, error: "На сегодня лимит вопросов исчерпан - 15 в день. Попробуй завтра." };
+    const state = parseOnboardingState(loaded.row?.state);
+    await saveRow(userId, {
+      state,
+      completed_at: loaded.row?.completed_at ?? null,
+      ...quota.patch,
+    });
+    return { ok: true };
+  } catch (e) {
+    console.error("ai quota failed", e instanceof Error ? e.message : "error");
+    return { ok: false, error: "Не получилось проверить лимит. Попробуй ещё раз." };
+  }
+}
+
 /** Дневной лимит разборов ссылок и генераций: true - можно, счётчик уже увеличен в patch. */
 function takeAiCall(row: Row | null): {
   ok: boolean;

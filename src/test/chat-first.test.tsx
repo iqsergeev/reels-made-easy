@@ -88,7 +88,7 @@ describe("chat jobs storage", () => {
 });
 
 describe("chat-first results", () => {
-  it("offers «Создать видео» under each hook and a «Оформить подписку» button", () => {
+  it("offers «Создать видео» under each hook and does not put a subscribe button in the results", () => {
     let s = applyOnboardingTier({ ...ONB_START }, false);
     s = {
       ...s,
@@ -114,8 +114,7 @@ describe("chat-first results", () => {
     expect(screen.queryByRole("button", { name: ru.onboardingChat.results.copy })).toBeNull();
     fireEvent.click(buttons[0]!);
     expect(onCreate).toHaveBeenCalledWith({ text: "Заголовок", caption: "Подпись" });
-    fireEvent.click(screen.getByRole("button", { name: "Оформить подписку" }));
-    expect(onPlan).toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Оформить подписку" })).toBeNull();
     // Бесплатно: поле на итогах есть и без подсказки, а платного «Уточнить» нет.
     expect(document.querySelector("[data-testid=onb-composer] textarea")?.getAttribute("placeholder")).toBe("");
     expect(screen.queryByRole("button", { name: ru.onboardingChat.profileRefine })).toBeNull();

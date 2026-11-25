@@ -78,6 +78,7 @@ export function CabinetSidebar({
   footer,
   collapsedFooter,
   account,
+  drawerBar,
 }: {
   items: SidebarItem[];
   /** Развёрнутая панель: автопилот, направление, тестовые кнопки. Тема - только в «Настройках». */
@@ -86,6 +87,7 @@ export function CabinetSidebar({
   collapsedFooter?: ReactNode;
   /** Аватар с меню аккаунта. */
   account?: ReactNode;
+  drawerBar?: ReactNode;
 }) {
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
@@ -204,10 +206,27 @@ export function CabinetSidebar({
               <NavList items={items} collapsed={false} onPicked={() => setDrawer(false)} />
             </div>
             <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
-              {footer}
+              <div
+                className="flex flex-col gap-3"
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest("button, a")) setDrawer(false);
+                }}
+              >
+                {footer}
+              </div>
               {/* Аватар с меню аккаунта - в самом низу шторки, как на компьютере. Меню рисуется
                   поверх шторки (z-[110]); выбор пункта меню закрывает шторку. */}
-              {account ? (
+              {drawerBar ? (
+                <div
+                  data-testid="drawer-bottom-bar"
+                  className="relative"
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("button")) setDrawer(false);
+                  }}
+                >
+                  {drawerBar}
+                </div>
+              ) : account ? (
                 <div
                   data-testid="drawer-account"
                   onClick={(e) => {

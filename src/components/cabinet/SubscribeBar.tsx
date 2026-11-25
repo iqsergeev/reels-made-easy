@@ -54,7 +54,6 @@ export function SubscribeBar({
               {subscriptionPrice(lang)}
               {t.subscribeBar.perMonth}
             </span>{" "}
-            · {t.subscribeBar.noWatermark}
           </div>
         </div>
         <Button

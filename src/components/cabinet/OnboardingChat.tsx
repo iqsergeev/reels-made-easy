@@ -57,6 +57,17 @@ import {
   type OnbStep,
   type OnbTextStep,
 } from "@/lib/onboarding-chat";
+import { askCabinetHelp } from "@/lib/cabinet-help.functions";
+import {
+  HELP_SECTION_LABEL,
+  isHelpIntent,
+  isHelpSection,
+  type HelpAnswer,
+  type HelpContext,
+  type HelpSection,
+} from "@/lib/cabinet-help";
+import { VoiceDictationButton } from "./VoiceDictationButton";
+import { ChatHelpCard } from "./ChatHelpCard";
 
 type Action = OnboardingChatAction;
 
@@ -67,7 +78,7 @@ export type OnboardingDone = Pick<
 >;
 
 export type OnboardingChatProps = {
-  /** funnel - шаг воронки нового пользователя, overlay - повторный запуск из «Профиля», tab - вкладка «Чат». */
+  /** funnel - шаг воронки нового пользователя, overlay - устаревший оверлей, tab - вкладка «Чат». */
   variant: "funnel" | "overlay" | "tab";
   /** Подпись шага воронки («Шаг 2 из 6»). */
   eyebrow?: string;
@@ -89,6 +100,21 @@ export type OnboardingChatProps = {
   composerLead?: ReactNode;
   /** Под полем ввода: лента подложек и ход загрузки. */
   composerBelow?: ReactNode;
+  /** Текст из нижней панели раздела: подставить в поле и при необходимости сразу отправить. */
+  composeRequest?: ComposeRequest | null;
+  onComposeConsumed?: () => void;
+  /** Кнопка «Открыть в календаре» в карточке данных. */
+  onOpenCalendarDay?: (day: string | null) => void;
+  /** Сообщение после карточек помощника (например, подписка всегда в самом низу). */
+  afterHelp?: ReactNode;
+};
+
+export type ComposeRequest = {
+  text: string;
+  section?: HelpSection;
+  context?: HelpContext;
+  autoSend?: boolean;
+  nonce: number;
 };
 
 const bubbleBase =
@@ -183,6 +209,11 @@ function Chip({
 export function directionPhrase(t: CabinetDict, niche: NicheId, subtype: string): string {
   const sub = subtypeLabel(t, niche, subtype);
   return sub ? `${t.niches[niche].label}, ${sub.toLowerCase()}` : t.niches[niche].label;
+}
+
+function chatDirectionLabel(t: CabinetDict, d: { niche: NicheId; subtype: string; source?: string }): string {
+  if (d.source === "user" && d.subtype && !(d.subtype in t.nicheSubtypes)) return d.subtype;
+  return directionPhrase(t, d.niche, d.subtype);
 }
 
 /** {{поле}} в сценарии - подсветкой: это человек вписывает сам. */
@@ -505,6 +536,10 @@ export function OnboardingChat({
   children,
   composerLead,
   composerBelow,
+  composeRequest,
+  onComposeConsumed,
+  onOpenCalendarDay,
+  afterHelp,
 }: OnboardingChatProps) {
   const t = useT();
   const theme = useOnbTheme();
@@ -523,8 +558,14 @@ export function OnboardingChat({
   const [pickNiche, setPickNiche] = useState<NicheId | null>(null);
   const [other, setOther] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
+  const pinnedToBottom = useRef(true);
+  const [away, setAway] = useState(false);
   const autoRef = useRef<string>("");
   const doneRef = useRef(false);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const [helpTurns, setHelpTurns] = useState<Array<{ id: string; user: string; section?: HelpSection; answer: HelpAnswer }>>([]);
+  const sendRef = useRef<(value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => void>(() => {});
 
   const act = useCallback(
     async (action: Action, label: string, echo?: string): Promise<OnbState | null> => {
@@ -606,7 +647,12 @@ export function OnboardingChat({
   // Автоматические ходы: определить направление, подготовить тексты.
   useEffect(() => {
     if (!state || busy || error || initialState) return;
-    if (state.step === "direction" && !state.direction && autoRef.current !== "detect") {
+    if (
+      variant !== "tab" &&
+      state.step === "direction" &&
+      !state.direction &&
+      autoRef.current !== "detect"
+    ) {
       autoRef.current = "detect";
       void act({ type: "detect" }, C.q.directionThinking);
     } else if (
@@ -631,9 +677,37 @@ export function OnboardingChat({
     initialState,
   ]);
 
+  const scrollToBottom = (smooth = true) => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    else el.scrollTop = el.scrollHeight;
+    pinnedToBottom.current = true;
+    setAway(false);
+  };
+
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
-  }, [state?.step, busy, state?.results, error]);
+    if (variant !== "tab") {
+      endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+      return;
+    }
+    const el = scrollerRef.current;
+    if (!el) return;
+    const maybe = () => {
+      if (pinnedToBottom.current) scrollToBottom(true);
+    };
+    const mo = new MutationObserver(maybe);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(maybe);
+    ro?.observe(el);
+    maybe();
+    return () => {
+      mo.disconnect();
+      ro?.disconnect();
+    };
+    // список сообщений и роликов меняется в children - следим за DOM, не за конкретным шагом
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant, state?.step, busy, state?.results, error]);
 
   const finish = (s: OnbState) => {
     if (doneRef.current && variant !== "tab") return;
@@ -649,6 +723,14 @@ export function OnboardingChat({
       notes: b.notes,
     });
   };
+
+  // Во вкладке «Чат» кнопки «Готово» нет: когда хуки готовы, сохраняем результат сами.
+  useEffect(() => {
+    if (variant !== "tab" || !state || busy || !state.results || !state.direction?.confirmed || state.completedAt) return;
+    void act({ type: "complete" }, C.typing).then((next) => {
+      if (next?.completedAt) finish(next);
+    });
+  }, [variant, state, busy, act, C.typing]);
 
   if (loadFailed) {
     return (
@@ -688,18 +770,18 @@ export function OnboardingChat({
     : null;
   // На итогах поле тоже есть: написанное уходит как уточнение, тексты переписываются.
   const resultsInput = step === "results" && Boolean(state.results) && Boolean(state.direction?.confirmed);
-  const composer = textStep !== null || step === "links" || step === "refine" || resultsInput;
   const disabled = Boolean(busy) || unavailable;
 
   const question = (s: OnbStep): string => {
     switch (s) {
       case "direction":
-        if (!state.direction) return C.q.directionThinking;
+        if (!state.direction) return variant === "tab" ? C.q.directionAsk : C.q.directionThinking;
+        if (variant === "tab" && !state.direction.confirmed && state.direction.source !== "user") return C.q.directionAsk;
         return state.direction.source === "user"
-          ? C.q.directionManual(directionPhrase(t, state.direction.niche, state.direction.subtype))
-          : C.q.direction(directionPhrase(t, state.direction.niche, state.direction.subtype));
+          ? C.q.directionManual(chatDirectionLabel(t, state.direction))
+          : C.q.direction(chatDirectionLabel(t, state.direction));
       case "direction_pick":
-        return C.q.directionPick;
+        return variant === "tab" ? C.q.directionAsk : C.q.directionPick;
       case "refine":
         return verdictText();
       case "results":
@@ -719,7 +801,7 @@ export function OnboardingChat({
       `${V.what}: ${v.what || V.unknown}`,
       `${V.whom}: ${v.whom || V.unknown}`,
       `${V.goal}: ${v.goal || V.unknown}`,
-      `${V.direction}: ${d ? directionPhrase(t, d.niche, d.subtype) : V.unknown}`,
+      `${V.direction}: ${d ? chatDirectionLabel(t, d) : V.unknown}`,
       "",
       C.q.refineAsk,
     ].join("\n");
@@ -739,9 +821,7 @@ export function OnboardingChat({
       case "direction":
         return state.direction?.source === "user" ? C.chips.no : C.chips.yes;
       case "direction_pick":
-        return state.direction
-          ? directionPhrase(t, state.direction.niche, state.direction.subtype)
-          : "";
+        return state.direction ? chatDirectionLabel(t, state.direction) : "";
       case "refine":
         return state.refineDone ? C.chips.allRight : "";
       case "results":
@@ -751,21 +831,8 @@ export function OnboardingChat({
     }
   };
 
-  const send = (value?: string) => {
-    const v = (value ?? text).trim();
-    if (!v || disabled) return;
-    // Поле очищаем сразу, как в мессенджере. Если сервер не принял ответ - возвращаем текст.
-    const typed = value === undefined ? text : null;
-    if (typed !== null) setText("");
-    const restore = (s: OnbState | null) => {
-      if (!s && typed !== null) setText((cur) => cur || typed);
-    };
-    if (step === "links") {
-      void act({ type: "links", text: v }, C.typing, v).then(restore);
-      return;
-    }
+  const sendAsHooks = (v: string, restore: (s: OnbState | null) => void) => {
     if (resultsInput && state.tier === "free") {
-      // Бесплатно уточнения нет: новый запрос - новые хуки на ту же генерацию, что и шаг «О чём ролики».
       void act({ type: "answer", step: "focus", text: v.slice(0, ONB_ANSWER_MAX) }, C.q.generatingFree, v).then(restore);
       return;
     }
@@ -773,13 +840,125 @@ export function OnboardingChat({
       void act({ type: "refine", text: v.slice(0, ONB_REFINE_MAX) }, C.q.refining, v).then(restore);
       return;
     }
-    if (!textStep) return;
-    void act(
-      { type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) },
-      C.typing,
-      v,
-    ).then(restore);
   };
+
+  const send = (value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => {
+    const v = (value ?? text).trim();
+    if (!v || disabled) return;
+    const typed = value === undefined ? text : null;
+    if (typed !== null) setText("");
+    const restore = (s: OnbState | null) => {
+      if (!s && typed !== null) setText((cur) => cur || typed);
+    };
+    const submitAnswer = () => {
+      if (step === "links") {
+        void act({ type: "links", text: v }, C.typing, v).then(restore);
+        return;
+      }
+      if (step === "tone") {
+        const tone = /^(на ты|на «ты»|на "ты"|ты|ty|informal)$/i.test(v)
+          ? "ty"
+          : /^(на вы|на «вы»|на "вы"|вы|vy|formal)$/i.test(v)
+            ? "vy"
+            : /вы/i.test(v)
+              ? "vy"
+              : "ty";
+        void act({ type: "tone", tone }, C.typing, v).then(restore);
+        return;
+      }
+      if (step === "direction" || step === "direction_pick") {
+        autoRef.current = "";
+        const yes = /^(да|ок|хорошо|верно|подтверждаю|ага|yes|ok|y)$/i.test(v);
+        const no = /^(нет|не то|другое|изменить|no)$/i.test(v);
+        if (step === "direction" && state.direction?.confirmed && yes) {
+          void act({ type: "confirm" }, C.typing, v).then(restore);
+          return;
+        }
+        if (variant !== "tab" && step === "direction" && state.direction && yes) {
+          void act({ type: "confirm" }, C.typing, v).then(restore);
+          return;
+        }
+        if (variant !== "tab" && step === "direction" && state.direction && no) {
+          void act({ type: "change" }, C.typing, v).then(restore);
+          return;
+        }
+        const g = guessDirection(v);
+        const knownMatch = Boolean(g.subtype) && v.trim().length <= 24 && (g.niche === "realty" || g.niche === "mlm");
+        const niche = knownMatch ? g.niche : "blog";
+        const subtype = knownMatch ? g.subtype : v.slice(0, NICHE_SUBTYPE_MAX);
+        void act({ type: "pick", niche, subtype }, C.typing, v).then(restore);
+        return;
+      }
+      if (step === "refine" && /^(всё верно|все верно|верно|ок|хорошо|да)$/i.test(v)) {
+        void act({ type: "refine_ok" }, C.typing, v).then(restore);
+        return;
+      }
+      if (resultsInput || step === "refine") {
+        sendAsHooks(v, restore);
+        return;
+      }
+      if (!textStep) return;
+      void act(
+        { type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) },
+        C.typing,
+        v,
+      ).then(restore);
+    };
+
+    const helpSection = meta?.section && isHelpSection(meta.section) ? meta.section : undefined;
+    const shouldHelp = Boolean(helpSection && helpSection !== "chat") || isHelpIntent(v);
+    if (shouldHelp) {
+      void (async () => {
+        setBusy({ label: C.typing, echo: v });
+        setError(null);
+        try {
+          const ctx = {
+            section: (helpSection ?? "chat") as HelpSection,
+            ...(meta?.context ?? {}),
+          };
+          const res = await askCabinetHelp({ data: { question: v.slice(0, 500), context: ctx } });
+          if (!res.ok) {
+            setError(res.error);
+            restore(null);
+            return;
+          }
+          if (res.intent === "hooks") {
+            setBusy(null);
+            submitAnswer();
+            return;
+          }
+          setHelpTurns((cur) => [
+            ...cur,
+            { id: `${Date.now()}-${cur.length}`, user: v, ...(helpSection ? { section: helpSection } : {}), answer: res.answer },
+          ]);
+        } catch {
+          setError(C.unavailable);
+          restore(null);
+        } finally {
+          setBusy(null);
+        }
+      })();
+      return;
+    }
+    submitAnswer();
+
+  };
+  sendRef.current = send;
+
+  useEffect(() => {
+    if (!composeRequest) return;
+    const req = composeRequest;
+    onComposeConsumed?.();
+    if (req.autoSend && req.text.trim()) {
+      sendRef.current(req.text, {
+        ...(req.section ? { section: req.section } : {}),
+        ...(req.context ? { context: req.context } : {}),
+      });
+    } else {
+      if (req.text) setText(req.text);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [composeRequest, onComposeConsumed]);
 
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -791,9 +970,9 @@ export function OnboardingChat({
   const chipsFor = (s: OnbStep): string[] => {
     switch (s) {
       case "who":
-        return C.chips.who;
+        return variant === "tab" ? [] : C.chips.who;
       case "focus":
-        return C.chips.focus;
+        return variant === "tab" ? [] : C.chips.focus;
       case "what":
         return C.chips.what[branch];
       case "whom":
@@ -831,14 +1010,15 @@ export function OnboardingChat({
         variant === "overlay"
           ? "min-h-dvh px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
           : variant === "tab"
-            ? // Вкладка «Чат» - это и есть страница: колонка по центру во всю высоту, без рамки-карточки.
-              "min-h-[calc(100dvh-57px)] px-4 sm:px-5 lg:min-h-dvh"
+            ? // Чат занимает высоту окна: лента сообщений прокручивается, поле ввода всегда внизу и ничего не перекрывает.
+              "h-[calc(100dvh-57px)] overflow-hidden px-4 sm:px-5 lg:h-dvh"
             : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
       )}
       data-onb-theme={theme.theme}
       aria-label={C.title}
       data-onboarding-step={step}
     >
+{variant !== "tab" && (
       <header
         className={cn(
           "-mx-4 px-2 pb-2 sm:-mx-5 sm:px-3",
@@ -848,20 +1028,15 @@ export function OnboardingChat({
         )}
       >
         <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
-          {/* Во вкладке «Чат» разделы живут в общей боковой панели кабинета - своё меню чата не дублируем. */}
-          {variant === "tab" ? (
-            <span aria-hidden="true" />
-          ) : (
-            <button
-              type="button"
-              onClick={() => setPanel("bots")}
-              aria-label={S.menu}
-              aria-haspopup="dialog"
-              className={iconBtn}
-            >
-              <Menu className="size-5" aria-hidden="true" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setPanel("bots")}
+            aria-label={S.menu}
+            aria-haspopup="dialog"
+            className={iconBtn}
+          >
+            <Menu className="size-5" aria-hidden="true" />
+          </button>
           <div className="min-w-0 text-center leading-tight">
             {eyebrow && (
               <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
@@ -906,8 +1081,25 @@ export function OnboardingChat({
           </button>
         )}
       </header>
+      )}
 
-      <div className="mt-3 flex-1 space-y-4" aria-live="polite">
+      <div
+        ref={variant === "tab" ? scrollerRef : undefined}
+        data-testid={variant === "tab" ? "onb-scroller" : undefined}
+        onScroll={
+          variant === "tab"
+            ? () => {
+                const el = scrollerRef.current;
+                if (!el) return;
+                const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+                pinnedToBottom.current = atBottom;
+                setAway(!atBottom);
+              }
+            : undefined
+        }
+        className={cn("mt-3 flex-1 space-y-4", variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain")}
+        aria-live="polite"
+      >
         {history.length === 0 && (
           <BotBubble>{state.tier === "free" ? C.leadFree : C.lead}</BotBubble>
         )}
@@ -1025,7 +1217,7 @@ export function OnboardingChat({
             </Chip>
           </div>
         )}
-        {!busy && step === "direction" && state.direction && (
+        {!busy && variant !== "tab" && step === "direction" && state.direction && (
           <div className="flex flex-wrap gap-2 pt-1" role="group">
             <Chip onClick={() => void act({ type: "confirm" }, C.typing, C.chips.yes)}>
               {C.chips.yes}
@@ -1035,7 +1227,7 @@ export function OnboardingChat({
             </Chip>
           </div>
         )}
-        {!busy && step === "direction_pick" && (
+        {!busy && step === "direction_pick" && variant !== "tab" && (
           <div className="space-y-2 pt-1">
             <div className="flex flex-wrap gap-2" role="group" aria-label={C.q.directionPick}>
               {NICHES.map((n) => (
@@ -1133,13 +1325,13 @@ export function OnboardingChat({
               results={state.results}
               t={t}
               assumptions={state.tier === "paid" && onbAssumptions(state).length > 0}
-              upsell={state.tier === "free"}
+              upsell={variant !== "tab" && state.tier === "free"}
               onOpenPlan={onOpenPlan}
               extend={state.tier === "paid" && !state.full && Boolean(state.completedAt)}
               onExtend={() => void act({ type: "extend" }, C.q.extend)}
               onCreate={variant === "tab" ? onCreateVideo : undefined}
             />
-            {!busy && (
+            {!busy && variant !== "tab" && (
               <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap">
                 <Button
                   variant="hero"
@@ -1158,32 +1350,6 @@ export function OnboardingChat({
                   {variant === "funnel" ? C.results.next : C.results.done}
                   {variant === "funnel" && <ArrowRight aria-hidden="true" />}
                 </Button>
-                {variant === "tab" && state.tier === "paid" && state.direction?.confirmed && (
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="min-h-12"
-                    onClick={() => void act({ type: "reopen_refine" }, C.typing)}
-                  >
-                    <Pencil aria-hidden="true" />
-                    {C.profileRefine}
-                  </Button>
-                )}
-                {variant === "tab" && (
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="min-h-12"
-                    onClick={() => {
-                      doneRef.current = false;
-                      firstQuestionRef.current = null;
-                      void act({ type: "restart" }, C.typing);
-                    }}
-                  >
-                    <RotateCcw aria-hidden="true" />
-                    {C.profileButton}
-                  </Button>
-                )}
                 <Button
                   variant="outline"
                   size="lg"
@@ -1198,18 +1364,52 @@ export function OnboardingChat({
           </>
         )}
         {children}
+        {helpTurns.map((turn) => (
+          <div key={turn.id} className="space-y-2">
+            <div className="flex flex-col items-end gap-1">
+              {turn.section && turn.section !== "chat" && (
+                <span
+                  data-testid="help-section-chip"
+                  className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                >
+                  {t.chatFlow.sectionChip.replace(
+                    "{section}",
+                    HELP_SECTION_LABEL[turn.section][lang === "en" ? "en" : "ru"],
+                  )}
+                </span>
+              )}
+              <UserBubble editLabel={C.edit}>{turn.user}</UserBubble>
+            </div>
+            <BotBubble>{turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}</BotBubble>
+            {turn.answer.kind === "cards" && (
+              <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
+            )}
+          </div>
+        ))}
+        {afterHelp}
         <div ref={endRef} className="h-2" />
       </div>
 
       <div
         data-testid="onb-composer"
         className={cn(
-          // Фон сплошной (лента подложек под полем делает блок выше), сверху - мягкий переход.
-          "sticky z-20 -mx-4 mt-3 bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
+          "relative z-20 -mx-4 mt-auto bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
           "before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent",
-          "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+          "pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
+          variant === "tab" ? "shrink-0" : "sticky bottom-0",
         )}
       >
+        {variant === "tab" && away && (
+          <button
+            type="button"
+            data-testid="chat-to-latest"
+            onClick={() => scrollToBottom(true)}
+            aria-label={t.chatFlow.toLatest}
+            className="absolute -top-12 left-1/2 z-10 inline-flex h-9 -translate-x-1/2 items-center rounded-full border border-border bg-background px-3 text-[13px] font-medium shadow-md hover:bg-muted"
+          >
+            {t.chatFlow.toLatest}
+          </button>
+        )}
         <div className="flex items-end gap-2">
           {composerLead !== undefined ? (
             composerLead
@@ -1224,54 +1424,49 @@ export function OnboardingChat({
               <Settings className="size-5" aria-hidden="true" />
             </button>
           )}
-          {composer ? (
-            <form
-              className="flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-muted/60 p-1 pl-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                send();
-              }}
+          <form
+            className="flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-muted/60 p-1 pl-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <textarea
+              ref={inputRef}
+              data-testid="chat-composer"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={onKey}
+              rows={1}
+              maxLength={
+                step === "links"
+                  ? 1200
+                  : step === "refine" || resultsInput
+                    ? ONB_REFINE_MAX
+                    : ONB_ANSWER_MAX
+              }
+              placeholder={
+                step === "links"
+                  ? C.linksPlaceholder
+                  : step === "refine"
+                    ? C.refinePlaceholder
+                    : resultsInput
+                      ? ""
+                      : C.placeholder
+              }
+              aria-label={currentQuestion}
+              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground"
+            />
+            <VoiceDictationButton value={text} onChange={setText} />
+            <button
+              type="submit"
+              aria-label={C.send}
+              disabled={disabled || !text.trim()}
+              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
             >
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKey}
-                rows={1}
-                maxLength={
-                  step === "links"
-                    ? 1200
-                    : step === "refine" || resultsInput
-                      ? ONB_REFINE_MAX
-                      : ONB_ANSWER_MAX
-                }
-                placeholder={
-                  step === "links"
-                    ? C.linksPlaceholder
-                    : step === "refine"
-                      ? C.refinePlaceholder
-                      : resultsInput
-                        ? // После хуков поле без подсказки: пишешь что угодно (v1.63).
-                          ""
-                        : C.placeholder
-                }
-                aria-label={currentQuestion}
-                disabled={disabled}
-                className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-60"
-              />
-              <button
-                type="submit"
-                aria-label={C.send}
-                disabled={disabled || !text.trim()}
-                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <ArrowUp className="size-5" aria-hidden="true" />
-              </button>
-            </form>
-          ) : step === "results" ? null : (
-            <div className="flex min-h-12 min-w-0 flex-1 items-center rounded-3xl border border-border bg-muted/40 px-4 text-[14px] text-muted-foreground">
-              <span className="truncate">{busy ? "" : S.chooseAbove}</span>
-            </div>
-          )}
+              <ArrowUp className="size-5" aria-hidden="true" />
+            </button>
+          </form>
         </div>
         {composerBelow}
       </div>

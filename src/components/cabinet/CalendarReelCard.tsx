@@ -58,6 +58,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
+import { AccountHandle, type HandleAccount } from "./AccountHandle";
 
 export type CalendarCaptionSaveResult =
   | {
@@ -798,12 +799,11 @@ function PlatformPublishStatusList({
   const visible = publications.filter((row) => row.status !== "none");
   // Несколько аккаунтов одной сети (0046): подписываем строку @username аккаунта.
   const { socialAccounts = [] } = usePublishAccess();
-  const accountHandle = (row: PlatformPublication): string => {
-    if (!row.accountId || row.platform === "facebook") return "";
-    const sameNetwork = socialAccounts.filter((acc) => acc.platform === row.platform);
-    if (sameNetwork.length < 2) return "";
-    const acc = sameNetwork.find((item) => item.id === row.accountId);
-    return acc?.username ? `@${acc.username}` : "";
+  const accountOf = (row: PlatformPublication): HandleAccount | null => {
+    const acc =
+      (row.accountId ? socialAccounts.find((item) => item.id === row.accountId) : undefined) ??
+      socialAccounts.find((item) => item.platform === row.platform && item.username);
+    return acc?.username ? { platform: row.platform, username: acc.username } : null;
   };
   if (!visible.length) return null;
   return (
@@ -818,9 +818,9 @@ function PlatformPublishStatusList({
         const when = row.scheduledFor ? formatSlotStamp(row.scheduledFor, locale) : "";
         return (
           <li key={`${row.platform}:${row.accountId ?? ""}`} className="text-[11px] leading-snug">
-            <span className="font-semibold text-foreground">
-              {name}
-              {accountHandle(row) ? ` ${accountHandle(row)}` : ""}:{" "}
+            <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1 font-semibold text-foreground">
+              {accountOf(row) ? <AccountHandle account={accountOf(row)!} compact className="font-semibold" /> : name}
+              :{" "}
             </span>
             {row.status === "published" ? (
               <>

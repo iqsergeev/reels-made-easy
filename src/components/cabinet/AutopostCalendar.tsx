@@ -32,6 +32,7 @@ import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
 import { CALENDAR_REEL_KINDS, calendarReelDotClass } from "@/lib/calendar-reel-kind";
 import { sortArchiveItems, sortReadyItems, splitLibraryItems } from "@/lib/ready-archive";
+import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 
 function parseYearMonth(key: string): { year: number; month: number } {
   const [year, month] = key.split("-").map(Number);
@@ -54,6 +55,7 @@ export function AutopostCalendar({
   items,
   autopostActive,
   username = "",
+  accounts = [],
   onOpenProfile,
   onCreate,
   onAddReels,
@@ -79,6 +81,8 @@ export function AutopostCalendar({
   /** Конец оплаченного тарифа (только у платных): за пять дней до конца напоминаем продлить. */
   subscriptionExpiresAt?: string | null;
   username?: string;
+  /** Подключённые аккаунты: в заголовке показываем площадку рядом с ником. */
+  accounts?: HandleAccount[];
   /**
    * Instagram, тариф и продление живут в «Настройках профиля». Здесь — только строка
    * с кнопкой, которая открывает нужный раздел вкладки.
@@ -331,7 +335,7 @@ export function AutopostCalendar({
           <h1 className="text-[32px] leading-tight">
             {tab === "calendar" ? t.calendar.title : tab === "archive" ? t.library.archive : t.library.title}
           </h1>
-          {username && <p className="mt-1 text-muted-foreground">@{username}</p>}
+          {(accounts.length ? <AccountHandleList accounts={accounts} /> : username ? <AccountHandleList accounts={[{ platform: "instagram", username }]} /> : null)}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {tab === "calendar" && !autopilot && autopostActive && username && (
