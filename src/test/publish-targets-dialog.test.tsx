@@ -45,7 +45,7 @@ describe("PublishTargetsDialog", () => {
   it("disables a disconnected network and hints to connect it in Profile", () => {
     renderDialog({}, { instagram: { username: "coffee.spb" }, tiktok: null });
     expect(screen.getByText("@coffee.spb")).toBeInTheDocument();
-    expect(screen.getByText("Подключи аккаунт в «Профиле»")).toBeInTheDocument();
+    expect(screen.getByText("Подключи аккаунт в «Соцсетях»")).toBeInTheDocument();
     const tiktok = screen.getByRole("checkbox", { name: /TikTok/ });
     expect(tiktok).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Опубликовать сейчас" }));

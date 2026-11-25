@@ -94,7 +94,7 @@ export const en: CabinetDict = {
 
   page: {
     nicheHeader: (label) => `Focus: ${label}`,
-    nicheHeaderOpen: (label) => `Open your focus in Profile: ${label}`,
+    nicheHeaderOpen: (label) => `Focus: ${label}`,
     nicheNone: "not selected",
     loading: "Loading your dashboard…",
     loadErrorTitle: "Couldn't load your dashboard.",
@@ -858,7 +858,7 @@ export const en: CabinetDict = {
     autopilotOnLabel: "Autopilot is on",
     autopilotOffLabel: "Autopilot is off",
     autopilotIndicatorAria: (on: boolean): string =>
-      on ? "Autopilot is on. Open settings in Profile" : "Autopilot is off. Open settings in Profile",
+      on ? "Autopilot is on. Open settings" : "Autopilot is off. Open settings",
     autopilotShortOn: "Autopilot: on",
     autopilotShortOff: "Autopilot: off",
     autopilotShortWaiting: "Autopilot: waiting",
@@ -1046,7 +1046,7 @@ export const en: CabinetDict = {
     publishWhere: "Where to publish",
     publishNow: "Publish now",
     publishScheduled: "Publish on schedule",
-    publishNeedNetwork: "Connect an account in Profile",
+    publishNeedNetwork: "Connect an account in Socials",
     publishEmpty: "Pick at least one network",
     publishError: "Couldn't publish. Please try again.",
     publishErrorKey: "There's no connection to the publishing service. We're already on it",
@@ -1084,7 +1084,7 @@ export const en: CabinetDict = {
       error: "Couldn't load tracks. Please try again.",
       errorKey: "There's no connection to the publishing service. We're already on it",
     },
-    publishOpenProfile: "Open Profile",
+    publishOpenProfile: "Open Socials",
     networkInstagram: "Instagram",
     networkTiktok: "TikTok",
     networkFacebook: "Facebook",
