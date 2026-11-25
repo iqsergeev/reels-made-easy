@@ -163,7 +163,7 @@ export function CabinetSidebar({
       </aside>
 
       {/* Телефон: тонкая шапка с кнопкой меню, разделы - в шторке. */}
-      <div className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
         <button
           ref={openRef}
           type="button"

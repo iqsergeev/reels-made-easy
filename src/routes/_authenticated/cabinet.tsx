@@ -1603,7 +1603,7 @@ function CabinetPage() {
     <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
     <AutopilotMusicApiContext.Provider value={autopilotMusicEditable ? autopilotMusicApi : null}>
     <AutopilotReelTypeApiContext.Provider value={autopilotReelTypeEditable ? autopilotReelTypeApi : null}>
-    <div className="flex min-h-dvh flex-col bg-background text-foreground lg:flex-row">
+    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground lg:flex-row">
       {/* Общая боковая панель кабинета (как у чатов с ИИ): на компьютере слева во всю высоту
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
       <CabinetSidebar
@@ -1633,7 +1633,7 @@ function CabinetPage() {
         account={<SettingsGearButton onClick={openAccountSettings} />}
       />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
         <main
           ref={mainRef}
@@ -1643,11 +1643,8 @@ function CabinetPage() {
               ? // Чат занимает оставшуюся высоту колонки: поле ввода в самом чате, без нижней панели разделов.
                 "flex h-full min-h-0 w-full flex-col overflow-hidden"
               : cn(
-                  "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pt-8 sm:px-6 lg:pb-16",
-                  // Запас под нижнюю панель (и плашку подписки, если она есть).
-                  subscribeBarShown
-                    ? "pb-[calc(10rem+env(safe-area-inset-bottom))]"
-                    : "pb-[calc(7rem+env(safe-area-inset-bottom))]",
+                  // Нижняя панель - соседний подвал колонки, а не оверлей: большой запас не нужен.
+                  "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-8 pt-8 sm:px-6",
                 ),
             screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
           )}

@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.67",
+    date: "2026-11-25",
+    bullets: {
+      ru: [
+        "Кабинет больше не растягивается ниже экрана: поле чата и нижняя панель «Написать в чат» остаются на виду, а длинные разделы вроде статистики крутятся внутри",
+      ],
+      en: [
+        "The dashboard no longer grows taller than the screen: the chat field and the Message chat bar stay in view, and long sections like Statistics scroll inside",
+      ],
+    },
+  },
+  {
     version: "1.66",
     date: "2026-11-25",
     bullets: {
