@@ -445,7 +445,8 @@ export const en: CabinetDict = {
       allRight: "All correct",
     },
     refinePlaceholder: "Clarify, e.g.: only new builds",
-    resultsPlaceholder: "Tell me what to change in the hooks or about you",
+    resultsPlaceholderFree: "What should the new hooks be about?",
+    resultsPlaceholder: "What to change in the hooks?",
     links: {
       kind: { telegram: "Telegram", instagram: "Instagram", site: "Website" },
       read: "read",

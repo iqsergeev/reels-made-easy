@@ -758,6 +758,11 @@ export function OnboardingChat({
       void act({ type: "links", text: v }, C.typing, v).then(restore);
       return;
     }
+    if (resultsInput && state.tier === "free") {
+      // Бесплатно уточнения нет: новый запрос - новые хуки на ту же генерацию, что и шаг «О чём ролики».
+      void act({ type: "answer", step: "focus", text: v.slice(0, ONB_ANSWER_MAX) }, C.q.generatingFree, v).then(restore);
+      return;
+    }
     if (step === "refine" || resultsInput) {
       void act({ type: "refine", text: v.slice(0, ONB_REFINE_MAX) }, C.q.refining, v).then(restore);
       return;
@@ -1147,7 +1152,7 @@ export function OnboardingChat({
                   {variant === "funnel" ? C.results.next : C.results.done}
                   {variant === "funnel" && <ArrowRight aria-hidden="true" />}
                 </Button>
-                {variant === "tab" && state.direction?.confirmed && (
+                {variant === "tab" && state.tier === "paid" && state.direction?.confirmed && (
                   <Button
                     variant="outline"
                     size="lg"
@@ -1193,7 +1198,7 @@ export function OnboardingChat({
       <div
         data-testid="onb-composer"
         className={cn(
-          "sticky z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-70% to-transparent px-3 pt-3 sm:-mx-5 sm:px-4",
+          "sticky z-20 -mx-4 mt-3 bg-gradient-to-t from-background from-80% to-transparent px-3 pt-4 sm:-mx-5 sm:px-4",
           "bottom-0 pb-[calc(0.5rem+env(safe-area-inset-bottom))]",
         )}
       >
@@ -1233,7 +1238,9 @@ export function OnboardingChat({
                     : step === "refine"
                       ? C.refinePlaceholder
                       : resultsInput
-                        ? C.resultsPlaceholder
+                        ? state.tier === "free"
+                          ? C.resultsPlaceholderFree
+                          : C.resultsPlaceholder
                         : C.placeholder
                 }
                 aria-label={currentQuestion}

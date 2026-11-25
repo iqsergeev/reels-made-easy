@@ -116,6 +116,9 @@ describe("chat-first results", () => {
     expect(onCreate).toHaveBeenCalledWith({ text: "Заголовок", caption: "Подпись" });
     fireEvent.click(screen.getByRole("button", { name: "Оформить подписку" }));
     expect(onPlan).toHaveBeenCalled();
+    // Бесплатно: поле на итогах просит новые хуки, а платного «Уточнить» нет.
+    expect(screen.getByPlaceholderText(ru.onboardingChat.resultsPlaceholderFree)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: ru.onboardingChat.profileRefine })).toBeNull();
     // Своего меню «Боты и автоматизация» во вкладке нет - разделы в общей панели.
     expect(screen.queryByRole("button", { name: ru.onboardingShell.menu })).toBeNull();
   });
