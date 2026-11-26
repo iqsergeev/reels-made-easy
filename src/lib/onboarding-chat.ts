@@ -770,6 +770,8 @@ export function parseOnboardingState(raw: unknown): OnbState {
   const pending = firstPending(state);
   const path = onbPath(state);
   if (state.step === "direction_pick") return state;
+  // Готовые итоги (после «Всё верно») не прячем: даже если тариф сменился и в пути появились новые шаги.
+  if (state.step === "results" && state.completedAt && state.results && state.direction?.confirmed) return state;
   if (path.indexOf(state.step) < 0 || path.indexOf(state.step) > path.indexOf(pending))
     state.step = pending;
   return state;
