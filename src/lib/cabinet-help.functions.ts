@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { keepAlive } from "./keep-alive.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { consumeOnboardingAiCall, saveHelpTurnFor } from "./onboarding-chat.functions";
@@ -52,11 +53,16 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
           ...(data.turn.section ? { section: data.turn.section } : {}),
         }
       : null;
-    if (base && data.turn?.keep) await saveHelpTurnFor(context.userId, base);
-    const res = await answerHelp(data, context.userId);
-    // Готовый ответ помощника пишем сами; «hooks» браузер доделает (переписать хуки или ответ онбординга).
-    if (base && res.ok && res.intent === "help") await saveHelpTurnFor(context.userId, { ...base, answer: res.answer });
-    return res;
+    // keepAlive: если страницу перезагрузили посреди ответа, сервер всё равно допишет ответ в историю.
+    return keepAlive(
+      (async () => {
+        if (base && data.turn?.keep) await saveHelpTurnFor(context.userId, base);
+        const res = await answerHelp(data, context.userId);
+        // Готовый ответ помощника пишем сами; «hooks» браузер доделает (переписать хуки или ответ онбординга).
+        if (base && res.ok && res.intent === "help") await saveHelpTurnFor(context.userId, { ...base, answer: res.answer });
+        return res;
+      })(),
+    );
   });
 
 async function answerHelp(

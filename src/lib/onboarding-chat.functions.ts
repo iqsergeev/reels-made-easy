@@ -4,6 +4,7 @@
  * Каждый ход - onboardingChatAct: сервер сам читает ссылки, определяет направление
  * и пишет результаты; браузер присылает только ответы человека.
  */
+import { keepAlive } from "./keep-alive.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -300,7 +301,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({ action, lang: z.enum(["ru", "en"]).default("ru") }).parse(d),
   )
-  .handler(async ({ data, context }): Promise<OnboardingChatResult> => {
+  .handler(({ data, context }): Promise<OnboardingChatResult> => keepAlive((async (): Promise<OnboardingChatResult> => {
     const en = data.lang === "en";
     const fail = (
       error: string,
@@ -629,7 +630,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
         parseOnboardingState(row?.state),
       );
     }
-  });
+  })()));
 
 type UserDb = {
   rpc: (

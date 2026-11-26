@@ -1145,7 +1145,7 @@ export function OnboardingChat({
       className={cn(
         "onb-chat mx-auto flex w-full max-w-[640px] flex-col",
         variant === "overlay"
-          ? "min-h-dvh px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
+          ? "min-h-[var(--vvh,100dvh)] px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
           : variant === "tab"
             ? // Чат занимает высоту окна: лента сообщений прокручивается, поле ввода всегда внизу и ничего не перекрывает.
               "h-full min-h-0 overflow-hidden px-4 sm:px-5"
@@ -1526,7 +1526,7 @@ export function OnboardingChat({
           "relative z-20 -mx-4 mt-auto bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
           "before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent",
           "pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
-          variant === "tab" ? "shrink-0" : "sticky bottom-0",
+          variant === "tab" ? "shrink-0" : "sticky bottom-[var(--kbh,0px)]",
         )}
       >
         {afterHelp ? (
