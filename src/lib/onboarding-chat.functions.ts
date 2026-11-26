@@ -285,6 +285,7 @@ const action = z.discriminatedUnion("type", [
       .object({ id: z.string().max(80), at: z.number(), section: z.string().max(40).optional() })
       .optional(),
   }),
+  z.object({ type: z.literal("upsell_shown") }),
   z.object({ type: z.literal("refine_ok") }),
   z.object({ type: z.literal("reopen_refine") }),
   z.object({ type: z.literal("goto"), step: stepEnum }),
@@ -582,6 +583,10 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
             };
           break;
         }
+        case "upsell_shown":
+          // Без ИИ: только отметка, что предложение подписки уже показали.
+          state = onbReduce(state, { type: "upsell_shown", at: new Date().toISOString() });
+          break;
         case "refine_ok":
           state = onbReduce(state, { type: "refine_ok" });
           break;

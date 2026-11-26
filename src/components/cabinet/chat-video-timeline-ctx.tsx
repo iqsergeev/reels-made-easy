@@ -5,6 +5,12 @@ export type ChatVideoTimelineApi = {
   jobs: ChatJob[];
   JobBlock: ComponentType<{ job: ChatJob }>;
   afterJobs: ReactNode;
+  /** Есть подписка: предложение полной распаковки не показываем. */
+  paid?: boolean;
+  /** Сколько заказов уже дали готовые ролики. */
+  readyCount?: number;
+  /** Открыть оплату подписки в чате. */
+  openPaywall?: () => void;
 };
 
 export const ChatVideoTimelineCtx = createContext<ChatVideoTimelineApi | null>(null);

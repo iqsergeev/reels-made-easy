@@ -689,17 +689,19 @@ export async function generateOnboardingResults(
     .filter(Boolean)
     .join("\n");
   const headlinesP = generateHeadlinesWithCaptions({ state, lang, count: 8 });
-  const scriptsP = generateScripts({
-    label,
-    personal,
-    context,
-    tone: brief.tone,
-    lang,
-    goal: brief.goal,
-  }).catch((e) => {
-    console.error("onboarding scripts failed", e instanceof Error ? e.message : e);
-    return { hooks: [] as OnbHook[], scripts: [] as OnbScript[], checks: [] as string[] };
-  });
+  const scriptArgs = { label, personal, context, tone: brief.tone, lang, goal: brief.goal };
+  // Полная распаковка без сценариев неполная: если модель сорвалась или вернула пусто - ещё одна попытка
+  // (лимит считается за ход, а не за запрос к модели).
+  const scriptsP = generateScripts(scriptArgs)
+    .then((pack) => (pack.scripts.length ? pack : generateScripts(scriptArgs).then((again) => (again.scripts.length ? again : pack))))
+    .catch((e) => {
+      console.error("onboarding scripts failed, retrying", e instanceof Error ? e.message : e);
+      return generateScripts(scriptArgs);
+    })
+    .catch((e) => {
+      console.error("onboarding scripts failed", e instanceof Error ? e.message : e);
+      return { hooks: [] as OnbHook[], scripts: [] as OnbScript[], checks: [] as string[] };
+    });
   const [headlines, pack] = await Promise.all([headlinesP, scriptsP]);
   return {
     headlines: uniqHooks(headlines, 8),

@@ -1,0 +1,85 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const act = vi.fn();
+vi.mock("@/lib/onboarding-chat.functions", () => ({
+  getOnboardingChat: vi.fn(),
+  onboardingChatAct: (...a: unknown[]) => act(...a),
+  saveChatHelpTurn: vi.fn(),
+  getChatHelpTurns: vi.fn(),
+}));
+vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: vi.fn() }));
+
+import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
+import { ChatVideoTimelineCtx, type ChatVideoTimelineApi } from "@/components/cabinet/chat-video-timeline-ctx";
+import { LangProvider } from "@/lib/i18n";
+import { ONB_START, applyOnboardingTier, onbReduce, parseOnboardingState, type OnbState } from "@/lib/onboarding-chat";
+
+const UPSELL = "Хочешь полную распаковку и полный анализ?";
+
+afterEach(() => {
+  cleanup();
+  act.mockReset();
+});
+
+function freeResults(extra: Partial<OnbState> = {}): OnbState {
+  let s = applyOnboardingTier(ONB_START, false);
+  s = onbReduce(s, { type: "answer", step: "focus", text: "Психолог" });
+  s = onbReduce(s, { type: "detected", direction: { niche: "blog", subtype: "", source: "ai" } });
+  s = onbReduce(s, { type: "confirm" });
+  s = onbReduce(s, { type: "results", results: { headlines: [], hooks: [{ text: "Хук", caption: "" }], scripts: [], checks: [], generatedAt: "x" } });
+  return { ...onbReduce(s, { type: "complete", at: "2026-11-26T19:00:00.000Z" }), ...extra };
+}
+
+function renderChat(state: OnbState, ctx: Partial<ChatVideoTimelineApi>) {
+  const value: ChatVideoTimelineApi = { jobs: [], JobBlock: () => null, afterJobs: null, ...ctx };
+  render(
+    <LangProvider initialLang="ru" initialSource="saved">
+      <ChatVideoTimelineCtx.Provider value={value}>
+        <OnboardingChat variant="tab" initialState={state} onDone={vi.fn()} />
+      </ChatVideoTimelineCtx.Provider>
+    </LangProvider>,
+  );
+}
+
+describe("free user: express unpacking and a one-time upsell after the first ready videos", () => {
+  it("the free chat opens with «Сейчас я тебя проанализирую…» and keeps it after the answer", () => {
+    renderChat(freeResults(), { paid: false, readyCount: 0 });
+    expect(screen.getByText(/Сейчас я тебя проанализирую и сделаю твою экспресс-распаковку/)).toBeTruthy();
+    expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
+    expect(screen.getByTestId("chat-composer").getAttribute("placeholder")).toBe("Напиши тут");
+  });
+
+  it("first ready video: upsell at the bottom with the pay button, marked on the server once", async () => {
+    act.mockResolvedValue({ ok: true, available: true, state: freeResults({ upsellAt: "2026-11-26T20:00:00.000Z" }) });
+    const openPaywall = vi.fn();
+    renderChat(freeResults(), { paid: false, readyCount: 1, openPaywall });
+    await waitFor(() => expect(screen.getByTestId("chat-upsell")).toBeTruthy());
+    expect(screen.getByTestId("chat-upsell").textContent).toContain("заголовки, хуки и сценарии");
+    expect(act).toHaveBeenCalledTimes(1);
+    expect((act.mock.calls[0]![0] as { data: { action: { type: string } } }).data.action.type).toBe("upsell_shown");
+    fireEvent.click(screen.getByRole("button", { name: "Оформить подписку" }));
+    expect(openPaywall).toHaveBeenCalled();
+  });
+
+  it("already shown: stays in place, no second server call", () => {
+    renderChat(freeResults({ upsellAt: "2026-11-26T20:00:00.000Z" }), { paid: false, readyCount: 3, openPaywall: vi.fn() });
+    expect(screen.getAllByTestId("chat-upsell")).toHaveLength(1);
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("paid users never see the express intro or the upsell", () => {
+    const paid = applyOnboardingTier(ONB_START, true);
+    renderChat(paid, { paid: true, readyCount: 2, openPaywall: vi.fn() });
+    expect(screen.queryByText(/экспресс-распаковку/)).toBeNull();
+    expect(screen.queryByTestId("chat-upsell")).toBeNull();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("the mark survives a reload and «пройти заново»", () => {
+    const s = parseOnboardingState(JSON.parse(JSON.stringify(onbReduce(freeResults(), { type: "upsell_shown", at: "2026-11-26T20:00:00.000Z" }))));
+    expect(s.upsellAt).toBe("2026-11-26T20:00:00.000Z");
+    expect(onbReduce(s, { type: "restart" }).upsellAt).toBe("2026-11-26T20:00:00.000Z");
+    expect(onbReduce(s, { type: "upsell_shown", at: "later" }).upsellAt).toBe("2026-11-26T20:00:00.000Z");
+  });
+});

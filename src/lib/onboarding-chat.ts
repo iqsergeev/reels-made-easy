@@ -146,6 +146,8 @@ export type OnbState = {
   tier: OnbTier;
   /** Полная распаковка и полные тексты (заголовки, описания, сценарии) уже есть. */
   full: boolean;
+  /** Когда бесплатному показали предложение полной распаковки после готовых роликов (один раз). */
+  upsellAt?: string;
 };
 
 export const ONB_START: OnbState = {
@@ -295,6 +297,8 @@ export type OnbAction =
   | { type: "change" }
   | { type: "pick"; niche: NicheId; subtype: string }
   | { type: "results"; results: OnbResults }
+  /** Предложение полной распаковки показано: больше не повторяем. */
+  | { type: "upsell_shown"; at: string }
   /** Уточнение разобрано: обновлённые ответы и направление (шаг «Уточнить» остаётся открытым). */
   | {
       type: "refined";
@@ -481,8 +485,13 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
       return { ...state, refineDone: false, step: "refine" };
     case "complete":
       return { ...state, completedAt: action.at, step: "results" };
-    case "restart":
-      return applyOnboardingTier({ ...ONB_START }, state.tier === "paid");
+    case "upsell_shown":
+      return state.upsellAt ? state : { ...state, upsellAt: action.at };
+    case "restart": {
+      const fresh = applyOnboardingTier({ ...ONB_START }, state.tier === "paid");
+      // Предложение подписки показываем один раз на человека, даже после «пройти заново».
+      return state.upsellAt ? { ...fresh, upsellAt: state.upsellAt } : fresh;
+    }
   }
 }
 
@@ -525,6 +534,7 @@ export type Loose = Partial<
     | "completedAt"
     | "linkReport"
     | "refineDone"
+    | "upsellAt"
     | "refinements"
     | "who"
     | "what"
@@ -766,6 +776,7 @@ export function parseOnboardingState(raw: unknown): OnbState {
       o.full === true ||
       Boolean((results?.headlines.length ?? 0) > 0 || (results?.scripts.length ?? 0) > 0),
   };
+  if (typeof o.upsellAt === "string" && o.upsellAt) state.upsellAt = o.upsellAt.slice(0, 40);
   // Шаг, до которого человек ещё не дошёл, не открываем: продолжаем с первого без ответа.
   const pending = firstPending(state);
   const path = onbPath(state);

@@ -628,6 +628,21 @@ export function OnboardingChat({
     [lang],
   );
 
+  // Предложение полной распаковки: отметку ставим на сервере, чтобы не повторять после перезагрузки.
+  const upsellAsked = useRef(false);
+  const markUpsell = useCallback(() => {
+    if (upsellAsked.current) return;
+    upsellAsked.current = true;
+    const at = new Date().toISOString();
+    setState((s) => (s && !s.upsellAt ? { ...s, upsellAt: at } : s));
+    void onboardingChatAct({ data: { action: { type: "upsell_shown" }, lang } })
+      .then((res) => {
+        const saved = res.ok ? res.state.upsellAt : undefined;
+        if (saved) setState((s) => (s ? { ...s, upsellAt: saved } : s));
+      })
+      .catch(() => undefined);
+  }, [lang]);
+
   const load = useCallback(async () => {
     setLoadFailed(false);
     try {
@@ -1245,7 +1260,8 @@ export function OnboardingChat({
         className={cn("mt-3 flex-1 space-y-4", variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain")}
         aria-live="polite"
       >
-        {history.length === 0 && (
+        {/* Бесплатному вступление «сделаю экспресс-распаковку» остаётся первым сообщением и после ответа. */}
+        {(history.length === 0 || state.tier === "free") && (
           <BotBubble>{state.tier === "free" ? C.leadFree : C.lead}</BotBubble>
         )}
         {history.map((s) => (
@@ -1516,6 +1532,13 @@ export function OnboardingChat({
           lang={lang === "en" ? "en" : "ru"}
           sectionChip={t.chatFlow.sectionChip}
           onOpenCalendarDay={onOpenCalendarDay}
+          upsell={{
+            free: state.tier === "free" && !unavailable,
+            at: state.upsellAt ? Date.parse(state.upsellAt) || null : null,
+            text: C.results.upsellAfterVideo,
+            button: C.results.upsellButton,
+            onShown: markUpsell,
+          }}
         />
         <div ref={endRef} className="h-2" />
       </div>
@@ -1631,6 +1654,7 @@ function ChatTimelineExtras({
   lang,
   sectionChip,
   onOpenCalendarDay,
+  upsell,
 }: {
   helpTurns: ChatHelpTurn[];
   fallbackVideos: ReactNode;
@@ -1639,8 +1663,16 @@ function ChatTimelineExtras({
   lang: "ru" | "en";
   sectionChip: string;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
+  upsell?: { free: boolean; at: number | null; text: string; button: string; onShown: () => void } | undefined;
 }) {
   const video = useContext(ChatVideoTimelineCtx);
+  // Бесплатный получил первые готовые ролики - один раз предлагаем полную распаковку (внизу ленты).
+  const wantsUpsell = Boolean(upsell?.free && video && !video.paid && (video.readyCount ?? 0) > 0);
+  const onUpsellShown = upsell?.onShown;
+  useEffect(() => {
+    if (wantsUpsell && upsell?.at === null) onUpsellShown?.();
+  }, [wantsUpsell, upsell?.at, onUpsellShown]);
+  const showUpsell = Boolean(upsell?.free && upsell.at !== null && !video?.paid);
   const items = orderChatTimeline([
     { id: "history", kind: "history" as const, at: CHAT_HISTORY_AT },
     ...(video
@@ -1649,10 +1681,30 @@ function ChatTimelineExtras({
         ? [{ id: "videos", kind: "videos" as const, at: CHAT_VIDEOS_AT }]
         : []),
     ...helpTurns.map((turn) => ({ id: turn.id, kind: "turn" as const, at: turn.at })),
+    ...(showUpsell && upsell?.at ? [{ id: "upsell", kind: "upsell" as const, at: upsell.at }] : []),
   ]);
   return (
     <>
       {items.map((item) => {
+        if (item.kind === "upsell" && upsell) {
+          return (
+            <div key={item.id} data-testid="chat-upsell">
+              <BotBubble>
+                <p>{upsell.text}</p>
+                {video?.openPaywall && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="mt-3 h-10 rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
+                    onClick={video.openPaywall}
+                  >
+                    {upsell.button}
+                  </Button>
+                )}
+              </BotBubble>
+            </div>
+          );
+        }
         if (item.kind === "videos") {
           return fallbackVideos ? <div key={item.id}>{fallbackVideos}</div> : null;
         }
