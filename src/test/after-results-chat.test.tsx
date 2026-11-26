@@ -56,7 +56,7 @@ describe("after «Всё верно» messages stay at the bottom and never reop
     help.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Понял" } });
     save.mockResolvedValue({ ok: true });
     const box = renderChat();
-    expect(box.getAttribute("placeholder")).toBe("Напиши ответ…");
+    expect(box.getAttribute("placeholder")).toBe("Напиши тут");
     fireEvent.change(box, { target: { value: "Спасибо за хуки" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(screen.getByText("Понял")).toBeTruthy());

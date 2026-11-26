@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.77",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "В бесплатной версии чат сразу говорит, что сделает твою экспресс-распаковку, а после первых готовых роликов один раз предложит полную",
+        "В полной распаковке сценарии теперь не теряются: если с первого раза не получилось, они собираются ещё раз",
+        "В поле чата теперь подсказка «Напиши тут»",
+      ],
+      en: [
+        "In the free version the chat says right away that it will make your express unpacking, and after your first ready videos it offers the full one once",
+        "Scripts no longer go missing from the full unpacking: if the first try fails, they are generated again",
+        "The chat field now says «Type here»",
+      ],
+    },
+  },
+  {
     version: "1.76",
     date: "2026-11-26",
     bullets: {

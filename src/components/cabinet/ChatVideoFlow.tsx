@@ -435,7 +435,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
   const list = jobs.map((job) => <JobBlock key={job.key} job={job} />);
 
   return (
-    <ChatVideoTimelineCtx.Provider value={{ jobs, JobBlock, afterJobs }}>
+    <ChatVideoTimelineCtx.Provider value={{ jobs, JobBlock, afterJobs, paid: p.paid, readyCount, openPaywall: () => p.onPaywall(true) }}>
       <div
         className={p.wrap ? "flex h-full min-h-0 flex-col overflow-hidden" : "space-y-4"}
         data-testid="chat-video-flow"
