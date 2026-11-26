@@ -78,9 +78,37 @@ export function isCasualChat(text: string): boolean {
   return false;
 }
 
+/** Ответ на «кто тебя создал» и «на какой модели ты работаешь»: без названий компаний и моделей. */
+export const ASSISTANT_IDENTITY_RU =
+  "Меня создал умный человек, чтобы тебе было проще создавать контент. Я помогаю тебе пользоваться кабинетом «Хитрые Reels».";
+export const ASSISTANT_IDENTITY_EN =
+  "I was made by a smart person to make creating content easier for you. I help you use the Clever Reels dashboard.";
+
+/** Правило для всех ИИ-подсказок кабинета, где модель пишет человеку текст. */
+export const ASSISTANT_IDENTITY_RULE = `Никогда не называй OpenAI, GPT, ChatGPT, xAI, Grok, Google, Gemini, Anthropic, Claude, Meta, Llama, Mistral, DeepSeek и любые другие модели, компании и провайдеров ИИ, даже если спрашивают прямо. На вопрос, кто тебя создал, кто ты или на какой модели работаешь, отвечай ровно так: «${ASSISTANT_IDENTITY_RU}»`;
+
+const PROVIDER_RE =
+  /open\s*ai|chat\s*gpt|\bgpt|\bx\.?ai\b|grok|google|gemini|anthropic|claude|\bllama|\bmeta\b|mistral|deepseek|опен\s*аи|чат\s*гпт|\bгпт|гугл|гемини|антропик|клод|грок/i;
+
+/** Вопрос о создателе, модели или «кто ты». */
+export function isIdentityQuestion(text: string): boolean {
+  const t = text.toLowerCase();
+  return (
+    /(кто|что)\s+(тебя|вас)\s+(создал|сделал|разработал|написал|обучил)|твой\s+(создатель|разработчик|автор)|кто\s+(ты|вы)\s+(такой|такая|такие)?\s*\??$|как(ой|ая)\s+(ты|вы)\s+модел|на\s+как(ой|ом)\s+(модели|нейросети|ии|движке)|какая\s+(у\s+тебя\s+)?(модель|нейросеть)|who\s+(made|created|built)\s+you|what\s+model|which\s+model|who\s+are\s+you/.test(
+      t,
+    ) || (PROVIDER_RE.test(t) && /(ты|тебя|вас|you)/.test(t))
+  );
+}
+
+/** Ответ модели всё-таки назвал провайдера или модель - подменяем. */
+export function mentionsProvider(text: string): boolean {
+  return PROVIDER_RE.test(text);
+}
+
 export function appGuideRu(): string {
   return [
     "Ты помощник кабинета «Хитрые Reels». Отвечай коротко, на «ты», только короткое тире, без слова «партия». Говори «направление», не «ниша».",
+    ASSISTANT_IDENTITY_RULE,
     "Разделы кабинета:",
     "- Чат: главный экран. Здесь знакомство, хуки, кнопка «Создать видео», загрузка подложек (скрепка слева от поля), готовые ролики и подписка. Чата нет в боковом меню: он открывается полем и кнопкой в нижней панели, и это главный экран.",
     "- Студия: сборка роликов. Новые подложки загружают в чате, в студии список обновляется сам.",

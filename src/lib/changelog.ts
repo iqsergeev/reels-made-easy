@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.76",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Ответ помощника не теряется, даже если ты перезагрузил страницу, пока он думал - он появится сам",
+        "После «Всё верно» твои сообщения и просьбы переписать хуки идут обычным чатом внизу, без повторного «Что поменять?»",
+        "Помощник честно говорит, что он помощник кабинета «Хитрые Reels», и не путает тебя названиями моделей",
+      ],
+      en: [
+        "The assistant's reply is no longer lost if you reload while it is thinking - it shows up on its own",
+        "After «Looks right» your messages and hook rewrite requests go to the normal chat at the bottom, without asking «What to change?» again",
+        "The assistant says it is the Clever Reels dashboard helper and doesn't confuse you with model names",
+      ],
+    },
+  },
+  {
     version: "1.75",
     date: "2026-11-26",
     bullets: {

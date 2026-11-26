@@ -89,3 +89,18 @@ export function upsertHelpTurn(list: readonly StoredHelpTurn[], turn: StoredHelp
   const rest = list.filter((t) => t.id !== turn.id);
   return [...rest, merged].sort((a, b) => a.at - b.at).slice(-HELP_TURNS_KEPT);
 }
+
+/** Ход без ответа младше этого ещё ждёт ответа сервера (после перезагрузки крутим точки и опрашиваем). */
+export const HELP_TURN_PENDING_MS = 3 * 60 * 1000;
+
+/** Ответ в ленте на просьбу переписать хуки после итогов: одинаковый у сервера и браузера. */
+export function rewriteReplyText(
+  results: { headlines: { text: string }[]; hooks: { text: string }[] } | null | undefined,
+  lang: "ru" | "en",
+): string {
+  const list = (results?.headlines.length ? results.headlines : results?.hooks ?? []).slice(0, 5);
+  if (!list.length)
+    return lang === "en" ? "I could not rewrite the hooks. Try again." : "Не получилось переписать хуки. Попробуй ещё раз.";
+  const head = lang === "en" ? "Rewrote the hooks for your request:" : "Переписал хуки под твою просьбу:";
+  return [head, ...list.map((h, i) => `${i + 1}. ${h.text}`)].join("\n");
+}

@@ -1,12 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { consumeOnboardingAiCall } from "./onboarding-chat.functions";
+import { consumeOnboardingAiCall, saveHelpTurnFor } from "./onboarding-chat.functions";
 import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { isHelpSection, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, isHelpSection, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, resolveDay } from "./cabinet-help.server";
 
 const POSTER_BUCKET = "reel-posters";
@@ -26,9 +26,48 @@ const contextSchema = z.object({
 export const askCabinetHelp = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z.object({ question: z.string().trim().min(1).max(500), context: contextSchema }).parse(data),
+    z
+      .object({
+        question: z.string().trim().min(1).max(500),
+        context: contextSchema,
+        /** Ход в ленте: сервер сам сохраняет сообщение и ответ, перезагрузка их не теряет. */
+        turn: z
+          .object({
+            id: z.string().max(80),
+            at: z.number(),
+            section: z.string().max(40).optional(),
+            /** Сообщение точно останется в ленте (разговор, вопрос, после итогов) - сохранить сразу. */
+            keep: z.boolean().optional(),
+          })
+          .optional(),
+      })
+      .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> => {
+    const base = data.turn
+      ? {
+          id: data.turn.id,
+          at: data.turn.at,
+          user: data.question,
+          ...(data.turn.section ? { section: data.turn.section } : {}),
+        }
+      : null;
+    if (base && data.turn?.keep) await saveHelpTurnFor(context.userId, base);
+    const res = await answerHelp(data, context.userId);
+    // Готовый ответ помощника пишем сами; «hooks» браузер доделает (переписать хуки или ответ онбординга).
+    if (base && res.ok && res.intent === "help") await saveHelpTurnFor(context.userId, { ...base, answer: res.answer });
+    return res;
+  });
+
+async function answerHelp(
+  data: { question: string; context: z.infer<typeof contextSchema> },
+  userId: string,
+): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> {
+  const context = { userId };
+  {
+    // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
+    if (isIdentityQuestion(data.question))
+      return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
     const quota = await consumeOnboardingAiCall(context.userId);
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
@@ -41,7 +80,8 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
     if (classified.intent === "hooks")
       return { ok: true, intent: "hooks", answer: { kind: "text", text: "" } };
     if (classified.intent === "help") {
-      const text = classified.answer || "Напиши чуть конкретнее - я подскажу, куда нажать.";
+      const raw = classified.answer || "Напиши чуть конкретнее - я подскажу, куда нажать.";
+      const text = mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw;
       return { ok: true, intent: "help", answer: { kind: "text", text } };
     }
     try {
@@ -70,7 +110,8 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
       console.error("cabinet help data failed", e instanceof Error ? e.message : "error");
       return { ok: false, error: "Не получилось загрузить данные. Попробуй ещё раз." };
     }
-  });
+  }
+}
 
 type Row = {
   id: string;

@@ -12,6 +12,7 @@ import {
 } from "./cabinet-content";
 import { extractSiteText } from "./brief-infer";
 import { sanitizeDashes } from "./hook-text";
+import { ASSISTANT_IDENTITY_RULE } from "./cabinet-help";
 import {
   cleanAnswer,
   finalizeOnboardingCaption,
@@ -50,7 +51,8 @@ async function askJson(args: {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
     model: MODEL,
-    instructions: args.instructions,
+    // Тексты для человека: ни одной модели и компании ИИ, ни в каком ответе.
+    instructions: `${args.instructions}\n${ASSISTANT_IDENTITY_RULE}`,
     input: args.input,
     text: { format: { type: "json_schema", name: args.name, strict: true, schema: args.schema } },
   });

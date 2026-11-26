@@ -302,6 +302,12 @@ export type OnbAction =
       answers: Partial<Record<"who" | "what" | "whom" | "goal", string>>;
       direction: { niche: NicheId; subtype: string } | null;
     }
+  /** Просьба переписать хуки после итогов: профиль уточняем, шаг «Уточнить» не открываем. */
+  | {
+      type: "rewritten";
+      answers: Partial<Record<"who" | "what" | "whom" | "goal", string>>;
+      direction: { niche: NicheId; subtype: string } | null;
+    }
   | { type: "refine_ok" }
   /** Из «Профиля»: снова открыть «Уточнить» у пройденного чата. */
   | { type: "reopen_refine" }
@@ -449,6 +455,23 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
         refineDone: false,
         step: "refine",
       };
+    }
+    case "rewritten": {
+      const answers = { ...state.answers };
+      for (const [k, v] of Object.entries(action.answers) as [keyof typeof action.answers, string][]) {
+        const clean = cleanAnswer(v);
+        if (clean) answers[k] = clean;
+      }
+      let direction = state.direction;
+      if (action.direction) {
+        direction = {
+          niche: action.direction.niche,
+          subtype: cleanSubtype(action.direction.niche, action.direction.subtype),
+          source: direction?.source ?? "ai",
+          confirmed: true,
+        };
+      }
+      return { ...state, answers, direction };
     }
     case "refine_ok":
       if (!state.direction?.confirmed) return state;
