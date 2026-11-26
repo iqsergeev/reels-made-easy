@@ -19,6 +19,7 @@ import { resolveRequestLang } from "@/lib/resolve-lang";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
 import { BOOT_LOADER_CSS, bootLoaderShellScript } from "@/lib/boot-loader";
+import { BootLoaderShell } from "@/components/cabinet/BootLoader";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
@@ -114,8 +115,9 @@ function RootShell({ children }: { children: ReactNode }) {
         <style dangerouslySetInnerHTML={{ __html: BOOT_LOADER_CSS }} />
         <HeadContent />
       </head>
-      <body>
-        {/* Печать на /cabinet до гидратации: скрипт сам рисует оверлей, React его не гидратирует. */}
+      <body suppressHydrationWarning>
+        {/* Разметка стабильна, скрипт только печатает текст: так нет ошибки гидратации. */}
+        <BootLoaderShell lang={lang} />
         <script dangerouslySetInnerHTML={{ __html: bootLoaderShellScript(lang) }} />
         <LangProvider initialLang={lang} initialSource={source}>
           {children}

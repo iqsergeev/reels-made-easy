@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.72",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Экран загрузки кабинета больше не сбрасывается при открытии страницы и остаётся по центру, пока данные не пришли",
+      ],
+      en: [
+        "The dashboard loading screen no longer resets when the page opens and stays centered until the data has arrived",
+      ],
+    },
+  },
+  {
     version: "1.71",
     date: "2026-11-26",
     bullets: {
