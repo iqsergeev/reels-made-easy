@@ -155,6 +155,7 @@ export const en: CabinetDict = {
     collapse: "Collapse menu",
     expand: "Expand menu",
     openMenu: "Open menu",
+    openChat: "Open chat",
     closeMenu: "Close menu",
     chat: "Chat",
     sections: "Dashboard sections",

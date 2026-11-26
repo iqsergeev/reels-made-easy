@@ -120,6 +120,7 @@ export const ru = {
     collapse: "Свернуть меню",
     expand: "Развернуть меню",
     openMenu: "Открыть меню",
+    openChat: "Открыть чат",
     closeMenu: "Закрыть меню",
     chat: "Чат",
     sections: "Разделы кабинета",

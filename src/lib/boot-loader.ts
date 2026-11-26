@@ -70,7 +70,93 @@ export function prefersReducedMotion(): boolean {
 
 export function isCabinetPath(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, "") || "/";
-  return path === "/cabinet";
+  return path === "/cabinet" || path.startsWith("/cabinet/");
+}
+
+/** Страховка: экран загрузки никогда не висит дольше этого. */
+export const BOOT_LOADER_MAX_MS = 20000;
+
+/** Что HTML-заставка публикует о себе в window, чтобы React продолжил с того же места. */
+export type BootLoaderShellInfo = {
+  start: number;
+  visible: boolean;
+  index: number;
+  chars: number;
+  phase: BootLoaderPhase;
+};
+
+declare global {
+  interface Window {
+    __bootLoaderShell?: BootLoaderShellInfo | undefined;
+  }
+}
+
+/**
+ * Состояние «кабинет ещё не готов». Заставка держится, пока кто-то держит загрузку:
+ * первая загрузка /cabinet, проверка входа, данные кабинета и чата. Снимает её кабинет,
+ * когда всё отрисовано, переход на другую страницу или страховка по времени.
+ */
+type BootGate = { pending: boolean; since: number };
+let gate: BootGate | null = null;
+const gateListeners = new Set<() => void>();
+
+function nowMs(): number {
+  return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+}
+
+function readGate(): BootGate {
+  if (!gate) {
+    const path = typeof window !== "undefined" ? window.location?.pathname ?? "" : "";
+    const shellStart = typeof window !== "undefined" ? window.__bootLoaderShell?.start : undefined;
+    gate = { pending: isCabinetPath(path), since: shellStart ?? nowMs() };
+  }
+  return gate;
+}
+
+function setGate(pending: boolean) {
+  const cur = readGate();
+  if (cur.pending === pending) return;
+  gate = { pending, since: pending ? nowMs() : cur.since };
+  for (const fn of gateListeners) fn();
+}
+
+export function subscribeBootGate(fn: () => void): () => void {
+  gateListeners.add(fn);
+  return () => {
+    gateListeners.delete(fn);
+  };
+}
+
+export function bootPending(): boolean {
+  if (typeof window === "undefined") return false;
+  return readGate().pending;
+}
+
+export function bootPendingSince(): number {
+  return readGate().since;
+}
+
+/** Держать заставку: кабинет начал грузиться. */
+export function holdBoot() {
+  if (typeof window === "undefined") return;
+  setGate(true);
+}
+
+/** Снять заставку: кабинет готов, ошибка, ушли со страницы или сработала страховка. */
+export function releaseBoot() {
+  if (typeof window === "undefined") return;
+  setGate(false);
+  window.__bootLoaderShell = undefined;
+  if (typeof document !== "undefined") {
+    window.dispatchEvent(new Event("boot-loader-done"));
+    hideBootLoaderElement(document.getElementById("boot-loader"));
+  }
+}
+
+/** Только для тестов. */
+export function resetBootGateForTests(pending = false) {
+  gate = { pending, since: nowMs() };
+  for (const fn of gateListeners) fn();
 }
 
 function lineLen(lines: readonly string[], index: number): number {
@@ -214,5 +300,5 @@ export function bootLoaderShellScript(lang: Lang): string {
     reducedRotateMs: BOOT_LOADER_TIMING.reducedRotateMs,
   });
   // Не создаём новые узлы в <body>: разметка уже в оболочке, иначе React падает на гидратации.
-  return `(function(){try{var path=(location.pathname||"").replace(/\\/+$/,"")||"/";var el=document.getElementById("boot-loader");if(!el)return;if(path!=="/cabinet")return;var T=${timing};var lines=${lines};var reduced=false;try{reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}catch(e){}var lineEl=document.getElementById("boot-loader-line");var caret=document.getElementById("boot-loader-caret");var status=document.getElementById("boot-loader-status");var i=0,n=0,phase="delay",wait=T.showDelayMs,last=(typeof performance!=="undefined"&&performance.now)?performance.now():Date.now();function done(){el.setAttribute("hidden","");el.setAttribute("data-boot-done","");el.classList.remove("boot-loader-visible")}window.addEventListener("boot-loader-done",done);function tick(now){if(!el.isConnected||el.hasAttribute("data-boot-done"))return;var dt=now-last;last=now;wait-=dt;if(phase==="delay"){if(wait<=0){el.removeAttribute("hidden");el.classList.add("boot-loader-visible");if(reduced){n=lines[i].length;phase="hold";wait=T.reducedRotateMs;if(status)status.textContent=lines[i];if(caret)caret.hidden=true}else{phase="typing";n=0;wait=T.typeMs;if(caret)caret.hidden=false}}}else if(phase==="typing"){while(wait<=0&&n<lines[i].length){n++;wait+=T.typeMs}if(n>=lines[i].length){phase="hold";wait=T.holdMs;if(status)status.textContent=lines[i]}}else if(phase==="hold"){if(wait<=0){if(reduced){i=(i+1)%lines.length;n=lines[i].length;wait=T.reducedRotateMs;if(status)status.textContent=lines[i]}else{phase="erasing";wait=T.eraseMs}}}else if(phase==="erasing"){while(wait<=0&&n>0){n--;wait+=T.eraseMs}if(n<=0){phase="gap";wait=T.gapMs}}else if(phase==="gap"){if(wait<=0){i=(i+1)%lines.length;n=0;phase="typing";wait=T.typeMs;if(status)status.textContent=""}}if(lineEl)lineEl.textContent=lines[i].slice(0,n);var raf=window.requestAnimationFrame||function(f){return window.setTimeout(function(){f(Date.now())},16)};raf(tick)}var start=window.requestAnimationFrame||function(f){return window.setTimeout(function(){f(Date.now())},16)};start(tick)}catch(e){}})();`;
+  return `(function(){try{var path=(location.pathname||"").replace(/\\/+$/,"")||"/";var el=document.getElementById("boot-loader");if(!el)return;if(path!=="/cabinet"&&path.indexOf("/cabinet/")!==0)return;var T=${timing};var lines=${lines};var reduced=false;try{reduced=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)}catch(e){}var lineEl=document.getElementById("boot-loader-line");var caret=document.getElementById("boot-loader-caret");var status=document.getElementById("boot-loader-status");var i=0,n=0,phase="delay",wait=T.showDelayMs,last=(typeof performance!=="undefined"&&performance.now)?performance.now():Date.now();var info={start:last,visible:false,index:0,chars:0,phase:"delay"};window.__bootLoaderShell=info;function done(){el.setAttribute("hidden","");el.setAttribute("data-boot-done","");el.classList.remove("boot-loader-visible")}window.addEventListener("boot-loader-done",done);setTimeout(done,${BOOT_LOADER_MAX_MS});function tick(now){if(!el.isConnected||el.hasAttribute("data-boot-done"))return;var dt=now-last;last=now;wait-=dt;if(phase==="delay"){if(wait<=0){el.removeAttribute("hidden");el.classList.add("boot-loader-visible");if(reduced){n=lines[i].length;phase="hold";wait=T.reducedRotateMs;if(status)status.textContent=lines[i];if(caret)caret.hidden=true}else{phase="typing";n=0;wait=T.typeMs;if(caret)caret.hidden=false}}}else if(phase==="typing"){while(wait<=0&&n<lines[i].length){n++;wait+=T.typeMs}if(n>=lines[i].length){phase="hold";wait=T.holdMs;if(status)status.textContent=lines[i]}}else if(phase==="hold"){if(wait<=0){if(reduced){i=(i+1)%lines.length;n=lines[i].length;wait=T.reducedRotateMs;if(status)status.textContent=lines[i]}else{phase="erasing";wait=T.eraseMs}}}else if(phase==="erasing"){while(wait<=0&&n>0){n--;wait+=T.eraseMs}if(n<=0){phase="gap";wait=T.gapMs}}else if(phase==="gap"){if(wait<=0){i=(i+1)%lines.length;n=0;phase="typing";wait=T.typeMs;if(status)status.textContent=""}}if(lineEl)lineEl.textContent=lines[i].slice(0,n);info.visible=phase!=="delay";info.index=i;info.chars=n;info.phase=phase;var raf=window.requestAnimationFrame||function(f){return window.setTimeout(function(){f(Date.now())},16)};raf(tick)}var start=window.requestAnimationFrame||function(f){return window.setTimeout(function(){f(Date.now())},16)};start(tick)}catch(e){}})();`;
 }

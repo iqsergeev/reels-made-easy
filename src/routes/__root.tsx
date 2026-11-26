@@ -18,11 +18,12 @@ import { LangProvider, useLang } from "@/lib/i18n";
 import { resolveRequestLang } from "@/lib/resolve-lang";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
-import { BOOT_LOADER_CSS, bootLoaderShellScript } from "@/lib/boot-loader";
-import { BootLoaderShell } from "@/components/cabinet/BootLoader";
+import { BOOT_LOADER_CSS, bootLoaderShellScript, releaseBoot } from "@/lib/boot-loader";
+import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
+  useEffect(() => releaseBoot(), []);
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -47,6 +48,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   const t = ERROR_COPY[useLang().lang];
   useEffect(() => {
+    releaseBoot();
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
@@ -146,6 +148,8 @@ function RootComponent() {
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ThemeSync />
       <Outlet />
+      {/* Заставка кабинета до полной загрузки: поверх всего, снимает её сам кабинет. */}
+      <BootGate />
       <Toaster position="top-center" />
     </QueryClientProvider>
   );

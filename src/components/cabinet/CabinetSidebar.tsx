@@ -81,8 +81,11 @@ export function CabinetSidebar({
   collapsedFooter,
   account,
   drawerBar,
+  onBrand,
 }: {
   items: SidebarItem[];
+  /** Логотип «Хитрые Reels.» - кнопка: открывает чат. Без обработчика - просто надпись. */
+  onBrand?: (() => void) | undefined;
   /** Развёрнутая панель: автопилот, направление, тестовые кнопки. Тема - только в «Настройках». */
   footer?: ReactNode;
   /** Свёрнутая полоса: только самое нужное иконками. */
@@ -98,6 +101,24 @@ export function CabinetSidebar({
   const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setCollapsed(readSidebarCollapsed()), []);
+  const brand = (where: string, after?: () => void) =>
+    onBrand ? (
+      <button
+        type="button"
+        onClick={() => {
+          onBrand();
+          after?.();
+        }}
+        aria-label={t.nav.openChat}
+        title={t.nav.openChat}
+        data-testid={`brand-${where}`}
+        className="-mx-1 inline-flex cursor-pointer items-center rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Wordmark className="text-[17px]" />
+      </button>
+    ) : (
+      <Wordmark className="text-[17px]" />
+    );
   const toggle = () => {
     setCollapsed((c) => {
       const next = !c;
@@ -140,7 +161,7 @@ export function CabinetSidebar({
         )}
       >
         <div className={cn("mb-4 flex items-center", collapsed ? "justify-center" : "justify-between pl-2")}>
-          {!collapsed && <Wordmark className="text-[17px]" />}
+          {!collapsed && brand("sidebar")}
           <button
             type="button"
             onClick={toggle}
@@ -175,7 +196,7 @@ export function CabinetSidebar({
         >
           <Menu className="size-5" aria-hidden="true" />
         </button>
-        <Wordmark className="text-[17px]" />
+        {brand("header")}
       </div>
       {drawer && (
         <div className="fixed inset-0 z-[90] lg:hidden" data-testid="cabinet-drawer">
@@ -193,7 +214,7 @@ export function CabinetSidebar({
             className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl animate-in slide-in-from-left duration-200"
           >
             <div className="mb-4 flex items-center justify-between pl-2">
-              <Wordmark className="text-[17px]" />
+              {brand("drawer", () => setDrawer(false))}
               <button
                 ref={closeRef}
                 type="button"
