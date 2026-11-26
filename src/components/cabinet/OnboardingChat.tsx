@@ -137,16 +137,22 @@ export type ComposeRequest = {
   nonce: number;
 };
 
+/**
+ * Пузырь по ширине текста, не шире 80% строки чата. Слова переносятся целиком
+ * (overflow-wrap: break-word), длинная ссылка без пробелов - только если не влезает.
+ * Строка-обёртка всегда во всю ширину (w-full): иначе внутри items-end процент
+ * считается от ширины самого пузыря и «Тут?» рвётся на «Ту» / «т?».
+ */
 const bubbleBase =
-  "max-w-[85%] whitespace-pre-line break-words rounded-3xl px-4 py-2.5 text-[15px] leading-snug";
+  "w-fit min-w-0 max-w-[80%] whitespace-pre-line break-words [word-break:normal] rounded-3xl px-4 py-2.5 text-[15px] leading-snug";
 
 /** Сообщение бота: просто текст слева, без пузыря - как в мессенджерах с ИИ. */
 export function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className="flex justify-start" data-role="bot">
+    <div className="flex w-full justify-start" data-role="bot">
       <div
         className={cn(
-          "min-w-0 max-w-[94%] whitespace-pre-line break-words px-0.5 text-[15.5px] leading-relaxed text-foreground",
+          "min-w-0 max-w-[94%] whitespace-pre-line break-words [word-break:normal] px-0.5 text-[15.5px] leading-relaxed text-foreground",
           className,
         )}
       >
@@ -177,7 +183,7 @@ export function UserBubble({
     </>
   );
   return (
-    <div className="flex justify-end" data-role="user">
+    <div className="flex w-full justify-end" data-role="user">
       {onEdit ? (
         <button
           type="button"
