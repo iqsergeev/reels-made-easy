@@ -136,6 +136,8 @@ describe("boot loader shell", () => {
     const script = bootLoaderShellScript("ru");
     expect(() => new Function(script)).not.toThrow();
     expect(script).toContain("Собираю ролики из твоих подложек");
+    expect(script).toContain('getElementById("boot-loader")');
+    expect(script).not.toMatch(/insertBefore|createElement/);
     expect(script).not.toMatch(/sk-|api[_-]?key|secret|password|token/i);
     expect(BOOT_LOADER_CSS).toContain("prefers-reduced-motion");
     expect(BOOT_LOADER_CSS).toContain("min-height:2.75rem");

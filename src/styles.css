@@ -355,9 +355,9 @@
 @media (prefers-reduced-motion: reduce) {
   .onb-dots i, .onb-caret, .onb-fade, .onb-slide-left, .onb-slide-up { animation: none; }
 }
-
 /* Экран загрузки кабинета: логотип и печать строк. Тема берётся с <html data-theme>. */
-#boot-loader {
+#boot-loader,
+#boot-loader-react {
   position: fixed;
   inset: 0;
   z-index: 120;
@@ -375,11 +375,21 @@
   pointer-events: none;
   -webkit-font-smoothing: antialiased;
 }
-#boot-loader.boot-loader-visible {
+#boot-loader.boot-loader-visible,
+#boot-loader-react.boot-loader-visible {
   opacity: 1;
   pointer-events: auto;
 }
-:root[data-theme="light"] #boot-loader {
+#boot-loader[hidden],
+#boot-loader[data-boot-done],
+#boot-loader-react[hidden],
+#boot-loader-react[data-boot-done] {
+  display: none !important;
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-theme="light"] #boot-loader,
+:root[data-theme="light"] #boot-loader-react {
   background: var(--background, #ffffff);
   color: var(--foreground, #111111);
 }

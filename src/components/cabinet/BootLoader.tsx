@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Wordmark } from "@/components/Wordmark";
 import { useLang } from "@/lib/i18n";
 import {
+  BOOT_LOADER_BRAND,
   BOOT_LOADER_LINES,
   bootLoaderText,
   bootLoaderVisible,
+  hideBootLoaderElement,
   initialBootLoaderState,
   prefersReducedMotion,
   stepBootLoader,
@@ -15,13 +17,15 @@ const DONE = "boot-loader-done";
 
 function shellLoader(): HTMLElement | null {
   if (typeof document === "undefined") return null;
-  return document.getElementById("boot-loader");
+  const el = document.getElementById("boot-loader");
+  if (!el || el.hasAttribute("data-boot-done")) return null;
+  return el;
 }
 
 function hideShellLoader() {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(DONE));
-  shellLoader()?.remove();
+  hideBootLoaderElement(document.getElementById("boot-loader"));
 }
 
 function useReducedMotion(): boolean {
@@ -90,7 +94,7 @@ export function BootLoaderView({ reducedMotion }: { reducedMotion?: boolean }) {
 
   return (
     <div
-      id="boot-loader"
+      id="boot-loader-react"
       data-testid="boot-loader"
       className={view.visible ? "boot-loader-visible" : undefined}
       aria-hidden={!view.visible}
@@ -105,6 +109,30 @@ export function BootLoaderView({ reducedMotion }: { reducedMotion?: boolean }) {
       <p className="boot-loader-sr" role="status" aria-live="polite">
         {view.announce}
       </p>
+    </div>
+  );
+}
+
+/** Стабильная разметка в HTML-оболочке: скрипт только печатает в уже существующие узлы. */
+export function BootLoaderShell({ lang }: { lang: "ru" | "en" }) {
+  const brand = BOOT_LOADER_BRAND[lang].replace(" ", "\u00a0");
+  return (
+    <div id="boot-loader" hidden data-testid="boot-loader" suppressHydrationWarning>
+      <div className="boot-loader-brand" suppressHydrationWarning>
+        {brand}
+        <i>.</i>
+      </div>
+      <div className="boot-loader-linebox">
+        <span id="boot-loader-line" suppressHydrationWarning />
+        <span id="boot-loader-caret" className="boot-loader-caret" aria-hidden="true" />
+      </div>
+      <p
+        className="boot-loader-sr"
+        id="boot-loader-status"
+        role="status"
+        aria-live="polite"
+        suppressHydrationWarning
+      />
     </div>
   );
 }
