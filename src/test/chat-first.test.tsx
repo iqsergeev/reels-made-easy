@@ -151,7 +151,7 @@ describe("chat-first results", () => {
     expect(onCreate).toHaveBeenCalledWith({ text: "Заголовок", caption: "Подпись" });
     expect(screen.queryByRole("button", { name: "Оформить подписку" })).toBeNull();
     // Бесплатно: поле на итогах есть и без подсказки, а платного «Уточнить» нет.
-    expect(document.querySelector("[data-testid=onb-composer] textarea")?.getAttribute("placeholder")).toBe("");
+    expect(document.querySelector("[data-testid=onb-composer] textarea")?.getAttribute("placeholder")).toBe("Напиши ответ…");
     expect(screen.queryByRole("button", { name: ru.onboardingChat.profileRefine })).toBeNull();
     // Своего меню «Боты и автоматизация» во вкладке нет - разделы в общей панели.
     expect(screen.queryByRole("button", { name: ru.onboardingShell.menu })).toBeNull();

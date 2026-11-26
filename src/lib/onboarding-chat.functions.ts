@@ -25,7 +25,13 @@ import {
   type OnbState,
 } from "./onboarding-chat";
 import { isCasualChat, isHelpIntent } from "./cabinet-help";
-import { cleanHelpTurn, parseHelpTurns, upsertHelpTurn, type StoredHelpTurn } from "./chat-help-turns";
+import {
+  cleanHelpTurn,
+  parseHelpTurns,
+  rewriteReplyText,
+  upsertHelpTurn,
+  type StoredHelpTurn,
+} from "./chat-help-turns";
 
 export type OnboardingChatResult =
   | {
@@ -35,6 +41,8 @@ export type OnboardingChatResult =
       completedAt: string | null;
       /** Вопросы помощнику и разговор в чате, по времени. */
       helpTurns?: StoredHelpTurn[];
+      /** Ответ в ленте на «rewrite». */
+      reply?: string;
     }
   | { ok: false; error: string; code?: "limit" | "no_links" | "failed"; state?: OnbState };
 
@@ -159,40 +167,57 @@ async function loadHelpTurns(userId: string): Promise<StoredHelpTurn[]> {
   }
 }
 
+/**
+ * Сохранить ход помощника на сервере (то же id - обновление, без дублей).
+ * Вызывают и браузер (saveChatHelpTurn), и сам сервер, когда готов ответ:
+ * так ответ не теряется, даже если человек перезагрузил страницу посреди ответа.
+ */
+export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boolean> {
+  const turn = cleanHelpTurn(raw);
+  if (!turn) return false;
+  try {
+    const db = await admin();
+    const { data: row, error } = await db
+      .from("onboarding_chats" as never)
+      .select("help_turns")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const list = upsertHelpTurn(parseHelpTurns((row as { help_turns?: unknown } | null)?.help_turns), turn);
+    if (row) {
+      const { error: upd } = await db
+        .from("onboarding_chats" as never)
+        .update({ help_turns: list } as never)
+        .eq("user_id", userId);
+      if (upd) throw new Error(upd.message);
+    } else {
+      const { error: ins } = await db
+        .from("onboarding_chats" as never)
+        .upsert({ user_id: userId, help_turns: list } as never, { onConflict: "user_id", ignoreDuplicates: true });
+      if (ins) throw new Error(ins.message);
+    }
+    return true;
+  } catch (e) {
+    console.error("help turn save failed", e instanceof Error ? e.message : "error");
+    return false;
+  }
+}
+
 /** Сохранить сообщение человека помощнику и, когда придёт, ответ (тот же id - обновление). */
 export const saveChatHelpTurn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ turn: z.unknown() }).parse(data))
-  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
-    const turn = cleanHelpTurn(data.turn);
-    if (!turn) return { ok: false };
-    try {
-      const db = await admin();
-      const { data: row, error } = await db
-        .from("onboarding_chats" as never)
-        .select("help_turns")
-        .eq("user_id", context.userId)
-        .maybeSingle();
-      if (error) throw new Error(error.message);
-      const list = upsertHelpTurn(parseHelpTurns((row as { help_turns?: unknown } | null)?.help_turns), turn);
-      if (row) {
-        const { error: upd } = await db
-          .from("onboarding_chats" as never)
-          .update({ help_turns: list } as never)
-          .eq("user_id", context.userId);
-        if (upd) throw new Error(upd.message);
-      } else {
-        const { error: ins } = await db
-          .from("onboarding_chats" as never)
-          .upsert({ user_id: context.userId, help_turns: list } as never, { onConflict: "user_id", ignoreDuplicates: true });
-        if (ins) throw new Error(ins.message);
-      }
-      return { ok: true };
-    } catch (e) {
-      console.error("help turn save failed", e instanceof Error ? e.message : "error");
-      return { ok: false };
-    }
-  });
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => ({
+    ok: await saveHelpTurnFor(context.userId, data.turn),
+  }));
+
+/** Сохранённые ходы помощника: после перезагрузки дожидаемся ответа, который ещё пишется. */
+export const getChatHelpTurns = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: true; helpTurns: StoredHelpTurn[] }> => ({
+    ok: true,
+    helpTurns: await loadHelpTurns(context.userId),
+  }));
 
 export const getOnboardingChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -251,6 +276,14 @@ const action = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("generate") }),
   z.object({ type: z.literal("refine"), text: z.string().trim().min(1).max(ONB_REFINE_MAX) }),
+  z.object({
+    type: z.literal("rewrite"),
+    text: z.string().trim().min(1).max(ONB_REFINE_MAX),
+    /** Ход в ленте: сервер сам допишет в него ответ. */
+    turn: z
+      .object({ id: z.string().max(80), at: z.number(), section: z.string().max(40).optional() })
+      .optional(),
+  }),
   z.object({ type: z.literal("refine_ok") }),
   z.object({ type: z.literal("reopen_refine") }),
   z.object({ type: z.literal("goto"), step: stepEnum }),
@@ -296,6 +329,8 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
     let state = applyOnboardingTier(parseOnboardingState(row?.state), paid);
     const a = data.action;
     let extra: Partial<Omit<Row, "state">> & { headlines_used?: number } = {};
+    let rewriteReply: string | undefined;
+    let rewriteTurn: unknown = null;
 
     const paidOnly = new Set([
       "links",
@@ -497,6 +532,55 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
           }
           break;
         }
+        case "rewrite": {
+          // После итогов: переписываем хуки, шаг «Уточнить» не открываем, ответ идёт в ленту внизу.
+          if (!state.results || !state.direction?.confirmed)
+            return fail(
+              en ? "Hooks are not ready yet." : "Хуки ещё не готовы.",
+              "failed",
+              state,
+            );
+          const quota = takeAiCall(row);
+          if (!quota.ok)
+            return fail(
+              en ? "Daily limit reached. Try tomorrow." : "На сегодня лимит исчерпан. Попробуй завтра.",
+              "limit",
+              state,
+            );
+          extra = { ...quota.patch, headlines_used: 0 };
+          const server = await import("./onboarding-chat.server");
+          if (!paid) {
+            const pack = await server.generateFreeOnboarding(a.text, data.lang);
+            state = onbReduce(state, { type: "answer", step: "focus", text: a.text });
+            state = onbReduce(state, { type: "detected", direction: pack.direction });
+            state = onbReduce(state, { type: "confirm" });
+            state = onbReduce(state, {
+              type: "results",
+              results: { headlines: [], hooks: pack.hooks, scripts: [], checks: [], generatedAt: new Date().toISOString() },
+            });
+          } else {
+            const completedAt = state.completedAt;
+            const upd = await server.refineProfile(state, a.text);
+            state = onbReduce(state, {
+              type: "rewritten",
+              answers: upd?.answers ?? {},
+              direction: upd?.direction ?? null,
+            });
+            const results = await server.generateOnboardingResults(state, data.lang);
+            state = { ...onbReduce(state, { type: "results", results }), completedAt };
+            if (state.completedAt) await saveProfile(context.supabase, state);
+          }
+          rewriteReply = rewriteReplyText(state.results, data.lang);
+          if (a.turn)
+            rewriteTurn = {
+              id: a.turn.id,
+              at: a.turn.at,
+              user: a.text,
+              ...(a.turn.section ? { section: a.turn.section } : {}),
+              answer: { kind: "text", text: rewriteReply },
+            };
+          break;
+        }
         case "refine_ok":
           state = onbReduce(state, { type: "refine_ok" });
           break;
@@ -529,7 +613,14 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
         }
       }
       await saveRow(context.userId, { state, ...extra });
-      return { ok: true, available: true, state, completedAt: state.completedAt };
+      if (rewriteTurn) await saveHelpTurnFor(context.userId, rewriteTurn);
+      return {
+        ok: true,
+        available: true,
+        state,
+        completedAt: state.completedAt,
+        ...(rewriteReply ? { reply: rewriteReply } : {}),
+      };
     } catch (e) {
       console.error("onboarding chat step failed", a.type, e instanceof Error ? e.message : e);
       return fail(

@@ -37,6 +37,7 @@ import {
   type OnbShellNav,
 } from "./OnboardingShell";
 import {
+  getChatHelpTurns,
   getOnboardingChat,
   saveChatHelpTurn,
   onboardingChatAct,
@@ -61,6 +62,7 @@ import {
   type OnbTextStep,
 } from "@/lib/onboarding-chat";
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
+import { HELP_TURN_PENDING_MS, rewriteReplyText } from "@/lib/chat-help-turns";
 import {
   HELP_SECTION_LABEL,
   isCasualChat,
@@ -635,7 +637,11 @@ export function OnboardingChat({
         return;
       }
       // Сохранённый разговор с помощником: встаёт в ленту по времени, отправленное сейчас не теряем.
-      const saved = res.available ? (res.helpTurns ?? []) : [];
+      const now = Date.now();
+      // Ответ ещё пишется на сервере (перезагрузили посреди ответа) - крутим точки и дожидаемся.
+      const saved: ChatHelpTurn[] = (res.available ? (res.helpTurns ?? []) : []).map((t) =>
+        !t.answer && now - t.at < HELP_TURN_PENDING_MS ? { ...t, pending: true } : t,
+      );
       if (saved.length)
         setHelpTurns((cur) =>
           [...saved, ...cur.filter((t) => !saved.some((x) => x.id === t.id))].sort((a, b) => a.at - b.at),
@@ -681,6 +687,30 @@ export function OnboardingChat({
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Есть ход без ответа: раз в 3 секунды спрашиваем сервер, он сам допишет ответ.
+  const hasPending = helpTurns.some((t) => t.pending);
+  useEffect(() => {
+    if (!hasPending) return;
+    const id = window.setInterval(() => {
+      void Promise.resolve()
+        .then(() => getChatHelpTurns())
+        .then((res) => {
+          const server = res?.helpTurns ?? [];
+          const now = Date.now();
+          setHelpTurns((cur) =>
+            cur.map((t) => {
+              if (!t.pending) return t;
+              const got = server.find((x) => x.id === t.id);
+              if (got?.answer) return { ...t, answer: got.answer, pending: false };
+              return now - t.at > HELP_TURN_PENDING_MS ? { ...t, pending: false } : t;
+            }),
+          );
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [hasPending]);
 
   const readyRef = useRef(false);
   useEffect(() => {
@@ -957,7 +987,8 @@ export function OnboardingChat({
         void act({ type: "refine_ok" }, C.typing, v).then(restore);
         return;
       }
-      if (resultsInput || step === "refine") {
+      // После итогов сюда не попадаем: такие сообщения идут в ленту внизу (помощник или «переписать хуки»).
+      if (step === "refine") {
         sendAsHooks(v, restore);
         return;
       }
@@ -971,7 +1002,9 @@ export function OnboardingChat({
 
     const helpSection = meta?.section && isHelpSection(meta.section) ? meta.section : undefined;
     const notAnAnswer = isCasualChat(v) || isHelpIntent(v);
-    const shouldHelp = Boolean(helpSection && helpSection !== "chat") || notAnAnswer;
+    // После итогов любое сообщение - обычный разговор внизу ленты, шаг «Уточнить» сам не открывается.
+    const afterResults = resultsInput;
+    const shouldHelp = Boolean(helpSection && helpSection !== "chat") || notAnAnswer || afterResults;
     if (shouldHelp) {
       pinnedToBottom.current = true;
       scrollToBottom(false);
@@ -992,8 +1025,9 @@ export function OnboardingChat({
         persist({ ...base, answer });
       };
       setHelpTurns((cur) => [...cur, pendingTurn]);
-      // Разговор и вопрос точно останутся в ленте - сохраняем сразу, до ответа.
-      if (notAnAnswer) persist(base);
+      // Разговор, вопрос и сообщение после итогов точно останутся в ленте - сохраняем сразу, до ответа.
+      const keep = notAnAnswer || afterResults;
+      if (keep) persist(base);
       setBusy({ label: C.typing });
       setError(null);
       void (async () => {
@@ -1002,9 +1036,40 @@ export function OnboardingChat({
             section: (helpSection ?? "chat") as HelpSection,
             ...(meta?.context ?? {}),
           };
-          const res = await askCabinetHelp({ data: { question: v.slice(0, 500), context: ctx } });
+          const res = await askCabinetHelp({
+            data: {
+              question: v.slice(0, 500),
+              context: ctx,
+              turn: { id: turnId, at, keep, ...(helpSection ? { section: helpSection } : {}) },
+            },
+          });
           if (!res.ok) {
             answerWith({ kind: "text", text: C.casualReply });
+            return;
+          }
+          if (res.intent === "hooks" && !notAnAnswer && afterResults) {
+            // Переписать хуки: итоги обновляются, а просьба и ответ остаются внизу ленты.
+            try {
+              const r = await onboardingChatAct({
+                data: {
+                  action: {
+                    type: "rewrite",
+                    text: v.slice(0, ONB_REFINE_MAX),
+                    turn: { id: turnId, at, ...(helpSection ? { section: helpSection } : {}) },
+                  },
+                  lang,
+                },
+              });
+              if (r.ok) {
+                setState(r.state);
+                answerWith({ kind: "text", text: r.reply ?? rewriteReplyText(r.state.results, lang) });
+              } else {
+                if (r.state) setState(r.state);
+                answerWith({ kind: "text", text: r.error });
+              }
+            } catch {
+              answerWith({ kind: "text", text: rewriteReplyText(null, lang) });
+            }
             return;
           }
           if (res.intent === "hooks" && !notAnAnswer) {
@@ -1522,9 +1587,7 @@ export function OnboardingChat({
                   ? C.linksPlaceholder
                   : step === "refine"
                     ? C.refinePlaceholder
-                    : resultsInput
-                      ? ""
-                      : C.placeholder
+                    : C.placeholder
               }
               aria-label={currentQuestion}
               className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
