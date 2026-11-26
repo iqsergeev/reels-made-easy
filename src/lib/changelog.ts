@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.75",
+    date: "2026-11-26",
+    bullets: {
+      ru: ["Короткие сообщения в чате стоят в одну строку, а слова больше не рвутся посередине"],
+      en: ["Short chat messages stay on one line, and words no longer break in the middle"],
+    },
+  },
+  {
     version: "1.74",
     date: "2026-11-26",
     bullets: {
