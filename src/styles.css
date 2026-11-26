@@ -462,3 +462,9 @@
 @media (prefers-reduced-motion: reduce) {
   .boot-loader-caret { animation: none; }
 }
+
+/* Клавиатура открыта: убираем safe-area снизу у полей ввода - они стоят прямо над клавиатурой, без зазора. */
+:root[data-keyboard] [data-testid="cabinet-bottom-bar"],
+:root[data-keyboard] [data-testid="onb-composer"] {
+  padding-bottom: 0.5rem;
+}

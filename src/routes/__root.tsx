@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useVisualViewportVars } from "@/lib/visual-viewport";
 import {
   Outlet,
   Link,
@@ -87,7 +88,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "viewport",
         // Без масштабирования: iOS не увеличивает страницу при фокусе на поле и двойном тапе.
-        content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
+        content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content",
       },
       { title: loaderData?.lang === "en" ? "Clever Reels" : "Хитрые Reels" },
     ],
@@ -146,6 +147,8 @@ function RootComponent() {
   useEffect(() => {
     captureRefFromLocation();
   }, []);
+  // Клавиатура на телефоне: поле ввода стоит над ней, а не посреди экрана.
+  useVisualViewportVars();
 
   return (
     <QueryClientProvider client={queryClient}>

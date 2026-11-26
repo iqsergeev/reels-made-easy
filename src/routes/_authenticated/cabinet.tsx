@@ -1636,7 +1636,11 @@ function CabinetPage() {
     <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
     <AutopilotMusicApiContext.Provider value={autopilotMusicEditable ? autopilotMusicApi : null}>
     <AutopilotReelTypeApiContext.Provider value={autopilotReelTypeEditable ? autopilotReelTypeApi : null}>
-    <div className="flex h-dvh max-h-dvh flex-col overflow-hidden bg-background text-foreground lg:flex-row">
+    <div
+      data-testid="cabinet-shell"
+      // Высота - видимая часть экрана над клавиатурой (--vvh), сдвиг - на сколько iOS прокрутил страницу (--vvt).
+      className="relative top-[var(--vvt,0px)] flex h-[var(--vvh,100dvh)] max-h-[var(--vvh,100dvh)] flex-col overflow-hidden bg-background text-foreground lg:flex-row"
+    >
       {/* Общая боковая панель кабинета (как у чатов с ИИ): на компьютере слева во всю высоту
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
       <CabinetSidebar
