@@ -24,10 +24,13 @@ export function VoiceDictationButton({
   value,
   onChange,
   disabled,
+  onListeningChange,
 }: {
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
+  /** Идёт диктовка: панель не прячет микрофон, пока человек говорит. */
+  onListeningChange?: (listening: boolean) => void;
 }) {
   const t = useT();
   const [supported, setSupported] = useState(false);
@@ -45,6 +48,12 @@ export function VoiceDictationButton({
   useEffect(() => {
     if (!listening) baseRef.current = value;
   }, [value, listening]);
+
+  const onListeningRef = useRef(onListeningChange);
+  onListeningRef.current = onListeningChange;
+  useEffect(() => {
+    onListeningRef.current?.(listening);
+  }, [listening]);
 
   useEffect(() => {
     return () => {

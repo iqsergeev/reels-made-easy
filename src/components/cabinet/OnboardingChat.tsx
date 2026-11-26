@@ -38,6 +38,7 @@ import {
 } from "./OnboardingShell";
 import {
   getOnboardingChat,
+  saveChatHelpTurn,
   onboardingChatAct,
   type OnboardingChatAction,
 } from "@/lib/onboarding-chat.functions";
@@ -85,6 +86,8 @@ type ChatHelpTurn = {
   user: string;
   section?: HelpSection;
   answer?: HelpAnswer;
+  /** Ответ ещё в пути (только в этой вкладке; сохранённый ход без ответа точки не крутит). */
+  pending?: boolean;
 };
 
 type Action = OnboardingChatAction;
@@ -631,6 +634,12 @@ export function OnboardingChat({
         setLoadFailed(true);
         return;
       }
+      // Сохранённый разговор с помощником: встаёт в ленту по времени, отправленное сейчас не теряем.
+      const saved = res.available ? (res.helpTurns ?? []) : [];
+      if (saved.length)
+        setHelpTurns((cur) =>
+          [...saved, ...cur.filter((t) => !saved.some((x) => x.id === t.id))].sort((a, b) => a.at - b.at),
+        );
       if (!res.available) {
         setUnavailable(true);
         setState({ ...ONB_START });
@@ -968,10 +977,23 @@ export function OnboardingChat({
       scrollToBottom(false);
       const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const at = Date.now();
-      setHelpTurns((cur) => [
-        ...cur,
-        { id: turnId, at, user: v, ...(helpSection ? { section: helpSection } : {}) },
-      ]);
+      const base: ChatHelpTurn = { id: turnId, at, user: v, ...(helpSection ? { section: helpSection } : {}) };
+      const pendingTurn: ChatHelpTurn = { ...base, pending: true };
+      // Каждое сообщение и ответ сохраняем на сервере, чтобы после перезагрузки лента была та же.
+      const persist = (turn: ChatHelpTurn) => {
+        try {
+          void Promise.resolve(saveChatHelpTurn({ data: { turn } })).catch(() => {});
+        } catch {
+          // сохранение не должно ломать ответ в ленте
+        }
+      };
+      const answerWith = (answer: HelpAnswer) => {
+        setHelpTurns((cur) => cur.map((turn) => (turn.id === turnId ? { ...base, answer } : turn)));
+        persist({ ...base, answer });
+      };
+      setHelpTurns((cur) => [...cur, pendingTurn]);
+      // Разговор и вопрос точно останутся в ленте - сохраняем сразу, до ответа.
+      if (notAnAnswer) persist(base);
       setBusy({ label: C.typing });
       setError(null);
       void (async () => {
@@ -982,11 +1004,7 @@ export function OnboardingChat({
           };
           const res = await askCabinetHelp({ data: { question: v.slice(0, 500), context: ctx } });
           if (!res.ok) {
-            setHelpTurns((cur) =>
-              cur.map((turn) =>
-                turn.id === turnId ? { ...turn, answer: { kind: "text", text: C.casualReply } } : turn,
-              ),
-            );
+            answerWith({ kind: "text", text: C.casualReply });
             return;
           }
           if (res.intent === "hooks" && !notAnAnswer) {
@@ -998,15 +1016,9 @@ export function OnboardingChat({
           const answer = res.intent === "hooks" && notAnAnswer
             ? { kind: "text" as const, text: C.casualReply }
             : res.answer;
-          setHelpTurns((cur) =>
-            cur.map((turn) => (turn.id === turnId ? { ...turn, answer } : turn)),
-          );
+          answerWith(answer);
         } catch {
-          setHelpTurns((cur) =>
-            cur.map((turn) =>
-              turn.id === turnId ? { ...turn, answer: { kind: "text", text: C.casualReply } } : turn,
-            ),
-          );
+          answerWith({ kind: "text", text: C.casualReply });
         } finally {
           setBusy(null);
         }
@@ -1610,9 +1622,9 @@ function ChatTimelineExtras({
                     <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
                   )}
                 </>
-              ) : (
+              ) : turn.pending ? (
                 <TypingDots label={typingLabel} />
-              )}
+              ) : null}
             </div>
           );
         }

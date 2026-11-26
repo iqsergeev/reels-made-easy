@@ -1,0 +1,91 @@
+/**
+ * Вопросы помощнику и небольшой разговор в чате («Тут?», «Ок», «Что в календаре?»):
+ * это не ответы онбординга, поэтому они хранятся отдельно (onboarding_chats.help_turns,
+ * миграция 0047) и после перезагрузки встают в ленту на своё место по времени.
+ */
+import type { HelpAnswer, HelpCardItem, HelpSection } from "./cabinet-help";
+import { isHelpSection } from "./cabinet-help";
+
+export type StoredHelpTurn = {
+  id: string;
+  at: number;
+  user: string;
+  section?: HelpSection;
+  answer?: HelpAnswer;
+};
+
+/** Сколько последних ходов храним. */
+export const HELP_TURNS_KEPT = 60;
+const USER_MAX = 500;
+const TEXT_MAX = 4000;
+
+function str(v: unknown, max: number): string | null {
+  return typeof v === "string" ? v.slice(0, max) : null;
+}
+
+function cleanItem(raw: unknown): HelpCardItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const id = str(r["id"], 100);
+  const hook = str(r["hook"], 600);
+  if (!id || hook === null) return null;
+  const platform = r["platform"];
+  return {
+    id,
+    hook,
+    time: str(r["time"], 40) ?? "",
+    // Подписанные ссылки на обложки истекают и в базе не храним.
+    posterUrl: null,
+    platform: platform === "instagram" || platform === "tiktok" || platform === "facebook" ? platform : null,
+    handle: str(r["handle"], 100),
+    day: str(r["day"], 20),
+  };
+}
+
+function cleanAnswer(raw: unknown): HelpAnswer | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r["kind"] === "text") {
+    const text = str(r["text"], TEXT_MAX);
+    return text ? { kind: "text", text } : undefined;
+  }
+  if (r["kind"] === "cards") {
+    const items = Array.isArray(r["items"]) ? r["items"].map(cleanItem).filter((x): x is HelpCardItem => !!x).slice(0, 20) : [];
+    const more = typeof r["more"] === "number" && Number.isFinite(r["more"]) ? Math.max(0, Math.floor(r["more"])) : 0;
+    const calendarDay = str(r["calendarDay"], 20);
+    return {
+      kind: "cards",
+      summary: str(r["summary"], TEXT_MAX) ?? "",
+      items,
+      more,
+      ...(calendarDay ? { calendarDay } : {}),
+    };
+  }
+  return undefined;
+}
+
+export function cleanHelpTurn(raw: unknown): StoredHelpTurn | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const id = str(r["id"], 80);
+  const user = str(r["user"], USER_MAX)?.trim();
+  const at = typeof r["at"] === "number" && Number.isFinite(r["at"]) ? Math.floor(r["at"]) : null;
+  if (!id || !user || at === null || at <= 0) return null;
+  const section = typeof r["section"] === "string" && isHelpSection(r["section"]) ? (r["section"] as HelpSection) : undefined;
+  const answer = cleanAnswer(r["answer"]);
+  return { id, at, user, ...(section ? { section } : {}), ...(answer ? { answer } : {}) };
+}
+
+export function parseHelpTurns(raw: unknown): StoredHelpTurn[] {
+  if (!Array.isArray(raw)) return [];
+  const out = raw.map(cleanHelpTurn).filter((t): t is StoredHelpTurn => !!t);
+  return out.sort((a, b) => a.at - b.at).slice(-HELP_TURNS_KEPT);
+}
+
+/** Добавить ход или обновить его ответ (тот же id), по времени, последние HELP_TURNS_KEPT. */
+export function upsertHelpTurn(list: readonly StoredHelpTurn[], turn: StoredHelpTurn): StoredHelpTurn[] {
+  const prev = list.find((t) => t.id === turn.id);
+  const merged: StoredHelpTurn = prev && !turn.answer && prev.answer ? { ...turn, answer: prev.answer } : turn;
+  const rest = list.filter((t) => t.id !== turn.id);
+  return [...rest, merged].sort((a, b) => a.at - b.at).slice(-HELP_TURNS_KEPT);
+}

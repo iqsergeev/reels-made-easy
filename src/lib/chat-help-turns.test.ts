@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { HELP_TURNS_KEPT, cleanHelpTurn, parseHelpTurns, upsertHelpTurn } from "./chat-help-turns";
+
+describe("chat help turns storage", () => {
+  it("keeps the message, then the answer for the same id, in time order", () => {
+    let list = upsertHelpTurn([], { id: "b", at: 20, user: "Ок" });
+    list = upsertHelpTurn(list, { id: "a", at: 10, user: "Тут?" });
+    list = upsertHelpTurn(list, { id: "a", at: 10, user: "Тут?", answer: { kind: "text", text: "Тут!" } });
+    expect(list.map((t) => t.id)).toEqual(["a", "b"]);
+    expect(list[0]!.answer).toEqual({ kind: "text", text: "Тут!" });
+    // Повторное сохранение без ответа ответ не стирает.
+    list = upsertHelpTurn(list, { id: "a", at: 10, user: "Тут?" });
+    expect(list[0]!.answer).toEqual({ kind: "text", text: "Тут!" });
+  });
+
+  it("drops junk, strips signed poster links and pending flags", () => {
+    expect(cleanHelpTurn({ id: "x", at: 0, user: "a" })).toBeNull();
+    expect(cleanHelpTurn({ id: "x", at: 5, user: "  " })).toBeNull();
+    const t = cleanHelpTurn({
+      id: "x",
+      at: 5,
+      user: "Что в календаре?",
+      pending: true,
+      section: "calendar",
+      answer: { kind: "cards", summary: "Завтра 1", more: 0, items: [{ id: "o1", hook: "Хук", time: "09:00", posterUrl: "https://signed", platform: "instagram", handle: "me", day: "2026-11-27" }] },
+    });
+    expect(t).not.toHaveProperty("pending");
+    expect(t?.answer?.kind === "cards" && t.answer.items[0]!.posterUrl).toBeNull();
+  });
+
+  it("keeps only the last turns", () => {
+    const raw = Array.from({ length: HELP_TURNS_KEPT + 5 }, (_, i) => ({ id: `t${i}`, at: i + 1, user: "x" }));
+    const list = parseHelpTurns(raw);
+    expect(list).toHaveLength(HELP_TURNS_KEPT);
+    expect(list[0]!.id).toBe("t5");
+  });
+});

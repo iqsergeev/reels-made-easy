@@ -330,6 +330,13 @@
       "when": 1795019000046,
       "tag": "0046_social_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1795020000047,
+      "tag": "0047_chat_help_turns",
+      "breakpoints": true
     }
   ]
 }
