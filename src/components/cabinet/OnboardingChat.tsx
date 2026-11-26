@@ -1509,7 +1509,7 @@ export function OnboardingChat({
                       : C.placeholder
               }
               aria-label={currentQuestion}
-              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground"
+              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
             />
             <VoiceDictationButton value={text} onChange={setText} />
             <button
