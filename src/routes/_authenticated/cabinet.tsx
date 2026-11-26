@@ -22,6 +22,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { BootLoader } from "@/components/cabinet/BootLoader";
 import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ChatSubscriptionBlock, ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
@@ -1735,11 +1736,7 @@ function CabinetPage() {
           {loaded && (
             <ReachBuildProgress inWork={reachInWork} processing={reachProcessing} waveTotal={reachWave || null} />
           )}
-          {!loaded && !loadError && (
-            <div className="flex items-center gap-3 py-16 text-muted-foreground" role="status">
-              <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> {t.page.loading}
-            </div>
-          )}
+          {!loaded && !loadError && <BootLoader />}
           {loadError && (
             <div className="mb-6 rounded-lg border border-border bg-card p-5" role="alert">
               <p className="font-semibold">{t.page.loadErrorTitle}</p>
