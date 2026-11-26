@@ -18,6 +18,7 @@ import { LangProvider, useLang } from "@/lib/i18n";
 import { resolveRequestLang } from "@/lib/resolve-lang";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
+import { BOOT_LOADER_CSS, bootLoaderShellScript } from "@/lib/boot-loader";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
@@ -110,9 +111,12 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang={lang} data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: BOOT_LOADER_CSS }} />
         <HeadContent />
       </head>
       <body>
+        {/* Печать на /cabinet до гидратации: скрипт сам рисует оверлей, React его не гидратирует. */}
+        <script dangerouslySetInnerHTML={{ __html: bootLoaderShellScript(lang) }} />
         <LangProvider initialLang={lang} initialSource={source}>
           {children}
         </LangProvider>
