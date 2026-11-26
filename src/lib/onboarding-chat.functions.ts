@@ -25,9 +25,17 @@ import {
   type OnbState,
 } from "./onboarding-chat";
 import { isCasualChat, isHelpIntent } from "./cabinet-help";
+import { cleanHelpTurn, parseHelpTurns, upsertHelpTurn, type StoredHelpTurn } from "./chat-help-turns";
 
 export type OnboardingChatResult =
-  | { ok: true; available: boolean; state: OnbState; completedAt: string | null }
+  | {
+      ok: true;
+      available: boolean;
+      state: OnbState;
+      completedAt: string | null;
+      /** Вопросы помощнику и разговор в чате, по времени. */
+      helpTurns?: StoredHelpTurn[];
+    }
   | { ok: false; error: string; code?: "limit" | "no_links" | "failed"; state?: OnbState };
 
 type Row = {
@@ -131,13 +139,69 @@ function takeAiCall(row: Row | null): {
 }
 
 /** Состояние чата. available=false - таблицы ещё нет (миграция не применена). */
+/** Ходы помощника отдельным запросом: без колонки (миграция 0047 не применена) чат всё равно грузится. */
+async function loadHelpTurns(userId: string): Promise<StoredHelpTurn[]> {
+  try {
+    const db = await admin();
+    const { data, error } = await db
+      .from("onboarding_chats" as never)
+      .select("help_turns")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      console.error("help turns load failed", error.message);
+      return [];
+    }
+    return parseHelpTurns((data as { help_turns?: unknown } | null)?.help_turns);
+  } catch (e) {
+    console.error("help turns load failed", e instanceof Error ? e.message : "error");
+    return [];
+  }
+}
+
+/** Сохранить сообщение человека помощнику и, когда придёт, ответ (тот же id - обновление). */
+export const saveChatHelpTurn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ turn: z.unknown() }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    const turn = cleanHelpTurn(data.turn);
+    if (!turn) return { ok: false };
+    try {
+      const db = await admin();
+      const { data: row, error } = await db
+        .from("onboarding_chats" as never)
+        .select("help_turns")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const list = upsertHelpTurn(parseHelpTurns((row as { help_turns?: unknown } | null)?.help_turns), turn);
+      if (row) {
+        const { error: upd } = await db
+          .from("onboarding_chats" as never)
+          .update({ help_turns: list } as never)
+          .eq("user_id", context.userId);
+        if (upd) throw new Error(upd.message);
+      } else {
+        const { error: ins } = await db
+          .from("onboarding_chats" as never)
+          .upsert({ user_id: context.userId, help_turns: list } as never, { onConflict: "user_id", ignoreDuplicates: true });
+        if (ins) throw new Error(ins.message);
+      }
+      return { ok: true };
+    } catch (e) {
+      console.error("help turn save failed", e instanceof Error ? e.message : "error");
+      return { ok: false };
+    }
+  });
+
 export const getOnboardingChat = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<OnboardingChatResult> => {
     try {
-      const [loaded, paid] = await Promise.all([
+      const [loaded, paid, helpTurns] = await Promise.all([
         loadRow(context.userId),
         isPaidUser(context.userId),
+        loadHelpTurns(context.userId),
       ]);
       const { row, missing } = loaded;
       if (missing)
@@ -153,6 +217,7 @@ export const getOnboardingChat = createServerFn({ method: "GET" })
         available: true,
         state,
         completedAt: row?.completed_at ?? null,
+        helpTurns,
       };
     } catch (e) {
       console.error("onboarding chat load failed", e instanceof Error ? e.message : e);

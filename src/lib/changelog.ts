@@ -19,8 +19,16 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.75",
     date: "2026-11-26",
     bullets: {
-      ru: ["Короткие сообщения в чате стоят в одну строку, а слова больше не рвутся посередине"],
-      en: ["Short chat messages stay on one line, and words no longer break in the middle"],
+      ru: [
+        "Твои сообщения в чате и ответы на них сохраняются после перезагрузки, короткие стоят в одну строку и слова не рвутся посередине",
+        "В нижней панели «Написать в чат» нет отдельной кнопки чата: напиши сообщение и нажми стрелку - оно уйдёт в чат",
+        "На iPhone кабинет больше не увеличивается при нажатии на поле и не уезжает вбок",
+      ],
+      en: [
+        "Your chat messages and replies are saved across reloads, short ones stay on one line and words no longer break in the middle",
+        "The «Message chat» bar has no separate chat button: type a message and tap the arrow to send it to the chat",
+        "On iPhone the dashboard no longer zooms in when you tap a field and no longer shifts sideways",
+      ],
     },
   },
   {
