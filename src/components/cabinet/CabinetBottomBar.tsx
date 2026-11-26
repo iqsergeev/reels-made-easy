@@ -59,7 +59,7 @@ export function CabinetBottomBar({
             onKeyDown={onKey}
             placeholder={t.chatFlow.writeToChat}
             aria-label={t.chatFlow.writeToChat}
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-[15px] outline-none placeholder:text-muted-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
           />
           <VoiceDictationButton value={text} onChange={setText} />
         </form>

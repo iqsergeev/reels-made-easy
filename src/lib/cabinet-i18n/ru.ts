@@ -344,7 +344,7 @@ export const ru = {
     botName: "Хитрые Reels",
     progress: (p: number) => `Готово на ${p}%`,
     placeholder: "Напиши ответ…",
-    linksPlaceholder: "Например: t.me/mychannel instagram.com/me",
+    linksPlaceholder: "Твои ссылки",
     send: "Отправить",
     skip: "Пропустить",
     back: "Назад",
@@ -414,7 +414,7 @@ export const ru = {
       no: "Нет, другое",
       allRight: "Всё верно",
     },
-    refinePlaceholder: "Уточнить, например: только новостройки",
+    refinePlaceholder: "Что поменять?",
     links: {
       kind: { telegram: "Telegram", instagram: "Instagram", site: "Сайт" },
       read: "прочитал",

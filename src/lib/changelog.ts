@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.74",
+    date: "2026-11-26",
+    bullets: {
+      ru: ["Подсказки в поле чата стали короче и на телефоне помещаются целиком в одну строку"],
+      en: ["Chat field hints are shorter and fit fully on one line on phones"],
+    },
+  },
+  {
     version: "1.73",
     date: "2026-11-26",
     bullets: {
