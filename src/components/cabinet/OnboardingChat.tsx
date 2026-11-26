@@ -125,6 +125,8 @@ export type OnboardingChatProps = {
   onOpenCalendarDay?: (day: string | null) => void;
   /** Сообщение после карточек помощника (например, подписка всегда в самом низу). */
   afterHelp?: ReactNode;
+  /** Первая загрузка чата закончилась (есть лента или ошибка): можно снимать заставку. */
+  onReady?: (() => void) | undefined;
 };
 
 export type ComposeRequest = {
@@ -550,6 +552,7 @@ export function OnboardingChat({
   onOpenPlan,
   nav,
   initialState,
+  onReady,
   onCreateVideo,
   children,
   composerLead,
@@ -663,6 +666,13 @@ export function OnboardingChat({
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const readyRef = useRef(false);
+  useEffect(() => {
+    if (readyRef.current || (!state && !loadFailed)) return;
+    readyRef.current = true;
+    onReady?.();
+  }, [state, loadFailed, onReady]);
 
   // Автоматические ходы: определить направление, подготовить тексты.
   useEffect(() => {

@@ -1,10 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { Wordmark } from "@/components/Wordmark";
 import { useLang } from "@/lib/i18n";
 import {
   BOOT_LOADER_BRAND,
   BOOT_LOADER_LINES,
+  BOOT_LOADER_MAX_MS,
+  BOOT_LOADER_TIMING,
   bootLoaderText,
+  bootPending,
+  bootPendingSince,
+  holdBoot,
+  isCabinetPath,
+  releaseBoot,
+  subscribeBootGate,
+  type BootLoaderShellInfo,
   bootLoaderVisible,
   hideBootLoaderElement,
   initialBootLoaderState,
@@ -13,20 +23,85 @@ import {
   type BootLoaderState,
 } from "@/lib/boot-loader";
 
-const DONE = "boot-loader-done";
-
-function shellLoader(): HTMLElement | null {
-  if (typeof document === "undefined") return null;
-  const el = document.getElementById("boot-loader");
-  if (!el || el.hasAttribute("data-boot-done")) return null;
-  return el;
+/** Заставка HTML-оболочки ещё на экране (её печатает скрипт до загрузки React). */
+function shellInfo(): BootLoaderShellInfo | null {
+  if (typeof window === "undefined") return null;
+  // Узел оболочки может пропасть при повторной отрисовке React - берём последнее, что он напечатал.
+  return window.__bootLoaderShell ?? null;
 }
 
-function hideShellLoader() {
-  if (typeof window === "undefined") return;
-  window.dispatchEvent(new Event(DONE));
-  hideBootLoaderElement(document.getElementById("boot-loader"));
+/** С какого места продолжить печать, чтобы смена HTML-заставки на React была незаметной. */
+export function seedFromShell(info: BootLoaderShellInfo | null, now: number): BootLoaderState | undefined {
+  if (!info) return undefined;
+  if (info.visible) {
+    return { index: info.index, chars: info.chars, phase: info.phase === "delay" ? "typing" : info.phase, wait: 0 };
+  }
+  const left = Math.max(0, BOOT_LOADER_TIMING.showDelayMs - (now - info.start));
+  return { index: 0, chars: 0, phase: "delay", wait: left };
 }
+
+function nowMs(): number {
+  return typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+}
+
+function useBootPending(): boolean {
+  return useSyncExternalStore(subscribeBootGate, bootPending, () => false);
+}
+
+/**
+ * Одна заставка на всё приложение: стоит поверх всего, пока кабинет держит загрузку
+ * (вход, данные кабинета и чата, первая отрисовка). HTML-заставку сменяет без мигания,
+ * продолжая ту же строку; на других страницах не показывается. Страховка - 20 секунд.
+ */
+export function BootGate() {
+  const pending = useBootPending();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const onCabinet = isCabinetPath(pathname);
+
+  useEffect(() => {
+    if (!onCabinet && bootPending()) releaseBoot();
+  }, [onCabinet]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const left = Math.max(0, BOOT_LOADER_MAX_MS - (nowMs() - bootPendingSince()));
+    const id = window.setTimeout(() => {
+      console.warn("boot loader: safety timeout");
+      releaseBoot();
+    }, left);
+    return () => window.clearTimeout(id);
+  }, [pending]);
+
+  useEffect(() => {
+    if (!pending) hideBootLoaderElement(document.getElementById("boot-loader"));
+  }, [pending]);
+
+  if (!pending || !onCabinet) return null;
+  return <GateView />;
+}
+
+function GateView() {
+  const [initial] = useState(() => seedFromShell(shellInfo(), nowMs()));
+  useEffect(() => {
+    // React-заставка уже нарисована поверх - HTML-заставку можно убрать.
+    const id = requestAnimationFrame(() => {
+      window.dispatchEvent(new Event("boot-loader-done"));
+      hideBootLoaderElement(document.getElementById("boot-loader"));
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return <BootLoaderView initial={initial} />;
+}
+
+/** Ожидание маршрута кабинета (проверка входа): держит заставку, сама ничего не рисует. */
+export function BootHold() {
+  useLayoutEffectSafe(() => {
+    holdBoot();
+  }, []);
+  return null;
+}
+
+const useLayoutEffectSafe = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(() => prefersReducedMotion());
@@ -51,28 +126,20 @@ function snapshot(state: BootLoaderState, lines: readonly string[], reduced: boo
   return { visible, text, announce: full ? text : "", caret: visible && !reduced };
 }
 
-/** Экран загрузки кабинета: логотип и печать строк о возможностях сервиса. */
-export function BootLoader() {
-  const [skip] = useState(() => Boolean(shellLoader()));
-
-  useEffect(
-    () => () => {
-      hideShellLoader();
-    },
-    [],
-  );
-
-  if (skip) return null;
-  return <BootLoaderView />;
-}
-
 /** Видимая часть: для тестов и если HTML-оболочка уже снята (переход изнутри сайта). */
-export function BootLoaderView({ reducedMotion }: { reducedMotion?: boolean }) {
+export function BootLoaderView({
+  reducedMotion,
+  initial,
+}: {
+  reducedMotion?: boolean;
+  /** Продолжить с этого места (после HTML-заставки). */
+  initial?: BootLoaderState | undefined;
+}) {
   const { lang } = useLang();
   const lines = BOOT_LOADER_LINES[lang];
   const reducedHook = useReducedMotion();
   const reduced = reducedMotion ?? reducedHook;
-  const stateRef = useRef(initialBootLoaderState());
+  const stateRef = useRef(initial ?? initialBootLoaderState());
   const [view, setView] = useState(() => snapshot(stateRef.current, lines, reduced));
 
   useEffect(() => {

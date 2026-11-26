@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.73",
+    date: "2026-11-26",
+    bullets: {
+      ru: [
+        "Экран загрузки держится, пока кабинет и чат не загрузятся целиком - без пустого белого экрана",
+        "«Чат» снова первый в меню, а по логотипу «Хитрые Reels.» ты сразу попадаешь в чат",
+      ],
+      en: [
+        "The loading screen now stays until the dashboard and chat have fully loaded - no more blank white screen",
+        "«Chat» is back as the first menu item, and the «Clever Reels.» logo takes you straight to the chat",
+      ],
+    },
+  },
+  {
     version: "1.72",
     date: "2026-11-26",
     bullets: {

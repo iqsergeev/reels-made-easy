@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
@@ -16,13 +16,14 @@ import {
   CreditCard,
   Library,
   LoaderCircle,
+  MessageCircle,
   Settings as SettingsIcon,
   Share2,
   UserCog,
   Wand2,
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
-import { BootLoader } from "@/components/cabinet/BootLoader";
+import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ChatSubscriptionBlock, ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
@@ -367,6 +368,9 @@ function CabinetPage() {
   /** Пока не знаем, что в базе, не показываем ни онбординг, ни загрузку. */
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  /** Первая лента чата пришла: до этого заставка не снимается. */
+  const [chatReady, setChatReady] = useState(false);
+  const onChatReady = useCallback(() => setChatReady(true), []);
   const [refreshing, setRefreshing] = useState(false);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
   const [totalOutputs, setTotalOutputs] = useState(0);
@@ -1042,6 +1046,27 @@ function CabinetPage() {
   const screenRef = useRef<Screen>(screen);
   screenRef.current = screen;
 
+  // Заставка держится, пока кабинет не готов целиком: данные кабинета, первая лента чата и
+  // отрисовка. Снимаем через два кадра, чтобы содержимое уже было на экране.
+  useLayoutEffect(() => {
+    holdBoot();
+    return () => releaseBoot();
+  }, []);
+  const bootContentReady =
+    loadError ||
+    (loaded && screen !== "onboard" && screen !== "settings" && (screen !== "chat" || chatReady));
+  useEffect(() => {
+    if (!bootContentReady) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => releaseBoot());
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [bootContentReady]);
+
   /**
    * Ниша, статусы партий и готовые ролики из базы. pickScreen — выбрать экран по
    * статусу: в работе → «queued», есть готовая → «done», иначе загрузка или онбординг.
@@ -1587,8 +1612,15 @@ function CabinetPage() {
     }
   }, [screen]);
 
+  /** «Чат» в меню и логотип: главный экран кабинета. */
+  const openChat = () => {
+    setChatPaywall(false);
+    setRenewing(false);
+    go("chat");
+  };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
+    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: openChat },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
     { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
@@ -1609,6 +1641,7 @@ function CabinetPage() {
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
       <CabinetSidebar
         items={screen === "onboard" || !loaded ? [] : sidebarItems}
+        onBrand={loaded && screen !== "onboard" ? openChat : undefined}
         footer={
           <>
             {loaded && screen !== "onboard" && autopilotPanel ? (
@@ -1736,7 +1769,6 @@ function CabinetPage() {
           {loaded && (
             <ReachBuildProgress inWork={reachInWork} processing={reachProcessing} waveTotal={reachWave || null} />
           )}
-          {!loaded && !loadError && <BootLoader />}
           {loadError && (
             <div className="mb-6 rounded-lg border border-border bg-card p-5" role="alert">
               <p className="font-semibold">{t.page.loadErrorTitle}</p>
@@ -2059,6 +2091,7 @@ function CabinetPage() {
             <OnboardingChat
               key="chat-tab"
               variant="tab"
+              onReady={onChatReady}
               onOpenPlan={() => setChatPaywall(true)}
               onDone={(b) => patchBrief(b)}
               nav={chatNav}
