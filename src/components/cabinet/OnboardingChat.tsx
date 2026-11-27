@@ -65,9 +65,8 @@ import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import { HELP_TURN_PENDING_MS, rewriteReplyText } from "@/lib/chat-help-turns";
 import {
   HELP_SECTION_LABEL,
-  isCasualChat,
-  isHelpIntent,
   isHelpSection,
+  isOffTopicStepMessage,
   type HelpAnswer,
   type HelpContext,
   type HelpSection,
@@ -1016,10 +1015,12 @@ export function OnboardingChat({
     };
 
     const helpSection = meta?.section && isHelpSection(meta.section) ? meta.section : undefined;
-    const notAnAnswer = isCasualChat(v) || isHelpIntent(v);
+    const notAnAnswer = isOffTopicStepMessage(v);
     // После итогов любое сообщение - обычный разговор внизу ленты, шаг «Уточнить» сам не открывается.
     const afterResults = resultsInput;
     const shouldHelp = Boolean(helpSection && helpSection !== "chat") || notAnAnswer || afterResults;
+    // На шаге онбординга после ответа не по теме снова задаём вопрос шага.
+    const followUp = notAnAnswer && !afterResults ? (step === "refine" ? C.q.refineAsk : question(step)) : "";
     if (shouldHelp) {
       pinnedToBottom.current = true;
       scrollToBottom(false);
@@ -1036,8 +1037,12 @@ export function OnboardingChat({
         }
       };
       const answerWith = (answer: HelpAnswer) => {
-        setHelpTurns((cur) => cur.map((turn) => (turn.id === turnId ? { ...base, answer } : turn)));
-        persist({ ...base, answer });
+        const finished: HelpAnswer =
+          followUp && answer.kind === "text" && !answer.text.includes(followUp)
+            ? { kind: "text", text: `${answer.text}\n\n${followUp}` }
+            : answer;
+        setHelpTurns((cur) => cur.map((turn) => (turn.id === turnId ? { ...base, answer: finished } : turn)));
+        persist({ ...base, answer: finished });
       };
       setHelpTurns((cur) => [...cur, pendingTurn]);
       // Разговор, вопрос и сообщение после итогов точно останутся в ленте - сохраняем сразу, до ответа.

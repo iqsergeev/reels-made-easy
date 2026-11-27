@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest, setResponseStatus } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { isOwnerTestUser, processingBatchIds, testSubscriptionExpiresAt } from "./owner-test";
+import { isOwnerTestUser, nextChatEpoch, ownerOnboardingResetPatch, processingBatchIds, testSubscriptionExpiresAt } from "./owner-test";
 import { isMissingRelation } from "./reach-section";
 
 const BUCKETS = ["reel-source-videos", "reel-ready-videos", "reel-posters"] as const;
@@ -144,6 +144,13 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
       return { ok: false as const, error: "Сборки удалены, но профиль не сброшен." };
     }
 
+    // Чат (онбординг, help_turns, флаги интро/апсейла, счётчики) - отдельно:
+    // раньше сброс его не трогал, и после «Режима теста» лента оставалась как была.
+    const chatCleared = await resetOwnerOnboardingChat(db, userId);
+    if (!chatCleared) {
+      return { ok: false as const, error: "Профиль сброшен, но чат очистить не удалось. Повтори сброс." };
+    }
+
     console.info("owner test reset", {
       batches: batches?.length ?? 0,
       files: removedFiles,
@@ -156,6 +163,58 @@ export const ownerResetCabinet = createServerFn({ method: "POST" })
       processingSkipped: processing.length,
     };
   });
+
+
+/** Очищает чат только этого пользователя. Таблицы может не быть - тогда пропускаем. */
+async function resetOwnerOnboardingChat(
+  // Тот же админ-клиент, что и в сбросе выше; узкий тип не навязываем.
+  db: typeof import("@/integrations/supabase/client.server") extends { supabaseAdmin: infer C } ? C : never,
+  userId: string,
+): Promise<boolean> {
+  const table = db.from("onboarding_chats" as never);
+  const { data, error } = await table.select("chat_epoch").eq("user_id", userId).maybeSingle();
+  if (error) {
+    if (isMissingRelation(error) || isMissingColumn(error)) {
+      // Нет таблицы или колонки epoch: пробуем очистить известные поля без epoch.
+      if (isMissingRelation(error)) return true;
+      const { error: fallback } = await table.update({
+        state: {},
+        help_turns: [],
+        completed_at: null,
+        ai_calls: 0,
+        ai_calls_day: null,
+        headlines_used: 0,
+        updated_at: new Date().toISOString(),
+      } as never).eq("user_id", userId);
+      if (fallback && !isMissingRelation(fallback) && !isMissingColumn(fallback)) {
+        console.error("owner reset: chat fallback failed", fallback.message);
+        return false;
+      }
+      return true;
+    }
+    console.error("owner reset: chat read failed", error.message);
+    return false;
+  }
+  if (!data) return true;
+  const epoch = nextChatEpoch((data as { chat_epoch?: unknown }).chat_epoch);
+  const { error: upd } = await table
+    .update({
+      ...ownerOnboardingResetPatch(epoch),
+      updated_at: new Date().toISOString(),
+    } as never)
+    .eq("user_id", userId);
+  if (upd) {
+    console.error("owner reset: chat clear failed", upd.message);
+    return false;
+  }
+  return true;
+}
+
+function isMissingColumn(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === "42703" || error.code === "PGRST204") return true;
+  return /column .* does not exist/i.test(error.message ?? "");
+}
 
 /**
  * «Активировать подписку» для теста: те же поля профиля, что пишет вебхук lava.top
