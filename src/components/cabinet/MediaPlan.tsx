@@ -410,11 +410,11 @@ export function MediaPlan({
           <div className="mx-auto mt-3 w-full max-w-[340px] rounded-[2rem] border border-border bg-card p-2.5 shadow-sm">
             <div className="flex items-center gap-2.5 px-2 pb-2.5 pt-1.5">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[14px] font-bold uppercase text-muted-foreground">
-                {(feedHandle || "?").slice(0, 1)}
+                {(feedHandle || m.feedNoHandle).slice(0, 1)}
               </span>
               <div className="min-w-0">
                 <div className="truncate text-[13px] font-semibold">
-                  {feedHandle ? feedHandle.replace(/^@?/, "") : "-"}
+                  {feedHandle ? feedHandle.replace(/^@?/, "") : m.feedNoHandle}
                 </div>
                 <div className="truncate text-[11px] text-muted-foreground">{m.feedLead}</div>
               </div>
