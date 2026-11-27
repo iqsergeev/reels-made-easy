@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { viewportVars } from "@/lib/visual-viewport";
+import { shouldResetWindowScroll, viewportVars } from "@/lib/visual-viewport";
 
 describe("bottom bar sits right above the iOS keyboard", () => {
   it("keyboard open: visible height, iOS scroll offset and keyboard height", () => {
@@ -18,5 +18,15 @@ describe("bottom bar sits right above the iOS keyboard", () => {
     expect(readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8")).toContain("top-[var(--vvt,0px)]");
     expect(readFileSync("src/components/cabinet/OnboardingChat.tsx", "utf8")).toContain("sticky bottom-[var(--kbh,0px)]");
     expect(readFileSync("src/routes/__root.tsx", "utf8")).toContain("interactive-widget=resizes-content");
+  });
+
+  it("resets scroll only in the cabinet, so the landing page can scroll on iPhone", () => {
+    expect(shouldResetWindowScroll("/", false)).toBe(false);
+    expect(shouldResetWindowScroll("/login", false)).toBe(false);
+    expect(shouldResetWindowScroll("/signup", false)).toBe(false);
+    expect(shouldResetWindowScroll("/cabinet", false)).toBe(true);
+    expect(shouldResetWindowScroll("/cabinet/", false)).toBe(true);
+    expect(shouldResetWindowScroll("/cabinet/foo", false)).toBe(true);
+    expect(shouldResetWindowScroll("/cabinet", true)).toBe(false);
   });
 });

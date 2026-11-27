@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.87",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["На главной странице на iPhone снова можно пролистать вниз - жест больше не возвращает вверх"],
+      en: ["The homepage on iPhone scrolls down again - a swipe no longer jumps back to the top"],
+    },
+  },
+  {
     version: "1.86",
     date: "2026-11-27",
     bullets: {
