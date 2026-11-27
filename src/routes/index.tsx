@@ -257,7 +257,7 @@ function Landing() {
           ].map(([n, l], i) =>
             l ? (
               <div key={i} className="rounded-3xl bg-card px-4 py-4 shadow-card sm:px-6 sm:py-5">
-                <div className="text-4xl font-extrabold sm:text-6xl">{n}</div>
+                <div className="text-3xl font-extrabold tracking-tight sm:text-5xl">{n}</div>
                 <div className="mt-1 font-sans text-sm">{l}</div>
               </div>
             ) : (
@@ -270,7 +270,7 @@ function Landing() {
           <div className="flex basis-full items-center justify-center gap-3 sm:basis-auto sm:gap-8">
             <span className="text-3xl text-muted-foreground sm:text-4xl">=</span>
             <div className="bg-peach-gradient rounded-3xl px-4 py-4 text-peach-foreground shadow-card sm:px-6 sm:py-5">
-              <div className="text-4xl font-extrabold sm:text-6xl">{c.mathNumbers[2]}</div>
+              <div className="text-3xl font-extrabold tracking-tight sm:text-5xl">{c.mathNumbers[2]}</div>
               <div className="mt-1 font-sans text-sm">{c.mathLabels[2]}</div>
             </div>
           </div>

@@ -20,5 +20,6 @@ describe("assistant never names a model or provider", () => {
   it("the help prompt carries the rule", () => {
     expect(appGuideRu()).toContain("Никогда не называй OpenAI");
     expect(appGuideRu()).toContain(ASSISTANT_IDENTITY_RU);
+    expect(appGuideRu()).toContain("Не обещай фиксированное число роликов");
   });
 });

@@ -1184,7 +1184,7 @@ export const en: CabinetDict = {
     title: "Unlock full access",
     subscriptionLabel: "Subscription",
     includes: (_n) => [
-      "Builds of hook reels from your clips with no limit on how many builds you run. One build can have up to 42 reels: 14 clips, 3 hooks each",
+      "Builds of hook reels from your clips with no limit on how many builds you run",
       "Reach reels from templates: your clip goes into a ready-made template, up to 10 reels at a time",
       "YouTube cuts into vertical clips of 10-30 seconds: up to 5 jobs a day, 3-5 clips per job, one job at a time",
       "Connect Instagram, TikTok and Facebook. Instagram and TikTok - as many accounts as you need, Facebook - one page",
