@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.95",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["Кнопка «Поделиться» в «Пригласи друга» сразу вставляет в сообщение короткое приглашение с твоей ссылкой", "Если поделиться нельзя (например, на компьютере), «Поделиться» копирует приглашение вместе со ссылкой, а «Скопировать» - только ссылку"],
+      en: ["The «Share» button in «Invite a friend» now adds a short invite with your link to the message", "Where sharing isn't available (e.g. on a computer), «Share» copies the invite with the link, and «Copy» copies just the link"],
+    },
+  },
+  {
     version: "1.94",
     date: "2026-11-27",
     bullets: {

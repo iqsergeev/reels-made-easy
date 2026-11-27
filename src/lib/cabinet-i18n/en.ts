@@ -281,7 +281,9 @@ export const en: CabinetDict = {
     copied: "Copied",
     copyFailed: "Couldn't copy - select the link and copy it manually.",
     share: "Share",
-    shareText: "Hitrye Reels - reels with hooks from your own clips and autoposting to Instagram and TikTok.",
+    shareText:
+      "I make my Reels with Hitrye Reels - it builds reels from your own clips and adds hooks for your focus. Then autopilot posts them to Instagram and TikTok, no filming or editing needed. Try it with my link:",
+    shareCopied: "Invite with your link copied - paste it into a message to your friend.",
     howTitle: "How it works",
     how: (p) => [
       "Your friend opens your link and signs up.",

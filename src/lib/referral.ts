@@ -88,6 +88,21 @@ export function referralLink(origin: string, code: string): string {
   return `${origin.replace(/\/+$/, "")}/?${REF_PARAM}=${encodeURIComponent(code)}`;
 }
 
+/**
+ * Данные для navigator.share: оффер только в text, ссылка только в url.
+ * Без title - на Android он уходит в тему письма и некоторые мессенджеры
+ * вставляют его в сообщение. Ссылку в text не дублируем: Telegram, WhatsApp
+ * и iMessage сами добавляют url к тексту (iMessage - отдельным превью).
+ */
+export function referralShareData(offer: string, link: string): { text: string; url: string } {
+  return { text: offer, url: link };
+}
+
+/** Текст для буфера, когда «Поделиться» недоступно: оффер и ссылка с новой строки. */
+export function referralShareMessage(offer: string, link: string): string {
+  return `${offer}\n${link}`;
+}
+
 /** Начисление пригласившему в копейках: 20% от суммы оплаты (сумма сначала округляется до копейки). */
 export function referralRewardKopecks(amount: number, percent = REFERRAL_REWARD_PERCENT): number {
   if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(percent) || percent <= 0) return 0;

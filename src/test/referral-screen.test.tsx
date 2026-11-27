@@ -34,7 +34,7 @@ describe("«Пригласи друга»", () => {
     expect(input).toHaveAttribute("readonly");
     expect(input.className).toMatch(/text-\[16px\]/);
     expect(screen.getByRole("button", { name: "Скопировать" })).toBeInTheDocument();
-    expect(screen.queryByTestId("referral-share")).toBeNull();
+    expect(screen.getByRole("button", { name: "Поделиться" })).toBeInTheDocument();
     expect(screen.getAllByText(/20%/).length).toBeGreaterThan(0);
     const stats = screen.getByTestId("referral-stats");
     for (const label of ["Переходы", "Регистрации", "Оплатили", "Баланс", "Всего заработано"]) {
@@ -76,6 +76,47 @@ describe("«Пригласи друга»", () => {
     fireEvent.click(screen.getByRole("button", { name: "Скопировать" }));
     expect(writeText).toHaveBeenCalledWith("https://trygrowig.com/?ref=abcd1234");
     expect(await screen.findByRole("button", { name: "Скопировано" })).toBeInTheDocument();
+  });
+
+  it("shares the offer in text and the link only in url", async () => {
+    const shareFn = vi.fn(async (_d: ShareData) => undefined);
+    Object.assign(navigator, { share: shareFn, canShare: () => true });
+    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://trygrowig.com" canShare />);
+    fireEvent.click(screen.getByRole("button", { name: "Поделиться" }));
+    await vi.waitFor(() => expect(shareFn).toHaveBeenCalledOnce());
+    const data = shareFn.mock.calls[0]![0];
+    expect(data.url).toBe("https://trygrowig.com/?ref=abcd1234");
+    expect(data.title).toBeUndefined();
+    expect(data.text).toMatch(/^Я делаю Reels в Хитрых Reels/);
+    expect(data.text).toMatch(/направление/);
+    expect(data.text).not.toMatch(/https?:|trygrowig|—|партия|ниш|42|14×3|скидк|бонус/i);
+    Object.assign(navigator, { share: undefined, canShare: undefined });
+  });
+
+  it("without share copies the offer with the link, «Скопировать» copies only the link", async () => {
+    const writeText = vi.fn(async (_s: string) => undefined);
+    Object.assign(navigator, { clipboard: { writeText }, share: undefined });
+    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://trygrowig.com" />);
+    fireEvent.click(screen.getByRole("button", { name: "Поделиться" }));
+    expect(await screen.findByTestId("referral-share-copied")).toHaveTextContent(/скопировано/);
+    const msg = writeText.mock.calls[0]![0];
+    expect(msg).toMatch(/^Я делаю Reels[\s\S]*Попробуй по моей ссылке:\nhttps:\/\/trygrowig\.com\/\?ref=abcd1234$/);
+    expect(msg.match(/trygrowig/g)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Скопировать" }));
+    expect(writeText).toHaveBeenLastCalledWith("https://trygrowig.com/?ref=abcd1234");
+  });
+
+  it("closing the share sheet does not copy anything", async () => {
+    const writeText = vi.fn(async (_s: string) => undefined);
+    const shareFn = vi.fn(async () => {
+      throw Object.assign(new Error("cancel"), { name: "AbortError" });
+    });
+    Object.assign(navigator, { clipboard: { writeText }, share: shareFn, canShare: () => true });
+    wrap(<ReferralScreenView summary={fresh} history={[]} origin="https://trygrowig.com" canShare />);
+    fireEvent.click(screen.getByRole("button", { name: "Поделиться" }));
+    await vi.waitFor(() => expect(shareFn).toHaveBeenCalledOnce());
+    expect(writeText).not.toHaveBeenCalled();
+    Object.assign(navigator, { share: undefined, canShare: undefined });
   });
 
   it("has an English version and an invite button for the menu", () => {

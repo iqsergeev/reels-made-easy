@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 import {
   formatRub,
   referralLink,
+  referralShareData,
+  referralShareMessage,
   type ReferralHistoryItem,
   type ReferralSummary,
 } from "@/lib/referral";
@@ -51,7 +53,7 @@ export type ReferralScreenViewProps = {
   history: ReferralHistoryItem[];
   origin: string;
   loading?: boolean;
-  /** navigator.share есть (обычно телефон) - показываем «Поделиться». */
+  /** navigator.share есть (обычно телефон). Без него «Поделиться» копирует оффер со ссылкой. */
   canShare?: boolean;
 };
 
@@ -73,11 +75,30 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
       setCopied("fail");
     }
   };
-  const share = async () => {
+  const [shareCopied, setShareCopied] = useState<"ok" | "fail" | null>(null);
+  const copyOffer = async () => {
     try {
-      await navigator.share({ title: r.title, text: r.shareText, url: link });
+      await navigator.clipboard.writeText(referralShareMessage(r.shareText, link));
+      setShareCopied("ok");
+      window.setTimeout(() => setShareCopied((c) => (c === "ok" ? null : c)), 3000);
     } catch {
-      // Закрыли окно «Поделиться» - ничего не делаем.
+      setShareCopied("fail");
+    }
+  };
+  const share = async () => {
+    const data = referralShareData(r.shareText, link);
+    const supported =
+      canShare &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.share === "function" &&
+      (typeof navigator.canShare !== "function" || navigator.canShare(data));
+    if (!supported) return copyOffer();
+    try {
+      await navigator.share(data);
+    } catch (e) {
+      // Закрыли окно «Поделиться» - ничего не делаем; другая ошибка - копируем оффер.
+      if (e instanceof Error && e.name === "AbortError") return;
+      await copyOffer();
     }
   };
 
@@ -120,14 +141,17 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
                 {copied === "ok" ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
                 {copied === "ok" ? r.copied : r.copy}
               </button>
-              {canShare && (
-                <button type="button" className={cn(greyBtn, "w-full sm:w-auto")} onClick={() => void share()} data-testid="referral-share">
-                  <Share2 className="size-4" aria-hidden="true" />
-                  {r.share}
-                </button>
-              )}
+              <button type="button" className={cn(greyBtn, "w-full sm:w-auto")} onClick={() => void share()} data-testid="referral-share">
+                <Share2 className="size-4" aria-hidden="true" />
+                {r.share}
+              </button>
             </div>
-            {copied === "fail" && (
+            {shareCopied === "ok" && (
+              <p role="status" className="mt-2 text-[13px] text-muted-foreground" data-testid="referral-share-copied">
+                {r.shareCopied}
+              </p>
+            )}
+            {(copied === "fail" || shareCopied === "fail") && (
               <p role="alert" className="mt-2 text-[13px] text-destructive">
                 {r.copyFailed}
               </p>
