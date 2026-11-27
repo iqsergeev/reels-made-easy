@@ -59,7 +59,7 @@ describe("«Пригласи друга»", () => {
     const list = screen.getByTestId("referral-history");
     expect(within(list).getByText("iq***@gmail.com")).toBeInTheDocument();
     expect(within(list).getByText("+318 ₽")).toBeInTheDocument();
-    expect(within(list).getByText(/с оплаты 1 590 ₽/)).toBeInTheDocument();
+    expect(within(list).getByText(/Первая оплата 1 590 ₽/)).toBeInTheDocument();
     expect(screen.getByText("Переходы").nextSibling).toHaveTextContent("5");
   });
 

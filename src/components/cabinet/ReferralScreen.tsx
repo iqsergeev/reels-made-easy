@@ -91,7 +91,7 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
     : [];
 
   return (
-    <div data-testid="referral-screen" className="max-w-[720px]">
+    <div data-testid="referral-screen" className="max-w-[720px] pb-24">
       <h1 className="text-[32px] leading-tight">{r.title}</h1>
 
       {loading && !summary ? (
@@ -167,14 +167,14 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
                 {r.historyEmpty}
               </p>
             ) : (
-              <ul className={cn("mt-2 divide-y divide-border p-0 sm:p-0", card)} data-testid="referral-history">
+              <ul className={cn(card, "mt-2 divide-y divide-border p-0 sm:p-0")} data-testid="referral-history">
                 {history.map((h, i) => (
                   <li key={`${h.at}-${i}`} className="flex items-center justify-between gap-3 px-4 py-3">
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-medium">{h.friend}</p>
                       <p className="text-[12px] text-muted-foreground">
                         {formatDate(h.at, lang)} · {h.kind === "renewal" ? r.kindRenewal : r.kindFirst}
-                        {h.payment > 0 ? ` ${r.fromPayment(formatRub(h.payment))}` : ""}
+                        {h.payment > 0 ? ` ${formatRub(h.payment)}` : ""}
                       </p>
                     </div>
                     <span className={cn("shrink-0 text-[15px] font-semibold", h.amount < 0 && "text-destructive")}>

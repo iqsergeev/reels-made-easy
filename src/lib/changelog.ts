@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.84",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["В «Пригласи друга» начисления читаются проще: первая оплата или продление и сумма, последняя строка не прячется под кнопкой подписки"],
+      en: ["Earnings in «Invite a friend» are easier to read: first payment or renewal with the amount, and the last row no longer hides under the subscribe button"],
+    },
+  },
+  {
     version: "1.83",
     date: "2026-11-27",
     bullets: {
