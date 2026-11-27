@@ -1,7 +1,7 @@
-/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library. */
+/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats. */
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library"] as const;
+export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые названия разделов: «Календарь» стал «Медиапланом» (1.83). */

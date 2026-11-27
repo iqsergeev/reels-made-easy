@@ -8,6 +8,7 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?studio=reach")).toBeNull();
     expect(parseCabinetSection("?section=chat")).toBeNull();
     expect(parseCabinetSection("?section=referral")).toBe("referral");
+    expect(parseCabinetSection("?section=stats")).toBe("stats");
     expect(parseCabinetSection("")).toBeNull();
   });
 });
@@ -21,5 +22,6 @@ describe("cabinetSectionSearch", () => {
     expect(cabinetSectionSearch("?section=subscription&studio=reach", null)).toBe("?studio=reach");
     expect(cabinetSectionSearch("?section=subscription", null)).toBe("");
     expect(cabinetSectionSearch("?section=subscription", "referral")).toBe("?section=referral");
+    expect(cabinetSectionSearch("?section=mediaplan", "stats")).toBe("?section=stats");
   });
 });

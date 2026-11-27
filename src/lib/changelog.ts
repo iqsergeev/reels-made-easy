@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.97",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["В «Медиаплане» карточка «Вышло» открывает «Статистику» - нажать можно на всю карточку или на слово «Статистике»"],
+      en: ["In the media plan, the Published card opens Stats - you can tap the whole card or the word Stats"],
+    },
+  },
+  {
     version: "1.96",
     date: "2026-11-27",
     bullets: {

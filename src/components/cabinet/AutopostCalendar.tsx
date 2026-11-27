@@ -62,6 +62,7 @@ export function AutopostCalendar({
   username = "",
   accounts = [],
   onOpenProfile,
+  onOpenStats,
   onCreate,
   onAddReels,
   now,
@@ -96,6 +97,8 @@ export function AutopostCalendar({
    * с кнопкой, которая открывает нужный раздел вкладки.
    */
   onOpenProfile: (section: ProfileTarget) => void;
+  /** Карточка «Вышло» открывает раздел «Статистика» (?section=stats). */
+  onOpenStats?: () => void;
   onCreate: () => void;
   /** «Добавить ролики» в пустом дне (сегодня или позже): открыть «Студию». */
   onAddReels?: () => void;
@@ -446,6 +449,7 @@ export function AutopostCalendar({
           slotsText={t.mediaplan.slots(slotList)}
           reelCard={(item) => reelCard(item, "plan")}
           onOpenDay={openDayScreen}
+          {...(onOpenStats ? { onOpenStats } : {})}
           onCreate={onCreate}
         />
       )}
