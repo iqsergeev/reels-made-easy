@@ -11,6 +11,7 @@ describe("chat composer placeholders fit on one line on a phone", () => {
   for (const [lang, d] of [["ru", ru], ["en", en]] as const) {
     it(lang, () => {
       const c = d.onboardingChat;
+      expect(d.chatFlow.writeToChat).toBe(c.placeholder);
       for (const p of [c.placeholder, c.linksPlaceholder, c.refinePlaceholder, d.chatFlow.writeToChat]) {
         expect(p.length, p).toBeLessThanOrEqual(MAX);
         expect(p).not.toMatch(/—|–/);

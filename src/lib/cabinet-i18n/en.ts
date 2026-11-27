@@ -1130,7 +1130,7 @@ export const en: CabinetDict = {
     voiceStart: "Voice input",
     voiceStop: "Stop dictation",
     voiceDenied: "Microphone access was denied. Allow it in the browser settings or type instead.",
-    writeToChat: "Message chat",
+    writeToChat: "Type here",
     openChat: "Open chat",
     sectionChip: "Section: {section}",
     openInCalendar: "Open in calendar",

@@ -9,13 +9,19 @@ function setup() {
   const onSend = vi.fn();
   render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <CabinetBottomBar onOpenSettings={vi.fn()} onSendToChat={onSend} />
+      <CabinetBottomBar onSendToChat={onSend} />
     </LangProvider>,
   );
   return onSend;
 }
 
-describe("bottom bar «Написать в чат»", () => {
+describe("bottom bar «Напиши тут»", () => {
+  it("has no settings gear and uses the same placeholder as the chat", () => {
+    setup();
+    expect(screen.queryByTestId("settings-open")).toBeNull();
+    expect(screen.getByTestId("section-chat-input")).toHaveAttribute("placeholder", "Напиши тут");
+  });
+
   it("has no separate chat button; send appears inside the field once there is text", () => {
     const onSend = setup();
     expect(screen.queryByTestId("section-open-chat")).toBeNull();

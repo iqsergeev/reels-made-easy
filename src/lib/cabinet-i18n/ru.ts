@@ -1104,7 +1104,7 @@ export const ru = {
     voiceStart: "Голосовой ввод",
     voiceStop: "Остановить запись",
     voiceDenied: "Нет доступа к микрофону. Разреши его в настройках браузера или напиши текстом.",
-    writeToChat: "Написать в чат",
+    writeToChat: "Напиши тут",
     openChat: "Открыть чат",
     sectionChip: "Раздел: {section}",
     openInCalendar: "Открыть в календаре",

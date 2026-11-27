@@ -2258,7 +2258,6 @@ function CabinetPage() {
         {/* Нижняя панель - единственный вход в чат из других разделов, в том числе в режиме «как пользователь». view-as её не прячет. */}
         {loaded && screen !== "chat" && screen !== "onboard" && !settingsOpen && (
           <CabinetBottomBar
-            onOpenSettings={openAccountSettings}
             onOpenChat={() => sendToChat("", false)}
             onSendToChat={sendToChat}
           />
