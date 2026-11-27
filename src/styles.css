@@ -251,8 +251,8 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  /* Только маленькая вьюпорт-высота: динамическая растёт и сжимается вместе с панелью Safari и сдвигает всю страницу. */
   min-height: 100svh;
-  min-height: 100dvh;
   padding-top: var(--landing-header-height);
   padding-bottom: var(--landing-cta-height);
 }
