@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.93",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В превью ссылки теперь новая картинка и текст: ролики из твоих подложек с хуками и автопубликация в Instagram и TikTok",
+      ],
+      en: [
+        "The link preview now has a new image and text: hook reels from your clips and autoposting to Instagram and TikTok",
+      ],
+    },
+  },
+  {
     version: "1.92",
     date: "2026-11-27",
     bullets: {

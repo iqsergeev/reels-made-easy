@@ -62,9 +62,11 @@ const META: Record<Lang, Record<PageId, { title: string; description: string; og
 };
 
 const HOME_OG_DESCRIPTION: Record<Lang, string> = {
-  ru: "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok. Без говорящей головы и монтажа.",
-  en: "From your clips we build Reels with hooks for your focus. Autopilot posts to Instagram and TikTok. No talking head, no editing.",
+  ru: "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok, есть охватные ролики и нарезка с YouTube.",
+  en: "From your clips we build Reels with hooks for your focus. Autopilot posts to Instagram and TikTok, plus reach reels and YouTube cuts.",
 };
+
+export const HOME_OG_IMAGE = "https://trygrowig.com/og-share.png";
 
 export function langFromHeadMatches(matches: ReadonlyArray<{ loaderData?: unknown }>): Lang {
   for (const match of matches) {
@@ -90,7 +92,13 @@ export function pageHead(page: PageId, lang: Lang, extra?: { ogImage?: string; n
     { name: "twitter:card", content: page === "home" ? "summary_large_image" : "summary" },
   ];
   if (extra?.ogImage) {
-    tags.push({ property: "og:image", content: extra.ogImage }, { name: "twitter:image", content: extra.ogImage });
+    tags.push(
+      { property: "og:image", content: extra.ogImage },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:type", content: "image/png" },
+      { name: "twitter:image", content: extra.ogImage },
+    );
   }
   if (extra?.noIndex) tags.push({ name: "robots", content: "noindex" });
   return { meta: tags };
