@@ -102,6 +102,20 @@ describe("CabinetSidebar", () => {
     expect(screen.getByTestId("cabinet-drawer").querySelector('[data-nav="chat"]')).toBeNull();
     expect(screen.getByTestId("cabinet-drawer").querySelector('[data-nav="profile"]')).toBeTruthy();
   });
+
+  it("keeps the settings gear in the desktop rail and in the phone drawer", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar
+          items={[{ id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: vi.fn() }]}
+          account={<button type="button" data-testid="settings-open">Настройки</button>}
+        />
+      </LangProvider>,
+    );
+    expect(screen.getByTestId("cabinet-sidebar").querySelector("[data-testid=settings-open]")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    expect(screen.getByTestId("drawer-account").querySelector("[data-testid=settings-open]")).toBeTruthy();
+  });
 });
 
 describe("chat jobs storage", () => {

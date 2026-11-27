@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.80",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В нижней панели больше нет второй шестерёнки: настройки открываются из меню, на телефоне - из шторки",
+        "Подсказка в поле ввода на всех экранах кабинета одна - «Напиши тут»",
+      ],
+      en: [
+        "The bottom bar no longer has a second settings gear: settings open from the menu, and on a phone from the drawer",
+        "The input hint is the same on every cabinet screen: «Type here»",
+      ],
+    },
+  },
+  {
     version: "1.79",
     date: "2026-11-27",
     bullets: {
