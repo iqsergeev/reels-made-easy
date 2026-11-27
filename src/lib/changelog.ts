@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.89",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Экран дня в «Медиаплане» больше не узкий: на компьютере ролики встают сеткой, а «Назад» - кнопка со стрелкой",
+        "Статус площадки - аккуратный чип: иконка, аккаунт и «Запланировано · 09:00» или «Вышло», без лишней даты и серой кнопки",
+      ],
+      en: [
+        "The media plan day screen is no longer a narrow column: on desktop the reels sit in a grid, and Back is a button with an arrow",
+        "Each platform status is a tidy chip: icon, account and «Scheduled · 09:00» or «Published», without repeating the date or a grey button",
+      ],
+    },
+  },
+  {
     version: "1.88",
     date: "2026-11-27",
     bullets: {

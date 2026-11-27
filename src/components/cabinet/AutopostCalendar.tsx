@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
   DEFAULT_SLOT_TIMES,
@@ -302,31 +303,33 @@ export function AutopostCalendar({
   };
 
   const dayList = (date: string) => (
-    <div className="mt-4 flex flex-col gap-2">
+    <div className="mt-4 flex flex-col gap-3">
       {onSlotsSaved && (
-        <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
           <span>{t.calendar.slotsDay(slotList)}</span>
           <button
             type="button"
             aria-expanded={slotsEditor === "day"}
             onClick={() => toggleEditor("day")}
-            className="cursor-pointer font-semibold text-foreground underline underline-offset-2 hover:text-brand"
+            className="inline-flex h-8 cursor-pointer items-center rounded-full border border-border bg-card px-3 text-[12px] font-semibold text-foreground hover:bg-muted"
           >
             {t.calendar.changeSlots}
           </button>
         </div>
       )}
       {editor("day", "")}
-      {selectedItems.length === 0 && (
-        <p className="text-[13px] text-muted-foreground">{t.calendar.dayEmpty}</p>
+      {selectedItems.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border px-4 py-8">
+          <p className="text-[14px] text-muted-foreground">{t.calendar.dayEmpty}</p>
+          {onAddReels && date >= today && (
+            <Button variant="hero" size="lg" className={`mt-4 sm:w-auto ${cabinetCtaClass}`} onClick={onAddReels}>
+              {t.calendar.dayAdd}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{selectedItems.map((item) => reelCard(item))}</div>
       )}
-      {/* Пустой день сегодня или впереди — сразу в «Студию»; прошедшие пустые дни без кнопки. */}
-      {selectedItems.length === 0 && onAddReels && date >= today && (
-        <Button variant="hero" size="lg" className={`mt-1 sm:w-auto ${cabinetCtaClass}`} onClick={onAddReels}>
-          {t.calendar.dayAdd}
-        </Button>
-      )}
-      {selectedItems.map((item) => reelCard(item))}
     </div>
   );
 
@@ -396,17 +399,18 @@ export function AutopostCalendar({
           onCreate={onCreate}
         />
       ) : openDay ? (
-        <div className="mt-6 w-full max-w-[420px]">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-6 w-full min-w-0" data-testid="mediaplan-day">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               type="button"
-              variant="ghost"
-              className="h-auto min-h-11 min-w-0 max-w-full px-3"
+              variant="outline"
+              className="h-9 gap-1 rounded-full px-3"
               onClick={closeDayScreen}
             >
+              <ChevronLeft className="size-4" aria-hidden="true" />
               {t.calendar.dayBack}
             </Button>
-            <h2 className="min-w-0 flex-1 text-[15px] font-semibold first-letter:uppercase">
+            <h2 className="min-w-0 text-[22px] font-semibold first-letter:uppercase sm:text-[24px]">
               {formatSlotDay(`${openDay}T12:00:00+03:00`, t.locale)}
             </h2>
           </div>

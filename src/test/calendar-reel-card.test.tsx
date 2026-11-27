@@ -235,7 +235,7 @@ describe("CalendarReelCard", () => {
       connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
       onPublish,
     });
-    expect(screen.getByRole("link", { name: /Опубликовано/ })).toHaveAttribute("href", "https://www.instagram.com/reel/abc");
+    expect(screen.getByRole("link", { name: /Вышло/ })).toHaveAttribute("href", "https://www.instagram.com/reel/abc");
     expect(screen.getByText("Видео слишком короткое", { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
     await waitFor(() => {
@@ -247,6 +247,36 @@ describe("CalendarReelCard", () => {
       });
     });
     expect(screen.getByRole("button", { name: "Опубликовать" })).toBeInTheDocument();
+  });
+
+  it("shows a scheduled status chip with the time, without a leading colon or the date", () => {
+    renderCard({
+      item: item({
+        batchId: "22222222-2222-2222-2222-222222222222",
+        scheduledFor: "2026-11-18T09:00:00+03:00",
+        publishStatus: "scheduled",
+        publications: [
+          {
+            platform: "instagram",
+            status: "scheduled",
+            scheduledFor: "2026-11-18T09:00:00+03:00",
+          },
+          {
+            platform: "tiktok",
+            status: "scheduled",
+            scheduledFor: "2026-11-18T09:00:00+03:00",
+          },
+        ],
+      }),
+      nowMs: Date.parse("2026-11-17T12:00:00+03:00"),
+      connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
+      onPublish: vi.fn(async () => ({ ok: true as const })),
+    });
+    expect(screen.getAllByText("Запланировано · 09:00")).toHaveLength(2);
+    expect(screen.queryByText(/:Запланировано/)).toBeNull();
+    expect(screen.queryByText(/Запланировано на /)).toBeNull();
+    expect(screen.queryByText(/18 нояб/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Запланировано" })).toBeNull();
   });
 
   it("shows a human-readable Russian error instead of a raw Zernio 401", () => {
@@ -286,9 +316,9 @@ describe("CalendarReelCard", () => {
       connected: { instagram: { username: "alex.sergeev_live" }, tiktok: { username: "avatarsergeev" } },
       onPublish: vi.fn(async () => ({ ok: true as const })),
     });
-    const done = screen.getByRole("button", { name: "Опубликовано" });
-    expect(done).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Опубликовать" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Опубликовано" })).toBeNull();
+    expect(screen.getAllByText("Вышло").length).toBeGreaterThan(0);
   });
 
   it("still lets you publish to a connected network that was not used yet", () => {
@@ -302,7 +332,7 @@ describe("CalendarReelCard", () => {
       onPublish: vi.fn(async () => ({ ok: true as const })),
     });
     expect(screen.getByRole("button", { name: "Опубликовать" })).toBeEnabled();
-    expect(screen.getByText("Опубликовано")).toBeInTheDocument();
+    expect(screen.getByText("Вышло")).toBeInTheDocument();
   });
 
 });
