@@ -1344,7 +1344,7 @@ export const en: CabinetDict = {
     toInstagram: "Connect Instagram",
     toPlan: "Subscribe",
     instagramGate: "Instagram is connected in Socials.",
-    planGate: "You can subscribe right in the chat.",
+    planGate: "You can subscribe in the «Subscription» section of the menu.",
     renewGate: (n) => (n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today."),
   },
 

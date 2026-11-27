@@ -275,7 +275,8 @@ describe("Studio gates to profile settings", () => {
     const onOpenPlan = vi.fn();
     wrap(<DemoPaywall onOpenPlan={onOpenPlan} />);
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
-    expect(screen.getByText("Подписку можно оформить прямо в чате.")).toBeInTheDocument();
+    expect(screen.getByText("Подписку можно оформить в разделе «Подписка» в меню.")).toBeInTheDocument();
+    expect(screen.queryByText(/в чате/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Оформить подписку/ }));
     expect(onOpenPlan).toHaveBeenCalledTimes(1);
   });
