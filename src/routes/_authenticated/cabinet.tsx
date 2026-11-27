@@ -25,7 +25,8 @@ import {
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
-import { ChatSubscriptionBlock, ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
+import { ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
+import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
@@ -128,6 +129,7 @@ import {
 } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
+import { cabinetSectionSearch, parseCabinetSection } from "@/lib/cabinet-section";
 import {
   FUNNEL_START,
   clearFunnel,
@@ -212,8 +214,6 @@ function CabinetPage() {
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
-  /** Карточка подписки в чате: вместо отдельного экрана «Подписка». */
-  const [chatPaywall, setChatPaywall] = useState(false);
   const [galleryAutopilot, setGalleryAutopilotOn] = useState(false);
   const [galleryAutopilotPersistable, setGalleryAutopilotPersistable] = useState(false);
   const [tomorrowReady, setTomorrowReady] = useState(0);
@@ -1165,6 +1165,7 @@ function CabinetPage() {
       } else if (pickScreen && !openSettings.current) {
         // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
         const openDay = parseCalendarDay(window.location.search);
+        const openSectionParam = parseCabinetSection(window.location.search);
         const enterFunnel = shouldEnterFunnel({
           saved: savedFunnel,
           niche: st.niche,
@@ -1174,13 +1175,15 @@ function CabinetPage() {
           st.niche || st.batch || st.readyBatch || st.calendar.length || st.activeBatches.length,
         );
         // Начатая старая воронка (подложки, хуки, сборка) - продолжаем её. Новый пользователь - сразу в чат:
-        // знакомство, хуки, ролики и подписка теперь живут там.
+        // знакомство, хуки, ролики живут там. Подписка - отдельный раздел по ?section=subscription.
         const funnelStarted = Boolean(savedFunnel && (savedFunnel.paths.length > 0 || savedFunnel.step !== "niche" && savedFunnel.step !== "backings"));
-        if (enterFunnel && !funnelStarted) {
+        if (enterFunnel && !funnelStarted && openSectionParam !== "subscription") {
           setScreen("chat");
         } else if (openDay && canOpenCabinet) {
           setLibraryTab("calendar");
           setScreen("calendar");
+        } else if (openSectionParam === "subscription") {
+          setScreen("subscription");
         }
         // Главный экран кабинета - чат: и для новых, и для тех, кто уже собирал ролики.
         else setScreen("chat");
@@ -1321,13 +1324,19 @@ function CabinetPage() {
   const go = (next: Screen) => {
     stopTimer();
     setScreen(next);
+    if (typeof window === "undefined") return;
+    const section = next === "subscription" ? "subscription" as const : null;
+    const nextUrl = window.location.pathname + cabinetSectionSearch(window.location.search, section);
+    const current = window.location.pathname + window.location.search;
+    if (current !== nextUrl) {
+      window.history.pushState({ screen: next }, "", nextUrl);
+    }
   };
 
-  /** «Подписка» (тариф и оплата): из меню аккаунта и всех кнопок «Выбрать тариф» / «Оформить подписку». */
+  /** «Подписка» (тариф и оплата): отдельный раздел со своим адресом ?section=subscription. */
   const openSubscription = () => {
-    // Отдельного экрана тарифов больше нет: подписка оформляется прямо в чате.
-    setChatPaywall(true);
-    go("chat");
+    go("subscription");
+    window.scrollTo({ top: 0 });
   };
 
   /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
@@ -1462,9 +1471,9 @@ function CabinetPage() {
     document.title = t.meta.title;
   }, [t]);
 
-  /** Ушли из «Настроек профиля» — карточку продления больше не держим открытой. */
+  /** Ушли с экрана «Подписка» - карточку продления больше не держим открытой. */
   useEffect(() => {
-    if (screen !== "chat" && renewing) setRenewing(false);
+    if (screen !== "subscription" && renewing) setRenewing(false);
   }, [screen, renewing]);
 
   /** «Продлить» у даты окончания тарифа — та же оплата подписки, на экране «Подписка». */
@@ -1589,7 +1598,6 @@ function CabinetPage() {
       autoSend,
       nonce: Date.now(),
     });
-    setChatPaywall(false);
     go("chat");
   };
 
@@ -1612,22 +1620,32 @@ function CabinetPage() {
     }
   }, [screen]);
 
+  /** Назад/вперёд по адресу: ?section=subscription открывает раздел, без него уходим с него. */
+  useEffect(() => {
+    const onPop = () => {
+      const section = parseCabinetSection(window.location.search);
+      if (section === "subscription") setScreen("subscription");
+      else setScreen((cur) => (cur === "subscription" ? "chat" : cur));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   /** «Чат» в меню и логотип: главный экран кабинета. */
   const openChat = () => {
-    setChatPaywall(false);
     setRenewing(false);
     go("chat");
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat" && !chatPaywall, onSelect: openChat },
+    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
     { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); } },
     { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); } },
     { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); } },
-    { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "chat" && chatPaywall, onSelect: openSubscription },
+    { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "subscription", onSelect: openSubscription },
   ];
 
   return (
@@ -2096,7 +2114,7 @@ function CabinetPage() {
               key="chat-tab"
               variant="tab"
               onReady={onChatReady}
-              onOpenPlan={() => setChatPaywall(true)}
+              onOpenPlan={openSubscription}
               onDone={(b) => patchBrief(b)}
               nav={chatNav}
               onCreateVideo={(hook) => setChatJobs((list) => [...list, newChatJob(hook)])}
@@ -2105,21 +2123,6 @@ function CabinetPage() {
               composeRequest={composeRequest}
               onComposeConsumed={() => setComposeRequest(null)}
               onOpenCalendarDay={openCalendarDay}
-              afterHelp={
-                <ChatSubscriptionBlock
-                  open={chatPaywall}
-                  paid={plan === "active"}
-                  renewing={renewing}
-                  email={email}
-                  total={total}
-                  subscriptionExpiresAt={subscriptionExpiresAt}
-                  onRenew={() => setRenewing(true)}
-                  onClose={() => {
-                    setChatPaywall(false);
-                    setRenewing(false);
-                  }}
-                />
-              }
             >
               <ChatVideoFlow
                 hidePaywall
@@ -2134,11 +2137,13 @@ function CabinetPage() {
                 total={total}
                 subscriptionExpiresAt={subscriptionExpiresAt}
                 renewing={renewing}
-                onRenew={() => setRenewing(true)}
-                paywall={chatPaywall}
+                onRenew={() => {
+                  setRenewing(true);
+                  openSubscription();
+                }}
+                paywall={false}
                 onPaywall={(open) => {
-                  setChatPaywall(open);
-                  if (!open) setRenewing(false);
+                  if (open) openSubscription();
                 }}
                 connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
                 onOpenProfile={() => openProfile("instagram")}
@@ -2233,7 +2238,16 @@ function CabinetPage() {
             />
           )}
 
-          {/* Экрана «Подписка» больше нет: openSubscription открывает карточку оплаты в чате. */}
+          {loaded && screen === "subscription" && (
+            <SubscriptionScreen
+              plan={plan === "active" ? "active" : "demo"}
+              subscriptionExpiresAt={subscriptionExpiresAt}
+              onRenew={() => setRenewing(true)}
+              renewing={renewing}
+              email={email}
+              total={total}
+            />
+          )}
 
           {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
 

@@ -21,16 +21,16 @@ export type SubscriptionScreenProps = {
 };
 
 /**
- * «Подписка»: открывается из меню аккаунта и из всех кнопок «Выбрать тариф» / «Оформить подписку».
- * Срок тарифа с «Продлить» (у платных) и оплата (PaywallCard, lava.top) - логика оплаты не менялась,
- * раньше этот блок был разделом «Тариф» во вкладке «Профиль».
+ * «Подписка»: отдельный раздел кабинета (?section=subscription).
+ * Открывается из меню, кнопки «Оформить подписку» в чате и других мест оплаты.
+ * Срок тарифа с «Продлить» (у платных) и оплата (PaywallCard, lava.top).
  */
 export function SubscriptionScreen(p: SubscriptionScreenProps) {
   const t = useT();
   const active = p.plan === "active";
 
   return (
-    <>
+    <div data-testid="subscription-screen">
       <h1 className="text-[32px] leading-tight">{t.subscriptionPage.title}</h1>
 
       {/* Без заголовка «Тариф», подзаголовка и карточки «Демо, осталось N роликов»: у демо сразу оплата. */}
@@ -57,6 +57,6 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
         )}
         {(!active || p.renewing) && <PaywallCard email={p.email} total={p.total} />}
       </section>
-    </>
+    </div>
   );
 }

@@ -1,0 +1,23 @@
+import { describe, expect, it } from "vitest";
+import { cabinetSectionSearch, parseCabinetSection } from "@/lib/cabinet-section";
+
+describe("parseCabinetSection", () => {
+  it("reads ?section=subscription and ignores unknown values", () => {
+    expect(parseCabinetSection("?section=subscription")).toBe("subscription");
+    expect(parseCabinetSection("section=subscription&payment=success")).toBe("subscription");
+    expect(parseCabinetSection("?studio=reach")).toBeNull();
+    expect(parseCabinetSection("?section=chat")).toBeNull();
+    expect(parseCabinetSection("")).toBeNull();
+  });
+});
+
+describe("cabinetSectionSearch", () => {
+  it("adds, keeps and removes the section without dropping other params", () => {
+    expect(cabinetSectionSearch("", "subscription")).toBe("?section=subscription");
+    expect(cabinetSectionSearch("?payment=success", "subscription")).toBe(
+      "?payment=success&section=subscription",
+    );
+    expect(cabinetSectionSearch("?section=subscription&studio=reach", null)).toBe("?studio=reach");
+    expect(cabinetSectionSearch("?section=subscription", null)).toBe("");
+  });
+});

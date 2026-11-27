@@ -219,6 +219,7 @@ describe("ProfileSettings", () => {
 describe("«Подписка»", () => {
   it("for demo users: only the title and the payment card, no «Тариф» or demo status", () => {
     subscription({ plan: "demo" });
+    expect(screen.getByTestId("subscription-screen")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
     expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
     const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;

@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.79",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Подписка теперь отдельный раздел кабинета, а не карточка в ленте чата",
+        "Пункт «Подписка» в меню и кнопка «Оформить подписку» в чате открывают этот раздел",
+      ],
+      en: [
+        "Subscription is now a separate cabinet section, not a card in the chat feed",
+        "The Subscription menu item and the Subscribe button in chat open this section",
+      ],
+    },
+  },
+  {
     version: "1.78",
     date: "2026-11-27",
     bullets: {
