@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   countAllByDay,
   countByDay,
+  countForTab,
   countPlacements,
   countdownParts,
   feedOrder,
@@ -99,6 +100,9 @@ describe("медиаплан: расчёты", () => {
     expect(countByDay([a, b, c], days, (it) => itemPlatforms(it, connected).includes("tiktok"))).toEqual([0, 0, 0, 0, 3, 0, 0]);
     expect(countAllByDay([a, b, c], days, connected)).toEqual([0, 0, 0, 0, 6, 0, 0]);
     expect(countPlacements([a, b, c], connected, (it) => true)).toBe(6);
+    expect(countForTab([a, b, c], connected, "all")).toBe(6);
+    expect(countForTab([a, b, c], connected, "instagram")).toBe(3);
+    expect(countForTab([a, b, c], connected, "tiktok")).toBe(3);
     // Без площадок оставляем число роликов, чтобы сетка не обнулялась.
     expect(countAllByDay([base({ id: "solo", scheduledFor: "2026-11-27T09:00:00+03:00" })], days, [])).toEqual([0, 0, 0, 0, 1, 0, 0]);
     expect(countPlacements([base({ id: "solo", scheduledFor: "2026-11-27T09:00:00+03:00" })], [], () => true)).toBe(1);

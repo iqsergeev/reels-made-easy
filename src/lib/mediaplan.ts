@@ -111,6 +111,21 @@ export function countPlacements<T extends Item>(
   return placements > 0 ? placements : subset.length;
 }
 
+/**
+ * Счётчик вкладки и карточек: на «Все» - сумма выходов по площадкам,
+ * на Instagram или TikTok - число выходов только на этой площадке
+ * (один ролик, который идёт в обе сети, даёт 1, а не 2).
+ */
+export function countForTab<T extends Item>(
+  items: readonly T[],
+  connected: readonly PlanPlatform[],
+  tab: PlanTab,
+  filter: (item: T) => boolean = () => true,
+): number {
+  const subset = items.filter((it) => filter(it) && matchesTab(it, tab, connected));
+  return tab === "all" ? countPlacements(subset, connected) : subset.length;
+}
+
 /** Строка «Всего» в сетке: сумма выходов по площадкам за каждый день. */
 export function countAllByDay<T extends Item>(
   items: readonly T[],
