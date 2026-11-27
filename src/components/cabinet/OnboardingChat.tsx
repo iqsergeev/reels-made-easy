@@ -80,6 +80,8 @@ import { jobCreatedAt } from "@/lib/chat-jobs";
 import { ChatVideoTimelineCtx, isTimelineHost } from "./chat-video-timeline-ctx";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { ChatHelpCard } from "./ChatHelpCard";
+import { ChatSectionText } from "./ChatSectionText";
+import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 
 type ChatHelpTurn = {
   id: string;
@@ -122,7 +124,7 @@ export type OnboardingChatProps = {
   composerLead?: ReactNode;
   /** Под полем ввода: лента подложек и ход загрузки. */
   composerBelow?: ReactNode;
-  /** Текст из нижней панели раздела: подставить в поле и при необходимости сразу отправить. */
+  /** Текст, который нужно подставить в поле чата и при необходимости сразу отправить. */
   composeRequest?: ComposeRequest | null;
   onComposeConsumed?: () => void;
   /** Кнопка «Открыть в календаре» в карточке данных. */
@@ -1537,6 +1539,7 @@ export function OnboardingChat({
           lang={lang === "en" ? "en" : "ru"}
           sectionChip={t.chatFlow.sectionChip}
           onOpenCalendarDay={onOpenCalendarDay}
+          onOpenSection={nav?.onOpenSection}
           upsell={{
             free: state.tier === "free" && !unavailable,
             at: state.upsellAt ? Date.parse(state.upsellAt) || null : null,
@@ -1659,6 +1662,7 @@ function ChatTimelineExtras({
   lang,
   sectionChip,
   onOpenCalendarDay,
+  onOpenSection,
   upsell,
 }: {
   helpTurns: ChatHelpTurn[];
@@ -1668,6 +1672,7 @@ function ChatTimelineExtras({
   lang: "ru" | "en";
   sectionChip: string;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
+  onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   upsell?: { free: boolean; at: number | null; text: string; button: string; onShown: () => void } | undefined;
 }) {
   const video = useContext(ChatVideoTimelineCtx);
@@ -1737,7 +1742,7 @@ function ChatTimelineExtras({
               </div>
               {turn.answer ? (
                 <>
-                  <BotBubble>{turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}</BotBubble>
+                  <BotBubble><ChatSectionText text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text} onOpen={onOpenSection} /></BotBubble>
                   {turn.answer.kind === "cards" && (
                     <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
                   )}

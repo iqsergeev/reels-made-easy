@@ -103,3 +103,14 @@ describe("subscription guide", () => {
     expect(g).not.toMatch(/готовые ролики и подписка/);
   });
 });
+
+describe("chat section links in the guide", () => {
+  it("tells the assistant to link a section only when the question calls for it", () => {
+    const g = appGuideRu();
+    expect(g).toMatch(/\[Название\]\(cabinet:id\)/);
+    expect(g).toMatch(/Ссылку ставь только если это уместно по запросу/);
+    expect(g).toMatch(/Поле «Напиши тут» есть только в этом разделе/);
+    expect(g).not.toMatch(/с других экранов в него ведёт поле/);
+    expect(g).not.toMatch(/нижней панели разделов/);
+  });
+});
