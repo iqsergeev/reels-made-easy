@@ -1067,6 +1067,8 @@ export const en: CabinetDict = {
     outViews: (views) => `${views} views according to Stats`,
     outNoViews: "See views in Stats",
     outNone: "Your first reels will show up here once published",
+    outOpen: "Open Stats",
+    outStatsMarks: ["Stats"],
     weekTitle: "Posts by day",
     weekPrev: "Previous week",
     weekNext: "Next week",

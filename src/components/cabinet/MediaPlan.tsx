@@ -46,6 +46,24 @@ function gridDayLabel(dayKey: string, locale: string): { wd: string; date: strin
   return { wd: wd.toUpperCase(), date: `${day}.${m}` };
 }
 
+
+/** Подчёркивает «Статистике» / «Статистики» в подписи карточки «Вышло». */
+function withStatsMark(text: string, marks: readonly string[]) {
+  for (const mark of marks) {
+    const i = text.indexOf(mark);
+    if (i >= 0) {
+      return (
+        <>
+          {text.slice(0, i)}
+          <span className="underline underline-offset-2">{mark}</span>
+          {text.slice(i + mark.length)}
+        </>
+      );
+    }
+  }
+  return text;
+}
+
 export function MediaPlan({
   items,
   nowMs,
@@ -56,6 +74,7 @@ export function MediaPlan({
   slotsText,
   reelCard,
   onOpenDay,
+  onOpenStats,
   onCreate,
 }: {
   items: CabinetCalendarItem[];
@@ -72,6 +91,8 @@ export function MediaPlan({
   /** Карточка ролика со всеми действиями (описание, публикация, удаление, время). */
   reelCard: (item: CabinetCalendarItem) => ReactNode;
   onOpenDay: (day: string) => void;
+  /** Карточка «Вышло» открывает «Статистику». Без него карточка не кликабельна. */
+  onOpenStats?: () => void;
   onCreate: () => void;
 }) {
   const t = useT();
@@ -233,22 +254,48 @@ export function MediaPlan({
               : m.planEmpty}
           </p>
         </div>
-        <div
-          className="min-w-0 rounded-2xl border border-border bg-card p-4"
-          data-testid="mediaplan-published"
-        >
-          <div className={label}>{m.outTitle}</div>
-          <div className="mt-1.5 text-[17px] font-semibold">
-            {m.planCount(countForTab(published, connected, tab))}
+        {onOpenStats ? (
+          <button
+            type="button"
+            data-testid="mediaplan-published"
+            aria-label={m.outOpen}
+            onClick={onOpenStats}
+            className="min-w-0 cursor-pointer rounded-2xl border border-border bg-card p-4 text-left transition-colors hover:border-foreground/40 active:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="flex items-center gap-1">
+              <div className={label}>{m.outTitle}</div>
+              <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <div className="mt-1.5 text-[17px] font-semibold">
+              {m.planCount(countForTab(published, connected, tab))}
+            </div>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {published.length === 0
+                ? m.outNone
+                : withStatsMark(
+                    viewsTotal !== null ? m.outViews(fmt(viewsTotal)) : m.outNoViews,
+                    m.outStatsMarks,
+                  )}
+            </p>
+          </button>
+        ) : (
+          <div
+            className="min-w-0 rounded-2xl border border-border bg-card p-4"
+            data-testid="mediaplan-published"
+          >
+            <div className={label}>{m.outTitle}</div>
+            <div className="mt-1.5 text-[17px] font-semibold">
+              {m.planCount(countForTab(published, connected, tab))}
+            </div>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {published.length === 0
+                ? m.outNone
+                : viewsTotal !== null
+                  ? m.outViews(fmt(viewsTotal))
+                  : m.outNoViews}
+            </p>
           </div>
-          <p className="mt-1 text-[13px] text-muted-foreground">
-            {published.length === 0
-              ? m.outNone
-              : viewsTotal !== null
-                ? m.outViews(fmt(viewsTotal))
-                : m.outNoViews}
-          </p>
-        </div>
+        )}
       </div>
 
       <section className="mt-6 min-w-0" aria-label={m.weekTitle} data-testid="mediaplan-week">

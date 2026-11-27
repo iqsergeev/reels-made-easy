@@ -164,4 +164,36 @@ describe("«Библиотека»", () => {
     expect(screen.getByTestId("mediaplan-list")).toHaveTextContent("В плане пока пусто");
     expect(screen.getByTestId("mediaplan-feed")).toHaveTextContent("Здесь появится превью твоей ленты");
   });
+
+  it("карточка «Вышло» открывает статистику и подчёркивает слово «Статистике»", () => {
+    const onOpenStats = vi.fn();
+    const items: CabinetCalendarItem[] = [
+      {
+        ...item("out", "2026-11-14T10:00:00+03:00", "Уже вышел"),
+        publishStatus: "published",
+        publications: [{ platform: "instagram", status: "published", publishedAt: "2026-11-14T10:01:00+03:00" }],
+      },
+    ];
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar
+          tab="calendar"
+          items={items}
+          autopostActive={false}
+          onOpenProfile={() => {}}
+          onOpenStats={onOpenStats}
+          onCreate={() => {}}
+          now={now}
+        />
+      </LangProvider>,
+    );
+    const card = screen.getByRole("button", { name: "Открыть статистику" });
+    expect(card).toHaveAttribute("data-testid", "mediaplan-published");
+    expect(card).toHaveClass("cursor-pointer");
+    expect(card).toHaveTextContent("Просмотры смотри в «Статистике»");
+    expect(within(card).getByText("«Статистике»").tagName).toBe("SPAN");
+    expect(within(card).getByText("«Статистике»")).toHaveClass("underline");
+    fireEvent.click(card);
+    expect(onOpenStats).toHaveBeenCalledTimes(1);
+  });
 });

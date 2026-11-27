@@ -117,6 +117,7 @@ describe("медиаплан: расчёты", () => {
     expect(parseCabinetSection("?section=mediaplan")).toBe("mediaplan");
     expect(parseCabinetSection("?section=calendar")).toBe("mediaplan");
     expect(parseCabinetSection("?section=library")).toBe("library");
+    expect(parseCabinetSection("?section=stats")).toBe("stats");
     expect(parseCabinetSection("?section=nope")).toBeNull();
     expect(cabinetSectionSearch("?day=2026-11-27", "mediaplan")).toBe("?day=2026-11-27&section=mediaplan");
   });

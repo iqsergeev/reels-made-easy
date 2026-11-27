@@ -1331,7 +1331,7 @@ function CabinetPage() {
     setScreen(next);
     if (typeof window === "undefined") return;
     const section: CabinetSection | null =
-      next === "subscription" || next === "referral"
+      next === "subscription" || next === "referral" || next === "stats"
         ? next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
@@ -1614,7 +1614,7 @@ function CabinetPage() {
         // Старая ссылка на день календаря без ?section= - это день медиаплана.
         setLibraryTab("calendar");
         setScreen("calendar");
-      } else setScreen((cur) => (cur === "subscription" || cur === "referral" || cur === "calendar" ? "chat" : cur));
+      } else setScreen((cur) => (cur === "subscription" || cur === "referral" || cur === "calendar" || cur === "stats" ? "chat" : cur));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -2057,6 +2057,10 @@ function CabinetPage() {
               username={instagram?.username ?? ""}
               accounts={connectedHandles}
               onOpenProfile={openProfile}
+              onOpenStats={() => {
+                go("stats");
+                window.scrollTo({ top: 0 });
+              }}
               onCreate={() => go("start")}
               onAddReels={() => {
                 // Пустой день в календаре → «Студия», вкладка «Ролики с заголовками» (по умолчанию).
