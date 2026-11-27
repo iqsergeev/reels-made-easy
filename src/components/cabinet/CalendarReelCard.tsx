@@ -44,7 +44,7 @@ export function errorLabels(t: {
   };
 }
 
-import { formatSlotStamp } from "@/lib/calendar-slots";
+import { formatSlotTime } from "@/lib/calendar-slots";
 import { publishedStamp } from "@/lib/ready-archive";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
@@ -58,7 +58,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
-import { AccountHandle, type HandleAccount } from "./AccountHandle";
+import { PlatformIcon, type HandleAccount } from "./AccountHandle";
 
 export type CalendarCaptionSaveResult =
   | {
@@ -369,15 +369,11 @@ export function CalendarReelCard({
                     {t.calendar.publish}
                   </Button>
                 )}
-                {!canPublish && onPublish && item.batchId && buttonState === "published" && (
-                  <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
-                    {t.calendar.publishDone}
-                  </Button>
+                {!canPublish && onPublish && item.batchId && buttonState === "published" && !publications.length && (
+                  <PublishStateBadge label={t.calendar.statusChipPublished} />
                 )}
-                {!canPublish && onPublish && item.batchId && buttonState === "scheduled" && (
-                  <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
-                    {t.calendar.publishQueued}
-                  </Button>
+                {!canPublish && onPublish && item.batchId && buttonState === "scheduled" && !publications.length && (
+                  <PublishStateBadge label={t.calendar.publishQueued} />
                 )}
                 {(item.downloadUrl || item.url) && (
                   <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[12px]">
@@ -451,7 +447,7 @@ export function CalendarReelCard({
   return (
     <div
       className={cn(
-        "flex cursor-pointer gap-3 rounded-lg border p-2",
+        "flex cursor-pointer gap-3 rounded-2xl border p-3",
         published || past ? "border-peach bg-accent" : "border-border bg-card",
       )}
       aria-expanded={open}
@@ -635,8 +631,8 @@ export function CalendarReelCard({
             instagram: t.calendar.networkInstagram,
             tiktok: t.calendar.networkTiktok,
             facebook: t.calendar.networkFacebook,
-            published: t.calendar.statusPublished,
-            scheduled: t.calendar.statusScheduled,
+            published: t.calendar.statusChipPublished,
+            scheduled: t.calendar.publishQueued,
             publishing: t.calendar.statusPublishing,
             failed: t.calendar.statusFailed,
             retry: t.calendar.statusRetry,
@@ -648,9 +644,16 @@ export function CalendarReelCard({
           onRetry={(platform) => void sendPublish([platform])}
         />
         {!publications.length && (published || scheduled) && (
-          <div className="mt-1 text-[11px] font-semibold text-brand">
-            {published ? t.calendar.published : t.calendar.scheduled}
-            {published && publishedStamp(item) ? ` · ${formatSlotStamp(publishedStamp(item)!, t.locale)}` : ""}
+          <div className="mt-1.5">
+            <PublishStateBadge
+              label={
+                published
+                  ? publishedStamp(item)
+                    ? `${t.calendar.statusChipPublished} · ${formatSlotTime(publishedStamp(item)!, t.locale)}`
+                    : t.calendar.statusChipPublished
+                  : t.calendar.publishQueued
+              }
+            />
           </div>
         )}
 
@@ -661,15 +664,11 @@ export function CalendarReelCard({
               {t.calendar.publish}
             </Button>
           )}
-          {!canPublish && onPublish && item.batchId && buttonState === "published" && (
-            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
-              {t.calendar.publishDone}
-            </Button>
+          {!canPublish && onPublish && item.batchId && buttonState === "published" && !publications.length && (
+            <PublishStateBadge label={t.calendar.statusChipPublished} />
           )}
-          {!canPublish && onPublish && item.batchId && buttonState === "scheduled" && (
-            <Button type="button" variant="outline" size="sm" className="h-8 px-2.5 text-[12px]" disabled>
-              {t.calendar.publishQueued}
-            </Button>
+          {!canPublish && onPublish && item.batchId && buttonState === "scheduled" && !publications.length && (
+            <PublishStateBadge label={t.calendar.publishQueued} />
           )}
           {(item.downloadUrl || item.url) && (
             <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[12px]">
@@ -778,6 +777,20 @@ export function CalendarReelCard({
 
 
 
+function PublishStateBadge({ label }: { label: string }) {
+  return (
+    <span className="inline-flex h-7 max-w-full items-center rounded-full bg-muted px-2.5 text-[11px] font-semibold text-foreground">
+      {label}
+    </span>
+  );
+}
+
+function platformStatusTime(row: PlatformPublication, locale: string): string {
+  const iso =
+    row.status === "published" ? (row.publishedAt || row.scheduledFor || "") : (row.scheduledFor || "");
+  return iso ? formatSlotTime(iso, locale) : "";
+}
+
 function PlatformPublishStatusList({
   publications,
   locale,
@@ -793,7 +806,7 @@ function PlatformPublishStatusList({
     tiktok: string;
     facebook?: string;
     published: string;
-    scheduled: (when: string) => string;
+    scheduled: string;
     publishing: string;
     failed: string;
     retry: string;
@@ -823,41 +836,50 @@ function PlatformPublishStatusList({
             : row.platform === "facebook"
               ? (labels.facebook ?? "Facebook")
               : labels.tiktok;
-        const when = row.scheduledFor ? formatSlotStamp(row.scheduledFor, locale) : "";
+        const account = accountOf(row);
+        const time = platformStatusTime(row, locale);
+        const chip =
+          row.status === "published"
+            ? time
+              ? `${labels.published} · ${time}`
+              : labels.published
+            : row.status === "scheduled"
+              ? time
+                ? `${labels.scheduled} · ${time}`
+                : labels.scheduled
+              : row.status === "publishing"
+                ? labels.publishing
+                : null;
         return (
-          <li key={`${row.platform}:${row.accountId ?? ""}`} className="text-[11px] leading-snug">
-            <span className="inline-flex min-w-0 flex-wrap items-baseline gap-x-1 font-semibold text-foreground">
-              {accountOf(row) ? <AccountHandle account={accountOf(row)!} compact className="font-semibold" /> : name}
-              :{" "}
+          <li
+            key={`${row.platform}:${row.accountId ?? ""}`}
+            className="flex min-w-0 flex-wrap items-center gap-1.5 text-[11px] leading-snug"
+          >
+            <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-foreground">
+              <PlatformIcon platform={row.platform} />
+              <span className="min-w-0 truncate">{account ? `@${account.username.replace(/^@/, "")}` : name}</span>
             </span>
-            {row.status === "published" ? (
-              <>
-                {row.postUrl ? (
-                  <a
-                    href={row.postUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-brand underline underline-offset-2"
-                  >
-                    {labels.published}
-                    <span className="sr-only">, {labels.openPost}</span>
-                  </a>
-                ) : (
-                  <span className="font-semibold text-brand">{labels.published}</span>
-                )}
-                {(row.publishedAt || row.scheduledFor) && (
-                  <span className="text-muted-foreground">
-                    {` · ${formatSlotStamp(row.publishedAt || row.scheduledFor || "", locale)}`}
-                  </span>
-                )}
-              </>
-            ) : row.status === "scheduled" ? (
-              <span className="font-semibold text-brand">{labels.scheduled(when)}</span>
-            ) : row.status === "publishing" ? (
-              <span className="font-semibold text-brand">{labels.publishing}</span>
+            {row.status === "published" && chip ? (
+              row.postUrl ? (
+                <a
+                  href={row.postUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-6 max-w-full items-center rounded-full bg-muted px-2 text-[10px] font-semibold text-foreground hover:bg-muted/80"
+                >
+                  {chip}
+                  <span className="sr-only">, {labels.openPost}</span>
+                </a>
+              ) : (
+                <PublishStateBadge label={chip} />
+              )
+            ) : row.status === "scheduled" || row.status === "publishing" ? (
+              <PublishStateBadge label={chip ?? labels.scheduled} />
             ) : (
-              <span className="text-destructive">
-                <span className="font-semibold">{labels.failed}</span>
+              <span className="min-w-0 text-destructive">
+                <span className="inline-flex h-6 items-center rounded-full bg-destructive/10 px-2 text-[10px] font-semibold">
+                  {labels.failed}
+                </span>
                 {` - ${publishErrorMessage(row.error, labels.errors)}`}
                 {canRetry ? (
                   <>

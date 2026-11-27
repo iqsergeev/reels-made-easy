@@ -77,6 +77,9 @@ describe("AutopostCalendar day screen", () => {
     fireEvent.click(dayCell(16));
 
     expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
+    const dayScreen = screen.getByTestId("mediaplan-day");
+    expect(dayScreen).toBeInTheDocument();
+    expect(dayScreen.className).not.toMatch(/max-w-\[420px\]/);
     expect(screen.queryByText("Хук про Челентано")).toBeNull();
     expect(screen.queryByText("Хук из галереи")).toBeNull();
     expect(screen.getByText("Охватный")).toBeInTheDocument();
