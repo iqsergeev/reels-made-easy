@@ -517,9 +517,8 @@ export function ReachStudioView({
 
       {locked && (
         <>
-          {/* Одна плашка вместо кнопки сборки: на телефоне вплотную к нижнему меню. Запас снизу, чтобы не закрывала конец. */}
-          <div className="h-16 lg:hidden" aria-hidden="true" />
-          <SubscribeBar aboveTabBar stickyCta onSubscribe={onOpenPlan} />
+          {/* Одна плашка вместо кнопки сборки - в потоке страницы, ничего не перекрывает. */}
+          <SubscribeBar placement="inline" stickyCta onSubscribe={onOpenPlan} />
         </>
       )}
 

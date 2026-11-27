@@ -70,12 +70,13 @@ export const cabinetPrimaryPillClass =
 export { Button, buttonVariants };
 
 /**
- * Липкая панель с главной кнопкой раздела (собрать ролики) внизу экрана: на телефоне
- * над нижней панелью вкладок, на компьютере у нижнего края. --cta-stack - высота
- * плашки «Оформить подписку», если она тоже прилипла снизу (ставит кабинет).
+ * Липкая панель с главной кнопкой раздела (собрать ролики) у низа прокручиваемой области
+ * кабинета. Под ней всегда своя строка колонки - поле «Напиши тут» (а плашка подписки,
+ * пока эта кнопка на экране, не показывается), поэтому без отступа под safe-area: иначе
+ * кнопка висит над полем с пустотой.
  */
 export const cabinetStickyBarClass =
-  "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-[calc(0.5rem+var(--cta-stack,0px)+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+var(--cta-stack,0px))]";
+  "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-2 lg:bottom-4";
 
 /** Та же липкая панель без нижних вкладок (воронка нового пользователя): у самого низа экрана. */
 export const funnelStickyBarClass =

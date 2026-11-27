@@ -715,8 +715,9 @@ export const ru = {
   queue: {
     building: "Собираем ролики",
     queued: "Ролики в очереди",
+    /** n - роликов в сборке (по одному на хук), а не подложек: одна подложка с 3 хуками - 3 ролика. */
     batchFrom: (time: string, n: number) =>
-      `Сборка от ${time} · ${n} ${backingWord(n)}`,
+      `Сборка от ${time} · ${n} ${reelWord(n)}`,
     montage: "Монтаж",
     inQueue: (pos: number) => `В очереди${pos > 1 ? ` · ${pos}-я` : ""}`,
     refresh: "Обновить",

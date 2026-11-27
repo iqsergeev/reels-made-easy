@@ -8,7 +8,7 @@ function renderBar() {
   const onSubscribe = vi.fn();
   render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <SubscribeBar aboveTabBar onSubscribe={onSubscribe} />
+      <SubscribeBar onSubscribe={onSubscribe} />
     </LangProvider>,
   );
   return { onSubscribe };
@@ -34,14 +34,29 @@ describe("SubscribeBar", () => {
     expect(onSubscribe).toHaveBeenCalledOnce();
   });
 
-  it("sits above the bottom bar on mobile and desktop without colliding with it", () => {
+  it("is a plain block, never sticky or floating over content", () => {
     renderBar();
     const region = screen.getByRole("region");
-    const sticky = region.parentElement!;
-    expect(sticky.className).toContain("bottom-[calc(4.5rem+env(safe-area-inset-bottom))]");
-    expect(sticky.className).toContain("lg:bottom-20");
-    expect(sticky.className).toContain("sticky");
+    const wrap = region.parentElement!;
+    expect(wrap).toHaveAttribute("data-placement", "docked");
+    expect(wrap.className).not.toMatch(/sticky|fixed|bottom-/);
     expect(region.className).toMatch(/rounded-xl/);
     expect(TAB_BAR_HEIGHT_PX).toBe(61);
+  });
+});
+
+describe("useTextInputFocused helpers", () => {
+  it("treats only editable text fields as keyboard fields", async () => {
+    const { isTextEntry } = await import("@/lib/use-input-focus");
+    const input = document.createElement("input");
+    expect(isTextEntry(input)).toBe(true);
+    input.readOnly = true;
+    expect(isTextEntry(input)).toBe(false);
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    expect(isTextEntry(box)).toBe(false);
+    expect(isTextEntry(document.createElement("textarea"))).toBe(true);
+    expect(isTextEntry(document.createElement("button"))).toBe(false);
+    expect(isTextEntry(null)).toBe(false);
   });
 });

@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.86",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Плашка «Оформить подписку» больше не наезжает на карточки: она стоит прямо над полем «Напиши тут», а пока открыта клавиатура, прячется",
+        "В строке сборки теперь число роликов, а не подложек: одна подложка с тремя хуками - «3 ролика»",
+      ],
+      en: [
+        "The «Subscribe» bar no longer covers cards: it sits right above the «Write here» field and hides while the keyboard is open",
+        "The build line now shows the number of reels, not clips: one clip with three hooks is «3 reels»",
+      ],
+    },
+  },
+  {
     version: "1.85",
     date: "2026-11-27",
     bullets: {

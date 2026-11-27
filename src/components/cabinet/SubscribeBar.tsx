@@ -6,18 +6,18 @@ import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 
 /**
- * Липкая плашка «Оформить подписку» внизу кабинета — для всех без активной подписки.
- * Живёт внутри <main>: на компьютере прилипает к низу области контента и не заходит
- * на боковое меню; на телефоне прижата вплотную к нижней панели разделов (без зазора,
- * с учётом safe-area) и тянется на всю ширину экрана.
- * На телефоне main даёт запас снизу (pb), поэтому плашка не перекрывает конец контента.
+ * Плашка «Оформить подписку» для всех без активной подписки. Контент она не перекрывает:
+ * - "docked" (по умолчанию): кабинет ставит её вне прокручиваемого <main>, отдельной строкой
+ *   колонки прямо над полем «Напиши тут» - без зазора и без наезда на карточки. Высота
+ *   колонки идёт по visualViewport, поэтому с клавиатурой iPhone она тоже остаётся над ней;
+ * - "inline": обычный блок в потоке страницы (например, вместо кнопки сборки в «Охватных»).
  */
 export function SubscribeBar({
-  aboveTabBar,
+  placement = "docked",
   onSubscribe,
   stickyCta = false,
 }: {
-  aboveTabBar: boolean;
+  placement?: "docked" | "inline";
   onSubscribe: () => void;
   /** Плашка стоит вместо липкой кнопки раздела: общая плашка кабинета тогда прячется. */
   stickyCta?: boolean;
@@ -26,14 +26,8 @@ export function SubscribeBar({
   const t = useT();
   return (
     <div
-      className={cn(
-        "z-40 min-w-0",
-        aboveTabBar
-          ? // Телефон: fixed у нижнего края во всю ширину экрана (нижней панели разделов больше нет) -
-            // без зазора, даже когда контента мало. Компьютер: как раньше, sticky у низа контента.
-            "sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] mt-8 w-full max-w-full lg:bottom-20"
-          : "sticky mt-8 w-full max-w-full bottom-[calc(8px+env(safe-area-inset-bottom))] lg:bottom-4",
-      )}
+      data-placement={placement}
+      className={cn("relative min-w-0 w-full max-w-full", placement === "inline" && "mt-8")}
       {...(stickyCta ? { "data-sticky-cta": "" } : {})}
     >
       <div
@@ -41,9 +35,7 @@ export function SubscribeBar({
         aria-label={t.subscribeBar.aria}
         className={cn(
           "flex w-full min-w-0 max-w-full items-center gap-3 border-peach/60 bg-card/95 backdrop-blur md:p-2.5 md:pl-4",
-          aboveTabBar
-            ? "rounded-xl border p-2.5 pl-4 shadow-card"
-            : "rounded-xl border p-1.5 shadow-card",
+          "rounded-xl border p-2 pl-3 shadow-card md:pl-4",
         )}
       >
         {/* На телефоне — только кнопка: текст не помещается рядом и съедает высоту над панелью. */}

@@ -746,7 +746,7 @@ export const en: CabinetDict = {
   queue: {
     building: "Making your reels",
     queued: "Reels are queued",
-    batchFrom: (time, n) => `Build from ${time} · ${n} ${backingWord(n)}`,
+    batchFrom: (time, n) => `Build from ${time} · ${n} ${reelWord(n)}`,
     montage: "Editing",
     inQueue: (pos) => `Queued${pos > 1 ? ` · #${pos}` : ""}`,
     refresh: "Refresh",
