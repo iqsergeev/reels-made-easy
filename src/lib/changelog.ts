@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.90",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["В «Медиаплане» экран дня на телефоне открывается сверху: кнопка «Назад» и дата не прячутся под шапкой"],
+      en: ["In the media plan, the day screen on a phone opens from the top: the Back button and the date no longer hide under the header"],
+    },
+  },
+  {
     version: "1.89",
     date: "2026-11-27",
     bullets: {

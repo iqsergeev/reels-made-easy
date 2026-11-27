@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
@@ -34,6 +34,21 @@ import { publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan"
 /** Экран "calendar": «Библиотека» (ready; archive - старый адрес фильтра «Вышли») и «Медиаплан» (calendar). */
 export type LibraryTab = "ready" | "calendar" | "archive";
 export const LIBRARY_TABS: readonly LibraryTab[] = ["ready", "calendar", "archive"];
+
+
+/** Кабинет крутится во внутреннем main, не в window: иначе шапка дня на телефоне уезжает под верхнюю панель. */
+export function scrollCabinetMainToTop() {
+  if (typeof window === "undefined") return;
+  window.scrollTo({ top: 0 });
+  const start =
+    document.querySelector("[data-testid=mediaplan-day]") ?? document.querySelector("main");
+  let el: HTMLElement | null = start instanceof HTMLElement ? start : document.body;
+  while (el) {
+    const cs = getComputedStyle(el);
+    if (/(auto|scroll)/.test(cs.overflowY)) el.scrollTo({ top: 0 });
+    el = el.parentElement;
+  }
+}
 
 function historyDay(state: unknown): string | null {
   if (!state || typeof state !== "object") return null;
@@ -216,10 +231,14 @@ export function AutopostCalendar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useLayoutEffect(() => {
+    if (openDay) scrollCabinetMainToTop();
+  }, [openDay]);
+
   const openDayScreen = (date: string) => {
     setSlotsEditor(null);
     setOpenDay(date);
-    window.scrollTo({ top: 0 });
+    scrollCabinetMainToTop();
     if (typeof window === "undefined") return;
     if (parseCalendarDay(window.location.search) === date) return;
     window.history.pushState(

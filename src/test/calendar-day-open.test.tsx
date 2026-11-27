@@ -5,7 +5,7 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/posting-slots.functions", () => ({ savePostingSlots: vi.fn() }));
 vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
 
-import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
+import { AutopostCalendar, scrollCabinetMainToTop } from "@/components/cabinet/AutopostCalendar";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { LangProvider } from "@/lib/i18n";
 
@@ -130,5 +130,21 @@ describe("AutopostCalendar day screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Добавить ролики" }));
     expect(onAddReels).toHaveBeenCalledTimes(1);
     expect(window.location.search).toBe("?day=2026-11-20");
+  });
+
+  it("scrolls the overflow parent to the top when the day screen opens", () => {
+    const scroller = document.createElement("div");
+    Object.defineProperty(scroller, "scrollHeight", { value: 2000, configurable: true });
+    Object.defineProperty(scroller, "clientHeight", { value: 600, configurable: true });
+    scroller.style.overflowY = "auto";
+    const day = document.createElement("div");
+    day.setAttribute("data-testid", "mediaplan-day");
+    scroller.appendChild(day);
+    document.body.appendChild(scroller);
+    const scrollTo = vi.fn();
+    scroller.scrollTo = scrollTo;
+    scrollCabinetMainToTop();
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+    scroller.remove();
   });
 });
