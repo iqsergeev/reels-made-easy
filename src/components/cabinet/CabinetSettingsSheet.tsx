@@ -9,13 +9,12 @@ import { cn } from "@/lib/utils";
 import { AccountSettings } from "./AccountSettings";
 import { ChangelogPage, VersionRow } from "./ChangelogPage";
 import { LanguageSettings } from "./LanguageSettings";
-import { ReferralCard } from "./ReferralCard";
 import { ThemePicker } from "./ThemePicker";
 
 /**
  * Настройки кабинета в формате Grok: выезжают шестерёнкой снизу боковой панели,
  * кружка аккаунта больше нет. Сверху карточка аккаунта, в группе «Аккаунт» - выход,
- * внизу - версия. Тема, язык, направление и реферальная ссылка - здесь же.
+ * внизу - версия. Тема и язык - здесь же. «Пригласи друга» - отдельный раздел кабинета.
  */
 export function SettingsGearButton({ onClick, className }: { onClick: () => void; className?: string }) {
   const t = useT();
@@ -42,7 +41,6 @@ export function CabinetSettingsSheet({
   onSubscription,
   passwordReset = false,
   verifyToken = null,
-  showReferral = true,
   focus,
   openChangelog = false,
 }: {
@@ -51,7 +49,6 @@ export function CabinetSettingsSheet({
   onSubscription?: (() => void) | undefined;
   passwordReset?: boolean;
   verifyToken?: string | null;
-  showReferral?: boolean;
   focus?: "email" | "password" | "direction" | "language" | null;
   openChangelog?: boolean;
 }) {
@@ -113,7 +110,7 @@ export function CabinetSettingsSheet({
         role="dialog"
         aria-modal="true"
         aria-label={t.settings.title}
-        className="absolute inset-y-0 right-0 flex w-[min(100vw,420px)] flex-col border-l border-border bg-background shadow-2xl"
+        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl sm:w-[420px] sm:border-l sm:border-border"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-[17px] font-semibold">{t.settings.title}</h2>
@@ -183,11 +180,6 @@ export function CabinetSettingsSheet({
                 </div>
               </section>
 
-              {showReferral !== false && (
-                <div className="mt-6">
-                  <ReferralCard />
-                </div>
-              )}
 
               <div className="mt-8 border-t border-border pt-4">
                 <VersionRow onOpen={() => setChangelog(true)} />

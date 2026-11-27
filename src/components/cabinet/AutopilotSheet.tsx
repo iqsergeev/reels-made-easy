@@ -36,7 +36,7 @@ export function AutopilotSheet({
         role="dialog"
         aria-modal="true"
         aria-label={t.backings.autopilot}
-        className="absolute inset-y-0 right-0 flex w-[min(100vw,420px)] flex-col border-l border-border bg-background shadow-2xl"
+        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl sm:w-[420px] sm:border-l sm:border-border"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-[17px] font-semibold">{t.backings.autopilot}</h2>

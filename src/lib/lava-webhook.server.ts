@@ -64,7 +64,7 @@ export function isAddonOffer(offer: string | null | undefined, addonOfferName: s
   return Boolean(a && b && a === b);
 }
 
-/** Успешная оплата подписки - для начисления пригласившему (50%). */
+/** Успешная оплата (подписка, продление, доплата за аккаунт) - для начисления пригласившему (20%). */
 export type PaidEvent = {
   email: string;
   paymentId: string;
@@ -90,8 +90,8 @@ type Dependencies = {
   apply: (update: SubscriptionUpdate) => Promise<string | null>;
   /**
    * Доплата за аккаунт: ищет событие среди своих контрактов доплат. 'not_addon' - это не доплата,
-   * событие идёт в основную подписку. Доплата никогда не трогает profiles.subscription_* и не
-   * даёт реферальных начислений.
+   * событие идёт в основную подписку. Доплата никогда не трогает profiles.subscription_*;
+   * пригласившему с неё, как и с подписки, начисляется процент (onPaid).
    */
   applyAddon?: ((update: AddonUpdate) => Promise<string | null>) | undefined;
   /** Название оффера доплаты из app_settings.account_addon. */
@@ -187,7 +187,11 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
       if (addon.p_by_offer) return new Response("Addon storage unavailable", { status: 503 });
     } else {
       const addonResult = await deps.applyAddon(addon);
-      if (addonResult !== "not_addon") return addonResponse(addonResult);
+      if (addonResult !== "not_addon") {
+        // Доплата за аккаунт - тоже оплата друга: 20% пригласившему, как и с подписки.
+        if (addonResult === "applied" || addonResult === "duplicate_or_older") await rewardReferrer(paid, deps);
+        return addonResponse(addonResult);
+      }
       // Оффер доплаты, но хранилища доплат нет - не трогаем подписку, lava.top повторит позже.
       if (addon.p_by_offer) return new Response("Addon storage unavailable", { status: 503 });
     }
@@ -196,15 +200,21 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
   // Keep retries available if payment arrived before the buyer registered.
   if (result === "user_not_found") return new Response("Account not found", { status: 409 });
   if (result !== "applied" && result !== "duplicate_or_older") return new Response("Update failed", { status: 500 });
-  if (paid && deps.onPaid) {
-    // Начисление идемпотентно по id платежа (contractId), повтор вебхука второй раз не начислит.
-    try {
-      await deps.onPaid(paid);
-    } catch {
-      console.error("referral earning failed");
-    }
-  }
+  await rewardReferrer(paid, deps);
   return new Response("OK", { status: 200 });
+}
+
+/**
+ * Начисление пригласившему после выданного доступа. Идемпотентно по id платежа (contractId):
+ * повтор вебхука второй раз не начислит. Ошибка не меняет ответ вебхука.
+ */
+async function rewardReferrer(paid: PaidEvent | null, deps: Dependencies): Promise<void> {
+  if (!paid || !deps.onPaid) return;
+  try {
+    await deps.onPaid(paid);
+  } catch {
+    console.error("referral earning failed");
+  }
 }
 
 function uniqueIds(ids: (string | null | undefined)[]): string[] {

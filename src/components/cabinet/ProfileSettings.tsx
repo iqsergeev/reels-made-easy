@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
-import { ReferralCard } from "./ReferralCard";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
@@ -40,8 +39,6 @@ export type ProfileSettingsProps = {
   igAddon?: SocialAddonState | undefined;
   /** «Выбрать тариф» в «Соцсетях», пока подписки нет и подключать сети нельзя. */
   onOpenPlan?: () => void;
-  /** false - не грузить реферальный блок (тесты без сервера). */
-  showReferral?: boolean;
   /** «Пройти онбординг заново»: открывает онбординг-чат поверх кабинета. */
   onRerunOnboarding?: (() => void) | undefined;
   /** «Уточнить»: открыть шаг уточнения пройденного чата. */
@@ -141,7 +138,6 @@ export function ProfileSettings(p: ProfileSettingsProps) {
       </div>
 
       {/* Реферальная ссылка - только у тех, кому её включили; у остальных блока нет. */}
-      {p.showReferral !== false && <ReferralCard />}
     </>
   );
 }

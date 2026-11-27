@@ -662,6 +662,7 @@ export type Database = {
       }
       referrers: {
         Row: {
+          clicks: number
           code: string
           created_at: string
           email: string
@@ -670,6 +671,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          clicks?: number
           code?: string
           created_at?: string
           email: string
@@ -678,6 +680,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          clicks?: number
           code?: string
           created_at?: string
           email?: string
@@ -986,16 +989,31 @@ export type Database = {
         }
         Returns: string
       }
+      referral_history: {
+        Args: never
+        Returns: {
+          created_at: string
+          currency: string
+          event_type: string
+          friend: string
+          payment_amount: number
+          reward_amount: number
+        }[]
+      }
       referral_summary: {
         Args: never
         Returns: {
           balance: number
+          clicks: number
           code: string
           currency: string
+          earned: number
           invited: number
           paid: number
+          reward_percent: number
         }[]
       }
+      track_referral_click: { Args: { p_code: string }; Returns: boolean }
       set_profile_autopilot_music: {
         Args: {
           p_artist: string

@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.82",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Под тумблером автопилота появилась кнопка «Пригласить друга»: там твоя ссылка, переходы, регистрации, оплатившие и баланс",
+        "С каждой оплаты друга - первой, продлений и доп. аккаунтов - тебе на баланс приходит 20%",
+        "Настройки на телефоне открываются на всю ширину, без серой полосы слева",
+      ],
+      en: [
+        "A new «Invite a friend» button under the autopilot switch: your link, visits, sign-ups, paying friends and balance",
+        "You get 20% of every payment your friend makes - the first one, renewals and extra accounts",
+        "Settings on phones now open full width, without the grey strip on the left",
+      ],
+    },
+  },
+  {
     version: "1.81",
     date: "2026-11-27",
     bullets: {

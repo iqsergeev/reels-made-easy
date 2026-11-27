@@ -344,6 +344,13 @@
       "when": 1795021000048,
       "tag": "0048_chat_reset_epoch",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1795022000049,
+      "tag": "0049_referral_everyone",
+      "breakpoints": true
     }
   ]
 }
