@@ -1082,6 +1082,7 @@ export const en: CabinetDict = {
     slots: (times) => `Slots: ${times} Moscow time`,
     feedTitle: "How your feed will look",
     feedLead: "Profile grid, newest on top",
+    feedNoHandle: "your profile",
     feedEmpty: "A preview of your feed will appear here",
     feedPlanned: "planned",
     emptyTitle: "Your media plan is empty",

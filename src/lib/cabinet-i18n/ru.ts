@@ -1056,6 +1056,7 @@ export const ru = {
     slots: (times: string) => `Слоты: ${times} по Москве`,
     feedTitle: "Как встанет в ленте",
     feedLead: "Сетка профиля, новые сверху",
+    feedNoHandle: "твой профиль",
     feedEmpty: "Здесь появится превью твоей ленты",
     feedPlanned: "в плане",
     emptyTitle: "Медиаплан пока пустой",

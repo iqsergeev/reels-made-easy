@@ -159,7 +159,7 @@ export function LibraryGrid({
     const day = dayKeyOf(it.scheduledFor);
     return (
       <div className="flex min-w-0 flex-col gap-3" data-testid="library-panel">
-        <div className="mx-auto aspect-[9/16] w-full max-w-[min(300px,30dvh)] overflow-hidden rounded-2xl bg-black lg:max-w-[300px]">
+        <div className="mx-auto aspect-[9/16] w-full max-w-[min(300px,30dvh)] overflow-hidden rounded-2xl bg-black lg:max-w-[min(240px,26dvh)]">
           {it.url ? (
             <ReelPosterPreview
               key={it.id}
@@ -356,7 +356,7 @@ export function LibraryGrid({
 
         {desktop && (
           <aside
-            className="min-w-0 self-start rounded-2xl border border-border bg-card p-3 lg:sticky lg:top-4"
+            className="min-w-0 self-start overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-3 lg:sticky lg:top-4 lg:max-h-[calc(var(--vvh,100dvh)-8rem)]"
             aria-label={l.actionsLabel}
           >
             {selected ? (
