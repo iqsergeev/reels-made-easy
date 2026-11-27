@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.96",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "На главной фото и видео больше не выталкивают текст при загрузке - для них сразу зарезервировано место",
+        "Первый экран на iPhone больше не меняет высоту, когда панель Safari прячется или появляется",
+      ],
+      en: [
+        "Photos and videos on the homepage no longer push the text down while they load - their space is reserved from the start",
+        "The first screen on iPhone no longer changes height when the Safari toolbar hides or shows",
+      ],
+    },
+  },
+  {
     version: "1.95",
     date: "2026-11-27",
     bullets: {

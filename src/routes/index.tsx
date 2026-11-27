@@ -7,6 +7,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
+import { LandingMedia } from "@/components/landing/LandingMedia";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
 import { HOME_OG_IMAGE, langFromHeadMatches, pageHead } from "@/lib/page-meta";
@@ -63,7 +64,7 @@ function Landing() {
   const c = useContent();
   const { forWho, steps, results, getItems, faq } = c;
   return (
-    <div className="cinematic-site min-h-screen overflow-x-hidden">
+    <div className="cinematic-site min-h-svh overflow-x-hidden">
       {/* Header */}
       {/* На телефоне всё умещается в одну низкую строку: логотип слева, справа
           вход, регистрация и переключатели. На десктопе к ним добавляется
@@ -92,10 +93,11 @@ function Landing() {
         </div>
       </header>
 
-      {/* Hero занимает ровно первый экран (100svh/100dvh). Отступы оставляют
-          место под закреплённое меню и нижнюю кнопку «Начать бесплатно»,
-          чтобы контент блока целиком влазил в видимую область, а следующий
-          блок не выглядывал. */}
+      {/* Hero занимает первый экран по стабильной svh, не по динамической
+          высоте: панель Safari не должна менять высоту блока и сдвигать всё ниже.
+          Отступы оставляют место под закреплённое меню и нижнюю кнопку
+          «Начать бесплатно», чтобы контент блока целиком влазил в видимую
+          область, а следующий блок не выглядывал. */}
       <section className="cinematic-hero px-5 text-center">
         <div className="hero-inner mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
@@ -168,15 +170,21 @@ function Landing() {
               💬 {c.codeWord} <b>{c.codeValue}</b>
             </span>
           ))}
-          <video
-            src={reel1.url}
-            poster={reelPoster1.url}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="gallery-phone relative z-10 mx-auto h-full w-auto rounded-[1.6rem] border-4 border-ink-foreground object-cover shadow-soft"
-          />
+          <LandingMedia
+            ratio="9/16"
+            className="gallery-phone relative z-10 mx-auto h-full w-fit rounded-[1.6rem] border-4 border-ink-foreground shadow-soft"
+          >
+            <video
+              src={reel1.url}
+              poster={reelPoster1.url}
+              width={540}
+              height={960}
+              autoPlay
+              muted
+              loop
+              playsInline
+            />
+          </LandingMedia>
         </div>
         <h2 className="mx-auto mt-10 max-w-3xl text-3xl font-bold text-ink-foreground sm:text-5xl">
           {c.galleryTitle}
@@ -190,17 +198,23 @@ function Landing() {
               [reel1, reelPoster1],
             ] as const
           ).map(([v, p], i) => (
-            <video
+            <LandingMedia
               key={i}
-              src={v.url}
-              poster={p.url}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className={`aspect-[9/16] w-full rounded-3xl bg-muted object-cover shadow-soft ${i === 2 ? "hidden sm:block" : ""}`}
-            />
+              ratio="9/16"
+              className={`w-full rounded-3xl shadow-soft ${i === 2 ? "hidden sm:block" : ""}`}
+            >
+              <video
+                src={v.url}
+                poster={p.url}
+                width={540}
+                height={960}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+              />
+            </LandingMedia>
           ))}
         </div>
       </section>
@@ -293,28 +307,39 @@ function Landing() {
           </p>
           <p className="mt-4 text-muted-foreground">{c.activityNote}</p>
         </div>
-        <video
-          src={activityVideo.url}
-          poster={activityPoster.url}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          className="mx-auto aspect-[9/18.4] w-full max-w-xs rounded-[2rem] border-4 border-border bg-muted object-cover shadow-soft"
-        />
+        <LandingMedia
+          ratio="9/18.4"
+          className="mx-auto w-full max-w-xs rounded-[2rem] border-4 border-border shadow-soft"
+        >
+          <video
+            src={activityVideo.url}
+            poster={activityPoster.url}
+            width={432}
+            height={884}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+          />
+        </LandingMedia>
       </section>
 
       {/* 10-day stats */}
       <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2">
-        <img
-          src={accountStats.url}
-          alt={c.statsAlt}
-          loading="lazy"
-          width={886}
-          height={1920}
-          className="order-2 mx-auto w-full max-w-xs rounded-[2rem] border-4 border-border bg-muted shadow-soft md:order-1"
-        />
+        <LandingMedia
+          ratio="886/1920"
+          className="order-2 mx-auto w-full max-w-xs rounded-[2rem] border-4 border-border shadow-soft md:order-1"
+        >
+          <img
+            src={accountStats.url}
+            alt={c.statsAlt}
+            loading="lazy"
+            width={886}
+            height={1920}
+            decoding="async"
+          />
+        </LandingMedia>
         <div className="order-1 md:order-2">
           <p className="eyebrow">{c.statsEyebrow}</p>
           <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.statsTitle}</h2>
@@ -401,17 +426,23 @@ function Landing() {
               [meme3, memePoster3],
             ] as const
           ).map(([v, p], i) => (
-            <video
+            <LandingMedia
               key={i}
-              src={v.url}
-              poster={p.url}
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              className="aspect-[9/16] w-full rounded-2xl bg-muted object-cover shadow-soft sm:rounded-3xl"
-            />
+              ratio="9/16"
+              className="w-full rounded-2xl shadow-soft sm:rounded-3xl"
+            >
+              <video
+                src={v.url}
+                poster={p.url}
+                width={720}
+                height={1280}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="metadata"
+              />
+            </LandingMedia>
           ))}
         </div>
         <p className="mt-4 text-sm text-muted-foreground">{c.memesDemoNote}</p>
