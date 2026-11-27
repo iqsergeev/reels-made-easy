@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
@@ -113,6 +113,7 @@ import { NO_FEATURES, VIEW_AS_USER_KEY, effectiveFeatures, parseViewAs, type Use
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
+import { useMediaQuery, useTextInputFocused } from "@/lib/use-input-focus";
 import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
 import { canShowSubscribeCta, hasUploadedBatch, subscribeBarAllowedOn } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
@@ -1479,6 +1480,11 @@ function CabinetPage() {
   const mainRef = useRef<HTMLElement | null>(null);
   // Пока на экране своя основная кнопка («Собрать…», «Создать видео»), вторую плашку не ставим.
   const stickyCtaShown = useStickyCtaPresent(mainRef);
+  /** Нижняя панель «Напиши тут» (на всех экранах, кроме чата и онбординга). */
+  const bottomBarShown = loaded && screen !== "chat" && screen !== "onboard" && !settingsOpen;
+  /** Фокус в поле ввода: на телефоне это значит, что открыта клавиатура. */
+  const typing = useTextInputFocused();
+  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const subscribeBarShown =
     loaded &&
     plan !== "active" &&
@@ -1742,8 +1748,6 @@ function CabinetPage() {
                 ),
             screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
           )}
-          // Липкая кнопка «Собрать» встаёт над плашкой «Оформить подписку», а не под неё.
-          style={subscribeBarShown ? ({ "--cta-stack": "64px" } as CSSProperties) : undefined}
         >
           <div className={cn(screen === "chat" && payment !== "none" && "mx-auto max-w-[640px] px-4 pt-4")}>
             <PaymentBanner state={payment} email={email} onNext={() => go("chat")} />
@@ -2303,12 +2307,25 @@ function CabinetPage() {
 
           {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
 
-          {subscribeBarShown && (
-            <SubscribeBar aboveTabBar onSubscribe={openPaywall} />
-          )}
         </main>
+        {/* Плашка подписки - отдельная строка колонки между контентом и полем «Напиши тут»:
+            контент прокручивается над ней и не перекрывается. Пока на телефоне открыта клавиатура,
+            плашку прячем, чтобы над клавиатурой оставалось место. */}
+        {subscribeBarShown && !(typing && !isDesktop) && (
+          <div
+            data-testid="subscribe-dock"
+            className={cn(
+              "relative z-[70] shrink-0 px-3 pt-2 lg:px-6",
+              !bottomBarShown && "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+            )}
+          >
+            <div className="mx-auto w-full max-w-3xl">
+              <SubscribeBar onSubscribe={openPaywall} />
+            </div>
+          </div>
+        )}
         {/* Нижняя панель - единственный вход в чат из других разделов, в том числе в режиме «как пользователь». view-as её не прячет. */}
-        {loaded && screen !== "chat" && screen !== "onboard" && !settingsOpen && (
+        {bottomBarShown && (
           <CabinetBottomBar
             onOpenChat={() => sendToChat("", false)}
             onSendToChat={sendToChat}

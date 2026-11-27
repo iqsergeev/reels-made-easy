@@ -198,11 +198,12 @@ describe("ReachStudioView", () => {
     const tile = screen.getByRole("button", { name: ru.reach.watchTemplate("Как я нашёл клиентов") });
     expect(tile).not.toBeDisabled();
     expect(tile).not.toHaveAttribute("aria-pressed");
-    // Одна плашка «Оформить подписку» вместо кнопки сборки, прикреплена к нижнему меню.
+    // Одна плашка «Оформить подписку» вместо кнопки сборки - в потоке страницы, ничего не перекрывает.
     const subscribe = screen.getByRole("button", { name: /Оформить подписку/i });
     const bar = subscribe.closest("[role=region]")!.parentElement!;
     expect(bar).toHaveAttribute("data-sticky-cta");
-    expect(bar.className).toContain("bottom-[calc(4.5rem+env(safe-area-inset-bottom))]");
+    expect(bar).toHaveAttribute("data-placement", "inline");
+    expect(bar.className).not.toMatch(/sticky|fixed/);
     fireEvent.click(subscribe);
     expect(onOpenPlan).toHaveBeenCalled();
     fireEvent.click(tile);

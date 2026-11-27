@@ -6,11 +6,12 @@ import { en } from "@/lib/cabinet-i18n/en";
 import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
 
 describe("тексты после E2E-теста", () => {
-  it("склоняет подложки в строке сборки", () => {
-    expect(ru.queue.batchFrom("01:05", 1)).toBe("Сборка от 01:05 · 1 подложка");
-    expect(ru.queue.batchFrom("01:05", 2)).toBe("Сборка от 01:05 · 2 подложки");
-    expect(ru.queue.batchFrom("01:05", 5)).toBe("Сборка от 01:05 · 5 подложек");
-    expect(ru.queue.batchFrom("01:05", 21)).toBe("Сборка от 01:05 · 21 подложка");
+  it("в строке сборки считает ролики (по одному на хук), а не подложки", () => {
+    expect(ru.queue.batchFrom("01:05", 1)).toBe("Сборка от 01:05 · 1 ролик");
+    expect(ru.queue.batchFrom("01:05", 3)).toBe("Сборка от 01:05 · 3 ролика");
+    expect(ru.queue.batchFrom("01:05", 5)).toBe("Сборка от 01:05 · 5 роликов");
+    expect(ru.queue.batchFrom("01:05", 21)).toBe("Сборка от 01:05 · 21 ролик");
+    expect(en.queue.batchFrom("01:05", 3)).toBe("Build from 01:05 · 3 reels");
   });
 
   it("после сборки охватных ведёт в «Календарь», без убранного раздела «Готовые ролики»", () => {
