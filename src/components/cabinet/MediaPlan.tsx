@@ -9,7 +9,7 @@ import {
   PLAN_PLATFORMS,
   countAllByDay,
   countByDay,
-  countPlacements,
+  countForTab,
   countdownParts,
   dayKeyOf,
   feedOrder,
@@ -85,7 +85,7 @@ export function MediaPlan({
     [items, tab, connected],
   );
   const planCount = (pl: PlanTab) =>
-    countPlacements(items, connected, (it) => isInPlan(it, nowMs) && matchesTab(it, pl, connected));
+    countForTab(items, connected, pl, (it) => isInPlan(it, nowMs));
 
   const next = nextOut(tabItems, nowMs);
   const last = lastOut(tabItems, nowMs);
@@ -223,7 +223,7 @@ export function MediaPlan({
         >
           <div className={label}>{m.planTitle}</div>
           <div className="mt-1.5 text-[17px] font-semibold">
-            {m.planCount(countPlacements(inPlan, connected))}
+            {m.planCount(countForTab(inPlan, connected, tab))}
           </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {last
@@ -239,7 +239,7 @@ export function MediaPlan({
         >
           <div className={label}>{m.outTitle}</div>
           <div className="mt-1.5 text-[17px] font-semibold">
-            {m.planCount(countPlacements(published, connected))}
+            {m.planCount(countForTab(published, connected, tab))}
           </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {published.length === 0

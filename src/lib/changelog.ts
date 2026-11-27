@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.92",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["Во вкладках Instagram и TikTok число «в плане» снова только по этой площадке: один ролик в обеих сетях считается как 1, а не как 2"],
+      en: ["On the Instagram and TikTok tabs, the Planned count is only for that platform again: a reel going to both networks counts as 1, not 2"],
+    },
+  },
+  {
     version: "1.91",
     date: "2026-11-27",
     bullets: {
