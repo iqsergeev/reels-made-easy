@@ -106,6 +106,10 @@ export type CalendarReelCardProps = {
   music?: InstagramMusicApi;
   /** tile - превью 9:16 в сетке «Студии»; нажатие открывает плеер и действия. */
   layout?: "row" | "tile";
+  /** Без миниатюры слева: плеер уже есть рядом (панель ролика в «Библиотеке»). */
+  hideThumb?: boolean;
+  /** Сразу открыть редактор описания (панель ролика в «Библиотеке»). */
+  defaultOpen?: boolean;
 };
 
 export function CalendarReelCard({
@@ -123,6 +127,8 @@ export function CalendarReelCard({
   onOpenProfile,
   music,
   layout = "row",
+  hideThumb = false,
+  defaultOpen = false,
 }: CalendarReelCardProps) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -134,7 +140,7 @@ export function CalendarReelCard({
   const canEditWord = editable;
   const canEditReward = editable && rewardPersistable;
 
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [expanded, setExpanded] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(() => stripLeadingHook(item.caption, item.hook));
@@ -454,6 +460,7 @@ export function CalendarReelCard({
         setNotice(null);
       }}
     >
+      {!hideThumb && (
       <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted" onClick={stop}>
         {item.url ? <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} /> : null}
         {item.url ? (
@@ -469,6 +476,7 @@ export function CalendarReelCard({
           </button>
         ) : null}
       </div>
+      )}
       <div className="min-w-0 flex-1 py-0.5">
         <div className="flex items-center justify-between gap-2">
           <div

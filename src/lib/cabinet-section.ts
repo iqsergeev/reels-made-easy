@@ -1,18 +1,22 @@
-/** Открытый раздел кабинета в адресе: ?section=subscription, ?section=referral. */
+/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library. */
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["subscription", "referral"] as const;
+export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
+
+/** Старые названия разделов: «Календарь» стал «Медиапланом» (1.83). */
+const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan" };
 
 export function isCabinetSection(value: unknown): value is CabinetSection {
   return typeof value === "string" && (CABINET_SECTION_VALUES as readonly string[]).includes(value);
 }
 
-/** Читает ?section=subscription или ?section=referral. Неизвестное или пустое значение - раздел из адреса не открыт. */
+/** Читает ?section=. Старый ?section=calendar - это медиаплан. Неизвестное или пустое значение - раздел не открыт. */
 export function parseCabinetSection(search: string): CabinetSection | null {
   const raw = search.startsWith("?") ? search.slice(1) : search;
   const value = new URLSearchParams(raw).get(CABINET_SECTION_PARAM);
-  return isCabinetSection(value) ? value : null;
+  if (isCabinetSection(value)) return value;
+  return value ? (SECTION_ALIASES[value] ?? null) : null;
 }
 
 /** Собирает новый search: без раздела параметр убираем, остальные (?payment=, ?day= и т.д.) сохраняем. */

@@ -44,14 +44,9 @@ function renderCalendar() {
   return onAddReels;
 }
 
+/** Ячейка «Все ролики» в сетке «Выходы по дням» медиаплана: «пн, 16 нояб.: 2 ролика». */
 const day = (n: number) =>
-  screen
-    .getAllByRole("button")
-    .find(
-      (b) =>
-        b.getAttribute("aria-label")?.split(",")[0] === String(n) &&
-        b.textContent?.startsWith(String(n)),
-    )!;
+  screen.getAllByRole("button").find((b) => new RegExp(`, ${n} [^:]+: `).test(b.getAttribute("aria-label") ?? ""))!;
 
 afterEach(() => {
   cleanup();
@@ -76,6 +71,8 @@ describe("AutopostCalendar empty day", () => {
 
   it("shows nothing new on a past empty day", () => {
     renderCalendar();
+    // 10 ноября - прошлая неделя: листаем сетку назад.
+    fireEvent.click(screen.getByRole("button", { name: "Неделя назад" }));
     fireEvent.click(day(10));
     expect(screen.getByText("В этот день роликов нет.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Добавить ролики" })).toBeNull();

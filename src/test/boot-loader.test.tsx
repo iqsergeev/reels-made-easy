@@ -46,7 +46,7 @@ describe("boot loader lines", () => {
     expect(BOOT_LOADER_LINES.ru).toEqual([
       "Собираю ролики из твоих подложек",
       "Пишу хуки под твоё направление",
-      "Ставлю ролики в календарь",
+      "Ставлю ролики в медиаплан",
       "Публикую в Instagram и TikTok",
       "Режу видео с YouTube на клипы",
       "Делаю охватные ролики по шаблонам",
@@ -54,7 +54,7 @@ describe("boot loader lines", () => {
     expect(BOOT_LOADER_LINES.en).toEqual([
       "Assembling reels from your backings",
       "Writing hooks for your direction",
-      "Adding reels to your calendar",
+      "Adding reels to your media plan",
       "Publishing to Instagram and TikTok",
       "Cutting YouTube videos into clips",
       "Making reach reels from templates",

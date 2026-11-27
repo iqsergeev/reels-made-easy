@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.83",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "«Календарь» стал «Медиапланом»: вкладки Instagram и TikTok, следующий выход с обратным отсчётом, сетка выходов по дням недели, список роликов в плане и превью ленты",
+        "«Библиотека» - сетка всех роликов с обложками и фильтрами «Все», «В плане», «Вышли», «Охватные» и другими; по нажатию - плеер, дата выхода, описание и действия",
+        "Вышедшие ролики теперь в фильтре «Вышли», отдельного архива больше нет. Просмотры берутся из «Статистики»",
+      ],
+      en: [
+        "Calendar is now the Media plan: Instagram and TikTok tabs, the next post with a countdown, a week grid of posts, the planned reels list and a feed preview",
+        "The Library is a grid of all your reels with covers and filters (All, Planned, Published, Reach and more); tap a reel for the player, post date, caption and actions",
+        "Published reels now live in the Published filter, there is no separate archive. Views come from Stats",
+      ],
+    },
+  },
+  {
     version: "1.82",
     date: "2026-11-27",
     bullets: {

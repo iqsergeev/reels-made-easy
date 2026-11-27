@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { LangProvider } from "@/lib/i18n";
@@ -41,7 +41,7 @@ describe("«Библиотека»", () => {
     expect(en.nav.library).toBe("Library");
   });
 
-  it("без переключателя: «Библиотека» - готовые ролики и кнопка «Архив», «Календарь» - только календарь", () => {
+  it("«Библиотека» - сетка с фильтрами, «Медиаплан» - план по площадкам и дням", () => {
     const items = [
       item("a", "2026-11-17T10:00:00+03:00", "Старый хук"),
       item("b", "2026-11-18T10:00:00+03:00", "Новый хук"),
@@ -52,21 +52,26 @@ describe("«Библиотека»", () => {
       </LangProvider>,
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Библиотека");
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
-    expect(screen.getByRole("button", { name: /Архив/ })).toBeInTheDocument();
-    expect(screen.getByText("2 ролика")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Предыдущий месяц")).toBeNull();
+    expect(screen.getByText("всё, что ты сделал · 2")).toBeInTheDocument();
+    const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
+    expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
+    expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByText("Новый хук")).toBeInTheDocument();
+    expect(screen.getAllByText("В плане на 17 нояб.")[0]).toHaveAttribute("title", "В плане на вт, 17 нояб., 10:00");
+    expect(screen.queryByRole("button", { name: /Архив/ })).toBeNull();
     cleanup();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AutopostCalendar tab="calendar" items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Календарь");
-    expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Медиаплан");
+    const tabs = within(screen.getByTestId("mediaplan-tabs")).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Все2 в плане", "Instagram0 в плане", "TikTok0 в плане"]);
+    expect(screen.getByTestId("mediaplan-next")).toHaveTextContent("Завтра, вт, 17 нояб., 10:00 МСК");
+    expect(screen.getByTestId("mediaplan-next")).toHaveTextContent("через 22 ч");
+    expect(screen.getByTestId("mediaplan-week")).toHaveTextContent("Все ролики");
     expect(screen.queryByRole("button", { name: /Архив/ })).toBeNull();
-    expect(screen.getByRole("button", { name: ru.calendar.prevMonth })).toBeInTheDocument();
-    expect(screen.queryByText(/по Москве/)).toBeNull();
   });
 
   it("пустые «Готовые ролики» зовут собрать ролики", () => {
@@ -87,53 +92,76 @@ describe("«Библиотека»", () => {
     expect(onCreate).toHaveBeenCalled();
   });
 
-  it("убирает опубликованные ролики из готовых и показывает их только в «Архиве»", () => {
+  it("вышедшие ролики - в фильтре «Вышли», с датой выхода; старый адрес архива открывает этот фильтр", () => {
+    const items: CabinetCalendarItem[] = [
+      { ...item("open", "2026-11-18T10:00:00+03:00", "Свободный"), caption: "Ждёт публикации" },
+      {
+        ...item("out", "2026-11-14T10:00:00+03:00", "Уже вышел"),
+        caption: "Вышел в Instagram",
+        publishStatus: "published",
+        publications: [
+          {
+            platform: "instagram",
+            status: "published",
+            publishedAt: "2026-11-14T10:05:00+03:00",
+            postUrl: "https://www.instagram.com/reel/abc",
+          },
+        ],
+      },
+    ];
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: /Вышли/ }));
+    const grid = screen.getByTestId("library-grid");
+    expect(within(grid).getAllByRole("listitem")).toHaveLength(1);
+    expect(grid).toHaveTextContent("Уже вышел");
+    expect(grid).toHaveTextContent("Вышел 14 нояб.");
+    expect(grid).not.toHaveTextContent("Свободный");
+    cleanup();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar tab="archive" items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
+      </LangProvider>,
+    );
+    expect(screen.getByRole("tab", { name: /Вышли/ })).toHaveAttribute("aria-selected", "true");
+    expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("нажатие на ролик открывает панель с плеером, датой и действиями", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AutopostCalendar
-          items={[
-            { ...item("open", "2026-11-18T10:00:00+03:00", "Свободный"), caption: "Ждёт публикации" },
-            {
-              ...item("out", "2026-11-17T10:00:00+03:00", "Уже вышел"),
-              caption: "Вышел в Instagram",
-              publishStatus: "published",
-              publications: [
-                {
-                  platform: "instagram",
-                  status: "published",
-                  publishedAt: "2026-11-17T10:05:00+03:00",
-                  postUrl: "https://www.instagram.com/reel/abc",
-                },
-              ],
-            },
-          ]}
+          items={[{ ...item("a", "2026-11-17T10:00:00+03:00", "Хук панели"), url: "https://example.test/a.mp4", downloadUrl: "https://example.test/a.mp4?dl" }]}
           autopostActive={false}
           onOpenProfile={() => {}}
           onCreate={() => {}}
+          onDeleteReel={async () => ({ ok: true })}
           now={now}
         />
       </LangProvider>,
     );
-    expect(screen.getByText("1 ролик")).toBeInTheDocument();
-    expect(screen.getByText("Ждёт публикации")).toBeInTheDocument();
-    expect(screen.queryByText("Вышел в Instagram")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /Архив/ }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(ru.library.archive);
-    expect(screen.getByRole("button", { name: "Библиотека" })).toBeInTheDocument();
-    expect(screen.getByText("Вышел в Instagram")).toBeInTheDocument();
-    expect(screen.queryByText("Ждёт публикации")).toBeNull();
-    expect(screen.getByText(ru.library.archiveCount(1))).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("library-grid")).getByRole("button"));
+    const panel = screen.getByTestId("library-panel");
+    expect(panel).toHaveTextContent("Хук панели");
+    expect(panel).toHaveTextContent("В плане на вт, 17 нояб., 10:00");
+    expect(within(panel).getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /Удалить/ })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: /Открыть в медиаплане/ }));
+    expect(window.location.search).toBe("?day=2026-11-17");
   });
 
-  it("пустой архив объясняет, что опубликованных роликов пока нет", () => {
+  it("пустая «Библиотека» у нового пользователя зовёт собрать ролики, в медиаплане - пустые сетки", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <AutopostCalendar items={[]} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
+        <AutopostCalendar tab="calendar" items={[]} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Архив/ }));
-    expect(screen.getByText(ru.library.archiveEmpty)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: ru.calendar.emptyAction })).toBeNull();
+    expect(screen.getByTestId("mediaplan-empty")).toHaveTextContent("Медиаплан пока пустой");
+    expect(screen.getByTestId("mediaplan-next")).toHaveTextContent("Пока ничего не запланировано");
+    expect(screen.getByTestId("mediaplan-list")).toHaveTextContent("В плане пока пусто");
+    expect(screen.getByTestId("mediaplan-feed")).toHaveTextContent("Здесь появится превью твоей ленты");
   });
 });
