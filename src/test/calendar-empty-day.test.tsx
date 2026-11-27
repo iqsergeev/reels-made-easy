@@ -44,7 +44,7 @@ function renderCalendar() {
   return onAddReels;
 }
 
-/** Ячейка «Все ролики» в сетке «Выходы по дням» медиаплана: «пн, 16 нояб.: 2 ролика». */
+/** Ячейка «Всего» в сетке «Выходы по дням» медиаплана. */
 const day = (n: number) =>
   screen.getAllByRole("button").find((b) => new RegExp(`, ${n} [^:]+: `).test(b.getAttribute("aria-label") ?? ""))!;
 

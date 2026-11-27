@@ -7,7 +7,9 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { formatSlotDay, formatSlotTime, shiftMoscowDateKey } from "@/lib/calendar-slots";
 import {
   PLAN_PLATFORMS,
+  countAllByDay,
   countByDay,
+  countPlacements,
   countdownParts,
   dayKeyOf,
   feedOrder,
@@ -83,7 +85,7 @@ export function MediaPlan({
     [items, tab, connected],
   );
   const planCount = (pl: PlanTab) =>
-    items.filter((it) => isInPlan(it, nowMs) && matchesTab(it, pl, connected)).length;
+    countPlacements(items, connected, (it) => isInPlan(it, nowMs) && matchesTab(it, pl, connected));
 
   const next = nextOut(tabItems, nowMs);
   const last = lastOut(tabItems, nowMs);
@@ -97,7 +99,7 @@ export function MediaPlan({
 
   const days = weekDays(weekStart);
   const rows: { id: string; label: string; counts: number[] }[] = [
-    { id: "all", label: m.rowAll, counts: countByDay(items, days) },
+    { id: "all", label: m.rowAll, counts: countAllByDay(items, days, connected) },
     ...PLAN_PLATFORMS.map((pl) => ({
       id: pl,
       label: PLATFORM_LABEL[pl],
@@ -220,7 +222,9 @@ export function MediaPlan({
           data-testid="mediaplan-planned"
         >
           <div className={label}>{m.planTitle}</div>
-          <div className="mt-1.5 text-[17px] font-semibold">{m.planCount(inPlan.length)}</div>
+          <div className="mt-1.5 text-[17px] font-semibold">
+            {m.planCount(countPlacements(inPlan, connected))}
+          </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {last
               ? m.planLast(
@@ -234,7 +238,9 @@ export function MediaPlan({
           data-testid="mediaplan-published"
         >
           <div className={label}>{m.outTitle}</div>
-          <div className="mt-1.5 text-[17px] font-semibold">{m.planCount(published.length)}</div>
+          <div className="mt-1.5 text-[17px] font-semibold">
+            {m.planCount(countPlacements(published, connected))}
+          </div>
           <p className="mt-1 text-[13px] text-muted-foreground">
             {published.length === 0
               ? m.outNone

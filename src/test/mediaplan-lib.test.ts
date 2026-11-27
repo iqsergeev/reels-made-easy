@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  countAllByDay,
   countByDay,
+  countPlacements,
   countdownParts,
   feedOrder,
   itemPlatforms,
@@ -60,6 +62,46 @@ describe("медиаплан: расчёты", () => {
     expect(counts).toMatchObject({ all: 4, planned: 2, published: 1, failed: 1 });
     expect(itemViews(out, new Map([[viewsKey("z1", "instagram"), 983]]))).toBe(983);
     expect(itemViews(out, new Map())).toBeNull();
+  });
+
+  it("строка «Всего» и карточки считают выходы по площадкам, а не уникальные ролики", () => {
+    const a = base({
+      id: "a",
+      scheduledFor: "2026-11-27T09:00:00+03:00",
+      publishStatus: "scheduled",
+      publications: [
+        { platform: "instagram", status: "scheduled" },
+        { platform: "tiktok", status: "scheduled" },
+      ],
+    });
+    const b = base({
+      id: "b",
+      scheduledFor: "2026-11-27T13:00:00+03:00",
+      publishStatus: "scheduled",
+      publications: [
+        { platform: "instagram", status: "scheduled" },
+        { platform: "tiktok", status: "scheduled" },
+      ],
+    });
+    const c = base({
+      id: "c",
+      scheduledFor: "2026-11-27T18:00:00+03:00",
+      publishStatus: "scheduled",
+      publications: [
+        { platform: "instagram", status: "scheduled" },
+        { platform: "tiktok", status: "scheduled" },
+      ],
+    });
+    const days = weekDays("2026-11-23");
+    const connected = ["instagram", "tiktok"] as const;
+    expect(countByDay([a, b, c], days)).toEqual([0, 0, 0, 0, 3, 0, 0]);
+    expect(countByDay([a, b, c], days, (it) => itemPlatforms(it, connected).includes("instagram"))).toEqual([0, 0, 0, 0, 3, 0, 0]);
+    expect(countByDay([a, b, c], days, (it) => itemPlatforms(it, connected).includes("tiktok"))).toEqual([0, 0, 0, 0, 3, 0, 0]);
+    expect(countAllByDay([a, b, c], days, connected)).toEqual([0, 0, 0, 0, 6, 0, 0]);
+    expect(countPlacements([a, b, c], connected, (it) => true)).toBe(6);
+    // Без площадок оставляем число роликов, чтобы сетка не обнулялась.
+    expect(countAllByDay([base({ id: "solo", scheduledFor: "2026-11-27T09:00:00+03:00" })], days, [])).toEqual([0, 0, 0, 0, 1, 0, 0]);
+    expect(countPlacements([base({ id: "solo", scheduledFor: "2026-11-27T09:00:00+03:00" })], [], () => true)).toBe(1);
   });
 
   it("обратный отсчёт", () => {

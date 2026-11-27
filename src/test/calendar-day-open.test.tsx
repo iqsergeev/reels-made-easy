@@ -46,7 +46,7 @@ function renderCalendar(items: CabinetCalendarItem[] = [item()]) {
   return onAddReels;
 }
 
-/** Ячейка «Все ролики» в сетке «Выходы по дням» медиаплана: «пн, 16 нояб.: 2 ролика». */
+/** Ячейка «Всего» в сетке «Выходы по дням» медиаплана: «пн, 16 нояб.: 2 выхода». */
 const dayCell = (n: number) =>
   screen.getAllByRole("button").find((b) => new RegExp(`, ${n} [^:]+: `).test(b.getAttribute("aria-label") ?? ""))!;
 
@@ -72,7 +72,7 @@ describe("AutopostCalendar day screen", () => {
         downloadUrl: "",
       }),
     ]);
-    expect(dayCell(16)).toHaveAccessibleName("пн, 16 нояб.: 2 ролика");
+    expect(dayCell(16)).toHaveAccessibleName("пн, 16 нояб.: 2 выхода");
 
     fireEvent.click(dayCell(16));
 
