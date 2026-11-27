@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.88",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["Когда демо закончилось, в Студии теперь написано, что подписка оформляется в разделе «Подписка» в меню, а кнопка ведёт прямо туда"],
+      en: ["When the demo is over, the Studio now says you subscribe in the «Subscription» section of the menu, and the button takes you straight there"],
+    },
+  },
+  {
     version: "1.87",
     date: "2026-11-27",
     bullets: {

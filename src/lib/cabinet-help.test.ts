@@ -95,3 +95,11 @@ describe("referral guide", () => {
     expect(g).not.toMatch(/пока нет|появятся позже/);
   });
 });
+
+describe("subscription guide", () => {
+  it("sends to the «Подписка» section, not the chat", () => {
+    const g = appGuideRu();
+    expect(g).toMatch(/- Подписка: отдельный раздел «Подписка» в меню/);
+    expect(g).not.toMatch(/готовые ролики и подписка/);
+  });
+});
