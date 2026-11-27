@@ -35,7 +35,7 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
               return data;
             },
             onPaid: async (paid) => {
-              // Реферальное начисление 50% (миграция 0023). Без миграции - тихо пропускаем.
+              // Реферальное начисление (0023, 20% с 0049). Без миграции - тихо пропускаем.
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
               const { error } = await supabaseAdmin.rpc("record_referral_earning", {
                 p_email: paid.email,

@@ -110,23 +110,7 @@ describe("cabinet navigation", () => {
 });
 
 describe("ProfileSettings", () => {
-  it("with the referral flag shows the link, signups, payers and balance after the Instagram block", async () => {
-    referral.summary = { code: "abcd1234", invited: 3, paid: 1, balance: 795, currency: "RUB" };
-    profile();
-    const input = await screen.findByDisplayValue(/\/\?ref=abcd1234$/);
-    expect(input).toHaveAttribute("readonly");
-    expect(screen.getByText("Реферальная ссылка")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Скопировать" })).toBeInTheDocument();
-    expect(screen.getByText("Пришли по ссылке").nextSibling).toHaveTextContent("3");
-    expect(screen.getByText("Оплатили").nextSibling).toHaveTextContent("1");
-    expect(screen.getByText("Начислено").nextSibling).toHaveTextContent("795 ₽");
-    // Соцсети - отдельный экран (v1.63): в «Профиле» их нет.
-    expect(document.getElementById(profileAnchor("instagram"))).toBeNull();
-    expect(document.getElementById(profileAnchor("referral"))).toBeTruthy();
-    referral.summary = null;
-  });
-
-  it("holds niche and Instagram; referral is hidden without the flag; no plan section", async () => {
+  it("holds niche and Instagram; no referral block (it is a separate section now); no plan section", async () => {
     referral.summary = null;
     profile({ part: "socials" });
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Соцсети");
@@ -143,9 +127,10 @@ describe("ProfileSettings", () => {
     expect(document.getElementById(profileAnchor("niche"))).toBeTruthy();
     expect(document.getElementById(profileAnchor("instagram"))).toBeNull();
     expect(screen.getByText("Направление")).toBeInTheDocument();
-    // Блок «Реферальная ссылка» (и старая карточка «Скоро») у всех без флага скрыт полностью.
+    // «Пригласи друга» - отдельный раздел кабинета (?section=referral), в «Профиле» блока нет.
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("Реферальная ссылка")).toBeNull();
+    expect(screen.queryByTestId("referral-link")).toBeNull();
     expect(screen.queryByText(/Скоро здесь появится/)).toBeNull();
     expect(document.getElementById(profileAnchor("referral"))).toBeNull();
     expect(PROFILE_SECTIONS).toEqual(["autopilot", "niche", "instagram", "tiktok", "facebook", "referral"]);

@@ -98,7 +98,7 @@ function setup(
 }
 
 describe("lava webhook: доплата за аккаунт", () => {
-  it("оплата доплаты по своему контракту не трогает основную подписку и не даёт рефералку", async () => {
+  it("оплата доплаты по своему контракту не трогает основную подписку, пригласившему - 20% с неё", async () => {
     const s = setup(payment, { addonResult: "applied", offer: "Подключить аккаунт " });
     expect((await handleLavaWebhook(s.request, s.deps)).status).toBe(200);
     expect(s.applyAddon).toHaveBeenCalledWith(
@@ -110,7 +110,7 @@ describe("lava webhook: доплата за аккаунт", () => {
       }),
     );
     expect(s.apply).not.toHaveBeenCalled();
-    expect(s.onPaid).not.toHaveBeenCalled();
+    expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ amount: 600, paymentId: contractId }));
   });
 
   it("основная подписка 1 590 ₽ идёт как раньше, с рефералкой", async () => {
@@ -123,15 +123,15 @@ describe("lava webhook: доплата за аккаунт", () => {
     expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ amount: 1590 }));
   });
 
-  it("оффер доплаты по названию (оплата по прямой ссылке) - p_by_offer, основная подписка не меняется", async () => {
+  it("оффер доплаты по названию (оплата по прямой ссылке) - p_by_offer, основная подписка не меняется, начисление есть", async () => {
     const s = setup(payment, { offer: "подключить аккаунт", addonResult: "applied" });
     await handleLavaWebhook(s.request, s.deps);
     expect(s.applyAddon).toHaveBeenCalledWith(expect.objectContaining({ p_by_offer: true }));
     expect(s.apply).not.toHaveBeenCalled();
-    expect(s.onPaid).not.toHaveBeenCalled();
+    expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ amount: 600, paymentId: contractId }));
   });
 
-  it("продление доплаты находится по parentContractId, рефералки нет", async () => {
+  it("продление доплаты находится по parentContractId, начисление пригласившему тоже есть", async () => {
     const s = setup(
       {
         ...payment,
@@ -145,7 +145,7 @@ describe("lava webhook: доплата за аккаунт", () => {
       expect.objectContaining({ p_contract_ids: [parentId, contractId] }),
     );
     expect(s.apply).not.toHaveBeenCalled();
-    expect(s.onPaid).not.toHaveBeenCalled();
+    expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ amount: 600, paymentId: contractId }));
   });
 
   it("отмена доплаты не отменяет основную подписку", async () => {

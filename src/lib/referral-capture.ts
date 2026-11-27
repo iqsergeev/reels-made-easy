@@ -2,11 +2,13 @@
 import {
   clearRefCode,
   clearRefCookie,
+  markClickTracked,
   readRefCode,
   refCodeFromCookie,
   refCodeFromSearch,
   refCookie,
   saveRefCode,
+  shouldTrackClick,
 } from "./referral";
 
 function storage(): Storage | null {
@@ -25,6 +27,13 @@ export function captureRefFromLocation(): void {
   const s = storage();
   if (s) saveRefCode(s, code);
   document.cookie = refCookie(code);
+  // Переход по ссылке: считаем один раз на браузер и код. Ошибка не мешает странице.
+  if (s && shouldTrackClick(s, code)) {
+    markClickTracked(s, code);
+    void import("./referral.functions")
+      .then(({ trackReferralClick }) => trackReferralClick({ data: { code } }))
+      .catch(() => undefined);
+  }
 }
 
 /** Код, ждущий привязки к аккаунту. */

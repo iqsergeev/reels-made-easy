@@ -27,6 +27,7 @@ import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
+import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { clearUserChatClientState } from "@/lib/owner-test";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
@@ -1178,13 +1179,14 @@ function CabinetPage() {
         // Начатая старая воронка (подложки, хуки, сборка) - продолжаем её. Новый пользователь - сразу в чат:
         // знакомство, хуки, ролики живут там. Подписка - отдельный раздел по ?section=subscription.
         const funnelStarted = Boolean(savedFunnel && (savedFunnel.paths.length > 0 || savedFunnel.step !== "niche" && savedFunnel.step !== "backings"));
-        if (enterFunnel && !funnelStarted && openSectionParam !== "subscription") {
+        if (enterFunnel && !funnelStarted && !openSectionParam) {
           setScreen("chat");
         } else if (openDay && canOpenCabinet) {
           setLibraryTab("calendar");
           setScreen("calendar");
-        } else if (openSectionParam === "subscription") {
-          setScreen("subscription");
+        } else if (openSectionParam) {
+          // ?section=subscription или ?section=referral - отдельный раздел кабинета.
+          setScreen(openSectionParam);
         }
         // Главный экран кабинета - чат: и для новых, и для тех, кто уже собирал ролики.
         else setScreen("chat");
@@ -1326,12 +1328,18 @@ function CabinetPage() {
     stopTimer();
     setScreen(next);
     if (typeof window === "undefined") return;
-    const section = next === "subscription" ? "subscription" as const : null;
+    const section = next === "subscription" || next === "referral" ? next : null;
     const nextUrl = window.location.pathname + cabinetSectionSearch(window.location.search, section);
     const current = window.location.pathname + window.location.search;
     if (current !== nextUrl) {
       window.history.pushState({ screen: next }, "", nextUrl);
     }
+  };
+
+  /** «Пригласи друга»: отдельный раздел ?section=referral, кнопка под тумблером автопилота. */
+  const openReferral = () => {
+    go("referral");
+    window.scrollTo({ top: 0 });
   };
 
   /** «Подписка» (тариф и оплата): отдельный раздел со своим адресом ?section=subscription. */
@@ -1625,8 +1633,8 @@ function CabinetPage() {
   useEffect(() => {
     const onPop = () => {
       const section = parseCabinetSection(window.location.search);
-      if (section === "subscription") setScreen("subscription");
-      else setScreen((cur) => (cur === "subscription" ? "chat" : cur));
+      if (section) setScreen(section);
+      else setScreen((cur) => (cur === "subscription" || cur === "referral" ? "chat" : cur));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1675,6 +1683,9 @@ function CabinetPage() {
                 onOpenPlan={openSubscription}
                 className="px-2"
               />
+            ) : null}
+            {loaded && screen !== "onboard" ? (
+              <InviteFriendButton active={screen === "referral"} onClick={openReferral} />
             ) : null}
             {viewAsActive ? null : (
               <OwnerTestBar
@@ -2241,6 +2252,8 @@ function CabinetPage() {
               }}
             />
           )}
+
+          {loaded && screen === "referral" && <ReferralScreen />}
 
           {loaded && screen === "subscription" && (
             <SubscriptionScreen
