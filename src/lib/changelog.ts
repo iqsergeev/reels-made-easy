@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.85",
+    date: "2026-11-27",
+    bullets: {
+      ru: ["В «Пригласи друга» понятно, как потратить баланс: вывести его нельзя, но им можно оплатить свою подписку - для этого есть кнопка «Написать администратору»"],
+      en: ["«Invite a friend» now explains the balance: it can't be withdrawn, but you can pay for your own subscription with it - use the «Message the admin» button"],
+    },
+  },
+  {
     version: "1.84",
     date: "2026-11-27",
     bullets: {
