@@ -89,6 +89,41 @@ export function countByDay<T extends Item>(
   return out;
 }
 
+/**
+ * Выходы ролика: по одной на каждую площадку (Instagram и TikTok считаются отдельно).
+ * Если площадок ещё нет (аккаунты не подключены и публикаций нет) - 0.
+ */
+export function placementCount(item: Item, connected: readonly PlanPlatform[]): number {
+  return itemPlatforms(item, connected).length;
+}
+
+/**
+ * Сумма выходов по площадкам. Если ни у одного ролика площадок нет -
+ * число самих роликов, чтобы сетка не обнулялась до подключения аккаунтов.
+ */
+export function countPlacements<T extends Item>(
+  items: readonly T[],
+  connected: readonly PlanPlatform[],
+  filter: (item: T) => boolean = () => true,
+): number {
+  const subset = items.filter(filter);
+  const placements = subset.reduce((n, it) => n + placementCount(it, connected), 0);
+  return placements > 0 ? placements : subset.length;
+}
+
+/** Строка «Всего» в сетке: сумма выходов по площадкам за каждый день. */
+export function countAllByDay<T extends Item>(
+  items: readonly T[],
+  days: readonly string[],
+  connected: readonly PlanPlatform[],
+): number[] {
+  const rows = PLAN_PLATFORMS.map((pl) =>
+    countByDay(items, days, (it) => itemPlatforms(it, connected).includes(pl)),
+  );
+  const summed = days.map((_, i) => rows.reduce((n, row) => n + row[i]!, 0));
+  return summed.some((n) => n > 0) ? summed : countByDay(items, days);
+}
+
 /** Ближайший выход: самый ранний ролик в плане со временем впереди. */
 export function nextOut<T extends Item>(items: readonly T[], nowMs: number): T | null {
   let best: T | null = null;

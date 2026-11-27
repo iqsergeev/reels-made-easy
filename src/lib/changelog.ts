@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.91",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "В сетке «Выходы по дням» строка «Всего» - сумма публикаций по площадкам: один ролик в Instagram и TikTok считается как 2",
+        "Так же считают вкладка «Все» и карточки «В плане» и «Вышло»: это число выходов, а не уникальных роликов",
+      ],
+      en: [
+        "In the Posts by day grid, the Total row is the sum of posts across platforms: one reel on Instagram and TikTok counts as 2",
+        "The All tab and the Planned and Published cards use the same logic: they count posts, not unique reels",
+      ],
+    },
+  },
+  {
     version: "1.90",
     date: "2026-11-27",
     bullets: {

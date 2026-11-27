@@ -63,8 +63,8 @@ describe("calendar reel types", () => {
     expect(cardOf("13:00")).toHaveTextContent("Охватный");
     expect(cardOf("18:00")).toHaveTextContent("С заголовками");
     expect(cardOf("09:00")).toHaveTextContent("Экспертный");
-    expect(screen.getAllByRole("button", { name: "пн, 16 нояб.: 2 ролика" })[0]).toBeInTheDocument();
-    expect(screen.getByTestId("mediaplan-planned")).toHaveTextContent("3 ролика");
+    expect(screen.getAllByRole("button", { name: "пн, 16 нояб.: 2 выхода" })[0]).toBeInTheDocument();
+    expect(screen.getByTestId("mediaplan-planned")).toHaveTextContent("3 выхода");
   });
 
   it("puts a type chip on each reel card in the day list", () => {
@@ -73,7 +73,7 @@ describe("calendar reel types", () => {
       item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
-    fireEvent.click(screen.getAllByRole("button", { name: "пн, 16 нояб.: 3 ролика" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: "пн, 16 нояб.: 3 выхода" })[0]!);
     const chips = screen.getAllByText(/^(Охватный|С заголовками|Экспертный)$/);
     // На экране дня легенда сетки скрыта: остаются только чипы на карточках.
     expect(chips).toHaveLength(3);

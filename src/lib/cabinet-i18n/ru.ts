@@ -13,6 +13,7 @@ export function pluralRu(n: number, one: string, few: string, many: string) {
 }
 
 const reelWord = (n: number) => pluralRu(n, "ролик", "ролика", "роликов");
+const postWord = (n: number) => pluralRu(n, "выход", "выхода", "выходов");
 
 /**
  * Название обычных роликов (ролик на видео клиента) - одно место на весь кабинет:
@@ -1033,7 +1034,7 @@ export const ru = {
     inTime: (d: number, h: number, m: number) =>
       d > 0 ? `через ${d} дн ${h} ч` : h > 0 ? `через ${h} ч ${m} мин` : m > 0 ? `через ${m} мин` : "меньше чем через минуту",
     planTitle: "В плане",
-    planCount: (n: number) => `${n} ${reelWord(n)}`,
+    planCount: (n: number) => `${n} ${postWord(n)}`,
     planLast: (when: string) => `Последний выходит ${when}`,
     planEmpty: "Новые ролики встают сюда сами на ближайшие слоты",
     outTitle: "Вышло",
@@ -1045,8 +1046,8 @@ export const ru = {
     weekNext: "Неделя вперёд",
     weekToday: "Сегодня",
     weekRange: (from: string, to: string) => `${from} - ${to}`,
-    rowAll: "Все ролики",
-    cellLabel: (day: string, n: number) => (n ? `${day}: ${n} ${reelWord(n)}` : `${day}: роликов нет`),
+    rowAll: "Всего",
+    cellLabel: (day: string, n: number) => (n ? `${day}: ${n} ${postWord(n)}` : `${day}: выходов нет`),
     listTitle: "В плане по дням",
     listHint: "Нажми на ролик, чтобы поправить описание, опубликовать или удалить",
     listToday: "Сегодня",
