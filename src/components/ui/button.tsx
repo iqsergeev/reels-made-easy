@@ -71,12 +71,11 @@ export { Button, buttonVariants };
 
 /**
  * Липкая панель с главной кнопкой раздела (собрать ролики) у низа прокручиваемой области
- * кабинета. Под ней всегда своя строка колонки - поле «Напиши тут» (а плашка подписки,
- * пока эта кнопка на экране, не показывается), поэтому без отступа под safe-area: иначе
- * кнопка висит над полем с пустотой.
+ * кабинета. Поля «Напиши тут» на этих экранах нет, поэтому учитываем safe-area,
+ * чтобы кнопка не уехала под индикатор домашнего экрана.
  */
 export const cabinetStickyBarClass =
-  "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-2 lg:bottom-4";
+  "sticky z-30 -mx-2 mt-8 rounded-xl border border-border bg-background/95 p-2 shadow-card backdrop-blur bottom-[calc(0.5rem+env(safe-area-inset-bottom))] lg:bottom-4";
 
 /** Та же липкая панель без нижних вкладок (воронка нового пользователя): у самого низа экрана. */
 export const funnelStickyBarClass =

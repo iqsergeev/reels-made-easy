@@ -35,14 +35,13 @@ import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { CabinetSettingsSheet, SettingsGearButton } from "@/components/cabinet/CabinetSettingsSheet";
 import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
-import { CabinetBottomBar } from "@/components/cabinet/CabinetBottomBar";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
-import { OnboardingChat, type ComposeRequest } from "@/components/cabinet/OnboardingChat";
-import type { HelpContext, HelpSection } from "@/lib/cabinet-help";
+import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
 import { useChatBackingsDock } from "@/components/cabinet/ChatBackingsDock";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
 import type { OnbShellNav } from "@/components/cabinet/OnboardingShell";
+import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
@@ -112,10 +111,6 @@ import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
 import { NO_FEATURES, VIEW_AS_USER_KEY, effectiveFeatures, parseViewAs, type UserFeatures, type ViewAsMode } from "@/lib/user-features";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
-import { SubscribeBar } from "@/components/cabinet/SubscribeBar";
-import { useMediaQuery, useTextInputFocused } from "@/lib/use-input-focus";
-import { useStickyCtaPresent } from "@/lib/use-sticky-cta";
-import { canShowSubscribeCta, hasUploadedBatch, subscribeBarAllowedOn } from "@/lib/subscribe-cta";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autopilot.functions";
@@ -281,7 +276,6 @@ function CabinetPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | "direction" | "language" | null>(null);
   const [autopilotSheet, setAutopilotSheet] = useState(false);
-  const [composeRequest, setComposeRequest] = useState<ComposeRequest | null>(null);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
   const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
@@ -1436,6 +1430,28 @@ function CabinetPage() {
 
   const patchBrief = (patch: Partial<Brief>) => setBrief((b) => ({ ...b, ...patch }));
 
+  /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки страницы. */
+  const openChatSection = (id: ChatSectionId) => {
+    if (id === "studio") openSection("start");
+    else if (id === "library") {
+      setLibraryTab("ready");
+      go("calendar", "ready");
+    } else if (id === "mediaplan") {
+      setLibraryTab("calendar");
+      go("calendar", "calendar");
+    } else if (id === "stats") go("stats");
+    else if (id === "socials") {
+      setProfilePart("socials");
+      go("profile");
+    } else if (id === "profile") {
+      setProfilePart("profile");
+      go("profile");
+    } else if (id === "subscription") openSubscription();
+    else if (id === "referral") openReferral();
+    else go("chat");
+    window.scrollTo({ top: 0 });
+  };
+
   /** Панели онбординг-чата (оверлей и вкладка «Чат»): переходы в разделы кабинета и автопилот. */
   const chatNav: OnbShellNav = {
     onNavigate: (target) => {
@@ -1452,6 +1468,7 @@ function CabinetPage() {
       else openProfile();
       window.scrollTo({ top: 0 });
     },
+    onOpenSection: openChatSection,
     autopilot: autopilotPanel
       ? {
           state: autopilotPanel,
@@ -1473,31 +1490,6 @@ function CabinetPage() {
   // Пока флаги не загрузились, не сбрасываем ?studio=reach|expert: иначе админ потеряет глубокую ссылку.
   const effectiveStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
   const studioTabs = visibleStudioKinds(showTrendExpert);
-  const showSubscribeCta = canShowSubscribeCta({
-    screen,
-    hasBatch: hasUploadedBatch({ batch, latest, activeBatches }),
-  });
-  const mainRef = useRef<HTMLElement | null>(null);
-  // Пока на экране своя основная кнопка («Собрать…», «Создать видео»), вторую плашку не ставим.
-  const stickyCtaShown = useStickyCtaPresent(mainRef);
-  /** Нижняя панель «Напиши тут» (на всех экранах, кроме чата и онбординга). */
-  const bottomBarShown = loaded && screen !== "chat" && screen !== "onboard" && !settingsOpen;
-  /** Фокус в поле ввода: на телефоне это значит, что открыта клавиатура. */
-  const typing = useTextInputFocused();
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
-  const subscribeBarShown =
-    loaded &&
-    plan !== "active" &&
-    payment !== "ok" &&
-    payment !== "checking" &&
-    showSubscribeCta &&
-    subscribeBarAllowedOn(screen) &&
-    // Воронку нового пользователя ничем не перебиваем: оплата - уже в кабинете.
-    screen !== "onboard" &&
-    // На закрытой вкладке «Охватные ролики» («Скоро») плашки нет.
-    !(effectiveStudioKind === "reach" && !shown.reach && isReelsScreen(screen)) &&
-    !stickyCtaShown;
-
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -1511,12 +1503,6 @@ function CabinetPage() {
   /** «Продлить» у даты окончания тарифа — та же оплата подписки, на экране «Подписка». */
   const renewSubscription = () => {
     setRenewing(true);
-    openSubscription();
-  };
-
-  /** «Оформить подписку»: тарифы и оплата — на экране «Подписка». */
-  const openPaywall = () => {
-    if (!showSubscribeCta) return;
     openSubscription();
   };
 
@@ -1597,41 +1583,6 @@ function CabinetPage() {
     ...(facebook?.pageName ? [{ platform: "facebook" as const, username: facebook.pageName }] : []),
     ...socialAccounts.map((a) => ({ platform: a.platform as HandleAccount["platform"], username: a.username })),
   ]);
-
-  const helpSection = ((): HelpSection => {
-    if (screen === "calendar") {
-      if (libraryTab === "calendar") return "calendar";
-      if (libraryTab === "archive") return "archive";
-      return "library";
-    }
-    if (screen === "stats") return "stats";
-    if (screen === "profile") return "socials";
-    if (isReelsScreen(screen)) return "studio";
-    return "chat";
-  })();
-
-  const helpContext = (): HelpContext => ({
-    section: helpSection,
-    calendarDay: typeof window !== "undefined" ? parseCalendarDay(window.location.search) : null,
-    scheduledCount: calendarItems.filter((it) => it.scheduledFor).length,
-    libraryReady: calendarItems.filter((it) => it.publishStatus !== "published").length,
-    libraryArchive: calendarItems.filter((it) => it.publishStatus === "published").length,
-    socials: connectedHandles.map((h) => h.platform),
-    autopilotOn: Boolean(autopostActive),
-    autopilotMode: reelsSetting.mode ?? null,
-  });
-
-  const sendToChat = (text: string, autoSend: boolean) => {
-    const section = helpSection;
-    setComposeRequest({
-      text,
-      section,
-      context: { ...helpContext(), section },
-      autoSend,
-      nonce: Date.now(),
-    });
-    go("chat");
-  };
 
   /** Карточка «Открыть в медиаплане» из чата: день медиаплана, один шаг в истории. */
   const openCalendarDay = (day: string | null) => {
@@ -1736,15 +1687,14 @@ function CabinetPage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
         <main
-          ref={mainRef}
           className={cn(
             "min-w-0 flex-1",
             screen === "chat"
-              ? // Чат занимает оставшуюся высоту колонки: поле ввода в самом чате, без нижней панели разделов.
+              ? // Чат занимает оставшуюся высоту колонки: поле «Напиши тут» только здесь.
                 "flex h-full min-h-0 w-full flex-col overflow-hidden"
               : cn(
-                  // Нижняя панель - соседний подвал колонки, а не оверлей: большой запас не нужен.
-                  "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-8 pt-8 sm:px-6",
+                  // Поля чата на других экранах нет - контент идёт до низа, с учётом safe-area.
+                  "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6",
                 ),
             screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
           )}
@@ -2174,8 +2124,6 @@ function CabinetPage() {
               onCreateVideo={(hook) => setChatJobs((list) => [...list, newChatJob(hook)])}
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
-              composeRequest={composeRequest}
-              onComposeConsumed={() => setComposeRequest(null)}
               onOpenCalendarDay={openCalendarDay}
             >
               <ChatVideoFlow
@@ -2308,29 +2256,6 @@ function CabinetPage() {
           {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
 
         </main>
-        {/* Плашка подписки - отдельная строка колонки между контентом и полем «Напиши тут»:
-            контент прокручивается над ней и не перекрывается. Пока на телефоне открыта клавиатура,
-            плашку прячем, чтобы над клавиатурой оставалось место. */}
-        {subscribeBarShown && !(typing && !isDesktop) && (
-          <div
-            data-testid="subscribe-dock"
-            className={cn(
-              "relative z-[70] shrink-0 px-3 pt-2 lg:px-6",
-              !bottomBarShown && "pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-            )}
-          >
-            <div className="mx-auto w-full max-w-3xl">
-              <SubscribeBar onSubscribe={openPaywall} />
-            </div>
-          </div>
-        )}
-        {/* Нижняя панель - единственный вход в чат из других разделов, в том числе в режиме «как пользователь». view-as её не прячет. */}
-        {bottomBarShown && (
-          <CabinetBottomBar
-            onOpenChat={() => sendToChat("", false)}
-            onSendToChat={sendToChat}
-          />
-        )}
         <CabinetSettingsSheet
           open={settingsOpen}
           onClose={() => {

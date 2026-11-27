@@ -18,6 +18,7 @@ import { type OnbThemeChoice } from "@/lib/onboarding-theme";
 import { ThemePicker } from "./ThemePicker";
 import { AutopilotHeaderToggle } from "./AutopilotHeaderToggle";
 import type { AutopilotPanelState } from "./AutopilotPanel";
+import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 
 /** Куда ведут пункты панелей чата: реальные разделы кабинета. */
 export type OnbNavTarget = "calendar" | "cuts" | "profile" | "direction" | "socials" | "language";
@@ -25,6 +26,8 @@ export type OnbNavTarget = "calendar" | "cuts" | "profile" | "direction" | "soci
 /** Что кабинет даёт чату для панелей. В воронке нового пользователя ничего нет - пункты неактивны. */
 export type OnbShellNav = {
   onNavigate?: ((target: OnbNavTarget) => void) | undefined;
+  /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки. */
+  onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   autopilot?:
     | {
         state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "busy">;

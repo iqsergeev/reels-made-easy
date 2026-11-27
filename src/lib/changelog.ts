@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.94",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Поле «Напиши тут» теперь только в разделе «Чат» - в остальных разделах его нет, и контент занимает это место",
+        "Когда помощник направляет тебя в раздел, в ответе появляется ссылка - по ней сразу открывается нужный пункт меню",
+      ],
+      en: [
+        "The Type here field is only in Chat now - other sections no longer show it, and the content uses that space",
+        "When the assistant points you to a section, the reply includes a link that opens that menu item",
+      ],
+    },
+  },
+  {
     version: "1.93",
     date: "2026-11-27",
     bullets: {
