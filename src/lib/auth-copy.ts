@@ -4,7 +4,7 @@ export const AUTH_COPY = {
   ru: {
     signin: {
       title: "Вход в кабинет",
-      lead: "Ролики, календарь и статистика - там же, где оставили.",
+      lead: "Ролики, медиаплан и статистика - там же, где оставили.",
       submit: "Войти",
       switchText: "Ещё нет аккаунта?",
       switchLink: "Зарегистрироваться",
@@ -56,7 +56,7 @@ export const AUTH_COPY = {
   en: {
     signin: {
       title: "Sign in",
-      lead: "Reels, calendar and stats - right where you left them.",
+      lead: "Reels, media plan and stats - right where you left them.",
       submit: "Sign in",
       switchText: "Don't have an account?",
       switchLink: "Create one",

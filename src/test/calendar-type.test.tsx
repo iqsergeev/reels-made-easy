@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { AutopostCalendar } from "@/components/cabinet/AutopostCalendar";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
-import { calendarReelDotClass, type CalendarReelKind } from "@/lib/calendar-reel-kind";
+import type { CalendarReelKind } from "@/lib/calendar-reel-kind";
 import { LangProvider } from "@/lib/i18n";
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {
@@ -50,29 +50,21 @@ afterEach(() => {
 });
 
 describe("calendar reel types", () => {
-  it("colors month-grid dots by type and shows a legend including expert", () => {
+  it("shows a type chip on each reel in the media plan list and counts them by day", () => {
     renderCal([
-      item({ kind: "reach", scheduledFor: "2026-11-16T09:00:00+03:00", hook: "Охватный хук" }),
-      item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
-      item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
+      item({ kind: "reach", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Охватный хук" }),
+      item({ kind: "regular", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Хук на видео клиента" }),
+      item({ kind: "expert", scheduledFor: "2026-11-17T09:00:00+03:00", hook: "Экспертный хук" }),
     ]);
-
-    const legend = screen.getByRole("list", { name: "Тип ролика" });
-    expect(legend).toHaveTextContent("Охватный");
-    expect(legend).toHaveTextContent("С заголовками");
-    expect(legend).toHaveTextContent("Экспертный");
-    expect(legend).toHaveTextContent("Нарезка");
-    expect(legend.querySelectorAll("li")).toHaveLength(4);
-
-    const day = screen.getByRole("button", { name: "16, 3 ролика" });
-    const dots = day.querySelectorAll("span.rounded-full");
-    // first span is the day number circle; the three dots follow
-    const mark = [...dots].filter((el) => el.className.includes("size-[5px]"));
-    expect(mark).toHaveLength(3);
-    expect(mark[0]?.className).toContain(calendarReelDotClass("reach").split(" ")[0] ?? "reach");
-    expect(mark[0]?.className).toContain("--reel-reach");
-    expect(mark[1]?.className).toContain("--reel-regular");
-    expect(mark[2]?.className).toContain("--reel-expert");
+    const list = screen.getByTestId("mediaplan-list");
+    expect(list).toHaveTextContent("Сегодня, пн, 16 нояб.");
+    expect(list).toHaveTextContent("Завтра, вт, 17 нояб.");
+    const cardOf = (time: string) => within(list).getByText(new RegExp(`^${time}`)).closest(".flex.cursor-pointer");
+    expect(cardOf("13:00")).toHaveTextContent("Охватный");
+    expect(cardOf("18:00")).toHaveTextContent("С заголовками");
+    expect(cardOf("09:00")).toHaveTextContent("Экспертный");
+    expect(screen.getAllByRole("button", { name: "пн, 16 нояб.: 2 ролика" })[0]).toBeInTheDocument();
+    expect(screen.getByTestId("mediaplan-planned")).toHaveTextContent("3 ролика");
   });
 
   it("puts a type chip on each reel card in the day list", () => {
@@ -81,7 +73,7 @@ describe("calendar reel types", () => {
       item({ kind: "regular", scheduledFor: "2026-11-16T13:00:00+03:00", hook: "Хук на видео клиента" }),
       item({ kind: "expert", scheduledFor: "2026-11-16T18:00:00+03:00", hook: "Экспертный хук" }),
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "16, 3 ролика" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "пн, 16 нояб.: 3 ролика" })[0]!);
     const chips = screen.getAllByText(/^(Охватный|С заголовками|Экспертный)$/);
     // На экране дня легенда сетки скрыта: остаются только чипы на карточках.
     expect(chips).toHaveLength(3);

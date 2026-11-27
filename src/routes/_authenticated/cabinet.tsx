@@ -47,6 +47,7 @@ import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
+import { getReelViews } from "@/lib/reel-views.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import {
   disconnectSocial,
@@ -131,7 +132,7 @@ import {
 } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
-import { cabinetSectionSearch, parseCabinetSection } from "@/lib/cabinet-section";
+import { cabinetSectionSearch, parseCabinetSection, type CabinetSection } from "@/lib/cabinet-section";
 import {
   FUNNEL_START,
   clearFunnel,
@@ -386,6 +387,7 @@ function CabinetPage() {
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
+  const loadReelViews = useServerFn(getReelViews);
   const publishReels = useServerFn(publishOutputs);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки аккаунта» на нужном разделе. */
@@ -1184,6 +1186,10 @@ function CabinetPage() {
         } else if (openDay && canOpenCabinet) {
           setLibraryTab("calendar");
           setScreen("calendar");
+        } else if (openSectionParam === "mediaplan" || openSectionParam === "library") {
+          // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
+          setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
+          setScreen("calendar");
         } else if (openSectionParam) {
           // ?section=subscription или ?section=referral - отдельный раздел кабинета.
           setScreen(openSectionParam);
@@ -1226,7 +1232,7 @@ function CabinetPage() {
     setIgReturn(null);
     // После воронки - «Библиотека», вкладка «Готовые ролики».
     setLibraryTab("ready");
-    go("calendar");
+    go("calendar", "ready");
     window.scrollTo({ top: 0 });
   };
 
@@ -1324,11 +1330,19 @@ function CabinetPage() {
     }).catch(() => undefined);
   };
 
-  const go = (next: Screen) => {
+  /** tab - вкладка экрана "calendar": «Медиаплан» (calendar) или «Библиотека»; без неё - текущая. */
+  const go = (next: Screen, tab?: LibraryTab) => {
     stopTimer();
     setScreen(next);
     if (typeof window === "undefined") return;
-    const section = next === "subscription" || next === "referral" ? next : null;
+    const section: CabinetSection | null =
+      next === "subscription" || next === "referral"
+        ? next
+        : next === "calendar"
+          ? (tab ?? libraryTab) === "calendar"
+            ? "mediaplan"
+            : "library"
+          : null;
     const nextUrl = window.location.pathname + cabinetSectionSearch(window.location.search, section);
     const current = window.location.pathname + window.location.search;
     if (current !== nextUrl) {
@@ -1390,7 +1404,10 @@ function CabinetPage() {
   /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
     // Пункт «Библиотека» в меню всегда открывает «Готовые ролики».
-    if (next === "calendar") setLibraryTab("ready");
+    if (next === "calendar") {
+      setLibraryTab("ready");
+      return go("calendar", "ready");
+    }
     if (next === "start" && screen !== "queued" && screen !== "done") {
       if (activeBatches.length) return go("queued");
       if (batch) return go("done");
@@ -1424,7 +1441,7 @@ function CabinetPage() {
       // «Расписание публикаций» - вкладка «Календарь» в «Библиотеке», а не «Готовые ролики».
       if (target === "calendar") {
         setLibraryTab("calendar");
-        go("calendar");
+        go("calendar", "calendar");
       } else if (target === "cuts") {
         changeStudioKind("cuts");
         go("start");
@@ -1610,16 +1627,15 @@ function CabinetPage() {
     go("chat");
   };
 
+  /** Карточка «Открыть в медиаплане» из чата: день медиаплана, один шаг в истории. */
   const openCalendarDay = (day: string | null) => {
     setLibraryTab("calendar");
+    stopTimer();
+    setScreen("calendar");
     if (typeof window !== "undefined") {
-      window.history.pushState(
-        { calendarDay: day },
-        "",
-        window.location.pathname + calendarDaySearch(window.location.search, day),
-      );
+      const search = calendarDaySearch(cabinetSectionSearch(window.location.search, "mediaplan"), day);
+      window.history.pushState({ calendarDay: day }, "", window.location.pathname + search);
     }
-    go("calendar");
   };
 
   useEffect(() => {
@@ -1633,8 +1649,15 @@ function CabinetPage() {
   useEffect(() => {
     const onPop = () => {
       const section = parseCabinetSection(window.location.search);
-      if (section) setScreen(section);
-      else setScreen((cur) => (cur === "subscription" || cur === "referral" ? "chat" : cur));
+      if (section === "mediaplan" || section === "library") {
+        setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
+        setScreen("calendar");
+      } else if (section) setScreen(section);
+      else if (parseCalendarDay(window.location.search)) {
+        // Старая ссылка на день календаря без ?section= - это день медиаплана.
+        setLibraryTab("calendar");
+        setScreen("calendar");
+      } else setScreen((cur) => (cur === "subscription" || cur === "referral" || cur === "calendar" ? "chat" : cur));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1649,8 +1672,8 @@ function CabinetPage() {
   const sidebarItems: SidebarItem[] = [
     { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
-    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar"); window.scrollTo({ top: 0 }); } },
-    { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar"); window.scrollTo({ top: 0 }); } },
+    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar", "ready"); window.scrollTo({ top: 0 }); } },
+    { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); } },
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); } },
     { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); } },
     { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); } },
@@ -1979,7 +2002,7 @@ function CabinetPage() {
               onOpenProfile={openProfile}
               onOpenCalendar={() => {
                 setLibraryTab("calendar");
-                go("calendar");
+                go("calendar", "calendar");
               }}
               uploadMoreRef={startReadyUpload}
               renderUpload={(files) => (
@@ -2027,7 +2050,7 @@ function CabinetPage() {
               onBackingUsed={backingStore.markUsed}
               onOpenCalendar={() => {
                 setLibraryTab("calendar");
-                go("calendar");
+                go("calendar", "calendar");
               }}
               onOpenPlan={() => openProfile("plan")}
             />
@@ -2044,7 +2067,10 @@ function CabinetPage() {
               slots={postingSlots}
               music={musicApi}
               onOpenNetworks={() => openProfile("instagram")}
-              onOpenCalendar={() => go("calendar")}
+              onOpenCalendar={() => {
+                setLibraryTab("calendar");
+                go("calendar", "calendar");
+              }}
               onCalendarChanged={() => void refresh(false)}
             />
           )}
@@ -2061,7 +2087,16 @@ function CabinetPage() {
           {loaded && screen === "calendar" && (
             <AutopostCalendar
               tab={libraryTab}
-              onTab={setLibraryTab}
+              loadViews={loadReelViews}
+              onTab={(next) => {
+                setLibraryTab(next);
+                // Адрес раздела меняется вместе с вкладкой (день из «Библиотеки» открывается в медиаплане).
+                const section = next === "calendar" ? "mediaplan" : "library";
+                const url = window.location.pathname + cabinetSectionSearch(window.location.search, section);
+                if (url !== window.location.pathname + window.location.search) {
+                  window.history.replaceState(window.history.state, "", url);
+                }
+              }}
               items={calendarItems}
               autopostActive={autopostActive}
               subscriptionExpiresAt={subscriptionExpiresAt}

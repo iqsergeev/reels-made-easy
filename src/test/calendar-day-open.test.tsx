@@ -46,6 +46,10 @@ function renderCalendar(items: CabinetCalendarItem[] = [item()]) {
   return onAddReels;
 }
 
+/** Ячейка «Все ролики» в сетке «Выходы по дням» медиаплана: «пн, 16 нояб.: 2 ролика». */
+const dayCell = (n: number) =>
+  screen.getAllByRole("button").find((b) => new RegExp(`, ${n} [^:]+: `).test(b.getAttribute("aria-label") ?? ""))!;
+
 function resetUrl() {
   window.history.replaceState({ calendarDay: null }, "", window.location.pathname);
 }
@@ -68,10 +72,9 @@ describe("AutopostCalendar day screen", () => {
         downloadUrl: "",
       }),
     ]);
-    expect(screen.queryByText("Хук про Челентано")).toBeNull();
-    expect(screen.getByRole("button", { name: "16, 2 ролика" })).toHaveClass("min-h-[58px]");
+    expect(dayCell(16)).toHaveAccessibleName("пн, 16 нояб.: 2 ролика");
 
-    fireEvent.click(screen.getByRole("button", { name: "16, 2 ролика" }));
+    fireEvent.click(dayCell(16));
 
     expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
     expect(screen.queryByText("Хук про Челентано")).toBeNull();
@@ -81,18 +84,18 @@ describe("AutopostCalendar day screen", () => {
     expect(screen.getByRole("button", { name: /Смотреть/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Удалить/ })).toHaveLength(2);
-    // Сетка месяца уходит с экрана дня.
-    expect(screen.queryByRole("button", { name: "Предыдущий месяц" })).toBeNull();
+    // Медиаплан уходит с экрана дня.
+    expect(screen.queryByTestId("mediaplan")).toBeNull();
     expect(window.location.search).toBe("?day=2026-11-16");
   });
 
   it("closes the day on Back and on the browser back button", () => {
     renderCalendar();
-    fireEvent.click(screen.getByRole("button", { name: "16, 1 ролик" }));
+    fireEvent.click(dayCell(16));
     expect(window.location.search).toBe("?day=2026-11-16");
     fireEvent.click(screen.getByRole("button", { name: "Назад" }));
     expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Предыдущий месяц" })).toBeInTheDocument();
+    expect(screen.getByTestId("mediaplan")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });
 
@@ -107,19 +110,19 @@ describe("AutopostCalendar day screen", () => {
 
   it("closes the day when the browser fires popstate", () => {
     renderCalendar();
-    fireEvent.click(screen.getByRole("button", { name: "16, 1 ролик" }));
+    fireEvent.click(dayCell(16));
     expect(screen.getByRole("button", { name: "Назад" })).toBeInTheDocument();
     act(() => {
       window.history.replaceState({ calendarDay: null }, "", window.location.pathname);
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
     expect(screen.queryByRole("button", { name: "Назад" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Предыдущий месяц" })).toBeInTheDocument();
+    expect(screen.getByTestId("mediaplan")).toBeInTheDocument();
   });
 
   it("shows «Добавить ролики» on an empty future day", () => {
     const onAddReels = renderCalendar();
-    fireEvent.click(screen.getByRole("button", { name: "20" }));
+    fireEvent.click(dayCell(20));
     expect(screen.getByText("В этот день роликов нет.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Добавить ролики" }));
     expect(onAddReels).toHaveBeenCalledTimes(1);

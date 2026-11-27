@@ -87,7 +87,7 @@ describe("video cuts → calendar", () => {
     renderStudio();
     fireEvent.click(await screen.findByTestId("video-cuts-to-calendar"));
     expect(await screen.findByText("Ближайшие свободные слоты")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Поставить в календарь" }));
+    fireEvent.click(screen.getByRole("button", { name: "Поставить в медиаплан" }));
     await waitFor(() => expect(place).toHaveBeenCalledOnce());
     expect(place.mock.calls[0]![0].data).toMatchObject({
       mode: "nearest",
@@ -111,8 +111,8 @@ describe("video cuts → calendar", () => {
     });
     renderStudio(undefined, { instagram: null, tiktok: null } as never);
     fireEvent.click(await screen.findByTestId("video-cuts-to-calendar"));
-    expect(await screen.findByText(/клип просто встанет в календарь/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Поставить в календарь" }));
+    expect(await screen.findByText(/клип просто встанет в медиаплан/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Поставить в медиаплан" }));
     await waitFor(() => expect(place).toHaveBeenCalledOnce());
     expect(publish).not.toHaveBeenCalled();
   });
@@ -139,7 +139,7 @@ describe("video cuts → calendar", () => {
       ],
     });
     renderStudio();
-    expect(await screen.findByTestId("video-cut-in-calendar")).toHaveTextContent("В календаре:");
+    expect(await screen.findByTestId("video-cut-in-calendar")).toHaveTextContent("В медиаплане:");
     expect(screen.getByTestId("video-cuts-to-calendar")).toBeDisabled();
     expect(screen.getByTestId("video-cuts-publish-now")).toBeEnabled();
   });

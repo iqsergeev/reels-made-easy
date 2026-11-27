@@ -16,7 +16,7 @@ describe("тексты после E2E-теста", () => {
   it("после сборки охватных ведёт в «Календарь», без убранного раздела «Готовые ролики»", () => {
     for (const n of [1, 2, 5]) {
       expect(ru.reach.queued(n)).not.toMatch(/Готов(ых|ые) ролик(ах|и)»/);
-      expect(ru.reach.queued(n)).toContain("«Календаре»");
+      expect(ru.reach.queued(n)).toContain("«Медиаплане»");
       expect(en.reach.queued(n)).not.toContain("Ready reels");
     }
   });

@@ -65,21 +65,21 @@ afterEach(() => {
 
 describe("ready reels go to the calendar on their own", () => {
   it("Russian plural forms of the summary line", () => {
-    expect(ru.ready.addedToCalendar(1)).toBe("1 ролик добавлен в календарь");
-    expect(ru.ready.addedToCalendar(2)).toBe("2 ролика добавлено в календарь");
-    expect(ru.ready.addedToCalendar(4)).toBe("4 ролика добавлено в календарь");
-    expect(ru.ready.addedToCalendar(5)).toBe("5 роликов добавлено в календарь");
-    expect(ru.ready.addedToCalendar(11)).toBe("11 роликов добавлено в календарь");
-    expect(ru.ready.addedToCalendar(21)).toBe("21 ролик добавлен в календарь");
-    expect(ru.ready.addedToCalendar(22)).toBe("22 ролика добавлено в календарь");
-    expect(en.ready.addedToCalendar(1)).toBe("1 reel added to the calendar");
-    expect(en.ready.addedToCalendar(5)).toBe("5 reels added to the calendar");
+    expect(ru.ready.addedToCalendar(1)).toBe("1 ролик добавлен в медиаплан");
+    expect(ru.ready.addedToCalendar(2)).toBe("2 ролика добавлено в медиаплан");
+    expect(ru.ready.addedToCalendar(4)).toBe("4 ролика добавлено в медиаплан");
+    expect(ru.ready.addedToCalendar(5)).toBe("5 роликов добавлено в медиаплан");
+    expect(ru.ready.addedToCalendar(11)).toBe("11 роликов добавлено в медиаплан");
+    expect(ru.ready.addedToCalendar(21)).toBe("21 ролик добавлен в медиаплан");
+    expect(ru.ready.addedToCalendar(22)).toBe("22 ролика добавлено в медиаплан");
+    expect(en.ready.addedToCalendar(1)).toBe("1 reel added to the media plan");
+    expect(en.ready.addedToCalendar(5)).toBe("5 reels added to the media plan");
   });
 
   it("has no eyebrow, heading, calendar card or large upload button", () => {
     renderReady([out(1), out(2), out(3), out(4), out(5)]);
-    expect(screen.queryByText("5 роликов добавлено в календарь")).toBeNull();
-    expect(screen.queryByRole("button", { name: /Открыть календарь/ })).toBeNull();
+    expect(screen.queryByText("5 роликов добавлено в медиаплан")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Открыть медиаплан/ })).toBeNull();
     expect(screen.queryByText(ru.ready.calendarHint)).toBeNull();
     expect(screen.queryByText(ru.ready.eyebrowDemo)).toBeNull();
     expect(screen.queryByText(/ГАЙД/)).toBeNull();
@@ -190,7 +190,7 @@ describe("calendar day: watch, download, delete", () => {
     const { onDelete } = renderCard(item());
     fireEvent.click(screen.getByRole("button", { name: /Удалить/ }));
     expect(onDelete).not.toHaveBeenCalled();
-    expect(screen.getByText(/Удалить ролик из календаря\?/)).toBeInTheDocument();
+    expect(screen.getByText(/Удалить ролик из медиаплана\?/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Да, удалить/ }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledWith(item().id));
   });
@@ -250,7 +250,7 @@ describe("no «партия» in the cabinet copy", () => {
   it("the upload button says «Собрать видео»", () => {
     expect(ru.upload.build).toBe("Собрать видео");
     expect(ru.page.stillInWork(2)).toBe(
-      "Ещё в работе: 2. Когда ролики соберутся, они сами встанут в календарь.",
+      "Ещё в работе: 2. Когда ролики соберутся, они сами встанут в медиаплан.",
     );
   });
 });
