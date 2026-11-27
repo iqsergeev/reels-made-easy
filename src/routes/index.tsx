@@ -7,10 +7,9 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
-import shareImage from "@/assets/reels-share.jpg.asset.json";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
-import { langFromHeadMatches, pageHead } from "@/lib/page-meta";
+import { HOME_OG_IMAGE, langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { Wordmark } from "@/components/Wordmark";
@@ -34,7 +33,7 @@ import memePoster3 from "@/assets/meme-example-3.jpg.asset.json";
 export const Route = createFileRoute("/")({
   head: ({ matches }) =>
     pageHead("home", langFromHeadMatches(matches), {
-      ogImage: new URL(shareImage.url, "https://trygrowig.com").href,
+      ogImage: HOME_OG_IMAGE,
     }),
   component: Index,
 });
