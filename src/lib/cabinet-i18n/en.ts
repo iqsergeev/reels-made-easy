@@ -300,7 +300,8 @@ export const en: CabinetDict = {
     kindRenewal: "Renewal",
     loading: "Loading…",
     unavailable: "This section isn't available yet. Try reloading a bit later.",
-    payoutNote: "Withdrawals and paying with the balance are coming later.",
+    payoutNote: "The balance can't be withdrawn - you can use it to pay for your own subscription. To do that, message the admin.",
+    contactAdmin: "Message the admin",
   },
 
   subscriptionPage: {

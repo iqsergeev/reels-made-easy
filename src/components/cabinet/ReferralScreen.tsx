@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Copy, Gift, Share2 } from "lucide-react";
+import { Check, Copy, Gift, MessageCircle, Share2 } from "lucide-react";
+import { SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -157,7 +158,19 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
                 </div>
               ))}
             </dl>
-            <p className="mt-2 px-1 text-[12px] text-muted-foreground">{r.payoutNote}</p>
+            <div className={cn("mt-2", card)} data-testid="referral-balance-note">
+              <p className="text-[14px] text-muted-foreground">{r.payoutNote}</p>
+              <a
+                href={SUPPORT_TELEGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="referral-contact-admin"
+                className={cn(greyBtn, "mt-3 w-full sm:w-auto")}
+              >
+                <MessageCircle className="size-4" aria-hidden="true" />
+                {r.contactAdmin}
+              </a>
+            </div>
           </section>
 
           <section className="mt-6 mb-8" aria-label={r.historyTitle}>

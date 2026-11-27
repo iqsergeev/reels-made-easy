@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCasualChat, isHelpIntent, isIdentityQuestion, isOffTopicStepMessage } from "./cabinet-help";
+import { appGuideRu, isCasualChat, isHelpIntent, isIdentityQuestion, isOffTopicStepMessage } from "./cabinet-help";
 import { buildPublishedAnswer, buildScheduleAnswer, resolveDay } from "./cabinet-help.server";
 
 describe("isHelpIntent", () => {
@@ -83,5 +83,15 @@ describe("isOffTopicStepMessage", () => {
     for (const q of ["Я риелтор в Казани", "Новостройки и ипотека", "веду блог про таро"])
       expect(isOffTopicStepMessage(q), q).toBe(false);
     expect(isIdentityQuestion("кто твой создатель")).toBe(true);
+  });
+});
+
+describe("referral guide", () => {
+  it("never promises withdrawals; balance pays only for your own subscription via the admin", () => {
+    const g = appGuideRu();
+    expect(g).toMatch(/Баланс нельзя вывести/);
+    expect(g).toMatch(/оплатить только свою подписку/);
+    expect(g).toMatch(/администратору/);
+    expect(g).not.toMatch(/пока нет|появятся позже/);
   });
 });

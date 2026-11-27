@@ -42,6 +42,12 @@ describe("«Пригласи друга»", () => {
     }
     expect(within(stats).getAllByText("0 ₽")).toHaveLength(2);
     expect(screen.getByTestId("referral-history-empty")).toHaveTextContent(/Пока начислений нет/);
+    expect(screen.getByTestId("referral-balance-note")).toHaveTextContent(
+      "Баланс нельзя вывести - им можно оплатить свою подписку. Для этого напиши администратору.",
+    );
+    const admin = screen.getByRole("link", { name: "Написать администратору" });
+    expect(admin).toHaveAttribute("href", "https://t.me/trygrowing_support");
+    expect(screen.queryByText(/появятся позже/)).toBeNull();
     const text = document.body.textContent ?? "";
     expect(text).not.toMatch(/—|партия/i);
   });
