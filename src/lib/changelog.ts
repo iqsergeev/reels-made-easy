@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.81",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Вопросы вроде «кто твой создатель» во время знакомства больше не принимаются за направление: помощник отвечает и снова задаёт свой вопрос",
+        "В описаниях к хукам обращение к зрителю теперь на «ты»: «напиши в комментариях»",
+      ],
+      en: [
+        "Questions like «who made you» during setup are no longer taken as your focus: the assistant answers and asks the step question again",
+        "Hook captions now address the viewer informally: «comment below», not a formal «please write»",
+      ],
+    },
+  },
+  {
     version: "1.80",
     date: "2026-11-27",
     bullets: {

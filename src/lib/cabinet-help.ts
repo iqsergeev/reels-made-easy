@@ -78,6 +78,11 @@ export function isCasualChat(text: string): boolean {
   return false;
 }
 
+/** Сообщение на шаге онбординга, которое нельзя принять за ответ на вопрос шага. */
+export function isOffTopicStepMessage(text: string): boolean {
+  return isIdentityQuestion(text) || isCasualChat(text);
+}
+
 /** Ответ на «кто тебя создал» и «на какой модели ты работаешь»: без названий компаний и моделей. */
 export const ASSISTANT_IDENTITY_RU =
   "Меня создал умный человек, чтобы тебе было проще создавать контент. Я помогаю тебе пользоваться кабинетом «Хитрые Reels».";

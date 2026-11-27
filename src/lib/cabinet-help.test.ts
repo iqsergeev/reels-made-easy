@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCasualChat, isHelpIntent } from "./cabinet-help";
+import { isCasualChat, isHelpIntent, isIdentityQuestion, isOffTopicStepMessage } from "./cabinet-help";
 import { buildPublishedAnswer, buildScheduleAnswer, resolveDay } from "./cabinet-help.server";
 
 describe("isHelpIntent", () => {
@@ -71,5 +71,17 @@ describe("schedule cards", () => {
     const range = resolveDay("tomorrow", null, now);
     expect(range.from).toBe("2026-11-26");
     expect(range.label).toBe("завтра");
+  });
+});
+
+describe("isOffTopicStepMessage", () => {
+  it("treats identity and other questions as not a step answer", () => {
+    for (const q of ["кто твой создатель", "Кто тебя создал", "что тут делать", "Тут?", "как дела"])
+      expect(isOffTopicStepMessage(q), q).toBe(true);
+  });
+  it("lets a real direction through", () => {
+    for (const q of ["Я риелтор в Казани", "Новостройки и ипотека", "веду блог про таро"])
+      expect(isOffTopicStepMessage(q), q).toBe(false);
+    expect(isIdentityQuestion("кто твой создатель")).toBe(true);
   });
 });

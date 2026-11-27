@@ -618,16 +618,43 @@ function parseReport(v: unknown): OnbLinkReport | null {
 
 const HASHTAG_RE = /#[\p{L}\p{N}_]+/gu;
 
+/** В описании и призыве к зрителю только «ты»: «напиши», не «напишите». */
+export function addressCaptionTy(text: string): string {
+  // \b в JS не работает с кириллицей - границы задаём явно.
+  return text
+    .replace(/[Нн]апишите/g, (m) => (m.startsWith("Н") ? "Напиши" : "напиши"))
+    .replace(/[Пп]одписывайтесь/g, (m) => (m.startsWith("П") ? "Подпишись" : "подпишись"))
+    .replace(/[Пп]ро вас(?=$|[^\p{L}])/gu, (m) => (m.startsWith("П") ? "Про тебя" : "про тебя"))
+    .replace(/(^|[^\p{L}])[Вв]аш(?:у|ей|его|ем|и)?(?=\s+случай)/gu, (m, lead: string) => {
+      const word = lead ? m.slice(lead.length) : m;
+      const lower = word.toLowerCase();
+      const map: Record<string, string> = {
+        ваш: "свой",
+        вашу: "свою",
+        вашей: "своей",
+        вашего: "своего",
+        вашем: "своём",
+        ваши: "свои",
+      };
+      const next = map[lower] ?? "свой";
+      const body = word.startsWith("В") ? next.slice(0, 1).toUpperCase() + next.slice(1) : next;
+      return `${lead}${body}`;
+    })
+    .replace(/если хотите/gi, (m) => (m.startsWith("Е") ? "Если хочешь" : "если хочешь"));
+}
+
 /**
  * Подпись к ролику: короткие тире, без «партия», не больше пяти хэштегов,
  * они уходят в конец. Пустую строку не выдумываем.
  */
 export function finalizeOnboardingCaption(raw: unknown): string {
   if (typeof raw !== "string") return "";
-  let text = sanitizeDashes(raw)
-    .replace(/\u00a0/g, " ")
-    .replace(/\r\n/g, "\n")
-    .replace(/парти[яиею]?/gi, " ");
+  let text = addressCaptionTy(
+    sanitizeDashes(raw)
+      .replace(/\u00a0/g, " ")
+      .replace(/\r\n/g, "\n")
+      .replace(/парти[яиею]?/gi, " "),
+  );
   text = text.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n");
   const tags: string[] = [];
   const seen = new Set<string>();
@@ -667,10 +694,10 @@ export function templateOnboardingCaption(goal: string, lang: "ru" | "en"): stri
     return finalizeOnboardingCaption(`${cta}\n\n#reels #tiktok`);
   }
   const cta = wantsFollow
-    ? "Подписывайтесь, если тема близка."
+    ? "Подпишись, если тема близка."
     : wantsDm
-      ? "Напишите в директ, если хотите разобрать ваш случай."
-      : "Если это про вас - напишите в комментариях.";
+      ? "Напиши в директ, если хочешь разобрать свой случай."
+      : "Если это про тебя - напиши в комментариях.";
   return finalizeOnboardingCaption(`${cta}\n\n#рилс #tiktok`);
 }
 

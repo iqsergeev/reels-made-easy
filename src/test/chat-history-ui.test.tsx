@@ -16,6 +16,7 @@ vi.mock("@/lib/cabinet-help.functions", () => ({
 import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
 import { LangProvider } from "@/lib/i18n";
 import { ONB_START, applyOnboardingTier } from "@/lib/onboarding-chat";
+import { ru } from "@/lib/cabinet-i18n/ru";
 
 afterEach(() => {
   cleanup();
@@ -60,12 +61,19 @@ describe("chat history survives a reload", () => {
     const box = await screen.findByTestId("chat-composer");
     fireEvent.change(box, { target: { value: "Тут?" } });
     fireEvent.keyDown(box, { key: "Enter" });
-    await waitFor(() => expect(screen.getByText("Я тут")).toBeTruthy());
+    await waitFor(() => {
+      const turn = screen.getByTestId("chat-help-turn").textContent ?? "";
+      expect(turn).toContain("Я тут");
+      expect(turn).toContain(ru.onboardingChat.q.who);
+    });
     expect(save).toHaveBeenCalledTimes(2);
     const first = save.mock.calls[0]![0] as { data: { turn: { user: string; answer?: unknown } } };
     const second = save.mock.calls[1]![0] as { data: { turn: { user: string; answer?: unknown } } };
     expect(first.data.turn.user).toBe("Тут?");
     expect(first.data.turn.answer).toBeUndefined();
-    expect(second.data.turn.answer).toEqual({ kind: "text", text: "Я тут" });
+    expect(second.data.turn.answer).toEqual({
+      kind: "text",
+      text: `Я тут\n\n${ru.onboardingChat.q.who}`,
+    });
   });
 });

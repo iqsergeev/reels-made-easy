@@ -3,7 +3,7 @@ import { ASSISTANT_IDENTITY_RU, appGuideRu, isIdentityQuestion, mentionsProvider
 
 describe("assistant never names a model or provider", () => {
   it("recognises questions about the creator and the model", () => {
-    for (const q of ["Кто твой создатель?", "На какой модели ты работаешь?", "Кто тебя создал", "Ты ChatGPT?", "what model are you", "Какая у тебя модель?"])
+    for (const q of ["Кто твой создатель?", "кто твой создатель", "На какой модели ты работаешь?", "Кто тебя создал", "Ты ChatGPT?", "what model are you", "Какая у тебя модель?"])
       expect(isIdentityQuestion(q), q).toBe(true);
     for (const q of ["Что в календаре на завтра?", "Тут?", "Как подключить Instagram?", "Сделай хуки про Google Ads для клиентов"])
       expect(isIdentityQuestion(q), q).toBe(false);

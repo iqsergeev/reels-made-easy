@@ -28,6 +28,7 @@ import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
+import { clearUserChatClientState } from "@/lib/owner-test";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
@@ -1679,7 +1680,10 @@ function CabinetPage() {
               <OwnerTestBar
                 variant="sidebar"
                 plan={realPlan}
-                onReset={() => window.location.reload()}
+                onReset={() => {
+                  clearUserChatClientState(userIdRef.current);
+                  window.location.reload();
+                }}
                 onSubscription={() => void refresh(false)}
                 onViewAsUser={features.admin ? () => setViewAs("user") : undefined}
               />

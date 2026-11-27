@@ -25,7 +25,7 @@ import {
   parseOnboardingState,
   type OnbState,
 } from "./onboarding-chat";
-import { isCasualChat, isHelpIntent } from "./cabinet-help";
+import { isCasualChat, isHelpIntent, isIdentityQuestion } from "./cabinet-help";
 import {
   cleanHelpTurn,
   parseHelpTurns,
@@ -180,21 +180,34 @@ export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boo
     const db = await admin();
     const { data: row, error } = await db
       .from("onboarding_chats" as never)
-      .select("help_turns")
+      .select("help_turns, chat_epoch")
       .eq("user_id", userId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) {
+      // Колонки chat_epoch ещё нет (миграция 0048): пишем как раньше, только help_turns.
+      if (/chat_epoch|column .* does not exist/i.test(error.message ?? "")) {
+        return await saveHelpTurnLegacy(db, userId, turn);
+      }
+      throw new Error(error.message);
+    }
     const list = upsertHelpTurn(parseHelpTurns((row as { help_turns?: unknown } | null)?.help_turns), turn);
     if (row) {
-      const { error: upd } = await db
+      const epoch = (row as { chat_epoch?: unknown }).chat_epoch;
+      const q = db
         .from("onboarding_chats" as never)
         .update({ help_turns: list } as never)
         .eq("user_id", userId);
+      const { data: updated, error: upd } =
+        typeof epoch === "number"
+          ? await q.eq("chat_epoch", epoch).select("user_id")
+          : await q.select("user_id");
       if (upd) throw new Error(upd.message);
+      // 0 строк: чат уже сбросили (новый epoch) - старый ход не возвращаем.
+      if (!updated?.length) return false;
     } else {
       const { error: ins } = await db
         .from("onboarding_chats" as never)
-        .upsert({ user_id: userId, help_turns: list } as never, { onConflict: "user_id", ignoreDuplicates: true });
+        .upsert({ user_id: userId, help_turns: list, chat_epoch: 0 } as never, { onConflict: "user_id", ignoreDuplicates: true });
       if (ins) throw new Error(ins.message);
     }
     return true;
@@ -202,6 +215,35 @@ export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boo
     console.error("help turn save failed", e instanceof Error ? e.message : "error");
     return false;
   }
+}
+
+
+/** Запись хода, если колонки chat_epoch ещё нет. */
+async function saveHelpTurnLegacy(
+  db: Awaited<ReturnType<typeof admin>>,
+  userId: string,
+  turn: NonNullable<ReturnType<typeof cleanHelpTurn>>,
+): Promise<boolean> {
+  const { data: row, error } = await db
+    .from("onboarding_chats" as never)
+    .select("help_turns")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const list = upsertHelpTurn(parseHelpTurns((row as { help_turns?: unknown } | null)?.help_turns), turn);
+  if (row) {
+    const { error: upd } = await db
+      .from("onboarding_chats" as never)
+      .update({ help_turns: list } as never)
+      .eq("user_id", userId);
+    if (upd) throw new Error(upd.message);
+  } else {
+    const { error: ins } = await db
+      .from("onboarding_chats" as never)
+      .upsert({ user_id: userId, help_turns: list } as never, { onConflict: "user_id", ignoreDuplicates: true });
+    if (ins) throw new Error(ins.message);
+  }
+  return true;
 }
 
 /** Сохранить сообщение человека помощнику и, когда придёт, ответ (тот же id - обновление). */
@@ -357,7 +399,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
 
       switch (a.type) {
         case "answer": {
-          if (isCasualChat(a.text) || isHelpIntent(a.text)) {
+          if (isCasualChat(a.text) || isHelpIntent(a.text) || isIdentityQuestion(a.text)) {
             return fail(
               en
                 ? "That is not an answer to the question. Write it in your own words when you are ready."
@@ -443,7 +485,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
           state = onbReduce(state, { type: "change" });
           break;
         case "pick":
-          if (isCasualChat(a.subtype) || isHelpIntent(a.subtype)) {
+          if (isCasualChat(a.subtype) || isHelpIntent(a.subtype) || isIdentityQuestion(a.subtype)) {
             return fail(
               en
                 ? "That is not an answer to the question. Write it in your own words when you are ready."

@@ -3,6 +3,8 @@ import {
   ONB_START,
   applyOnboardingTier,
   finalizeOnboardingCaption,
+  templateOnboardingCaption,
+  addressCaptionTy,
   firstPending,
   guessDirection,
   onbBrief,
@@ -269,11 +271,21 @@ describe("onboarding captions", () => {
       "Если это про вас — напишите в комментариях.\n#ипотека #новостройки #казань #риелтор #квартира #лишнее #партия";
     const out = finalizeOnboardingCaption(raw);
     expect(out).not.toMatch(/[—–]/);
-    expect(out).toContain("Если это про вас - напишите в комментариях.");
+    expect(out).toContain("Если это про тебя - напиши в комментариях.");
     expect(out.toLowerCase()).not.toMatch(/парти/);
     const tags = out.match(/#[\p{L}\p{N}_]+/gu) ?? [];
     expect(tags).toHaveLength(5);
     expect(tags).not.toContain("#лишнее");
+  });
+
+  it("rewrites formal viewer address in captions to «ты»", () => {
+    expect(addressCaptionTy("Если это про вас - напишите в комментариях.")).toBe(
+      "Если это про тебя - напиши в комментариях.",
+    );
+    expect(templateOnboardingCaption("", "ru")).toContain("Если это про тебя - напиши в комментариях.");
+    expect(templateOnboardingCaption("хочу подписки", "ru")).toContain("Подпишись, если тема близка.");
+    expect(templateOnboardingCaption("заявки в директ", "ru")).toContain("Напиши в директ, если хочешь разобрать свой случай.");
+    expect(templateOnboardingCaption("", "ru")).not.toMatch(/напишите|про вас|Подписывайтесь/i);
   });
 
   it("reads hook objects and old string lists from saved jsonb", () => {
