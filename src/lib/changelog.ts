@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.78",
+    date: "2026-11-27",
+    bullets: {
+      ru: [
+        "Больше не обещаем «42 ролика из 14 подложек»: такой сборки нет. На главной, в подписке и в превью ссылки пишем про ролики из подложек с хуками и автопубликацию",
+        "В превью ссылки теперь название «Хитрые Reels», а не «Trygrowig»",
+      ],
+      en: [
+        "We no longer promise «42 reels from 14 clips»: that build does not exist. The site, the subscription card and the link preview now talk about hook reels from your clips and autoposting",
+        "The link preview now shows the name «Clever Reels», not «Trygrowig»",
+      ],
+    },
+  },
+  {
     version: "1.77",
     date: "2026-11-26",
     bullets: {

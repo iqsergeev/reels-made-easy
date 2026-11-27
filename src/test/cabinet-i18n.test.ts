@@ -51,6 +51,9 @@ describe("cabinet dictionaries", () => {
     expect(en.memes.cardButton).toBe("Make a reach reel");
     expect(CONTENT.ru.memesTitle).toBe("Охватные ролики, которые залетают.");
     expect(CONTENT.en.memesTitle).toBe("Reach reels that take off.");
+    expect(CONTENT.ru.mathNumbers.join(" ")).not.toMatch(/14|42/);
+    expect(CONTENT.en.mathNumbers.join(" ")).not.toMatch(/14|42/);
+    expect(CONTENT.ru.mathTitle).toBe("Из твоих подложек - готовые Reels с хуками.");
 
     const strings: string[] = [];
     const walk = (v: unknown) => {
@@ -176,7 +179,9 @@ describe("localized helpers", () => {
     expect(en.paywall.subscribeFor(subscriptionPrice("en"))).toBe("Subscribe for $19.40");
     expect(ru.paywall.includes(3)).toContain("Автопубликация в подключенный аккаунт - отдельно, 600 ₽/мес за аккаунт");
     expect(en.paywall.includes(3)).toContain("Autoposting to a connected account is extra - $7.32/mo per account");
-    expect(ru.paywall.includes(3)[0]).toContain("до 42 роликов: 14 подложек, по 3 хука");
+    expect(ru.paywall.includes(3)[0]).toContain("Сборки роликов с хуками из твоих подложек без ограничения по числу сборок");
+    expect(ru.paywall.includes(3).join(" ")).not.toMatch(/42 ролик|14 подлож/);
+    expect(en.paywall.includes(3).join(" ")).not.toMatch(/up to 42|14 clips, 3 hooks/i);
     expect(ru.paywall.includes(3).join(" ")).not.toContain("без лимита - до");
     expect(ru.paywall.includesNote).toContain("до 3 подложек суммарно");
     expect(en.paywall.includesNote).toContain("up to 3 backing clips in total");
