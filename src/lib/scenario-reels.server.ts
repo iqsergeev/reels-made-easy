@@ -11,6 +11,7 @@ import {
   scenarioArchetype,
   scenarioPersonalArchetype,
 } from "./scenario-reels";
+import { unpackPromptBlock, type UnpackProfile } from "./unpack";
 
 export type ScenarioBrief = {
   niche: string | null;
@@ -29,6 +30,10 @@ export type ScenarioBrief = {
    * пишем явно условный пример без выдуманных результатов и цифр (правила «AI-контент-старта»).
    */
   honest?: boolean;
+  /** Полная распаковка: боли, язык аудитории, отличия, тон - история и подпись под человека. */
+  unpack?: UnpackProfile | null;
+  /** Хуки, которые у человека уже были: сюжеты не повторяем. */
+  history?: string[];
 };
 
 export type ScenarioItem = { hook: string; caption: string };
@@ -81,6 +86,10 @@ function instructions(lang: HookLang, personal = false, honest = false): string 
   ].join(" ");
 }
 
+export function scenarioPrompt(brief: ScenarioBrief, archetype: string, avoid: string[]): string {
+  return prompt(brief, archetype, avoid);
+}
+
 function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): string {
   const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
   const ru = brief.lang !== "en";
@@ -98,8 +107,14 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
     brief.notes.length ? `Наблюдения по профилю: ${brief.notes.join("; ")}.` : "",
     `Обращение к зрителю в подписи: ${address}.`,
     `Герой истории: ${archetype}.`,
+    unpackPromptBlock(brief.unpack, brief.lang),
+    brief.unpack
+      ? "Ситуация истории - про одну конкретную боль, желание или сомнение из распаковки; в подписи говори словами аудитории и покажи, чем автор отличается от других."
+      : "",
     brief.honest ? HONEST_RULES_RU : "",
-    avoid.length ? `Не повторяй сюжеты: ${avoid.join(" | ")}.` : "",
+    [...avoid, ...(brief.history ?? []).slice(0, 20)].length
+      ? `Не повторяй сюжеты и хуки: ${[...avoid, ...(brief.history ?? []).slice(0, 20)].join(" | ")}.`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");

@@ -223,7 +223,9 @@ export type Screen =
   /** «Подписка»: тариф и оплата, не вкладка - из меню аккаунта и кнопок «Выбрать тариф». */
   | "subscription"
   /** «Пригласи друга»: реферальная ссылка, статистика и начисления (?section=referral). */
-  | "referral";
+  | "referral"
+  /** «Полная распаковка»: анкета и разбор (?section=unpack). */
+  | "unpack";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {

@@ -11,6 +11,43 @@ import { trialParams } from "./instagram-trial";
 import { accountCovered } from "./account-addons";
 import type { HookLang } from "./cabinet-content";
 import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
+import {
+  musicMoodQueries,
+  musicSeed,
+  parseMusicHistory,
+  pickMoodQuery,
+  pushMusicHistory,
+  recentMusicIds,
+  type MusicHistoryEntry,
+} from "./autopilot-music";
+import type { MusicCatalogCache } from "./autopilot-music.server";
+
+/** Последние треки человека (profiles.music_recent, 0050) и его направление. До миграции - пустая история. */
+async function loadMusicHistory(
+  admin: SupabaseClient,
+  userId: string,
+): Promise<{ history: MusicHistoryEntry[]; niche: string | null } | null> {
+  const { data, error } = await admin
+    .from("profiles")
+    .select("music_recent, niche" as never)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    if (!isMissingColumn(error)) console.error("music history load failed", error.message);
+    // Без колонки всё равно не повторяем трек внутри запуска.
+    return { history: [], niche: null };
+  }
+  const row = data as { music_recent?: unknown; niche?: string | null } | null;
+  return { history: parseMusicHistory(row?.music_recent), niche: row?.niche ?? null };
+}
+
+async function saveMusicHistory(admin: SupabaseClient, userId: string, history: MusicHistoryEntry[]): Promise<void> {
+  const { error } = await admin
+    .from("profiles")
+    .update({ music_recent: history } as never)
+    .eq("user_id", userId);
+  if (error && !isMissingColumn(error)) console.error("music history save failed", error.message);
+}
 
 type OutputRow = {
   id: string;
@@ -221,6 +258,15 @@ export async function autoScheduleFreshOutputs(p: {
   const { loadAutopilotMusic, resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
   const musicSetting = (await loadAutopilotMusic(p.admin, p.userId)).setting;
   const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
+  // Разнообразие музыки (0050): помним последние треки человека, не повторяем их подряд.
+  const musicHistory = musicSetting.mode === "trending" ? await loadMusicHistory(p.admin, p.userId) : null;
+  let history = musicHistory?.history ?? [];
+  const historyBefore = history;
+  const musicCatalog: MusicCatalogCache = {};
+  const moodQuery = pickMoodQuery(
+    musicMoodQueries(musicHistory?.niche ?? null),
+    Math.floor(Date.now() / 86_400_000),
+  );
 
   let musicIndex = 0;
   for (const row of autoEligible) {
@@ -257,8 +303,23 @@ export async function autoScheduleFreshOutputs(p: {
         instagramAccountId: ids.instagram ?? null,
         tiktokAccountId: ids.tiktok ?? null,
         index: musicIndex,
+        ...(musicHistory
+          ? {
+              recent: { instagram: recentMusicIds(history, "instagram"), tiktok: recentMusicIds(history, "tiktok") },
+              seed: musicSeed(row.id),
+              mood: moodQuery,
+              catalog: musicCatalog,
+            }
+          : {}),
       });
       musicIndex += 1;
+      if (musicHistory && music.picked) {
+        const at = new Date().toISOString();
+        history = pushMusicHistory(history, [
+          ...(music.picked.instagram ? [{ id: music.picked.instagram, platform: "instagram" as const, at }] : []),
+          ...(music.picked.tiktok ? [{ id: music.picked.tiktok, platform: "tiktok" as const, at }] : []),
+        ]);
+      }
       const caption = displayReelCaption(
         row.hook_text,
         captionWord(row.hook_text, batchAssets?.[(row.sequence ?? 1) - 1]?.code_word),
@@ -342,6 +403,7 @@ export async function autoScheduleFreshOutputs(p: {
       skipped += 1;
     }
   }
+  if (musicHistory && history !== historyBefore) await saveMusicHistory(p.admin, p.userId, history);
   return { scheduled, skipped };
 }
 

@@ -166,6 +166,9 @@ import {
   type Screen,
 } from "@/lib/cabinet-content";
 import { nicheDisplayLabel } from "@/lib/niche-label";
+import { UnpackBanner, UnpackGateCard, UnpackScreen } from "@/components/cabinet/UnpackScreen";
+import { getUnpack } from "@/lib/unpack.functions";
+import { unpackBlocks, type UnpackGate } from "@/lib/unpack";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -214,6 +217,10 @@ function CabinetPage() {
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
   const [galleryAutopilot, setGalleryAutopilotOn] = useState(false);
+  /** Полная распаковка (0050): пока не пройдена - шильдик и закрытые новые сборки. null - ещё не знаем. */
+  const [unpackGate, setUnpackGate] = useState<UnpackGate | null>(null);
+  /** В чате нажали «Создать видео» без распаковки: показываем карточку с кнопкой. */
+  const [chatUnpackGate, setChatUnpackGate] = useState(false);
   const [galleryAutopilotPersistable, setGalleryAutopilotPersistable] = useState(false);
   const [tomorrowReady, setTomorrowReady] = useState(0);
   const [tomorrowNeeded, setTomorrowNeeded] = useState(0);
@@ -287,6 +294,20 @@ function CabinetPage() {
   const igBusy = Boolean(socialStatus.instagram?.busy);
   const igError = socialStatus.instagram?.error ?? null;
   const startConnect = useServerFn(startInstagramConnect);
+  const loadUnpack = useServerFn(getUnpack);
+  useEffect(() => {
+    let alive = true;
+    void loadUnpack()
+      .then((res) => {
+        if (alive && res.ok) setUnpackGate({ available: res.available, done: res.done });
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const unpackBlocked = unpackBlocks(unpackGate);
   const addonCheckout = useServerFn(startAddonCheckout);
   const statsFn = useServerFn(getStats);
   const loadStats = useCallback(
@@ -1331,7 +1352,7 @@ function CabinetPage() {
     setScreen(next);
     if (typeof window === "undefined") return;
     const section: CabinetSection | null =
-      next === "subscription" || next === "referral" || next === "stats"
+      next === "subscription" || next === "referral" || next === "stats" || next === "unpack"
         ? next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
@@ -1348,6 +1369,13 @@ function CabinetPage() {
   /** «Пригласи друга»: отдельный раздел ?section=referral, кнопка под тумблером автопилота. */
   const openReferral = () => {
     go("referral");
+    window.scrollTo({ top: 0 });
+  };
+
+  /** «Полная распаковка»: отдельный раздел ?section=unpack, туда ведут шильдик и блокировка сборки. */
+  const openUnpack = () => {
+    setChatUnpackGate(false);
+    go("unpack");
     window.scrollTo({ top: 0 });
   };
 
@@ -1448,6 +1476,7 @@ function CabinetPage() {
       go("profile");
     } else if (id === "subscription") openSubscription();
     else if (id === "referral") openReferral();
+    else if (id === "unpack") openUnpack();
     else go("chat");
     window.scrollTo({ top: 0 });
   };
@@ -1490,6 +1519,8 @@ function CabinetPage() {
   // Пока флаги не загрузились, не сбрасываем ?studio=reach|expert: иначе админ потеряет глубокую ссылку.
   const effectiveStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
   const studioTabs = visibleStudioKinds(showTrendExpert);
+  /** Новая сборка в «Студии» закрыта до полной распаковки. «Нарезка видео» от неё не зависит. */
+  const studioGated = unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -1614,7 +1645,7 @@ function CabinetPage() {
         // Старая ссылка на день календаря без ?section= - это день медиаплана.
         setLibraryTab("calendar");
         setScreen("calendar");
-      } else setScreen((cur) => (cur === "subscription" || cur === "referral" || cur === "calendar" || cur === "stats" ? "chat" : cur));
+      } else setScreen((cur) => (cur === "subscription" || cur === "referral" || cur === "calendar" || cur === "stats" || cur === "unpack" ? "chat" : cur));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1702,6 +1733,11 @@ function CabinetPage() {
           <div className={cn(screen === "chat" && payment !== "none" && "mx-auto max-w-[640px] px-4 pt-4")}>
             <PaymentBanner state={payment} email={email} onNext={() => go("chat")} />
           </div>
+          {loaded && unpackBlocked && screen !== "unpack" && (
+            <div className={cn(screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3")}>
+              <UnpackBanner onOpen={openUnpack} autopilot={galleryAutopilot} compact={screen === "chat"} />
+            </div>
+          )}
           {connectPick && (
             <ConnectAccountPicker
               platform={connectPick.platform}
@@ -1793,7 +1829,7 @@ function CabinetPage() {
             </div>
           )}
           {/* Вверху «Студии»: ниша и выбор «Включить автопилот» / «Создать видео». */}
-          {effectiveStudioKind === "regular" && loaded && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
             <GalleryHooksStep
               nicheLabel={nicheLabel}
               hasNiche={Boolean(brief.niche)}
@@ -1839,6 +1875,8 @@ function CabinetPage() {
             />
           )}
 
+          {loaded && studioGated && <UnpackGateCard onOpen={openUnpack} className="mb-6" />}
+
           {effectiveStudioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
             <ReadyReelsGrid
               items={regularReadyItems(calendarItems, outputs, batch?.id)}
@@ -1883,7 +1921,7 @@ function CabinetPage() {
             />
           )}
 
-          {effectiveStudioKind === "regular" && loaded && screen === "start" && (batch || latest?.status === "failed") && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
                 <span className="text-destructive">{t.page.lastFailed}</span>
@@ -1897,13 +1935,13 @@ function CabinetPage() {
             </div>
           )}
 
-          {effectiveStudioKind === "regular" && loaded && screen === "start" && locked && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "start" && locked && (
             <DemoPaywall onOpenPlan={() => openProfile("plan")} />
           )}
 
 
 
-          {effectiveStudioKind === "regular" && loaded && screen === "hooks" && clips.length > 0 && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "hooks" && clips.length > 0 && (
             <HookPreview
               clips={clips}
               brief={brief}
@@ -1983,7 +2021,7 @@ function CabinetPage() {
 
           {effectiveStudioKind === "reach" && loaded && isReelsScreen(screen) && showTrendExpert && !shown.reach && <ReachReelsSoon />}
 
-          {effectiveStudioKind === "reach" && loaded && isReelsScreen(screen) && showTrendExpert && shown.reach && (
+          {effectiveStudioKind === "reach" && loaded && !studioGated && isReelsScreen(screen) && showTrendExpert && shown.reach && (
             <ReachStudio
               // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
               key={plan === "active" ? "reach-active" : "reach-locked"}
@@ -2125,11 +2163,19 @@ function CabinetPage() {
               onOpenPlan={openSubscription}
               onDone={(b) => patchBrief(b)}
               nav={chatNav}
-              onCreateVideo={(hook) => setChatJobs((list) => [...list, newChatJob(hook)])}
+              onCreateVideo={(hook) => {
+                // Новая сборка в чате - только после полной распаковки.
+                if (unpackBlocked) {
+                  setChatUnpackGate(true);
+                  return;
+                }
+                setChatJobs((list) => [...list, newChatJob(hook)]);
+              }}
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
               onOpenCalendarDay={openCalendarDay}
             >
+              {chatUnpackGate && unpackBlocked && <UnpackGateCard onOpen={openUnpack} className="mx-1 my-3" />}
               <ChatVideoFlow
                 hidePaywall
                 jobs={chatJobs}
@@ -2245,6 +2291,13 @@ function CabinetPage() {
           )}
 
           {loaded && screen === "referral" && <ReferralScreen />}
+
+          {loaded && screen === "unpack" && (
+            <UnpackScreen
+              onChange={(st) => setUnpackGate({ available: st.available, done: st.done })}
+              onStudio={() => openSection("start")}
+            />
+          )}
 
           {loaded && screen === "subscription" && (
             <SubscriptionScreen

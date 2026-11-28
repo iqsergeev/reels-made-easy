@@ -22,13 +22,21 @@ const input = z.object({
 
 export type ScenarioPreviewResult =
   | { ok: true; items: { hook: string; caption: string }[]; handle: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; unpackRequired?: true };
 
 /** Истории для «Сценарных роликов»: хук на видео + подпись. Без кодового слова и без «продолжения». */
 export const generateScenarioPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<ScenarioPreviewResult> => {
+    // Полная распаковка обязательна для сценариев (0050). Нет миграции или сбой - не блокируем.
+    const { requireUnpack, loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
+    const blocked = await requireUnpack(context.userId, data.lang);
+    if (blocked) return blocked;
+    const [unpack, recent] = await Promise.all([
+      loadUnpackProfile(context.userId),
+      loadRecentHooks(context.userId),
+    ]);
     // Ник для «❤️ Подпишись @…»: только подключённый Instagram (0013). Нет колонки или аккаунта - без @.
     let handle = "";
     try {
@@ -51,6 +59,8 @@ export const generateScenarioPreview = createServerFn({ method: "POST" })
       about: data.about,
       lang: data.lang,
       handle,
+      unpack,
+      history: hooksForPrompt(recent),
     };
     try {
       const { generateScenarioItem, generateScenarioItems } = await import("./scenario-reels.server");

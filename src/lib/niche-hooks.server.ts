@@ -1,8 +1,9 @@
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { HOOK_MAX, NICHE_HOOKS, nichePrompt, type HookLang } from "./cabinet-content";
+import { HOOK_MECHANISMS_RU, unpackPromptBlock, type UnpackProfile } from "./unpack";
 
 /** Генерирует хуки для первого кадра под направление через AI gateway.
- *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
+ *  Бросает ошибку при сбое - вызывающий код подставляет заготовки. */
 export async function generateNicheHooks(
   niche: string | null,
   lang: HookLang,
@@ -52,21 +53,15 @@ export type HookBrief = {
   /** Пара слов о себе из онбординга (если человек выбрал форму, а не скриншот). */
   about?: string;
   lang: HookLang;
+  /** Полная распаковка: боли, язык аудитории, отличия, тон. Есть - общие заготовки не подставляем. */
+  unpack?: UnpackProfile | null;
+  /** Хуки, которые у человека уже были: не повторять и не пересказывать. */
+  avoid?: string[];
 };
 
-export type HookGenerateOptions = {
-  model?: ResponsesModels;
-  maxRetries?: number;
-  signal?: AbortSignal;
-};
-
-/** Хуки для конкретных подложек: направление + бриф + разбор профиля, с кодовым словом.
- *  Бросает ошибку при сбое — вызывающий код подставляет заготовки. */
-export async function generateBriefHooks(brief: HookBrief, count: number, options?: HookGenerateOptions): Promise<unknown[]> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
-  const { HOOK_TEXT_MAX } = await import("./hook-text");
+/** Промпт хуков: контекст автора, распаковка, примеры стиля и история (чистая функция для тестов). */
+export function briefHooksInput(brief: HookBrief, count: number): string {
   const { id, label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
-  const language = brief.lang === "en" ? "English" : "Russian";
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const context = [
     `Направление автора: ${label}.`,
@@ -76,13 +71,42 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
     brief.audience && `Кому это нужно: ${brief.audience}.`,
     brief.notes.length ? `Наблюдения по Instagram-профилю: ${brief.notes.join("; ")}.` : "",
     `Обращение к зрителю: ${address}.`,
+    unpackPromptBlock(brief.unpack, brief.lang),
   ]
     .filter(Boolean)
     .join("\n");
+  // С распаковкой общие заготовки направления не нужны: стиль - заготовки под самого автора.
+  const examples = brief.unpack?.hookAngles.length ? brief.unpack.hookAngles.slice(0, 8) : NICHE_HOOKS[id][brief.lang];
+  const avoid = (brief.avoid ?? []).filter(Boolean).slice(0, 40);
+  return [
+    context,
+    `${brief.unpack ? "Заготовки под этого автора (стиль, не копируй дословно)" : "Примеры стиля"}:\n${examples.join("\n")}`,
+    brief.unpack
+      ? `Каждый хук - на своём механизме, по кругу: ${HOOK_MECHANISMS_RU.join(", ")}. Каждый хук бьёт в конкретную боль, желание или сомнение из распаковки.`
+      : "",
+    avoid.length ? `Эти хуки у автора уже были - не повторяй и не пересказывай их:\n${avoid.join("\n")}` : "",
+    `Write exactly ${count} hooks. Return JSON.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+export type HookGenerateOptions = {
+  model?: ResponsesModels;
+  maxRetries?: number;
+  signal?: AbortSignal;
+};
+
+/** Хуки для конкретных подложек: направление + бриф + разбор профиля, с кодовым словом.
+ *  Бросает ошибку при сбое - вызывающий код подставляет заготовки. */
+export async function generateBriefHooks(brief: HookBrief, count: number, options?: HookGenerateOptions): Promise<unknown[]> {
+  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { HOOK_TEXT_MAX } = await import("./hook-text");
+  const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
     instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
-    input: `${context}\nПримеры стиля:\n${NICHE_HOOKS[id][brief.lang].join("\n")}\nWrite exactly ${count} hooks. Return JSON.`,
+    input: briefHooksInput(brief, count),
     text: {
       format: {
         type: "json_schema",

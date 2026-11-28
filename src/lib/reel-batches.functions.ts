@@ -278,6 +278,11 @@ export const createReelBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
   .handler(async ({ data, context }) => {
+    // Новая сборка из кабинета - только после полной распаковки (0050). Автопилот идёт в
+    // queueRegularReelBatch напрямую и сюда не попадает: у него проверки нет.
+    const { requireUnpack } = await import("./unpack.server");
+    const blocked = await requireUnpack(context.userId, data.lang);
+    if (blocked) return blocked;
     return queueRegularReelBatch({
       supabase: context.supabase,
       userId: context.userId,
