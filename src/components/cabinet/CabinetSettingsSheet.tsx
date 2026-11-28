@@ -6,6 +6,7 @@ import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { CURRENT_VERSION, formatChangelogDate } from "@/lib/changelog";
 import { cn } from "@/lib/utils";
+import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { AccountSettings } from "./AccountSettings";
 import { ChangelogPage, VersionRow } from "./ChangelogPage";
 import { LanguageSettings } from "./LanguageSettings";
@@ -110,7 +111,8 @@ export function CabinetSettingsSheet({
         role="dialog"
         aria-modal="true"
         aria-label={t.settings.title}
-        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl sm:w-[420px] sm:border-l sm:border-border"
+        tabIndex={-1}
+        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl outline-none sm:w-[420px] sm:border-l sm:border-border"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-[17px] font-semibold">{t.settings.title}</h2>
@@ -118,7 +120,10 @@ export function CabinetSettingsSheet({
             type="button"
             onClick={onClose}
             aria-label={t.settings.close}
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn(
+              "inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
+              sheetCloseFocusClass,
+            )}
           >
             <X className="size-5" aria-hidden="true" />
           </button>

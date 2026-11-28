@@ -3,6 +3,7 @@ import { Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
+import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 
 export type SidebarItem = {
   id: string;
@@ -158,7 +159,7 @@ export function CabinetSidebar({
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setCollapsed(readSidebarCollapsed()), []);
@@ -193,10 +194,12 @@ export function CabinetSidebar({
     });
   };
 
-  // Шторка на телефоне: Esc закрывает, фокус - на кнопку закрытия и обратно.
+  // Шторка на телефоне: Esc закрывает. Фокус - на саму шторку, не на крестик:
+  // иначе Safari в тёмной теме рисует синюю круглую обводку. При закрытии фокус
+  // возвращается на кнопку меню.
   useEffect(() => {
     if (!drawer) return;
-    closeRef.current?.focus();
+    dialogRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawer(false);
     };
@@ -269,19 +272,24 @@ export function CabinetSidebar({
             onClick={() => setDrawer(false)}
           />
           <div
+            ref={dialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={t.nav.sections}
-            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl animate-in slide-in-from-left duration-200"
+            tabIndex={-1}
+            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
           >
             <div className="mb-4 flex items-center justify-between pl-2">
               {brand("drawer", () => setDrawer(false))}
               <button
-                ref={closeRef}
                 type="button"
+                data-testid="drawer-close"
                 onClick={() => setDrawer(false)}
                 aria-label={t.nav.closeMenu}
-                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className={cn(
+                  "inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                  sheetCloseFocusClass,
+                )}
               >
                 <X className="size-5" aria-hidden="true" />
               </button>

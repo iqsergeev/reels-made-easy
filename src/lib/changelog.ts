@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.108",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "На iPhone в тёмной теме у крестика в меню больше нет синей обводки",
+      ],
+      en: [
+        "On iPhone in dark theme the menu close button no longer shows a blue outline",
+      ],
+    },
+  },
+  {
     version: "1.107",
     date: "2026-11-28",
     bullets: {
