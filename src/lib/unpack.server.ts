@@ -6,7 +6,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ASSISTANT_IDENTITY_RULE } from "./cabinet-help";
 import {
+  CABINET_LOCKED_EN,
+  CABINET_LOCKED_RU,
   HOOK_HISTORY_PROMPT_MAX,
+  cabinetLocked,
+  expressComplete,
   expressDone,
   unpackBlocks,
   parseUnpackAnswers,
@@ -128,10 +132,50 @@ export async function loadExpressDone(userId: string, db?: Db): Promise<boolean>
   }
 }
 
+/** Экспресс пройден целиком (см. expressComplete). Сбой чтения - открыто: кабинет из-за ошибки не закрываем. */
+export async function loadExpressComplete(userId: string, db?: Db): Promise<boolean> {
+  try {
+    const client = db ?? (await admin());
+    const [chat, batches] = await Promise.all([
+      client
+        .from("onboarding_chats" as never)
+        .select("state, completed_at")
+        .eq("user_id", userId)
+        .maybeSingle(),
+      client.from("reel_batches").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    ]);
+    if (chat.error || batches.error) return true;
+    const row = chat.data as { state?: unknown; completed_at?: string | null } | null;
+    return expressComplete({
+      chatCompletedAt: row?.completed_at ?? null,
+      chatState: row?.state,
+      batches: batches.count ?? 0,
+    });
+  } catch (e) {
+    console.error("express complete load failed", e instanceof Error ? e.message : "error");
+    return true;
+  }
+}
+
 export async function loadUnpackGate(userId: string, db?: Db): Promise<UnpackGate> {
   const [row, paid] = await Promise.all([loadUnpackRow(userId, db), loadUnpackPaid(userId, db)]);
   const express = row.done || (await loadExpressDone(userId, db));
-  return { available: row.available, express, done: row.done, paid };
+  const complete = row.done || (await loadExpressComplete(userId, db));
+  return { available: row.available, express, done: row.done, paid, complete };
+}
+
+/**
+ * Кабинет закрыт до конца экспресс-распаковки (Студия, публикации, генерация вне чата).
+ * null - можно, иначе ответ «сначала распаковка» (тот же формат, что у requireUnpack).
+ */
+export async function requireCabinet(userId: string, lang: "ru" | "en" = "ru") {
+  const gate = await loadUnpackGate(userId);
+  if (!cabinetLocked(gate)) return null;
+  return {
+    ok: false as const,
+    unpackRequired: true as const,
+    error: lang === "en" ? CABINET_LOCKED_EN : CABINET_LOCKED_RU,
+  };
 }
 
 /** Разбор для промптов: только подтверждённый. Сбой - null (генерация идёт по старым данным). */

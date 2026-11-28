@@ -65,6 +65,44 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
     );
   });
 
+export const UNPACK_FIRST_RU = "Сначала сделай распаковку - потом отвечу на всё остальное.";
+
+/** Текст «сначала распаковка» и текущий шаг; null - кабинет открыт (или не удалось проверить). */
+export async function lockedHelpText(userId: string): Promise<string | null> {
+  try {
+    const { loadUnpackGate } = await import("./unpack.server");
+    const { cabinetLocked } = await import("./unpack");
+    if (!cabinetLocked(await loadUnpackGate(userId))) return null;
+    const [{ loadOnboardingStateFor }, { stepQuestion }, { ru }, { nextStep }] = await Promise.all([
+      import("./onboarding-chat.functions"),
+      import("./telegram/format"),
+      import("./cabinet-i18n/ru"),
+      import("./next-step"),
+    ]);
+    const state = await loadOnboardingStateFor(userId);
+    if (!state) return UNPACK_FIRST_RU;
+    // Хуки уже показаны - остался первый ролик.
+    const step =
+      state.completedAt || state.step === "results"
+        ? nextStep({
+            unpacked: true,
+            started: true,
+            free: state.tier === "free",
+            backings: 1,
+            reels: 0,
+            socials: 0,
+            autopilot: false,
+            autopilotUnlocked: false,
+            planned: 0,
+            published: 0,
+          }).text
+        : stepQuestion(ru, state);
+    return `${UNPACK_FIRST_RU}\n\n${step}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema> },
   userId: string,
@@ -74,6 +112,9 @@ export async function answerHelp(
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
     if (isIdentityQuestion(data.question))
       return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
+    // Пока экспресс-распаковка не пройдена, чат - только для неё: без ИИ, сразу текущий шаг.
+    const locked = await lockedHelpText(context.userId);
+    if (locked) return { ok: true, intent: "help", answer: { kind: "text", text: locked } };
     const quota = await consumeOnboardingAiCall(context.userId);
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;

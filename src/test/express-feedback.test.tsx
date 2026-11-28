@@ -106,6 +106,11 @@ describe("загрузка подложек видна в ленте", () => {
     fireEvent.click(screen.getByRole("button", { name: Q.backingsContinue }));
     await waitFor(() => expect(screen.getByTestId("onb-generating").textContent).toContain(Q.hooksPicking));
     expect(screen.getByRole("button", { name: Q.hooksPickingShort })).toBeDisabled();
+    // Индикатор - внизу ленты, под кнопками подложек.
+    expect(
+      screen.getByTestId("onb-backings").compareDocumentPosition(screen.getByTestId("onb-generating")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     resolve({ ok: false, error: "Сбой" });
     await waitFor(() => expect(screen.queryByTestId("onb-generating")).toBeNull());
     // Ошибка - «Повторить» снова подбирает хуки.

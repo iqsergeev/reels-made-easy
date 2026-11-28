@@ -75,6 +75,7 @@ export const BOT_TEXT = {
   backingFormat: "Это не похоже на видео. Пришли ролик файлом MP4 или MOV - сохраню как подложку.",
   backingFailed: "Не получилось сохранить подложку. Попробуй ещё раз или загрузи её в кабинете.",
   backingSaved: "Подложка сохранена - она уже в кабинете, в «Ваших подложках».",
+  unpackFirst: "Сначала сделай распаковку - потом всё остальное.",
   backingsProgress: (n: number) =>
     `Подложка сохранена. Загружено: ${n} из 3. Пришли ещё видео или жми «Показать хуки».`,
   pickingHooks: "Подбираю хуки…",
@@ -118,6 +119,8 @@ export type ChatLogic = {
   transcribe(userId: string, audio: Blob, fileName: string): Promise<SttResult>;
   /** Видео - в подложки кабинета. */
   saveBacking(userId: string, video: Blob, name: string, contentType: string): Promise<BackingSave>;
+  /** Экспресс-распаковка ещё не пройдена целиком: бот ведёт только по ней. */
+  locked(userId: string): Promise<boolean>;
 };
 
 export async function realChatLogic(): Promise<ChatLogic> {
@@ -143,6 +146,13 @@ export async function realChatLogic(): Promise<ChatLogic> {
       (await import("./media.server")).transcribeVoice(userId, audio, name),
     saveBacking: async (userId, video, name, type) =>
       (await import("./media.server")).saveTelegramBacking(userId, video, name, type),
+    locked: async (userId) => {
+      const [{ loadUnpackGate }, { cabinetLocked }] = await Promise.all([
+        import("../unpack.server"),
+        import("../unpack"),
+      ]);
+      return cabinetLocked(await loadUnpackGate(userId));
+    },
   };
 }
 
@@ -436,6 +446,12 @@ async function onMessage(deps: BotDeps, m: TgIncomingMessage): Promise<void> {
     return;
   }
   if (link.blocked) await setBlocked(deps.db, link.userId, false);
+  // Пока экспресс-распаковка не пройдена: команды и видео не по шагу - «сначала распаковка» и текущий шаг.
+  if (cmd && (await deps.chat.locked(link.userId))) {
+    await say(deps, chatId, { text: BOT_TEXT.unpackFirst });
+    await sendCurrentStep(deps, link.userId, chatId);
+    return;
+  }
   if (cmd?.command === "help") {
     await say(deps, chatId, { text: BOT_TEXT.help });
     return;
@@ -444,7 +460,18 @@ async function onMessage(deps: BotDeps, m: TgIncomingMessage): Promise<void> {
   if (m.video_note) return onVoice(deps, link.userId, chatId, m.video_note, "video_note");
   const doc = m.document && /^video\//i.test(m.document.mime_type ?? "") ? m.document : null;
   const video = m.video ?? doc;
-  if (video) return onVideo(deps, link.userId, chatId, video);
+  if (video) {
+    if (await deps.chat.locked(link.userId)) {
+      const st = await deps.chat.loadState(link.userId);
+      // Видео нужны только на шаге подложек (и после хуков - для первого ролика).
+      if (st && st.step !== "backings" && st.step !== "results") {
+        await say(deps, chatId, { text: BOT_TEXT.unpackFirst });
+        await sendCurrentStep(deps, link.userId, chatId);
+        return;
+      }
+    }
+    return onVideo(deps, link.userId, chatId, video);
+  }
   if (!text || cmd) {
     await say(deps, chatId, {
       text: text ? BOT_TEXT.help : BOT_TEXT.textOnly,

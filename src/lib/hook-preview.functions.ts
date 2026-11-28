@@ -42,8 +42,12 @@ export const generateHookPreview = createServerFn({ method: "POST" })
     const words = data.codeWords?.map((w) => (w.trim() ? normalizeCodeWord(w) : codeWord));
     const perReel = (hooks: string[]) => applyCodeWords(hooks, codeWord, words, data.lang, data.tone);
     // Полная распаковка обязательна для генерации хуков (0050). Нет миграции или сбой - не блокируем.
-    const { requireUnpack, loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
-    const blocked = await requireUnpack(context.userId, data.lang);
+    const { requireUnpack, requireCabinet, loadUnpackProfile, loadRecentHooks, hooksForPrompt } =
+      await import("./unpack.server");
+    // Генерация хуков в Студии - только когда экспресс-распаковка пройдена целиком.
+    const blocked =
+      (await requireUnpack(context.userId, data.lang)) ??
+      (await requireCabinet(context.userId, data.lang));
     if (blocked) {
       return {
         hooks: [] as string[],

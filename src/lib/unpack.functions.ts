@@ -29,6 +29,8 @@ export type UnpackState = {
   express: boolean;
   /** Активная подписка: полная распаковка открыта. */
   paid: boolean;
+  /** Экспресс пройден целиком (направление, подложки, хуки, первый ролик): кабинет открыт. */
+  complete: boolean;
   answers: UnpackAnswers;
   profile: UnpackProfile | null;
   completedAt: string | null;
@@ -142,6 +144,7 @@ async function state(userId: string): Promise<UnpackState> {
     done: row.done,
     express: gate.express,
     paid: gate.paid,
+    complete: gate.complete !== false,
     answers,
     profile: row.profile,
     completedAt: row.completedAt,

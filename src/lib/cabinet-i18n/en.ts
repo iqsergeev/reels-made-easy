@@ -162,6 +162,7 @@ export const en: CabinetDict = {
     closeMenu: "Close menu",
     chat: "Chat",
     chatBadge: "main",
+    lockedHint: "Opens after the unpacking",
     production: "Production",
     sections: "Dashboard sections",
     reels: "Workshop",

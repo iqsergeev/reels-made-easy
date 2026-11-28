@@ -169,7 +169,7 @@ import {
 import { nicheDisplayLabel } from "@/lib/niche-label";
 import { UnpackBanner, UnpackGateCard, UnpackScreen } from "@/components/cabinet/UnpackScreen";
 import { getUnpack } from "@/lib/unpack.functions";
-import { unpackBlocks, type UnpackGate } from "@/lib/unpack";
+import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -311,20 +311,28 @@ function CabinetPage() {
   const igError = socialStatus.instagram?.error ?? null;
   const startConnect = useServerFn(startInstagramConnect);
   const loadUnpack = useServerFn(getUnpack);
-  useEffect(() => {
-    let alive = true;
+  /** Перечитать распаковку: после завершения чата и первого ролика кабинет открывается без перезагрузки. */
+  const refreshUnpackGate = useCallback(() => {
     void loadUnpack()
       .then((res) => {
-        if (alive && res.ok)
-          setUnpackGate({ available: res.available, express: res.express, done: res.done, paid: res.paid });
+        if (res.ok)
+          setUnpackGate({
+            available: res.available,
+            express: res.express,
+            done: res.done,
+            paid: res.paid,
+            complete: res.complete,
+          });
       })
       .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    refreshUnpackGate();
+  }, [refreshUnpackGate]);
   const unpackBlocked = unpackBlocks(unpackGate);
+  /** Пока экспресс-распаковка не пройдена целиком, открыт только чат. */
+  const cabinetClosed = cabinetLocked(unpackGate);
   const addonCheckout = useServerFn(startAddonCheckout);
   const statsFn = useServerFn(getStats);
   const loadStats = useCallback(
@@ -1697,6 +1705,21 @@ function CabinetPage() {
     { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
     { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "subscription", onSelect: openSubscription, group: t.nav.settings },
   ];
+  // До конца экспресс-распаковки все разделы, кроме чата, под замком и ведут в чат.
+  const navItems: SidebarItem[] = cabinetClosed
+    ? sidebarItems.map((it) =>
+        it.id === "chat"
+          ? it
+          : { ...it, locked: true, lockedHint: t.nav.lockedHint, active: false, onSelect: openExpressUnpack },
+      )
+    : sidebarItems;
+  // Прямой адрес закрытого раздела - в чат (там шильдик «Сделай распаковку»).
+  useEffect(() => {
+    if (!loaded || !cabinetClosed) return;
+    if (screen === "chat" || screen === "unpack" || screen === "onboard") return;
+    openExpressUnpack();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, cabinetClosed, screen]);
 
   return (
     <PublishAccessContext.Provider value={publishAccessUi}>
@@ -1712,7 +1735,7 @@ function CabinetPage() {
       {/* Общая боковая панель кабинета (как у чатов с ИИ): на компьютере слева во всю высоту
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
       <CabinetSidebar
-        items={screen === "onboard" || !loaded ? [] : sidebarItems}
+        items={screen === "onboard" || !loaded ? [] : navItems}
         onBrand={loaded && screen !== "onboard" ? openChat : undefined}
         footer={
           <>
@@ -1765,7 +1788,7 @@ function CabinetPage() {
           <div className={cn(screen === "chat" && payment !== "none" && "mx-auto max-w-[640px] px-4 pt-4")}>
             <PaymentBanner state={payment} email={email} onNext={() => go("chat")} />
           </div>
-          {loaded && unpackBlocked && screen !== "unpack" && (
+          {loaded && (unpackBlocked || cabinetClosed) && screen !== "unpack" && (
             <div className={cn(screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3")}>
               <UnpackBanner onOpen={openExpressUnpack} autopilot={galleryAutopilot} compact={screen === "chat"} />
             </div>
@@ -2202,6 +2225,7 @@ function CabinetPage() {
                 // Экспресс-распаковка пройдена: шильдик и блокировка снимаются сразу.
                 setUnpackGate((g) => (g ? { ...g, express: true } : g));
                 setChatUnpackGate(false);
+                refreshUnpackGate();
               }}
               nav={chatNav}
               onCreateVideo={(hook, backingPath) => {
@@ -2275,6 +2299,8 @@ function CabinetPage() {
                 onQueued={() => {
                   void refresh(false);
                   void reloadBackings();
+                  // Первый ролик запущен - экспресс пройден, кабинет открывается.
+                  refreshUnpackGate();
                 }}
                 onPublish={async ({ batchId, outputIds, mode, platforms, accountIds }) => {
                   const res = await publishReels({
@@ -2368,7 +2394,13 @@ function CabinetPage() {
           {loaded && screen === "unpack" && (
             <UnpackScreen
               onChange={(st) =>
-                setUnpackGate({ available: st.available, express: st.express, done: st.done, paid: st.paid })
+                setUnpackGate({
+                  available: st.available,
+                  express: st.express,
+                  done: st.done,
+                  paid: st.paid,
+                  complete: st.complete,
+                })
               }
               onStudio={() => openSection("start")}
               onSubscribe={openSubscription}
