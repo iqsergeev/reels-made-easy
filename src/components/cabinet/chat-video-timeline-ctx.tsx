@@ -3,7 +3,8 @@ import type { ChatJob } from "@/lib/chat-jobs";
 
 export type ChatVideoTimelineApi = {
   jobs: ChatJob[];
-  JobBlock: ComponentType<{ job: ChatJob }>;
+  /** quietPay: сообщение об оплате уже стоит рядом в ленте - второй раз не повторяем. */
+  JobBlock: ComponentType<{ job: ChatJob; quietPay?: boolean }>;
   afterJobs: ReactNode;
   /** Есть подписка: предложение полной распаковки не показываем. */
   paid?: boolean;

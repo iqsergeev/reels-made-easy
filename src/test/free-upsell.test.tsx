@@ -103,12 +103,12 @@ describe("free user: express unpacking, no subscription offer after the first re
 });
 
 const REELS_OFFER =
-  "Хочешь полноценную распаковку, чтобы создавать роликов сколько хочешь - оформи подписку";
+  "Бесплатные ролики закончились. Оформи подписку - и собирай сколько нужно, плюс полноценная распаковка.";
 
 describe("express unpacking: after three ready reels the chat offers the paid full unpacking once", () => {
   const seen = { upsellAt: "2026-11-26T20:00:00.000Z" };
 
-  it("three ready reels: the assistant posts the offer by itself, with a button to «Подписка», marked on the server", async () => {
+  it("three ready reels: the assistant posts the offer by itself (text only - the button is pinned above the input), marked on the server", async () => {
     act.mockResolvedValue({
       ok: true,
       available: true,
@@ -121,13 +121,12 @@ describe("express unpacking: after three ready reels the chat offers the paid fu
     expect(screen.getByTestId("chat-upsell-reels").textContent).not.toMatch(/—/);
     expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
     expect(screen.queryByTestId("chat-upsell")).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Оформить подписку" })).toHaveLength(1);
+    // Кнопки в ленте нет: одна кнопка «Оформить подписку за …» закреплена над полем (кабинет).
+    expect(screen.queryAllByRole("button", { name: /Оформить подписку/ })).toHaveLength(0);
     expect(act).toHaveBeenCalledTimes(1);
     expect((act.mock.calls[0]![0] as { data: { action: { type: string } } }).data.action.type).toBe(
       "upsell_reels_shown",
     );
-    fireEvent.click(screen.getByTestId("chat-upsell-reels-cta"));
-    expect(openPaywall).toHaveBeenCalled();
   });
 
   it("fewer than three ready reels: no offer yet", () => {
@@ -150,7 +149,7 @@ describe("express unpacking: after three ready reels the chat offers the paid fu
     });
     expect(screen.getAllByTestId("chat-upsell-reels")).toHaveLength(1);
     expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Оформить подписку" })).toHaveLength(1);
+    expect(screen.queryAllByRole("button", { name: /Оформить подписку/ })).toHaveLength(0);
     expect(act).not.toHaveBeenCalled();
   });
 

@@ -8,6 +8,21 @@ import { BackingThumb } from "./BackingThumb";
 
 type UploadState = { name: string; percent: number } | null;
 
+/** Загрузка из ленты чата (экспресс-распаковка): карточка на каждое видео с прогрессом. */
+export type FeedUpload = {
+  id: string;
+  name: string;
+  /** Локальная ссылка на файл - миниатюра сразу, до загрузки. */
+  previewUrl: string | null;
+  isImage: boolean;
+  /** null - размер ещё неизвестен (подготовка файла), крутим спиннер. */
+  percent: number | null;
+  status: "uploading" | "done" | "error";
+  /** Номер выбора файлов: «Загружаю 1 из 3» считается внутри одного выбора. */
+  batch: number;
+  error?: string | undefined;
+};
+
 /**
  * Кнопка «Загрузить» слева от поля ввода чата (вместо шестерёнки) со счётчиком подложек.
  * Нет подложек - сразу открывает выбор файла. Есть - разворачивает под полем ленту
@@ -27,6 +42,79 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
   const panelRef = useRef<HTMLDivElement>(null);
   const count = store.backings.length;
   const close = () => setOpen(false);
+  const [feed, setFeed] = useState<FeedUpload[]>([]);
+  const feedFilesRef = useRef(new Map<string, File>());
+  const batchRef = useRef(0);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const patchFeed = (id: string, patch: Partial<FeedUpload>) =>
+    setFeed((list) => list.map((u) => (u.id === id ? { ...u, ...patch } : u)));
+
+  const feedRef = useRef(feed);
+  feedRef.current = feed;
+  useEffect(
+    () => () => {
+      for (const u of feedRef.current) if (u.previewUrl) URL.revokeObjectURL(u.previewUrl);
+    },
+    [],
+  );
+  async function uploadFeedItem(id: string) {
+    const file = feedFilesRef.current.get(id);
+    if (!file) return;
+    patchFeed(id, { status: "uploading", percent: null, error: undefined });
+    try {
+      const saved = await store.upload(file, (percent) =>
+        patchFeed(id, { percent: Math.max(0, Math.min(100, Math.round(percent))) }),
+      );
+      patchFeed(id, { status: "done", percent: 100 });
+      onChoose(saved.path);
+    } catch (e) {
+      console.error("chat feed upload failed", e);
+      patchFeed(id, { status: "error", error: t.chatFlow.uploadFailed });
+    }
+  }
+
+  /** Очередь: по одному файлу, карточки появляются сразу. */
+  function enqueue(ids: string[]) {
+    queueRef.current = queueRef.current.then(async () => {
+      for (const id of ids) await uploadFeedItem(id);
+    });
+  }
+
+  function feedFiles(files: File[]) {
+    if (!files.length) return;
+    batchRef.current += 1;
+    const batch = batchRef.current;
+    const items: FeedUpload[] = files.map((file, i) => {
+      const id = `${Date.now()}-${batch}-${i}`;
+      const supported = Boolean(sourceContentType(file));
+      const isImage = file.type.startsWith("image/");
+      let previewUrl: string | null = null;
+      try {
+        previewUrl = supported && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : null;
+      } catch {
+        previewUrl = null;
+      }
+      if (supported) feedFilesRef.current.set(id, file);
+      return {
+        id,
+        name: file.name || "video",
+        previewUrl,
+        isImage,
+        percent: null,
+        status: supported ? "uploading" : "error",
+        batch,
+        ...(supported ? {} : { error: t.upload.errNotSupported }),
+      };
+    });
+    setFeed((list) => [...list, ...items]);
+    enqueue(items.filter((u) => u.status === "uploading").map((u) => u.id));
+  }
+
+  function retryFeed(id: string) {
+    if (!feedFilesRef.current.has(id)) return;
+    patchFeed(id, { status: "uploading", percent: null, error: undefined });
+    enqueue([id]);
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -205,6 +293,11 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
     button,
     /** Открыть выбор файлов (кнопка «Загрузить подложки» в экспресс-распаковке). */
     pick,
+    accept: SOURCE_ACCEPT,
+    /** Загрузки из ленты чата: карточки с прогрессом и «Повторить». */
+    feed,
+    feedFiles,
+    retryFeed,
     below:
       panel || status ? (
         <div data-testid="dock-area">
