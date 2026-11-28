@@ -176,8 +176,8 @@ export function CabinetSidebar({
   footer?: ReactNode;
   /** Свёрнутая полоса: только самое нужное иконками. */
   collapsedFooter?: ReactNode;
-  /** Аватар с меню аккаунта. */
-  account?: ReactNode;
+  /** Блок профиля с меню аккаунта. Функция получает «панель свёрнута». */
+  account?: ReactNode | ((collapsed: boolean) => ReactNode);
   drawerBar?: ReactNode;
 }) {
   const t = useT();
@@ -267,7 +267,7 @@ export function CabinetSidebar({
         </div>
         <div className={cn("mt-3 flex flex-col gap-3 border-t border-border pt-3", collapsed && "items-center")}>
           {collapsed ? collapsedFooter : footer}
-          {account}
+          {typeof account === "function" ? account(collapsed) : account}
         </div>
       </aside>
 
@@ -346,10 +346,10 @@ export function CabinetSidebar({
                 <div
                   data-testid="drawer-account"
                   onClick={(e) => {
-                    if ((e.target as HTMLElement).closest?.("[role=menuitem]")) setDrawer(false);
+                    if ((e.target as HTMLElement).closest?.("[role=menuitem]:not([aria-haspopup])")) setDrawer(false);
                   }}
                 >
-                  {account}
+                  {typeof account === "function" ? account(false) : account}
                 </div>
               ) : null}
             </div>

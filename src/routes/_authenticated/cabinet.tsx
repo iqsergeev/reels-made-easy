@@ -33,7 +33,8 @@ import { clearUserChatClientState } from "@/lib/owner-test";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
-import { CabinetSettingsSheet, SettingsGearButton } from "@/components/cabinet/CabinetSettingsSheet";
+import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
+import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
 import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
 import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
@@ -1766,7 +1767,9 @@ function CabinetPage() {
             )}
           </>
         }
-        account={<SettingsGearButton onClick={openAccountSettings} />}
+        account={(collapsed) => (
+          <ProfileMenu collapsed={collapsed} locked={cabinetClosed} onAccount={openAccountSettings} onBilling={openSubscription} onPartner={openReferral} />
+        )}
       />
 
       <div data-testid="cabinet-column" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">

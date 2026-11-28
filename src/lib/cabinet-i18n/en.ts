@@ -270,6 +270,17 @@ export const en: CabinetDict = {
     empty: "Clips from your videos will show up here.",
   },
 
+  /** Profile menu at the bottom of the sidebar (replaces the gear). */
+  profileMenu: {
+    trigger: "Profile menu",
+    account: "My account",
+    billing: "Billing and subscription",
+    partner: "Partner program",
+    language: "Language",
+    support: "Support",
+    signOut: "Sign out",
+  },
+
   account: {
     trigger: "Account",
     loading: "Loading…",
