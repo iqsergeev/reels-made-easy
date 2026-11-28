@@ -1285,6 +1285,18 @@ export const ru = {
     blocked: "Бот остановлен в Telegram - напиши ему /start, чтобы сообщения снова приходили.",
     disconnect: "Отключить",
     error: "Не получилось. Попробуй ещё раз.",
+    stripTitle: "Чат в Telegram",
+    stripText: "Сообщения отсюда будут приходить в бот",
+    hide: "Скрыть",
+    menuOn: "Telegram подключён",
+    menuOff: "Telegram не подключён",
+    dialogTitle: "Telegram",
+    dialogLead: "Сообщения из чата будут дублироваться в бот @{bot}. Отвечать можно прямо в Telegram - ответ появится и здесь.",
+    statusOn: "Подключён",
+    statusOff: "Не подключён",
+    confirm: "Отключить Telegram? Сообщения из чата перестанут приходить в бот.",
+    confirmYes: "Да, отключить",
+    cancel: "Отмена",
   },
   chatFlow: {
     dock: {

@@ -1306,6 +1306,18 @@ export const en: CabinetDict = {
     blocked: "The bot is stopped in Telegram - send it /start to get messages again.",
     disconnect: "Disconnect",
     error: "Something went wrong. Try again.",
+    stripTitle: "Chat in Telegram",
+    stripText: "Messages from here will arrive in the bot",
+    hide: "Hide",
+    menuOn: "Telegram connected",
+    menuOff: "Telegram not connected",
+    dialogTitle: "Telegram",
+    dialogLead: "Chat messages will be mirrored to the @{bot} bot. You can reply right in Telegram - the reply shows up here too.",
+    statusOn: "Connected",
+    statusOff: "Not connected",
+    confirm: "Disconnect Telegram? Chat messages will stop arriving in the bot.",
+    confirmYes: "Yes, disconnect",
+    cancel: "Cancel",
   },
   chatFlow: {
     dock: {

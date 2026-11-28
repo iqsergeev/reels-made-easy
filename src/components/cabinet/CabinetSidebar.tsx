@@ -19,6 +19,8 @@ export type SidebarItem = {
   group?: string | undefined;
   /** Короткая метка рядом с пунктом (у «Чата» - «главное»). */
   mark?: string | undefined;
+  /** Своя кнопка справа в строке пункта (у «Чата» - статус Telegram). В свёрнутой панели не видна. */
+  accessory?: ReactNode;
 };
 
 type NavGroup = { key: string; label?: string; items: SidebarItem[] };
@@ -56,7 +58,8 @@ function NavItem({
   collapsed: boolean;
   onPicked?: (() => void) | undefined;
 }) {
-  return (
+  const withAccessory = Boolean(it.accessory) && !collapsed;
+  const button = (
     <button
       type="button"
       data-nav={it.id}
@@ -69,7 +72,7 @@ function NavItem({
       }}
       className={cn(
         "relative flex h-10 cursor-pointer items-center gap-3 rounded-xl text-left text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        collapsed ? "w-10 justify-center" : "w-full px-3",
+        collapsed ? "w-10 justify-center" : cn("w-full px-3", withAccessory && "pr-11"),
         it.active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
       )}
     >
@@ -94,6 +97,14 @@ function NavItem({
         </span>
       ) : null}
     </button>
+  );
+  if (!withAccessory) return button;
+  // Кнопка в кнопке недопустима - значок лежит поверх строки справа, отдельной кнопкой.
+  return (
+    <div className="relative" data-nav-row={it.id}>
+      {button}
+      <div className="absolute right-1 top-1/2 -translate-y-1/2">{it.accessory}</div>
+    </div>
   );
 }
 
