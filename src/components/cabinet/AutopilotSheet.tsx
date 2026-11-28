@@ -1,6 +1,8 @@
 import { X } from "lucide-react";
 import { useEffect } from "react";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
+import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 
 /** Панель автопилота из боковой колонки: здесь же режим Reels и музыка. */
@@ -36,7 +38,8 @@ export function AutopilotSheet({
         role="dialog"
         aria-modal="true"
         aria-label={t.backings.autopilot}
-        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl sm:w-[420px] sm:border-l sm:border-border"
+        tabIndex={-1}
+        className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl outline-none sm:w-[420px] sm:border-l sm:border-border"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <h2 className="text-[17px] font-semibold">{t.backings.autopilot}</h2>
@@ -44,7 +47,10 @@ export function AutopilotSheet({
             type="button"
             onClick={onClose}
             aria-label={t.settings.close}
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn(
+              "inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
+              sheetCloseFocusClass,
+            )}
           >
             <X className="size-5" aria-hidden="true" />
           </button>

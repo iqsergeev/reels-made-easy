@@ -68,6 +68,22 @@ describe("CabinetSidebar", () => {
     expect(screen.queryByTestId("cabinet-drawer")).toBeNull();
   });
 
+  it("focuses the drawer itself, not the close button, and the close button has no focus ring", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar items={items()} />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    const close = screen.getByTestId("drawer-close");
+    const dialog = screen.getByRole("dialog", { name: "Разделы кабинета" });
+    expect(document.activeElement).toBe(dialog);
+    expect(document.activeElement).not.toBe(close);
+    expect(close.className).toMatch(/outline-none/);
+    expect(close.className).toMatch(/-webkit-tap-highlight-color:transparent/);
+    expect(close.className).not.toMatch(/focus:ring-2/);
+  });
+
   it("hides mobileHidden items in the phone drawer but keeps them in the desktop rail", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { NICHES, type Brief, type NicheId } from "@/lib/cabinet-content";
 import { subtypeLabel } from "@/lib/niche-label";
 import { useT, type CabinetDict } from "@/lib/cabinet-i18n";
@@ -1246,8 +1247,10 @@ export function OnboardingChat({
     ? directionPhrase(t, state.direction.niche, state.direction.subtype)
     : "";
   const S = t.onboardingShell;
-  const iconBtn =
-    "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted";
+  const iconBtn = cn(
+    "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted",
+    sheetCloseFocusClass,
+  );
 
   const column = (
     <section

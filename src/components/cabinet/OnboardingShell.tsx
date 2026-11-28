@@ -13,6 +13,7 @@ import {
   Zap,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { useT } from "@/lib/cabinet-i18n";
 import { type OnbThemeChoice } from "@/lib/onboarding-theme";
 import { ThemePicker } from "./ThemePicker";
@@ -181,10 +182,10 @@ export function BotsPanel({
   nav: OnbShellNav;
 }) {
   const T = useT().onboardingShell;
-  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
   useEscape(open, onClose);
   useEffect(() => {
-    if (open) closeRef.current?.focus();
+    if (open) dialogRef.current?.focus();
   }, [open]);
   if (!open) return null;
   const go = nav.onNavigate
@@ -198,10 +199,12 @@ export function BotsPanel({
     <div className="fixed inset-0 z-[80]" data-testid="onb-bots-panel">
       <div className="onb-fade absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
       <aside
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label={T.menu}
-        className="onb-slide-left absolute inset-y-0 left-0 flex w-[min(340px,86vw)] flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] text-foreground shadow-2xl"
+        tabIndex={-1}
+        className="onb-slide-left absolute inset-y-0 left-0 flex w-[min(340px,86vw)] flex-col border-r border-border bg-background pt-[env(safe-area-inset-top)] text-foreground shadow-2xl outline-none"
       >
         <div className="flex items-start justify-between gap-3 border-b border-border px-4 pb-4 pt-5">
           <div className="min-w-0">
@@ -209,11 +212,13 @@ export function BotsPanel({
             <p className="mt-1 text-[12px] text-muted-foreground">{T.menuLead}</p>
           </div>
           <button
-            ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label={T.close}
-            className="-mr-1 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn(
+              "-mr-1 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
+              sheetCloseFocusClass,
+            )}
           >
             <X className="size-5" aria-hidden="true" />
           </button>
@@ -307,7 +312,10 @@ export function SettingsSheet({
             type="button"
             onClick={onClose}
             aria-label={T.close}
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+            className={cn(
+              "inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground",
+              sheetCloseFocusClass,
+            )}
           >
             <X className="size-5" aria-hidden="true" />
           </button>
