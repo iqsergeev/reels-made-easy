@@ -21,6 +21,7 @@ import { resolveRequestLang } from "@/lib/resolve-lang";
 import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
 import { BOOT_LOADER_CSS, bootLoaderShellScript, releaseBoot } from "@/lib/boot-loader";
+import { FAVICON_LINKS } from "@/lib/favicon";
 import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
 
 function NotFoundComponent() {
@@ -104,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: appCss,
       },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      ...FAVICON_LINKS,
     ],
   }),
   shellComponent: RootShell,

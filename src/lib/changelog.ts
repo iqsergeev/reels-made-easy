@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.118",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Во вкладке браузера теперь слоган «Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками»",
+        "Иконка вкладки - тот же логотип «Хитрые Reels», что в шапке сайта",
+        "Этот заголовок теперь и в превью ссылки",
+      ],
+      en: [
+        "The browser tab now shows the slogan \"Clever Reels on the line, I take on everything you don't want to do by hand\"",
+        "The tab icon is the same \"Clever Reels\" logo as in the site header",
+        "The same title now appears in the link preview",
+      ],
+    },
+  },
+  {
     version: "1.117",
     date: "2026-11-29",
     bullets: {

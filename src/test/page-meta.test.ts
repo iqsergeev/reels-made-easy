@@ -13,11 +13,15 @@ describe("pageHead", () => {
     expect(text).not.toMatch(/парти/i);
     expect(text).not.toMatch(/[\u2013\u2014]/);
     expect(text).not.toMatch(/5 видео|25 готов|рилс пачками/);
+    expect(text).not.toMatch(/рилс из твоих подложек без говорящей головы/);
+    expect(text).not.toMatch(/Хитрые Reels - ролики из твоих подложек"/);
     expect(HOME_OG_IMAGE).toBe("https://trygrowig.com/og-share.png");
     expect(meta).toEqual(
       expect.arrayContaining([
         { property: "og:site_name", content: "Хитрые Reels" },
-        { property: "og:title", content: "Хитрые Reels - ролики из твоих подложек" },
+        { title: "Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками" },
+        { property: "og:title", content: "Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками" },
+        { name: "twitter:title", content: "Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками" },
         {
           property: "og:description",
           content:
@@ -36,5 +40,12 @@ describe("pageHead", () => {
     expect(text).not.toMatch(/[\u2013\u2014]/);
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:site_name", content: "Clever Reels" }]));
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:image", content: HOME_OG_IMAGE }]));
+    expect(meta).toEqual(
+      expect.arrayContaining([
+        { title: "Clever Reels on the line, I take on everything you don't want to do by hand" },
+        { property: "og:title", content: "Clever Reels on the line, I take on everything you don't want to do by hand" },
+        { name: "twitter:title", content: "Clever Reels on the line, I take on everything you don't want to do by hand" },
+      ]),
+    );
   });
 });
