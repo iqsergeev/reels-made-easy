@@ -79,7 +79,7 @@ const ru = {
       text: "**Экспресс-распаковка** проходит прямо в чате и бесплатна. **Полная распаковка** - пять шагов про тебя, аудиторию и конкурентов, с подпиской. По ней хуки и заголовки не повторяются.",
     },
     {
-      tab: "Студия",
+      tab: "Цех",
       text: "Загружай видео из галереи - сервис напишет **хуки под твоё направление** и соберёт **готовые ролики**. Ещё можно нарезать яркие моменты из YouTube-видео.",
     },
     {
@@ -373,7 +373,7 @@ const en: Content = {
       text: "**Express unpacking** happens right in the chat and is free. **Full unpacking** is five steps about you, your audience and competitors, with a subscription. Hooks and titles built from it don't repeat.",
     },
     {
-      tab: "Studio",
+      tab: "Workshop",
       text: "Upload videos from your camera roll - the service writes **hooks for your focus** and builds **ready reels**. You can also cut bright moments out of a YouTube video.",
     },
     {

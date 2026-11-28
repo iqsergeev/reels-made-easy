@@ -32,7 +32,7 @@ function memory() {
 describe("CabinetSidebar", () => {
   const items = (onChat = vi.fn()) => [
     { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: onChat },
-    { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: vi.fn(), badge: 2 },
+    { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: vi.fn(), badge: 2 },
   ];
 
   it("collapses to an icon rail and remembers it", () => {
@@ -91,7 +91,7 @@ describe("CabinetSidebar", () => {
       <LangProvider initialLang="ru" initialSource="saved">
         <CabinetSidebar
           items={[
-            { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: vi.fn() },
+            { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: vi.fn() },
             { id: "profile", label: "Профиль", icon: Wand2, active: true, onSelect: vi.fn() },
           ]}
         />
@@ -126,7 +126,7 @@ describe("CabinetSidebar", () => {
         <CabinetSidebar
           items={[
             { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: onChat, mark: "главное" },
-            { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: onStudio, group: "Производство" },
+            { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: onStudio, group: "Производство" },
             { id: "socials", label: "Соцсети", icon: Wand2, active: false, onSelect: onSocials, group: "Настройки" },
           ]}
         />
@@ -157,7 +157,7 @@ describe("CabinetSidebar", () => {
         <CabinetSidebar
           items={[
             { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: vi.fn(), mark: "главное" },
-            { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: vi.fn(), group: "Производство" },
+            { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: vi.fn(), group: "Производство" },
             { id: "socials", label: "Соцсети", icon: Wand2, active: false, onSelect: vi.fn(), group: "Настройки" },
           ]}
         />
@@ -176,7 +176,7 @@ describe("groupSidebarItems", () => {
   it("keeps ungrouped items first and clusters the rest by group label", () => {
     const items = [
       { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: () => undefined },
-      { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: () => undefined, group: "Производство" },
+      { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: () => undefined, group: "Производство" },
       { id: "stats", label: "Статистика", icon: Wand2, active: false, onSelect: () => undefined, group: "Производство" },
       { id: "profile", label: "Профиль", icon: Wand2, active: false, onSelect: () => undefined, group: "Настройки" },
     ];

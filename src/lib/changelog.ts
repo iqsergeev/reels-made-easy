@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.107",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "Раздел «Студия» теперь называется «Цех»: в меню, в кабинете и на главной странице",
+      ],
+      en: [
+        "The Studio section is now called Workshop: in the menu, the cabinet and on the home page",
+      ],
+    },
+  },
+  {
     version: "1.106",
     date: "2026-11-28",
     bullets: {
