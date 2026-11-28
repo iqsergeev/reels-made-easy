@@ -2191,8 +2191,12 @@ function CabinetPage() {
               composerBelow={backingsDock.below}
               onOpenCalendarDay={openCalendarDay}
             >
-              {chatUnpackGate && unpackBlocked && <UnpackGateCard onOpen={openExpressUnpack} className="mx-1 my-3" />}
               <ChatVideoFlow
+                notice={
+                  chatUnpackGate && unpackBlocked ? (
+                    <UnpackGateCard onOpen={openExpressUnpack} className="mx-1 my-3" />
+                  ) : null
+                }
                 hidePaywall
                 readyReels={readyReels}
                 jobs={chatJobs}
