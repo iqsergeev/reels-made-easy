@@ -8,6 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { AUTH_READY, hasSession, signIn, signUp, validate } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { useLang } from "@/lib/i18n";
+import { leaveToCabinet, storeFormCredential } from "@/lib/credentials";
 
 type Mode = "signin" | "signup";
 
@@ -35,8 +36,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
     };
   }, [navigate]);
 
-  async function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     setFormError("");
     const found = validate(email, password, lang);
     setErrors(found);
@@ -49,12 +51,17 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setBusy(true);
     const result =
       mode === "signup" ? await signUp(email, password, lang) : await signIn(email, password, lang);
-    setBusy(false);
 
     if (result.ok) {
-      void navigate({ to: "/cabinet" });
+      // Форма остаётся на экране (кнопка занята) до полной навигации: пароль-менеджер
+      // Safari/Chrome видит отправку формы и уход со страницы и предлагает сохранить пару.
+      await storeFormCredential(form);
+      leaveToCabinet();
+      // Если переход почему-то не случился, кнопка не должна зависнуть.
+      window.setTimeout(() => setBusy(false), 5000);
       return;
     }
+    setBusy(false);
     setFormError(result.message);
   }
 

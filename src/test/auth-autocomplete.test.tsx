@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
@@ -26,6 +26,8 @@ import { AuthForm } from "@/components/auth/AuthForm";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
 import { LangProvider } from "@/lib/i18n";
+import * as authLib from "@/lib/auth";
+import * as credentials from "@/lib/credentials";
 
 function wrap(node: React.ReactNode) {
   return render(
@@ -111,5 +113,22 @@ describe("auth forms expose password-manager attributes", () => {
     expect(email.value).toBe("user@example.com");
     expect(email.closest("form")).toHaveAttribute("method", "post");
     expect(screen.getByRole("button", { name: "Сохранить и войти" })).toHaveAttribute("type", "submit");
+  });
+
+  it("after a successful sign-in hands the pair to the browser and leaves the page for real", async () => {
+    vi.mocked(authLib.signIn).mockResolvedValueOnce({ ok: true });
+    const store = vi.spyOn(credentials, "storeFormCredential").mockResolvedValue();
+    const leave = vi.spyOn(credentials, "leaveToCabinet").mockImplementation(() => {});
+    wrap(<AuthForm mode="signin" />);
+    fireEvent.change(field("Почта"), { target: { value: "user@example.com" } });
+    fireEvent.change(field("Пароль"), { target: { value: "secret-pass-1" } });
+    fireEvent.submit(field("Почта").closest("form")!);
+    await waitFor(() => expect(leave).toHaveBeenCalledWith());
+    expect(store).toHaveBeenCalledTimes(1);
+    // форма с паролем на месте и кнопка занята до самой навигации
+    expect(field("Пароль")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Секунду…" })).toBeDisabled();
+    store.mockRestore();
+    leave.mockRestore();
   });
 });
