@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.114",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "В настройках кнопка «Выйти» стоит в самом низу, после версии",
+        "Переключатель темы теперь сразу под выбором языка",
+        "Номер версии в настройках написан меньшим шрифтом",
+      ],
+      en: [
+        "In Settings, Sign out is at the very bottom, after the version",
+        "The theme switch now sits right under the language choice",
+        "The version number in Settings is set in a smaller type size",
+      ],
+    },
+  },
+  {
     version: "1.113",
     date: "2026-11-28",
     bullets: {
