@@ -128,7 +128,7 @@ export const ru = {
     chatBadge: "главное",
     production: "Производство",
     sections: "Разделы кабинета",
-    reels: "Студия",
+    reels: "Цех",
     library: "Библиотека",
     profile: "Профиль",
     stats: "Статистика",
@@ -277,7 +277,7 @@ export const ru = {
     confirm: "Всё верно",
     edit: "Изменить ответы",
     done: "Распаковка пройдена. Хуки, заголовки и сценарии теперь строятся по ней.",
-    toStudio: "Перейти в Студию",
+    toStudio: "Перейти в цех",
     redo: "Пройти заново",
     sections: {
       positioning: "Позиционирование",
@@ -853,7 +853,7 @@ export const ru = {
 
   memes: {
     cardButton: "Собрать охватный ролик",
-    back: "К Студии",
+    back: "К цеху",
     eyebrow: "Формат, который залетает",
     title: "Охватные ролики",
     shotTitle: "Кадр, где ты смотришь в камеру",

@@ -67,7 +67,7 @@ describe("boot gate", () => {
 describe("chat in the menu", () => {
   const items = (onChat: () => void) => [
     { id: "chat", label: "Чат", icon: MessageCircle, active: false, onSelect: onChat },
-    { id: "studio", label: "Студия", icon: Wand2, active: true, onSelect: vi.fn() },
+    { id: "studio", label: "Цех", icon: Wand2, active: true, onSelect: vi.fn() },
   ];
 
   it("Chat is the first item in the drawer and the logo opens chat", () => {

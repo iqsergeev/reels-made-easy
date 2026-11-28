@@ -162,7 +162,7 @@ export const en: CabinetDict = {
     chatBadge: "main",
     production: "Production",
     sections: "Dashboard sections",
-    reels: "Studio",
+    reels: "Workshop",
     library: "Library",
     profile: "Profile",
     stats: "Statistics",
@@ -310,7 +310,7 @@ export const en: CabinetDict = {
     confirm: "All correct",
     edit: "Edit answers",
     done: "Unpacking done. Hooks, headlines and scripts are now built on it.",
-    toStudio: "Go to Studio",
+    toStudio: "Go to Workshop",
     redo: "Start over",
     sections: {
       positioning: "Positioning",
@@ -879,7 +879,7 @@ export const en: CabinetDict = {
 
   memes: {
     cardButton: "Make a reach reel",
-    back: "Back to Studio",
+    back: "Back to Workshop",
     eyebrow: "A format that takes off",
     title: "Reach reels",
     shotTitle: "A shot of you looking at the camera",
