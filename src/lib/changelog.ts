@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.125",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "На переключателе автопилота на главной теперь подпись «ВКЛ/ВЫКЛ»",
+      ],
+      en: [
+        "The Autopilot switch on the home page now says \"ON/OFF\"",
+      ],
+    },
+  },
+  {
     version: "1.124",
     date: "2026-11-29",
     bullets: {
