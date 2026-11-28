@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.128",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "В вопросах на главной появился ответ, безопасно ли подключать аккаунты",
+      ],
+      en: [
+        "The FAQ on the home page now answers whether connecting accounts is safe",
+      ],
+    },
+  },
+  {
     version: "1.127",
     date: "2026-11-29",
     bullets: {
