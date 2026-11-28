@@ -30,7 +30,7 @@ describe("поле ввода чата", () => {
     mount(applyOnboardingTier({ ...ONB_START }, false), <button data-testid="dock-toggle">+</button>);
     const section = document.querySelector(".onb-chat")!;
     expect(section.getAttribute("data-empty")).toBe("true");
-    expect(section.className).toContain("justify-center");
+    expect(section.className).toContain("grid-rows-[minmax(min-content,1fr)_auto_1fr]");
     const box = screen.getByTestId("chat-composer-box");
     expect(box.className).toContain("rounded-3xl");
     expect(box.contains(screen.getByTestId("dock-toggle"))).toBe(true);

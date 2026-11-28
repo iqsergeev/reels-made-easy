@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.139",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Пока чат пустой, поле ввода стоит ровно по центру экрана, а вступление - над ним",
+      ],
+      en: [
+        "While the chat is empty, the input sits exactly in the middle of the screen with the intro above it",
+      ],
+    },
+  },
+  {
     version: "1.138",
     date: "2026-11-29",
     bullets: {

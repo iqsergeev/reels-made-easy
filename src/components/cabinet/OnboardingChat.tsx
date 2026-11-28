@@ -1604,11 +1604,10 @@ export function OnboardingChat({
           ? "min-h-[var(--vvh,100dvh)] px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
           : variant === "tab"
             ? // Чат занимает высоту окна: лента сообщений прокручивается, поле ввода всегда внизу и ничего не перекрывает.
-              cn(
-                "h-full min-h-0 overflow-hidden px-4 sm:px-5",
-                chatEmpty && "justify-center",
-              )
+              "h-full min-h-0 overflow-hidden px-4 sm:px-5"
             : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
+        // Чат ещё не начался: поле ввода - ровно по центру, вступление бота над ним, снизу такой же пустой ряд.
+        chatEmpty && "grid grid-rows-[minmax(min-content,1fr)_auto_1fr]",
       )}
       data-onb-theme={theme.theme}
       data-variant={variant}
@@ -1689,7 +1688,7 @@ export function OnboardingChat({
         onScroll={variant === "tab" ? onFeedScroll : undefined}
         className={cn(
           "mt-3 space-y-4",
-          chatEmpty ? "flex-none" : "flex-1",
+          chatEmpty ? "flex-none self-end" : "flex-1",
           variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain",
         )}
         aria-live="polite"
