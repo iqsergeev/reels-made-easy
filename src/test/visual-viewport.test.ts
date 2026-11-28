@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { readVvDebug, readVvMode, shellShift, shouldBlockTouchMove, shouldResetWindowScroll, viewportVars } from "@/lib/visual-viewport";
+import { isChatDoc, readVvDebug, readVvMode, shellShift, shouldBlockTouchMove, shouldResetWindowScroll, viewportVars } from "@/lib/visual-viewport";
 
 describe("bottom bar sits right above the iOS keyboard", () => {
   it("keyboard open: visible height, iOS scroll offset and keyboard height", () => {
@@ -100,6 +100,39 @@ describe("bottom bar sits right above the iOS keyboard", () => {
       expect(readVvDebug()).toBe(false);
       expect(readVvMode()).toBe("page");
       window.history.replaceState(null, "", "/");
+    });
+  });
+
+  describe("phone chat is a plain document (1.104)", () => {
+    it("does not reset the page scroll in the document chat", () => {
+      expect(shouldResetWindowScroll("/cabinet", false, true)).toBe(false);
+      expect(shouldResetWindowScroll("/cabinet", false, false)).toBe(true);
+    });
+
+    it("is on only with data-chatdoc on a phone-width screen", () => {
+      const root = document.documentElement;
+      const mm = window.matchMedia;
+      window.matchMedia = ((q: string) => ({ matches: q === "(max-width: 1023px)" })) as unknown as typeof window.matchMedia;
+      root.removeAttribute("data-chatdoc");
+      expect(isChatDoc()).toBe(false);
+      root.setAttribute("data-chatdoc", "");
+      expect(isChatDoc()).toBe(true);
+      window.matchMedia = ((_q: string) => ({ matches: false })) as unknown as typeof window.matchMedia;
+      expect(isChatDoc()).toBe(false);
+      root.removeAttribute("data-chatdoc");
+      window.matchMedia = mm;
+    });
+
+    it("CSS lets the document scroll and pins header and composer with sticky", () => {
+      const css = readFileSync("src/styles.css", "utf8");
+      const block = css.split("@media (max-width: 1023px) {\n  :root[data-cabinet][data-chatdoc]")[1] ?? "";
+      expect(block).toContain("overflow-y: visible");
+      expect(block).toMatch(/\[data-testid="cabinet-shell"\] \{\s*position: relative;/);
+      expect(block).toMatch(/\[data-testid="onb-composer"\] \{\s*position: sticky;\s*bottom: 0;/);
+      const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+      expect(cab).toContain('root.setAttribute("data-chatdoc", "")');
+      expect(cab).toContain('data-testid="cabinet-column"');
+      expect(cab).toContain('data-testid="cabinet-main"');
     });
   });
 });

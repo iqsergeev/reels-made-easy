@@ -776,8 +776,21 @@ export function OnboardingChat({
     initialState,
   ]);
 
-  const scrollToBottom = (smooth = false) => {
+  /**
+   * Что прокручивает ленту: сам блок ленты (компьютер) или документ (телефон, 1.104 -
+   * чат как обычная страница, чтобы Safari сам держал поле над клавиатурой).
+   */
+  const scrollBox = (): HTMLElement | null => {
     const el = scrollerRef.current;
+    if (!el) return null;
+    if (typeof window !== "undefined" && getComputedStyle(el).overflowY === "visible") {
+      return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+    }
+    return el;
+  };
+
+  const scrollToBottom = (smooth = false) => {
+    const el = scrollBox();
     if (!el) return;
     scrollingSelf.current = true;
     pinnedToBottom.current = true;
@@ -793,6 +806,34 @@ export function OnboardingChat({
       smooth ? 320 : 50,
     );
   };
+
+  const onFeedScroll = () => {
+    const el = scrollBox();
+    if (!el || scrollingSelf.current) return;
+    const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const atBottom = gap < 120;
+    if (atBottom) {
+      pinnedToBottom.current = true;
+      setAway(false);
+    } else if (el.scrollTop < lastScrollTop.current - 2) {
+      // Только жест человека вверх снимает «прилипание». Рост ленты сверху не должен.
+      pinnedToBottom.current = false;
+      setAway(true);
+    }
+    lastScrollTop.current = el.scrollTop;
+  };
+  const onFeedScrollRef = useRef(onFeedScroll);
+  onFeedScrollRef.current = onFeedScroll;
+
+  // На телефоне ленту прокручивает документ: слушаем и прокрутку окна.
+  useEffect(() => {
+    if (variant !== "tab") return;
+    const h = () => {
+      if (scrollBox() !== scrollerRef.current) onFeedScrollRef.current();
+    };
+    window.addEventListener("scroll", h, { passive: true });
+    return () => window.removeEventListener("scroll", h);
+  }, [variant]);
 
   useEffect(() => {
     if (variant !== "tab") {
@@ -1220,6 +1261,7 @@ export function OnboardingChat({
             : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
       )}
       data-onb-theme={theme.theme}
+      data-variant={variant}
       aria-label={C.title}
       data-onboarding-step={step}
     >
@@ -1293,25 +1335,7 @@ export function OnboardingChat({
       <div
         ref={variant === "tab" ? scrollerRef : undefined}
         data-testid={variant === "tab" ? "onb-scroller" : undefined}
-        onScroll={
-          variant === "tab"
-            ? () => {
-                const el = scrollerRef.current;
-                if (!el || scrollingSelf.current) return;
-                const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-                const atBottom = gap < 120;
-                if (atBottom) {
-                  pinnedToBottom.current = true;
-                  setAway(false);
-                } else if (el.scrollTop < lastScrollTop.current - 2) {
-                  // Только жест человека вверх снимает «прилипание». Рост ленты сверху не должен.
-                  pinnedToBottom.current = false;
-                  setAway(true);
-                }
-                lastScrollTop.current = el.scrollTop;
-              }
-            : undefined
-        }
+        onScroll={variant === "tab" ? onFeedScroll : undefined}
         className={cn(
           "mt-3 flex-1 space-y-4",
           variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain",
