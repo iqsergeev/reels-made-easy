@@ -474,6 +474,12 @@
   overscroll-behavior: none;
 }
 
+/* Отладочные режимы ?vvdebug=1: оболочка как в 1.102 (fixed). По умолчанию - absolute от документа. */
+:root[data-vvmode="fixed"] [data-testid="cabinet-shell"],
+:root[data-vvmode="fixed0"] [data-testid="cabinet-shell"] {
+  position: fixed;
+}
+
 /* Клавиатура открыта: убираем safe-area снизу у полей ввода - они стоят прямо над клавиатурой, без зазора. */
 :root[data-keyboard] [data-testid="cabinet-bottom-bar"],
 :root[data-keyboard] [data-testid="onb-composer"] {

@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.103",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "На iPhone чат больше не съезжает вниз, когда открывается клавиатура: шапка стоит вверху, поле ввода - сразу над клавиатурой",
+      ],
+      en: [
+        "On iPhone the chat no longer slides down when the keyboard opens: the header stays on top, the input sits right above the keyboard",
+      ],
+    },
+  },
+  {
     version: "1.102",
     date: "2026-11-28",
     bullets: {
