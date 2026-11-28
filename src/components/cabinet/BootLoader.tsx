@@ -4,7 +4,7 @@ import { Wordmark } from "@/components/Wordmark";
 import { useLang } from "@/lib/i18n";
 import {
   BOOT_LOADER_BRAND,
-  BOOT_LOADER_LINES,
+  visibleBootLoaderLines,
   BOOT_LOADER_MAX_MS,
   BOOT_LOADER_TIMING,
   bootLoaderText,
@@ -136,7 +136,7 @@ export function BootLoaderView({
   initial?: BootLoaderState | undefined;
 }) {
   const { lang } = useLang();
-  const lines = BOOT_LOADER_LINES[lang];
+  const lines = visibleBootLoaderLines(lang);
   const reducedHook = useReducedMotion();
   const reduced = reducedMotion ?? reducedHook;
   const stateRef = useRef(initial ?? initialBootLoaderState());

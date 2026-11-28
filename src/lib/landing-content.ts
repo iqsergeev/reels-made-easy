@@ -1,4 +1,5 @@
 import type { Lang } from "./i18n";
+import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 const ru = {
   tagline: "/ контент на автомате",
@@ -576,6 +577,26 @@ const en: Content = {
 };
 
 export const CONTENT: Record<Lang, Content> = { ru, en };
+
+/** Хвостовая фраза про нарезку с YouTube в слайде «Цех» / «Workshop». Код не удаляем. */
+export const WORKSHOP_TOUR_CUTS_SUFFIX: Record<Lang, string> = {
+  ru: " Ещё можно нарезать яркие моменты из YouTube-видео.",
+  en: " You can also cut bright moments out of a YouTube video.",
+};
+
+/** Слайды тура: пока нарезка скрыта, убираем упоминание YouTube из описания Цеха. */
+export function visibleTourSlides(
+  c: Content,
+  youtubeCutsEnabled = YOUTUBE_CUTS_ENABLED,
+): Content["tourSlides"] {
+  if (youtubeCutsEnabled) return c.tourSlides;
+  const suffixes = Object.values(WORKSHOP_TOUR_CUTS_SUFFIX);
+  return c.tourSlides.map((slide) => {
+    const suffix = suffixes.find((s) => slide.text.endsWith(s));
+    return suffix ? { ...slide, text: slide.text.slice(0, -suffix.length) } : slide;
+  });
+}
+
 
 import { useLang } from "./i18n";
 export function useContent(): Content {

@@ -3,7 +3,7 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LandingMedia } from "@/components/landing/LandingMedia";
 import { LANDING_SLIDER_SHOTS } from "@/lib/landing-slider";
-import { useContent } from "@/lib/landing-content";
+import { useContent, visibleTourSlides } from "@/lib/landing-content";
 import { cn } from "@/lib/utils";
 
 /** «Обычный **жирный** обычный» - без dangerouslySetInnerHTML. */
@@ -45,7 +45,7 @@ const PHONE_COL_MD =
  */
 export function CabinetTour() {
   const c = useContent();
-  const slides = c.tourSlides;
+  const slides = visibleTourSlides(c);
   const total = slides.length;
   const [active, setActive] = useState(0);
   const rowRef = useRef<HTMLDivElement>(null);

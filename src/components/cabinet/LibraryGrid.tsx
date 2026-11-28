@@ -20,6 +20,7 @@ import {
   type LibraryFilter,
 } from "@/lib/mediaplan";
 import { ReelPosterPreview } from "./ReelPosterPreview";
+import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 const PAGE = 24;
 
@@ -59,16 +60,23 @@ export function LibraryGrid({
   const t = useT();
   const l = t.library;
   const desktop = useIsDesktop();
-  const [filter, setFilter] = useState<LibraryFilter>(initialFilter);
+  const [filter, setFilter] = useState<LibraryFilter>(
+    !YOUTUBE_CUTS_ENABLED && initialFilter === "cuts" ? "all" : initialFilter,
+  );
   const [shown, setShown] = useState(PAGE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  useEffect(() => setFilter(initialFilter), [initialFilter]);
+  useEffect(() => {
+    const next = !YOUTUBE_CUTS_ENABLED && initialFilter === "cuts" ? "all" : initialFilter;
+    setFilter(next);
+  }, [initialFilter]);
+
 
   const counts = useMemo(() => libraryCounts(items, nowMs), [items, nowMs]);
   const filters = LIBRARY_FILTERS.filter(
-    (f) => !OPTIONAL_LIBRARY_FILTERS.includes(f) || counts[f] > 0 || f === filter,
+    (f) => (f !== "cuts" || YOUTUBE_CUTS_ENABLED) &&
+      (!OPTIONAL_LIBRARY_FILTERS.includes(f) || counts[f] > 0 || f === filter),
   );
   const list = useMemo(
     () =>

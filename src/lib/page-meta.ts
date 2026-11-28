@@ -1,5 +1,6 @@
 import type { Lang } from "./lang-detect";
 import { LANDING_SLIDER_SHOTS } from "./landing-slider";
+import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 type PageId = "home" | "login" | "register" | "oferta" | "privacy";
 
@@ -66,9 +67,19 @@ const META: Record<
 };
 
 const HOME_OG_DESCRIPTION: Record<Lang, string> = {
+  ru: "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok.",
+  en: "From your clips we build Reels with hooks for your focus. Autopilot posts to Instagram and TikTok.",
+};
+
+/** Описание с нарезкой - оставляем, чтобы можно было вернуть флаг. */
+const HOME_OG_DESCRIPTION_WITH_CUTS: Record<Lang, string> = {
   ru: "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok, есть охватные ролики и нарезка с YouTube.",
   en: "From your clips we build Reels with hooks for your focus. Autopilot posts to Instagram and TikTok, plus reach reels and YouTube cuts.",
 };
+
+export function homeOgDescription(lang: Lang): string {
+  return (YOUTUBE_CUTS_ENABLED ? HOME_OG_DESCRIPTION_WITH_CUTS : HOME_OG_DESCRIPTION)[lang];
+}
 
 export const HOME_OG_IMAGE = "https://trygrowig.com/og-share.png";
 
@@ -89,7 +100,7 @@ export function pageHead(
   extra?: { ogImage?: string; noIndex?: boolean },
 ) {
   const meta = META[lang][page];
-  const ogDescription = page === "home" ? HOME_OG_DESCRIPTION[lang] : meta.description;
+  const ogDescription = page === "home" ? homeOgDescription(lang) : meta.description;
   const tags: Array<Record<string, string>> = [
     { title: meta.title },
     { name: "description", content: meta.description },

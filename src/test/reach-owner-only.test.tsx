@@ -32,14 +32,14 @@ describe("user features and view-as mode", () => {
 
 describe("reach tab «Скоро»", () => {
   it("closed reach tab gets the «Скоро» badge and no lead", () => {
-    wrap(<StudioTypeTabs value="reach" onChange={vi.fn()} reachSoon />);
+    wrap(<StudioTypeTabs value="reach" onChange={vi.fn()} reachSoon visibleKinds={["regular", "reach"]} />);
     const tab = screen.getByRole("tab", { name: new RegExp(ru.studio.reach) });
     expect(tab).toHaveTextContent(ru.studio.soon);
     expect(screen.queryByText(ru.studio.reachLead)).toBeNull();
   });
 
   it("open reach tab has no badge", () => {
-    wrap(<StudioTypeTabs value="reach" onChange={vi.fn()} />);
+    wrap(<StudioTypeTabs value="reach" onChange={vi.fn()} visibleKinds={["regular", "reach"]} />);
     const tab = screen.getByRole("tab", { name: new RegExp(ru.studio.reach) });
     expect(tab).not.toHaveTextContent(ru.studio.soon);
     expect(screen.getByText(ru.studio.reachLead)).toBeInTheDocument();

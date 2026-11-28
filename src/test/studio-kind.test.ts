@@ -36,12 +36,22 @@ describe("studio kind", () => {
   });
 
   it("hides reach and expert for regular users and keeps the default tab", () => {
-    expect(visibleStudioKinds(false)).toEqual(["regular", "cuts"]);
-    expect(visibleStudioKinds(true)).toEqual(STUDIO_KINDS);
-    expect(resolveStudioKind("reach", false)).toBe("regular");
-    expect(resolveStudioKind("expert", false)).toBe("regular");
-    expect(resolveStudioKind("cuts", false)).toBe("cuts");
-    expect(resolveStudioKind("reach", true)).toBe("reach");
-    expect(resolveStudioKind("expert", true)).toBe("expert");
+    expect(visibleStudioKinds(false, true)).toEqual(["regular", "cuts"]);
+    expect(visibleStudioKinds(true, true)).toEqual(STUDIO_KINDS);
+    expect(resolveStudioKind("reach", false, true)).toBe("regular");
+    expect(resolveStudioKind("expert", false, true)).toBe("regular");
+    expect(resolveStudioKind("cuts", false, true)).toBe("cuts");
+    expect(resolveStudioKind("reach", true, true)).toBe("reach");
+    expect(resolveStudioKind("expert", true, true)).toBe("expert");
+  });
+
+  it("hides YouTube cuts when the flag is off, including a deep link", () => {
+    expect(visibleStudioKinds(false)).toEqual(["regular"]);
+    expect(visibleStudioKinds(true)).toEqual(["regular", "reach", "expert"]);
+    expect(visibleStudioKinds(false, false)).toEqual(["regular"]);
+    expect(resolveStudioKind("cuts", false)).toBe("regular");
+    expect(resolveStudioKind("cuts", true)).toBe("regular");
+    expect(resolveStudioKind("cuts", true, false)).toBe("regular");
+    expect(resolveStudioKind("regular", false)).toBe("regular");
   });
 });

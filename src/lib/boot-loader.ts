@@ -1,4 +1,5 @@
 import type { Lang } from "@/lib/i18n";
+import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 /**
  * Строки экрана загрузки кабинета: только то, что сервис реально делает.
@@ -22,6 +23,16 @@ export const BOOT_LOADER_LINES = {
     "Making reach reels from templates",
   ],
 } as const;
+
+/** Строки заставки, которые реально показываем: скрытые функции убираем, исходный список не трогаем. */
+export function visibleBootLoaderLines(
+  lang: Lang,
+  youtubeCutsEnabled = YOUTUBE_CUTS_ENABLED,
+): readonly string[] {
+  const lines = BOOT_LOADER_LINES[lang];
+  if (youtubeCutsEnabled) return lines;
+  return lines.filter((line) => !/YouTube/i.test(line));
+}
 
 export const BOOT_LOADER_BRAND = {
   ru: "Хитрые Reels",
@@ -290,7 +301,7 @@ export function hideBootLoaderElement(el: Element | null) {
 }
 
 export function bootLoaderShellScript(lang: Lang): string {
-  const lines = JSON.stringify([...BOOT_LOADER_LINES[lang]]);
+  const lines = JSON.stringify([...visibleBootLoaderLines(lang)]);
   const timing = JSON.stringify({
     showDelayMs: BOOT_LOADER_TIMING.showDelayMs,
     typeMs: BOOT_LOADER_TIMING.typeMs,
