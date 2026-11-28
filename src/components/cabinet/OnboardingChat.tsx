@@ -3,8 +3,10 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -596,6 +598,8 @@ export function OnboardingChat({
   const [pickNiche, setPickNiche] = useState<NicheId | null>(null);
   const [other, setOther] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
+  const [composerH, setComposerH] = useState(0);
   const scrollerRef = useRef<HTMLDivElement | null>(null);
   const pinnedToBottom = useRef(true);
   const scrollingSelf = useRef(false);
@@ -903,6 +907,19 @@ export function OnboardingChat({
       requestAnimationFrame(() => inputRef.current?.focus());
     }
   }, [composeRequest, state, onComposeConsumed]);
+
+  useLayoutEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    const apply = () => {
+      const h = Math.ceil(el.getBoundingClientRect().height);
+      if (h > 0) setComposerH(h);
+    };
+    apply();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [variant, afterHelp, away, composerLead, composerBelow, state, loadFailed]);
 
   if (loadFailed) {
     return (
@@ -1254,6 +1271,7 @@ export function OnboardingChat({
 
   const column = (
     <section
+      style={composerH ? ({ "--onb-composer-h": `${composerH}px` } as CSSProperties) : undefined}
       className={cn(
         "onb-chat mx-auto flex w-full max-w-[640px] flex-col",
         variant === "overlay"
@@ -1630,6 +1648,7 @@ export function OnboardingChat({
       </div>
 
       <div
+        ref={composerRef}
         data-testid="onb-composer"
         className={cn(
           "relative z-20 -mx-4 mt-auto bg-background px-3 pt-2 sm:-mx-5 sm:px-4",

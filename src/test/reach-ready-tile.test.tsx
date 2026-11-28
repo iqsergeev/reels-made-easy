@@ -45,7 +45,7 @@ describe("ReachReadyTile", () => {
     const video = container.querySelector("video")!;
     expect(video).toBeTruthy();
     expect(video.hasAttribute("controls")).toBe(false);
-    expect(video.getAttribute("src")).toBe(`${item.url}#t=0.001`);
+    expect(video.getAttribute("src")).toBe(`${item.url}#t=0.1`);
     expect(video.getAttribute("preload")).toBe("metadata");
     expect(screen.getByText("Охватный")).toBeInTheDocument();
   });

@@ -43,7 +43,36 @@ export function posterSize(width: number, height: number, max = POSTER_MAX_SIDE)
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-/** Снимает текущий кадр видео в JPEG (видео с crossOrigin="anonymous"). null - не вышло. */
+/** Кадр почти весь чёрный: не годится как обложка (часто так выглядит t=0 у ролика). */
+export function pixelsLookBlack(data: Uint8ClampedArray, sample = 16): boolean {
+  let dark = 0;
+  let n = 0;
+  const step = Math.max(4, Math.floor((data.length / 4 / (sample * sample))) * 4);
+  for (let i = 0; i + 2 < data.length; i += step) {
+    const l = 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
+    if (l < 18) dark += 1;
+    n += 1;
+  }
+  return n > 0 && dark / n >= 0.9;
+}
+
+/** Картинка постера почти чёрная. false, если canvas «запачкан» CORS и проверить нельзя. */
+export function posterImageLooksBlack(img: HTMLImageElement): boolean {
+  if (typeof document === "undefined" || !img.naturalWidth) return false;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = 16;
+    canvas.height = 16;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return false;
+    ctx.drawImage(img, 0, 0, 16, 16);
+    return pixelsLookBlack(ctx.getImageData(0, 0, 16, 16).data);
+  } catch {
+    return false;
+  }
+}
+
+/** Снимает текущий кадр видео в JPEG (видео с crossOrigin="anonymous"). null - не вышло или кадр чёрный. */
 export function capturePosterFrame(video: HTMLVideoElement): string | null {
   if (typeof document === "undefined") return null;
   const size = posterSize(video.videoWidth, video.videoHeight);
@@ -55,6 +84,7 @@ export function capturePosterFrame(video: HTMLVideoElement): string | null {
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(video, 0, 0, size.width, size.height);
+    if (pixelsLookBlack(ctx.getImageData(0, 0, size.width, size.height).data)) return null;
     const url = canvas.toDataURL("image/jpeg", POSTER_QUALITY);
     return url.startsWith("data:image/jpeg") ? url : null;
   } catch {

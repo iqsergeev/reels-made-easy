@@ -513,10 +513,17 @@
     overflow: visible;
     min-height: 0;
     flex: 1 0 auto;
+    /* Место под липкое поле ввода: последнее сообщение целиком видно над ним. */
+    padding-bottom: var(--onb-composer-h, calc(5.5rem + env(safe-area-inset-bottom)));
   }
   :root[data-chatdoc] .onb-chat[data-variant="tab"] [data-testid="onb-composer"] {
     position: sticky;
     bottom: 0;
+    /* Поле остаётся в потоке, но садится в отступ ленты - без второго пустого блока. */
+    margin-top: calc(-1 * var(--onb-composer-h, calc(5.5rem + env(safe-area-inset-bottom))));
+  }
+  :root[data-cabinet][data-chatdoc] {
+    scroll-padding-bottom: var(--onb-composer-h, calc(5.5rem + env(safe-area-inset-bottom)));
   }
 }
 

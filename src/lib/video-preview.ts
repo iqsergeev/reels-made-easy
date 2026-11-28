@@ -1,10 +1,13 @@
-/** Media fragment so Safari and Chrome paint a frame before the user hits play. */
-export const VIDEO_PREVIEW_TIME = 0.001;
+/** Media fragment so Safari and Chrome paint a frame before the user hits play.
+ * 0.1, не 0: у роликов первый кадр часто чёрный (fade-in), Safari иначе оставляет чёрный прямоугольник. */
+export const VIDEO_PREVIEW_TIME = 0.1;
 /** Кадр для превью подложки: чуть позже старта, чтобы не снять чёрный первый кадр. */
 export const BACKING_POSTER_TIME = 0.5;
+/** Если кадр на 0.1 с ещё чёрный - пробуем этот момент. */
+export const VIDEO_PREVIEW_RETRY_TIME = 0.5;
 
 /**
- * Appends `#t=0.001` to a video URL so the first frame shows as a preview.
+ * Appends `#t=0.1` to a video URL so a painted frame shows as a preview.
  * Leaves an existing fragment alone (signed URLs normally have only a query).
  */
 export function videoPreviewSrc(url: string, time = VIDEO_PREVIEW_TIME): string {
