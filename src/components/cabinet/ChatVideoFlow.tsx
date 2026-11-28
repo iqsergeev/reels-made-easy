@@ -61,6 +61,8 @@ export type ChatVideoFlowProps = {
   hidePaywall?: boolean;
   /** Готовых роликов у человека всего (из кабинета): после трёх - предложение подписки в чате. */
   readyReels?: number;
+  /** Карточка «Сначала экспресс-распаковка» в ленте чата (ChatVideoFlow должен оставаться единственным ребёнком чата). */
+  notice?: ReactNode;
   /** Родитель (чат) рендерит заказы в общей ленте; сюда передаёт всю колонку чата. */
   wrap?: ReactNode;
 };
@@ -393,6 +395,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
 
   const afterJobs = (
     <>
+      {p.notice}
       {selectedVideos.length > 0 && (
         <div className="rounded-2xl border border-border bg-card p-3.5" data-testid="chat-selection">
           <p className="text-[15px] font-semibold">{F.selectedCount(selectedVideos.length)}</p>

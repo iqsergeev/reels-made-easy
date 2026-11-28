@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.100",
+    date: "2026-11-28",
+    bullets: {
+      ru: ["Ролики в чате снова идут в общей ленте по порядку, а после трёх готовых роликов появляется предложение полной распаковки"],
+      en: ["Reels in the chat are back in the shared feed in order, and after three ready reels the full unpacking offer appears"],
+    },
+  },
+  {
     version: "1.99",
     date: "2026-11-28",
     bullets: {
