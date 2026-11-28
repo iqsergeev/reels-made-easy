@@ -131,6 +131,8 @@ export type OnboardingChatProps = {
   onOpenCalendarDay?: (day: string | null) => void;
   /** Сообщение после карточек помощника (например, подписка всегда в самом низу). */
   afterHelp?: ReactNode;
+  /** Первым блоком ленты (вкладка «Чат»: «Подключить Telegram»). */
+  feedTop?: ReactNode;
   /** Первая загрузка чата закончилась (есть лента или ошибка): можно снимать заставку. */
   onReady?: (() => void) | undefined;
 };
@@ -580,6 +582,7 @@ export function OnboardingChat({
   onComposeConsumed,
   onOpenCalendarDay,
   afterHelp,
+  feedTop,
 }: OnboardingChatProps) {
   const t = useT();
   const theme = useOnbTheme();
@@ -1363,6 +1366,7 @@ export function OnboardingChat({
         )}
         aria-live="polite"
       >
+        {feedTop}
         {/* Бесплатному вступление «сделаю экспресс-распаковку» остаётся первым сообщением и после ответа. */}
         {(history.length === 0 || state.tier === "free") && (
           <BotBubble>{state.tier === "free" ? C.leadFree : C.lead}</BotBubble>

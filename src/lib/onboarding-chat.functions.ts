@@ -210,6 +210,7 @@ export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boo
         .upsert({ user_id: userId, help_turns: list, chat_epoch: 0 } as never, { onConflict: "user_id", ignoreDuplicates: true });
       if (ins) throw new Error(ins.message);
     }
+    if (turn.answer) await mirrorTurn(userId, turn);
     return true;
   } catch (e) {
     console.error("help turn save failed", e instanceof Error ? e.message : "error");
@@ -217,6 +218,15 @@ export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boo
   }
 }
 
+
+/** Ответ помощника - и в Telegram (если подключён). Ход из Telegram ждём, из веба - в фоне. */
+async function mirrorTurn(userId: string, turn: StoredHelpTurn): Promise<void> {
+  const work = import("./telegram/notify.server")
+    .then((m) => m.mirrorHelpTurn(userId, turn))
+    .catch(() => undefined);
+  if (turn.id.startsWith("tg-")) await work;
+  else void keepAlive(work);
+}
 
 /** Запись хода, если колонки chat_epoch ещё нет. */
 async function saveHelpTurnLegacy(
@@ -293,6 +303,18 @@ export const getOnboardingChat = createServerFn({ method: "GET" })
     }
   });
 
+/** Состояние распаковки для Telegram (тот же тариф, что видит кабинет). null - чата нет или ошибка. */
+export async function loadOnboardingStateFor(userId: string): Promise<OnbState | null> {
+  try {
+    const [loaded, paid] = await Promise.all([loadRow(userId), isPaidUser(userId)]);
+    if (loaded.missing) return null;
+    return applyOnboardingTier(parseOnboardingState(loaded.row?.state), paid);
+  } catch (e) {
+    console.error("onboarding state load failed", e instanceof Error ? e.message : "error");
+    return null;
+  }
+}
+
 const stepEnum = z.enum(ONB_STEPS);
 const textStepEnum = z.enum(ONB_TEXT_STEPS);
 
@@ -345,7 +367,33 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z.object({ action, lang: z.enum(["ru", "en"]).default("ru") }).parse(d),
   )
-  .handler(({ data, context }): Promise<OnboardingChatResult> => keepAlive((async (): Promise<OnboardingChatResult> => {
+  .handler(({ data, context }): Promise<OnboardingChatResult> =>
+    keepAlive(runOnboardingAct({ userId: context.userId, supabase: context.supabase }, data, "web")),
+  );
+
+/** Профиль от имени пользователя чата в Telegram: те же проверки (set_profile_*_as, миграция 0051). */
+export function profileRpcAs(userId: string): UserDb {
+  return {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      const db = await admin();
+      const name = fn === "set_profile_niche" ? "set_profile_niche_as" : fn === "set_profile_brief" ? "set_profile_brief_as" : null;
+      if (!name) return { error: { message: "Unsupported profile call" } };
+      const { error } = await (db as unknown as UserDb).rpc(name, { p_user_id: userId, ...args });
+      return { error: error ? { message: error.message } : null };
+    },
+  };
+}
+
+/**
+ * Один ход распаковки - общий для веб-чата и Telegram (та же логика, то же состояние).
+ * supabase - клиент с правами пользователя (веб) или profileRpcAs (Telegram).
+ */
+export async function runOnboardingAct(
+  context: { userId: string; supabase: unknown },
+  data: { action: OnboardingChatAction; lang: "ru" | "en" },
+  origin: "web" | "tg",
+): Promise<OnboardingChatResult> {
+  {
     const en = data.lang === "en";
     const fail = (
       error: string,
@@ -372,6 +420,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
     const row = loaded.row;
     const paid = await isPaidUser(context.userId);
     let state = applyOnboardingTier(parseOnboardingState(row?.state), paid);
+    const before = state;
     const a = data.action;
     let extra: Partial<Omit<Row, "state">> & { headlines_used?: number } = {};
     let rewriteReply: string | undefined;
@@ -668,6 +717,12 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
       }
       await saveRow(context.userId, { state, ...extra });
       if (rewriteTurn) await saveHelpTurnFor(context.userId, rewriteTurn);
+      // Дубль в Telegram (если подключён). Из веба - в фоне, ответ браузеру не ждёт.
+      const mirror = import("./telegram/notify.server").then((m) =>
+        m.mirrorOnboarding(context.userId, before, state, origin),
+      );
+      if (origin === "tg") await mirror;
+      else void keepAlive(mirror.catch(() => undefined));
       return {
         ok: true,
         available: true,
@@ -683,7 +738,8 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
         parseOnboardingState(row?.state),
       );
     }
-  })()));
+  }
+}
 
 type UserDb = {
   rpc: (
