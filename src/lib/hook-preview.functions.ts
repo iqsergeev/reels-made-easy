@@ -6,6 +6,7 @@ import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, finalizeHooks, normalizeCodeWord, 
 import { isMissingRpc } from "./reel-batches.functions";
 import { applyCodeWords } from "./code-words";
 import { ABOUT_MAX } from "./brief-infer";
+import { freshHooks } from "./unpack";
 
 const nicheEnum = z.enum(NICHE_IDS);
 
@@ -29,7 +30,7 @@ const input = z.object({
 export const generateHookPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const codeWord = normalizeCodeWord(data.codeWord);
     const opts = {
       niche: data.niche,
@@ -40,17 +41,44 @@ export const generateHookPreview = createServerFn({ method: "POST" })
     };
     const words = data.codeWords?.map((w) => (w.trim() ? normalizeCodeWord(w) : codeWord));
     const perReel = (hooks: string[]) => applyCodeWords(hooks, codeWord, words, data.lang, data.tone);
+    // Полная распаковка обязательна для генерации хуков (0050). Нет миграции или сбой - не блокируем.
+    const { requireUnpack, loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
+    const blocked = await requireUnpack(context.userId, data.lang);
+    if (blocked) {
+      return {
+        hooks: [] as string[],
+        codeWord,
+        source: "templates" as const,
+        unpackRequired: true as const,
+        error: blocked.error,
+      };
+    }
+    const [unpack, recent] = await Promise.all([
+      loadUnpackProfile(context.userId),
+      loadRecentHooks(context.userId),
+    ]);
+    // Запас без повторов: с распаковкой - заготовки под человека, общие заготовки - в самом конце.
+    const templates = templateHooks(data.niche, codeWord, data.count, data.lang, data.tone);
+    const reserve = [...(unpack?.hookAngles ?? []), ...(unpack ? [] : templates)];
     try {
       const { generateBriefHooks } = await import("./niche-hooks.server");
-      const raw = await generateBriefHooks({ ...data, codeWord }, data.count);
-      return { hooks: perReel(finalizeHooks(raw, opts)), codeWord, source: "ai" as const };
+      const raw = await generateBriefHooks(
+        { ...data, codeWord, unpack, avoid: hooksForPrompt(recent) },
+        data.count,
+      );
+      const strings = raw.filter((h): h is string => typeof h === "string" && h.trim().length > 0);
+      const picked = freshHooks({ candidates: strings, used: recent, count: data.count, reserve });
+      return { hooks: perReel(finalizeHooks(picked, opts)), codeWord, source: "ai" as const };
     } catch (e) {
       console.error(
         "hook preview generation failed, using templates",
         e instanceof Error ? e.message : e,
       );
+      const fallback = unpack
+        ? finalizeHooks(freshHooks({ candidates: unpack.hookAngles, used: recent, count: data.count, reserve: templates }), opts)
+        : templates;
       return {
-        hooks: perReel(templateHooks(data.niche, codeWord, data.count, data.lang, data.tone)),
+        hooks: perReel(fallback),
         codeWord,
         source: "templates" as const,
       };

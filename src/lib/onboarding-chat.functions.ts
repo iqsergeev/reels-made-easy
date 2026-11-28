@@ -79,8 +79,8 @@ async function isPaidUser(userId: string): Promise<boolean> {
 
 function paidOnlyError(en: boolean): string {
   return en
-    ? "Full unpacking is available with a subscription."
-    : "Полная распаковка доступна с подпиской.";
+    ? "Headlines and scripts in the chat are available with a subscription."
+    : "Заголовки и сценарии в чате доступны с подпиской.";
 }
 
 async function loadRow(userId: string): Promise<{ row: Row | null; missing: boolean }> {
@@ -526,7 +526,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
             break;
           }
           const { generateOnboardingResults } = await import("./onboarding-chat.server");
-          const results = await generateOnboardingResults(state, data.lang);
+          const results = await generateOnboardingResults(state, data.lang, await (await import("./unpack.server")).loadUnpackProfile(context.userId));
           state = onbReduce(state, { type: "results", results });
           break;
         }
@@ -558,7 +558,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
           });
           // Тексты уже были - переписываем их под исправленный профиль.
           if (state.results) {
-            const results = await generateOnboardingResults(state, data.lang);
+            const results = await generateOnboardingResults(state, data.lang, await (await import("./unpack.server")).loadUnpackProfile(context.userId));
             state = { ...onbReduce(state, { type: "results", results }), step: "refine" };
             extra.headlines_used = 0;
           }
@@ -610,7 +610,7 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
               answers: upd?.answers ?? {},
               direction: upd?.direction ?? null,
             });
-            const results = await server.generateOnboardingResults(state, data.lang);
+            const results = await server.generateOnboardingResults(state, data.lang, await (await import("./unpack.server")).loadUnpackProfile(context.userId));
             state = { ...onbReduce(state, { type: "results", results }), completedAt };
             if (state.completedAt) await saveProfile(context.supabase, state);
           }

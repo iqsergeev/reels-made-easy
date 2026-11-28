@@ -13,6 +13,7 @@ import {
 import { extractSiteText } from "./brief-infer";
 import { sanitizeDashes } from "./hook-text";
 import { ASSISTANT_IDENTITY_RULE } from "./cabinet-help";
+import { unpackPromptBlock, type UnpackProfile } from "./unpack";
 import {
   cleanAnswer,
   finalizeOnboardingCaption,
@@ -556,6 +557,7 @@ async function generateHeadlinesWithCaptions(args: {
   state: OnbState;
   lang: "ru" | "en";
   count: number;
+  unpack?: UnpackProfile | null;
 }): Promise<OnbHook[]> {
   const dir = args.state.direction;
   const niche = dir?.niche ?? "blog";
@@ -573,6 +575,7 @@ async function generateHeadlinesWithCaptions(args: {
       ? "Это личный блог: хуки про жизнь автора, мысли и личные истории, а не про клиентов и продажи."
       : "",
     onbContextText(args.state),
+    unpackPromptBlock(args.unpack, args.lang),
     brief.about && `Автор о себе: ${brief.about}.`,
     brief.product && `Что продаёт автор: ${brief.product}.`,
     brief.audience && `Кому это нужно: ${brief.audience}.`,
@@ -673,6 +676,8 @@ async function generateHeadlinesWithCaptions(args: {
 export async function generateOnboardingResults(
   state: OnbState,
   lang: "ru" | "en",
+  /** Полная распаковка (если пройдена): тексты строятся по болям, языку аудитории и отличиям. */
+  unpack?: UnpackProfile | null,
 ): Promise<OnbResults> {
   const dir = state.direction;
   const niche = dir?.niche ?? "blog";
@@ -685,10 +690,11 @@ export async function generateOnboardingResults(
     brief.product && `Что продаёт: ${brief.product}.`,
     brief.audience && `Кому: ${brief.audience}.`,
     brief.goal && `Цель роликов: ${brief.goal}.`,
+    unpackPromptBlock(unpack, lang),
   ]
     .filter(Boolean)
     .join("\n");
-  const headlinesP = generateHeadlinesWithCaptions({ state, lang, count: 8 });
+  const headlinesP = generateHeadlinesWithCaptions({ state, lang, count: 8, unpack: unpack ?? null });
   const scriptArgs = { label, personal, context, tone: brief.tone, lang, goal: brief.goal };
   // Полная распаковка без сценариев неполная: если модель сорвалась или вернула пусто - ещё одна попытка
   // (лимит считается за ход, а не за запрос к модели).

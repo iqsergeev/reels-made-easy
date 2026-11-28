@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.98",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "Полная распаковка: 5 шагов про тебя, аудиторию, её боли и язык, конкурентов и твой голос - пока её нет, в кабинете висит «Сделай распаковку», а новые сборки ждут её",
+        "Хуки, заголовки, описания и сценарии строятся по распаковке и не повторяются между твоими роликами",
+        "Автопилот ставит разную музыку: трек не повторяется подряд и среди последних роликов",
+      ],
+      en: [
+        "Full unpacking: 5 steps about you, your audience, their pains and words, competitors and your voice - until it's done the dashboard shows \"Do your unpacking\" and new builds wait for it",
+        "Hooks, headlines, captions and scripts are built on the unpacking and don't repeat across your reels",
+        "Autopilot uses varied music: a track doesn't repeat back to back or among your recent reels",
+      ],
+    },
+  },
+  {
     version: "1.97",
     date: "2026-11-27",
     bullets: {

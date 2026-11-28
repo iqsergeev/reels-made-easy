@@ -466,6 +466,10 @@ export const createReachBatches = createServerFn({ method: "POST" })
       setResponseStatus(403);
       return { ok: false as const, error: REACH_SOON_MESSAGE };
     }
+    // Новая сборка - только после полной распаковки (0050).
+    const { requireUnpack } = await import("./unpack.server");
+    const blocked = await requireUnpack(userId);
+    if (blocked) return blocked;
     const backing = data.backing;
     if (!backing.path.startsWith(`${userId}/`) || backing.path.includes("..")) {
       return { ok: false as const, error: "Не удалось подтвердить владельца подложки." };

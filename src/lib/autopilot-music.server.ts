@@ -6,6 +6,7 @@ import {
   normalizeTiktokCommercialTracks,
   parseAutopilotMusicSetting,
   pickCycledTrack,
+  pickFreshTrack,
   tiktokSoundVolumes,
   type AutopilotMusicSetting,
 } from "./autopilot-music";
@@ -36,10 +37,19 @@ export async function loadAutopilotMusic(
   return { setting: parseAutopilotMusicSetting(data), editable: true };
 }
 
+/** Каталоги треков на один запуск автопубликации: не спрашиваем Zernio на каждый ролик. */
+export type MusicCatalogCache = {
+  instagram?: Promise<{ audioId: string }[] | null>;
+  tiktok?: Promise<{ id: string }[] | null>;
+};
+
 /**
  * Трек Instagram и, для режима «трендовая автоматически», коммерческий звук TikTok.
  * Если каталог недоступен (нет Facebook-входа, нет Business-аккаунта, трек пропал) - без музыки,
  * публикацию не срываем.
+ *
+ * С recent и seed трек выбирается без повтора последних роликов человека (pickFreshTrack),
+ * к трендам Instagram добавляются треки по слову настроения mood. Без них - старый круг по index.
  */
 export async function resolveAutopilotPublishMusic(p: {
   key: string;
@@ -47,13 +57,25 @@ export async function resolveAutopilotPublishMusic(p: {
   instagramAccountId: string | null;
   tiktokAccountId: string | null;
   index?: number;
-}): Promise<{ instagramAudio?: InstagramAudioConfiguration; tiktokAudio?: TiktokAudioConfiguration }> {
+  recent?: { instagram: readonly string[]; tiktok: readonly string[] };
+  seed?: number;
+  mood?: string;
+  catalog?: MusicCatalogCache;
+}): Promise<{
+  instagramAudio?: InstagramAudioConfiguration;
+  tiktokAudio?: TiktokAudioConfiguration;
+  picked?: { instagram?: string; tiktok?: string };
+}> {
   const index = p.index ?? 0;
+  const rotate = Boolean(p.recent) && p.seed !== undefined;
+  const seed = p.seed ?? index;
   let instagramAudio: InstagramAudioConfiguration | undefined;
   let tiktokAudio: TiktokAudioConfiguration | undefined;
+  const picked: { instagram?: string; tiktok?: string } = {};
   if (p.setting.mode === "none") return {};
 
   const { searchInstagramAudio, getInstagramAudio, listTiktokCommercialMusic } = await import("./zernio.server");
+  const catalog = p.catalog ?? {};
 
   if (p.instagramAccountId) {
     if (p.setting.mode === "custom") {
@@ -68,10 +90,25 @@ export async function resolveAutopilotPublishMusic(p: {
         }
       }
     } else if (p.setting.mode === "trending") {
-      const res = await searchInstagramAudio(p.key, p.instagramAccountId);
-      if (res.ok) {
-        const track = pickCycledTrack(res.tracks, index);
+      const accountId = p.instagramAccountId;
+      catalog.instagram ??= (async () => {
+        const res = await searchInstagramAudio(p.key, accountId);
+        if (!res.ok) return null;
+        const tracks: { audioId: string }[] = [...res.tracks];
+        if (rotate && p.mood) {
+          // Треки под настроение расширяют каталог; сбой поиска не мешает трендам.
+          const mood = await searchInstagramAudio(p.key, accountId, p.mood).catch(() => null);
+          if (mood?.ok) tracks.push(...mood.tracks);
+        }
+        return tracks;
+      })();
+      const tracks = await catalog.instagram;
+      if (tracks) {
+        const track = rotate
+          ? pickFreshTrack(tracks, (t) => t.audioId, p.recent?.instagram ?? [], seed)
+          : pickCycledTrack(tracks, index);
         if (track) {
+          picked.instagram = track.audioId;
           instagramAudio = instagramAudioFromChoice({
             audioId: track.audioId,
             keepVideoSound: p.setting.keepVideoSound,
@@ -82,16 +119,25 @@ export async function resolveAutopilotPublishMusic(p: {
   }
 
   if (p.setting.mode === "trending" && p.tiktokAccountId) {
-    const res = await listTiktokCommercialMusic(p.key, p.tiktokAccountId);
-    if (res.ok) {
-      const track = pickCycledTrack(res.tracks, index);
+    const accountId = p.tiktokAccountId;
+    catalog.tiktok ??= listTiktokCommercialMusic(p.key, accountId).then((res) => (res.ok ? res.tracks : null));
+    const tracks = await catalog.tiktok;
+    if (tracks) {
+      const track = rotate
+        ? pickFreshTrack(tracks, (t) => t.id, p.recent?.tiktok ?? [], seed)
+        : pickCycledTrack(tracks, index);
       if (track) {
+        picked.tiktok = track.id;
         tiktokAudio = { musicSoundId: track.id, ...tiktokSoundVolumes(p.setting.keepVideoSound) };
       }
     }
   }
 
-  return { ...(instagramAudio ? { instagramAudio } : {}), ...(tiktokAudio ? { tiktokAudio } : {}) };
+  return {
+    ...(instagramAudio ? { instagramAudio } : {}),
+    ...(tiktokAudio ? { tiktokAudio } : {}),
+    ...(picked.instagram || picked.tiktok ? { picked } : {}),
+  };
 }
 
 /** Реэкспорт нормализации, чтобы тесты сервера не тянули лишнее из zernio. */

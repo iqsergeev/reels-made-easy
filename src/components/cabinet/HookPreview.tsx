@@ -109,6 +109,10 @@ export function HookPreview({
       setError("");
       try {
         const res = await request(normalizeCodeWord(codeWord), mode === "per_reel" ? eff : null);
+        if ("unpackRequired" in res && res.unpackRequired) {
+          setError(res.error);
+          return;
+        }
         setSource(res.source);
         setHooks((current) =>
           index === "all" ? res.hooks : current.map((h, i) => (i === index ? res.hooks[i]! : h)),

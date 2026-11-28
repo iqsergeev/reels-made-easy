@@ -42,6 +42,7 @@ import { isFunnelSourcePath } from "./funnel-clean";
 import { isMissingRelation } from "./reach-section";
 import type { ReelStyle } from "./scenario-reels";
 import { nextAutopilotReelStyle } from "./autopilot-reel-type";
+import type { UnpackProfile } from "./unpack";
 
 type Db = SupabaseClient<Database>;
 
@@ -113,6 +114,21 @@ export async function loadTomorrowBuffer(db: Db, userId: string): Promise<Tomorr
     scheduledFor,
     inPipeline: pipelineFromWork + unscheduledReady,
   });
+}
+
+/** К хукам каждой подложки добавляем все недавние хуки человека: ролики одного человека не повторяются. */
+function withUserHistory(
+  byPath: Map<string, Set<string>>,
+  paths: readonly string[],
+  recent: readonly string[],
+): Map<string, Set<string>> {
+  const keys = recent.map((h) => hookReuseKey(hookForVideo(h))).filter(Boolean);
+  for (const path of paths) {
+    const set = byPath.get(path) ?? new Set<string>();
+    for (const k of keys) set.add(k);
+    byPath.set(path, set);
+  }
+  return byPath;
 }
 
 async function usedHooksByPath(db: Db, paths: string[]): Promise<Map<string, Set<string>>> {
@@ -295,6 +311,10 @@ async function hooksFor(args: {
   audience: string;
   notes: string[];
   about: string;
+  /** Полная распаковка (если пройдена): хуки под боли и язык аудитории. */
+  unpack?: UnpackProfile | null;
+  /** Последние хуки человека: не повторять. */
+  avoid?: string[];
   /** unix ms: если времени почти не осталось, сразу шаблоны. */
   deadline?: number;
 }): Promise<string[]> {
@@ -316,6 +336,8 @@ async function hooksFor(args: {
         notes: args.notes,
         about: args.about,
         lang: args.lang,
+        unpack: args.unpack ?? null,
+        avoid: args.avoid ?? [],
       },
       args.count,
       {
@@ -346,6 +368,8 @@ async function scenarioAssetsFor(args: {
   tone: "ty" | "vy";
   /** unix ms: обрываем генерацию, чтобы успеть записать партию. */
   deadline?: number;
+  unpack?: UnpackProfile | null;
+  history?: string[];
   profile: {
     niche?: string | null;
     niche_subtype?: string | null;
@@ -375,6 +399,8 @@ async function scenarioAssetsFor(args: {
     lang: args.lang,
     handle,
     honest: Boolean(args.honest),
+    unpack: args.unpack ?? null,
+    history: args.history ?? [],
   };
   try {
     const { generateScenarioItem } = await import("./scenario-reels.server");
@@ -560,6 +586,13 @@ export async function runGalleryAutopilot(args: {
     "./onboarding-autopilot.server"
   );
   const onboarding = await loadOnboardingAutopilot(args.userId);
+  // Полная распаковка (если пройдена) и история хуков человека: хуки под него и без повторов.
+  // Нет распаковки - автопилот работает на тех данных, что есть, как раньше.
+  const { loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
+  const [unpack, recentHooks] = await Promise.all([
+    loadUnpackProfile(args.userId, args.db as never),
+    loadRecentHooks(args.userId, args.db as never),
+  ]);
   if (style === "scenario") {
     assets = await scenarioAssetsFor({
       honest: Boolean(onboarding?.completed),
@@ -569,6 +602,8 @@ export async function runGalleryAutopilot(args: {
       lang: args.lang,
       tone,
       deadline,
+      unpack,
+      history: hooksForPrompt(recentHooks),
       profile,
     });
     // Истории не написались - не стопорим автопилот: эта сборка будет простой.
@@ -586,10 +621,16 @@ export async function runGalleryAutopilot(args: {
       audience: profile?.brief_audience ?? "",
       notes: profile?.brief_notes ?? [],
       about: profile?.about ?? "",
+      unpack,
+      avoid: hooksForPrompt(recentHooks),
       deadline,
     });
-    const templates = templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone);
-    const usedHooks = await usedHooksByPath(args.db, uniquePaths);
+    // С распаковкой запас - заготовки под человека; общие заготовки направления - только последними.
+    const templates = [
+      ...(unpack?.hookAngles ?? []),
+      ...templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone),
+    ];
+    const usedHooks = withUserHistory(await usedHooksByPath(args.db, uniquePaths), uniquePaths, recentHooks);
     const savedItems = freshOnboardingHeadlines(onboarding, claimedItems.length);
     const saved = savedItems.map((item) => hookForVideo(item.text));
     const captionByHook = new Map<string, string>();

@@ -9,6 +9,7 @@ export const CHAT_SECTION_IDS = [
   "profile",
   "subscription",
   "referral",
+  "unpack",
 ] as const;
 
 export type ChatSectionId = (typeof CHAT_SECTION_IDS)[number];
@@ -25,6 +26,8 @@ const SECTION_ALIASES: Record<string, ChatSectionId> = {
   social: "socials",
   plan: "subscription",
   invite: "referral",
+  unpacking: "unpack",
+  onboarding: "unpack",
 };
 
 export function isChatSectionId(value: unknown): value is ChatSectionId {
