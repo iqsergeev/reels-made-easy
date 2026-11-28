@@ -113,9 +113,10 @@ export const saveBrief = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (data.niche) {
+      const subtype = cleanSubtype(data.niche, data.nicheSubtype);
       const { error } = await context.supabase.rpc("set_profile_niche", {
         p_niche: data.niche,
-        p_subtype: cleanSubtype(data.niche, data.nicheSubtype) || null,
+        ...(subtype ? { p_subtype: subtype } : {}),
       });
       if (error) console.error("save niche failed", error.message);
     }

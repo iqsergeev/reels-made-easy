@@ -32,9 +32,10 @@ export const saveNiche = createServerFn({ method: "POST" })
     z.object({ niche: nicheEnum, nicheSubtype: z.string().max(200).default("") }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const subtype = cleanSubtype(data.niche, data.nicheSubtype);
     const { error } = await context.supabase.rpc("set_profile_niche", {
       p_niche: data.niche,
-      p_subtype: cleanSubtype(data.niche, data.nicheSubtype) || null,
+      ...(subtype ? { p_subtype: subtype } : {}),
     });
     if (error) console.error("save niche failed", error);
     return { ok: !error };
