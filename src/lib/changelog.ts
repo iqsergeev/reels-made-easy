@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.117",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "В разделе «Чат» появилась кнопка «Подключить Telegram» - бот привязывается к твоему аккаунту в одно касание",
+        "Всё из чата приходит в Telegram, а отвечать можно прямо там - варианты ответа стали кнопками",
+        "Готовые ролики тоже приходят в бот - видео или ссылкой на кабинет",
+      ],
+      en: [
+        "The Chat section has a \"Connect Telegram\" button - the bot links to your account in one tap",
+        "Everything from the chat arrives in Telegram, and you can reply right there - answer options are buttons",
+        "Finished reels arrive in the bot too - as a video or a link to the cabinet",
+      ],
+    },
+  },
+  {
     version: "1.116",
     date: "2026-11-29",
     bullets: {
