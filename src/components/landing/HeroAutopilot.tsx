@@ -55,8 +55,8 @@ export function HeroAutopilot() {
           }, 280);
         }}
       >
-        <span className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-          {c.heroToggle}
+        <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-foreground sm:text-lg">
+          {c.heroToggleOffLabel}
         </span>
         <span
           aria-hidden="true"
@@ -75,6 +75,9 @@ export function HeroAutopilot() {
                   : "translate-x-0 transition-[translate] duration-300",
             )}
           />
+        </span>
+        <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-foreground sm:text-lg">
+          {c.heroToggleOnLabel}
         </span>
       </Link>
       <p className="mt-[clamp(0.75rem,2svh,1.25rem)] max-w-xl text-center text-base font-semibold leading-snug text-foreground sm:mt-5 sm:text-xl">
