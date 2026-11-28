@@ -28,6 +28,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         "A ready reel in the chat, workshop and media plan shows a preview with a Watch button; while it is being built, the clock says \"Your reel is being built…\" and the preview appears by itself",
         "The Save button on a ready reel downloads a named mp4 right away, and opens Share where a direct download is not possible",
         "The workshop no longer has Reach reels and Expert reels: only express unpacking reels are left",
+      ],
+    },
+  },
+  {
     version: "1.139",
     date: "2026-11-29",
     bullets: {
