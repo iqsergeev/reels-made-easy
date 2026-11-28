@@ -192,6 +192,10 @@ const ru = {
       "Это просто промпты?",
       "Нет. Это сервис: он сам разбирает твои видео по сюжетам, пишет хуки под твоё направление и собирает из них готовые ролики.",
     ],
+    [
+      "Это безопасно для моих аккаунтов?",
+      "Аккаунты вообще не привязываются - не нужен ни логин, ни пароль. Подключение идёт по API напрямую к соцсетям, поэтому это полностью безопасно",
+    ],
   ],
   buyTitle: "Собери первые ролики бесплатно",
   buyText:
@@ -483,6 +487,10 @@ const en: Content = {
     [
       "Is it just prompts?",
       "No. It is a service: it sorts your footage by subject, writes hooks for your focus and builds a batch of reels from them.",
+    ],
+    [
+      "Is it safe for my accounts?",
+      "Your accounts aren't linked at all - no login or password needed. We connect via API directly to the social networks, so it's completely secure",
     ],
   ],
   buyTitle: "Make your first batch free",
