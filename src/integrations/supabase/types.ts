@@ -110,6 +110,99 @@ export type Database = {
         }
         Relationships: []
       }
+      onboarding_chats: {
+        Row: {
+          ai_calls: number
+          ai_calls_day: string | null
+          chat_epoch: number
+          completed_at: string | null
+          created_at: string
+          headlines_used: number
+          help_turns: Json
+          state: Json
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          ai_calls?: number
+          ai_calls_day?: string | null
+          chat_epoch?: number
+          completed_at?: string | null
+          created_at?: string
+          headlines_used?: number
+          help_turns?: Json
+          state?: Json
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ai_calls?: number
+          ai_calls_day?: string | null
+          chat_epoch?: number
+          completed_at?: string | null
+          created_at?: string
+          headlines_used?: number
+          help_turns?: Json
+          state?: Json
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      post_stats: {
+        Row: {
+          account_id: string | null
+          analytics_state: string
+          avg_watch_ms: number | null
+          code_word: string | null
+          code_word_comments: number | null
+          comments: number | null
+          comments_state: string
+          completion_rate: number | null
+          fetched_at: string
+          platform: string
+          platform_post_id: string | null
+          published_at: string | null
+          user_id: string
+          views: number | null
+          zernio_post_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          analytics_state?: string
+          avg_watch_ms?: number | null
+          code_word?: string | null
+          code_word_comments?: number | null
+          comments?: number | null
+          comments_state?: string
+          completion_rate?: number | null
+          fetched_at?: string
+          platform: string
+          platform_post_id?: string | null
+          published_at?: string | null
+          user_id: string
+          views?: number | null
+          zernio_post_id: string
+        }
+        Update: {
+          account_id?: string | null
+          analytics_state?: string
+          avg_watch_ms?: number | null
+          code_word?: string | null
+          code_word_comments?: number | null
+          comments?: number | null
+          comments_state?: string
+          completion_rate?: number | null
+          fetched_at?: string
+          platform?: string
+          platform_post_id?: string | null
+          published_at?: string | null
+          user_id?: string
+          views?: number | null
+          zernio_post_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           about: string | null
@@ -139,6 +232,7 @@ export type Database = {
           instagram_username: string | null
           lava_contract_id: string | null
           lava_event_at: string | null
+          music_recent: Json
           niche: string | null
           niche_subtype: string | null
           posting_slots: string[] | null
@@ -147,6 +241,9 @@ export type Database = {
           subscription_status: string
           tiktok_connected_at: string | null
           tiktok_username: string | null
+          unpack_answers: Json | null
+          unpack_completed_at: string | null
+          unpack_profile: Json | null
           user_id: string
           zernio_account_id: string | null
           zernio_facebook_account_id: string | null
@@ -181,6 +278,7 @@ export type Database = {
           instagram_username?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
+          music_recent?: Json
           niche?: string | null
           niche_subtype?: string | null
           posting_slots?: string[] | null
@@ -189,6 +287,9 @@ export type Database = {
           subscription_status?: string
           tiktok_connected_at?: string | null
           tiktok_username?: string | null
+          unpack_answers?: Json | null
+          unpack_completed_at?: string | null
+          unpack_profile?: Json | null
           user_id: string
           zernio_account_id?: string | null
           zernio_facebook_account_id?: string | null
@@ -223,6 +324,7 @@ export type Database = {
           instagram_username?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
+          music_recent?: Json
           niche?: string | null
           niche_subtype?: string | null
           posting_slots?: string[] | null
@@ -231,6 +333,9 @@ export type Database = {
           subscription_status?: string
           tiktok_connected_at?: string | null
           tiktok_username?: string | null
+          unpack_answers?: Json | null
+          unpack_completed_at?: string | null
+          unpack_profile?: Json | null
           user_id?: string
           zernio_account_id?: string | null
           zernio_facebook_account_id?: string | null
@@ -561,6 +666,7 @@ export type Database = {
       }
       reel_output_publications: {
         Row: {
+          account_id: string
           error_message: string | null
           output_id: string
           platform: string
@@ -572,6 +678,7 @@ export type Database = {
           zernio_post_id: string | null
         }
         Insert: {
+          account_id?: string
           error_message?: string | null
           output_id: string
           platform: string
@@ -583,6 +690,7 @@ export type Database = {
           zernio_post_id?: string | null
         }
         Update: {
+          account_id?: string
           error_message?: string | null
           output_id?: string
           platform?: string
@@ -687,6 +795,129 @@ export type Database = {
           enabled?: boolean
           reward_percent?: number
           user_id?: string | null
+        }
+        Relationships: []
+      }
+      social_accounts: {
+        Row: {
+          autopilot: boolean
+          connected_at: string
+          created_at: string
+          id: string
+          platform: string
+          user_id: string
+          username: string | null
+          zernio_account_id: string
+        }
+        Insert: {
+          autopilot?: boolean
+          connected_at?: string
+          created_at?: string
+          id?: string
+          platform: string
+          user_id: string
+          username?: string | null
+          zernio_account_id: string
+        }
+        Update: {
+          autopilot?: boolean
+          connected_at?: string
+          created_at?: string
+          id?: string
+          platform?: string
+          user_id?: string
+          username?: string | null
+          zernio_account_id?: string
+        }
+        Relationships: []
+      }
+      telegram_link_codes: {
+        Row: {
+          code_hash: string
+          created_at: string
+          expires_at: string
+          used_at: string | null
+          user_id: string
+        }
+        Insert: {
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      telegram_links: {
+        Row: {
+          blocked_at: string | null
+          chat_id: number
+          linked_at: string
+          tg_first_name: string | null
+          tg_user_id: number
+          tg_username: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          blocked_at?: string | null
+          chat_id: number
+          linked_at?: string
+          tg_first_name?: string | null
+          tg_user_id: number
+          tg_username?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          blocked_at?: string | null
+          chat_id?: number
+          linked_at?: string
+          tg_first_name?: string | null
+          tg_user_id?: number
+          tg_username?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      telegram_outbox: {
+        Row: {
+          key: string
+          sent_at: string
+          user_id: string
+        }
+        Insert: {
+          key: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          key?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      telegram_updates: {
+        Row: {
+          received_at: string
+          update_id: number
+        }
+        Insert: {
+          received_at?: string
+          update_id: number
+        }
+        Update: {
+          received_at?: string
+          update_id?: number
         }
         Relationships: []
       }
@@ -822,6 +1053,13 @@ export type Database = {
             referencedRelation: "video_cut_jobs"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "video_cut_clips_output_id_fkey"
+            columns: ["output_id"]
+            isOneToOne: false
+            referencedRelation: "reel_batch_outputs"
+            referencedColumns: ["id"]
+          },
         ]
       }
       video_cut_jobs: {
@@ -873,7 +1111,15 @@ export type Database = {
           user_id?: string
           video_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "video_cut_jobs_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "reel_batches"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -948,10 +1194,21 @@ export type Database = {
         }[]
       }
       claim_referral: { Args: { p_code: string }; Returns: string }
+      claim_telegram_link_code: {
+        Args: {
+          p_chat_id: number
+          p_code_hash: string
+          p_tg_first_name: string
+          p_tg_user_id: number
+          p_tg_username: string
+        }
+        Returns: string
+      }
       claim_video_cut_job: {
         Args: never
         Returns: {
           attempts: number
+          batch_id: string | null
           claimed_at: string | null
           created_at: string
           duration_sec: number | null
@@ -978,6 +1235,7 @@ export type Database = {
       }
       demo_counted_video_count: { Args: { p_user_id: string }; Returns: number }
       enable_account_addons: { Args: { p_offer_id: string }; Returns: number }
+      ensure_referrer: { Args: { p_uid: string }; Returns: string }
       grandfather_account_addons: { Args: never; Returns: number }
       record_referral_earning: {
         Args: {
@@ -1013,7 +1271,6 @@ export type Database = {
           reward_percent: number
         }[]
       }
-      track_referral_click: { Args: { p_code: string }; Returns: boolean }
       set_profile_autopilot_music: {
         Args: {
           p_artist: string
@@ -1039,6 +1296,18 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_profile_brief_as: {
+        Args: {
+          p_about: string
+          p_audience: string
+          p_notes: string[]
+          p_product: string
+          p_site_url: string
+          p_tone: string
+          p_user_id: string
+        }
+        Returns: undefined
+      }
       set_profile_code_word: {
         Args: { p_code_word: string }
         Returns: undefined
@@ -1060,13 +1329,18 @@ export type Database = {
         Returns: undefined
       }
       set_profile_niche: {
-        Args: { p_niche: string; p_subtype?: string | null }
+        Args: { p_niche: string; p_subtype?: string }
+        Returns: undefined
+      }
+      set_profile_niche_as: {
+        Args: { p_niche: string; p_subtype?: string; p_user_id: string }
         Returns: undefined
       }
       set_profile_posting_slots: {
         Args: { p_slots: string[] }
         Returns: undefined
       }
+      track_referral_click: { Args: { p_code: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
