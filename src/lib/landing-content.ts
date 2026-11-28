@@ -63,6 +63,46 @@ const ru = {
   afterTitle: "Ролики выходят пробными Reels",
   afterText:
     "Их видят те, кто на тебя ещё не подписан, поэтому хуки можно тестировать без риска для ленты. Сервис сам показывает, где досматривают дольше, и собирает следующие ролики вокруг победителя.",
+  tourEyebrow: "Весь кабинет",
+  tourTitle: ["Один кабинет, где есть ", "всё для твоих роликов"],
+  tourAria: "Разделы кабинета",
+  tourPrev: "Предыдущий раздел",
+  tourNext: "Следующий раздел",
+  tourShotAlt: (name: string) => `Раздел «${name}» в кабинете на телефоне`,
+  tourSlides: [
+    {
+      tab: "Чат",
+      text: "Напиши одной фразой, чем занимаешься - ассистент предложит **направление и хуки**, а кнопка «Создать видео» запустит сборку. Можно **надиктовать голосом**.",
+    },
+    {
+      tab: "Распаковка",
+      text: "**Экспресс-распаковка** проходит прямо в чате и бесплатна. **Полная распаковка** - пять шагов про тебя, аудиторию и конкурентов, с подпиской. По ней хуки и заголовки не повторяются.",
+    },
+    {
+      tab: "Студия",
+      text: "Загружай видео из галереи - сервис напишет **хуки под твоё направление** и соберёт **готовые ролики**. Ещё можно нарезать яркие моменты из YouTube-видео.",
+    },
+    {
+      tab: "Библиотека",
+      text: "Все твои ролики в одном месте: **в плане и уже вышли** - с обложкой, заголовком и датой выхода.",
+    },
+    {
+      tab: "Медиаплан",
+      text: "Календарь выходов по дням для Instagram и TikTok. **Автопилот сам публикует** ролики по расписанию и подбирает музыку.",
+    },
+    {
+      tab: "Статистика",
+      text: "**Просмотры, кодовые слова и комментарии** за 7, 30 или 90 дней - со сравнением с прошлым периодом и разбивкой по Instagram и TikTok.",
+    },
+    {
+      tab: "Соцсети",
+      text: "Подключи Instagram, TikTok и Facebook. **Аккаунтов можно подключить сколько нужно** - ролики выходят в каждый.",
+    },
+    {
+      tab: "Друзья",
+      text: "Делись своей ссылкой: когда друг оплачивает подписку, тебе на баланс приходит **20% от суммы** с каждой его оплаты. Баланс идёт на твою подписку.",
+    },
+  ],
   mathEyebrow: "Как собираются ролики",
   mathTitle: "Из твоих подложек - готовые Reels с хуками.",
   mathLabels: ["твои видео", "под направление", "готовы к публикации"],
@@ -317,6 +357,46 @@ const en: Content = {
   afterTitle: "The batch goes out as trial Reels",
   afterText:
     "Only people who don't follow you see them, so hooks can be tested without touching your feed. The service shows where people watch longest and builds the next batch around the winner.",
+  tourEyebrow: "The whole cabinet",
+  tourTitle: ["One cabinet with ", "everything for your reels"],
+  tourAria: "Cabinet sections",
+  tourPrev: "Previous section",
+  tourNext: "Next section",
+  tourShotAlt: (name: string) => `The "${name}" section of the cabinet on a phone`,
+  tourSlides: [
+    {
+      tab: "Chat",
+      text: "Describe what you do in one sentence - the assistant suggests your **focus and hooks**, and the \"Create video\" button starts the build. You can **dictate by voice**.",
+    },
+    {
+      tab: "Unpacking",
+      text: "**Express unpacking** happens right in the chat and is free. **Full unpacking** is five steps about you, your audience and competitors, with a subscription. Hooks and titles built from it don't repeat.",
+    },
+    {
+      tab: "Studio",
+      text: "Upload videos from your camera roll - the service writes **hooks for your focus** and builds **ready reels**. You can also cut bright moments out of a YouTube video.",
+    },
+    {
+      tab: "Library",
+      text: "All your reels in one place: **planned and already published** - with a cover, a title and a release date.",
+    },
+    {
+      tab: "Media plan",
+      text: "A day-by-day calendar for Instagram and TikTok. **Autopilot publishes** your reels on schedule and picks the music.",
+    },
+    {
+      tab: "Stats",
+      text: "**Views, code words and comments** for 7, 30 or 90 days - compared with the previous period and split by Instagram and TikTok.",
+    },
+    {
+      tab: "Socials",
+      text: "Connect Instagram, TikTok and Facebook. **Connect as many accounts as you need** - reels go out to each one.",
+    },
+    {
+      tab: "Friends",
+      text: "Share your link: when a friend pays for a subscription, **20% of the amount** lands on your balance with every payment. The balance goes toward your own subscription.",
+    },
+  ],
   mathEyebrow: "How reels are built",
   mathTitle: "From your clips - ready Reels with hooks.",
   mathLabels: ["your videos", "for your focus", "ready to post"],

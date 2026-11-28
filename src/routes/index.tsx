@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/accordion";
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
 import { LandingMedia } from "@/components/landing/LandingMedia";
+import { CabinetTour } from "@/components/landing/CabinetTour";
 import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
 import { HOME_OG_IMAGE, langFromHeadMatches, pageHead } from "@/lib/page-meta";
@@ -257,6 +258,8 @@ function Landing() {
           <p className="mt-2 text-muted-foreground">{c.afterText}</p>
         </div>
       </section>
+
+      <CabinetTour />
 
       {/* Math */}
       <section className="mx-auto max-w-6xl px-5 py-16 text-center">
