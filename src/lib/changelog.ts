@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.131",
+    date: "2026-11-29",
+    bullets: {
+      ru: ["На телефоне полоска «Подключить Telegram» закреплена под шапкой чата и не уезжает вверх с историей"],
+      en: ["On phones the \"Connect Telegram\" bar stays pinned under the chat header instead of scrolling away with the history"],
+    },
+  },
+  {
     version: "1.130",
     date: "2026-11-29",
     bullets: {
