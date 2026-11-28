@@ -65,7 +65,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
     );
   });
 
-async function answerHelp(
+export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema> },
   userId: string,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> {

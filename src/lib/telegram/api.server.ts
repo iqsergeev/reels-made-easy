@@ -1,0 +1,100 @@
+/**
+ * Минимальный клиент Bot API на fetch (Cloudflare Workers): без библиотек и без долгих соединений.
+ * Токен не попадает в логи: в ошибках - только метод и код ответа.
+ */
+import { chunkText, replyMarkup, type TgMessage } from "./format";
+
+export type TgResult<T = unknown> =
+  | { ok: true; result: T }
+  | { ok: false; status: number; blocked: boolean; retryAfter?: number; description?: string };
+
+export type TelegramApi = {
+  call<T = unknown>(method: string, body: Record<string, unknown>): Promise<TgResult<T>>;
+};
+
+export function createTelegramApi(token: string, fetcher: typeof fetch = fetch): TelegramApi {
+  return {
+    async call<T>(method: string, body: Record<string, unknown>): Promise<TgResult<T>> {
+      try {
+        const res = await fetcher(`https://api.telegram.org/bot${token}/${method}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(15000),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          result?: T;
+          description?: string;
+          parameters?: { retry_after?: number };
+        } | null;
+        if (res.ok && data?.ok) return { ok: true, result: data.result as T };
+        const description =
+          typeof data?.description === "string" ? data.description.slice(0, 200) : undefined;
+        const blocked =
+          res.status === 403 ||
+          /bot was blocked|user is deactivated|chat not found/i.test(description ?? "");
+        const retryAfter = data?.parameters?.retry_after;
+        return {
+          ok: false,
+          status: res.status,
+          blocked,
+          ...(typeof retryAfter === "number" ? { retryAfter } : {}),
+          ...(description ? { description } : {}),
+        };
+      } catch {
+        console.error(`telegram ${method} failed: network`);
+        return { ok: false, status: 0, blocked: false };
+      }
+    },
+  };
+}
+
+/** Текст с кнопками (длинный - несколькими сообщениями, кнопки у последнего). Повтор один раз при 429. */
+export async function sendTgMessage(
+  api: TelegramApi,
+  chatId: number,
+  msg: TgMessage,
+): Promise<TgResult> {
+  const parts = chunkText(msg.text);
+  let last: TgResult = { ok: false, status: 0, blocked: false };
+  for (let i = 0; i < parts.length; i++) {
+    const markup = i === parts.length - 1 ? replyMarkup(msg.buttons) : undefined;
+    const body = {
+      chat_id: chatId,
+      text: parts[i],
+      link_preview_options: { is_disabled: true },
+      ...(markup ? { reply_markup: markup } : {}),
+    };
+    last = await api.call("sendMessage", body);
+    if (!last.ok && last.retryAfter && last.retryAfter <= 5) {
+      await new Promise((r) => setTimeout(r, last.ok ? 0 : (last.retryAfter ?? 1) * 1000));
+      last = await api.call("sendMessage", body);
+    }
+    if (!last.ok) {
+      console.error(`telegram sendMessage failed: ${last.status}`);
+      return last;
+    }
+  }
+  return last;
+}
+
+/** Ролик по ссылке (Telegram сам скачивает файл; по URL - до 20 МБ). */
+export async function sendTgVideo(
+  api: TelegramApi,
+  chatId: number,
+  url: string,
+  caption: string,
+  buttons?: TgMessage["buttons"],
+): Promise<TgResult> {
+  const markup = replyMarkup(buttons);
+  const res = await api.call("sendVideo", {
+    chat_id: chatId,
+    video: url,
+    caption: caption.slice(0, 1000),
+    supports_streaming: true,
+    ...(markup ? { reply_markup: markup } : {}),
+  });
+  if (!res.ok) console.error(`telegram sendVideo failed: ${res.status}`);
+  return res;
+}

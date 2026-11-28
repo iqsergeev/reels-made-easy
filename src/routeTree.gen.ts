@@ -20,6 +20,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
+import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
@@ -85,6 +86,12 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   path: '/api/public/lava-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicTelegramWebhookRoute =
+  ApiPublicTelegramWebhookRouteImport.update({
+    id: '/api/public/telegram-webhook',
+    path: '/api/public/telegram-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerAutopilotRefillRoute =
   ApiPublicWorkerAutopilotRefillRouteImport.update({
     id: '/api/public/worker/autopilot-refill',
@@ -153,6 +160,7 @@ export interface FileRoutesByFullPath {
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
@@ -175,6 +183,7 @@ export interface FileRoutesByTo {
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
@@ -199,6 +208,7 @@ export interface FileRoutesById {
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
@@ -223,6 +233,7 @@ export interface FileRouteTypes {
     | '/cabinet'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/telegram-webhook'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
@@ -245,6 +256,7 @@ export interface FileRouteTypes {
     | '/cabinet'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/telegram-webhook'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
@@ -268,6 +280,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cabinet'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/telegram-webhook'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
@@ -291,6 +304,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
+  ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
@@ -380,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/lava-webhook'
       fullPath: '/api/public/lava-webhook'
       preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/telegram-webhook': {
+      id: '/api/public/telegram-webhook'
+      path: '/api/public/telegram-webhook'
+      fullPath: '/api/public/telegram-webhook'
+      preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/worker/autopilot-refill': {
@@ -477,6 +498,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
+  ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,

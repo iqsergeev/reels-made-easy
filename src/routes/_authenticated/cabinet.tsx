@@ -128,6 +128,7 @@ import {
 } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
+import { TelegramConnect } from "@/components/cabinet/TelegramConnect";
 import { cabinetSectionSearch, parseCabinetSection, type CabinetSection } from "@/lib/cabinet-section";
 import {
   FUNNEL_START,
@@ -2204,6 +2205,7 @@ function CabinetPage() {
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
               onOpenCalendarDay={openCalendarDay}
+              feedTop={<TelegramConnect />}
             >
               <ChatVideoFlow
                 notice={

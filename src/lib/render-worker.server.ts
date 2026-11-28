@@ -266,6 +266,19 @@ export async function handleRenderWorker(
       } catch (error) {
         (deps.log ?? console.error)(`Render batch ${batch.id}: autopilot place failed`);
       }
+      // Готовые ролики - и в Telegram, если человек подключил бота. Воркеру не ждать отправки.
+      try {
+        const { telegramConfig } = await import("./telegram/config.server");
+        if (telegramConfig()) {
+          const { notifyBatchReady } = await import("./telegram/notify.server");
+          const work = notifyBatchReady(batch.id).catch(() => undefined);
+          const waitUntil = (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+          if (typeof waitUntil === "function") waitUntil.call(request, work);
+          else await work;
+        }
+      } catch {
+        (deps.log ?? console.error)(`Render batch ${batch.id}: telegram notify failed`);
+      }
     } else {
       const input = failInput.parse(raw);
       if (!await store.fail(batch.id)) return json({ error: "Batch is not processing" }, 409);

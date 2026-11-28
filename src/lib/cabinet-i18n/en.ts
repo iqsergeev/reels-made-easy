@@ -1296,6 +1296,17 @@ export const en: CabinetDict = {
     deleteLockedScheduled: "This reel is already queued on Instagram and can't be deleted.",
   },
 
+  telegram: {
+    lead: "Chat and get answers, unpacking results and finished reels right in Telegram.",
+    connect: "Connect Telegram",
+    opening: "Opening Telegram…",
+    openLink: "Open Telegram",
+    linkHint: "Tap Start in the bot. The link works for 15 minutes.",
+    connected: "Telegram connected",
+    blocked: "The bot is stopped in Telegram - send it /start to get messages again.",
+    disconnect: "Disconnect",
+    error: "Something went wrong. Try again.",
+  },
   chatFlow: {
     dock: {
       close: "Collapse",
