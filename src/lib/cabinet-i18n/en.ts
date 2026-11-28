@@ -488,8 +488,8 @@ export const en: CabinetDict = {
 
   onboardingChat: {
     title: "Let's get to know you",
-    lead: "This is the full unpacking: a few questions and I'll prepare headlines, hooks and scripts for you.",
-    leadFree: "I'll analyze you now and make your express unpacking: your focus and the first hooks for you.",
+    lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
+    leadFree: "Look, first we need to do the express unpacking to figure out which hooks go on your videos. Here is the plan: tell me in a few words what you do - I'll define your focus and pick the first hooks. Then you upload backing videos and I build your first reels from them. Let's start with the first question.",
     botName: "Hitrye Reels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type here",
@@ -504,7 +504,7 @@ export const en: CabinetDict = {
     loadError: "Could not load the chat.",
     retry: "Try again",
     unavailable: "The chat is not available yet. Try a bit later.",
-    casualReply: "I'm here. That is not an answer to the question - write it in your own words when you are ready.",
+    casualReply: "That is not an answer to the unpacking question - let's get back to it, answer in your own words.",
     q: {
       who: "Hi! Who are you? Tell me in a few words what you do.",
       focus: "Hi! What is your focus? Tell me in your own words what you do.",

@@ -8,8 +8,15 @@ export type TgResult<T = unknown> =
   | { ok: true; result: T }
   | { ok: false; status: number; blocked: boolean; retryAfter?: number; description?: string };
 
+/** Лимит Bot API на скачивание файла через getFile. */
+export const TG_FILE_MAX = 20 * 1024 * 1024;
+
+export type TgFile = { ok: true; blob: Blob } | { ok: false; reason: "too_big" | "failed" };
+
 export type TelegramApi = {
   call<T = unknown>(method: string, body: Record<string, unknown>): Promise<TgResult<T>>;
+  /** Скачать файл из сообщения (getFile + /file/bot…). Больше 20 МБ Bot API не отдаёт. */
+  file(fileId: string, knownSize?: number): Promise<TgFile>;
 };
 
 export function createTelegramApi(token: string, fetcher: typeof fetch = fetch): TelegramApi {
@@ -45,6 +52,35 @@ export function createTelegramApi(token: string, fetcher: typeof fetch = fetch):
       } catch {
         console.error(`telegram ${method} failed: network`);
         return { ok: false, status: 0, blocked: false };
+      }
+    },
+    async file(fileId: string, knownSize?: number): Promise<TgFile> {
+      if (knownSize && knownSize > TG_FILE_MAX) return { ok: false, reason: "too_big" };
+      const meta = await this.call<{ file_path?: string; file_size?: number }>("getFile", {
+        file_id: fileId,
+      });
+      if (!meta.ok)
+        return {
+          ok: false,
+          reason: /too big/i.test(meta.description ?? "") ? "too_big" : "failed",
+        };
+      const path = meta.result.file_path;
+      if ((meta.result.file_size ?? 0) > TG_FILE_MAX) return { ok: false, reason: "too_big" };
+      if (!path || path.includes("..")) return { ok: false, reason: "failed" };
+      try {
+        const res = await fetcher(`https://api.telegram.org/file/bot${token}/${path}`, {
+          signal: AbortSignal.timeout(60000),
+        });
+        if (!res.ok) {
+          console.error(`telegram file download failed: ${res.status}`);
+          return { ok: false, reason: "failed" };
+        }
+        const blob = await res.blob();
+        if (blob.size > TG_FILE_MAX) return { ok: false, reason: "too_big" };
+        return { ok: true, blob };
+      } catch {
+        console.error("telegram file download failed: network");
+        return { ok: false, reason: "failed" };
       }
     },
   };

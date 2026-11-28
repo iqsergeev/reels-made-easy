@@ -21,8 +21,8 @@ describe("ChatSectionText", () => {
   });
 
   it("does not invent links in a plain answer", () => {
-    render(<ChatSectionText text="Я на связи. Напиши, чем помочь." />);
+    render(<ChatSectionText text="Я на связи. Следующее задание - загрузи подложки." />);
     expect(screen.queryByTestId("chat-section-link")).toBeNull();
-    expect(screen.getByText("Я на связи. Напиши, чем помочь.")).toBeTruthy();
+    expect(screen.getByText("Я на связи. Следующее задание - загрузи подложки.")).toBeTruthy();
   });
 });
