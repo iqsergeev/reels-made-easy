@@ -1126,6 +1126,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      autopilot_unlocked: {
+        Args: { p_user: string }
+        Returns: boolean
+      }
       apply_lava_addon: {
         Args: {
           p_by_offer: boolean

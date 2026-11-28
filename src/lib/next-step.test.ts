@@ -20,6 +20,7 @@ const base: AccountFacts = {
   reels: 3,
   socials: 1,
   autopilot: true,
+  autopilotUnlocked: true,
   planned: 2,
   published: 1,
 };
@@ -33,6 +34,8 @@ describe("следующее задание по состоянию аккаун
     expect(nextStep({ ...base, socials: 0 }).id).toBe("socials");
     expect(nextStep({ ...base, planned: 0, published: 0 }).id).toBe("schedule");
     expect(nextStep({ ...base, autopilot: false }).id).toBe("autopilot");
+    // Пока автопилот закрыт, его не предлагаем - идём дальше по списку.
+    expect(nextStep({ ...base, autopilot: false, autopilotUnlocked: false }).id).toBe("stats");
     expect(nextStep({ ...base, planned: 0 }).id).toBe("fill_week");
     expect(nextStep(base).id).toBe("stats");
     expect(nextStep({ ...base, published: 0 }).id).toBe("fresh_backings");

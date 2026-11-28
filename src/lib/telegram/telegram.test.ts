@@ -232,6 +232,7 @@ const FACTS: AccountFacts = {
   reels: 0,
   socials: 0,
   autopilot: true,
+  autopilotUnlocked: true,
   planned: 0,
   published: 0,
 };

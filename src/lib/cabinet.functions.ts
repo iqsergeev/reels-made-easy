@@ -573,6 +573,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
     }
     let galleryAutopilot = false;
     let galleryAutopilotPersistable = false;
+    /** Условия открытия автопилота выполнены (распаковка, первые ролики, этап оплаты). */
+    let autopilotUnlocked = false;
     let autopilotPending = false;
     let tomorrowReady = 0;
     let tomorrowNeeded = 0;
@@ -588,8 +590,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
       console.error("cabinet gallery autopilot failed", autopilotError);
     } else if (!autopilotError) {
       galleryAutopilotPersistable = true;
-      galleryAutopilot = autopilotRow?.gallery_autopilot !== false;
-      const { loadTomorrowBuffer, loadAutopilotLibrary } = await import("./gallery-autopilot.server");
+      const { loadTomorrowBuffer, loadAutopilotLibrary, loadAutopilotUnlocked } = await import("./gallery-autopilot.server");
+      autopilotUnlocked = await loadAutopilotUnlocked(db, context.userId);
+      galleryAutopilot = autopilotRow?.gallery_autopilot === true && autopilotUnlocked;
       const buffer = await loadTomorrowBuffer(db, context.userId);
       tomorrowReady = buffer.tomorrowReady;
       tomorrowNeeded = buffer.slotsPerDay;
@@ -651,6 +654,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       features: await loadUserFeatures(db, context.userId),
       galleryAutopilot,
       galleryAutopilotPersistable,
+      autopilotUnlocked,
       autopilotPending,
       tomorrowReady,
       tomorrowNeeded,

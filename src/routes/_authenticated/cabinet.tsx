@@ -236,6 +236,8 @@ function CabinetPage() {
   /** В чате нажали «Создать видео» без распаковки: показываем карточку с кнопкой. */
   const [chatUnpackGate, setChatUnpackGate] = useState(false);
   const [galleryAutopilotPersistable, setGalleryAutopilotPersistable] = useState(false);
+  /** Автопилот открыт (распаковка, первые ролики, этап оплаты). Пока нет - переключатель выключен и недоступен. */
+  const [autopilotUnlocked, setAutopilotUnlocked] = useState(false);
   const [tomorrowReady, setTomorrowReady] = useState(0);
   const [tomorrowNeeded, setTomorrowNeeded] = useState(0);
   const [autopilotShortage, setAutopilotShortage] = useState(false);
@@ -509,6 +511,7 @@ function CabinetPage() {
       const res = await saveAutopilot({ data: { enabled, lang } });
       if (!res.ok) {
         setGalleryAutopilotOn(!enabled);
+        if ("locked" in res && res.locked) setAutopilotUnlocked(false);
         setAutopilotNotice(res.error ?? t.backings.autopilotSaveError);
         return;
       }
@@ -526,7 +529,8 @@ function CabinetPage() {
   const autopilotPanel =
     galleryAutopilotPersistable
       ? {
-          enabled: galleryAutopilot,
+          enabled: galleryAutopilot && autopilotUnlocked,
+          locked: !autopilotUnlocked,
           available: true,
           tomorrowReady,
           tomorrowNeeded,
@@ -1138,6 +1142,7 @@ function CabinetPage() {
       setCalendarRewardEditable(st.calendarRewardEditable);
       setGalleryAutopilotOn(Boolean(st.galleryAutopilot));
       setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
+      setAutopilotUnlocked(Boolean(st.autopilotUnlocked));
       setTomorrowReady(st.tomorrowReady ?? 0);
       setTomorrowNeeded(st.tomorrowNeeded ?? 0);
       setAutopilotShortage((st.autopilotShortage ?? 0) > 0);
@@ -1717,6 +1722,7 @@ function CabinetPage() {
                 onToggle={autopilotPanel.onToggle}
                 onOpen={() => setAutopilotSheet(true)}
                 onOpenPlan={openSubscription}
+                showLockedHint
                 className="px-2"
               />
             ) : null}

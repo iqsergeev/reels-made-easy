@@ -71,6 +71,8 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
           planned += 1;
       }
     }
+    const { data: unlockedData, error: unlockedError } = await supabaseAdmin.rpc("autopilot_unlocked", { p_user: userId });
+    const autopilotUnlocked = !unlockedError && unlockedData === true;
     const legacySocials =
       (p["zernio_account_id"] ? 1 : 0) + (p["zernio_tiktok_account_id"] ? 1 : 0);
     return {
@@ -80,7 +82,8 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
       backings: backings.error ? 1 : (backings.count ?? 0),
       reels,
       socials: Math.max(socials.error ? 0 : (socials.count ?? 0), legacySocials),
-      autopilot: p["gallery_autopilot"] !== false,
+      autopilot: p["gallery_autopilot"] === true && autopilotUnlocked,
+      autopilotUnlocked,
       planned,
       published,
     };
