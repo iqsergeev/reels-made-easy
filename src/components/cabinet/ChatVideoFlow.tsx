@@ -459,7 +459,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
             if (file && job) void uploadAndBuild(job, file);
           }}
         />
-        {p.wrap ? <div className="flex min-h-0 flex-1 flex-col overflow-hidden">{p.wrap}</div> : (
+        {p.wrap ? <div data-testid="chat-video-wrap" className="flex min-h-0 flex-1 flex-col overflow-hidden">{p.wrap}</div> : (
           <>
             {list}
             {afterJobs}
