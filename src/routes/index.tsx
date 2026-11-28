@@ -9,7 +9,7 @@ import {
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
 import { LandingMedia } from "@/components/landing/LandingMedia";
 import { CabinetTour } from "@/components/landing/CabinetTour";
-import { ThemeToggle, StickyPaymentButton } from "@/components/landing/PageControls";
+import { ThemeToggle, StickyPaymentButton, landingCtaClass } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
 import { HOME_OG_IMAGE, langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useContent } from "@/lib/landing-content";
@@ -125,7 +125,7 @@ function Landing() {
         </div>
         <ReelsDemo />
         <div className="mt-8 text-center">
-          <Button asChild variant="hero" size="xl">
+          <Button asChild variant="hero" className={landingCtaClass}>
             <Link to="/register">{c.grabMagic}</Link>
           </Button>
         </div>

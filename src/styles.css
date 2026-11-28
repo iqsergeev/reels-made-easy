@@ -236,7 +236,7 @@
 .cinematic-site {
   /* Высота закреплённого меню и нижней кнопки «Начать бесплатно». */
   --landing-header-height: 3.25rem;
-  --landing-cta-height: calc(5.625rem + env(safe-area-inset-bottom, 0px));
+  --landing-cta-height: calc(4rem + env(safe-area-inset-bottom, 0px));
   padding-bottom: calc(90px + env(safe-area-inset-bottom));
 }
 @media (min-width: 640px) {
@@ -261,7 +261,7 @@
   --muted-foreground: inherit;
   background-color: var(--card);
 }
-.sticky-payment-bar { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.sticky-payment-bar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 
 /* Тексты героя сжимаются на коротких телефонах и остаются крупнее на высоких. */
 .cinematic-hero h1 {

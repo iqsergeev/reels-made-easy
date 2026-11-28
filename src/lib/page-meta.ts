@@ -1,8 +1,12 @@
 import type { Lang } from "./lang-detect";
+import { LANDING_SLIDER_SHOTS } from "./landing-slider";
 
 type PageId = "home" | "login" | "register" | "oferta" | "privacy";
 
-const META: Record<Lang, Record<PageId, { title: string; description: string; ogTitle: string }>> = {
+const META: Record<
+  Lang,
+  Record<PageId, { title: string; description: string; ogTitle: string }>
+> = {
   ru: {
     home: {
       title: "Хитрые Reels - рилс из твоих подложек без говорящей головы",
@@ -79,7 +83,11 @@ export function langFromHeadMatches(matches: ReadonlyArray<{ loaderData?: unknow
   return "en";
 }
 
-export function pageHead(page: PageId, lang: Lang, extra?: { ogImage?: string; noIndex?: boolean }) {
+export function pageHead(
+  page: PageId,
+  lang: Lang,
+  extra?: { ogImage?: string; noIndex?: boolean },
+) {
   const meta = META[lang][page];
   const ogDescription = page === "home" ? HOME_OG_DESCRIPTION[lang] : meta.description;
   const tags: Array<Record<string, string>> = [
@@ -101,5 +109,17 @@ export function pageHead(page: PageId, lang: Lang, extra?: { ogImage?: string; n
     );
   }
   if (extra?.noIndex) tags.push({ name: "robots", content: "noindex" });
-  return { meta: tags };
+  // Картинки слайдера на главной: первая с высоким приоритетом, остальные тоже в preload,
+  // чтобы смена вкладки не ждала загрузки.
+  // Первую картинку браузер и так предзагружает из-за fetchPriority="high" на <img>.
+  const links =
+    page === "home"
+      ? LANDING_SLIDER_SHOTS.slice(1).map((name) => ({
+          rel: "preload" as const,
+          as: "image",
+          href: `/landing-slider/${name}.webp`,
+          type: "image/webp",
+        }))
+      : undefined;
+  return links ? { meta: tags, links } : { meta: tags };
 }

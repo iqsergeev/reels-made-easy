@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.116",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Блок «Весь кабинет» на главной теперь целиком помещается на один экран",
+        "Картинки разделов в этом блоке открываются сразу",
+        "Кнопка «Начать бесплатно» стала компактнее",
+      ],
+      en: [
+        "The \"The whole cabinet\" block on the home page now fits on one screen",
+        "Section screenshots in that block appear right away",
+        "The \"Start free\" button is more compact",
+      ],
+    },
+  },
+  {
     version: "1.115",
     date: "2026-11-29",
     bullets: {
