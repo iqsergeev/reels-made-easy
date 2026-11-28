@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.113",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "С главной страницы убрана ссылка «Как это работает» в шапке",
+      ],
+      en: [
+        "The \"How it works\" link is gone from the header on the home page",
+      ],
+    },
+  },
+  {
     version: "1.112",
     date: "2026-11-28",
     bullets: {

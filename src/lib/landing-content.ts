@@ -2,7 +2,6 @@ import type { Lang } from "./i18n";
 
 const ru = {
   tagline: "/ контент на автомате",
-  howLink: "Как это работает ↓",
   sellerLabel: "Продавец",
   signIn: "Войти",
   signUp: "Регистрация",
@@ -296,7 +295,6 @@ export type Content = typeof ru;
 
 const en: Content = {
   tagline: "/ content on autopilot",
-  howLink: "How it works ↓",
   sellerLabel: "Seller",
   signIn: "Log in",
   signUp: "Sign up",
