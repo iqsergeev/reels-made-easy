@@ -1765,7 +1765,8 @@ function CabinetPage() {
             </div>
           )}
           {loaded && screen === "chat" && (
-            <TelegramChatStrip className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3" />
+            // На телефоне чат - прокрутка всей страницы: полоска липнет под шапкой, а не уезжает вверх.
+            <TelegramChatStrip className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3 max-lg:sticky max-lg:top-14 max-lg:z-30 max-lg:bg-background max-lg:pb-2" />
           )}
           {connectPick && (
             <ConnectAccountPicker
