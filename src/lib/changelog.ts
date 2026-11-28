@@ -16,7 +16,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.137",
+    version: "1.138",
     date: "2026-11-29",
     bullets: {
       ru: [
@@ -26,6 +26,22 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "While Autopilot is off, reels with a date in the media plan are not published on their own, and a label next to the date says they will go out once Autopilot is on",
         "When you turn Autopilot on, reels start going out on their days, and those whose time has passed move to the nearest free slots",
+      ],
+    },
+  },
+  {
+    version: "1.137",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Загрузка подложек видна в чате: карточка на каждое видео с процентом, «готово» или «Повторить», а кнопка показывает «Загружаю 1 из 3»",
+        "После «Показать хуки» сразу видно, что я подбираю хуки под твои подложки, - и в чате, и в Telegram-боте",
+        "Когда бесплатные ролики закончились, сообщение об этом одно, а кнопка «Оформить подписку» закреплена над полем ввода",
+      ],
+      en: [
+        "Backing uploads are visible in the chat: a card for each video with a percentage, done or Retry, and the button shows \"Uploading 1 of 3\"",
+        "After \"Show hooks\" you immediately see that hooks are being picked for your videos - in the chat and in the Telegram bot",
+        "When the free reels run out there is a single message about it, and the Subscribe button is pinned above the input",
       ],
     },
   },

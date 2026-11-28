@@ -77,7 +77,15 @@ export const BOT_TEXT = {
   backingSaved: "Подложка сохранена - она уже в кабинете, в «Ваших подложках».",
   backingsProgress: (n: number) =>
     `Подложка сохранена. Загружено: ${n} из 3. Пришли ещё видео или жми «Показать хуки».`,
+  pickingHooks: "Подбираю хуки…",
 };
+
+/** «Показать хуки»: сразу видно, что бот работает, - «печатает» и короткое сообщение. */
+async function pickHooks(deps: BotDeps, userId: string, chatId: number): Promise<void> {
+  await deps.api.call("sendChatAction", { chat_id: chatId, action: "typing" });
+  await say(deps, chatId, { text: BOT_TEXT.pickingHooks });
+  await runAction(deps, userId, chatId, { type: "backings_done" });
+}
 
 const openCabinet = (text = "Открыть кабинет") => [[{ text, url: cabinetUrl("chat") }]];
 
@@ -366,7 +374,7 @@ async function onVideo(
     const n = Math.max(1, facts?.backings ?? 1);
     if (n >= ONB_BACKINGS_MAX) {
       await say(deps, chatId, { text: BOT_TEXT.backingSaved });
-      await runAction(deps, userId, chatId, { type: "backings_done" });
+      await pickHooks(deps, userId, chatId);
       return;
     }
     await say(deps, chatId, {
@@ -476,7 +484,7 @@ async function onCallback(
   }
   if (data === "b:done") {
     if (state.step !== "backings") return void (await say(deps, chat.id, { text: BOT_TEXT.stale }));
-    await runAction(deps, link.userId, chat.id, { type: "backings_done" });
+    await pickHooks(deps, link.userId, chat.id);
     return;
   }
   const skip = /^s:([a-z_]+)$/.exec(data);

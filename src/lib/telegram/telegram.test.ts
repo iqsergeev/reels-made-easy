@@ -6,7 +6,7 @@ import { applyOnboardingTier, ONB_START, type OnbState } from "../onboarding-cha
 import type { TelegramApi } from "./api.server";
 import { BOT_TEXT, processUpdate, type BotDeps, type ChatLogic } from "./bot.server";
 import { telegramConfig, webhookSecret, safeEqual } from "./config.server";
-import { assistantMessage, chunkText, stepMessage } from "./format";
+import { assistantMessage, chunkText, stepMessage, upsellReelsMessage } from "./format";
 import { hashLinkCode, isLinkCode, newLinkCode, parseCommand, telegramDeepLink } from "./link";
 import { helpTurnItems, onboardingItems } from "./notify.server";
 import { answerAction, routeChatText } from "./route";
@@ -520,8 +520,8 @@ describe("telegram bot - экспресс: направление, подлож�
     expect(chat.acts).toContainEqual({ type: "backings_done" });
   });
 
-  it("кнопка «Показать хуки» открывает хуки", async () => {
-    const { api } = fakeApi();
+  it("кнопка «Показать хуки» открывает хуки: сначала «печатает» и «Подбираю хуки…»", async () => {
+    const { api, sent, texts } = fakeApi();
     const chat = fakeChat(atBackings());
     await processUpdate(
       { db: linked(), api, chat },
@@ -531,6 +531,16 @@ describe("telegram bot - экспресс: направление, подлож�
       },
     );
     expect(chat.acts).toEqual([{ type: "backings_done" }]);
+    expect(sent.some((x) => x.method === "sendChatAction" && x.body["action"] === "typing")).toBe(true);
+    expect(texts()).toContain(BOT_TEXT.pickingHooks);
+  });
+
+  it("предложение подписки в боте - одно сообщение с одной кнопкой и ценой", () => {
+    const m = upsellReelsMessage(ru);
+    expect(m.text).toBe(ru.onboardingChat.results.upsellAfterReels);
+    expect(m.buttons).toHaveLength(1);
+    expect(m.buttons?.[0]).toHaveLength(1);
+    expect(m.buttons?.[0]?.[0]?.text).toBe("Оформить подписку за 1 590 ₽");
   });
 
   it("дубль в бот: после направления - задание на подложки, хуки - только после подложек", () => {

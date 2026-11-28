@@ -140,7 +140,7 @@ import {
   writeFunnel,
   type FunnelState,
 } from "@/lib/new-user-funnel";
-import { currentPlan, DEMO_REELS, type Plan } from "@/lib/plan";
+import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
 import { PublishAccessContext, type PublishAccessUi } from "@/components/cabinet/publish-access-context";
@@ -2217,9 +2217,30 @@ function CabinetPage() {
               backings={{
                 items: backingStore.backings.map((b) => ({ path: b.path, name: b.name })),
                 onUpload: backingsDock.pick,
+                accept: backingsDock.accept,
+                onFiles: backingsDock.feedFiles,
+                uploads: backingsDock.feed,
+                onRetry: backingsDock.retryFeed,
               }}
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
+              composerPin={
+                // Бесплатные ролики кончились, подписки нет: одна кнопка оплаты над полем ввода.
+                plan !== "active" &&
+                (paymentRequired || chatJobs.some((j) => !j.batchId && j.stage === "payment")) ? (
+                  <Button
+                    type="button"
+                    data-testid="chat-subscribe-pinned"
+                    onClick={openSubscription}
+                    className={cn(
+                      cabinetCtaClass,
+                      "h-12 w-full rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90",
+                    )}
+                  >
+                    {t.chatFlow.subscribePinned(SUBSCRIPTION_PRICE)}
+                  </Button>
+                ) : undefined
+              }
               onOpenCalendarDay={openCalendarDay}
             >
               <ChatVideoFlow

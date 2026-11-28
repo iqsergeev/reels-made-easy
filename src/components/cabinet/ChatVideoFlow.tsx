@@ -261,7 +261,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
 
   const pickChoices = store.backings.slice(0, PICK_MAX);
 
-  const JobBlock = ({ job }: { job: ChatJob }) => {
+  const JobBlock = ({ job, quietPay }: { job: ChatJob; quietPay?: boolean }) => {
         const b = job.batchId ? batches[job.batchId] : undefined;
         const status = job.batchId ? (b?.status ?? "queued") : null;
         const last = jobs[jobs.length - 1]?.key === job.key;
@@ -338,14 +338,10 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
               </BotBubble>
             )}
 
-            {!job.batchId && job.stage === "payment" && (
+            {/* Только текст: кнопка оплаты одна - закреплена над полем ввода. */}
+            {!job.batchId && job.stage === "payment" && !quietPay && (
               <BotBubble>
-                <p>{F.payment}</p>
-                {!p.paywall && (
-                  <Button type="button" size="sm" className="mt-3 h-10 rounded-full bg-foreground px-4 text-background hover:bg-foreground/90" onClick={() => p.onPaywall(true)}>
-                    {F.subscribeAsk}
-                  </Button>
-                )}
+                <p data-testid="chat-payment-text">{F.payment}</p>
               </BotBubble>
             )}
 

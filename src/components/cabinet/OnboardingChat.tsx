@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { DEMO_VIDEOS as EXPRESS_REELS } from "@/lib/demo-limit";
+import type { FeedUpload } from "@/components/cabinet/ChatBackingsDock";
 import {
   ArrowLeft,
   ArrowRight,
@@ -76,7 +77,7 @@ import {
   type HelpContext,
   type HelpSection,
 } from "@/lib/cabinet-help";
-import { CHAT_HISTORY_AT, CHAT_VIDEOS_AT, orderChatTimeline } from "@/lib/chat-timeline";
+import { CHAT_HISTORY_AT, CHAT_VIDEOS_AT, dedupePaywall, orderChatTimeline } from "@/lib/chat-timeline";
 import { jobCreatedAt } from "@/lib/chat-jobs";
 import { ChatVideoTimelineCtx, isTimelineHost } from "./chat-video-timeline-ctx";
 import { VoiceDictationButton } from "./VoiceDictationButton";
@@ -122,7 +123,17 @@ export type OnboardingChatProps = {
   /** «Создать видео» под хуком: ролик собирается прямо в чате (вкладка «Чат»). */
   onCreateVideo?: ((hook: ChatHook, backingPath?: string) => void) | undefined;
   /** Экспресс: подложки человека и кнопка загрузки (шаг «загрузи 1-3 подложки» перед хуками). */
-  backings?: { items: { path: string; name: string }[]; onUpload: () => void } | undefined;
+  backings?:
+    | {
+        items: { path: string; name: string }[];
+        onUpload: () => void;
+        /** Выбор файлов прямо из кнопки (нативный input - надёжно на iPhone) и карточки загрузки в ленте. */
+        accept?: string;
+        onFiles?: (files: File[]) => void;
+        uploads?: FeedUpload[];
+        onRetry?: (id: string) => void;
+      }
+    | undefined;
   /** Сообщения кабинета после итогов: сборка роликов, готовые видео, подписка. */
   children?: ReactNode;
   /** Вместо шестерёнки слева от поля: кнопка «Загрузить» с подложками (вкладка «Чат»). */
@@ -136,6 +147,8 @@ export type OnboardingChatProps = {
   onOpenCalendarDay?: (day: string | null) => void;
   /** Сообщение после карточек помощника (например, подписка всегда в самом низу). */
   afterHelp?: ReactNode;
+  /** Закреплено прямо над полем ввода (кнопка «Оформить подписку за …», когда бесплатные кончились). */
+  composerPin?: ReactNode;
   /** Первая загрузка чата закончилась (есть лента или ошибка): можно снимать заставку. */
   onReady?: (() => void) | undefined;
 };
@@ -252,6 +265,161 @@ export function UserBubble({
       ) : (
         <div className={cn(bubbleBase, "rounded-br-lg bg-muted text-foreground")}>{body}</div>
       )}
+    </div>
+  );
+}
+
+const chipClass =
+  "min-h-[40px] cursor-pointer rounded-full border px-3.5 py-1.5 text-[14px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+
+/**
+ * «Загрузить подложки»: настоящий <label> с input внутри. На iPhone программный
+ * input.click() из другого места иногда не открывает галерею - нажатие на label открывает всегда.
+ */
+function UploadChip({
+  children,
+  accept,
+  disabled,
+  onFiles,
+}: {
+  children: ReactNode;
+  accept: string;
+  disabled?: boolean;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <label
+      data-testid="onb-backings-upload"
+      aria-disabled={disabled || undefined}
+      className={cn(
+        chipClass,
+        "relative inline-flex items-center gap-1.5 border-border bg-background text-foreground hover:bg-muted",
+        disabled && "pointer-events-none cursor-not-allowed opacity-50",
+      )}
+    >
+      {children}
+      <input
+        type="file"
+        multiple
+        accept={accept}
+        disabled={disabled}
+        data-testid="onb-backings-input"
+        className="sr-only"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          if (files.length) onFiles(files);
+        }}
+      />
+    </label>
+  );
+}
+
+/** Карточка загружаемого видео в ленте: миниатюра, имя, полоса в %, статус, «Повторить». */
+function UploadCard({
+  item,
+  labels,
+  onRetry,
+}: {
+  item: FeedUpload;
+  labels: { uploading: string; done: string; retry: string };
+  onRetry?: ((id: string) => void) | undefined;
+}) {
+  const pct = item.percent;
+  return (
+    <div className="flex justify-end" data-testid="onb-upload-card" data-status={item.status}>
+      <div className="flex w-full max-w-[300px] min-w-0 items-center gap-3 rounded-2xl rounded-br-md border border-border bg-card p-2">
+        <div className="relative aspect-[9/16] w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+          {item.previewUrl &&
+            (item.isImage ? (
+              <img src={item.previewUrl} alt="" className="size-full object-cover" />
+            ) : (
+              <video
+                src={`${item.previewUrl}#t=0.1`}
+                muted
+                playsInline
+                preload="metadata"
+                className="size-full object-cover"
+                aria-hidden="true"
+              />
+            ))}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] font-medium">{item.name}</p>
+          {item.status === "error" ? (
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <span className="text-[12px] text-destructive" role="alert">
+                {item.error}
+              </span>
+              {onRetry && (
+                <button
+                  type="button"
+                  data-testid="onb-upload-retry"
+                  onClick={() => onRetry(item.id)}
+                  className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full border border-border px-2.5 text-[12px] font-medium hover:bg-muted"
+                >
+                  <RotateCcw className="size-3" aria-hidden="true" />
+                  {labels.retry}
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div
+                className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct ?? undefined}
+                aria-label={item.name}
+              >
+                {pct === null ? (
+                  <div className="onb-indeterminate h-full w-1/3 rounded-full bg-foreground" />
+                ) : (
+                  <div
+                    className="h-full rounded-full bg-foreground transition-[width] duration-300"
+                    style={{ width: `${Math.max(4, pct)}%` }}
+                  />
+                )}
+              </div>
+              <p
+                className="mt-1 flex items-center gap-1 text-[12px] text-muted-foreground"
+                data-testid="onb-upload-status"
+              >
+                {item.status === "done" ? (
+                  <>
+                    <Check className="size-3.5" aria-hidden="true" />
+                    {labels.done}
+                  </>
+                ) : (
+                  <>
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                    {labels.uploading}
+                    {pct !== null && <span className="tabular-nums"> {pct}%</span>}
+                  </>
+                )}
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Бот работает: пузырь со спиннером и бегущей полосой (подбор хуков, новая генерация). */
+function GeneratingBubble({ label }: { label: string }) {
+  return (
+    <div className="flex justify-start" role="status" aria-live="polite" data-testid="onb-generating">
+      <div className="w-full max-w-[300px] rounded-2xl rounded-bl-md bg-muted px-3.5 py-3">
+        <p className="flex items-center gap-2 text-[14px]">
+          <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden="true" />
+          {label}
+        </p>
+        <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-background/70">
+          <div className="onb-indeterminate h-full w-1/3 rounded-full bg-foreground/70" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -648,6 +816,7 @@ export function OnboardingChat({
   onComposeConsumed,
   onOpenCalendarDay,
   afterHelp,
+  composerPin,
 }: OnboardingChatProps) {
   const t = useT();
   const theme = useOnbTheme();
@@ -954,9 +1123,20 @@ export function OnboardingChat({
   useEffect(() => {
     if (!state || busy || state.step !== "backings" || backingsAuto.current) return;
     if ((backings?.items.length ?? 0) < ONB_BACKINGS_MAX) return;
+    if (backings?.uploads?.some((u) => u.status === "uploading")) return;
     backingsAuto.current = true;
-    void act({ type: "backings_done" }, t.onboardingChat.typing);
-  }, [state, busy, backings?.items.length]);
+    void act({ type: "backings_done" }, t.onboardingChat.q.hooksPicking);
+  }, [state, busy, backings?.items.length, backings?.uploads]);
+
+  // Новая карточка загрузки или «подбираю хуки» - сразу показываем внизу ленты.
+  const uploadsCount = backings?.uploads?.length ?? 0;
+  const generatingLabel = busy && !busy.echo ? busy.label : "";
+  useEffect(() => {
+    if (!uploadsCount && !generatingLabel) return;
+    if (variant === "tab") scrollToBottom(true);
+    else endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadsCount, generatingLabel]);
   // Во вкладке «Чат» кнопки «Готово» нет: когда хуки готовы, сохраняем результат сами.
   useEffect(() => {
     if (
@@ -1000,7 +1180,7 @@ export function OnboardingChat({
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
     ro?.observe(el);
     return () => ro?.disconnect();
-  }, [variant, afterHelp, away, composerLead, composerBelow, state, loadFailed]);
+  }, [variant, afterHelp, composerPin, away, composerLead, composerBelow, state, loadFailed]);
 
   // Пока человек не написал ни одного сообщения, поле стоит по центру экрана; с первым сообщением
   // оно уезжает вниз - плавно (FLIP: запоминаем место поля и возвращаем его transform-ом).
@@ -1396,6 +1576,13 @@ export function OnboardingChat({
   const leadAsks = (s: OnbStep) => state.tier === "free" && s === "focus";
   const currentQuestion = question(step);
   const backingCount = backings?.items.length ?? 0;
+  const uploads = backings?.uploads ?? [];
+  const uploading = (() => {
+    const cur = uploads.find((u) => u.status === "uploading");
+    if (!cur) return null;
+    const batch = uploads.filter((u) => u.batch === cur.batch);
+    return { index: batch.indexOf(cur) + 1, total: batch.length };
+  })();
   const questionKey = `${step}|${currentQuestion}`;
   if (firstQuestionRef.current === null) firstQuestionRef.current = questionKey;
   const animateQuestion = firstQuestionRef.current !== questionKey;
@@ -1544,6 +1731,7 @@ export function OnboardingChat({
           )}
         {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
         {busy && busy.echo && <TypingDots label={busy.label} />}
+        {busy && !busy.echo && busy.label !== C.typing && <GeneratingBubble label={busy.label} />}
         {error && (
           <div className="flex justify-start" role="alert">
             <div
@@ -1553,12 +1741,13 @@ export function OnboardingChat({
               )}
             >
               {error}
-              {(step === "results" || step === "direction") && (
+              {(step === "results" || step === "direction" || step === "backings") && (
                 <div className="mt-2">
                   <Chip
                     onClick={() => {
                       autoRef.current = "";
                       setError(null);
+                      if (step === "backings") void act({ type: "backings_done" }, C.q.hooksPicking);
                     }}
                   >
                     <RotateCcw className="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />
@@ -1589,25 +1778,59 @@ export function OnboardingChat({
             )}
           </div>
         )}
-        {!busy && step === "backings" && backings && (
+        {step === "backings" && backings && uploads.length > 0 && (
+          <div className="space-y-2" data-testid="onb-uploads">
+            {uploads.map((u) => (
+              <UploadCard
+                key={u.id}
+                item={u}
+                onRetry={backings.onRetry}
+                labels={{
+                  uploading: C.q.backingStatusUploading,
+                  done: C.q.backingStatusDone,
+                  retry: C.q.backingRetry,
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {(!busy || !busy.echo) && step === "backings" && backings && (
           <div className="space-y-2 pt-1" data-testid="onb-backings">
-            {backingCount > 0 && (
+            {backingCount > 0 && !uploading && (
               <p className="text-[14px] text-muted-foreground" data-testid="onb-backings-count">
                 {C.q.backingsCount(backingCount)}
               </p>
             )}
             <div className="flex flex-wrap gap-2" role="group" aria-label={C.q.backingsUpload}>
-              {backingCount < ONB_BACKINGS_MAX && (
-                <Chip onClick={backings.onUpload} disabled={disabled}>
-                  {backingCount ? C.q.backingsMore : C.q.backingsUpload}
-                </Chip>
-              )}
+              {(backingCount < ONB_BACKINGS_MAX || uploading) &&
+                (backings.onFiles ? (
+                  <UploadChip
+                    accept={backings.accept ?? "video/*"}
+                    disabled={disabled || Boolean(uploading)}
+                    onFiles={backings.onFiles}
+                  >
+                    {uploading ? (
+                      <>
+                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                        {C.q.backingsUploading(uploading.index, uploading.total)}
+                      </>
+                    ) : backingCount ? (
+                      C.q.backingsMore
+                    ) : (
+                      C.q.backingsUpload
+                    )}
+                  </UploadChip>
+                ) : (
+                  <Chip onClick={backings.onUpload} disabled={disabled}>
+                    {backingCount ? C.q.backingsMore : C.q.backingsUpload}
+                  </Chip>
+                ))}
               {backingCount > 0 && (
                 <Chip
-                  onClick={() => void act({ type: "backings_done" }, C.typing)}
-                  disabled={disabled}
+                  onClick={() => void act({ type: "backings_done" }, C.q.hooksPicking)}
+                  disabled={disabled || Boolean(uploading)}
                 >
-                  {C.q.backingsContinue}
+                  {busy ? C.q.hooksPickingShort : C.q.backingsContinue}
                 </Chip>
               )}
             </div>
@@ -1842,6 +2065,11 @@ export function OnboardingChat({
           variant === "tab" ? "shrink-0" : "sticky bottom-[var(--kbh,0px)]",
         )}
       >
+        {composerPin ? (
+          <div data-testid="chat-composer-pin" className="mb-2">
+            {composerPin}
+          </div>
+        ) : null}
         {afterHelp ? (
           <div
             data-testid="chat-composer-pay"
@@ -1985,7 +2213,7 @@ function ChatTimelineExtras({
     if (wantsReels && upsellReels?.at === null) onReelsShown?.();
   }, [wantsReels, upsellReels?.at, onReelsShown]);
   const showReels = Boolean(upsellReels?.free && upsellReels.at !== null && !video?.paid);
-  const items = orderChatTimeline([
+  const ordered = orderChatTimeline([
     { id: "history", kind: "history" as const, at: CHAT_HISTORY_AT },
     ...(video
       ? video.jobs.map((job) => ({ id: job.key, kind: "job" as const, at: jobCreatedAt(job) }))
@@ -1997,25 +2225,20 @@ function ChatTimelineExtras({
       ? [{ id: "upsell-reels", kind: "upsell" as const, at: upsellReels.at }]
       : []),
   ]);
+  // Оплата не повторяется подряд: из двух соседних сообщений об оплате остаётся последнее.
+  const { items, quiet } = dedupePaywall(ordered, (id) => {
+    const job = video?.jobs.find((entry) => entry.key === id);
+    return Boolean(job && !job.batchId && job.stage === "payment");
+  });
   return (
     <>
       {items.map((item) => {
         if (item.kind === "upsell" && upsellReels) {
           return (
             <div key={item.id} data-testid="chat-upsell-reels">
+              {/* Только текст: кнопка оплаты одна - закреплена над полем ввода. */}
               <BotBubble>
                 <p>{upsellReels.text}</p>
-                {video?.openPaywall && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="mt-3 h-10 rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
-                    onClick={video.openPaywall}
-                    data-testid="chat-upsell-reels-cta"
-                  >
-                    {upsellReels.button}
-                  </Button>
-                )}
               </BotBubble>
             </div>
           );
@@ -2027,7 +2250,7 @@ function ChatTimelineExtras({
           if (!video) return null;
           const job = video.jobs.find((entry) => entry.key === item.id);
           if (!job) return null;
-          return <video.JobBlock key={job.key} job={job} />;
+          return <video.JobBlock key={job.key} job={job} quietPay={quiet.has(job.key)} />;
         }
         if (item.kind === "turn") {
           const turn = helpTurns.find((entry) => entry.id === item.id);

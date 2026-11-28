@@ -28,3 +28,26 @@ export function orderChatTimeline(items: readonly ChatTimelineItem[]): ChatTimel
 export const CHAT_HISTORY_AT = 0;
 export const CHAT_VIDEOS_AT = 1;
 export const CHAT_PAYWALL_AT = Number.MAX_SAFE_INTEGER;
+
+/**
+ * Сообщение об оплате не повторяется подряд. Оплата - это «upsell» (бесплатные закончились)
+ * и заказ ролика, упёршийся в оплату. Из двух соседних остаётся последнее: «upsell» убираем
+ * из ленты, у заказа прячем только текст об оплате (его вопрос человека остаётся) - id в quiet.
+ */
+export function dedupePaywall(
+  items: readonly ChatTimelineItem[],
+  isPaymentJob: (id: string) => boolean,
+): { items: ChatTimelineItem[]; quiet: Set<string> } {
+  const pay = (i: ChatTimelineItem) => i.kind === "upsell" || (i.kind === "job" && isPaymentJob(i.id));
+  const quiet = new Set<string>();
+  const out: ChatTimelineItem[] = [];
+  items.forEach((item, idx) => {
+    const next = items[idx + 1];
+    if (pay(item) && next && pay(next)) {
+      if (item.kind === "upsell") return;
+      quiet.add(item.id);
+    }
+    out.push(item);
+  });
+  return { items: out, quiet };
+}
