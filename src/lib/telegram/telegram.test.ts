@@ -239,7 +239,13 @@ const FACTS: AccountFacts = {
 
 function fakeChat(
   state: OnbState,
-  opts: { stt?: SttResult; save?: BackingSave; facts?: AccountFacts | null; help?: string } = {},
+  opts: {
+    stt?: SttResult;
+    save?: BackingSave;
+    facts?: AccountFacts | null;
+    help?: string;
+    locked?: boolean;
+  } = {},
 ): ChatLogic & { acts: unknown[]; turns: unknown[]; saved: string[]; heard: number } {
   const acts: unknown[] = [];
   const turns: unknown[] = [];
@@ -259,6 +265,7 @@ function fakeChat(
       return opts.save ?? { ok: true as const, path: "u/x.mp4" };
     },
     loadState: async () => state,
+    locked: async () => opts.locked ?? false,
     act: async (_u: string, action: unknown) => (acts.push(action), { ok: true, state }),
     help: async () => ({
       ok: true as const,
@@ -553,6 +560,55 @@ describe("telegram bot - экспресс: направление, подлож�
     const second = onboardingItems(afterFocus, done, "web").items.map((i) => (i.kind === "text" ? i.msg.text : ""));
     expect(second.join("\n")).toContain(ru.onboardingChat.q.resultsBackings);
     expect(second.join("\n")).toContain("Хук 1");
+  });
+});
+
+describe("telegram bot - до конца распаковки только она", () => {
+  const linked = () => fakeDb([{ user_id: "u", chat_id: 555 }], null).db;
+  const video = {
+    update_id: 9,
+    message: {
+      message_id: 9,
+      from: { id: 9, first_name: "A" },
+      chat: { id: 555, type: "private" },
+      video: { file_id: "v", file_size: 1000, mime_type: "video/mp4", file_name: "me.mp4" },
+    },
+  };
+
+  it("команда вне распаковки - «Сначала сделай распаковку» и текущий шаг", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat(applyOnboardingTier(ONB_START, false), { locked: true });
+    await processUpdate({ db: linked(), api, chat }, msg("/help"));
+    expect(texts()[0]).toBe(BOT_TEXT.unpackFirst);
+    expect(texts()[1]).toBe(ru.onboardingChat.leadFree);
+  });
+
+  it("видео до шага подложек не сохраняется - сначала направление", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat(applyOnboardingTier(ONB_START, false), { locked: true });
+    await processUpdate({ db: linked(), api, chat }, video);
+    expect(chat.saved).toEqual([]);
+    expect(texts()[0]).toBe(BOT_TEXT.unpackFirst);
+  });
+
+  it("на шаге подложек видео принимается", async () => {
+    const { api } = fakeApi();
+    const st: OnbState = {
+      ...applyOnboardingTier(ONB_START, false),
+      step: "backings",
+      answers: { focus: "тренер" },
+      direction: { niche: "blog", subtype: "фитнес", source: "ai", confirmed: true },
+    };
+    const chat = fakeChat(st, { locked: true, facts: { ...FACTS, unpacked: false, backings: 1 } });
+    await processUpdate({ db: linked(), api, chat }, video);
+    expect(chat.saved).toEqual(["me.mp4"]);
+  });
+
+  it("открытый кабинет: /help как раньше", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, step: "results", completedAt: "x" });
+    await processUpdate({ db: linked(), api, chat }, msg("/help"));
+    expect(texts()).toEqual([BOT_TEXT.help]);
   });
 });
 

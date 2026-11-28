@@ -205,7 +205,43 @@ export type UnpackGate = {
   done: boolean;
   /** Активная подписка: полная распаковка открыта. */
   paid: boolean;
+  /**
+   * Экспресс-распаковка пройдена целиком (см. expressComplete): кабинет открыт.
+   * false - открыт только чат с распаковкой. Нет поля (старый ответ) - не блокируем.
+   */
+  complete?: boolean;
 };
+
+/** Кабинет закрыт до конца экспресс-распаковки: только если точно знаем, что она не пройдена. */
+export function cabinetLocked(gate: Partial<UnpackGate> | null | undefined): boolean {
+  return Boolean(gate && gate.available && gate.complete === false);
+}
+
+/**
+ * Экспресс-распаковка пройдена целиком - кабинет открыт:
+ * - полная распаковка пройдена;
+ * - или есть хотя бы одна сборка роликов (запущен первый ролик - последний шаг экспресса;
+ *   у старых пользователей - прежний флоу на три ролика);
+ * - или онбординг-чат завершён по старым правилам: полный чат с подпиской или экспресс
+ *   до шага подложек (1.135). Новый экспресс (есть backingsAt) завершается только первым роликом.
+ */
+export function expressComplete(input: {
+  chatCompletedAt?: string | null;
+  chatState?: unknown;
+  batches?: number;
+  fullDone?: boolean;
+}): boolean {
+  if (input.fullDone) return true;
+  if ((input.batches ?? 0) > 0) return true;
+  if (!input.chatCompletedAt) return false;
+  const st = input.chatState as { tier?: unknown; backingsAt?: unknown } | null | undefined;
+  return !(st?.tier === "free" && typeof st.backingsAt === "string" && st.backingsAt.length > 0);
+}
+
+export const CABINET_LOCKED_RU =
+  "Сначала сделай распаковку в чате: направление, подложки, хуки и первый ролик - потом откроется весь кабинет.";
+export const CABINET_LOCKED_EN =
+  "Finish the unpacking in the chat first: focus, backing videos, hooks and your first reel - then the whole cabinet opens.";
 
 /**
  * Блокируем новые сборки и генерацию хуков и сценариев, только если точно знаем,
@@ -239,9 +275,16 @@ export function expressDone(input: {
   if (input.chatCompletedAt) return true;
   if ((input.batches ?? 0) > 0) return true;
   const st = input.chatState as
-    | { direction?: { confirmed?: unknown } | null; results?: { hooks?: unknown } | null }
+    | {
+        direction?: { confirmed?: unknown } | null;
+        results?: { hooks?: unknown } | null;
+        tier?: unknown;
+        step?: unknown;
+      }
     | null
     | undefined;
+  // Новый экспресс: хуки уже готовы, но до подложек они скрыты - распаковка ещё не пройдена.
+  if (st?.tier === "free" && st.step === "backings") return false;
   return Boolean(
     st?.direction?.confirmed === true &&
     st.results &&

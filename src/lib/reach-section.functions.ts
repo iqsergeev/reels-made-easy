@@ -467,8 +467,9 @@ export const createReachBatches = createServerFn({ method: "POST" })
       return { ok: false as const, error: REACH_SOON_MESSAGE };
     }
     // Новая сборка - только после полной распаковки (0050).
-    const { requireUnpack } = await import("./unpack.server");
-    const blocked = await requireUnpack(userId);
+    const { requireUnpack, requireCabinet } = await import("./unpack.server");
+    // Охватные ролики - раздел Студии: только когда экспресс-распаковка пройдена целиком.
+    const blocked = (await requireUnpack(userId)) ?? (await requireCabinet(userId));
     if (blocked) return blocked;
     const backing = data.backing;
     if (!backing.path.startsWith(`${userId}/`) || backing.path.includes("..")) {

@@ -270,6 +270,7 @@ const baseState: UnpackState = {
   available: true,
   done: false,
   express: true,
+  complete: true,
   paid: true,
   answers: { ...EMPTY_UNPACK_ANSWERS, about: "риелтор в Казани" },
   profile: null,

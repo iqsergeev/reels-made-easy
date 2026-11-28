@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.140",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Пока ты не закончил экспресс-распаковку, разделы кабинета закрыты замком - открыт только чат с распаковкой",
+        "Распаковка считается пройденной, когда есть направление, подложки, хуки и твой первый запущенный ролик",
+        "Telegram-бот до конца распаковки отвечает «Сначала сделай распаковку» и напоминает текущий шаг",
+      ],
+      en: [
+        "Until you finish the express unpacking, cabinet sections are locked - only the unpacking chat is open",
+        "The unpacking counts as done once you have a focus, backing videos, hooks and your first launched reel",
+        "Until then the Telegram bot replies \"Do the unpacking first\" and reminds you of the current step",
+      ],
+    },
+  },
+  {
     version: "1.139",
     date: "2026-11-29",
     bullets: {

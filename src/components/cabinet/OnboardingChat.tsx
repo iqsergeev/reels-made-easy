@@ -1730,7 +1730,6 @@ export function OnboardingChat({
           )}
         {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
         {busy && busy.echo && <TypingDots label={busy.label} />}
-        {busy && !busy.echo && busy.label !== C.typing && <GeneratingBubble label={busy.label} />}
         {error && (
           <div className="flex justify-start" role="alert">
             <div
@@ -2031,6 +2030,8 @@ export function OnboardingChat({
             )}
           </>
         )}
+        {/* «Подбираю хуки…» - внизу ленты, под карточками загрузок и кнопками. */}
+        {busy && !busy.echo && busy.label !== C.typing && <GeneratingBubble label={busy.label} />}
         <ChatTimelineExtras
           helpTurns={helpTurns}
           fallbackVideos={isTimelineHost(children) ? null : children}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
+import { Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -21,6 +21,10 @@ export type SidebarItem = {
   mark?: string | undefined;
   /** Своя кнопка справа в строке пункта (у «Чата» - статус Telegram). В свёрнутой панели не видна. */
   accessory?: ReactNode;
+  /** Закрыт до конца экспресс-распаковки: замок вместо счётчика, клик ведёт в чат. */
+  locked?: boolean | undefined;
+  /** Подсказка к замку (title и aria). */
+  lockedHint?: string | undefined;
 };
 
 type NavGroup = { key: string; label?: string; items: SidebarItem[] };
@@ -64,8 +68,9 @@ function NavItem({
       type="button"
       data-nav={it.id}
       aria-current={it.active ? "page" : undefined}
-      title={collapsed ? it.label : undefined}
-      aria-label={collapsed ? it.label : undefined}
+      title={it.locked ? it.lockedHint : collapsed ? it.label : undefined}
+      aria-label={it.locked ? `${it.label}. ${it.lockedHint ?? ""}`.trim() : collapsed ? it.label : undefined}
+      data-locked={it.locked ? "true" : undefined}
       onClick={() => {
         it.onSelect();
         onPicked?.();
@@ -74,11 +79,19 @@ function NavItem({
         "relative flex h-10 cursor-pointer items-center gap-3 rounded-xl text-left text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed ? "w-10 justify-center" : cn("w-full px-3", withAccessory && "pr-11"),
         it.active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+        it.locked && "opacity-60",
       )}
     >
       <it.icon className="size-[18px] shrink-0" aria-hidden="true" />
       {!collapsed && <span className="min-w-0 truncate">{it.label}</span>}
-      {!collapsed && it.mark && !it.badge ? (
+      {it.locked ? (
+        <Lock
+          data-testid={`nav-lock-${it.id}`}
+          className={cn("size-3.5 shrink-0", collapsed ? "absolute -right-0.5 -top-0.5" : "ml-auto")}
+          aria-hidden="true"
+        />
+      ) : null}
+      {!it.locked && !collapsed && it.mark && !it.badge ? (
         <span
           data-nav-mark={it.id}
           className="ml-auto shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-muted-foreground"
@@ -86,7 +99,7 @@ function NavItem({
           {it.mark}
         </span>
       ) : null}
-      {it.badge ? (
+      {!it.locked && it.badge ? (
         <span
           className={cn(
             "rounded-full bg-foreground px-1.5 text-[10px] font-bold leading-4 text-background",

@@ -30,8 +30,12 @@ export const generateScenarioPreview = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => input.parse(d))
   .handler(async ({ data, context }): Promise<ScenarioPreviewResult> => {
     // Полная распаковка обязательна для сценариев (0050). Нет миграции или сбой - не блокируем.
-    const { requireUnpack, loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
-    const blocked = await requireUnpack(context.userId, data.lang);
+    const { requireUnpack, requireCabinet, loadUnpackProfile, loadRecentHooks, hooksForPrompt } =
+      await import("./unpack.server");
+    // Сценарии в Студии - только когда экспресс-распаковка пройдена целиком.
+    const blocked =
+      (await requireUnpack(context.userId, data.lang)) ??
+      (await requireCabinet(context.userId, data.lang));
     if (blocked) return blocked;
     const [unpack, recent] = await Promise.all([
       loadUnpackProfile(context.userId),

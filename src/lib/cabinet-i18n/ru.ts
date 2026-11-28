@@ -127,6 +127,7 @@ export const ru = {
     closeMenu: "Закрыть меню",
     chat: "Чат",
     chatBadge: "главное",
+    lockedHint: "Откроется после распаковки",
     production: "Производство",
     sections: "Разделы кабинета",
     reels: "Цех",
