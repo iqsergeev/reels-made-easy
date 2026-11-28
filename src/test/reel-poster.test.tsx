@@ -75,7 +75,8 @@ describe("ReadyReelPreview", () => {
     );
     const video = container.querySelector("video")!;
     expect(video.getAttribute("preload")).toBe("metadata");
-    expect(video.getAttribute("crossorigin")).toBe("anonymous");
+    // Показывающее видео без CORS (так кадр виден в любом браузере); кадр для сохранения снимает скрытое видео.
+    expect(video.getAttribute("crossorigin")).toBeNull();
     expect(video.getAttribute("src")).toContain("#t=");
     expect(video.className).toMatch(/animate-pulse/);
     expect(container.querySelector("[data-reel-fallback]")?.textContent).toContain("Квартира нравится?");
@@ -100,5 +101,44 @@ describe("ReadyReelPreview", () => {
     const video = container.querySelector("video")!;
     expect(video.getAttribute("preload")).toBe("metadata");
     expect(video).not.toHaveAttribute("data-reel-thumb");
+  });
+});
+
+describe("ReadyReelPreview robustness", () => {
+  it("keeps the hook placeholder (not a blank frame) while the video has not delivered anything", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<ReadyReelPreview src="https://x/v.mp4?token=a" controls={false} fallbackTitle="Хук" />);
+      vi.advanceTimersByTime(9000);
+      // метаданных нет (readyState 0): заглушка с хуком остаётся
+      expect(container.querySelector("[data-reel-fallback]")?.textContent).toContain("Хук");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the placeholder again if the video fails after a retry", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<ReadyReelPreview src="https://x/v.mp4?token=a" controls={false} fallbackTitle="Хук" />);
+      const video = container.querySelector("video")!;
+      fireEvent.loadedData(video);
+      expect(container.querySelector("[data-reel-fallback]")).toBeNull();
+      fireEvent.error(video);
+      vi.advanceTimersByTime(2000);
+      fireEvent.error(video);
+      expect(container.querySelector("[data-reel-fallback]")?.textContent).toContain("Хук");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not reload the video when only the signature of the link changes", () => {
+    const { container, rerender } = render(<ReadyReelPreview src="https://x/v.mp4?token=a" controls={false} />);
+    const first = container.querySelector("video")!.getAttribute("src");
+    rerender(<ReadyReelPreview src="https://x/v.mp4?token=b" controls={false} />);
+    expect(container.querySelector("video")!.getAttribute("src")).toBe(first);
+    rerender(<ReadyReelPreview src="https://x/other.mp4?token=b" controls={false} />);
+    expect(container.querySelector("video")!.getAttribute("src")).toContain("other.mp4");
   });
 });

@@ -2,14 +2,14 @@ import type { UserFeatures } from "@/lib/user-features";
 
 /**
  * Вкладки «Охватные ролики» (блок «Трендовые ролики») и «Экспертные ролики».
- * false - скрыты у обычных пользователей; админ (is_admin) видит их как раньше.
- * Чтобы снова открыть всем, поставь true - больше ничего менять не нужно.
+ * false - скрыты у всех, включая админа: в «Цехе» остаются только ролики из экспресс-распаковки.
+ * Код, шаблоны и данные пользователей остаются. Чтобы снова открыть, поставь true.
  */
 export const SHOW_TREND_AND_EXPERT_REELS = false;
 
-/** Раздел виден, если он снова открыт всем или это админ. */
-export function canSeeTrendAndExpertReels(isAdmin: boolean): boolean {
-  return SHOW_TREND_AND_EXPERT_REELS || isAdmin;
+/** Раздел виден только когда он снова открыт всем; админу отдельного доступа нет. */
+export function canSeeTrendAndExpertReels(_isAdmin?: boolean): boolean {
+  return SHOW_TREND_AND_EXPERT_REELS;
 }
 
 /**

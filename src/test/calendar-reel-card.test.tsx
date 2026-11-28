@@ -348,7 +348,7 @@ describe("CalendarReelCard", () => {
     expect(tile.className).toMatch(/rounded-xl/);
     fireEvent.click(tile);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Сохранить/ })).toBeInTheDocument();
   });
 
   it("marks a scenario reel tile with «Сценарный» and a simple one without it", () => {

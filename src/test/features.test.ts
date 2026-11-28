@@ -10,19 +10,25 @@ import {
   visibleFunnelBenefits,
   visiblePaywallIncludes,
 } from "@/lib/features";
-import { DEFAULT_STUDIO_KIND, resolveStudioKind } from "@/lib/studio-kind";
+import { DEFAULT_STUDIO_KIND, resolveStudioKind, visibleStudioKinds } from "@/lib/studio-kind";
 
 describe("trend and expert reels flag", () => {
-  it("is off, so only an admin sees the sections", () => {
+  it("is off for everyone, admin included: the workshop shows only express reels", () => {
     expect(SHOW_TREND_AND_EXPERT_REELS).toBe(false);
     expect(canSeeTrendAndExpertReels(false)).toBe(false);
-    expect(canSeeTrendAndExpertReels(true)).toBe(true);
+    expect(canSeeTrendAndExpertReels(true)).toBe(false);
   });
 
-  it("does not open reach studio for a non-admin even with reach_reels", () => {
+  it("does not open reach studio even for an admin with reach_reels", () => {
     expect(canUseReachStudio({ reach: true, admin: false })).toBe(false);
-    expect(canUseReachStudio({ reach: true, admin: true })).toBe(true);
+    expect(canUseReachStudio({ reach: true, admin: true })).toBe(false);
     expect(canUseReachStudio({ reach: false, admin: true })).toBe(false);
+  });
+
+  it("the workshop has one view, so no tab switcher, and old links go to it", () => {
+    expect(visibleStudioKinds(canSeeTrendAndExpertReels(true))).toEqual(["regular"]);
+    expect(resolveStudioKind("reach", canSeeTrendAndExpertReels(true))).toBe(DEFAULT_STUDIO_KIND);
+    expect(resolveStudioKind("expert", canSeeTrendAndExpertReels(true))).toBe(DEFAULT_STUDIO_KIND);
   });
 
   it("sends a hidden deep link to the default studio tab", () => {

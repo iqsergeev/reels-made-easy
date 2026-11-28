@@ -147,7 +147,7 @@ describe("«Библиотека»", () => {
     const panel = screen.getByTestId("library-panel");
     expect(panel).toHaveTextContent("Хук панели");
     expect(panel).toHaveTextContent("В плане на вт, 17 нояб., 10:00");
-    expect(within(panel).getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: /Сохранить/ })).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: /Удалить/ })).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole("button", { name: /Открыть в медиаплане/ }));
     expect(window.location.search).toBe("?day=2026-11-17");

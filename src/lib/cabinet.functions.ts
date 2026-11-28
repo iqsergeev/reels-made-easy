@@ -386,8 +386,22 @@ export const getCabinetState = createServerFn({ method: "GET" })
       }
       // Новые ролики и пропущенные (время прошло, в Instagram не ушли) — на ближайшие
       // свободные слоты пользователя (profiles.posting_slots, по умолчанию 09:00/13:00/18:00).
+      // Ролик без файла в хранилище (сборка оборвалась, файл удалён) не ставим в календарь: карточка без видео
+      // в расписании бесполезна. Проверяем только тех, кому слот ещё не назначен.
+      const unslotted = ordered.filter((r) => !r.scheduled_for);
+      const noFile = new Set<string>();
+      if (unslotted.length) {
+        const probe = await supabaseAdmin.storage
+          .from(READY_BUCKET)
+          .createSignedUrls([...new Set(unslotted.map((r) => r.object_path))], 60);
+        if (probe.error) console.error("cabinet file probe failed", probe.error);
+        else {
+          const gone = new Set((probe.data ?? []).filter((x) => !x.signedUrl).map((x) => x.path));
+          for (const r of unslotted) if (gone.has(r.object_path)) noFile.add(r.id);
+        }
+      }
       const assigned = assignCalendarSlots(
-        ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
+        ordered.filter((r) => !noFile.has(r.id)).map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
         new Date(),
         CALENDAR_MAX_REELS,
         postingSlots,

@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.140",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Готовый ролик в чате, «Цехе» и медиаплане показывается превью с кнопкой «Смотреть»; пока ролик собирается, рядом с часами написано «Ролик собирается…», и превью появляется само",
+        "Кнопка «Сохранить» на готовом ролике сразу скачивает mp4 с понятным именем, а там, где так нельзя, открывает «Поделиться»",
+        "В «Цехе» убраны «Охватные ролики» и «Экспертные ролики»: остаются только ролики из экспресс-распаковки",
+      ],
+      en: [
+        "A ready reel in the chat, workshop and media plan shows a preview with a Watch button; while it is being built, the clock says \"Your reel is being built…\" and the preview appears by itself",
+        "The Save button on a ready reel downloads a named mp4 right away, and opens Share where a direct download is not possible",
+        "The workshop no longer has Reach reels and Expert reels: only express unpacking reels are left",
     version: "1.139",
     date: "2026-11-29",
     bullets: {

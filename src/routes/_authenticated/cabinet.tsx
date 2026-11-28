@@ -1294,7 +1294,7 @@ function CabinetPage() {
   /** Прокрутка к разделу настроек теперь внутри листа CabinetSettingsSheet. */
 
   /** На экране очереди обновление само переключает на готовые ролики. */
-  const refreshAuto = useCallback(() => void refresh(screenRef.current === "queued"), [refresh]);
+  const refreshAuto = useCallback(() => void refresh(false), [refresh]);
 
   /** Пока есть партии в работе, раз в 15 секунд сверяемся с базой (запасной путь к realtime). */
   const hasActive = activeBatches.length > 0;
@@ -1306,6 +1306,11 @@ function CabinetPage() {
     const id = setInterval(refreshAuto, 15000);
     return () => clearInterval(id);
   }, [hasActive, refreshAuto]);
+
+  /** Очередь опустела, а готовая партия есть: ролик собрался - показываем его сам, без нажатий (раньше обновление уводило в чат). */
+  useEffect(() => {
+    if (loaded && screen === "queued" && !hasActive && batch) setScreen("done");
+  }, [loaded, screen, hasActive, batch]);
 
   useEffect(() => {
     setReachWave((prev) => nextReachWaveTotal(prev, reachInWork));
@@ -2000,7 +2005,7 @@ function CabinetPage() {
               <BatchQueued
                 batches={activeBatches}
                 onNewBatch={() => go("start")}
-                onRefresh={() => void refresh(true)}
+                onRefresh={() => void refresh(false)}
                 refreshing={refreshing}
               />
             ) : (
