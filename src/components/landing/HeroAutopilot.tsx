@@ -1,17 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useContent } from "@/lib/landing-content";
 import { cn } from "@/lib/utils";
 
 /**
- * Декоративный переключатель «Автопилот» в первом экране.
- * При заходе один раз показывает включение (если нет prefers-reduced-motion).
- * Клик только меняет вид: регистрация остаётся на кнопке «Начать бесплатно»,
- * чтобы переключатель вёл себя как переключатель, а не как скрытая ссылка.
+ * Переключатель «Автопилот» в первом экране: при заходе один раз показывает
+ * включение (если нет prefers-reduced-motion). По нажатию ведёт на /login -
+ * тот же маршрут, что и «Войти» в шапке: если сессия уже есть, форма входа
+ * сама отправит в кабинет.
  */
 export function HeroAutopilot() {
   const c = useContent();
+  const navigate = useNavigate();
   const [on, setOn] = useState(true);
   const [intro, setIntro] = useState(true);
+  const going = useRef(false);
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22,24 +25,35 @@ export function HeroAutopilot() {
     const end = window.setTimeout(() => setIntro(false), 700);
     return () => window.clearTimeout(end);
   }, []);
-
-  const label = on ? c.heroToggleOn : c.heroToggleOff;
-
   return (
     <div className="hero-autopilot mx-auto mt-[clamp(1rem,3svh,1.75rem)] flex max-w-xl flex-col items-center px-1 sm:mt-8">
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={() => {
-          setIntro(false);
-          setOn((v) => !v);
-        }}
+      <Link
+        to="/login"
+        aria-label={c.heroToggleGo}
         className={cn(
           "inline-flex max-w-full min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border bg-background/80 px-4 py-2 shadow-soft backdrop-blur-sm transition-colors",
           "hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         )}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          if (going.current) {
+            e.preventDefault();
+            return;
+          }
+          const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          if (reduce) {
+            going.current = true;
+            return;
+          }
+          e.preventDefault();
+          going.current = true;
+          setIntro(false);
+          setOn(false);
+          window.setTimeout(() => {
+            setOn(true);
+            void navigate({ to: "/login" });
+          }, 280);
+        }}
       >
         <span className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
           {c.heroToggle}
@@ -63,7 +77,7 @@ export function HeroAutopilot() {
             )}
           />
         </span>
-      </button>
+      </Link>
       <p className="mt-[clamp(0.75rem,2svh,1.25rem)] max-w-xl text-center text-base font-semibold leading-snug text-foreground sm:mt-5 sm:text-xl">
         {c.heroLead}
       </p>
