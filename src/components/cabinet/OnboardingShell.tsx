@@ -20,6 +20,7 @@ import { ThemePicker } from "./ThemePicker";
 import { AutopilotHeaderToggle } from "./AutopilotHeaderToggle";
 import type { AutopilotPanelState } from "./AutopilotPanel";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
+import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 /** Куда ведут пункты панелей чата: реальные разделы кабинета. */
 export type OnbNavTarget = "calendar" | "cuts" | "profile" | "direction" | "socials" | "language";
@@ -252,12 +253,14 @@ export function BotsPanel({
             hint={T.onboardingHint}
             active
           />
+          {YOUTUBE_CUTS_ENABLED && (
           <Row
             icon={<Scissors className="size-4" aria-hidden="true" />}
             label={T.cuts}
             hint={go ? T.cutsHint : T.afterOnboarding}
             onClick={go?.("cuts")}
           />
+          )}
         </nav>
       </aside>
     </div>

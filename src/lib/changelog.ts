@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.127",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Скрыл нарезку видео с YouTube: в цехе остались только ролики с заголовками",
+        "Убрал упоминания нарезки с главной, из тарифа и подсказок",
+        "Прямая ссылка на нарезку теперь открывает цех с роликами с заголовками",
+      ],
+      en: [
+        "YouTube video cuts are hidden: the workshop now only has reels with titles",
+        "Removed mentions of cuts from the home page, the plan and the hints",
+        "A direct link to cuts now opens the workshop on reels with titles",
+      ],
+    },
+  },
+  {
     version: "1.126",
     date: "2026-11-29",
     bullets: {

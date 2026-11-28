@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { STUDIO_KINDS, type StudioKind } from "@/lib/studio-kind";
+import { STUDIO_KINDS, visibleStudioKinds, type StudioKind } from "@/lib/studio-kind";
 
 const TAB_COLS: Record<number, string> = {
   1: "grid-cols-1",
@@ -18,13 +18,13 @@ export function StudioTypeTabs({
   value,
   onChange,
   reachSoon = false,
-  visibleKinds = STUDIO_KINDS,
+  visibleKinds = visibleStudioKinds(false),
 }: {
   value: StudioKind;
   onChange: (kind: StudioKind) => void;
   /** «Охватные ролики» закрыты (нет доступа): на вкладке метка «Скоро». */
   reachSoon?: boolean;
-  /** Какие вкладки показать. По умолчанию все четыре; кабинет прячет скрытые разделы. */
+  /** Какие вкладки показать. По умолчанию только открытые флаги; кабинет передаёт свой список. */
   visibleKinds?: readonly StudioKind[];
 }) {
   const t = useT();
@@ -41,8 +41,11 @@ export function StudioTypeTabs({
           ? t.studio.cutsLead
           : t.studio.expertLead;
 
+  const showTabs = kinds.length > 1;
+
   return (
     <div className="mb-6 max-w-[820px]">
+      {showTabs && (
       <div
         role="tablist"
         aria-label={t.studio.aria}
@@ -74,7 +77,8 @@ export function StudioTypeTabs({
           );
         })}
       </div>
-      {lead && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{lead}</p>}
+      )}
+      {lead && <p className={showTabs ? "mt-3 text-sm leading-relaxed text-muted-foreground" : "text-sm leading-relaxed text-muted-foreground"}>{lead}</p>}
     </div>
   );
 }

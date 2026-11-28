@@ -9,6 +9,7 @@ import { PAY_METHODS, SUBSCRIPTION_PAY_METHOD_IDS, getPayMethod, type PayMethodI
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
+import { YOUTUBE_CUTS_ENABLED, visiblePaywallIncludes } from "@/lib/features";
 
 /** Подписка lava.top - только карта: СБП для подписок не работает. */
 const METHODS: readonly PayMethodId[] = SUBSCRIPTION_PAY_METHOD_IDS;
@@ -98,7 +99,7 @@ export function PaywallCard({
       </div>
 
       <ul className="mt-4 space-y-2 text-sm">
-        {t.paywall.includes(total).map((item) => (
+        {visiblePaywallIncludes(t.paywall.includes(total)).map((item) => (
           <li key={item} className="flex gap-2">
             <span
               className="mt-[7px] size-1.5 shrink-0 rounded-full bg-foreground/70"
@@ -109,7 +110,7 @@ export function PaywallCard({
         ))}
       </ul>
       <p className="mt-3 text-[13px] leading-snug text-muted-foreground" data-testid="paywall-includes-note">
-        {t.paywall.includesNote}
+        {YOUTUBE_CUTS_ENABLED ? t.paywall.includesNote : t.paywall.includesNoteNoCuts}
       </p>
 
       <div className="mt-4 flex flex-wrap gap-2">

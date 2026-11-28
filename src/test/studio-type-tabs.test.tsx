@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
+import { STUDIO_KINDS } from "@/lib/studio-kind";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
@@ -11,7 +12,7 @@ function renderTabs(
 ) {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <StudioTypeTabs value={value} onChange={onChange} />
+      <StudioTypeTabs value={value} onChange={onChange} visibleKinds={STUDIO_KINDS} />
     </LangProvider>,
   );
   return onChange;

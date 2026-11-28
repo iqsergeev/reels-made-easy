@@ -1,3 +1,5 @@
+import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
+
 /** Тип ролика во вкладке «Студия»: «Ролики с заголовками» (regular), охватные, экспертные (пока заглушка) и «Нарезка видео» (cuts). */
 
 export const STUDIO_KINDS = ["regular", "reach", "expert", "cuts"] as const;
@@ -20,14 +22,27 @@ export function isTrendOrExpertStudioKind(kind: StudioKind): boolean {
   return kind === "reach" || kind === "expert";
 }
 
-/** Какие вкладки показывать в «Студии»: при закрытом флаге у обычного пользователя остаются «Ролики с заголовками» и «Нарезка видео». */
-export function visibleStudioKinds(canSeeTrendAndExpert: boolean): readonly StudioKind[] {
-  return canSeeTrendAndExpert ? STUDIO_KINDS : STUDIO_KINDS.filter((kind) => !isTrendOrExpertStudioKind(kind));
+/** Какие вкладки показывать в «Цехе»: скрытые разделы не показываем, пока их флаги закрыты. */
+export function visibleStudioKinds(
+  canSeeTrendAndExpert: boolean,
+  youtubeCutsEnabled = YOUTUBE_CUTS_ENABLED,
+): readonly StudioKind[] {
+  return STUDIO_KINDS.filter((kind) => {
+    if (isTrendOrExpertStudioKind(kind) && !canSeeTrendAndExpert) return false;
+    if (kind === "cuts" && !youtubeCutsEnabled) return false;
+    return true;
+  });
 }
 
-/** Глубокая ссылка ?studio=reach|expert у обычного пользователя при закрытом флаге ведёт на вкладку по умолчанию. */
-export function resolveStudioKind(requested: StudioKind, canSeeTrendAndExpert: boolean): StudioKind {
-  return canSeeTrendAndExpert || !isTrendOrExpertStudioKind(requested) ? requested : DEFAULT_STUDIO_KIND;
+/** Глубокая ссылка ?studio=reach|expert|cuts при закрытом флаге ведёт на вкладку по умолчанию. */
+export function resolveStudioKind(
+  requested: StudioKind,
+  canSeeTrendAndExpert: boolean,
+  youtubeCutsEnabled = YOUTUBE_CUTS_ENABLED,
+): StudioKind {
+  return visibleStudioKinds(canSeeTrendAndExpert, youtubeCutsEnabled).includes(requested)
+    ? requested
+    : DEFAULT_STUDIO_KIND;
 }
 
 /** Читает ?studio=reach|regular|expert|cuts. Неизвестное значение и пустой адрес — обычные. */

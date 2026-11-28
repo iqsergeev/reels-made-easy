@@ -14,6 +14,7 @@ describe("pageHead", () => {
     expect(text).not.toMatch(/[\u2013\u2014]/);
     expect(text).not.toMatch(/5 видео|25 готов|рилс пачками/);
     expect(text).not.toMatch(/рилс из твоих подложек без говорящей головы/);
+    expect(text).not.toMatch(/YouTube|нарезк/i);
     expect(text).not.toMatch(/Хитрые Reels - ролики из твоих подложек"/);
     expect(HOME_OG_IMAGE).toBe("https://trygrowig.com/og-share.png");
     expect(meta).toEqual(
@@ -25,7 +26,7 @@ describe("pageHead", () => {
         {
           property: "og:description",
           content:
-            "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok, есть охватные ролики и нарезка с YouTube.",
+            "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok.",
         },
         { property: "og:image", content: HOME_OG_IMAGE },
         { name: "twitter:image", content: HOME_OG_IMAGE },

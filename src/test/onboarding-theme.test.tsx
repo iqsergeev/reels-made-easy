@@ -122,8 +122,11 @@ describe("OnboardingChat theme and panels", () => {
     const onNavigate = vi.fn();
     renderChat({ onNavigate });
     fireEvent.click(screen.getByRole("button", { name: S.menu }));
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(S.cuts) }));
-    expect(onNavigate).toHaveBeenCalledWith("cuts");
+    const panel = screen.getByRole("dialog", { name: S.menu });
+    expect(within(panel).queryByRole("button", { name: new RegExp(S.cuts) })).toBeNull();
+    expect(within(panel).queryByText(S.cuts)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(S.schedule) }));
+    expect(onNavigate).toHaveBeenCalledWith("calendar");
     expect(screen.queryByRole("dialog", { name: S.menu })).toBeNull();
   });
 });

@@ -31,3 +31,26 @@ export function visibleFunnelBenefits(
   if (showTrendAndExpert) return benefits;
   return benefits.filter((_, i) => i !== 1 && i !== 2);
 }
+
+/**
+ * Нарезка видео с YouTube (вкладка «Нарезка видео» в «Цехе», вход по ссылке).
+ * false - скрыта у всех: код, воркер и данные остаются, в интерфейсе раздела нет.
+ * Чтобы снова открыть, поставь true - больше ничего менять не нужно.
+ */
+export const YOUTUBE_CUTS_ENABLED = false;
+
+/** Раздел нарезки виден, только если флаг снова открыт. */
+export function canSeeYoutubeCuts(enabled = YOUTUBE_CUTS_ENABLED): boolean {
+  return enabled;
+}
+
+const PAYWALL_CUTS_RE = /нарезк|YouTube cuts/i;
+
+/** Пункты тарифа без нарезки с YouTube, пока раздел скрыт. */
+export function visiblePaywallIncludes(
+  items: readonly string[],
+  youtubeCutsEnabled = YOUTUBE_CUTS_ENABLED,
+): readonly string[] {
+  if (youtubeCutsEnabled) return items;
+  return items.filter((item) => !PAYWALL_CUTS_RE.test(item));
+}

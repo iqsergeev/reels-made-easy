@@ -1390,6 +1390,7 @@ export const en: CabinetDict = {
       "Autoposting to a connected account is extra - $7.32/mo per account",
     ],
     includesNote: "Without a subscription you get up to 3 backing clips in total. Publishing, Autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
+    includesNoteNoCuts: "Without a subscription you get up to 3 backing clips in total. Publishing, Autopilot, reach reels and connecting socials stay locked.",
     perMonth: "a month",
     agree: (price) => `I agree to a monthly charge of ${price}. Cancel any time.`,
     errAgree: "Please agree to the monthly charge",
