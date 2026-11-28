@@ -18,3 +18,6 @@ Object.defineProperty(window, "matchMedia", {
     dispatchEvent: () => {},
   }),
 });
+
+// jsdom не умеет грузить медиа: load() только шумит «Not implemented».
+Object.defineProperty(HTMLMediaElement.prototype, "load", { writable: true, configurable: true, value: () => {} });

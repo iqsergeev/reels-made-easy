@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
 import { ReelPosterPreview } from "./ReelPosterPreview";
+import { SaveVideoLink } from "./SaveVideoLink";
+import { readableReelName } from "@/lib/saved-video";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { type CabinetOutput } from "@/lib/cabinet.functions";
@@ -151,9 +153,9 @@ export function BatchReady({
               </div>
               {(o.downloadUrl || o.url) && (
                 <Button asChild variant="outline" size="sm" className="h-8 text-[12px]">
-                  <a href={o.downloadUrl || o.url} download={`reel-${o.sequence}.mp4`} target="_blank" rel="noreferrer">
+                  <SaveVideoLink url={o.downloadUrl || o.url} name={readableReelName(o.hook, `reel-${o.sequence}`)}>
                     <Download aria-hidden="true" /> {t.ready.download}
-                  </a>
+                  </SaveVideoLink>
                 </Button>
               )}
             </div>
