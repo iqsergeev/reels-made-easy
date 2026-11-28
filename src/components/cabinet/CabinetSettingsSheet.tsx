@@ -14,8 +14,8 @@ import { ThemePicker } from "./ThemePicker";
 
 /**
  * Настройки кабинета в формате Grok: выезжают шестерёнкой снизу боковой панели,
- * кружка аккаунта больше нет. Сверху карточка аккаунта, в группе «Аккаунт» - выход,
- * внизу - версия. Тема и язык - здесь же. «Пригласи друга» - отдельный раздел кабинета.
+ * кружка аккаунта больше нет. Сверху карточка аккаунта, сразу под языком - тема,
+ * внизу версия, последним - выход. «Пригласи друга» - отдельный раздел кабинета.
  */
 export function SettingsGearButton({ onClick, className }: { onClick: () => void; className?: string }) {
   const t = useT();
@@ -164,33 +164,31 @@ export function CabinetSettingsSheet({
                 </h3>
                 <div className="mt-2">
                   <LanguageSettings />
+                  <section id="settings-theme" className="mt-6 scroll-mt-4" aria-label={t.onboardingShell.theme}>
+                    <h3 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{t.onboardingShell.theme}</h3>
+                    <div className="mt-2 rounded-2xl border border-border bg-card p-4">
+                      <ThemePicker className="max-w-[420px]" />
+                      <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
+                    </div>
+                  </section>
                   <AccountSettings passwordReset={passwordReset} verifyToken={verifyToken} />
-                  <button
-                    type="button"
-                    onClick={() => void onSignOut()}
-                    data-testid="settings-sign-out"
-                    className="mt-2 inline-flex h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] font-medium text-destructive hover:bg-muted"
-                  >
-                    <LogOut className="size-4" aria-hidden="true" />
-                    {t.account.signOut}
-                  </button>
                 </div>
               </section>
-
-              <section id="settings-theme" className="mt-6 scroll-mt-4" aria-label={t.onboardingShell.theme}>
-                <h3 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{t.onboardingShell.theme}</h3>
-                <div className="mt-2 rounded-2xl border border-border bg-card p-4">
-                  <ThemePicker className="max-w-[420px]" />
-                  <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
-                </div>
-              </section>
-
 
               <div className="mt-8 border-t border-border pt-4">
                 <VersionRow onOpen={() => setChangelog(true)} />
                 <p className="mt-1 px-1 text-[12px] text-muted-foreground">
                   {t.changelog.version(CURRENT_VERSION.version)} · {formatChangelogDate(CURRENT_VERSION.date, lang)}
                 </p>
+                <button
+                  type="button"
+                  onClick={() => void onSignOut()}
+                  data-testid="settings-sign-out"
+                  className="mt-4 inline-flex h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] font-medium text-destructive hover:bg-muted"
+                >
+                  <LogOut className="size-4" aria-hidden="true" />
+                  {t.account.signOut}
+                </button>
               </div>
             </>
           )}

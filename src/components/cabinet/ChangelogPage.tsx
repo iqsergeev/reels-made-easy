@@ -21,7 +21,7 @@ export function VersionRow({ onOpen }: { onOpen: () => void }) {
     >
       <History className="size-5 shrink-0 text-brand" aria-hidden="true" />
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-semibold">
+        <span className="block text-[11px] font-semibold" data-testid="settings-version-text">
           {t.changelog.version(CURRENT_VERSION.version)}
         </span>
         <span className="block text-sm text-muted-foreground">{date}</span>
