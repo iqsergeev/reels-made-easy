@@ -68,17 +68,13 @@ function Landing() {
     <div className="cinematic-site min-h-svh overflow-x-hidden">
       {/* Header */}
       {/* На телефоне всё умещается в одну низкую строку: логотип слева, справа
-          вход, регистрация и переключатели. На десктопе к ним добавляется
-          ссылка «Как это работает». */}
+          вход, регистрация и переключатели. */}
       {/* Меню закреплено сверху на всех экранах: fixed, потому что sticky
           ломается из-за overflow-x-hidden на обёртке страницы. */}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-4 py-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-3 sm:px-5 sm:py-3">
           <Wordmark className="min-w-0 truncate text-sm sm:text-lg" />
           <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
-            <a href="#how" className="hidden border-b border-foreground text-sm sm:inline">
-              {c.howLink}
-            </a>
             <Link
               to="/login"
               className="truncate px-0.5 text-xs text-muted-foreground hover:text-foreground sm:text-sm"
