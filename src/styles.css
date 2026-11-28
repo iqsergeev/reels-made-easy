@@ -493,8 +493,11 @@
     min-height: 100dvh;
     overflow: visible;
   }
+  /* Любой предок поля с overflow, кроме visible/clip, ломает sticky - снимаем у всей цепочки. */
   :root[data-chatdoc] [data-testid="cabinet-column"],
-  :root[data-chatdoc] [data-testid="cabinet-main"] {
+  :root[data-chatdoc] [data-testid="cabinet-main"],
+  :root[data-chatdoc] [data-testid="cabinet-main"] > [data-testid="chat-video-flow"],
+  :root[data-chatdoc] [data-testid="chat-video-flow"] > [data-testid="chat-video-wrap"] {
     height: auto;
     min-height: 0;
     overflow: visible;

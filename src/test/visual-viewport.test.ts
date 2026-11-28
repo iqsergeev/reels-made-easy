@@ -133,6 +133,9 @@ describe("bottom bar sits right above the iOS keyboard", () => {
       expect(cab).toContain('root.setAttribute("data-chatdoc", "")');
       expect(cab).toContain('data-testid="cabinet-column"');
       expect(cab).toContain('data-testid="cabinet-main"');
+      // предки поля с overflow:hidden ломают sticky
+      expect(block).toContain('[data-testid="chat-video-flow"] > [data-testid="chat-video-wrap"]');
+      expect(readFileSync("src/components/cabinet/ChatVideoFlow.tsx", "utf8")).toContain('data-testid="chat-video-wrap"');
     });
   });
 });
