@@ -46,6 +46,21 @@ describe("AutopilotHeaderToggle", () => {
     expect(onToggle).not.toHaveBeenCalled();
   });
 
+  it("makes the label look like a link without touching the switch", () => {
+    const { onOpen, onToggle, onOpenPlan } = renderToggle({ enabled: false, waitingForPlan: true });
+    const label = screen.getByTestId("autopilot-label");
+    expect(label.className).toMatch(/underline/);
+    expect(label.className).toMatch(/decoration-dotted/);
+    expect(label.querySelector("svg")).toBeTruthy();
+    const sw = screen.getByRole("switch");
+    expect(sw).not.toBeChecked();
+    fireEvent.click(label);
+    expect(onOpenPlan).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(sw).not.toBeChecked();
+  });
+
   it("shows the off state and turns on without a confirm", () => {
     const { onToggle } = renderToggle({ enabled: false });
     const root = screen.getByTestId("autopilot-header-toggle");

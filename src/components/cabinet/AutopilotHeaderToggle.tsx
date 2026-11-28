@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog,
@@ -86,12 +87,14 @@ export function AutopilotHeaderToggle({
       />
       <button
         type="button"
+        data-testid="autopilot-label"
         onClick={openHint}
         aria-label={longLabel}
-        className="min-w-0 truncate rounded-sm text-left text-[12px] leading-tight text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[13px]"
+        className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm px-0.5 py-0.5 text-left text-[12px] leading-tight text-foreground underline decoration-dotted decoration-muted-foreground underline-offset-4 transition-colors hover:bg-muted/70 hover:text-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[13px] [-webkit-tap-highlight-color:transparent]"
       >
-        <span className="sm:hidden">{shortLabel}</span>
-        <span className="hidden sm:inline">{longLabel}</span>
+        <span className="min-w-0 truncate sm:hidden">{shortLabel}</span>
+        <span className="hidden min-w-0 truncate sm:inline">{longLabel}</span>
+        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
       <Switch
         checked={on}
