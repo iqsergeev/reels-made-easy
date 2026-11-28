@@ -67,13 +67,12 @@ export function HeroAutopilot() {
         >
           <span
             className={cn(
-              "block size-9 rounded-full bg-background shadow-md ease-out",
+              "hero-autopilot-knob block size-9 rounded-full bg-background shadow-md ease-out",
               intro && on
                 ? "hero-autopilot-knob-intro"
-                : cn(
-                    "transition-transform duration-300",
-                    on ? "translate-x-[1.75rem]" : "translate-x-0",
-                  ),
+                : on
+                  ? "hero-autopilot-knob-on"
+                  : "translate-x-0 transition-[translate] duration-300",
             )}
           />
         </span>
@@ -83,6 +82,9 @@ export function HeroAutopilot() {
       </p>
       <p className="mt-2 max-w-xl text-center text-sm leading-relaxed text-muted-foreground sm:mt-3 sm:text-lg sm:leading-relaxed">
         {c.heroText}
+      </p>
+      <p className="mt-2 max-w-xl text-center text-sm leading-relaxed text-muted-foreground sm:mt-3 sm:text-lg sm:leading-relaxed">
+        {c.heroAfter}
       </p>
     </div>
   );

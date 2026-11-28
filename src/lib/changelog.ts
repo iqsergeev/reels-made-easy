@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.122",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Заголовок на первом экране главной теперь «Просто - включи автопилот»",
+        "Обновил пояснение про автопилот на первом экране",
+        "Бегунок переключателя «Автопилот» покачивается, когда наводишь курсор",
+      ],
+      en: [
+        "The heading on the first screen of the home page is now \"Just - turn on Autopilot\"",
+        "The Autopilot explanation on the first screen is updated",
+        "The Autopilot switch knob rocks when you hover over it",
+      ],
+    },
+  },
+  {
     version: "1.121",
     date: "2026-11-29",
     bullets: {
