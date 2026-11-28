@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { PasswordInput } from "@/components/ui/password-input";
-import { recoverySessionReady, setNewPassword } from "@/lib/auth";
+import { currentEmail, recoverySessionReady, setNewPassword } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { useLang } from "@/lib/i18n";
 
@@ -16,6 +16,7 @@ export function ResetPasswordForm() {
   const copy = authCopy(lang);
   const navigate = useNavigate();
   const [state, setState] = useState<"checking" | "ready" | "invalid" | "saved">("checking");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState("");
@@ -23,9 +24,13 @@ export function ResetPasswordForm() {
 
   useEffect(() => {
     let alive = true;
-    void recoverySessionReady().then((ok) => {
+    void recoverySessionReady().then(async (ok) => {
       if (!alive) return;
       setState(ok ? "ready" : "invalid");
+      if (ok) {
+        const value = await currentEmail();
+        if (alive && value) setEmail(value);
+      }
       // Токены из адреса больше не нужны - убираем их из строки и истории.
       if (window.location.hash) window.history.replaceState({}, "", window.location.pathname);
     });
@@ -52,7 +57,7 @@ export function ResetPasswordForm() {
       <Link to="/">
         <Wordmark className="text-lg" />
       </Link>
-      <form onSubmit={onSubmit} noValidate className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7">
+      <form method="post" action="/reset-password" onSubmit={onSubmit} noValidate className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7">
         <h1 className="text-2xl">{copy.reset.title}</h1>
         {state === "checking" && <p className="mt-4 text-sm text-muted-foreground">{copy.reset.checking}</p>}
         {state === "saved" && (
@@ -75,27 +80,44 @@ export function ResetPasswordForm() {
         {state === "ready" && (
           <>
             <p className="mt-2 text-sm text-muted-foreground">{copy.reset.lead}</p>
+            {email ? (
+              <input
+                type="email"
+                id="reset-email"
+                name="email"
+                autoComplete="username"
+                value={email}
+                readOnly
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+              />
+            ) : null}
             <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
               {copy.reset.newPassword}
               <PasswordInput
+                id="reset-password"
+                name="password"
                 showLabel={copy.showPassword}
                 hideLabel={copy.hidePassword}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={copy.passwordPlaceholder}
-                className="h-12"
+                className="h-12 text-base md:text-base"
               />
             </label>
             <label className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
               {copy.reset.repeat}
               <PasswordInput
+                id="reset-password-confirm"
+                name="password-confirm"
                 showLabel={copy.showPassword}
                 hideLabel={copy.hidePassword}
                 autoComplete="new-password"
                 value={repeat}
                 onChange={(e) => setRepeat(e.target.value)}
-                className="h-12"
+                className="h-12 text-base md:text-base"
               />
             </label>
             {error && (

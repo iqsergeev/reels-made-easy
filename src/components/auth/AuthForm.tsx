@@ -65,6 +65,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
       </Link>
 
       <form
+        method="post"
+        action={mode === "signup" ? "/register" : "/login"}
         onSubmit={onSubmit}
         noValidate
         className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7"
@@ -81,13 +83,18 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
           {copy.email}
           <Input
+            id="auth-email"
+            name="email"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             aria-invalid={Boolean(errors.email)}
-            className="h-12"
+            className="h-12 text-base md:text-base"
           />
           {errors.email && <span className="text-[13px] text-destructive">{errors.email}</span>}
         </label>
@@ -95,6 +102,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <label className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
           {copy.password}
           <PasswordInput
+            id="auth-password"
+            name="password"
             showLabel={copy.showPassword}
             hideLabel={copy.hidePassword}
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
@@ -102,7 +111,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
             onChange={(e) => setPassword(e.target.value)}
             placeholder={copy.passwordPlaceholder}
             aria-invalid={Boolean(errors.password)}
-            className="h-12"
+            className="h-12 text-base md:text-base"
           />
           {errors.password && (
             <span className="text-[13px] text-destructive">{errors.password}</span>

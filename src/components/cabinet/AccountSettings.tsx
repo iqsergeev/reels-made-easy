@@ -159,31 +159,54 @@ export function AccountSettings({
       <h2 id={settingsAnchor("password")} className="mt-8 scroll-mt-20 text-[17px]">
         {requireCurrent ? t.settings.passwordTitle : t.settings.setPasswordTitle}
       </h2>
-      <form className={card} onSubmit={(event) => void submitPassword(event)} noValidate>
+      <form
+        method="post"
+        action="/cabinet"
+        className={card}
+        onSubmit={(event) => void submitPassword(event)}
+        noValidate
+      >
         {!hasPassword && (
           <p className="mb-4 text-sm text-muted-foreground">{t.settings.noPassword}</p>
         )}
         {passwordReset && hasPassword && (
           <p className="mb-4 text-sm text-muted-foreground">{t.settings.fromReset}</p>
         )}
+        {email ? (
+          <input
+            type="email"
+            id="account-username"
+            name="email"
+            autoComplete="username"
+            value={email}
+            readOnly
+            tabIndex={-1}
+            aria-hidden="true"
+            className="sr-only"
+          />
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-2">
           {requireCurrent && (
             <div className="sm:col-span-2 sm:max-w-[340px]">
               <Field label={t.settings.currentPassword} error={passwordErrors.current}>
                 <PasswordInput
+                  id="settings-current-password"
+                  name="current-password"
                   showLabel={t.settings.showPassword}
                   hideLabel={t.settings.hidePassword}
                   autoComplete="current-password"
                   value={current}
                   onChange={(event) => setCurrent(event.target.value)}
                   aria-invalid={Boolean(passwordErrors.current)}
-                  className="h-12"
+                  className="h-12 text-base md:text-base"
                 />
               </Field>
             </div>
           )}
           <Field label={t.settings.newPassword} error={passwordErrors.next}>
             <PasswordInput
+              id="settings-new-password"
+              name="new-password"
               showLabel={t.settings.showPassword}
               hideLabel={t.settings.hidePassword}
               autoComplete="new-password"
@@ -191,18 +214,20 @@ export function AccountSettings({
               placeholder={t.settings.passwordPlaceholder(MIN_PASSWORD_LENGTH)}
               onChange={(event) => setNext(event.target.value)}
               aria-invalid={Boolean(passwordErrors.next)}
-              className="h-12"
+              className="h-12 text-base md:text-base"
             />
           </Field>
           <Field label={t.settings.repeatPassword} error={passwordErrors.confirm}>
             <PasswordInput
+              id="settings-password-confirm"
+              name="new-password-confirm"
               showLabel={t.settings.showPassword}
               hideLabel={t.settings.hidePassword}
               autoComplete="new-password"
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
               aria-invalid={Boolean(passwordErrors.confirm)}
-              className="h-12"
+              className="h-12 text-base md:text-base"
             />
           </Field>
         </div>
