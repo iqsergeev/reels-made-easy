@@ -1,142 +1,254 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/cabinet-i18n";
-import {
-  createTelegramLink,
-  getTelegramStatus,
-  unlinkTelegram,
-  type TelegramStatus,
-} from "@/lib/telegram.functions";
+import { cn } from "@/lib/utils";
+import { TelegramIcon } from "./TelegramIcon";
+import { useTelegramActions, useTelegramPolling } from "./telegram-status";
 
-const POLL_MS = 3000;
-const POLL_MAX_MS = 3 * 60 * 1000;
+const btn =
+  "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
+const primaryBtn =
+  "inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-foreground px-4 text-[15px] font-semibold text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Ключ «полоску в чате скрыли» - тогда подключение остаётся только в меню. */
+export const TG_STRIP_HIDDEN_KEY = "reels-tg-strip-hidden";
+
+function readHidden(): boolean {
+  try {
+    return window.localStorage.getItem(TG_STRIP_HIDDEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /**
- * «Подключить Telegram» во вкладке «Чат». Пока на сервере нет токена бота - ничего не рисуем.
- * После привязки - «Telegram подключён» и «Отключить».
+ * Полоска над лентой чата (не прокручивается вместе с историей): «Подключить Telegram».
+ * Только если бот доступен и ещё не подключён; можно скрыть - значок в меню остаётся.
  */
-export function TelegramConnect({ className }: { className?: string }) {
+export function TelegramChatStrip({ className }: { className?: string }) {
   const T = useT().telegram;
-  const [status, setStatus] = useState<TelegramStatus | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const pollUntil = useRef(0);
+  const { status, linked, busy, link, error, connect } = useTelegramActions(T.error);
+  const [hidden, setHidden] = useState(true);
+  useEffect(() => setHidden(readHidden()), []);
 
-  const load = useCallback(async () => {
-    try {
-      const s = await getTelegramStatus();
-      setStatus(s);
-      return s;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  // Ждём, пока человек нажмёт «Запустить» в боте.
-  useEffect(() => {
-    if (!link) return;
-    const id = window.setInterval(() => {
-      if (Date.now() > pollUntil.current) return window.clearInterval(id);
-      void load().then((s) => {
-        if (s?.available && s.linked) {
-          setLink(null);
-          window.clearInterval(id);
-        }
-      });
-    }, POLL_MS);
-    return () => window.clearInterval(id);
-  }, [link, load]);
-
-  if (!status?.available) return null;
-
-  const connect = async () => {
-    setBusy(true);
-    setError(null);
-    // Окно открываем сразу по нажатию, иначе Safari его заблокирует.
-    const win = typeof window !== "undefined" ? window.open("", "_blank") : null;
-    try {
-      const res = await createTelegramLink();
-      if (!res.ok) {
-        win?.close();
-        setError(res.error);
-        return;
-      }
-      pollUntil.current = Date.now() + POLL_MAX_MS;
-      setLink(res.url);
-      if (win) win.location.href = res.url;
-    } catch {
-      win?.close();
-      setError(T.error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const disconnect = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await unlinkTelegram();
-      if (!res.ok) setError(T.error);
-      await load();
-    } catch {
-      setError(T.error);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const btn =
-    "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
-
+  if (!status?.available || linked || hidden) return null;
   return (
-    <div
-      data-testid="telegram-connect"
-      className={`min-w-0 rounded-2xl border border-border bg-card px-4 py-3 text-[14px] leading-snug ${className ?? ""}`}
-    >
-      {status.linked ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex min-w-0 items-center gap-2 font-medium">
-            <Send className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">
-              {T.connected}
-              {status.username ? ` · @${status.username}` : ""}
-            </span>
+    <div className={className}>
+      <div
+        data-testid="telegram-strip"
+        className="min-w-0 rounded-2xl border border-border bg-card px-3 py-2 text-[14px] leading-snug"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-[#2AABEE] text-white">
+            <TelegramIcon className="size-[18px]" />
           </span>
-          <button type="button" className={btn} disabled={busy} onClick={() => void disconnect()}>
-            {T.disconnect}
-          </button>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-muted-foreground">{T.lead}</p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium">{T.stripTitle}</div>
+            <div className="truncate text-[12px] text-muted-foreground">{T.stripText}</div>
+          </div>
+          {link ? (
+            <a className={btn} href={link} target="_blank" rel="noopener noreferrer">
+              {T.openLink}
+            </a>
+          ) : (
             <button type="button" className={btn} disabled={busy} onClick={() => void connect()}>
-              <Send className="size-4" aria-hidden="true" />
               {busy ? T.opening : T.connect}
             </button>
-            {link && (
-              <a className={btn} href={link} target="_blank" rel="noopener noreferrer">
+          )}
+          <button
+            type="button"
+            aria-label={T.hide}
+            title={T.hide}
+            onClick={() => {
+              try {
+                window.localStorage.setItem(TG_STRIP_HIDDEN_KEY, "1");
+              } catch {
+                // приватный режим - скроем до перезагрузки
+              }
+              setHidden(true);
+            }}
+            className="-mr-1 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+        {link && <p className="mt-1.5 text-[12px] text-muted-foreground">{T.linkHint}</p>}
+        {error && (
+          <p role="alert" className="mt-1.5 text-[12px] text-destructive">
+            {error}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Поп-ап статуса: подключить по ссылке-коду или отключить (с подтверждением). */
+export function TelegramDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+}) {
+  const T = useT().telegram;
+  const { status, linked, busy, link, error, connect, disconnect } = useTelegramActions(T.error);
+  const [confirming, setConfirming] = useState(false);
+  useTelegramPolling(open);
+  useEffect(() => {
+    if (!open) setConfirming(false);
+  }, [open]);
+  if (!status?.available) return null;
+  const bot = status.bot;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        data-testid="telegram-dialog"
+        className="w-[min(92vw,400px)] max-w-none gap-4 rounded-2xl p-5"
+      >
+        <div className="flex items-center gap-3 pr-6">
+          <span className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[#2AABEE] text-white">
+            <TelegramIcon className="size-6" />
+            <StatusDot
+              on={linked}
+              className="absolute -bottom-0.5 -right-0.5 size-3.5 ring-[3px] ring-background"
+            />
+          </span>
+          <div className="min-w-0">
+            <DialogTitle className="text-[17px] font-semibold leading-tight">
+              {T.dialogTitle}
+            </DialogTitle>
+            <div
+              data-testid="telegram-dialog-status"
+              className={cn(
+                "mt-0.5 text-[14px] font-medium",
+                linked ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
+              )}
+            >
+              {linked ? T.statusOn : T.statusOff}
+              {linked && status.username ? ` · @${status.username}` : ""}
+            </div>
+          </div>
+        </div>
+        <DialogDescription className="text-[14px] leading-snug text-muted-foreground">
+          {T.dialogLead.replace("{bot}", bot)}
+        </DialogDescription>
+        {linked && status.blocked && (
+          <p className="text-[13px] text-muted-foreground">{T.blocked}</p>
+        )}
+
+        {!linked && (
+          <div className="space-y-2">
+            {link ? (
+              <a className={primaryBtn} href={link} target="_blank" rel="noopener noreferrer">
+                <TelegramIcon className="size-[18px]" />
                 {T.openLink}
               </a>
+            ) : (
+              <button
+                type="button"
+                className={primaryBtn}
+                disabled={busy}
+                onClick={() => void connect()}
+              >
+                <TelegramIcon className="size-[18px]" />
+                {busy ? T.opening : T.connect}
+              </button>
             )}
+            {link && <p className="text-center text-[13px] text-muted-foreground">{T.linkHint}</p>}
           </div>
-          {link && <p className="text-[13px] text-muted-foreground">{T.linkHint}</p>}
-        </div>
+        )}
+
+        {linked && !confirming && (
+          <button
+            type="button"
+            className={cn(btn, "h-10 w-full")}
+            disabled={busy}
+            onClick={() => setConfirming(true)}
+          >
+            {T.disconnect}
+          </button>
+        )}
+        {linked && confirming && (
+          <div
+            data-testid="telegram-confirm"
+            className="space-y-3 rounded-xl border border-border p-3"
+          >
+            <p className="text-[14px] leading-snug">{T.confirm}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void disconnect().then((ok) => ok && setConfirming(false))}
+                className="inline-flex h-9 flex-1 cursor-pointer items-center justify-center rounded-full bg-destructive px-3 text-[14px] font-semibold text-destructive-foreground disabled:opacity-50"
+              >
+                {T.confirmYes}
+              </button>
+              <button
+                type="button"
+                className={cn(btn, "flex-1")}
+                disabled={busy}
+                onClick={() => setConfirming(false)}
+              >
+                {T.cancel}
+              </button>
+            </div>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="text-[13px] text-destructive">
+            {error}
+          </p>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function StatusDot({ on, className }: { on: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-tg-dot={on ? "on" : "off"}
+      className={cn(
+        "rounded-full",
+        on ? "bg-emerald-500" : "bg-zinc-400 dark:bg-zinc-500",
+        className,
       )}
-      {status.linked && status.blocked && (
-        <p className="mt-2 text-[13px] text-muted-foreground">{T.blocked}</p>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-[13px] text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    />
+  );
+}
+
+/** Значок в пункте «Чат» главного меню: иконка Telegram с точкой статуса, по клику - поп-ап. */
+export function TelegramMenuStatus() {
+  const T = useT().telegram;
+  const { status, linked } = useTelegramActions(T.error);
+  const [open, setOpen] = useState(false);
+  if (!status?.available) return null;
+  const label = linked ? T.menuOn : T.menuOff;
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="telegram-menu-status"
+        data-linked={linked ? "true" : "false"}
+        aria-label={label}
+        title={label}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
+        className={cn(
+          "relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          linked ? "text-[#2AABEE]" : "text-muted-foreground",
+        )}
+      >
+        <TelegramIcon className="size-[18px]" />
+        <StatusDot on={linked} className="absolute right-1 top-1 size-2 ring-2 ring-background" />
+      </button>
+      <TelegramDialog open={open} onOpenChange={setOpen} />
+    </>
   );
 }

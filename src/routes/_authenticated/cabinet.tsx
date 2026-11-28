@@ -128,7 +128,7 @@ import {
 } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
-import { TelegramConnect } from "@/components/cabinet/TelegramConnect";
+import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/TelegramConnect";
 import { cabinetSectionSearch, parseCabinetSection, type CabinetSection } from "@/lib/cabinet-section";
 import {
   FUNNEL_START,
@@ -1683,7 +1683,7 @@ function CabinetPage() {
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat, mark: t.nav.chatBadge },
+    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat, mark: t.nav.chatBadge, accessory: <TelegramMenuStatus /> },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined, group: t.nav.production },
     { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar", "ready"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
@@ -1763,6 +1763,9 @@ function CabinetPage() {
             <div className={cn(screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3")}>
               <UnpackBanner onOpen={openExpressUnpack} autopilot={galleryAutopilot} compact={screen === "chat"} />
             </div>
+          )}
+          {loaded && screen === "chat" && (
+            <TelegramChatStrip className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3" />
           )}
           {connectPick && (
             <ConnectAccountPicker
@@ -2205,7 +2208,6 @@ function CabinetPage() {
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
               onOpenCalendarDay={openCalendarDay}
-              feedTop={<TelegramConnect />}
             >
               <ChatVideoFlow
                 notice={
