@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.115",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Вход и регистрация теперь работают как обычная страница входа - Safari и Chrome на компьютере предлагают сохранить почту и пароль",
+        "После входа кабинет открывается заново, и браузер подставляет сохранённые данные в следующий раз",
+      ],
+      en: [
+        "Sign in and sign up now behave like a regular login page - desktop Safari and Chrome offer to save your email and password",
+        "After signing in the cabinet opens fresh, so the browser can fill your saved details next time",
+      ],
+    },
+  },
+  {
     version: "1.114",
     date: "2026-11-29",
     bullets: {
