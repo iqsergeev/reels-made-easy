@@ -51,7 +51,9 @@ describe("off-topic questions on the express-unpacking step", () => {
     });
     save.mockResolvedValue({ ok: true });
     const box = renderFreeChat();
-    expect(screen.getByText(ru.onboardingChat.q.focus)).toBeInTheDocument();
+    // Вступление само просит написать, чем занимаешься: отдельного вопроса на старте нет.
+    expect(screen.queryByText(ru.onboardingChat.q.focus)).toBeNull();
+    expect(screen.getByText(/Смотри, тебе первым делом нужно пройти экспресс-распаковку/)).toBeInTheDocument();
     fireEvent.change(box, { target: { value: "кто твой создатель" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(screen.getByTestId("chat-help-turn").textContent).toContain(ASSISTANT_IDENTITY_RU));
@@ -60,7 +62,6 @@ describe("off-topic questions on the express-unpacking step", () => {
     expect(helpTurn.textContent).toContain("кто твой создатель");
     // Вопрос шага повторён после ответа.
     expect((helpTurn.textContent?.match(/Какое у тебя направление/g) ?? []).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText(ru.onboardingChat.q.focus).length).toBeGreaterThanOrEqual(1);
   });
 
   it("answers another off-topic question and returns to the step", async () => {

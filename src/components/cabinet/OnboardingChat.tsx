@@ -81,6 +81,7 @@ import { ChatVideoTimelineCtx, isTimelineHost } from "./chat-video-timeline-ctx"
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { ChatSectionText } from "./ChatSectionText";
+import { chatHasAnswer, setChatAnswered } from "./telegram-status";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 
 type ChatHelpTurn = {
@@ -591,6 +592,10 @@ export function OnboardingChat({
   const C = t.onboardingChat;
   const [state, setState] = useState<OnbState | null>(initialState ?? null);
   const [loadFailed, setLoadFailed] = useState(false);
+  // Полоска «Подключить Telegram» появляется после первого ответа о себе - без перезагрузки.
+  useEffect(() => {
+    if (state) setChatAnswered(chatHasAnswer(state));
+  }, [state]);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState<null | { label: string; echo?: string }>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1256,6 +1261,8 @@ export function OnboardingChat({
 
   const pickedNiche = pickNiche ? NICHES.find((n) => n.id === pickNiche)! : null;
 
+  // В экспрессе вступление само просит написать, чем занимаешься: отдельного вопроса нет.
+  const leadAsks = (s: OnbStep) => state.tier === "free" && s === "focus";
   const currentQuestion = question(step);
   const questionKey = `${step}|${currentQuestion}`;
   if (firstQuestionRef.current === null) firstQuestionRef.current = questionKey;
@@ -1369,7 +1376,7 @@ export function OnboardingChat({
         )}
         {history.map((s) => (
           <div key={s} className="space-y-2">
-            <BotBubble>{question(s)}</BotBubble>
+            {!leadAsks(s) && <BotBubble>{question(s)}</BotBubble>}
             {answerOf(s) && (
               <UserBubble
                 editLabel={C.edit}
@@ -1392,7 +1399,8 @@ export function OnboardingChat({
           ))}
         {/* Текущий вопрос */}
         {!(step === "direction" && !state.direction && busy) &&
-          !(step === "results" && !state.results && busy) && (
+          !(step === "results" && !state.results && busy) &&
+          !leadAsks(step) && (
             <BotBubble>
               <Typewriter key={questionKey} text={currentQuestion} animate={animateQuestion} />
             </BotBubble>

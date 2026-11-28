@@ -20,7 +20,12 @@ import {
   TelegramMenuStatus,
   TG_STRIP_HIDDEN_KEY,
 } from "@/components/cabinet/TelegramConnect";
-import { setTelegramStatus } from "@/components/cabinet/telegram-status";
+import {
+  chatHasAnswer,
+  setChatAnswered,
+  setTelegramStatus,
+} from "@/components/cabinet/telegram-status";
+import { ONB_START } from "@/lib/onboarding-chat";
 
 const T = ru.telegram;
 const off: TelegramStatus = {
@@ -46,6 +51,7 @@ const wrap = (ui: React.ReactNode) =>
   );
 
 beforeEach(() => {
+  setChatAnswered(false);
   setTelegramStatus(null);
   window.localStorage.removeItem(TG_STRIP_HIDDEN_KEY);
   getStatus.mockReset();
@@ -55,6 +61,27 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("Telegram в чате и меню", () => {
+  it("полоска не показывается при первом входе и появляется после первого ответа, точка в меню есть всегда", async () => {
+    getStatus.mockResolvedValue(off);
+    wrap(
+      <>
+        <TelegramChatStrip />
+        <TelegramMenuStatus />
+      </>,
+    );
+    expect(await screen.findByTestId("telegram-menu-status")).toBeTruthy();
+    expect(screen.queryByTestId("telegram-strip")).toBeNull();
+    act(() => setChatAnswered(true));
+    expect(await screen.findByTestId("telegram-strip")).toBeTruthy();
+  });
+
+  it("первый ответ: есть ответ о себе, итоги или пройденная распаковка", () => {
+    expect(chatHasAnswer(ONB_START)).toBe(false);
+    expect(chatHasAnswer({ ...ONB_START, answers: { focus: "  " } })).toBe(false);
+    expect(chatHasAnswer({ ...ONB_START, answers: { focus: "Я тренер" } })).toBe(true);
+    expect(chatHasAnswer({ ...ONB_START, completedAt: "x" })).toBe(true);
+  });
+
   it("без токена на сервере ничего не рисует", async () => {
     getStatus.mockResolvedValue({ available: false });
     wrap(
@@ -72,7 +99,7 @@ describe("Telegram в чате и меню", () => {
     getStatus.mockResolvedValue(off);
     wrap(
       <>
-        <TelegramChatStrip />
+        <TelegramChatStrip ready />
         <TelegramMenuStatus />
       </>,
     );
@@ -111,7 +138,7 @@ describe("Telegram в чате и меню", () => {
     unlink.mockResolvedValue({ ok: true });
     wrap(
       <>
-        <TelegramChatStrip />
+        <TelegramChatStrip ready />
         <TelegramMenuStatus />
       </>,
     );

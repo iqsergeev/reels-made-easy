@@ -2,7 +2,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { ru } from "../cabinet-i18n/ru";
-import { ONB_START, type OnbState } from "../onboarding-chat";
+import { applyOnboardingTier, ONB_START, type OnbState } from "../onboarding-chat";
 import type { TelegramApi } from "./api.server";
 import { BOT_TEXT, processUpdate, type BotDeps, type ChatLogic } from "./bot.server";
 import { telegramConfig, webhookSecret, safeEqual } from "./config.server";
@@ -442,12 +442,28 @@ describe("telegram bot - голос, видео и следующее задан
     expect(texts()[0]).toContain("Следующее задание: загрузи подложки");
   });
 
-  it("новый пользователь: проактивное вступление и первый вопрос", async () => {
+  it("новый бесплатный: одно вступление без отдельного вопроса и без «привет»", async () => {
     const { api, texts } = fakeApi();
-    const chat = fakeChat({ ...ONB_START, tier: "free" });
+    const chat = fakeChat(applyOnboardingTier(ONB_START, false));
     await processUpdate({ db: linked(), api, chat }, msg("/start"));
-    expect(texts()[0]).toMatch(/^Смотри, нам надо сейчас первым делом пройти экспресс-распаковку/);
+    expect(texts()).toEqual([ru.onboardingChat.leadFree]);
+    expect(texts()[0]).toMatch(/^Смотри, тебе первым делом нужно пройти экспресс-распаковку/);
+    expect(texts().join(" ")).not.toMatch(/привет|Какое у тебя направление/i);
+  });
+
+  it("новый бесплатный: ответ на вступление засчитывается как ответ на шаг направления", async () => {
+    const { api } = fakeApi();
+    const chat = fakeChat(applyOnboardingTier(ONB_START, false));
+    await processUpdate({ db: linked(), api, chat }, msg("Я фитнес-тренер"));
+    expect(chat.acts).toContainEqual({ type: "answer", step: "focus", text: "Я фитнес-тренер" });
+  });
+
+  it("полная распаковка: вступление, затем первый вопрос без «привет»", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat(applyOnboardingTier(ONB_START, true));
+    await processUpdate({ db: linked(), api, chat }, msg("/start"));
     expect(texts()).toHaveLength(2);
+    expect(texts()[1]).not.toMatch(/Привет/);
   });
 
   it("ответ шлюза распознавания читается и строкой, и объектом", () => {

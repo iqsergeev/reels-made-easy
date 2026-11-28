@@ -64,7 +64,7 @@ describe("free user: express unpacking, no subscription offer after the first re
   it("the free chat opens with the proactive express-unpacking intro and keeps it after the answer", () => {
     renderChat(freeResults(), { paid: false, readyCount: 0 });
     expect(
-      screen.getByText(/Смотри, нам надо сейчас первым делом пройти экспресс-распаковку/),
+      screen.getByText(/Смотри, тебе первым делом нужно пройти экспресс-распаковку/),
     ).toBeTruthy();
     expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
     expect(screen.getByTestId("chat-composer").getAttribute("placeholder")).toBe("Напиши тут");

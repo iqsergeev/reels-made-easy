@@ -138,3 +138,41 @@ export function useTelegramActions(errorText: string) {
 
   return { status, linked, busy, link, error, connect, disconnect };
 }
+
+/**
+ * Полоску «Подключить Telegram» показываем не с первого входа, а после первого ответа о себе
+ * (или когда распаковка уже пройдена). Чат сообщает об этом сюда - полоска появляется без перезагрузки.
+ */
+let chatAnswered = false;
+const answeredListeners = new Set<() => void>();
+
+export function chatHasAnswer(
+  state: {
+    answers?: Record<string, unknown> | null;
+    completedAt?: string | null;
+    results?: unknown;
+  } | null,
+): boolean {
+  if (!state) return false;
+  if (state.completedAt || state.results) return true;
+  return Object.values(state.answers ?? {}).some(
+    (v) => typeof v === "string" && v.trim().length > 0,
+  );
+}
+
+export function setChatAnswered(next: boolean) {
+  if (chatAnswered === next) return;
+  chatAnswered = next;
+  for (const l of answeredListeners) l();
+}
+
+export function useChatAnswered(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      answeredListeners.add(l);
+      return () => answeredListeners.delete(l);
+    },
+    () => chatAnswered,
+    () => false,
+  );
+}

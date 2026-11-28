@@ -262,8 +262,17 @@ async function sendCurrentStep(deps: BotDeps, userId: string, chatId: number): P
   const unpacked = Boolean(state.completedAt) || resultsInput(state) || state.step === "results";
   if (!unpacked) {
     const intro = history(state) ? UNPACK_CONTINUE : state.tier === "free" ? C.leadFree : C.lead;
+    const question = stepMessage(ru, state);
+    // В экспрессе вступление само просит написать, чем занимаешься: отдельного вопроса нет.
+    if (state.tier === "free" && state.step === "focus" && !history(state)) {
+      await say(deps, chatId, {
+        text: intro,
+        ...(question.buttons ? { buttons: question.buttons } : {}),
+      });
+      return;
+    }
     await say(deps, chatId, { text: intro });
-    await say(deps, chatId, stepMessage(ru, state));
+    await say(deps, chatId, question);
     return;
   }
   const facts = await deps.chat.facts(userId);
