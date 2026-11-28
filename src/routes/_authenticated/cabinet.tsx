@@ -1682,14 +1682,14 @@ function CabinetPage() {
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat },
-    { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined },
-    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar", "ready"); window.scrollTo({ top: 0 }); } },
-    { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); } },
-    { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); } },
-    { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); } },
-    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); } },
-    { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "subscription", onSelect: openSubscription },
+    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat, mark: t.nav.chatBadge },
+    { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined, group: t.nav.production },
+    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar", "ready"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
+    { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
+    { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
+    { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
+    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
+    { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "subscription", onSelect: openSubscription, group: t.nav.settings },
   ];
 
   return (

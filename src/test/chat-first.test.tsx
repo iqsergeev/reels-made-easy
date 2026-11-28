@@ -7,7 +7,7 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
   onboardingChatAct: vi.fn(),
 }));
 
-import { CabinetSidebar, SIDEBAR_KEY } from "@/components/cabinet/CabinetSidebar";
+import { CabinetSidebar, SIDEBAR_KEY, groupSidebarItems } from "@/components/cabinet/CabinetSidebar";
 import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
@@ -115,6 +115,77 @@ describe("CabinetSidebar", () => {
     expect(screen.getByTestId("cabinet-sidebar").querySelector("[data-testid=settings-open]")).toBeTruthy();
     fireEvent.click(screen.getByTestId("drawer-open"));
     expect(screen.getByTestId("drawer-account").querySelector("[data-testid=settings-open]")).toBeTruthy();
+  });
+
+  it("renders non-clickable group headings and a mark on Chat", () => {
+    const onChat = vi.fn();
+    const onStudio = vi.fn();
+    const onSocials = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar
+          items={[
+            { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: onChat, mark: "главное" },
+            { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: onStudio, group: "Производство" },
+            { id: "socials", label: "Соцсети", icon: Wand2, active: false, onSelect: onSocials, group: "Настройки" },
+          ]}
+        />
+      </LangProvider>,
+    );
+    const aside = screen.getByTestId("cabinet-sidebar");
+    const headings = [...aside.querySelectorAll("[data-nav-heading]")].map((el) => el.textContent);
+    expect(headings).toEqual(["Производство", "Настройки"]);
+    expect(aside.querySelector("[data-nav-heading]")?.tagName).not.toBe("BUTTON");
+    expect(aside.querySelector('[data-nav-mark="chat"]')?.textContent).toBe("главное");
+    fireEvent.click(aside.querySelector("[data-nav-heading]")!);
+    expect(onChat).not.toHaveBeenCalled();
+    expect(onStudio).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("drawer-open"));
+    const drawer = screen.getByTestId("cabinet-drawer");
+    expect([...drawer.querySelectorAll("[data-nav-heading]")].map((el) => el.textContent)).toEqual([
+      "Производство",
+      "Настройки",
+    ]);
+    expect(drawer.querySelector('[data-nav-mark="chat"]')?.textContent).toBe("главное");
+    const order = [...drawer.querySelectorAll("[data-nav]")].map((el) => el.getAttribute("data-nav"));
+    expect(order).toEqual(["chat", "studio", "socials"]);
+  });
+
+  it("hides group headings in the collapsed rail and keeps a divider", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar
+          items={[
+            { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: vi.fn(), mark: "главное" },
+            { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: vi.fn(), group: "Производство" },
+            { id: "socials", label: "Соцсети", icon: Wand2, active: false, onSelect: vi.fn(), group: "Настройки" },
+          ]}
+        />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByTestId("sidebar-toggle"));
+    const aside = screen.getByTestId("cabinet-sidebar");
+    expect(aside.querySelectorAll("[data-nav-heading]")).toHaveLength(0);
+    expect(aside.querySelectorAll("[data-nav-divider]").length).toBeGreaterThan(0);
+    expect(aside.querySelector("[data-nav-mark]")).toBeNull();
+    expect(aside.querySelector('[data-nav="chat"]')?.getAttribute("aria-label")).toBe("Чат");
+  });
+});
+
+describe("groupSidebarItems", () => {
+  it("keeps ungrouped items first and clusters the rest by group label", () => {
+    const items = [
+      { id: "chat", label: "Чат", icon: MessageCircle, active: true, onSelect: () => undefined },
+      { id: "studio", label: "Студия", icon: Wand2, active: false, onSelect: () => undefined, group: "Производство" },
+      { id: "stats", label: "Статистика", icon: Wand2, active: false, onSelect: () => undefined, group: "Производство" },
+      { id: "profile", label: "Профиль", icon: Wand2, active: false, onSelect: () => undefined, group: "Настройки" },
+    ];
+    const groups = groupSidebarItems(items);
+    expect(groups.map((g) => [g.label, g.items.map((it) => it.id)])).toEqual([
+      [undefined, ["chat"]],
+      ["Производство", ["studio", "stats"]],
+      ["Настройки", ["profile"]],
+    ]);
   });
 });
 

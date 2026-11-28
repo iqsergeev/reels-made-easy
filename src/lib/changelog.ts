@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.106",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "В меню кабинета разделы собраны в группы: Чат с меткой «главное», Производство и Настройки",
+      ],
+      en: [
+        "The cabinet menu is now grouped: Chat with a \"main\" mark, Production, and Settings",
+      ],
+    },
+  },
+  {
     version: "1.105",
     date: "2026-11-28",
     bullets: {
