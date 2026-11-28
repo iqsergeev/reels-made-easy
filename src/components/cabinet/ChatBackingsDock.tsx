@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, LoaderCircle, Paperclip, Plus, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { SOURCE_ACCEPT, sourceContentType } from "@/lib/upload-queue";
@@ -104,11 +104,11 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
         title={open ? D.close : D.upload}
         onClick={() => (count ? setOpen((o) => !o) : pick())}
         className={cn(
-          "relative mb-0.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "relative inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           open && "bg-foreground text-background hover:bg-foreground hover:text-background",
         )}
       >
-        {upload ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : open ? <X className="size-5" aria-hidden="true" /> : <Paperclip className="size-5" aria-hidden="true" />}
+        {upload ? <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> : open ? <X className="size-5" aria-hidden="true" /> : <Plus className="size-5" aria-hidden="true" />}
         {count > 0 && (
           <span
             data-testid="dock-count"

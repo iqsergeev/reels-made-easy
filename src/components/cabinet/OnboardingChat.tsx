@@ -1002,6 +1002,45 @@ export function OnboardingChat({
     return () => ro?.disconnect();
   }, [variant, afterHelp, away, composerLead, composerBelow, state, loadFailed]);
 
+  // Пока человек не написал ни одного сообщения, поле стоит по центру экрана; с первым сообщением
+  // оно уезжает вниз - плавно (FLIP: запоминаем место поля и возвращаем его transform-ом).
+  const emptyRef = useRef(false);
+  const wasEmptyRef = useRef<boolean | null>(null);
+  const composerTopRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = composerRef.current;
+    if (!el) return;
+    const empty = emptyRef.current;
+    const was = wasEmptyRef.current;
+    const prevTop = composerTopRef.current;
+    wasEmptyRef.current = empty;
+    const top = el.getBoundingClientRect().top;
+    composerTopRef.current = top;
+    if (variant !== "tab" || was !== true || empty || prevTop === null) return;
+    const dy = prevTop - top;
+    if (Math.abs(dy) < 4) return;
+    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.style.transition = "none";
+    el.style.transform = `translateY(${dy}px)`;
+    void el.offsetHeight;
+    el.style.transition = "transform 420ms cubic-bezier(0.22, 1, 0.36, 1)";
+    el.style.transform = "";
+    const done = () => {
+      el.style.transition = "";
+    };
+    el.addEventListener("transitionend", done, { once: true });
+    const timer = window.setTimeout(done, 600);
+    return () => window.clearTimeout(timer);
+  });
+
+  // Поле растёт вместе с текстом, но не выше 160px.
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [text, state]);
+
   if (loadFailed) {
     return (
       <div
@@ -1113,6 +1152,15 @@ export function OnboardingChat({
         return state.answers[s as OnbTextStep] ?? "";
     }
   };
+
+  // Ни ответа человека, ни вопроса в работе, ни разговора с помощником: чат ещё не начался.
+  const chatEmpty =
+    variant === "tab" &&
+    !busy?.echo &&
+    helpTurns.length === 0 &&
+    !state.completedAt &&
+    history.every((s) => !answerOf(s));
+  emptyRef.current = chatEmpty;
 
   const sendAsHooks = (v: string, restore: (s: OnbState | null) => void) => {
     if (resultsInput && state.tier === "free") {
@@ -1369,11 +1417,15 @@ export function OnboardingChat({
           ? "min-h-[var(--vvh,100dvh)] px-4 pb-3 [box-shadow:0_0_0_100vmax_var(--background)]"
           : variant === "tab"
             ? // Чат занимает высоту окна: лента сообщений прокручивается, поле ввода всегда внизу и ничего не перекрывает.
-              "h-full min-h-0 overflow-hidden px-4 sm:px-5"
+              cn(
+                "h-full min-h-0 overflow-hidden px-4 sm:px-5",
+                chatEmpty && "justify-center",
+              )
             : "min-h-[70dvh] rounded-3xl border border-border px-4 pb-3 sm:px-5",
       )}
       data-onb-theme={theme.theme}
       data-variant={variant}
+      data-empty={chatEmpty ? "true" : undefined}
       aria-label={C.title}
       data-onboarding-step={step}
     >
@@ -1449,7 +1501,8 @@ export function OnboardingChat({
         data-testid={variant === "tab" ? "onb-scroller" : undefined}
         onScroll={variant === "tab" ? onFeedScroll : undefined}
         className={cn(
-          "mt-3 flex-1 space-y-4",
+          "mt-3 space-y-4",
+          chatEmpty ? "flex-none" : "flex-1",
           variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain",
         )}
         aria-live="polite"
@@ -1780,9 +1833,12 @@ export function OnboardingChat({
         ref={composerRef}
         data-testid="onb-composer"
         className={cn(
-          "relative z-20 -mx-4 mt-auto bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
+          "relative z-20 -mx-4 bg-background px-3 pt-2 sm:-mx-5 sm:px-4",
+          chatEmpty ? "mt-2" : "mt-auto",
           "before:pointer-events-none before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-gradient-to-t before:from-background before:to-transparent",
-          "pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
+          chatEmpty
+            ? "pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+            : "pb-[calc(1.25rem+env(safe-area-inset-bottom))]",
           variant === "tab" ? "shrink-0" : "sticky bottom-[var(--kbh,0px)]",
         )}
       >
@@ -1807,62 +1863,74 @@ export function OnboardingChat({
             </button>
           </div>
         )}
-        <div className="flex items-end gap-2">
-          {composerLead !== undefined ? (
-            composerLead
-          ) : (
-            <button
-              type="button"
-              onClick={() => setPanel("settings")}
-              aria-label={S.settings}
-              aria-haspopup="dialog"
-              className="mb-0.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <Settings className="size-5" aria-hidden="true" />
-            </button>
+        <form
+          data-testid="chat-composer-box"
+          className={cn(
+            "flex min-w-0 flex-col rounded-3xl border border-border bg-card shadow-sm transition-[border-color,box-shadow]",
+            "focus-within:border-foreground/30 focus-within:shadow-md",
           )}
-          <form
-            className="flex min-h-12 min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-muted/60 p-1 pl-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              send();
-            }}
-          >
-            <textarea
-              ref={inputRef}
-              data-testid="chat-composer"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={onKey}
-              rows={1}
-              maxLength={
-                step === "links"
-                  ? 1200
-                  : step === "refine" || resultsInput
-                    ? ONB_REFINE_MAX
-                    : ONB_ANSWER_MAX
-              }
-              placeholder={
-                step === "links"
-                  ? C.linksPlaceholder
-                  : step === "refine"
-                    ? C.refinePlaceholder
-                    : C.placeholder
-              }
-              aria-label={currentQuestion}
-              className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap"
-            />
-            <VoiceDictationButton value={text} onChange={setText} />
-            <button
-              type="submit"
-              aria-label={C.send}
-              disabled={disabled || !text.trim()}
-              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              <ArrowUp className="size-5" aria-hidden="true" />
-            </button>
-          </form>
-        </div>
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <textarea
+            ref={inputRef}
+            data-testid="chat-composer"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            rows={1}
+            maxLength={
+              step === "links"
+                ? 1200
+                : step === "refine" || resultsInput
+                  ? ONB_REFINE_MAX
+                  : ONB_ANSWER_MAX
+            }
+            placeholder={
+              step === "links"
+                ? C.linksPlaceholder
+                : step === "refine"
+                  ? C.refinePlaceholder
+                  : C.placeholder
+            }
+            aria-label={currentQuestion}
+            className={cn(
+              "block max-h-40 w-full min-w-0 resize-none bg-transparent px-4 pb-1 pt-4 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
+              chatEmpty ? "min-h-[72px]" : "min-h-[52px]",
+            )}
+          />
+          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+            <div className="flex items-center gap-1">
+              {composerLead !== undefined ? (
+                composerLead
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setPanel("settings")}
+                  aria-label={S.settings}
+                  aria-haspopup="dialog"
+                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <Settings className="size-5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              <VoiceDictationButton value={text} onChange={setText} compact />
+              <button
+                type="submit"
+                data-testid="chat-composer-send"
+                aria-label={C.send}
+                disabled={disabled || !text.trim()}
+                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ArrowUp className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </form>
         {composerBelow}
       </div>
       {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}

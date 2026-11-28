@@ -545,6 +545,18 @@
     /* Поле остаётся в потоке, но садится в отступ ленты - без второго пустого блока. */
     margin-top: calc(-1 * var(--onb-composer-h, calc(5.5rem + env(safe-area-inset-bottom))));
   }
+  /* Чат ещё не начался: поле по центру экрана, а не липнет к низу (1.136). */
+  :root[data-chatdoc] .onb-chat[data-variant="tab"][data-empty="true"] {
+    justify-content: center;
+  }
+  :root[data-chatdoc] .onb-chat[data-variant="tab"][data-empty="true"] [data-testid="onb-scroller"] {
+    flex: 0 0 auto;
+    padding-bottom: 0;
+  }
+  :root[data-chatdoc] .onb-chat[data-variant="tab"][data-empty="true"] [data-testid="onb-composer"] {
+    position: relative;
+    margin-top: 0.5rem;
+  }
   :root[data-cabinet][data-chatdoc] {
     scroll-padding-bottom: var(--onb-composer-h, calc(5.5rem + env(safe-area-inset-bottom)));
   }

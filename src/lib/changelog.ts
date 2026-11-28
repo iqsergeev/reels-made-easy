@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.136",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Новое поле ввода в чате: большое, со скруглёнными краями, «+» для подложек слева, микрофон и круглая кнопка отправки справа",
+        "Пока ты ещё ничего не написал, поле стоит по центру экрана, а с первым сообщением плавно уезжает вниз",
+      ],
+      en: [
+        "New chat input: large and rounded, a «+» for backing videos on the left, a microphone and a round send button on the right",
+        "Until you write anything the input sits in the middle of the screen, then smoothly slides to the bottom with your first message",
+      ],
+    },
+  },
+  {
     version: "1.135",
     date: "2026-11-29",
     bullets: {

@@ -25,12 +25,15 @@ export function VoiceDictationButton({
   onChange,
   disabled,
   onListeningChange,
+  compact,
 }: {
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
   /** Идёт диктовка: панель не прячет микрофон, пока человек говорит. */
   onListeningChange?: (listening: boolean) => void;
+  /** Кнопка в ряду поля ввода: 36px, без отступа снизу. */
+  compact?: boolean;
 }) {
   const t = useT();
   const [supported, setSupported] = useState(false);
@@ -118,7 +121,7 @@ export function VoiceDictationButton({
         disabled={disabled}
         aria-pressed={listening}
         aria-label={listening ? t.chatFlow.voiceStop : t.chatFlow.voiceStart}
-        className={`mb-0.5 inline-flex size-10 items-center justify-center rounded-full transition-colors ${
+        className={`${compact ? "size-9" : "mb-0.5 size-10"} inline-flex items-center justify-center rounded-full transition-colors ${
           listening
             ? "bg-red-600 text-white"
             : "text-muted-foreground hover:bg-muted hover:text-foreground"
