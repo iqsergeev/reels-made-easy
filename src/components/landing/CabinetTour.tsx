@@ -30,6 +30,14 @@ const TOUR_HEIGHT =
   "h-[calc(100svh-var(--landing-header-height)-var(--landing-cta-height))] max-h-[calc(100svh-var(--landing-header-height)-var(--landing-cta-height))]";
 
 /**
+ * Явная ширина телефона на компьютере: половина высоты контентной области (кадр 1/2), не меньше 8rem.
+ * Колонка сетки `auto` в Safari иначе схлопывается до нуля: скрин position:absolute, а ширина от
+ * height+aspect-ratio в расчёт колонки не идёт, и справа остаётся пустое место.
+ */
+const PHONE_COL_MD =
+  "md:w-[min(100%,max(8rem,calc((100svh-var(--landing-header-height)-var(--landing-cta-height)-2rem)/2)))] md:min-w-[8rem]";
+
+/**
  * Блок-слайдер «Весь кабинет»: вкладки по разделам, счётчик, описание и скриншот раздела в рамке телефона.
  * Высота блока равна видимой области между шапкой и нижней кнопкой, поэтому он целиком помещается
  * на один экран. На широком экране заголовок, вкладки и текст слева от края, телефон справа
@@ -105,7 +113,7 @@ export function CabinetTour() {
     <section
       id="tour"
       className={cn(
-        "mx-auto grid w-full max-w-6xl scroll-mt-[var(--landing-header-height)] grid-cols-1 grid-rows-[auto_auto_auto_minmax(0,1fr)] overflow-hidden px-5 py-3 sm:py-4",
+        "mx-auto grid w-full max-w-6xl scroll-mt-[var(--landing-header-height)] grid-cols-1 grid-rows-[auto_auto_auto_minmax(12rem,1fr)] overflow-hidden px-5 py-3 sm:py-4",
         "md:grid-cols-[minmax(0,1fr)_auto] md:grid-rows-[auto_auto_minmax(0,1fr)] md:gap-x-8 lg:gap-x-12",
         TOUR_HEIGHT,
       )}
@@ -209,8 +217,15 @@ export function CabinetTour() {
       </div>
 
       {/* Телефон: на компьютере на всю высоту блока справа, на телефоне - оставшееся место внизу. */}
-      <div className="mt-3 flex min-h-0 touch-pan-y select-none justify-center md:col-start-2 md:row-start-1 md:row-span-3 md:mt-0 md:h-full md:justify-end">
-        <div className="grid h-full min-h-0 [&>*]:col-start-1 [&>*]:row-start-1">
+      <div
+        data-testid="tour-phone"
+        className={cn(
+          "mt-3 flex min-h-0 w-full touch-pan-y select-none justify-center",
+          "md:col-start-2 md:row-start-1 md:row-span-3 md:mt-0 md:h-full md:justify-end",
+          PHONE_COL_MD,
+        )}
+      >
+        <div className="grid h-full min-h-0 w-full max-w-full [&>*]:col-start-1 [&>*]:row-start-1">
           {slides.map((s, i) => {
             const on = i === active;
             return (
@@ -221,7 +236,7 @@ export function CabinetTour() {
               >
                 <LandingMedia
                   ratio="1/2"
-                  className="h-full w-auto max-w-full rounded-[1.6rem] border-[5px] border-[#1c1c1e] bg-[#1c1c1e] shadow-soft ring-1 ring-white/15 md:rounded-[1.85rem] md:border-[6px]"
+                  className="h-full w-auto max-w-full rounded-[1.6rem] border-[5px] border-[#1c1c1e] bg-[#1c1c1e] shadow-soft ring-1 ring-white/15 md:w-full md:rounded-[1.85rem] md:border-[6px]"
                 >
                   <img
                     src={`/landing-slider/${LANDING_SLIDER_SHOTS[i]}.webp`}

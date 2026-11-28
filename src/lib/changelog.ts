@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.121",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "В блоке «Весь кабинет» телефон со скрином раздела снова всегда на месте - и на компьютере, и на телефоне",
+      ],
+      en: [
+        "In the \"The whole cabinet\" block, the phone with the section screenshot is always visible again - on computer and on phone",
+      ],
+    },
+  },
+  {
     version: "1.120",
     date: "2026-11-29",
     bullets: {
