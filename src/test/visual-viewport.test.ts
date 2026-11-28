@@ -1,11 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { shouldBlockTouchMove, shouldResetWindowScroll, viewportVars } from "@/lib/visual-viewport";
+import { readVvDebug, readVvMode, shellShift, shouldBlockTouchMove, shouldResetWindowScroll, viewportVars } from "@/lib/visual-viewport";
 
 describe("bottom bar sits right above the iOS keyboard", () => {
   it("keyboard open: visible height, iOS scroll offset and keyboard height", () => {
     expect(viewportVars(844, { height: 508, offsetTop: 0 })).toEqual({ vvh: 508, vvt: 0, kbh: 336, open: true });
     expect(viewportVars(844, { height: 508, offsetTop: 120 })).toEqual({ vvh: 508, vvt: 120, kbh: 216, open: true });
+  });
+
+  it("iOS panned the visual viewport by the whole keyboard: still open, not full screen", () => {
+    expect(viewportVars(932, { height: 552, offsetTop: 380 })).toEqual({ vvh: 552, vvt: 380, kbh: 0, open: true });
+    expect(viewportVars(932, { height: 552, offsetTop: 380 }, false).open).toBe(false);
   });
 
   it("keyboard closed or a tiny toolbar: back to the full screen, no stuck offset", () => {
@@ -32,7 +37,7 @@ describe("bottom bar sits right above the iOS keyboard", () => {
 
   it("cabinet shell is fixed to the layout viewport and the page itself never scrolls", () => {
     const shell = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
-    expect(shell).toContain('className="fixed inset-x-0 top-[var(--vvt,0px)]');
+    expect(shell).toContain('className="absolute inset-x-0 top-[var(--vvt,0px)]');
     const css = readFileSync("src/styles.css", "utf8");
     expect(css).toMatch(/:root\[data-cabinet\],\s*:root\[data-cabinet\] body \{\s*overflow: hidden;\s*overscroll-behavior: none;/);
     const hook = readFileSync("src/lib/visual-viewport.ts", "utf8");
@@ -66,6 +71,35 @@ describe("bottom bar sits right above the iOS keyboard", () => {
       f.scrollTop = 600;
       expect(shouldBlockTouchMove(document.getElementById("msg"), 0, -80)).toBe(true);
       expect(shouldBlockTouchMove(document.getElementById("head"), 90, 10)).toBe(false);
+    });
+  });
+
+  describe("shell offset while the keyboard is open", () => {
+    it("page mode follows the visual viewport in document coordinates, so it never shifts twice", () => {
+      // iOS отдал сдвиг прокрутке окна: offsetTop 0, scrollY 300.
+      expect(shellShift("page", true, 0, 300)).toBe(300);
+      // iOS отдал сдвиг visual viewport: offsetTop 300, scrollY 0.
+      expect(shellShift("page", true, 300, 300)).toBe(300);
+      expect(shellShift("page", false, 300, 300)).toBe(0);
+      expect(shellShift("fixed", true, 120, 400)).toBe(120);
+      expect(shellShift("fixed0", true, 120, 400)).toBe(0);
+    });
+
+    it("mode and debug badge come from ?vvmode / ?vvdebug and are remembered", () => {
+      localStorage.clear();
+      window.history.replaceState(null, "", "/cabinet");
+      expect(readVvMode()).toBe("page");
+      expect(readVvDebug()).toBe(false);
+      window.history.replaceState(null, "", "/cabinet?vvdebug=1&vvmode=fixed");
+      expect(readVvDebug()).toBe(true);
+      expect(readVvMode()).toBe("fixed");
+      window.history.replaceState(null, "", "/cabinet");
+      expect(readVvDebug()).toBe(true);
+      expect(readVvMode()).toBe("fixed");
+      window.history.replaceState(null, "", "/cabinet?vvdebug=0");
+      expect(readVvDebug()).toBe(false);
+      expect(readVvMode()).toBe("page");
+      window.history.replaceState(null, "", "/");
     });
   });
 });
