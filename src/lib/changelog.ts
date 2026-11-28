@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.105",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "На главной странице появился блок «Весь кабинет»: разделы кабинета со скриншотами, листаются вкладками и свайпом",
+      ],
+      en: [
+        "The home page has a new \"The whole cabinet\" block: cabinet sections with screenshots, switched by tabs or a swipe",
+      ],
+    },
+  },
+  {
     version: "1.104",
     date: "2026-11-28",
     bullets: {
