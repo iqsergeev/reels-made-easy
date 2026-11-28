@@ -13,6 +13,8 @@ export type AccountFacts = {
   reels: number;
   socials: number;
   autopilot: boolean;
+  /** Автопилот открыт: распаковка, первые ролики и этап оплаты пройдены (autopilot_unlocked). Пока нет - его не предлагаем. */
+  autopilotUnlocked: boolean;
   /** Ролики в графике (ещё не вышли). */
   planned: number;
   published: number;
@@ -75,7 +77,7 @@ export function nextStep(f: AccountFacts): NextStep {
   if (f.reels === 0) return pick("first_reel");
   if (f.socials === 0) return pick("socials");
   if (f.planned === 0 && f.published === 0) return pick("schedule");
-  if (!f.autopilot) return pick("autopilot");
+  if (!f.autopilot && f.autopilotUnlocked) return pick("autopilot");
   if (f.planned === 0) return pick("fill_week");
   if (f.published > 0) return pick("stats");
   return pick("fresh_backings");

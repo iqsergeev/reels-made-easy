@@ -9,7 +9,7 @@ import type { AutopilotPanelState } from "./AutopilotPanel";
 
 export type GalleryHooksAutopilot = Pick<
   AutopilotPanelState,
-  "enabled" | "available" | "tomorrowReady" | "tomorrowNeeded" | "busy"
+  "enabled" | "available" | "locked" | "tomorrowReady" | "tomorrowNeeded" | "busy"
 > & {
   onEnable: () => void;
   onOpen: () => void;
@@ -72,7 +72,13 @@ export function GalleryHooksStep({
       {/* data-sticky-cta: пока этот блок на экране, плашку «Оформить подписку» не дублируем снизу. */}
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center" data-sticky-cta="">
         {autopilot?.available &&
-          (autopilot.enabled ? (
+          (autopilot.locked ? (
+            // Закрыт: кнопки «Включить» нет, только статус и подсказка, что откроет автопилот.
+            <div className="min-w-0" data-testid="gallery-autopilot-locked">
+              <AutopilotStatusIndicator state={autopilot} onOpen={autopilot.onOpen} />
+              <p className="text-[13px] leading-snug text-muted-foreground">{t.backings.autopilotLockedHint}</p>
+            </div>
+          ) : autopilot.enabled ? (
             <AutopilotStatusIndicator state={autopilot} onOpen={autopilot.onOpen} />
           ) : (
             <Button

@@ -2,6 +2,7 @@
 import type { CabinetDict } from "./ru";
 import type { NicheId } from "../cabinet-content";
 import { DEMO_LIMIT_MESSAGE, parseDemoOverflowMessage } from "../demo-limit";
+import { AUTOPILOT_LOCKED_EN, AUTOPILOT_LOCKED_RU } from "../autopilot-gate";
 
 const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
 const reelWord = (n: number) => plural(n, "reel", "reels");
@@ -35,6 +36,7 @@ const SERVER_ERRORS: Record<string, string> = {
     "Videos are uploaded, but the build couldn't be started. Please try again.",
   [DEMO_LIMIT_MESSAGE]:
     "Your demo is over: the three free clips have been used. Subscribe to keep making reels.",
+  [AUTOPILOT_LOCKED_RU]: AUTOPILOT_LOCKED_EN,
   "Оплата временно недоступна": "Payments are temporarily unavailable",
   "Оплата скоро откроется": "Payments will open soon",
   "С этой почтой оплатить нельзя. Укажи другую почту.":
@@ -619,6 +621,7 @@ export const en: CabinetDict = {
     menuLead: "What works for you in Hitrye Reels",
     autopilot: "Autopilot",
     autopilotHint: "Builds and posts reels for you",
+    autopilotHintLocked: "Opens after unpacking, your first reels and choosing a plan",
     schedule: "Posting schedule",
     scheduleHint: "Media plan",
     onboarding: "Unpacking",
@@ -984,6 +987,10 @@ export const en: CabinetDict = {
     autopilotShortOff: "Autopilot: off",
     autopilotShortWaiting: "Autopilot: waiting",
     autopilotWaitingHeaderAria: "Autopilot is waiting for a subscription. Subscribe",
+    autopilotLockedHint: "Autopilot opens after unpacking, your first reels and choosing a plan",
+    autopilotLockedLabel: "Autopilot locked",
+    autopilotShortLocked: "Autopilot: locked",
+    autopilotLockedAria: "Autopilot is locked: it opens after unpacking, your first reels and choosing a plan",
     autopilotOffConfirmTitle: "Turn off Autopilot?",
     autopilotOffConfirmText: "Reels will be taken off the media plan publish queue. You can publish them yourself.",
     autopilotOffConfirmAction: "Turn off",

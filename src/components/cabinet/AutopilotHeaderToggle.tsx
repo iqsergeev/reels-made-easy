@@ -25,34 +25,46 @@ export function AutopilotHeaderToggle({
   onToggle,
   onOpen,
   onOpenPlan,
+  showLockedHint,
   className,
 }: {
-  state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "busy">;
+  state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "locked" | "busy">;
   onToggle: (enabled: boolean) => void;
   /** Клик по подписи открывает настройки автопилота в «Профиле». */
   onOpen?: () => void;
   /** Если подписки нет, включение открывает выбор тарифа. */
   onOpenPlan?: () => void;
+  /** Показать под переключателем подсказку, почему автопилот закрыт. */
+  showLockedHint?: boolean;
   className?: string;
 }) {
   const t = useT();
   const [confirmOff, setConfirmOff] = useState(false);
   if (!state.available) return null;
 
-  const on = state.enabled;
-  const waiting = Boolean(state.waitingForPlan);
+  const locked = Boolean(state.locked);
+  const on = state.enabled && !locked;
+  const waiting = !locked && Boolean(state.waitingForPlan);
   const busy = Boolean(state.busy);
-  const longLabel = waiting
+  const longLabel = locked
+    ? t.backings.autopilotLockedLabel
+    : waiting
     ? t.backings.autopilotWaitingLabel
     : on
       ? t.backings.autopilotOnLabel
       : t.backings.autopilotOffLabel;
-  const shortLabel = waiting
+  const shortLabel = locked
+    ? t.backings.autopilotShortLocked
+    : waiting
     ? t.backings.autopilotShortWaiting
     : on
       ? t.backings.autopilotShortOn
       : t.backings.autopilotShortOff;
-  const aria = waiting ? t.backings.autopilotWaitingHeaderAria : t.backings.autopilotAria(on);
+  const aria = locked
+    ? t.backings.autopilotLockedAria
+    : waiting
+      ? t.backings.autopilotWaitingHeaderAria
+      : t.backings.autopilotAria(on);
 
   const openHint = () => {
     if (waiting) onOpenPlan?.();
@@ -60,7 +72,7 @@ export function AutopilotHeaderToggle({
   };
 
   const requestChange = (next: boolean) => {
-    if (busy) return;
+    if (busy || locked) return;
     if (waiting && next) {
       onOpenPlan?.();
       return;
@@ -74,9 +86,9 @@ export function AutopilotHeaderToggle({
 
   return (
     <div
-      className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2", className)}
+      className={cn("flex min-w-0 items-center gap-1.5 sm:gap-2", locked && showLockedHint && "flex-wrap", className)}
       data-testid="autopilot-header-toggle"
-      data-state={waiting ? "waiting" : on ? "on" : "off"}
+      data-state={locked ? "locked" : waiting ? "waiting" : on ? "on" : "off"}
     >
       <span
         className={cn(
@@ -98,12 +110,20 @@ export function AutopilotHeaderToggle({
       </button>
       <Switch
         checked={on}
-        disabled={busy}
+        disabled={busy || locked}
         onCheckedChange={requestChange}
         aria-label={aria}
         aria-busy={busy || undefined}
         className="data-[state=checked]:bg-brand"
       />
+      {locked && showLockedHint ? (
+        <p
+          className="w-full min-w-0 basis-full break-words text-[12px] leading-snug text-muted-foreground"
+          data-testid="autopilot-locked-hint"
+        >
+          {t.backings.autopilotLockedHint}
+        </p>
+      ) : null}
       <AlertDialog open={confirmOff} onOpenChange={setConfirmOff}>
         <AlertDialogContent>
           <AlertDialogHeader>

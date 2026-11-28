@@ -77,14 +77,35 @@ export type AutopilotBacking = {
   contentType: string;
 };
 
-async function loadAutopilotFlag(db: Db, userId: string): Promise<{ available: boolean; enabled: boolean }> {
+/**
+ * Открыт ли автопилот для человека: SQL-функция autopilot_unlocked (экспресс-распаковка,
+ * первые ролики, этап оплаты). Не смогли проверить - считаем закрытым.
+ */
+export async function loadAutopilotUnlocked(db: Db, userId: string): Promise<boolean> {
+  const { data, error } = await db.rpc("autopilot_unlocked", { p_user: userId });
+  if (error) {
+    console.error("autopilot unlocked check failed", error.message);
+    return false;
+  }
+  return data === true;
+}
+
+/**
+ * enabled - флаг включён И условия открытия выполнены. Нет строки или нет значения - выключен.
+ * Через это чтение идут сборка, дозаправка воркером, постановка в Zernio и состояние кабинета.
+ */
+async function loadAutopilotFlag(
+  db: Db,
+  userId: string,
+): Promise<{ available: boolean; enabled: boolean; unlocked: boolean }> {
   const { data, error } = await db.from("profiles").select("gallery_autopilot").eq("user_id", userId).maybeSingle();
-  if (error && isMissingColumn(error)) return { available: false, enabled: false };
+  if (error && isMissingColumn(error)) return { available: false, enabled: false, unlocked: false };
   if (error) {
     console.error("gallery autopilot flag failed", error.message);
-    return { available: false, enabled: false };
+    return { available: false, enabled: false, unlocked: false };
   }
-  return { available: true, enabled: data?.gallery_autopilot !== false };
+  const unlocked = await loadAutopilotUnlocked(db, userId);
+  return { available: true, enabled: data?.gallery_autopilot === true && unlocked, unlocked };
 }
 
 

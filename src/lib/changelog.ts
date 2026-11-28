@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.134",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Автопилот теперь выключен, пока ты не прошёл распаковку, не сделал первые ролики и не дошёл до выбора тарифа",
+        "Когда автопилот закрыт, переключатель недоступен, а рядом подсказка, что нужно сделать",
+      ],
+      en: [
+        "Autopilot now stays off until you finish unpacking, make your first reels and reach choosing a plan",
+        "While Autopilot is locked, its switch is disabled and a hint tells you what to do next",
+      ],
+    },
+  },
+  {
     version: "1.133",
     date: "2026-11-29",
     bullets: {

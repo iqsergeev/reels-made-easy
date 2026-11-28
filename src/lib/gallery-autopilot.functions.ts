@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMissingRpc } from "./reel-batches.functions";
-import { cancelScheduledAutoPublish, loadAutopilotFlag, loadTomorrowBuffer, loadAutopilotLibrary, loadUnassembledAutopilotItems, runGalleryAutopilot } from "./gallery-autopilot.server";
+import { AUTOPILOT_LOCKED_RU, isAutopilotLockedError } from "./autopilot-gate";
+import { cancelScheduledAutoPublish, loadAutopilotFlag, loadAutopilotUnlocked, loadTomorrowBuffer, loadAutopilotLibrary, loadUnassembledAutopilotItems, runGalleryAutopilot } from "./gallery-autopilot.server";
 
 const langSchema = z.enum(["ru", "en"]);
 
@@ -22,9 +23,17 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ enabled: z.boolean(), lang: langSchema.optional() }).parse(d))
   .handler(async ({ data, context }) => {
+    // Включить можно только после экспресс-распаковки, первых роликов и этапа оплаты.
+    // Проверка стоит и здесь, и в самой функции базы (set_profile_gallery_autopilot, триггер на profiles).
+    if (data.enabled && !(await loadAutopilotUnlocked(context.supabase, context.userId))) {
+      return { ok: false as const, available: true as const, locked: true as const, error: AUTOPILOT_LOCKED_RU };
+    }
     const { error } = await context.supabase.rpc("set_profile_gallery_autopilot", { p_enabled: data.enabled });
     if (error) {
       if (isMissingRpc(error)) return { ok: false as const, available: false as const };
+      if (isAutopilotLockedError(error)) {
+        return { ok: false as const, available: true as const, locked: true as const, error: AUTOPILOT_LOCKED_RU };
+      }
       console.error("save gallery autopilot failed", error.message);
       return { ok: false as const, available: true as const, error: "Не удалось сохранить настройку. Попробуй ещё раз." };
     }

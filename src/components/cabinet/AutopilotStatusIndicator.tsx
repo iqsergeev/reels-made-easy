@@ -11,13 +11,14 @@ export function AutopilotStatusIndicator({
   onOpen,
   className,
 }: {
-  state: Pick<AutopilotPanelState, "enabled" | "available" | "tomorrowReady" | "tomorrowNeeded" | "waitingForPlan">;
+  state: Pick<AutopilotPanelState, "enabled" | "available" | "tomorrowReady" | "tomorrowNeeded" | "waitingForPlan" | "locked">;
   onOpen: () => void;
   className?: string;
 }) {
   const t = useT();
   if (!state.available) return null;
-  const on = state.enabled;
+  const locked = Boolean(state.locked);
+  const on = state.enabled && !locked;
   const waiting = on && Boolean(state.waitingForPlan);
   const showBuffer = on && !waiting && state.tomorrowNeeded > 0;
   return (
@@ -25,7 +26,7 @@ export function AutopilotStatusIndicator({
       type="button"
       data-testid="autopilot-indicator"
       onClick={onOpen}
-      aria-label={waiting ? t.backings.autopilotWaitingAria : t.backings.autopilotIndicatorAria(on)}
+      aria-label={locked ? t.backings.autopilotLockedAria : waiting ? t.backings.autopilotWaitingAria : t.backings.autopilotIndicatorAria(on)}
       className={cn(
         "flex min-w-0 max-w-[760px] flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg py-1 text-left",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -33,7 +34,7 @@ export function AutopilotStatusIndicator({
       )}
     >
       <span className="text-[13px] font-semibold leading-tight">
-        {waiting ? t.backings.autopilotWaitingLabel : on ? t.backings.autopilotOnLabel : t.backings.autopilotOffLabel}
+        {locked ? t.backings.autopilotLockedLabel : waiting ? t.backings.autopilotWaitingLabel : on ? t.backings.autopilotOnLabel : t.backings.autopilotOffLabel}
       </span>
       {showBuffer && (
         <span className="text-[13px] leading-tight text-muted-foreground">

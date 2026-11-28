@@ -32,7 +32,7 @@ export type OnbShellNav = {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   autopilot?:
     | {
-        state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "busy">;
+        state: Pick<AutopilotPanelState, "enabled" | "available" | "waitingForPlan" | "locked" | "busy">;
         onToggle: (enabled: boolean) => void;
         onOpen?: () => void;
         onOpenPlan?: () => void;
@@ -228,11 +228,11 @@ export function BotsPanel({
           <Row
             icon={<Zap className="size-4" aria-hidden="true" />}
             label={T.autopilot}
-            hint={ap?.state.available ? T.autopilotHint : T.afterOnboarding}
+            hint={ap?.state.available ? (ap.state.locked ? T.autopilotHintLocked : T.autopilotHint) : T.afterOnboarding}
             trailing={
               ap?.state.available ? (
                 <AutopilotHeaderToggle
-                  className="shrink-0 [&>button:not([role=switch])]:hidden [&>span]:hidden"
+                  className="shrink-0 [&>button:not([role=switch])]:hidden [&>span]:hidden [&>p]:hidden"
                   state={ap.state}
                   onToggle={ap.onToggle}
                   {...(ap.onOpen ? { onOpen: ap.onOpen } : {})}
