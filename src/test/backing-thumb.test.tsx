@@ -33,7 +33,7 @@ describe("backing posters (0030)", () => {
     const { container } = render(<BackingThumb backing={{ path: `${U}/a.mov`, url: "https://s/v.mov?token=1" }} />);
     const video = container.querySelector("video")!;
     expect(video.getAttribute("preload")).toBe("metadata");
-    expect(video.getAttribute("src")).toBe("https://s/v.mov?token=1#t=0.001");
+    expect(video.getAttribute("src")).toBe("https://s/v.mov?token=1#t=0.1");
     expect(video.getAttribute("crossorigin")).toBe("anonymous");
   });
 

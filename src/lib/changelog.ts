@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.112",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "У готового ролика в чате снова видна обложка, а не чёрный кадр",
+        "Предложение подписки в чате целиком видно над полем ввода, кнопка больше не прячется под ним",
+      ],
+      en: [
+        "A finished reel in the chat shows its cover again, not a black frame",
+        "The subscription offer in the chat stays fully visible above the input, the button is no longer hidden under it",
+      ],
+    },
+  },
+  {
     version: "1.111",
     date: "2026-11-28",
     bullets: {

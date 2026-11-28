@@ -12,6 +12,7 @@ export function ReelPosterPreview({
   controls,
   autoPlay,
   className,
+  fallbackTitle,
 }: {
   outputId: string;
   src: string;
@@ -19,6 +20,7 @@ export function ReelPosterPreview({
   controls?: boolean;
   autoPlay?: boolean;
   className?: string;
+  fallbackTitle?: string | undefined;
 }) {
   const onPoster = useReelPosterSaver(outputId, posterUrl);
   return (
@@ -29,6 +31,7 @@ export function ReelPosterPreview({
       {...(controls !== undefined ? { controls } : {})}
       {...(autoPlay !== undefined ? { autoPlay } : {})}
       {...(className !== undefined ? { className } : {})}
+      {...(fallbackTitle !== undefined ? { fallbackTitle } : {})}
     />
   );
 }

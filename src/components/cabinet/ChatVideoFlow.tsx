@@ -502,8 +502,14 @@ function ChatVideoCard({ video, selected, onToggle }: { video: ChatVideo; select
       aria-label={F.videoAria(video.hook)}
       data-testid="chat-video-card"
     >
-      <div className="aspect-[9/16] bg-stage">
-        <ReelPosterPreview outputId={video.id} src={video.url} posterUrl={video.posterUrl} />
+      <div className="aspect-[9/16] bg-muted">
+        <ReelPosterPreview
+          outputId={video.id}
+          src={video.url}
+          posterUrl={video.posterUrl}
+          controls={false}
+          fallbackTitle={video.hook}
+        />
       </div>
       <figcaption className="space-y-2 p-2.5">
         <p className="line-clamp-2 text-[13px] font-medium leading-snug">{video.hook}</p>

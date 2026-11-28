@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { POSTER_MAX_BYTES, parsePosterDataUrl, posterPath, posterSize } from "@/lib/reel-poster";
+import { POSTER_MAX_BYTES, parsePosterDataUrl, pixelsLookBlack, posterPath, posterSize } from "@/lib/reel-poster";
 import { ReadyReelPreview } from "@/components/cabinet/ReadyReelPreview";
 
 afterEach(cleanup);
@@ -41,27 +41,58 @@ describe("reel poster helpers", () => {
   });
 });
 
+describe("pixelsLookBlack", () => {
+  it("treats a nearly black buffer as unusable cover", () => {
+    const dark = new Uint8ClampedArray(16 * 16 * 4);
+    expect(pixelsLookBlack(dark)).toBe(true);
+    const light = new Uint8ClampedArray(16 * 16 * 4);
+    for (let i = 0; i < light.length; i += 4) {
+      light[i] = 200;
+      light[i + 1] = 180;
+      light[i + 2] = 40;
+      light[i + 3] = 255;
+    }
+    expect(pixelsLookBlack(light)).toBe(false);
+  });
+});
+
 describe("ReadyReelPreview", () => {
   it("with a poster shows the picture and does not preload the video", () => {
     const { container } = render(<ReadyReelPreview src="https://x/v.mp4" poster="https://x/p.jpg" controls={false} />);
     const video = container.querySelector("video")!;
+    const img = container.querySelector("img[data-reel-poster]")!;
+    expect(img).toHaveAttribute("src", "https://x/p.jpg");
     expect(video.getAttribute("poster")).toBe("https://x/p.jpg");
     expect(video.getAttribute("preload")).toBe("none");
     expect(video.getAttribute("crossorigin")).toBeNull();
     expect(video).toHaveAttribute("data-reel-thumb");
   });
 
-  it("without a poster loads the first frame, shows a skeleton, and asks to save the frame", () => {
+  it("without a poster loads the first frame, shows a hook fallback, and asks to save the frame", () => {
     const onPoster = vi.fn();
-    const { container } = render(<ReadyReelPreview src="https://x/v.mp4" controls={false} onPoster={onPoster} />);
+    const { container } = render(
+      <ReadyReelPreview src="https://x/v.mp4" controls={false} onPoster={onPoster} fallbackTitle="Квартира нравится?" />,
+    );
     const video = container.querySelector("video")!;
     expect(video.getAttribute("preload")).toBe("metadata");
     expect(video.getAttribute("crossorigin")).toBe("anonymous");
     expect(video.getAttribute("src")).toContain("#t=");
     expect(video.className).toMatch(/animate-pulse/);
+    expect(container.querySelector("[data-reel-fallback]")?.textContent).toContain("Квартира нравится?");
     fireEvent.loadedData(video);
     expect(video.className).not.toMatch(/animate-pulse/);
     expect(video).toHaveAttribute("data-loaded", "1");
+    expect(container.querySelector("[data-reel-fallback]")).toBeNull();
+  });
+
+  it("if the poster image fails, falls back to the video frame", () => {
+    const { container } = render(<ReadyReelPreview src="https://x/v.mp4" poster="https://x/missing.jpg" controls={false} />);
+    const img = container.querySelector("img[data-reel-poster]")!;
+    fireEvent.error(img);
+    const video = container.querySelector("video")!;
+    expect(container.querySelector("img[data-reel-poster]")).toBeNull();
+    expect(video.getAttribute("preload")).toBe("metadata");
+    expect(video.getAttribute("src")).toContain("#t=");
   });
 
   it("the watch dialog (autoplay) keeps the usual player", () => {

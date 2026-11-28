@@ -129,6 +129,12 @@ describe("bottom bar sits right above the iOS keyboard", () => {
       expect(block).toContain("overflow-y: visible");
       expect(block).toMatch(/\[data-testid="cabinet-shell"\] \{\s*position: relative;/);
       expect(block).toMatch(/\[data-testid="onb-composer"\] \{\s*position: sticky;\s*bottom: 0;/);
+      expect(block).toContain("padding-bottom: var(--onb-composer-h");
+      expect(block).toContain("margin-top: calc(-1 * var(--onb-composer-h");
+      expect(block).toContain("scroll-padding-bottom: var(--onb-composer-h");
+      const flow = readFileSync("src/components/cabinet/ChatVideoFlow.tsx", "utf8");
+      expect(flow).toContain("controls={false}");
+      expect(flow).toContain("fallbackTitle={video.hook}");
       const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
       expect(cab).toContain('root.setAttribute("data-chatdoc", "")');
       expect(cab).toContain('data-testid="cabinet-column"');
