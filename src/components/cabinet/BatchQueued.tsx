@@ -60,6 +60,10 @@ export function BatchQueued({
         {processing ? t.queue.building : t.queue.queued}
       </h1>
 
+      <p role="status" className="mt-2 text-[15px] text-muted-foreground">
+        {t.queue.assembling(batches.reduce((n, b) => n + Math.max(1, b.sourceCount), 0))} {t.queue.assemblingNote}
+      </p>
+
       <ul className="mt-6 space-y-3">
         {batches.map((b, i) => {
           const position = batches.slice(0, i).filter((x) => x.status === "queued").length + 1;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Download, LoaderCircle, RotateCcw, Send, CalendarPlus, Upload, X } from "lucide-react";
+import { Check, Download, LoaderCircle, Play, RotateCcw, Send, CalendarPlus, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -15,6 +15,9 @@ import type { ReachBacking } from "@/lib/reach-section.functions";
 import type { BackingLibrary } from "./SharedBackings";
 import { BackingThumb } from "./BackingThumb";
 import { ReelPosterPreview } from "./ReelPosterPreview";
+import { SaveVideoLink } from "./SaveVideoLink";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { readableReelName } from "@/lib/saved-video";
 import { PaywallCard } from "./PaywallCard";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
@@ -23,6 +26,8 @@ import { ChatVideoTimelineCtx } from "./chat-video-timeline-ctx";
 
 /** Как часто спрашиваем статус роликов в работе. */
 const POLL_MS = 8000;
+/** Через сколько без обновления переподписываем ссылки (они живут час). */
+const LINK_REFRESH_MS = 40 * 60 * 1000;
 /** Сколько своих подложек показываем на выбор в чате. */
 const PICK_MAX = 6;
 
@@ -98,6 +103,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
     [setJobs],
   );
 
+  const lastFetchRef = useRef(0);
   const batchIds = jobs.map((j) => j.batchId).filter((id): id is string => Boolean(id));
   const pendingIds = batchIds.filter((id) => {
     const st = batches[id]?.status;
@@ -112,6 +118,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
       try {
         const res = await load({ data: { batchIds: ids.slice(-CHAT_JOBS_MAX) } });
         if (!res.ok) return;
+        lastFetchRef.current = Date.now();
         setBatches((prev) => {
           const next = { ...prev };
           for (const b of res.batches) next[b.id] = b;
@@ -134,6 +141,22 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
     const id = setInterval(() => void fetchBatches(ids), POLL_MS);
     return () => clearInterval(id);
   }, [pendingKey, fetchBatches]);
+
+  // Подписанные ссылки живут час: вернулся на вкладку позже - переподписываем, иначе превью и «Сохранить» протухнут.
+  useEffect(() => {
+    if (!idsKey) return;
+    const refreshStale = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastFetchRef.current > LINK_REFRESH_MS) {
+        void fetchBatches(idsKey.split(","));
+      }
+    };
+    const timer = setInterval(refreshStale, 60_000);
+    document.addEventListener("visibilitychange", refreshStale);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshStale);
+    };
+  }, [idsKey, fetchBatches]);
 
   // Готовый ролик: кабинет тоже обновляем (библиотека, демо-лимит).
   const readyCount = batchIds.filter((id) => batches[id]?.status === "ready").length;
@@ -484,9 +507,10 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
 
 ChatVideoFlow.wrapsTimeline = true;
 
-function ChatVideoCard({ video, selected, onToggle }: { video: ChatVideo; selected: boolean; onToggle: () => void }) {
+export function ChatVideoCard({ video, selected, onToggle }: { video: ChatVideo; selected: boolean; onToggle: () => void }) {
   const t = useT();
   const F = t.chatFlow;
+  const [watching, setWatching] = useState(false);
   const published = video.publishStatus === "published";
   const scheduled = Boolean(video.scheduledFor) && !published;
   return (
@@ -498,42 +522,67 @@ function ChatVideoCard({ video, selected, onToggle }: { video: ChatVideo; select
       aria-label={F.videoAria(video.hook)}
       data-testid="chat-video-card"
     >
-      <div className="aspect-[9/16] bg-muted">
+      <button
+        type="button"
+        aria-label={`${t.calendar.watch}: ${video.hook}`}
+        onClick={() => setWatching(true)}
+        className="relative block aspect-[9/16] w-full cursor-pointer overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="chat-video-watch"
+      >
         <ReelPosterPreview
           outputId={video.id}
           src={video.url}
           posterUrl={video.posterUrl}
           controls={false}
+          className="pointer-events-none"
           fallbackTitle={video.hook}
         />
-      </div>
+        <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/15">
+          <span className="flex size-11 items-center justify-center rounded-full bg-black/70 text-white">
+            <Play className="size-5 fill-current" aria-hidden="true" />
+          </span>
+        </span>
+      </button>
+      <Dialog open={watching} onOpenChange={setWatching}>
+        <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
+          <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
+          <div className="aspect-[9/16] max-h-[70vh] w-full overflow-hidden rounded-md bg-black">
+            {watching && <ReelPosterPreview outputId={video.id} src={video.url} posterUrl={video.posterUrl} autoPlay />}
+          </div>
+          {video.hook ? <p className="text-[13px] font-semibold leading-snug">{video.hook}</p> : null}
+          <SaveVideoLink
+            url={video.downloadUrl}
+            name={readableReelName(video.hook)}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border px-4 text-[13px] font-semibold transition-colors hover:border-foreground"
+          >
+            <Download className="size-4" aria-hidden="true" /> {F.download}
+          </SaveVideoLink>
+        </DialogContent>
+      </Dialog>
       <figcaption className="space-y-2 p-2.5">
         <p className="line-clamp-2 text-[13px] font-medium leading-snug">{video.hook}</p>
         {(published || scheduled) && (
           <p className="text-[12px] text-muted-foreground">{published ? F.publishedNote : F.scheduledNote}</p>
         )}
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            aria-pressed={selected}
-            onClick={onToggle}
-            className={cn(
-              "inline-flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors",
-              selected ? "border-foreground bg-foreground text-background" : "border-border hover:border-foreground",
-            )}
-          >
-            {selected && <Check className="size-3.5" aria-hidden="true" />}
-            {selected ? F.selected : F.select}
-          </button>
-          <a
-            href={video.downloadUrl}
-            aria-label={F.download}
-            title={F.download}
-            className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
-          >
-            <Download className="size-4" aria-hidden="true" />
-          </a>
-        </div>
+        <button
+          type="button"
+          aria-pressed={selected}
+          onClick={onToggle}
+          className={cn(
+            "inline-flex h-9 w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors",
+            selected ? "border-foreground bg-foreground text-background" : "border-border hover:border-foreground",
+          )}
+        >
+          {selected && <Check className="size-3.5" aria-hidden="true" />}
+          {selected ? F.selected : F.select}
+        </button>
+        <SaveVideoLink
+          url={video.downloadUrl}
+          name={readableReelName(video.hook)}
+          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full border border-border text-[13px] font-semibold text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+        >
+          <Download className="size-4" aria-hidden="true" /> {F.download}
+        </SaveVideoLink>
       </figcaption>
     </figure>
   );

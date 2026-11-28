@@ -57,6 +57,8 @@ import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
+import { SaveVideoLink } from "./SaveVideoLink";
+import { readableReelName } from "@/lib/saved-video";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { PlatformIcon, type HandleAccount } from "./AccountHandle";
 
@@ -335,7 +337,7 @@ export function CalendarReelCard({
             <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} />
           ) : null}
           {item.url ? (
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/20">
+            <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/20">
               <span className="flex size-10 items-center justify-center rounded-full bg-black/70 text-white">
                 <Play className="size-5 fill-current" aria-hidden="true" />
               </span>
@@ -377,9 +379,9 @@ export function CalendarReelCard({
                 )}
                 {(item.downloadUrl || item.url) && (
                   <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[12px]">
-                    <a href={item.downloadUrl || item.url} download="reel.mp4" target="_blank" rel="noreferrer">
+                    <SaveVideoLink url={item.downloadUrl || item.url} name={readableReelName(item.hook)}>
                       <Download aria-hidden="true" /> {t.calendar.download}
-                    </a>
+                    </SaveVideoLink>
                   </Button>
                 )}
                 {onDelete && !deleteBlocked && !confirmDelete && (
@@ -463,7 +465,7 @@ export function CalendarReelCard({
           <button
             type="button"
             aria-label={t.calendar.watch}
-            className="absolute inset-0 flex items-center justify-center bg-black/25"
+            className="absolute inset-0 z-[2] flex items-center justify-center bg-black/25"
             onClick={() => setWatching(true)}
           >
             <span className="flex size-8 items-center justify-center rounded-full bg-black/70 text-white">
@@ -672,9 +674,9 @@ export function CalendarReelCard({
           )}
           {(item.downloadUrl || item.url) && (
             <Button asChild variant="outline" size="sm" className="h-8 px-2.5 text-[12px]">
-              <a href={item.downloadUrl || item.url} download="reel.mp4" target="_blank" rel="noreferrer">
+              <SaveVideoLink url={item.downloadUrl || item.url} name={readableReelName(item.hook)}>
                 <Download aria-hidden="true" /> {t.calendar.download}
-              </a>
+              </SaveVideoLink>
             </Button>
           )}
           {onDelete && !deleteBlocked && !confirmDelete && (

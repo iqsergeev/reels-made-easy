@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { VIDEO_PREVIEW_RETRY_TIME, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
 import { capturePosterFrame, posterImageLooksBlack } from "@/lib/reel-poster";
+import { mediaPathKey } from "@/lib/saved-video";
 import { cn } from "@/lib/utils";
 
 const SKELETON_MAX_MS = 8000;
@@ -12,12 +13,64 @@ const SKELETON_MAX_MS = 8000;
  * не оставляет чёрный кадр с большой кнопкой Play). Видео до нажатия не грузим (preload="none").
  * Постер сломался, истёк или оказался чёрным - как без постера.
  * Постера нет: фрагмент #t=0.1 и seek после metadata (без этого Safari на телефоне
- * часто оставляет чёрный кадр); если кадр ещё чёрный - пробуем 0.5 с. Первый годный
- * кадр один раз снимаем в JPEG и отдаём в onPoster. Пока кадра нет - заглушка с хуком,
- * не чёрный прямоугольник.
+ * часто оставляет чёрный кадр). Показывающее видео грузится БЕЗ CORS - так кадр виден в любом
+ * браузере. Кадр для сохранения снимает отдельное скрытое видео с CORS (hook useRemotePoster):
+ * если оно не смогло, превью всё равно работает. Пока кадра нет (или видео не загрузилось) -
+ * заглушка с хуком, не пустой и не чёрный прямоугольник. Подписанная ссылка меняется при каждом
+ * обновлении списка - пока путь файла тот же, держим первую рабочую, чтобы видео не перезагружалось.
  */
+/** Один раз снимает кадр отдельным скрытым видео с CORS. Любой сбой - тихо, без влияния на показ. */
+function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: string) => void) | undefined) {
+  const cb = useRef(onPoster);
+  cb.current = onPoster;
+  useEffect(() => {
+    if (!enabled || typeof document === "undefined") return;
+    const video = document.createElement("video");
+    let done = false;
+    let retried = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      video.removeAttribute("src");
+      video.load();
+    };
+    const timer = window.setTimeout(finish, 15000);
+    const snap = () => {
+      if (done) return;
+      const dataUrl = capturePosterFrame(video);
+      if (dataUrl) {
+        finish();
+        cb.current?.(dataUrl);
+      } else if (!retried) {
+        retried = true;
+        try {
+          video.currentTime = VIDEO_PREVIEW_RETRY_TIME;
+        } catch {
+          finish();
+        }
+      } else finish();
+    };
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.crossOrigin = "anonymous";
+    video.addEventListener("seeked", snap);
+    video.addEventListener("loadeddata", () => {
+      try {
+        video.currentTime = VIDEO_PREVIEW_TIME;
+      } catch {
+        snap();
+      }
+    });
+    video.addEventListener("error", finish);
+    video.src = src;
+    return finish;
+  }, [src, enabled]);
+}
+
 export function ReadyReelPreview({
-  src,
+  src: rawSrc,
   className,
   controls = true,
   autoPlay = false,
@@ -39,29 +92,58 @@ export function ReadyReelPreview({
   fallbackTitle?: string | undefined;
 }) {
   const thumb = !autoPlay;
+  // Ссылка перевыпущена, а файл тот же: оставляем рабочую, иначе видео грузится заново и кадр мигает.
+  const [src, setSrc] = useState(rawSrc);
+  const [failed, setFailed] = useState(false);
+  const keyRef = useRef(mediaPathKey(rawSrc));
+  useEffect(() => {
+    const key = mediaPathKey(rawSrc);
+    if (key !== keyRef.current || (failed && rawSrc !== src)) {
+      keyRef.current = key;
+      setSrc(rawSrc);
+      setFailed(false);
+    }
+  }, [rawSrc, src, failed]);
   const [posterOk, setPosterOk] = useState(Boolean(poster));
   const posterFirst = thumb && Boolean(poster) && posterOk;
   const capture = thumb && !posterFirst && Boolean(onPoster);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
-  const captured = useRef(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const retried = useRef(false);
+  useRemotePoster(src, capture, onPoster);
 
   useEffect(() => {
     setPosterOk(Boolean(poster));
     setReady(false);
     setPlaying(false);
-    captured.current = false;
     retried.current = false;
   }, [poster, src]);
 
   // Постер - обычная картинка: «скелет» снимаем, когда она загрузилась и не чёрная.
-  // Без постера iPhone может не грузить видео до нажатия - пульсацию не держим дольше 8 секунд.
+  // Без постера: если метаданные пришли, а кадр браузер не нарисовал (iPhone до нажатия) - через 8 секунд
+  // убираем заглушку, видео остаётся с кнопкой просмотра. Если видео вообще не пришло - заглушка с хуком остаётся.
   useEffect(() => {
     if (!thumb) return;
-    const stop = window.setTimeout(() => setReady(true), SKELETON_MAX_MS);
+    const stop = window.setTimeout(() => {
+      const v = videoRef.current;
+      if (posterFirst || (v && v.readyState >= 1)) setReady(true);
+    }, SKELETON_MAX_MS);
     return () => window.clearTimeout(stop);
-  }, [thumb, src, poster, posterOk]);
+  }, [thumb, src, poster, posterOk, posterFirst]);
+
+  const onVideoError = useCallback(() => {
+    // Ссылка могла устареть или сеть мигнула: один повтор, дальше - заглушка с хуком.
+    if (!retried.current) {
+      retried.current = true;
+      window.setTimeout(() => {
+        const v = videoRef.current;
+        if (v) v.load();
+      }, 1500);
+      return;
+    }
+    setFailed(true);
+  }, []);
 
   const onPosterImg = useCallback((event: SyntheticEvent<HTMLImageElement>) => {
     const src = event.currentTarget.currentSrc || event.currentTarget.src;
@@ -79,17 +161,6 @@ export function ReadyReelPreview({
     probe.src = src;
   }, []);
 
-  const grab = useCallback(
-    (video: HTMLVideoElement) => {
-      if (!capture || captured.current || video.readyState < 2) return;
-      const dataUrl = capturePosterFrame(video);
-      if (!dataUrl) return;
-      captured.current = true;
-      onPoster?.(dataUrl);
-    },
-    [capture, onPoster],
-  );
-
   const showFirstFrame = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const video = event.currentTarget;
     if (video.currentTime + 0.01 < VIDEO_PREVIEW_TIME) {
@@ -101,36 +172,7 @@ export function ReadyReelPreview({
     }
   }, []);
 
-  const onLoadedData = useCallback(
-    (event: SyntheticEvent<HTMLVideoElement>) => {
-      setReady(true);
-      const video = event.currentTarget;
-      if (video.currentTime >= VIDEO_PREVIEW_TIME && !video.seeking) grab(video);
-    },
-    [grab],
-  );
-
-  const onSeeked = useCallback(
-    (event: SyntheticEvent<HTMLVideoElement>) => {
-      const video = event.currentTarget;
-      if (captured.current) return;
-      const snapped = capture ? capturePosterFrame(video) : "ok";
-      if (!snapped && !retried.current) {
-        retried.current = true;
-        try {
-          video.currentTime = VIDEO_PREVIEW_RETRY_TIME;
-        } catch {
-          // ignore
-        }
-        return;
-      }
-      if (snapped && snapped !== "ok") {
-        captured.current = true;
-        onPoster?.(snapped);
-      }
-    },
-    [capture, onPoster],
-  );
+  const onFrame = useCallback(() => setReady(true), []);
 
   // Без пульта (календарь, чат): тап по превью — пуск/пауза без звука.
   const togglePlay = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
@@ -143,7 +185,7 @@ export function ReadyReelPreview({
     event.currentTarget.muted = false;
   }, []);
 
-  const showFallback = thumb && !posterFirst && !ready;
+  const showFallback = thumb && !posterFirst && (!ready || failed);
   const showPosterImg = thumb && posterFirst && Boolean(poster) && !playing;
 
   return (
@@ -174,18 +216,18 @@ export function ReadyReelPreview({
         />
       )}
       <video
+        ref={videoRef}
         src={posterFirst ? src : videoPreviewSrc(src)}
         poster={posterFirst ? poster : undefined}
         muted
         playsInline
         preload={posterFirst ? "none" : "metadata"}
-        // Снять кадр в canvas можно только с CORS (хранилище его отдаёт).
-        crossOrigin={capture ? "anonymous" : undefined}
         controls={controls}
         autoPlay={autoPlay}
         onLoadedMetadata={autoPlay || posterFirst ? undefined : showFirstFrame}
-        onLoadedData={thumb ? onLoadedData : undefined}
-        onSeeked={capture ? onSeeked : undefined}
+        onLoadedData={thumb ? onFrame : undefined}
+        onSeeked={thumb ? onFrame : undefined}
+        onError={onVideoError}
         onPlay={(event) => {
           setPlaying(true);
           if (controls && !autoPlay) unmuteOnPlay(event);
