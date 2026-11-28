@@ -183,7 +183,7 @@ export function useVisualViewportVars(pathname: string): void {
           badge = document.createElement("div");
           badge.setAttribute("data-testid", "vv-debug");
           badge.style.cssText =
-            "position:fixed;left:4px;top:40%;z-index:2147483647;padding:4px 6px;border-radius:6px;background:rgba(220,0,90,.85);color:#fff;font:11px/1.3 ui-monospace,monospace;white-space:pre;pointer-events:auto";
+            "position:absolute;left:4px;top:0;z-index:2147483647;padding:4px 6px;border-radius:6px;background:rgba(220,0,90,.85);color:#fff;font:11px/1.3 ui-monospace,monospace;white-space:pre;pointer-events:auto";
           badge.addEventListener("click", () => {
             const next = VV_MODES[(VV_MODES.indexOf(mode) + 1) % VV_MODES.length]!;
             setVvMode(next);
@@ -191,6 +191,8 @@ export function useVisualViewportVars(pathname: string): void {
           });
           document.body.appendChild(badge);
         }
+        // В координатах документа от верха видимой области: плашку видно при любом сдвиге iOS.
+        badge.style.top = `${Math.round(pageTop) + 64}px`;
         const shell = document.querySelector("[data-testid=cabinet-shell]")?.getBoundingClientRect();
         badge.textContent =
           `mode ${mode} (тап - сменить)\n` +
