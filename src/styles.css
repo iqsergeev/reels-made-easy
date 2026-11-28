@@ -313,6 +313,14 @@
 .cinematic-site .rounded-xl,
 .cinematic-site .rounded-\[2rem\] { border-radius: 8px; }
 .cinematic-site .eyebrow { color: var(--brand); }
+@keyframes hero-autopilot-on {
+  from { transform: translateX(0); }
+  to { transform: translateX(1.75rem); }
+}
+.hero-autopilot-knob-intro {
+  animation: hero-autopilot-on 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }

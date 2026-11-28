@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.119",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "На первом экране главной теперь оффер про автопилот: включил - система сама ведёт контент",
+      ],
+      en: [
+        "The first screen of the home page now offers Autopilot: turn it on, and the system runs your content for you",
+      ],
+    },
+  },
+  {
     version: "1.118",
     date: "2026-11-29",
     bullets: {

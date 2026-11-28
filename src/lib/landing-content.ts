@@ -8,24 +8,13 @@ const ru = {
   heroAlt: "Сервис превращает видео из галереи в готовые Reels",
   eyebrow: "Для тех, кто устал снимать",
   titleA: "Хитрые",
-  subtitle: "Получай охваты и новых подписчиков",
+  subtitle: "Главное - включи автопилот",
+  heroToggle: "Автопилот",
+  heroToggleOn: "Автопилот включён",
+  heroToggleOff: "Автопилот выключен",
+  heroLead: "Система ведёт контент за тебя",
   heroText:
-    "Загрузи ролики из галереи, а сервис добавит хуки-заголовки под твоё направление и сам опубликует их по расписанию.",
-  heroPoints: [
-    {
-      lead: "База из 1000+ трендовых роликов*",
-      rest: "бери готовое, что уже набирает охваты",
-    },
-    {
-      lead: "Экспертные ролики по одной фотографии",
-      rest: "без камеры и света",
-    },
-    {
-      lead: "Без съёмок и монтажа",
-      rest: "с твоим голосом",
-    },
-  ],
-  heroNote: "*новые ролики добавляются постоянно",
+    "Пишет хуки под твоё направление, собирает ролики из твоих подложек и публикует их в Instagram и TikTok по расписанию - руками ничего делать не надо.",
   grabMagic: "Начать бесплатно",
   codeWord: "Кодовое слово:",
   codeValue: "РИЛС",
@@ -254,7 +243,8 @@ const ru = {
   // Demo
   demoHeading: "Видео из галереи создаются на автопилоте",
   // В примере 10 хуков накладываются на 3 подложки: каждая пара даёт один ролик, всего 30.
-  demoLead: "Смотри пример: ты загрузил 3 подложки и 10 хуков - и у тебя уже 30 готовых рилс к выкладке.",
+  demoLead:
+    "Смотри пример: ты загрузил 3 подложки и 10 хуков - и у тебя уже 30 готовых рилс к выкладке.",
   demoHooks: "10 хуков",
   demoHooksSub: "тексты, которые цепляют",
   demoBacks: "3 подложки",
@@ -301,24 +291,13 @@ const en: Content = {
   heroAlt: "The service turns videos from your camera roll into ready-made Reels",
   eyebrow: "For anyone tired of filming",
   titleA: "Clever",
-  subtitle: "Get reach and new followers",
+  subtitle: "The main thing - turn on Autopilot",
+  heroToggle: "Autopilot",
+  heroToggleOn: "Autopilot is on",
+  heroToggleOff: "Autopilot is off",
+  heroLead: "The system runs your content for you",
   heroText:
-    "Upload clips from your gallery, and the service will add hook titles for your focus and publish them on a schedule.",
-  heroPoints: [
-    {
-      lead: "A library of 1000+ trending reels*",
-      rest: "take ready-made clips that already get reach",
-    },
-    {
-      lead: "Expert reels from a single photo",
-      rest: "no camera or lights",
-    },
-    {
-      lead: "No filming or editing",
-      rest: "with your voice",
-    },
-  ],
-  heroNote: "*new reels are added all the time",
+    "It writes hooks for your focus, builds reels from your clips and publishes them to Instagram and TikTok on schedule - you don't have to do it by hand.",
   grabMagic: "Start free",
   codeWord: "Code word:",
   codeValue: "REELS",
@@ -364,7 +343,7 @@ const en: Content = {
   tourSlides: [
     {
       tab: "Chat",
-      text: "Describe what you do in one sentence - the assistant suggests your **focus and hooks**, and the \"Create video\" button starts the build. You can **dictate by voice**.",
+      text: 'Describe what you do in one sentence - the assistant suggests your **focus and hooks**, and the "Create video" button starts the build. You can **dictate by voice**.',
     },
     {
       tab: "Unpacking",
@@ -546,7 +525,8 @@ const en: Content = {
   justPaid: () => "just subscribed",
   hide: "Hide",
   demoHeading: "Videos from your gallery are created on autopilot",
-  demoLead: "See an example: you uploaded 3 clips and 10 hooks - and you already have 30 ready Reels to post.",
+  demoLead:
+    "See an example: you uploaded 3 clips and 10 hooks - and you already have 30 ready Reels to post.",
   demoHooks: "10 hooks",
   demoHooksSub: "texts that grab attention",
   demoBacks: "3 clips",
