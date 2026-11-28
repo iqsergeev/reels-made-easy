@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.135",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Экспресс-распаковка в новом порядке: после ответа я называю твоё направление и прошу загрузить 1-3 подложки, а хуки показываю уже под эти видео",
+        "После хуков - следующее задание по состоянию аккаунта: собрать ролик, подключить соцсети и так далее - в чате на сайте и в Telegram-боте",
+        "Предложение подключить Telegram появляется сразу после твоего первого ответа",
+      ],
+      en: [
+        "Express unpacking in a new order: after your answer I name your focus and ask for 1-3 backing videos, then show hooks for those videos",
+        "After the hooks - the next task based on your account: build a reel, connect socials and so on - in the site chat and the Telegram bot",
+        "The offer to connect Telegram appears right after your first answer",
+      ],
+    },
+  },
+  {
     version: "1.134",
     date: "2026-11-29",
     bullets: {

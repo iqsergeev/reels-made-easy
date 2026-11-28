@@ -33,6 +33,8 @@ export const ONB_STEPS = [
   "refine",
   "results",
   "focus",
+  /** Экспресс: после направления - загрузить 1-3 подложки, только потом хуки. */
+  "backings",
 ] as const;
 export type OnbStep = (typeof ONB_STEPS)[number];
 
@@ -95,7 +97,27 @@ export type OnbDirection = {
   subtype: string;
   source: "ai" | "keywords" | "user";
   confirmed: boolean;
+  /** Направление человеческими словами («фитнес для девушек после родов») - для текста в чате. */
+  label?: string;
 };
+
+export const ONB_DIRECTION_LABEL_MAX = 80;
+
+/** Экспресс: сколько подложек просим до хуков (от 1 до 3). */
+export const ONB_BACKINGS_MAX = 3;
+
+/** Понятное направление для текста: одна строка, короткое тире, без точки в конце. */
+export function cleanDirectionLabel(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const v = raw
+    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.!?;:,]+$/, "")
+    .slice(0, ONB_DIRECTION_LABEL_MAX)
+    .trim();
+  return v ? v.charAt(0).toLowerCase() + v.slice(1) : "";
+}
 
 export type OnbScript = {
   title: string;
@@ -148,6 +170,8 @@ export type OnbState = {
   full: boolean;
   /** Когда бесплатному показали предложение полной распаковки после готовых роликов (один раз). */
   upsellAt?: string;
+  /** Экспресс: подложки загружены, человек перешёл к хукам. */
+  backingsAt?: string;
   /** Когда бесплатному после трёх готовых роликов предложили подписку ради полной распаковки (один раз). */
   upsellReelsAt?: string;
 };
@@ -195,6 +219,9 @@ function answered(state: OnbState, step: OnbStep): boolean {
       return state.refineDone;
     case "results":
       return Boolean(state.completedAt);
+    case "backings":
+      // Старые экспресс-распаковки (до шага подложек) уже завершены - их не возвращаем назад.
+      return Boolean(state.backingsAt || state.completedAt);
     default:
       return Boolean(state.answers[step as OnbTextStep]);
   }
@@ -221,7 +248,7 @@ export function needsTone(state: OnbState): boolean {
  * сказал «Нет, другое» (направление не подтверждено и источник не он сам).
  */
 export function onbPath(state: OnbState): OnbStep[] {
-  if (state.tier === "free") return ["focus", "results"];
+  if (state.tier === "free") return ["focus", "backings", "results"];
   const path: OnbStep[] = [];
   // Текст бесплатного шага «направление» закрывает «кто ты», чтобы не спрашивать одно и то же.
   if (state.answers.who || !state.answers.focus) path.push("who");
@@ -323,7 +350,9 @@ export type OnbAction =
   | { type: "restart" }
   /** Подписчик продолжает бесплатный чат: расширенная распаковка с уже данных ответов. */
   | { type: "extend" }
-  | { type: "mark_full"; full: boolean };
+  | { type: "mark_full"; full: boolean }
+  /** Экспресс: подложки загружены (сервер проверил, что есть хотя бы одна) - показываем хуки. */
+  | { type: "backings_done"; at: string };
 
 /** Один ход чата. Состояние не мутируем. */
 export function onbReduce(state: OnbState, action: OnbAction): OnbState {
@@ -397,13 +426,17 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
       return {
         ...state,
         results: action.results,
-        step: "results",
+        // Экспресс: хуки готовы, но показываем их после подложек.
+        step: state.tier === "free" && !state.backingsAt && !state.completedAt ? "backings" : "results",
         full:
           state.tier === "paid" &&
           (action.results.headlines.length > 0 || action.results.scripts.length > 0),
       };
     case "mark_full":
       return { ...state, full: action.full };
+    case "backings_done":
+      if (state.tier !== "free" || state.backingsAt) return state;
+      return next({ ...state, backingsAt: action.at });
     case "extend": {
       if (state.tier !== "paid") return state;
       const answers = { ...state.answers };
@@ -555,6 +588,8 @@ export type Loose = Partial<
     | "focus"
     | "tier"
     | "full"
+    | "label"
+    | "backingsAt"
     | "items",
     unknown
   >
@@ -793,6 +828,8 @@ export function parseOnboardingState(raw: unknown): OnbState {
         source: d.source === "ai" || d.source === "user" ? d.source : "keywords",
         confirmed: d.confirmed === true,
       };
+      const label = cleanDirectionLabel(d.label);
+      if (label) direction.label = label;
     }
   }
   const state: OnbState = {
@@ -816,6 +853,7 @@ export function parseOnboardingState(raw: unknown): OnbState {
   if (typeof o.upsellAt === "string" && o.upsellAt) state.upsellAt = o.upsellAt.slice(0, 40);
   if (typeof o.upsellReelsAt === "string" && o.upsellReelsAt)
     state.upsellReelsAt = o.upsellReelsAt.slice(0, 40);
+  if (typeof o.backingsAt === "string" && o.backingsAt) state.backingsAt = o.backingsAt.slice(0, 40);
   // Шаг, до которого человек ещё не дошёл, не открываем: продолжаем с первого без ответа.
   const pending = firstPending(state);
   const path = onbPath(state);

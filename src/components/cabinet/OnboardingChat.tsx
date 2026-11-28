@@ -64,6 +64,7 @@ import {
   type OnbState,
   type OnbStep,
   type OnbTextStep,
+  ONB_BACKINGS_MAX,
 } from "@/lib/onboarding-chat";
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import { HELP_TURN_PENDING_MS, rewriteReplyText } from "@/lib/chat-help-turns";
@@ -82,6 +83,7 @@ import { VoiceDictationButton } from "./VoiceDictationButton";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { ChatSectionText } from "./ChatSectionText";
 import { chatHasAnswer, setChatAnswered } from "./telegram-status";
+import { getChatNextStep, type ChatNextStep } from "@/lib/next-step.functions";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 
 type ChatHelpTurn = {
@@ -118,7 +120,9 @@ export type OnboardingChatProps = {
   /** Тесты: начальное состояние без сервера. */
   initialState?: OnbState;
   /** «Создать видео» под хуком: ролик собирается прямо в чате (вкладка «Чат»). */
-  onCreateVideo?: ((hook: ChatHook) => void) | undefined;
+  onCreateVideo?: ((hook: ChatHook, backingPath?: string) => void) | undefined;
+  /** Экспресс: подложки человека и кнопка загрузки (шаг «загрузи 1-3 подложки» перед хуками). */
+  backings?: { items: { path: string; name: string }[]; onUpload: () => void } | undefined;
   /** Сообщения кабинета после итогов: сборка роликов, готовые видео, подписка. */
   children?: ReactNode;
   /** Вместо шестерёнки слева от поля: кнопка «Загрузить» с подложками (вкладка «Чат»). */
@@ -152,6 +156,48 @@ export type ComposeRequest = {
  */
 const bubbleBase =
   "w-fit min-w-0 max-w-[80%] whitespace-pre-line break-words [word-break:normal] rounded-3xl px-4 py-2.5 text-[15px] leading-snug";
+
+/**
+ * Следующее задание после итогов распаковки - по состоянию аккаунта (подложки, первый ролик, соцсети…).
+ * Обновляется при возврате на вкладку: загрузил подложки - задание сменится.
+ */
+function NextTaskBubble({
+  refreshKey,
+  onOpenSection,
+}: {
+  refreshKey: string;
+  onOpenSection?: ((id: ChatSectionId) => void) | undefined;
+}) {
+  const [task, setTask] = useState<ChatNextStep>(null);
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      void getChatNextStep()
+        .then((s) => {
+          if (alive) setTask(s);
+        })
+        .catch(() => {});
+    load();
+    const onFocus = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      alive = false;
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [refreshKey]);
+  if (!task) return null;
+  return (
+    <div data-testid="chat-next-task" data-step={task.id}>
+      <BotBubble>
+        <ChatSectionText text={task.text} onOpen={onOpenSection} />
+      </BotBubble>
+    </div>
+  );
+}
 
 /** Сообщение бота: просто текст слева, без пузыря - как в мессенджерах с ИИ. */
 export function BotBubble({ children, className }: { children: ReactNode; className?: string }) {
@@ -385,14 +431,25 @@ function HookVariant({
   item,
   t,
   onCreate,
+  backing,
 }: {
   item: ChatHook;
   t: CabinetDict;
-  onCreate?: ((item: ChatHook) => void) | undefined;
+  onCreate?: ((item: ChatHook, backingPath?: string) => void) | undefined;
+  /** Экспресс: подложка, на которую ляжет этот хук. */
+  backing?: { label: string; path: string } | undefined;
 }) {
   const copyText = item.caption ? `${item.text}\n\n${item.caption}` : item.text;
   return (
     <li className="pl-0.5" data-testid="chat-hook">
+      {backing && (
+        <p
+          className="mb-0.5 min-w-0 truncate text-[12px] font-semibold uppercase tracking-wide text-muted-foreground"
+          data-testid="chat-hook-backing"
+        >
+          {backing.label}
+        </p>
+      )}
       <p className="font-medium">{item.text}</p>
       {item.caption ? (
         <div className="mt-1.5 rounded-xl bg-muted/60 p-2.5">
@@ -412,7 +469,7 @@ function HookVariant({
             type="button"
             size="sm"
             className="h-10 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background hover:bg-foreground/90"
-            onClick={() => onCreate(item)}
+            onClick={() => (backing ? onCreate(item, backing.path) : onCreate(item))}
           >
             <Clapperboard aria-hidden="true" />
             {t.chatFlow.createVideo}
@@ -433,8 +490,11 @@ function Results({
   extend,
   onExtend,
   onCreate,
+  tied,
 }: {
-  onCreate?: ((item: ChatHook) => void) | undefined;
+  onCreate?: ((item: ChatHook, backingPath?: string) => void) | undefined;
+  /** Экспресс: подложки, к которым по очереди привязаны хуки. */
+  tied?: { label: string; path: string }[] | undefined;
   results: OnbResults;
   t: CabinetDict;
   assumptions: boolean;
@@ -462,8 +522,14 @@ function Results({
         <section className="rounded-2xl border border-border bg-card p-3.5">
           <h3 className="text-[15px] font-semibold">{R.hooks}</h3>
           <ol className="mt-2 list-decimal space-y-3 pl-5 text-[15px]">
-            {results.hooks.map((h) => (
-              <HookVariant key={h.text} item={h} t={t} onCreate={onCreate} />
+            {results.hooks.map((h, i) => (
+              <HookVariant
+                key={h.text}
+                item={h}
+                t={t}
+                onCreate={onCreate}
+                backing={tied?.length ? tied[i % tied.length] : undefined}
+              />
             ))}
           </ol>
         </section>
@@ -571,6 +637,7 @@ export function OnboardingChat({
   onClose,
   onOpenPlan,
   nav,
+  backings,
   initialState,
   onReady,
   onCreateVideo,
@@ -882,6 +949,14 @@ export function OnboardingChat({
     });
   };
 
+  // Экспресс: загружено три подложки - сразу к хукам (меньше - человек сам жмёт «Показать хуки»).
+  const backingsAuto = useRef(false);
+  useEffect(() => {
+    if (!state || busy || state.step !== "backings" || backingsAuto.current) return;
+    if ((backings?.items.length ?? 0) < ONB_BACKINGS_MAX) return;
+    backingsAuto.current = true;
+    void act({ type: "backings_done" }, t.onboardingChat.typing);
+  }, [state, busy, backings?.items.length]);
   // Во вкладке «Чат» кнопки «Готово» нет: когда хуки готовы, сохраняем результат сами.
   useEffect(() => {
     if (
@@ -890,6 +965,7 @@ export function OnboardingChat({
       busy ||
       !state.results ||
       !state.direction?.confirmed ||
+      state.step !== "results" ||
       state.completedAt
     )
       return;
@@ -986,8 +1062,13 @@ export function OnboardingChat({
         return variant === "tab" ? C.q.directionAsk : C.q.directionPick;
       case "refine":
         return verdictText();
+      case "backings":
+        return C.q.backings(state.direction?.label ?? "");
       case "results":
-        return state.results ? C.q.results : C.q.generating;
+        if (!state.results) return C.q.generating;
+        if (state.tier === "free" && state.backingsAt) return C.q.resultsBackings;
+        // Перед хуками - понятное направление словами человека, если оно определено.
+        return state.direction?.label ? C.q.resultsDirection(state.direction.label) : C.q.results;
       default:
         return C.q[s];
     }
@@ -1107,6 +1188,8 @@ export function OnboardingChat({
         return;
       }
       if (!textStep) return;
+      // Плашка Telegram - сразу после отправки первого ответа, не дожидаясь хуков.
+      setChatAnswered(true);
       void act(
         { type: "answer", step: textStep, text: v.slice(0, ONB_ANSWER_MAX) },
         C.typing,
@@ -1264,6 +1347,7 @@ export function OnboardingChat({
   // В экспрессе вступление само просит написать, чем занимаешься: отдельного вопроса нет.
   const leadAsks = (s: OnbStep) => state.tier === "free" && s === "focus";
   const currentQuestion = question(step);
+  const backingCount = backings?.items.length ?? 0;
   const questionKey = `${step}|${currentQuestion}`;
   if (firstQuestionRef.current === null) firstQuestionRef.current = questionKey;
   const animateQuestion = firstQuestionRef.current !== questionKey;
@@ -1452,6 +1536,30 @@ export function OnboardingChat({
             )}
           </div>
         )}
+        {!busy && step === "backings" && backings && (
+          <div className="space-y-2 pt-1" data-testid="onb-backings">
+            {backingCount > 0 && (
+              <p className="text-[14px] text-muted-foreground" data-testid="onb-backings-count">
+                {C.q.backingsCount(backingCount)}
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2" role="group" aria-label={C.q.backingsUpload}>
+              {backingCount < ONB_BACKINGS_MAX && (
+                <Chip onClick={backings.onUpload} disabled={disabled}>
+                  {backingCount ? C.q.backingsMore : C.q.backingsUpload}
+                </Chip>
+              )}
+              {backingCount > 0 && (
+                <Chip
+                  onClick={() => void act({ type: "backings_done" }, C.typing)}
+                  disabled={disabled}
+                >
+                  {C.q.backingsContinue}
+                </Chip>
+              )}
+            </div>
+          </div>
+        )}
         {!busy && step === "links" && (
           <div className="flex flex-wrap gap-2 pt-1">
             <Chip
@@ -1602,7 +1710,20 @@ export function OnboardingChat({
               extend={state.tier === "paid" && !state.full && Boolean(state.completedAt)}
               onExtend={() => void act({ type: "extend" }, C.q.extend)}
               onCreate={variant === "tab" ? onCreateVideo : undefined}
+              tied={
+                state.tier === "free" && state.backingsAt && backings?.items.length
+                  ? backings.items
+                      .slice(0, ONB_BACKINGS_MAX)
+                      .map((b, i) => ({ label: C.q.backingFor(i + 1, b.name), path: b.path }))
+                  : undefined
+              }
             />
+            {variant === "tab" && state.completedAt && !busy && (
+              <NextTaskBubble
+                refreshKey={`${state.results.generatedAt}|${state.completedAt}`}
+                onOpenSection={nav?.onOpenSection}
+              />
+            )}
             {!busy && variant !== "tab" && (
               <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:flex-wrap">
                 <Button

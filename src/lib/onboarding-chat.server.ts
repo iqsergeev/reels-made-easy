@@ -731,6 +731,7 @@ export async function generateFreeOnboarding(
     niche: import("./cabinet-content").NicheId;
     subtype: string;
     source: "ai" | "keywords";
+    label?: string;
   };
   hooks: OnbHook[];
 }> {
@@ -750,21 +751,23 @@ export async function generateFreeOnboarding(
         `Ты определяешь направление автора Reels и пишешь простые хуки. ${lang === "en" ? "Write hooks and captions in English." : "Хуки и описания пиши по-русски."}`,
         "Направление - строго одно из: realty, mlm, blog.",
         "Подтип: realty - realtor или broker; blog - personal, psychologist, tarot или короткое своё слово; mlm - пусто.",
+        `label - направление человека понятными словами, 2-7 слов, со строчной буквы, без точки, ${lang === "en" ? "in English" : "по-русски"}: что он делает и для кого, по его же словам (например «фитнес для девушек после родов», «окрашивание волос в Казани»). Не общая категория вроде «блог».`,
         NO_FAKE_RU,
         CAPTION_RULES_RU,
         "Не выдумывай факты. Только короткое тире «-».",
       ].join(" "),
       input: [
         `Человек написал про своё направление: ${focus}`,
-        "Верни JSON: niche, subtype, hooks - 5 объектов {hook, caption}, hook до 120 знаков.",
+        "Верни JSON: niche, subtype, label, hooks - 5 объектов {hook, caption}, hook до 120 знаков.",
       ].join("\n"),
       schema: {
         type: "object",
         additionalProperties: false,
-        required: ["niche", "subtype", "hooks"],
+        required: ["niche", "subtype", "label", "hooks"],
         properties: {
           niche: { type: "string", enum: ["realty", "mlm", "blog"] },
           subtype: { type: "string" },
+          label: { type: "string" },
           hooks: {
             type: "array",
             items: {
@@ -778,6 +781,8 @@ export async function generateFreeOnboarding(
       },
     });
     const { isNicheId, cleanSubtype } = await import("./cabinet-content");
+    const { cleanDirectionLabel } = await import("./onboarding-chat");
+    const label = cleanDirectionLabel(parsed.label);
     const niche = isNicheId(parsed.niche) ? parsed.niche : fallbackDir.niche;
     const raw = typeof parsed.subtype === "string" ? parsed.subtype : "";
     const hooks = uniqHooks(
@@ -792,6 +797,7 @@ export async function generateFreeOnboarding(
         niche,
         subtype: cleanSubtype(niche, raw),
         source: isNicheId(parsed.niche) ? "ai" : "keywords",
+        ...(label ? { label } : {}),
       },
       hooks: hooks.length >= 3 ? hooks : hooks.length ? hooks : await fallbackHooks(),
     };

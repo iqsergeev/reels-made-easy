@@ -317,7 +317,7 @@ describe("free and paid onboarding modes", () => {
   it("asks only for the direction in the free chat", () => {
     const s = applyOnboardingTier(ONB_START, false);
     expect(s.tier).toBe("free");
-    expect(onbPath(s)).toEqual(["focus", "results"]);
+    expect(onbPath(s)).toEqual(["focus", "backings", "results"]);
     expect(firstPending(s)).toBe("focus");
   });
 
@@ -357,11 +357,39 @@ describe("free and paid onboarding modes", () => {
     expect(onbPath(next)).toContain("what");
   });
 
+  it("express: after the direction - the backings step, hooks only after backings_done", () => {
+    let s = applyOnboardingTier(ONB_START, false);
+    s = onbReduce(s, { type: "answer", step: "focus", text: "Я фитнес-тренер" });
+    s = onbReduce(s, { type: "detected", direction: { niche: "blog", subtype: "фитнес", source: "ai", label: "фитнес для мам" } });
+    s = onbReduce(s, { type: "confirm" });
+    s = onbReduce(s, {
+      type: "results",
+      results: { headlines: [], hooks: [{ text: "Хук", caption: "" }], scripts: [], checks: [], generatedAt: "x" },
+    });
+    expect(s.step).toBe("backings");
+    expect(s.direction?.label).toBe("фитнес для мам");
+    expect(firstPending(s)).toBe("backings");
+    s = onbReduce(s, { type: "backings_done", at: "2026-11-29T00:00:00Z" });
+    expect(s.step).toBe("results");
+    expect(s.backingsAt).toBe("2026-11-29T00:00:00Z");
+    // Сохранённое состояние переживает разбор: шаг подложек не теряется и не пропускается.
+    expect(parseOnboardingState(JSON.parse(JSON.stringify(s))).step).toBe("results");
+    expect(parseOnboardingState(JSON.parse(JSON.stringify(s))).direction?.label).toBe("фитнес для мам");
+  });
+
+  it("old finished express chats (before the backings step) are not sent back", () => {
+    let s = applyOnboardingTier(ONB_START, false);
+    s = { ...s, step: "results", answers: { focus: "риелтор" }, completedAt: "2026-11-01T00:00:00Z",
+      direction: { niche: "realty", subtype: "realtor", source: "ai", confirmed: true },
+      results: { headlines: [], hooks: [{ text: "Хук", caption: "" }], scripts: [], checks: [], generatedAt: "x" } };
+    expect(parseOnboardingState(JSON.parse(JSON.stringify(s))).step).toBe("results");
+  });
+
   it("restart of a free chat starts at the direction question", () => {
     const s = applyOnboardingTier(ONB_START, false);
     const r = onbReduce(s, { type: "restart" });
     expect(r.tier).toBe("free");
     expect(r.step).toBe("focus");
-    expect(onbPath(r)).toEqual(["focus", "results"]);
+    expect(onbPath(r)).toEqual(["focus", "backings", "results"]);
   });
 });
