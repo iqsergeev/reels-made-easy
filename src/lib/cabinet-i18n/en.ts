@@ -329,15 +329,26 @@ export const en: CabinetDict = {
     unavailable: "Unpacking will be available soon. Try a bit later.",
     banner: {
       title: "Do your unpacking",
-      text: "Without it I can't fit hooks and scripts to you, and new reels won't be built. 5 short steps.",
-      textAutopilot: "Autopilot keeps working as before; new builds open after the unpacking.",
+      text: "The express unpacking is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
+      textAutopilot: "Autopilot keeps working as before; new builds open after the express unpacking.",
       cta: "Do the unpacking",
       badge: "Do your unpacking",
     },
     gate: {
-      title: "Full unpacking first",
-      text: "I build new reels, hooks and scripts for you - that needs the full unpacking: 5 short steps about you, your audience and competitors.",
+      title: "Express unpacking first",
+      text: "I build reels, hooks and scripts for you. Tell me in the chat what you do - I'll pick your direction and hooks, and you can build your first three reels.",
       cta: "Do the unpacking",
+    },
+    paywall: {
+      lead: "5 short steps about you, your audience and competitors - available with a subscription.",
+      title: "Full unpacking - with a subscription",
+      points: [
+        "I'll analyze your audience: pains, desires, doubts and their own words",
+        "I'll find how you differ from competitors",
+        "Hooks, headlines and scripts will be built on it - and as many reels as you want",
+      ],
+      express: "The express unpacking already works for free: your direction and first hooks from the chat.",
+      cta: "Subscribe",
     },
   },
 
@@ -475,7 +486,7 @@ export const en: CabinetDict = {
 
   onboardingChat: {
     title: "Let's get to know you",
-    lead: "A few questions and I'll prepare headlines, hooks and scripts for you. I'll ask about your audience and competitors in the full unpacking.",
+    lead: "This is the full unpacking: a few questions and I'll prepare headlines, hooks and scripts for you.",
     leadFree: "I'll analyze you now and make your express unpacking: your focus and the first hooks for you.",
     botName: "Hitrye Reels",
     progress: (p: number) => `${p}% done`,
@@ -495,7 +506,7 @@ export const en: CabinetDict = {
     q: {
       who: "Hi! Who are you? Tell me in a few words what you do.",
       focus: "Hi! What is your focus? Tell me in your own words what you do.",
-      extend: "With a subscription I'll prepare headlines, hooks and scripts that fit your audience more closely. We'll continue from what you already told me.",
+      extend: "With a subscription we can do the full unpacking - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
       generatingFree: "Analyzing you and putting together your express unpacking…",
       what: "What do you sell: a service, a product, or do you just run a blog for now?",
       whom: "Who needs it? Describe your audience.",
@@ -590,6 +601,7 @@ export const en: CabinetDict = {
       upsell: "With a subscription we'll do the full unpacking - and the hooks will 100% fit your audience",
       upsellButton: "Subscribe",
       extendButton: "Continue the full unpacking",
+      upsellAfterReels: "Want the full unpacking to make as many reels as you like? Subscribe",
       upsellAfterVideo:
         "Want the full unpacking and a full analysis? Switch to the paid version - we'll perfect your headlines, hooks and scripts, and your conversion will be super.",
     },

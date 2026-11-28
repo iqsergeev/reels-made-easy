@@ -9,23 +9,44 @@ vi.mock("@/lib/unpack.functions", () => ({
   saveUnpackDraft: vi.fn(async () => ({ ok: true })),
 }));
 
-/** Строка profiles для requireUnpack: меняем в тестах. */
+/** Строки для requireUnpack: profiles, onboarding_chats и число сборок - меняем в тестах. */
 let profileRow: Record<string, unknown> | null = null;
 let profileError: { code?: string; message?: string } | null = null;
+let chatRow: Record<string, unknown> | null = null;
+let batchCount = 0;
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
-    from: () => ({
+    from: (table: string) => ({
       select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: profileRow, error: profileError }) }),
+        eq: () => {
+          const single =
+            table === "profiles"
+              ? { data: profileRow, error: profileError }
+              : table === "onboarding_chats"
+                ? { data: chatRow, error: null }
+                : { data: null, error: null };
+          const head = {
+            data: null,
+            error: null,
+            count: table === "reel_batches" ? batchCount : 0,
+          };
+          return Object.assign(Promise.resolve(head), { maybeSingle: async () => single });
+        },
       }),
     }),
   },
 }));
 
-import { UnpackBanner, UnpackGateCard, UnpackScreenView } from "@/components/cabinet/UnpackScreen";
+import {
+  UnpackBanner,
+  UnpackGateCard,
+  UnpackPaywall,
+  UnpackScreenView,
+} from "@/components/cabinet/UnpackScreen";
 import { LangProvider } from "@/lib/i18n";
 import {
   EMPTY_UNPACK_ANSWERS,
+  expressDone,
   freshHooks,
   parseUnpackProfile,
   unpackAnswersReady,
@@ -75,17 +96,39 @@ afterEach(() => {
   cleanup();
   profileRow = null;
   profileError = null;
+  chatRow = null;
+  batchCount = 0;
 });
 
-describe("full unpacking is mandatory", () => {
-  it("blocks only when the migration exists and the unpacking is not confirmed", () => {
+const NO_FULL = { unpack_answers: null, unpack_profile: null, unpack_completed_at: null };
+
+describe("express unpacking is enough to build, the full one is optional", () => {
+  it("blocks only when there is not even the express unpacking (and the data was read)", () => {
     expect(unpackBlocks(null)).toBe(false);
-    expect(unpackBlocks({ available: false, done: false })).toBe(false);
-    expect(unpackBlocks({ available: true, done: true })).toBe(false);
-    expect(unpackBlocks({ available: true, done: false })).toBe(true);
+    expect(unpackBlocks({ available: false, express: false, done: false, paid: false })).toBe(
+      false,
+    );
+    expect(unpackBlocks({ available: true, express: true, done: false, paid: false })).toBe(false);
+    expect(unpackBlocks({ available: true, express: false, done: true, paid: true })).toBe(false);
+    expect(unpackBlocks({ available: true, express: false, done: false, paid: true })).toBe(true);
   });
 
-  it("counts as done only with a confirmation and a usable profile", () => {
+  it("express is read from existing data: finished chat, direction + hooks, old builds or the full unpacking", () => {
+    expect(expressDone({})).toBe(false);
+    expect(expressDone({ chatCompletedAt: "2026-11-20T10:00:00Z" })).toBe(true);
+    expect(expressDone({ batches: 3 })).toBe(true);
+    expect(expressDone({ fullDone: true })).toBe(true);
+    expect(
+      expressDone({
+        chatState: { direction: { confirmed: true }, results: { hooks: [{ text: "Хук" }] } },
+      }),
+    ).toBe(true);
+    expect(
+      expressDone({ chatState: { direction: { confirmed: false }, results: { hooks: [] } } }),
+    ).toBe(false);
+  });
+
+  it("full unpacking counts as done only with a confirmation and a usable profile", () => {
     expect(unpackDone({ unpack_completed_at: null, unpack_profile: PROFILE })).toBe(false);
     expect(
       unpackDone({ unpack_completed_at: "2026-11-28", unpack_profile: { summary: "x" } }),
@@ -93,16 +136,28 @@ describe("full unpacking is mandatory", () => {
     expect(unpackDone({ unpack_completed_at: "2026-11-28", unpack_profile: PROFILE })).toBe(true);
   });
 
-  it("server gate: new builds and generation are refused without the unpacking", async () => {
-    profileRow = { unpack_answers: null, unpack_profile: null, unpack_completed_at: null };
+  it("server gate: a brand-new person without express unpacking is refused and sent to the chat", async () => {
+    profileRow = { ...NO_FULL };
     const blocked = await requireUnpack("u1");
     expect(blocked).toEqual(unpackRequiredError("ru"));
-    expect(blocked?.error).toMatch(/полную распаковку/);
+    expect(blocked?.error).toMatch(/экспресс-распаковку/);
   });
 
-  it("server gate: passes after the unpacking", async () => {
+  it("server gate: passes right after the express unpacking in the chat (no full unpacking needed)", async () => {
+    profileRow = { ...NO_FULL };
+    chatRow = { completed_at: "2026-11-20T10:00:00Z", state: {} };
+    await expect(requireUnpack("u1")).resolves.toBeNull();
+  });
+
+  it("server gate: existing users with earlier builds (old express flow on three reels) are not blocked", async () => {
+    profileRow = { ...NO_FULL };
+    batchCount = 3;
+    await expect(requireUnpack("u1")).resolves.toBeNull();
+  });
+
+  it("server gate: passes after the full unpacking", async () => {
     profileRow = {
-      unpack_answers: null,
+      ...NO_FULL,
       unpack_profile: PROFILE,
       unpack_completed_at: "2026-11-28T10:00:00Z",
     };
@@ -214,6 +269,8 @@ const baseState: UnpackState = {
   ok: true,
   available: true,
   done: false,
+  express: true,
+  paid: true,
   answers: { ...EMPTY_UNPACK_ANSWERS, about: "риелтор в Казани" },
   profile: null,
   completedAt: null,
@@ -262,7 +319,22 @@ describe("unpacking screen", () => {
     expect(onConfirm).toHaveBeenCalled();
   });
 
-  it("banner and the blocked-build card lead to the unpacking", () => {
+  it("free user on the full unpacking sees the subscription offer with a way to «Подписка»", () => {
+    const onSubscribe = vi.fn();
+    wrap(<UnpackPaywall onSubscribe={onSubscribe} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная распаковка");
+    expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
+      "Полная распаковка - с подпиской",
+    );
+    expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
+      /Экспресс-распаковка уже работает бесплатно/,
+    );
+    expect(document.body.textContent).not.toMatch(/—|42 ролик|ниш/i);
+    fireEvent.click(screen.getByTestId("unpack-paywall-cta"));
+    expect(onSubscribe).toHaveBeenCalled();
+  });
+
+  it("banner and the blocked-build card lead to the express unpacking", () => {
     const open = vi.fn();
     wrap(
       <>
@@ -272,7 +344,7 @@ describe("unpacking screen", () => {
     );
     expect(screen.getByTestId("unpack-banner")).toHaveTextContent("Сделай распаковку");
     expect(screen.getByTestId("unpack-banner")).toHaveTextContent(/Автопилот продолжает работать/);
-    expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала полная распаковка");
+    expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала экспресс-распаковка");
     fireEvent.click(screen.getByTestId("unpack-banner-cta"));
     fireEvent.click(screen.getByTestId("unpack-gate-cta"));
     expect(open).toHaveBeenCalledTimes(2);

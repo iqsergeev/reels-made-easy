@@ -269,6 +269,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
+    /** Сколько готовых роликов (без нарезки) у человека: после трёх бесплатному один раз предлагаем подписку. */
+    let readyReels = 0;
     let calendar: CabinetCalendarItem[] = [];
     /** false — миграции 0017 ещё нет, свою подпись сохранить нельзя. */
     let calendarCaptionEditable = false;
@@ -311,6 +313,10 @@ export const getCabinetState = createServerFn({ method: "GET" })
         allRows = firstRows;
       }
       if (allRowsError) console.error("cabinet all outputs failed", allRowsError);
+      const cutsIds = new Set(
+        (readyChrono as { id: string; kind?: string | null }[]).filter((b) => b.kind === "cuts").map((b) => b.id),
+      );
+      readyReels = (allRows ?? []).filter((r) => !cutsIds.has(r.batch_id)).length;
       calendarCaptionEditable = captionColumn && !allRowsError;
       const langByBatch = new Map((readyChrono as { id: string; lang?: string }[]).map((b) => [b.id, b.lang === "en" ? "en" : "ru"]));
       type AssetWordRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
@@ -655,6 +661,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       readyBatch: ready ? { ...toBatch(ready), skippedSources: readySkipped } : null,
       outputs,
       totalOutputs,
+      readyReels,
       paymentRequired: needsPayment({ active, usedVideos: usedDemoVideos }),
       usedDemoVideos,
       remainingDemoVideos: remainingDemo,

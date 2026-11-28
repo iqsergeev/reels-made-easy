@@ -9,6 +9,8 @@ export type ChatVideoTimelineApi = {
   paid?: boolean;
   /** Сколько заказов уже дали готовые ролики. */
   readyCount?: number;
+  /** Сколько готовых роликов у человека всего (чат и Студия). */
+  readyReels?: number;
   /** Открыть оплату подписки в чате. */
   openPaywall?: () => void;
 };
