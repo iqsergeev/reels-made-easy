@@ -72,11 +72,7 @@ import {
   type HelpContext,
   type HelpSection,
 } from "@/lib/cabinet-help";
-import {
-  CHAT_HISTORY_AT,
-  CHAT_VIDEOS_AT,
-  orderChatTimeline,
-} from "@/lib/chat-timeline";
+import { CHAT_HISTORY_AT, CHAT_VIDEOS_AT, orderChatTimeline } from "@/lib/chat-timeline";
 import { jobCreatedAt } from "@/lib/chat-jobs";
 import { ChatVideoTimelineCtx, isTimelineHost } from "./chat-video-timeline-ctx";
 import { VoiceDictationButton } from "./VoiceDictationButton";
@@ -244,7 +240,10 @@ export function directionPhrase(t: CabinetDict, niche: NicheId, subtype: string)
   return sub ? `${t.niches[niche].label}, ${sub.toLowerCase()}` : t.niches[niche].label;
 }
 
-function chatDirectionLabel(t: CabinetDict, d: { niche: NicheId; subtype: string; source?: string }): string {
+function chatDirectionLabel(
+  t: CabinetDict,
+  d: { niche: NicheId; subtype: string; source?: string },
+): string {
   if (d.source === "user" && d.subtype && !(d.subtype in t.nicheSubtypes)) return d.subtype;
   return directionPhrase(t, d.niche, d.subtype);
 }
@@ -367,7 +366,11 @@ function CopyIconButton({ text, t }: { text: string; t: CabinetDict }) {
         });
       }}
     >
-      {done ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
+      {done ? (
+        <Check className="size-4" aria-hidden="true" />
+      ) : (
+        <Copy className="size-4" aria-hidden="true" />
+      )}
     </button>
   );
 }
@@ -601,7 +604,9 @@ export function OnboardingChat({
   const doneRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const [helpTurns, setHelpTurns] = useState<ChatHelpTurn[]>([]);
-  const sendRef = useRef<(value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => void>(() => {});
+  const sendRef = useRef<
+    (value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => void
+  >(() => {});
 
   const act = useCallback(
     async (action: Action, label: string, echo?: string): Promise<OnbState | null> => {
@@ -629,21 +634,6 @@ export function OnboardingChat({
     },
     [lang],
   );
-
-  // Предложение полной распаковки: отметку ставим на сервере, чтобы не повторять после перезагрузки.
-  const upsellAsked = useRef(false);
-  const markUpsell = useCallback(() => {
-    if (upsellAsked.current) return;
-    upsellAsked.current = true;
-    const at = new Date().toISOString();
-    setState((s) => (s && !s.upsellAt ? { ...s, upsellAt: at } : s));
-    void onboardingChatAct({ data: { action: { type: "upsell_shown" }, lang } })
-      .then((res) => {
-        const saved = res.ok ? res.state.upsellAt : undefined;
-        if (saved) setState((s) => (s ? { ...s, upsellAt: saved } : s));
-      })
-      .catch(() => undefined);
-  }, [lang]);
 
   // После трёх готовых роликов бесплатному - один раз предложение полной распаковки с подпиской.
   const upsellReelsAsked = useRef(false);
@@ -676,7 +666,9 @@ export function OnboardingChat({
       );
       if (saved.length)
         setHelpTurns((cur) =>
-          [...saved, ...cur.filter((t) => !saved.some((x) => x.id === t.id))].sort((a, b) => a.at - b.at),
+          [...saved, ...cur.filter((t) => !saved.some((x) => x.id === t.id))].sort(
+            (a, b) => a.at - b.at,
+          ),
         );
       if (!res.available) {
         setUnavailable(true);
@@ -789,13 +781,17 @@ export function OnboardingChat({
     if (!el) return;
     scrollingSelf.current = true;
     pinnedToBottom.current = true;
-    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+    if (typeof el.scrollTo === "function")
+      el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
     else el.scrollTop = el.scrollHeight;
     lastScrollTop.current = el.scrollHeight;
     setAway(false);
-    window.setTimeout(() => {
-      scrollingSelf.current = false;
-    }, smooth ? 320 : 50);
+    window.setTimeout(
+      () => {
+        scrollingSelf.current = false;
+      },
+      smooth ? 320 : 50,
+    );
   };
 
   useEffect(() => {
@@ -818,7 +814,6 @@ export function OnboardingChat({
       ro?.disconnect();
     };
     // список сообщений и роликов меняется в children - следим за DOM, не за конкретным шагом
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [variant, state?.step, busy, state?.results, error]);
 
   const finish = (s: OnbState) => {
@@ -838,7 +833,15 @@ export function OnboardingChat({
 
   // Во вкладке «Чат» кнопки «Готово» нет: когда хуки готовы, сохраняем результат сами.
   useEffect(() => {
-    if (variant !== "tab" || !state || busy || !state.results || !state.direction?.confirmed || state.completedAt) return;
+    if (
+      variant !== "tab" ||
+      !state ||
+      busy ||
+      !state.results ||
+      !state.direction?.confirmed ||
+      state.completedAt
+    )
+      return;
     void act({ type: "complete" }, C.typing).then((next) => {
       if (next?.completedAt) finish(next);
     });
@@ -862,7 +865,10 @@ export function OnboardingChat({
   if (loadFailed) {
     return (
       <div
-        className={cn("rounded-lg border border-border bg-card p-5", variant === "tab" && "mx-4 mt-6 sm:mx-auto sm:max-w-[640px]")}
+        className={cn(
+          "rounded-lg border border-border bg-card p-5",
+          variant === "tab" && "mx-4 mt-6 sm:mx-auto sm:max-w-[640px]",
+        )}
         role="alert"
       >
         <p className="font-semibold">{C.loadError}</p>
@@ -875,7 +881,10 @@ export function OnboardingChat({
   if (!state) {
     return (
       <div
-        className={cn("flex items-center gap-3 py-16 text-muted-foreground", variant === "tab" && "mx-auto max-w-[640px] px-4")}
+        className={cn(
+          "flex items-center gap-3 py-16 text-muted-foreground",
+          variant === "tab" && "mx-auto max-w-[640px] px-4",
+        )}
         role="status"
       >
         <LoaderCircle className="size-5 animate-spin" aria-hidden="true" /> {C.typing}
@@ -896,14 +905,16 @@ export function OnboardingChat({
     ? (step as OnbTextStep)
     : null;
   // На итогах поле тоже есть: написанное уходит как уточнение, тексты переписываются.
-  const resultsInput = step === "results" && Boolean(state.results) && Boolean(state.direction?.confirmed);
+  const resultsInput =
+    step === "results" && Boolean(state.results) && Boolean(state.direction?.confirmed);
   const disabled = Boolean(busy) || unavailable;
 
   const question = (s: OnbStep): string => {
     switch (s) {
       case "direction":
         if (!state.direction) return variant === "tab" ? C.q.directionAsk : C.q.directionThinking;
-        if (variant === "tab" && !state.direction.confirmed && state.direction.source !== "user") return C.q.directionAsk;
+        if (variant === "tab" && !state.direction.confirmed && state.direction.source !== "user")
+          return C.q.directionAsk;
         return state.direction.source === "user"
           ? C.q.directionManual(chatDirectionLabel(t, state.direction))
           : C.q.direction(chatDirectionLabel(t, state.direction));
@@ -960,7 +971,11 @@ export function OnboardingChat({
 
   const sendAsHooks = (v: string, restore: (s: OnbState | null) => void) => {
     if (resultsInput && state.tier === "free") {
-      void act({ type: "answer", step: "focus", text: v.slice(0, ONB_ANSWER_MAX) }, C.q.generatingFree, v).then(restore);
+      void act(
+        { type: "answer", step: "focus", text: v.slice(0, ONB_ANSWER_MAX) },
+        C.q.generatingFree,
+        v,
+      ).then(restore);
       return;
     }
     if (step === "refine" || resultsInput) {
@@ -1009,7 +1024,10 @@ export function OnboardingChat({
           return;
         }
         const g = guessDirection(v);
-        const knownMatch = Boolean(g.subtype) && v.trim().length <= 24 && (g.niche === "realty" || g.niche === "mlm");
+        const knownMatch =
+          Boolean(g.subtype) &&
+          v.trim().length <= 24 &&
+          (g.niche === "realty" || g.niche === "mlm");
         const niche = knownMatch ? g.niche : "blog";
         const subtype = knownMatch ? g.subtype : v.slice(0, NICHE_SUBTYPE_MAX);
         void act({ type: "pick", niche, subtype }, C.typing, v).then(restore);
@@ -1036,15 +1054,22 @@ export function OnboardingChat({
     const notAnAnswer = isOffTopicStepMessage(v);
     // После итогов любое сообщение - обычный разговор внизу ленты, шаг «Уточнить» сам не открывается.
     const afterResults = resultsInput;
-    const shouldHelp = Boolean(helpSection && helpSection !== "chat") || notAnAnswer || afterResults;
+    const shouldHelp =
+      Boolean(helpSection && helpSection !== "chat") || notAnAnswer || afterResults;
     // На шаге онбординга после ответа не по теме снова задаём вопрос шага.
-    const followUp = notAnAnswer && !afterResults ? (step === "refine" ? C.q.refineAsk : question(step)) : "";
+    const followUp =
+      notAnAnswer && !afterResults ? (step === "refine" ? C.q.refineAsk : question(step)) : "";
     if (shouldHelp) {
       pinnedToBottom.current = true;
       scrollToBottom(false);
       const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       const at = Date.now();
-      const base: ChatHelpTurn = { id: turnId, at, user: v, ...(helpSection ? { section: helpSection } : {}) };
+      const base: ChatHelpTurn = {
+        id: turnId,
+        at,
+        user: v,
+        ...(helpSection ? { section: helpSection } : {}),
+      };
       const pendingTurn: ChatHelpTurn = { ...base, pending: true };
       // Каждое сообщение и ответ сохраняем на сервере, чтобы после перезагрузки лента была та же.
       const persist = (turn: ChatHelpTurn) => {
@@ -1059,7 +1084,9 @@ export function OnboardingChat({
           followUp && answer.kind === "text" && !answer.text.includes(followUp)
             ? { kind: "text", text: `${answer.text}\n\n${followUp}` }
             : answer;
-        setHelpTurns((cur) => cur.map((turn) => (turn.id === turnId ? { ...base, answer: finished } : turn)));
+        setHelpTurns((cur) =>
+          cur.map((turn) => (turn.id === turnId ? { ...base, answer: finished } : turn)),
+        );
         persist({ ...base, answer: finished });
       };
       setHelpTurns((cur) => [...cur, pendingTurn]);
@@ -1100,7 +1127,10 @@ export function OnboardingChat({
               });
               if (r.ok) {
                 setState(r.state);
-                answerWith({ kind: "text", text: r.reply ?? rewriteReplyText(r.state.results, lang) });
+                answerWith({
+                  kind: "text",
+                  text: r.reply ?? rewriteReplyText(r.state.results, lang),
+                });
               } else {
                 if (r.state) setState(r.state);
                 answerWith({ kind: "text", text: r.error });
@@ -1116,9 +1146,10 @@ export function OnboardingChat({
             submitAnswer();
             return;
           }
-          const answer = res.intent === "hooks" && notAnAnswer
-            ? { kind: "text" as const, text: C.casualReply }
-            : res.answer;
+          const answer =
+            res.intent === "hooks" && notAnAnswer
+              ? { kind: "text" as const, text: C.casualReply }
+              : res.answer;
           answerWith(answer);
         } catch {
           answerWith({ kind: "text", text: C.casualReply });
@@ -1131,7 +1162,6 @@ export function OnboardingChat({
     pinnedToBottom.current = true;
     scrollToBottom(false);
     submitAnswer();
-
   };
   sendRef.current = send;
 
@@ -1193,69 +1223,71 @@ export function OnboardingChat({
       aria-label={C.title}
       data-onboarding-step={step}
     >
-{variant !== "tab" && (
-      <header
-        className={cn(
-          "-mx-4 px-2 pb-2 sm:-mx-5 sm:px-3",
-          variant === "overlay"
-            ? "sticky top-0 z-20 bg-background/95 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur"
-            : "rounded-t-3xl pt-2",
-        )}
-      >
-        <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPanel("bots")}
-            aria-label={S.menu}
-            aria-haspopup="dialog"
-            className={iconBtn}
-          >
-            <Menu className="size-5" aria-hidden="true" />
-          </button>
-          <div className="min-w-0 text-center leading-tight">
-            {eyebrow && (
-              <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                {eyebrow}
-              </div>
-            )}
-            <h2 className="truncate text-[16px] font-semibold">{C.title}</h2>
-          </div>
-          {onClose ? (
-            <button type="button" onClick={onClose} aria-label={C.close} className={iconBtn}>
-              <X className="size-5" aria-hidden="true" />
-            </button>
-          ) : (
-            <span aria-hidden="true" />
+      {variant !== "tab" && (
+        <header
+          className={cn(
+            "-mx-4 px-2 pb-2 sm:-mx-5 sm:px-3",
+            variant === "overlay"
+              ? "sticky top-0 z-20 bg-background/95 pt-[calc(0.5rem+env(safe-area-inset-top))] backdrop-blur"
+              : "rounded-t-3xl pt-2",
           )}
-        </div>
-        <div className="mt-2 flex items-center gap-3 px-2">
-          <div
-            className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progress}
-            aria-label={C.progress(progress)}
-          >
-            <div
-              className="h-full rounded-full bg-foreground transition-[width] duration-300"
-              style={{ width: `${Math.max(4, progress)}%` }}
-            />
+        >
+          <div className="grid grid-cols-[40px_1fr_40px] items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPanel("bots")}
+              aria-label={S.menu}
+              aria-haspopup="dialog"
+              className={iconBtn}
+            >
+              <Menu className="size-5" aria-hidden="true" />
+            </button>
+            <div className="min-w-0 text-center leading-tight">
+              {eyebrow && (
+                <div className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  {eyebrow}
+                </div>
+              )}
+              <h2 className="truncate text-[16px] font-semibold">{C.title}</h2>
+            </div>
+            {onClose ? (
+              <button type="button" onClick={onClose} aria-label={C.close} className={iconBtn}>
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            ) : (
+              <span aria-hidden="true" />
+            )}
           </div>
-          <span className="shrink-0 text-[12px] text-muted-foreground">{C.progress(progress)}</span>
-        </div>
-        {back && !state.completedAt && (
-          <button
-            type="button"
-            onClick={() => goto(back)}
-            disabled={disabled}
-            className="ml-2 mt-1 inline-flex min-h-[32px] cursor-pointer items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden="true" />
-            {C.back}
-          </button>
-        )}
-      </header>
+          <div className="mt-2 flex items-center gap-3 px-2">
+            <div
+              className="h-1 flex-1 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={progress}
+              aria-label={C.progress(progress)}
+            >
+              <div
+                className="h-full rounded-full bg-foreground transition-[width] duration-300"
+                style={{ width: `${Math.max(4, progress)}%` }}
+              />
+            </div>
+            <span className="shrink-0 text-[12px] text-muted-foreground">
+              {C.progress(progress)}
+            </span>
+          </div>
+          {back && !state.completedAt && (
+            <button
+              type="button"
+              onClick={() => goto(back)}
+              disabled={disabled}
+              className="ml-2 mt-1 inline-flex min-h-[32px] cursor-pointer items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+            >
+              <ArrowLeft className="size-3.5" aria-hidden="true" />
+              {C.back}
+            </button>
+          )}
+        </header>
       )}
 
       <div
@@ -1280,7 +1312,10 @@ export function OnboardingChat({
               }
             : undefined
         }
-        className={cn("mt-3 flex-1 space-y-4", variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain")}
+        className={cn(
+          "mt-3 flex-1 space-y-4",
+          variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain",
+        )}
         aria-live="polite"
       >
         {/* Бесплатному вступление «сделаю экспресс-распаковку» остаётся первым сообщением и после ответа. */}
@@ -1556,13 +1591,6 @@ export function OnboardingChat({
           sectionChip={t.chatFlow.sectionChip}
           onOpenCalendarDay={onOpenCalendarDay}
           onOpenSection={nav?.onOpenSection}
-          upsell={{
-            free: state.tier === "free" && !unavailable,
-            at: state.upsellAt ? Date.parse(state.upsellAt) || null : null,
-            text: C.results.upsellAfterVideo,
-            button: C.results.upsellButton,
-            onShown: markUpsell,
-          }}
           upsellReels={{
             free: state.tier === "free" && !unavailable,
             at: state.upsellReelsAt ? Date.parse(state.upsellReelsAt) || null : null,
@@ -1584,7 +1612,10 @@ export function OnboardingChat({
         )}
       >
         {afterHelp ? (
-          <div data-testid="chat-composer-pay" className="mb-2 max-h-[40vh] overflow-y-auto overscroll-contain">
+          <div
+            data-testid="chat-composer-pay"
+            className="mb-2 max-h-[40vh] overflow-y-auto overscroll-contain"
+          >
             {afterHelp}
           </div>
         ) : null}
@@ -1660,7 +1691,9 @@ export function OnboardingChat({
         {composerBelow}
       </div>
       {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}
-      {variant !== "tab" && <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />}
+      {variant !== "tab" && (
+        <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />
+      )}
       <SettingsSheet
         open={panel === "settings"}
         onClose={closePanel}
@@ -1671,7 +1704,6 @@ export function OnboardingChat({
         onOpenPlan={onOpenPlan}
       />
     </section>
-
   );
   if (isTimelineHost(children)) return cloneElement(children, { wrap: column });
   return column;
@@ -1686,7 +1718,6 @@ function ChatTimelineExtras({
   sectionChip,
   onOpenCalendarDay,
   onOpenSection,
-  upsell,
   upsellReels,
 }: {
   helpTurns: ChatHelpTurn[];
@@ -1697,17 +1728,11 @@ function ChatTimelineExtras({
   sectionChip: string;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
-  upsell?: { free: boolean; at: number | null; text: string; button: string; onShown: () => void } | undefined;
-  upsellReels?: { free: boolean; at: number | null; text: string; button: string; onShown: () => void } | undefined;
+  upsellReels?:
+    | { free: boolean; at: number | null; text: string; button: string; onShown: () => void }
+    | undefined;
 }) {
   const video = useContext(ChatVideoTimelineCtx);
-  // Бесплатный получил первые готовые ролики - один раз предлагаем полную распаковку (внизу ленты).
-  const wantsUpsell = Boolean(upsell?.free && video && !video.paid && (video.readyCount ?? 0) > 0);
-  const onUpsellShown = upsell?.onShown;
-  useEffect(() => {
-    if (wantsUpsell && upsell?.at === null) onUpsellShown?.();
-  }, [wantsUpsell, upsell?.at, onUpsellShown]);
-  const showUpsell = Boolean(upsell?.free && upsell.at !== null && !video?.paid);
   // Три готовых ролика экспресс-распаковки - один раз зовём на полную распаковку с подпиской.
   const wantsReels = Boolean(
     upsellReels?.free && video && !video.paid && (video.readyReels ?? 0) >= EXPRESS_REELS,
@@ -1725,7 +1750,6 @@ function ChatTimelineExtras({
         ? [{ id: "videos", kind: "videos" as const, at: CHAT_VIDEOS_AT }]
         : []),
     ...helpTurns.map((turn) => ({ id: turn.id, kind: "turn" as const, at: turn.at })),
-    ...(showUpsell && upsell?.at ? [{ id: "upsell", kind: "upsell" as const, at: upsell.at }] : []),
     ...(showReels && upsellReels?.at
       ? [{ id: "upsell-reels", kind: "upsell" as const, at: upsellReels.at }]
       : []),
@@ -1733,21 +1757,20 @@ function ChatTimelineExtras({
   return (
     <>
       {items.map((item) => {
-        if (item.kind === "upsell" && (item.id === "upsell-reels" ? upsellReels : upsell)) {
-          const offer = (item.id === "upsell-reels" ? upsellReels : upsell)!;
+        if (item.kind === "upsell" && upsellReels) {
           return (
-            <div key={item.id} data-testid={item.id === "upsell-reels" ? "chat-upsell-reels" : "chat-upsell"}>
+            <div key={item.id} data-testid="chat-upsell-reels">
               <BotBubble>
-                <p>{offer.text}</p>
+                <p>{upsellReels.text}</p>
                 {video?.openPaywall && (
                   <Button
                     type="button"
                     size="sm"
                     className="mt-3 h-10 rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
                     onClick={video.openPaywall}
-                    data-testid={item.id === "upsell-reels" ? "chat-upsell-reels-cta" : undefined}
+                    data-testid="chat-upsell-reels-cta"
                   >
-                    {offer.button}
+                    {upsellReels.button}
                   </Button>
                 )}
               </BotBubble>
@@ -1767,7 +1790,11 @@ function ChatTimelineExtras({
           const turn = helpTurns.find((entry) => entry.id === item.id);
           if (!turn) return null;
           return (
-            <div key={turn.id} className="space-y-2" data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}>
+            <div
+              key={turn.id}
+              className="space-y-2"
+              data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}
+            >
               <div className="flex flex-col items-end gap-1">
                 {turn.section && turn.section !== "chat" && (
                   <span
@@ -1781,9 +1808,17 @@ function ChatTimelineExtras({
               </div>
               {turn.answer ? (
                 <>
-                  <BotBubble><ChatSectionText text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text} onOpen={onOpenSection} /></BotBubble>
+                  <BotBubble>
+                    <ChatSectionText
+                      text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                      onOpen={onOpenSection}
+                    />
+                  </BotBubble>
                   {turn.answer.kind === "cards" && (
-                    <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
+                    <ChatHelpCard
+                      answer={turn.answer}
+                      {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})}
+                    />
                   )}
                 </>
               ) : turn.pending ? (
