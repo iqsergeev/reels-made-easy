@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.129",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "В превью Цеха на главной больше нет вкладки нарезки",
+      ],
+      en: [
+        "The Workshop preview on the home page no longer shows the cuts tab",
+      ],
+    },
+  },
+  {
     version: "1.128",
     date: "2026-11-29",
     bullets: {
