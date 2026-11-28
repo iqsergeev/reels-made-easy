@@ -120,6 +120,7 @@ export function answerText(state: OnbState, s: OnbStep): string {
     case "refine":
       return state.refineDone ? C.chips.allRight : "";
     case "results":
+    case "backings":
       return "";
     default:
       return state.answers[s] ?? "";
@@ -138,7 +139,11 @@ export function onboardingItems(
     const a = answerText(next, prev.step);
     if (a) items.push({ kind: "text", msg: { text: `${WEB_ECHO_PREFIX}${a}` } });
   }
-  const freshResults = next.results && next.results.generatedAt !== prev.results?.generatedAt;
+  // Экспресс: хуки готовы сразу после направления, но показываем их только после подложек.
+  const freshResults =
+    next.results &&
+    next.step === "results" &&
+    (next.results.generatedAt !== prev.results?.generatedAt || prev.step === "backings");
   if (freshResults) {
     const r = resultsMessage(T, next);
     if (r) items.push({ kind: "text", msg: r });

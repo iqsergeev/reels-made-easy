@@ -203,6 +203,8 @@ export function useChatBackingsDock(store: BackingLibrary, chosen: string | null
 
   return {
     button,
+    /** Открыть выбор файлов (кнопка «Загрузить подложки» в экспресс-распаковке). */
+    pick,
     below:
       panel || status ? (
         <div data-testid="dock-area">

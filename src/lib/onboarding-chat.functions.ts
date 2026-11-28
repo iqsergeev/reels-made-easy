@@ -59,6 +59,16 @@ async function admin() {
   return supabaseAdmin;
 }
 
+/** Сколько подложек у человека (для шага подложек экспресс-распаковки). */
+export async function countBackings(userId: string): Promise<number> {
+  const db = await admin();
+  const { count, error } = await db
+    .from("user_backings")
+    .select("user_id", { count: "exact", head: true })
+    .eq("user_id", userId);
+  return error ? 0 : (count ?? 0);
+}
+
 async function isPaidUser(userId: string): Promise<boolean> {
   const db = await admin();
   const { data, error } = await db
@@ -355,6 +365,7 @@ const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("reopen_refine") }),
   z.object({ type: z.literal("goto"), step: stepEnum }),
   z.object({ type: z.literal("complete") }),
+  z.object({ type: z.literal("backings_done") }),
   z.object({ type: z.literal("restart") }),
   z.object({ type: z.literal("extend") }),
 ]);
@@ -698,8 +709,24 @@ export async function runOnboardingAct(
           state = onbReduce(state, { type: "restart" });
           extra = { completed_at: null };
           break;
+        case "backings_done": {
+          // Хуки экспресса открываются только когда в кабинете есть хотя бы одна подложка.
+          if (state.tier !== "free" || state.step !== "backings") break;
+          if ((await countBackings(context.userId)) < 1)
+            return fail(
+              en
+                ? "Upload at least one backing video first."
+                : "Сначала загрузи хотя бы одну подложку - видео из галереи.",
+              "failed",
+              state,
+            );
+          state = onbReduce(state, { type: "backings_done", at: new Date().toISOString() });
+          break;
+        }
         case "complete": {
           if (!state.direction?.confirmed || !state.results) break;
+          // Экспресс завершается только после подложек.
+          if (state.tier === "free" && !state.backingsAt) break;
           const at = new Date().toISOString();
           const saved = await saveProfile(context.supabase, state);
           if (!saved)

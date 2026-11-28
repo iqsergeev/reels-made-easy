@@ -3,6 +3,7 @@
  * Текст идёт в тот же чат кабинета и обрабатывается той же логикой (runOnboardingAct, answerHelp),
  * поэтому история общая: что написал в боте - видно во вкладке «Чат», и наоборот.
  */
+import { ONB_BACKINGS_MAX } from "../onboarding-chat";
 import { ru } from "../cabinet-i18n/ru";
 import type { HelpAnswer } from "../cabinet-help";
 import type { OnbState } from "../onboarding-chat";
@@ -74,6 +75,8 @@ export const BOT_TEXT = {
   backingFormat: "Это не похоже на видео. Пришли ролик файлом MP4 или MOV - сохраню как подложку.",
   backingFailed: "Не получилось сохранить подложку. Попробуй ещё раз или загрузи её в кабинете.",
   backingSaved: "Подложка сохранена - она уже в кабинете, в «Ваших подложках».",
+  backingsProgress: (n: number) =>
+    `Подложка сохранена. Загружено: ${n} из 3. Пришли ещё видео или жми «Показать хуки».`,
 };
 
 const openCabinet = (text = "Открыть кабинет") => [[{ text, url: cabinetUrl("chat") }]];
@@ -160,7 +163,7 @@ async function autoSteps(
       s = r.state;
       continue;
     }
-    if (s.results && s.direction?.confirmed && !s.completedAt) {
+    if (s.step === "results" && s.results && s.direction?.confirmed && !s.completedAt) {
       const r = await deps.chat.act(userId, { type: "complete" });
       if (!r.ok) await say(deps, chatId, { text: r.error });
       return;
@@ -261,6 +264,11 @@ async function sendCurrentStep(deps: BotDeps, userId: string, chatId: number): P
   }
   const unpacked = Boolean(state.completedAt) || resultsInput(state) || state.step === "results";
   if (!unpacked) {
+    // Экспресс на шаге подложек: просто задание загрузить видео, без «следующего вопроса».
+    if (state.step === "backings") {
+      await say(deps, chatId, stepMessage(ru, state));
+      return;
+    }
     const intro = history(state) ? UNPACK_CONTINUE : state.tier === "free" ? C.leadFree : C.lead;
     const question = stepMessage(ru, state);
     // В экспрессе вступление само просит написать, чем занимаешься: отдельного вопроса нет.
@@ -348,6 +356,22 @@ async function onVideo(
     await say(deps, chatId, {
       text: saved.error === "format" ? BOT_TEXT.backingFormat : BOT_TEXT.backingFailed,
       buttons: openCabinet(),
+    });
+    return;
+  }
+  // Экспресс: шаг «загрузи 1-3 подложки» - после третьей сразу хуки, раньше - по кнопке.
+  const state = await deps.chat.loadState(userId);
+  if (state?.tier === "free" && state.step === "backings") {
+    const facts = await deps.chat.facts(userId);
+    const n = Math.max(1, facts?.backings ?? 1);
+    if (n >= ONB_BACKINGS_MAX) {
+      await say(deps, chatId, { text: BOT_TEXT.backingSaved });
+      await runAction(deps, userId, chatId, { type: "backings_done" });
+      return;
+    }
+    await say(deps, chatId, {
+      text: BOT_TEXT.backingsProgress(n),
+      buttons: [[{ text: C.q.backingsContinue, callback_data: "b:done" }]],
     });
     return;
   }
@@ -448,6 +472,11 @@ async function onCallback(
     // Кнопка - это ответ на шаг (как чип во вкладке «Чат»), без проверки «не по теме».
     const action = answerAction(state, text);
     if (action) await runAction(deps, link.userId, chat.id, action);
+    return;
+  }
+  if (data === "b:done") {
+    if (state.step !== "backings") return void (await say(deps, chat.id, { text: BOT_TEXT.stale }));
+    await runAction(deps, link.userId, chat.id, { type: "backings_done" });
     return;
   }
   const skip = /^s:([a-z_]+)$/.exec(data);

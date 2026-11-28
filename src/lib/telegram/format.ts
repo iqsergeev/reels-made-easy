@@ -125,6 +125,8 @@ export function stepQuestion(t: CabinetDict, state: OnbState, s: OnbStep = state
         C.q.refineAsk,
       ].join("\n");
     }
+    case "backings":
+      return C.q.backings(state.direction?.label ?? "");
     case "results":
       return state.results ? C.q.results : C.q.generating;
     default:
@@ -169,7 +171,13 @@ export function resultsMessage(t: CabinetDict, state: OnbState): TgMessage | nul
   if (!r) return null;
   const C = t.onboardingChat;
   const R = C.results;
-  const blocks: string[] = [C.q.results];
+  const blocks: string[] = [
+    state.tier === "free" && state.backingsAt
+      ? C.q.resultsBackings
+      : state.direction?.label
+        ? C.q.resultsDirection(state.direction.label)
+        : C.q.results,
+  ];
   const list = (items: string[]) =>
     items
       .slice(0, 7)

@@ -473,3 +473,76 @@ describe("telegram bot - голос, видео и следующее задан
     expect(transcriptText(null)).toBe("");
   });
 });
+
+describe("telegram bot - экспресс: направление, подложки, хуки", () => {
+  const linked = () => fakeDb([{ user_id: "u", chat_id: 555 }], null).db;
+  const atBackings = (): OnbState => ({
+    ...applyOnboardingTier(ONB_START, false),
+    step: "backings",
+    answers: { focus: "Я фитнес-тренер" },
+    direction: { niche: "blog", subtype: "фитнес", source: "ai", confirmed: true, label: "фитнес для мам" },
+    results: { headlines: [], hooks: [{ text: "Хук 1", caption: "" }], scripts: [], checks: [], generatedAt: "g1" },
+  });
+  const video = {
+    update_id: 7,
+    message: {
+      message_id: 7,
+      from: { id: 9, first_name: "A" },
+      chat: { id: 555, type: "private" },
+      video: { file_id: "v", file_size: 1000, mime_type: "video/mp4", file_name: "me.mp4" },
+    },
+  };
+
+  it("/start на шаге подложек: направление и задание загрузить 1-3 видео, без хуков", async () => {
+    const { api, texts } = fakeApi();
+    await processUpdate({ db: linked(), api, chat: fakeChat(atBackings()) }, msg("/start"));
+    expect(texts()).toHaveLength(1);
+    expect(texts()[0]).toContain("Твоё направление - фитнес для мам.");
+    expect(texts()[0]).toContain("Следующее задание: загрузи от 1 до 3 подложек");
+    expect(texts()[0]).not.toContain("Хук 1");
+  });
+
+  it("первая подложка: счётчик и кнопка «Показать хуки», хуки ещё не открываются", async () => {
+    const { api, texts, sent } = fakeApi();
+    const chat = fakeChat(atBackings(), { facts: { ...FACTS, unpacked: false, backings: 1 } });
+    await processUpdate({ db: linked(), api, chat }, video);
+    expect(chat.saved).toEqual(["me.mp4"]);
+    expect(texts()).toEqual([BOT_TEXT.backingsProgress(1)]);
+    const markup = JSON.stringify(sent.find((x) => x.method === "sendMessage")?.body);
+    expect(markup).toContain("b:done");
+    expect(chat.acts).toEqual([]);
+  });
+
+  it("третья подложка - сразу к хукам", async () => {
+    const { api } = fakeApi();
+    const chat = fakeChat(atBackings(), { facts: { ...FACTS, unpacked: false, backings: 3 } });
+    await processUpdate({ db: linked(), api, chat }, video);
+    expect(chat.acts).toContainEqual({ type: "backings_done" });
+  });
+
+  it("кнопка «Показать хуки» открывает хуки", async () => {
+    const { api } = fakeApi();
+    const chat = fakeChat(atBackings());
+    await processUpdate(
+      { db: linked(), api, chat },
+      {
+        update_id: 8,
+        callback_query: { id: "q", from: { id: 9 }, data: "b:done", message: { chat: { id: 555, type: "private" } } },
+      },
+    );
+    expect(chat.acts).toEqual([{ type: "backings_done" }]);
+  });
+
+  it("дубль в бот: после направления - задание на подложки, хуки - только после подложек", () => {
+    const start = { ...applyOnboardingTier(ONB_START, false), step: "focus" as const };
+    const afterFocus = atBackings();
+    const first = onboardingItems(start, afterFocus, "web").items.map((i) => (i.kind === "text" ? i.msg.text : ""));
+    expect(first.join("\n")).toContain("Следующее задание: загрузи от 1 до 3 подложек");
+    expect(first.join("\n")).not.toContain("Хук 1");
+    const done: OnbState = { ...afterFocus, step: "results", backingsAt: "2026-11-29T00:00:00Z" };
+    const second = onboardingItems(afterFocus, done, "web").items.map((i) => (i.kind === "text" ? i.msg.text : ""));
+    expect(second.join("\n")).toContain(ru.onboardingChat.q.resultsBackings);
+    expect(second.join("\n")).toContain("Хук 1");
+  });
+});
+

@@ -2204,13 +2204,19 @@ function CabinetPage() {
                 setChatUnpackGate(false);
               }}
               nav={chatNav}
-              onCreateVideo={(hook) => {
+              onCreateVideo={(hook, backingPath) => {
                 // Новая сборка в чате - только после экспресс-распаковки.
                 if (unpackBlocked) {
                   setChatUnpackGate(true);
                   return;
                 }
+                // Хук экспресса привязан к своей подложке - ролик соберётся на ней.
+                if (backingPath) setChosenBacking(backingPath);
                 setChatJobs((list) => [...list, newChatJob(hook)]);
+              }}
+              backings={{
+                items: backingStore.backings.map((b) => ({ path: b.path, name: b.name })),
+                onUpload: backingsDock.pick,
               }}
               composerLead={backingsDock.button}
               composerBelow={backingsDock.below}
