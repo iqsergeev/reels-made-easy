@@ -11,9 +11,18 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: vi.fn() }));
 
 import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
-import { ChatVideoTimelineCtx, type ChatVideoTimelineApi } from "@/components/cabinet/chat-video-timeline-ctx";
+import {
+  ChatVideoTimelineCtx,
+  type ChatVideoTimelineApi,
+} from "@/components/cabinet/chat-video-timeline-ctx";
 import { LangProvider } from "@/lib/i18n";
-import { ONB_START, applyOnboardingTier, onbReduce, parseOnboardingState, type OnbState } from "@/lib/onboarding-chat";
+import {
+  ONB_START,
+  applyOnboardingTier,
+  onbReduce,
+  parseOnboardingState,
+  type OnbState,
+} from "@/lib/onboarding-chat";
 
 const UPSELL = "Хочешь полную распаковку и полный анализ?";
 
@@ -27,7 +36,16 @@ function freeResults(extra: Partial<OnbState> = {}): OnbState {
   s = onbReduce(s, { type: "answer", step: "focus", text: "Психолог" });
   s = onbReduce(s, { type: "detected", direction: { niche: "blog", subtype: "", source: "ai" } });
   s = onbReduce(s, { type: "confirm" });
-  s = onbReduce(s, { type: "results", results: { headlines: [], hooks: [{ text: "Хук", caption: "" }], scripts: [], checks: [], generatedAt: "x" } });
+  s = onbReduce(s, {
+    type: "results",
+    results: {
+      headlines: [],
+      hooks: [{ text: "Хук", caption: "" }],
+      scripts: [],
+      checks: [],
+      generatedAt: "x",
+    },
+  });
   return { ...onbReduce(s, { type: "complete", at: "2026-11-26T19:00:00.000Z" }), ...extra };
 }
 
@@ -42,49 +60,50 @@ function renderChat(state: OnbState, ctx: Partial<ChatVideoTimelineApi>) {
   );
 }
 
-describe("free user: express unpacking and a one-time upsell after the first ready videos", () => {
+describe("free user: express unpacking, no subscription offer after the first reel", () => {
   it("the free chat opens with «Сейчас я тебя проанализирую…» and keeps it after the answer", () => {
     renderChat(freeResults(), { paid: false, readyCount: 0 });
-    expect(screen.getByText(/Сейчас я тебя проанализирую и сделаю твою экспресс-распаковку/)).toBeTruthy();
+    expect(
+      screen.getByText(/Сейчас я тебя проанализирую и сделаю твою экспресс-распаковку/),
+    ).toBeTruthy();
     expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
     expect(screen.getByTestId("chat-composer").getAttribute("placeholder")).toBe("Напиши тут");
   });
 
-  it("first ready video: upsell at the bottom with the pay button, marked on the server once", async () => {
-    act.mockResolvedValue({ ok: true, available: true, state: freeResults({ upsellAt: "2026-11-26T20:00:00.000Z" }) });
-    const openPaywall = vi.fn();
-    renderChat(freeResults(), { paid: false, readyCount: 1, openPaywall });
-    await waitFor(() => expect(screen.getByTestId("chat-upsell")).toBeTruthy());
-    expect(screen.getByTestId("chat-upsell").textContent).toContain("заголовки, хуки и сценарии");
-    expect(act).toHaveBeenCalledTimes(1);
-    expect((act.mock.calls[0]![0] as { data: { action: { type: string } } }).data.action.type).toBe("upsell_shown");
-    fireEvent.click(screen.getByRole("button", { name: "Оформить подписку" }));
-    expect(openPaywall).toHaveBeenCalled();
-  });
-
-  it("already shown: stays in place, no second server call", () => {
-    renderChat(freeResults({ upsellAt: "2026-11-26T20:00:00.000Z" }), { paid: false, readyCount: 3, openPaywall: vi.fn() });
-    expect(screen.getAllByTestId("chat-upsell")).toHaveLength(1);
+  it("after one ready reel the old first-video offer is not shown and the server is not called", () => {
+    renderChat(freeResults(), { paid: false, readyCount: 1, readyReels: 1, openPaywall: vi.fn() });
+    expect(screen.queryByTestId("chat-upsell")).toBeNull();
+    expect(screen.queryByTestId("chat-upsell-reels")).toBeNull();
+    expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
+    expect(screen.queryByRole("button", { name: "Оформить подписку" })).toBeNull();
     expect(act).not.toHaveBeenCalled();
   });
 
-  it("paid users never see the express intro or the upsell", () => {
+  it("even if the old offer was marked earlier, it does not appear after one or three reels", () => {
+    renderChat(freeResults({ upsellAt: "2026-11-26T20:00:00.000Z" }), {
+      paid: false,
+      readyCount: 1,
+      readyReels: 1,
+      openPaywall: vi.fn(),
+    });
+    expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
+    expect(screen.queryByTestId("chat-upsell")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Оформить подписку" })).toBeNull();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("paid users never see the express intro or a subscription offer", () => {
     const paid = applyOnboardingTier(ONB_START, true);
-    renderChat(paid, { paid: true, readyCount: 2, openPaywall: vi.fn() });
+    renderChat(paid, { paid: true, readyCount: 2, readyReels: 2, openPaywall: vi.fn() });
     expect(screen.queryByText(/экспресс-распаковку/)).toBeNull();
     expect(screen.queryByTestId("chat-upsell")).toBeNull();
+    expect(screen.queryByTestId("chat-upsell-reels")).toBeNull();
     expect(act).not.toHaveBeenCalled();
-  });
-
-  it("the mark survives a reload and «пройти заново»", () => {
-    const s = parseOnboardingState(JSON.parse(JSON.stringify(onbReduce(freeResults(), { type: "upsell_shown", at: "2026-11-26T20:00:00.000Z" }))));
-    expect(s.upsellAt).toBe("2026-11-26T20:00:00.000Z");
-    expect(onbReduce(s, { type: "restart" }).upsellAt).toBe("2026-11-26T20:00:00.000Z");
-    expect(onbReduce(s, { type: "upsell_shown", at: "later" }).upsellAt).toBe("2026-11-26T20:00:00.000Z");
   });
 });
 
-const REELS_OFFER = "Хочешь полноценную распаковку, чтобы создавать роликов сколько хочешь - оформи подписку";
+const REELS_OFFER =
+  "Хочешь полноценную распаковку, чтобы создавать роликов сколько хочешь - оформи подписку";
 
 describe("express unpacking: after three ready reels the chat offers the paid full unpacking once", () => {
   const seen = { upsellAt: "2026-11-26T20:00:00.000Z" };
@@ -100,14 +119,24 @@ describe("express unpacking: after three ready reels the chat offers the paid fu
     await waitFor(() => expect(screen.getByTestId("chat-upsell-reels")).toBeTruthy());
     expect(screen.getByTestId("chat-upsell-reels").textContent).toContain(REELS_OFFER);
     expect(screen.getByTestId("chat-upsell-reels").textContent).not.toMatch(/—/);
+    expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
+    expect(screen.queryByTestId("chat-upsell")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Оформить подписку" })).toHaveLength(1);
     expect(act).toHaveBeenCalledTimes(1);
-    expect((act.mock.calls[0]![0] as { data: { action: { type: string } } }).data.action.type).toBe("upsell_reels_shown");
+    expect((act.mock.calls[0]![0] as { data: { action: { type: string } } }).data.action.type).toBe(
+      "upsell_reels_shown",
+    );
     fireEvent.click(screen.getByTestId("chat-upsell-reels-cta"));
     expect(openPaywall).toHaveBeenCalled();
   });
 
   it("fewer than three ready reels: no offer yet", () => {
-    renderChat(freeResults(seen), { paid: false, readyCount: 2, readyReels: 2, openPaywall: vi.fn() });
+    renderChat(freeResults(seen), {
+      paid: false,
+      readyCount: 2,
+      readyReels: 2,
+      openPaywall: vi.fn(),
+    });
     expect(screen.queryByTestId("chat-upsell-reels")).toBeNull();
     expect(act).not.toHaveBeenCalled();
   });
@@ -120,6 +149,8 @@ describe("express unpacking: after three ready reels the chat offers the paid fu
       openPaywall: vi.fn(),
     });
     expect(screen.getAllByTestId("chat-upsell-reels")).toHaveLength(1);
+    expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Оформить подписку" })).toHaveLength(1);
     expect(act).not.toHaveBeenCalled();
   });
 
@@ -132,10 +163,16 @@ describe("express unpacking: after three ready reels the chat offers the paid fu
 
   it("the mark survives a reload and «пройти заново», and is set only once", () => {
     const s = parseOnboardingState(
-      JSON.parse(JSON.stringify(onbReduce(freeResults(), { type: "upsell_reels_shown", at: "2026-11-28T12:00:00.000Z" }))),
+      JSON.parse(
+        JSON.stringify(
+          onbReduce(freeResults(), { type: "upsell_reels_shown", at: "2026-11-28T12:00:00.000Z" }),
+        ),
+      ),
     );
     expect(s.upsellReelsAt).toBe("2026-11-28T12:00:00.000Z");
     expect(onbReduce(s, { type: "restart" }).upsellReelsAt).toBe("2026-11-28T12:00:00.000Z");
-    expect(onbReduce(s, { type: "upsell_reels_shown", at: "later" }).upsellReelsAt).toBe("2026-11-28T12:00:00.000Z");
+    expect(onbReduce(s, { type: "upsell_reels_shown", at: "later" }).upsellReelsAt).toBe(
+      "2026-11-28T12:00:00.000Z",
+    );
   });
 });

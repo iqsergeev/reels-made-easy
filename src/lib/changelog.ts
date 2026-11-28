@@ -16,11 +16,27 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.101",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "Предложение подписки в чате появляется один раз - когда готовы все три ролика экспресс-распаковки",
+      ],
+      en: [
+        "The subscription offer in the chat appears once - when all three express-unpacking reels are ready",
+      ],
+    },
+  },
+  {
     version: "1.100",
     date: "2026-11-28",
     bullets: {
-      ru: ["Ролики в чате снова идут в общей ленте по порядку, а после трёх готовых роликов появляется предложение полной распаковки"],
-      en: ["Reels in the chat are back in the shared feed in order, and after three ready reels the full unpacking offer appears"],
+      ru: [
+        "Ролики в чате снова идут в общей ленте по порядку, а после трёх готовых роликов появляется предложение полной распаковки",
+      ],
+      en: [
+        "Reels in the chat are back in the shared feed in order, and after three ready reels the full unpacking offer appears",
+      ],
     },
   },
   {
@@ -33,7 +49,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Когда три ролика готовы, чат один раз предложит полноценную распаковку с подпиской",
       ],
       en: [
-        "The free express unpacking in the chat is enough for your first reels: tell me what you do and build three reels with your own hooks. The \"Do your unpacking\" banner stays only for those who haven't done it yet",
+        'The free express unpacking in the chat is enough for your first reels: tell me what you do and build three reels with your own hooks. The "Do your unpacking" banner stays only for those who haven\'t done it yet',
         "The 5-step full unpacking is now available with a subscription",
         "When your three reels are ready, the chat offers the full unpacking with a subscription once",
       ],
@@ -49,7 +65,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Автопилот ставит разную музыку: трек не повторяется подряд и среди последних роликов",
       ],
       en: [
-        "Full unpacking: 5 steps about you, your audience, their pains and words, competitors and your voice - until it's done the dashboard shows \"Do your unpacking\" and new builds wait for it",
+        'Full unpacking: 5 steps about you, your audience, their pains and words, competitors and your voice - until it\'s done the dashboard shows "Do your unpacking" and new builds wait for it',
         "Hooks, headlines, captions and scripts are built on the unpacking and don't repeat across your reels",
         "Autopilot uses varied music: a track doesn't repeat back to back or among your recent reels",
       ],
@@ -59,8 +75,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.97",
     date: "2026-11-27",
     bullets: {
-      ru: ["В «Медиаплане» карточка «Вышло» открывает «Статистику» - нажать можно на всю карточку или на слово «Статистике»"],
-      en: ["In the media plan, the Published card opens Stats - you can tap the whole card or the word Stats"],
+      ru: [
+        "В «Медиаплане» карточка «Вышло» открывает «Статистику» - нажать можно на всю карточку или на слово «Статистике»",
+      ],
+      en: [
+        "In the media plan, the Published card opens Stats - you can tap the whole card or the word Stats",
+      ],
     },
   },
   {
@@ -81,8 +101,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.95",
     date: "2026-11-27",
     bullets: {
-      ru: ["Кнопка «Поделиться» в «Пригласи друга» сразу вставляет в сообщение короткое приглашение с твоей ссылкой", "Если поделиться нельзя (например, на компьютере), «Поделиться» копирует приглашение вместе со ссылкой, а «Скопировать» - только ссылку"],
-      en: ["The «Share» button in «Invite a friend» now adds a short invite with your link to the message", "Where sharing isn't available (e.g. on a computer), «Share» copies the invite with the link, and «Copy» copies just the link"],
+      ru: [
+        "Кнопка «Поделиться» в «Пригласи друга» сразу вставляет в сообщение короткое приглашение с твоей ссылкой",
+        "Если поделиться нельзя (например, на компьютере), «Поделиться» копирует приглашение вместе со ссылкой, а «Скопировать» - только ссылку",
+      ],
+      en: [
+        "The «Share» button in «Invite a friend» now adds a short invite with your link to the message",
+        "Where sharing isn't available (e.g. on a computer), «Share» copies the invite with the link, and «Copy» copies just the link",
+      ],
     },
   },
   {
@@ -115,8 +141,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.92",
     date: "2026-11-27",
     bullets: {
-      ru: ["Во вкладках Instagram и TikTok число «в плане» снова только по этой площадке: один ролик в обеих сетях считается как 1, а не как 2"],
-      en: ["On the Instagram and TikTok tabs, the Planned count is only for that platform again: a reel going to both networks counts as 1, not 2"],
+      ru: [
+        "Во вкладках Instagram и TikTok число «в плане» снова только по этой площадке: один ролик в обеих сетях считается как 1, а не как 2",
+      ],
+      en: [
+        "On the Instagram and TikTok tabs, the Planned count is only for that platform again: a reel going to both networks counts as 1, not 2",
+      ],
     },
   },
   {
@@ -137,8 +167,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.90",
     date: "2026-11-27",
     bullets: {
-      ru: ["В «Медиаплане» экран дня на телефоне открывается сверху: кнопка «Назад» и дата не прячутся под шапкой"],
-      en: ["In the media plan, the day screen on a phone opens from the top: the Back button and the date no longer hide under the header"],
+      ru: [
+        "В «Медиаплане» экран дня на телефоне открывается сверху: кнопка «Назад» и дата не прячутся под шапкой",
+      ],
+      en: [
+        "In the media plan, the day screen on a phone opens from the top: the Back button and the date no longer hide under the header",
+      ],
     },
   },
   {
@@ -159,15 +193,21 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.88",
     date: "2026-11-27",
     bullets: {
-      ru: ["Когда демо закончилось, в Студии теперь написано, что подписка оформляется в разделе «Подписка» в меню, а кнопка ведёт прямо туда"],
-      en: ["When the demo is over, the Studio now says you subscribe in the «Subscription» section of the menu, and the button takes you straight there"],
+      ru: [
+        "Когда демо закончилось, в Студии теперь написано, что подписка оформляется в разделе «Подписка» в меню, а кнопка ведёт прямо туда",
+      ],
+      en: [
+        "When the demo is over, the Studio now says you subscribe in the «Subscription» section of the menu, and the button takes you straight there",
+      ],
     },
   },
   {
     version: "1.87",
     date: "2026-11-27",
     bullets: {
-      ru: ["На главной странице на iPhone снова можно пролистать вниз - жест больше не возвращает вверх"],
+      ru: [
+        "На главной странице на iPhone снова можно пролистать вниз - жест больше не возвращает вверх",
+      ],
       en: ["The homepage on iPhone scrolls down again - a swipe no longer jumps back to the top"],
     },
   },
@@ -189,16 +229,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.85",
     date: "2026-11-27",
     bullets: {
-      ru: ["В «Пригласи друга» понятно, как потратить баланс: вывести его нельзя, но им можно оплатить свою подписку - для этого есть кнопка «Написать администратору»"],
-      en: ["«Invite a friend» now explains the balance: it can't be withdrawn, but you can pay for your own subscription with it - use the «Message the admin» button"],
+      ru: [
+        "В «Пригласи друга» понятно, как потратить баланс: вывести его нельзя, но им можно оплатить свою подписку - для этого есть кнопка «Написать администратору»",
+      ],
+      en: [
+        "«Invite a friend» now explains the balance: it can't be withdrawn, but you can pay for your own subscription with it - use the «Message the admin» button",
+      ],
     },
   },
   {
     version: "1.84",
     date: "2026-11-27",
     bullets: {
-      ru: ["В «Пригласи друга» начисления читаются проще: первая оплата или продление и сумма, последняя строка не прячется под кнопкой подписки"],
-      en: ["Earnings in «Invite a friend» are easier to read: first payment or renewal with the amount, and the last row no longer hides under the subscribe button"],
+      ru: [
+        "В «Пригласи друга» начисления читаются проще: первая оплата или продление и сумма, последняя строка не прячется под кнопкой подписки",
+      ],
+      en: [
+        "Earnings in «Invite a friend» are easier to read: first payment or renewal with the amount, and the last row no longer hides under the subscribe button",
+      ],
     },
   },
   {
@@ -828,8 +876,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.40",
     date: "2026-11-18",
     bullets: {
-      ru: ["Режим Reels (основная лента или пробные) теперь меняется только переключателем рядом с «Автопилотом», из «Профиля» блок убран"],
-      en: ["Reels mode (main feed or trial) is now changed only with the switch next to Autopilot, the block is gone from Profile"],
+      ru: [
+        "Режим Reels (основная лента или пробные) теперь меняется только переключателем рядом с «Автопилотом», из «Профиля» блок убран",
+      ],
+      en: [
+        "Reels mode (main feed or trial) is now changed only with the switch next to Autopilot, the block is gone from Profile",
+      ],
     },
   },
 
@@ -1042,12 +1094,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.26",
     date: "2026-11-18",
     bullets: {
-      ru: [
-        "В раскрытом списке подложек заголовок больше не обрезается на телефоне",
-      ],
-      en: [
-        "The expanded clips heading no longer gets cut off on a phone",
-      ],
+      ru: ["В раскрытом списке подложек заголовок больше не обрезается на телефоне"],
+      en: ["The expanded clips heading no longer gets cut off on a phone"],
     },
   },
   {
@@ -1104,22 +1152,15 @@ export const CHANGELOG: ChangelogEntry[] = [
         "В «Аккаунте» теперь видна текущая версия сервиса",
         "По нажатию открывается история всех обновлений",
       ],
-      en: [
-        "Account now shows the current app version",
-        "Tap it to open the full update history",
-      ],
+      en: ["Account now shows the current app version", "Tap it to open the full update history"],
     },
   },
   {
     version: "1.21",
     date: "2026-11-18",
     bullets: {
-      ru: [
-        "В полях пароля можно показать или скрыть введённые символы",
-      ],
-      en: [
-        "Password fields now have a button to show or hide what you typed",
-      ],
+      ru: ["В полях пароля можно показать или скрыть введённые символы"],
+      en: ["Password fields now have a button to show or hide what you typed"],
     },
   },
   {
@@ -1156,12 +1197,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.18",
     date: "2026-11-17",
     bullets: {
-      ru: [
-        "У подложек сразу видно превью первого кадра, без пустой серой плитки",
-      ],
-      en: [
-        "Base videos now show a first-frame preview instead of an empty grey tile",
-      ],
+      ru: ["У подложек сразу видно превью первого кадра, без пустой серой плитки"],
+      en: ["Base videos now show a first-frame preview instead of an empty grey tile"],
     },
   },
   {
