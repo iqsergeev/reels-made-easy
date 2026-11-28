@@ -5,6 +5,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -148,7 +149,7 @@ function RootComponent() {
     captureRefFromLocation();
   }, []);
   // Клавиатура на телефоне: поле ввода стоит над ней, а не посреди экрана.
-  useVisualViewportVars();
+  useVisualViewportVars(useRouterState({ select: (st) => st.location.pathname }));
 
   return (
     <QueryClientProvider client={queryClient}>

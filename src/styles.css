@@ -463,6 +463,17 @@
   .boot-loader-caret { animation: none; }
 }
 
+/* Кабинет - окно во весь экран, шапка и поле ввода не едут: сама страница не прокручивается и не тянется пальцем. */
+:root[data-cabinet],
+:root[data-cabinet] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  height: 100%;
+}
+:root[data-cabinet] [data-testid="cabinet-shell"] {
+  overscroll-behavior: none;
+}
+
 /* Клавиатура открыта: убираем safe-area снизу у полей ввода - они стоят прямо над клавиатурой, без зазора. */
 :root[data-keyboard] [data-testid="cabinet-bottom-bar"],
 :root[data-keyboard] [data-testid="onb-composer"] {

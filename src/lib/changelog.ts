@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.102",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "На iPhone чат больше не «плывёт» при нажатии на поле ввода: шапка стоит на месте, поле сразу над клавиатурой, двигается только лента сообщений",
+      ],
+      en: [
+        "On iPhone the chat no longer drifts when you tap the input: the header stays put, the field sits right above the keyboard, only the message feed scrolls",
+      ],
+    },
+  },
+  {
     version: "1.101",
     date: "2026-11-28",
     bullets: {
