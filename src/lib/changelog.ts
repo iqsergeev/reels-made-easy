@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.130",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Кнопка «Подключить Telegram» теперь всегда видна над чатом, а не теряется в начале истории",
+        "В меню у «Чата» появился значок Telegram с точкой: зелёная - бот подключён, серая - нет",
+        "По значку открывается окно, где можно подключить или отключить бота",
+      ],
+      en: [
+        "The \"Connect Telegram\" button now stays visible above the chat instead of hiding at the top of the history",
+        "The Chat item in the menu has a Telegram icon with a dot: green - the bot is connected, grey - it is not",
+        "Tap the icon to connect or disconnect the bot",
+      ],
+    },
+  },
+  {
     version: "1.129",
     date: "2026-11-29",
     bullets: {
