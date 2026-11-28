@@ -51,6 +51,10 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
+      // Ролики, чьё время прошло, пока автопилот был выключен, переезжают на ближайшие свободные слоты
+      // по правилам медиаплана (по одному на слот, после последнего занятого), и сразу ставятся в Zernio.
+      const { placeAutopilotReadyOutputs } = await import("./autopilot-refill.server");
+      await placeAutopilotReadyOutputs(context.userId);
       await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId: context.userId });
     } catch (e) {
       console.error("autopilot reschedule slotted failed", e instanceof Error ? e.message : e);

@@ -4,6 +4,11 @@ import { publishErrorCode } from "@/lib/publish-status";
 import { publishIdempotencyKey } from "@/lib/publish-targets";
 import { createVideoPost } from "@/lib/zernio.server";
 
+// Автопилот открыт и включён: эти тесты проверяют остальные условия автопостановки.
+vi.mock("@/lib/gallery-autopilot.server", () => ({
+  loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true })),
+}));
+
 vi.mock("@/lib/publish-status.server", () => ({
   loadPublications: vi.fn(async () => ({ byOutput: new Map() })),
   upsertPublications: vi.fn(async () => undefined),

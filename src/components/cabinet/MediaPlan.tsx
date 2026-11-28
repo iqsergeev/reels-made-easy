@@ -27,6 +27,7 @@ import {
   type PlanTab,
 } from "@/lib/mediaplan";
 import { ReelPosterPreview } from "./ReelPosterPreview";
+import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 
 const DAY_PAGE = 4;
 const PLATFORM_LABEL: Record<PlanPlatform, string> = { instagram: "Instagram", tiktok: "TikTok" };
@@ -76,6 +77,7 @@ export function MediaPlan({
   onOpenDay,
   onOpenStats,
   onCreate,
+  autopilotHold = null,
 }: {
   items: CabinetCalendarItem[];
   nowMs: number;
@@ -94,6 +96,8 @@ export function MediaPlan({
   /** Карточка «Вышло» открывает «Статистику». Без него карточка не кликабельна. */
   onOpenStats?: () => void;
   onCreate: () => void;
+  /** Автопилот выключен (off) или закрыт (locked): ролики с датой сами не выйдут, пока его не включат. */
+  autopilotHold?: AutopilotHold | null;
 }) {
   const t = useT();
   const m = t.mediaplan;
@@ -225,6 +229,9 @@ export function MediaPlan({
               onClick={() => onOpenDay(nextDay ?? today)}
             >
               <div className="text-[17px] font-semibold leading-snug">{nextWhen}</div>
+              {autopilotHold && planStatus(next, nowMs) === "planned" && (
+                <AutopilotHoldNote hold={autopilotHold} className="mt-1.5" />
+              )}
               {next.hook && (
                 <p className="mt-1 line-clamp-2 text-[13px] text-muted-foreground">{next.hook}</p>
               )}
@@ -423,7 +430,7 @@ export function MediaPlan({
                 const rel = relativeDay(day.date);
                 return (
                   <div key={day.date} className="mt-3">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <button
                         type="button"
                         onClick={() => onOpenDay(day.date)}
@@ -433,7 +440,10 @@ export function MediaPlan({
                         {rel ? `${rel}, ` : ""}
                         {dayLabel(day.date, t.locale)}
                       </button>
-                      <span className="h-px flex-1 bg-border" aria-hidden="true" />
+                      {autopilotHold && day.items.some((it) => planStatus(it, nowMs) === "planned") && (
+                        <AutopilotHoldNote hold={autopilotHold} />
+                      )}
+                      <span className="h-px min-w-4 flex-1 bg-border" aria-hidden="true" />
                     </div>
                     <div className="mt-2 flex flex-col gap-2">
                       {day.items.map((it) => reelCard(it))}

@@ -135,6 +135,16 @@ async function writeScheduleError(p: {
 }
 
 /**
+ * Единая проверка перед любой автопостановкой в Zernio: флаг автопилота включён
+ * и условия открытия выполнены (loadAutopilotFlag). Не смогли проверить - не публикуем.
+ */
+export async function autopilotAllowsPublishing(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
+  const flag = await loadAutopilotFlag(admin as never, userId);
+  return flag.available && flag.enabled;
+}
+
+/**
  * Для роликов, которым только что впервые назначили слот: создаёт отложенный пост Zernio
  * во все подключённые сети, если есть активная подписка. Идемпотентно (по строкам
  * публикаций и Idempotency-Key). При 401 и прочих сбоях строки failed не пишет,
@@ -150,6 +160,8 @@ export async function autoScheduleFreshOutputs(p: {
   if (!p.outputIds.length) return { scheduled, skipped };
   const key = process.env["ZERNIO_API_KEY"];
   if (!key) return { scheduled, skipped: p.outputIds.length };
+  // Автопилот выключен или закрыт (autopilot_unlocked): ролики остаются в календаре, в Zernio не уходят.
+  if (!(await autopilotAllowsPublishing(p.admin, p.userId))) return { scheduled, skipped: p.outputIds.length };
 
   const { data: profile } = await p.admin
     .from("profiles")
@@ -440,6 +452,7 @@ export async function scheduleSlottedAutopilotOutputs(p: {
   admin: SupabaseClient;
   userId: string;
 }): Promise<{ scheduled: number; skipped: number }> {
+  if (!(await autopilotAllowsPublishing(p.admin, p.userId))) return { scheduled: 0, skipped: 0 };
   const { data: batches, error: batchError } = await p.admin
     .from("reel_batches")
     .select("id, kind")
