@@ -6,6 +6,10 @@ import { useContent } from "@/lib/landing-content";
 import { useSiteTheme } from "@/lib/theme";
 
 /** Быстрый переключатель в шапке: тёмная ↔ светлая. «Как в системе» выбирается в настройках. */
+/** Компактная «Начать бесплатно» на лендинге: примерно вдвое меньше прежней xl на всю ширину, тап-зона 44px. */
+export const landingCtaClass =
+  "mx-auto flex h-11 min-h-11 w-auto min-w-44 max-w-56 rounded-full px-5 text-sm font-semibold";
+
 export function ThemeToggle() {
   const { theme, setChoice } = useSiteTheme();
   const c = useContent();
@@ -43,8 +47,8 @@ export function StickyPaymentButton() {
 
   if (hidden) return null;
   return (
-    <div className="sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-3 backdrop-blur-md">
-      <Button asChild variant="hero" size="xl" className="mx-auto flex w-full max-w-md">
+    <div className="sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2 backdrop-blur-md">
+      <Button asChild variant="hero" className={landingCtaClass}>
         <Link to="/register">{c.sticky}</Link>
       </Button>
     </div>
