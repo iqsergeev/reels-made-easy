@@ -148,6 +148,8 @@ export type OnbState = {
   full: boolean;
   /** Когда бесплатному показали предложение полной распаковки после готовых роликов (один раз). */
   upsellAt?: string;
+  /** Когда бесплатному после трёх готовых роликов предложили подписку ради полной распаковки (один раз). */
+  upsellReelsAt?: string;
 };
 
 export const ONB_START: OnbState = {
@@ -299,6 +301,7 @@ export type OnbAction =
   | { type: "results"; results: OnbResults }
   /** Предложение полной распаковки показано: больше не повторяем. */
   | { type: "upsell_shown"; at: string }
+  | { type: "upsell_reels_shown"; at: string }
   /** Уточнение разобрано: обновлённые ответы и направление (шаг «Уточнить» остаётся открытым). */
   | {
       type: "refined";
@@ -487,10 +490,16 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
       return { ...state, completedAt: action.at, step: "results" };
     case "upsell_shown":
       return state.upsellAt ? state : { ...state, upsellAt: action.at };
+    case "upsell_reels_shown":
+      return state.upsellReelsAt ? state : { ...state, upsellReelsAt: action.at };
     case "restart": {
       const fresh = applyOnboardingTier({ ...ONB_START }, state.tier === "paid");
-      // Предложение подписки показываем один раз на человека, даже после «пройти заново».
-      return state.upsellAt ? { ...fresh, upsellAt: state.upsellAt } : fresh;
+      // Предложения подписки показываем один раз на человека, даже после «пройти заново».
+      return {
+        ...fresh,
+        ...(state.upsellAt ? { upsellAt: state.upsellAt } : {}),
+        ...(state.upsellReelsAt ? { upsellReelsAt: state.upsellReelsAt } : {}),
+      };
     }
   }
 }
@@ -535,6 +544,7 @@ export type Loose = Partial<
     | "linkReport"
     | "refineDone"
     | "upsellAt"
+    | "upsellReelsAt"
     | "refinements"
     | "who"
     | "what"
@@ -804,6 +814,8 @@ export function parseOnboardingState(raw: unknown): OnbState {
       Boolean((results?.headlines.length ?? 0) > 0 || (results?.scripts.length ?? 0) > 0),
   };
   if (typeof o.upsellAt === "string" && o.upsellAt) state.upsellAt = o.upsellAt.slice(0, 40);
+  if (typeof o.upsellReelsAt === "string" && o.upsellReelsAt)
+    state.upsellReelsAt = o.upsellReelsAt.slice(0, 40);
   // Шаг, до которого человек ещё не дошёл, не открываем: продолжаем с первого без ответа.
   const pending = firstPending(state);
   const path = onbPath(state);

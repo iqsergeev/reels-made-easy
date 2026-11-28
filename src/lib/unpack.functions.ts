@@ -1,5 +1,6 @@
 /**
- * «Полная распаковка»: анкета, разбор и подтверждение. Пишет только сервер (service_role):
+ * «Полная распаковка»: анкета, разбор и подтверждение - только с активной подпиской
+ * (бесплатному сервер отказывает, экран показывает оформление подписки). Пишет только сервер (service_role):
  * отметку «пройдено» из браузера не подделать. Читает человек только своё.
  */
 import { createServerFn } from "@tanstack/react-start";
@@ -10,6 +11,8 @@ import {
   EMPTY_UNPACK_ANSWERS,
   UNPACK_ANSWER_MAX,
   UNPACK_FIELDS,
+  UNPACK_PAID_EN,
+  UNPACK_PAID_RU,
   parseUnpackAnswers,
   unpackAnswersReady,
   type UnpackAnswers,
@@ -20,14 +23,19 @@ export type UnpackState = {
   ok: true;
   /** false - миграции 0050 ещё нет: раздел не работает, ничего не блокируем. */
   available: boolean;
+  /** Полная распаковка пройдена. */
   done: boolean;
+  /** Экспресс-распаковка пройдена: шильдика и блокировки нет. */
+  express: boolean;
+  /** Активная подписка: полная распаковка открыта. */
+  paid: boolean;
   answers: UnpackAnswers;
   profile: UnpackProfile | null;
   completedAt: string | null;
 };
 
 export type UnpackResult =
-  UnpackState | { ok: false; error: string; code?: "limit" | "failed" | "incomplete" };
+  UnpackState | { ok: false; error: string; code?: "limit" | "failed" | "incomplete" | "paid" };
 
 const answersSchema = z.object(
   Object.fromEntries([
@@ -113,14 +121,27 @@ async function prefill(
   return { answers, direction, extra: extra.join("; ").slice(0, 800) };
 }
 
+/** Полная распаковка - только с активной подпиской. null - можно. */
+async function requirePaid(userId: string, lang: "ru" | "en" = "ru") {
+  const { loadUnpackPaid } = await import("./unpack.server");
+  if (await loadUnpackPaid(userId)) return null;
+  return {
+    ok: false as const,
+    code: "paid" as const,
+    error: lang === "en" ? UNPACK_PAID_EN : UNPACK_PAID_RU,
+  };
+}
+
 async function state(userId: string): Promise<UnpackState> {
-  const { loadUnpackRow } = await import("./unpack.server");
-  const row = await loadUnpackRow(userId);
+  const { loadUnpackRow, loadUnpackGate } = await import("./unpack.server");
+  const [row, gate] = await Promise.all([loadUnpackRow(userId), loadUnpackGate(userId)]);
   const answers = row.answers ?? (await prefill(userId)).answers;
   return {
     ok: true,
     available: row.available,
     done: row.done,
+    express: gate.express,
+    paid: gate.paid,
     answers,
     profile: row.profile,
     completedAt: row.completedAt,
@@ -147,6 +168,7 @@ export const saveUnpackDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ answers: answersSchema }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    if (await requirePaid(context.userId)) return { ok: false };
     const { saveUnpackRow } = await import("./unpack.server");
     return {
       ok: await saveUnpackRow(context.userId, { answers: parseUnpackAnswers(data.answers) }),
@@ -164,6 +186,8 @@ export const analyzeUnpack = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<UnpackResult> => {
     const en = data.lang === "en";
+    const unpaid = await requirePaid(context.userId, data.lang);
+    if (unpaid) return unpaid;
     const answers = parseUnpackAnswers(data.answers);
     if (!unpackAnswersReady(answers)) {
       return {
@@ -208,6 +232,8 @@ export const analyzeUnpack = createServerFn({ method: "POST" })
 export const confirmUnpack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<UnpackResult> => {
+    const unpaid = await requirePaid(context.userId);
+    if (unpaid) return unpaid;
     const { loadUnpackRow, saveUnpackRow } = await import("./unpack.server");
     const row = await loadUnpackRow(context.userId);
     if (!row.available || !row.profile) {

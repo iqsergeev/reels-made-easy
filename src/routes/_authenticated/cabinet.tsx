@@ -299,7 +299,8 @@ function CabinetPage() {
     let alive = true;
     void loadUnpack()
       .then((res) => {
-        if (alive && res.ok) setUnpackGate({ available: res.available, done: res.done });
+        if (alive && res.ok)
+          setUnpackGate({ available: res.available, express: res.express, done: res.done, paid: res.paid });
       })
       .catch(() => undefined);
     return () => {
@@ -393,6 +394,7 @@ function CabinetPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [outputs, setOutputs] = useState<CabinetOutput[]>([]);
   const [totalOutputs, setTotalOutputs] = useState(0);
+  const [readyReels, setReadyReels] = useState(0);
   /** Демо израсходовано и подписки нет (по данным сервера). */
   const [paymentRequired, setPaymentRequired] = useState(false);
   /** Сколько подложек ещё можно добавить в демо. */
@@ -1102,6 +1104,7 @@ function CabinetPage() {
       setLatest(st.batch);
       setOutputs(st.outputs);
       setTotalOutputs(st.totalOutputs);
+      setReadyReels(st.readyReels ?? 0);
       setPaymentRequired(st.paymentRequired);
       setDemoRemaining(st.remainingDemoVideos);
       setQueue(st.queue);
@@ -1372,10 +1375,18 @@ function CabinetPage() {
     window.scrollTo({ top: 0 });
   };
 
-  /** «Полная распаковка»: отдельный раздел ?section=unpack, туда ведут шильдик и блокировка сборки. */
+  /** «Полная распаковка» (только с подпиской): отдельный раздел ?section=unpack. */
   const openUnpack = () => {
     setChatUnpackGate(false);
     go("unpack");
+    window.scrollTo({ top: 0 });
+  };
+
+  /** Шильдик и блокировка ведут в «Чат»: там бесплатная экспресс-распаковка (направление и хуки). */
+  const openExpressUnpack = () => {
+    setChatUnpackGate(false);
+    setRenewing(false);
+    go("chat");
     window.scrollTo({ top: 0 });
   };
 
@@ -1735,7 +1746,7 @@ function CabinetPage() {
           </div>
           {loaded && unpackBlocked && screen !== "unpack" && (
             <div className={cn(screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3")}>
-              <UnpackBanner onOpen={openUnpack} autopilot={galleryAutopilot} compact={screen === "chat"} />
+              <UnpackBanner onOpen={openExpressUnpack} autopilot={galleryAutopilot} compact={screen === "chat"} />
             </div>
           )}
           {connectPick && (
@@ -1875,7 +1886,7 @@ function CabinetPage() {
             />
           )}
 
-          {loaded && studioGated && <UnpackGateCard onOpen={openUnpack} className="mb-6" />}
+          {loaded && studioGated && <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />}
 
           {effectiveStudioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
             <ReadyReelsGrid
@@ -2161,10 +2172,15 @@ function CabinetPage() {
               variant="tab"
               onReady={onChatReady}
               onOpenPlan={openSubscription}
-              onDone={(b) => patchBrief(b)}
+              onDone={(b) => {
+                patchBrief(b);
+                // Экспресс-распаковка пройдена: шильдик и блокировка снимаются сразу.
+                setUnpackGate((g) => (g ? { ...g, express: true } : g));
+                setChatUnpackGate(false);
+              }}
               nav={chatNav}
               onCreateVideo={(hook) => {
-                // Новая сборка в чате - только после полной распаковки.
+                // Новая сборка в чате - только после экспресс-распаковки.
                 if (unpackBlocked) {
                   setChatUnpackGate(true);
                   return;
@@ -2175,9 +2191,10 @@ function CabinetPage() {
               composerBelow={backingsDock.below}
               onOpenCalendarDay={openCalendarDay}
             >
-              {chatUnpackGate && unpackBlocked && <UnpackGateCard onOpen={openUnpack} className="mx-1 my-3" />}
+              {chatUnpackGate && unpackBlocked && <UnpackGateCard onOpen={openExpressUnpack} className="mx-1 my-3" />}
               <ChatVideoFlow
                 hidePaywall
+                readyReels={readyReels}
                 jobs={chatJobs}
                 setJobs={setChatJobs}
                 chosenBacking={chosenBacking}
@@ -2294,8 +2311,11 @@ function CabinetPage() {
 
           {loaded && screen === "unpack" && (
             <UnpackScreen
-              onChange={(st) => setUnpackGate({ available: st.available, done: st.done })}
+              onChange={(st) =>
+                setUnpackGate({ available: st.available, express: st.express, done: st.done, paid: st.paid })
+              }
               onStudio={() => openSection("start")}
+              onSubscribe={openSubscription}
             />
           )}
 

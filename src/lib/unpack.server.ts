@@ -7,6 +7,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ASSISTANT_IDENTITY_RULE } from "./cabinet-help";
 import {
   HOOK_HISTORY_PROMPT_MAX,
+  expressDone,
+  unpackBlocks,
   parseUnpackAnswers,
   parseUnpackProfile,
   unpackDone,
@@ -79,9 +81,57 @@ export async function loadUnpackRow(userId: string, db?: Db): Promise<UnpackRow>
   }
 }
 
+/** Активная подписка - как в остальном коде (hasActiveSubscription). Сбой - считаем бесплатным. */
+export async function loadUnpackPaid(userId: string, db?: Db): Promise<boolean> {
+  try {
+    const client = db ?? (await admin());
+    const { data, error } = await client
+      .from("profiles")
+      .select("subscription_status, subscription_expires_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) return false;
+    const { hasActiveSubscription } = await import("./subscription");
+    return hasActiveSubscription(
+      data as { subscription_status: string; subscription_expires_at: string | null } | null,
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Экспресс-распаковка по существующим данным (см. expressDone).
+ * Сбой чтения - считаем пройденной: кабинет не должен закрываться из-за ошибки.
+ */
+export async function loadExpressDone(userId: string, db?: Db): Promise<boolean> {
+  try {
+    const client = db ?? (await admin());
+    const chat = await client
+      .from("onboarding_chats" as never)
+      .select("state, completed_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (chat.error) return true;
+    const row = chat.data as { state?: unknown; completed_at?: string | null } | null;
+    if (expressDone({ chatCompletedAt: row?.completed_at ?? null, chatState: row?.state }))
+      return true;
+    const batches = await client
+      .from("reel_batches")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId);
+    if (batches.error) return true;
+    return expressDone({ batches: batches.count ?? 0 });
+  } catch (e) {
+    console.error("express unpack load failed", e instanceof Error ? e.message : "error");
+    return true;
+  }
+}
+
 export async function loadUnpackGate(userId: string, db?: Db): Promise<UnpackGate> {
-  const row = await loadUnpackRow(userId, db);
-  return { available: row.available, done: row.done };
+  const [row, paid] = await Promise.all([loadUnpackRow(userId, db), loadUnpackPaid(userId, db)]);
+  const express = row.done || (await loadExpressDone(userId, db));
+  return { available: row.available, express, done: row.done, paid };
 }
 
 /** Разбор для промптов: только подтверждённый. Сбой - null (генерация идёт по старым данным). */
@@ -91,13 +141,14 @@ export async function loadUnpackProfile(userId: string, db?: Db): Promise<Unpack
 }
 
 /**
- * Обязательность: null - можно, иначе ответ «сначала распаковка».
+ * Обязательность: null - можно, иначе ответ «сначала экспресс-распаковка».
+ * Хватает экспресс-распаковки (бесплатной), полная для запуска не нужна.
  * Только для действий человека (Студия, чат). Автопилот и уже запланированные публикации
  * сюда не ходят и работают на тех данных, что есть.
  */
 export async function requireUnpack(userId: string, lang: "ru" | "en" = "ru") {
   const gate = await loadUnpackGate(userId);
-  if (gate.available && !gate.done) return unpackRequiredError(lang);
+  if (unpackBlocks(gate)) return unpackRequiredError(lang);
   return null;
 }
 

@@ -79,8 +79,8 @@ async function isPaidUser(userId: string): Promise<boolean> {
 
 function paidOnlyError(en: boolean): string {
   return en
-    ? "Headlines and scripts in the chat are available with a subscription."
-    : "Заголовки и сценарии в чате доступны с подпиской.";
+    ? "Full unpacking is available with a subscription."
+    : "Полная распаковка доступна с подпиской.";
 }
 
 async function loadRow(userId: string): Promise<{ row: Row | null; missing: boolean }> {
@@ -328,6 +328,7 @@ const action = z.discriminatedUnion("type", [
       .optional(),
   }),
   z.object({ type: z.literal("upsell_shown") }),
+  z.object({ type: z.literal("upsell_reels_shown") }),
   z.object({ type: z.literal("refine_ok") }),
   z.object({ type: z.literal("reopen_refine") }),
   z.object({ type: z.literal("goto"), step: stepEnum }),
@@ -628,6 +629,11 @@ export const onboardingChatAct = createServerFn({ method: "POST" })
         case "upsell_shown":
           // Без ИИ: только отметка, что предложение подписки уже показали.
           state = onbReduce(state, { type: "upsell_shown", at: new Date().toISOString() });
+          break;
+        case "upsell_reels_shown":
+          // После трёх готовых роликов - один раз, только бесплатному.
+          if (paid) break;
+          state = onbReduce(state, { type: "upsell_reels_shown", at: new Date().toISOString() });
           break;
         case "refine_ok":
           state = onbReduce(state, { type: "refine_ok" });

@@ -27,7 +27,7 @@ const blackBtn =
 const greyBtn =
   "inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
-/** Заметный шильдик над разделами кабинета, пока полная распаковка не пройдена. compact - в «Чате». */
+/** Заметный шильдик над разделами кабинета, пока не пройдена даже экспресс-распаковка. compact - в «Чате». */
 export function UnpackBanner({
   onOpen,
   autopilot,
@@ -83,7 +83,7 @@ export function UnpackBanner({
   );
 }
 
-/** Вместо Студии и кнопки «Создать видео», пока распаковка не пройдена. */
+/** Вместо Студии и кнопки «Создать видео», пока не пройдена экспресс-распаковка. */
 export function UnpackGateCard({ onOpen, className }: { onOpen: () => void; className?: string }) {
   const t = useT();
   const g = t.unpack.gate;
@@ -416,13 +416,54 @@ export function UnpackScreenView({
   );
 }
 
+/** Полная распаковка без подписки: что это даёт и куда идти оформлять. */
+export function UnpackPaywall({ onSubscribe }: { onSubscribe: () => void }) {
+  const t = useT();
+  const u = t.unpack;
+  const p = u.paywall;
+  return (
+    <div
+      className="mx-auto flex w-full min-w-0 max-w-[720px] flex-col gap-5"
+      data-testid="unpack-paywall"
+    >
+      <div className="min-w-0">
+        <h1 className="text-[26px] font-semibold leading-tight sm:text-[30px]">{u.title}</h1>
+        <p className="mt-2 text-[15px] leading-snug text-muted-foreground">{p.lead}</p>
+      </div>
+      <div className={cn(card, "flex flex-col gap-3")}>
+        <p className="text-[18px] font-semibold">{p.title}</p>
+        <ul className="flex min-w-0 flex-col gap-2 text-[15px] leading-snug">
+          {p.points.map((point) => (
+            <li key={point} className="flex min-w-0 items-start gap-2">
+              <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0">{point}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[14px] leading-snug text-muted-foreground">{p.express}</p>
+        <button
+          type="button"
+          onClick={onSubscribe}
+          data-testid="unpack-paywall-cta"
+          className={cn(blackBtn, "w-full sm:w-auto sm:self-start")}
+        >
+          {p.cta}
+          <ArrowRight className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Раздел с загрузкой и сервером. onChange - кабинет обновляет шильдик и блокировку. */
 export function UnpackScreen({
   onChange,
   onStudio,
+  onSubscribe,
 }: {
   onChange?: (s: UnpackState) => void;
   onStudio?: () => void;
+  onSubscribe?: () => void;
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -481,6 +522,8 @@ export function UnpackScreen({
       <div className={cn(card, "mx-auto max-w-[720px] text-[15px]")}>{t.unpack.unavailable}</div>
     );
   }
+  // Полная распаковка - только с подпиской. Уже пройденную показываем и после окончания подписки.
+  if (!state.paid && !state.done && onSubscribe) return <UnpackPaywall onSubscribe={onSubscribe} />;
   return (
     <UnpackScreenView
       state={state}

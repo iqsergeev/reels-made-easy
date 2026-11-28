@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.99",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "Для первых роликов хватает бесплатной экспресс-распаковки в чате: напиши, чем занимаешься, - и собирай три ролика со своими хуками. Шильдик «Сделай распаковку» остался только у тех, кто её ещё не прошёл",
+        "Полная распаковка из 5 шагов теперь доступна с подпиской",
+        "Когда три ролика готовы, чат один раз предложит полноценную распаковку с подпиской",
+      ],
+      en: [
+        "The free express unpacking in the chat is enough for your first reels: tell me what you do and build three reels with your own hooks. The \"Do your unpacking\" banner stays only for those who haven't done it yet",
+        "The 5-step full unpacking is now available with a subscription",
+        "When your three reels are ready, the chat offers the full unpacking with a subscription once",
+      ],
+    },
+  },
+  {
     version: "1.98",
     date: "2026-11-28",
     bullets: {

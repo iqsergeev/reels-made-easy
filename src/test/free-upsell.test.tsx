@@ -83,3 +83,59 @@ describe("free user: express unpacking and a one-time upsell after the first rea
     expect(onbReduce(s, { type: "upsell_shown", at: "later" }).upsellAt).toBe("2026-11-26T20:00:00.000Z");
   });
 });
+
+const REELS_OFFER = "Хочешь полноценную распаковку, чтобы создавать роликов сколько хочешь - оформи подписку";
+
+describe("express unpacking: after three ready reels the chat offers the paid full unpacking once", () => {
+  const seen = { upsellAt: "2026-11-26T20:00:00.000Z" };
+
+  it("three ready reels: the assistant posts the offer by itself, with a button to «Подписка», marked on the server", async () => {
+    act.mockResolvedValue({
+      ok: true,
+      available: true,
+      state: freeResults({ ...seen, upsellReelsAt: "2026-11-28T12:00:00.000Z" }),
+    });
+    const openPaywall = vi.fn();
+    renderChat(freeResults(seen), { paid: false, readyCount: 3, readyReels: 3, openPaywall });
+    await waitFor(() => expect(screen.getByTestId("chat-upsell-reels")).toBeTruthy());
+    expect(screen.getByTestId("chat-upsell-reels").textContent).toContain(REELS_OFFER);
+    expect(screen.getByTestId("chat-upsell-reels").textContent).not.toMatch(/—/);
+    expect(act).toHaveBeenCalledTimes(1);
+    expect((act.mock.calls[0]![0] as { data: { action: { type: string } } }).data.action.type).toBe("upsell_reels_shown");
+    fireEvent.click(screen.getByTestId("chat-upsell-reels-cta"));
+    expect(openPaywall).toHaveBeenCalled();
+  });
+
+  it("fewer than three ready reels: no offer yet", () => {
+    renderChat(freeResults(seen), { paid: false, readyCount: 2, readyReels: 2, openPaywall: vi.fn() });
+    expect(screen.queryByTestId("chat-upsell-reels")).toBeNull();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("after a reload it is not duplicated: one message, no second server call", () => {
+    renderChat(freeResults({ ...seen, upsellReelsAt: "2026-11-28T12:00:00.000Z" }), {
+      paid: false,
+      readyCount: 5,
+      readyReels: 5,
+      openPaywall: vi.fn(),
+    });
+    expect(screen.getAllByTestId("chat-upsell-reels")).toHaveLength(1);
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("paid users never get it", () => {
+    const paid = applyOnboardingTier(ONB_START, true);
+    renderChat(paid, { paid: true, readyCount: 3, readyReels: 9, openPaywall: vi.fn() });
+    expect(screen.queryByTestId("chat-upsell-reels")).toBeNull();
+    expect(act).not.toHaveBeenCalled();
+  });
+
+  it("the mark survives a reload and «пройти заново», and is set only once", () => {
+    const s = parseOnboardingState(
+      JSON.parse(JSON.stringify(onbReduce(freeResults(), { type: "upsell_reels_shown", at: "2026-11-28T12:00:00.000Z" }))),
+    );
+    expect(s.upsellReelsAt).toBe("2026-11-28T12:00:00.000Z");
+    expect(onbReduce(s, { type: "restart" }).upsellReelsAt).toBe("2026-11-28T12:00:00.000Z");
+    expect(onbReduce(s, { type: "upsell_reels_shown", at: "later" }).upsellReelsAt).toBe("2026-11-28T12:00:00.000Z");
+  });
+});

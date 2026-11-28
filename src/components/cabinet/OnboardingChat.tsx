@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { DEMO_VIDEOS as EXPRESS_REELS } from "@/lib/demo-limit";
 import {
   ArrowLeft,
   ArrowRight,
@@ -640,6 +641,21 @@ export function OnboardingChat({
       .then((res) => {
         const saved = res.ok ? res.state.upsellAt : undefined;
         if (saved) setState((s) => (s ? { ...s, upsellAt: saved } : s));
+      })
+      .catch(() => undefined);
+  }, [lang]);
+
+  // После трёх готовых роликов бесплатному - один раз предложение полной распаковки с подпиской.
+  const upsellReelsAsked = useRef(false);
+  const markUpsellReels = useCallback(() => {
+    if (upsellReelsAsked.current) return;
+    upsellReelsAsked.current = true;
+    const at = new Date().toISOString();
+    setState((s) => (s && !s.upsellReelsAt ? { ...s, upsellReelsAt: at } : s));
+    void onboardingChatAct({ data: { action: { type: "upsell_reels_shown" }, lang } })
+      .then((res) => {
+        const saved = res.ok ? res.state.upsellReelsAt : undefined;
+        if (saved) setState((s) => (s ? { ...s, upsellReelsAt: saved } : s));
       })
       .catch(() => undefined);
   }, [lang]);
@@ -1547,6 +1563,13 @@ export function OnboardingChat({
             button: C.results.upsellButton,
             onShown: markUpsell,
           }}
+          upsellReels={{
+            free: state.tier === "free" && !unavailable,
+            at: state.upsellReelsAt ? Date.parse(state.upsellReelsAt) || null : null,
+            text: C.results.upsellAfterReels,
+            button: C.results.upsellButton,
+            onShown: markUpsellReels,
+          }}
         />
         <div ref={endRef} className="h-2" />
       </div>
@@ -1664,6 +1687,7 @@ function ChatTimelineExtras({
   onOpenCalendarDay,
   onOpenSection,
   upsell,
+  upsellReels,
 }: {
   helpTurns: ChatHelpTurn[];
   fallbackVideos: ReactNode;
@@ -1674,6 +1698,7 @@ function ChatTimelineExtras({
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   upsell?: { free: boolean; at: number | null; text: string; button: string; onShown: () => void } | undefined;
+  upsellReels?: { free: boolean; at: number | null; text: string; button: string; onShown: () => void } | undefined;
 }) {
   const video = useContext(ChatVideoTimelineCtx);
   // Бесплатный получил первые готовые ролики - один раз предлагаем полную распаковку (внизу ленты).
@@ -1683,6 +1708,15 @@ function ChatTimelineExtras({
     if (wantsUpsell && upsell?.at === null) onUpsellShown?.();
   }, [wantsUpsell, upsell?.at, onUpsellShown]);
   const showUpsell = Boolean(upsell?.free && upsell.at !== null && !video?.paid);
+  // Три готовых ролика экспресс-распаковки - один раз зовём на полную распаковку с подпиской.
+  const wantsReels = Boolean(
+    upsellReels?.free && video && !video.paid && (video.readyReels ?? 0) >= EXPRESS_REELS,
+  );
+  const onReelsShown = upsellReels?.onShown;
+  useEffect(() => {
+    if (wantsReels && upsellReels?.at === null) onReelsShown?.();
+  }, [wantsReels, upsellReels?.at, onReelsShown]);
+  const showReels = Boolean(upsellReels?.free && upsellReels.at !== null && !video?.paid);
   const items = orderChatTimeline([
     { id: "history", kind: "history" as const, at: CHAT_HISTORY_AT },
     ...(video
@@ -1692,23 +1726,28 @@ function ChatTimelineExtras({
         : []),
     ...helpTurns.map((turn) => ({ id: turn.id, kind: "turn" as const, at: turn.at })),
     ...(showUpsell && upsell?.at ? [{ id: "upsell", kind: "upsell" as const, at: upsell.at }] : []),
+    ...(showReels && upsellReels?.at
+      ? [{ id: "upsell-reels", kind: "upsell" as const, at: upsellReels.at }]
+      : []),
   ]);
   return (
     <>
       {items.map((item) => {
-        if (item.kind === "upsell" && upsell) {
+        if (item.kind === "upsell" && (item.id === "upsell-reels" ? upsellReels : upsell)) {
+          const offer = (item.id === "upsell-reels" ? upsellReels : upsell)!;
           return (
-            <div key={item.id} data-testid="chat-upsell">
+            <div key={item.id} data-testid={item.id === "upsell-reels" ? "chat-upsell-reels" : "chat-upsell"}>
               <BotBubble>
-                <p>{upsell.text}</p>
+                <p>{offer.text}</p>
                 {video?.openPaywall && (
                   <Button
                     type="button"
                     size="sm"
                     className="mt-3 h-10 rounded-full bg-foreground px-4 text-background hover:bg-foreground/90"
                     onClick={video.openPaywall}
+                    data-testid={item.id === "upsell-reels" ? "chat-upsell-reels-cta" : undefined}
                   >
-                    {upsell.button}
+                    {offer.button}
                   </Button>
                 )}
               </BotBubble>

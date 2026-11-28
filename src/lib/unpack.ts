@@ -189,28 +189,71 @@ export function parseUnpackProfile(raw: unknown): UnpackProfile | null {
   return profile;
 }
 
-/** Состояние обязательности для кабинета. available=false - миграции ещё нет: ничего не блокируем. */
-export type UnpackGate = { available: boolean; done: boolean };
+/**
+ * Два уровня распаковки (1.99):
+ * - экспресс-распаковка - бесплатно для всех: направление и первые хуки в онбординг-чате, три ролика;
+ *   её достаточно, чтобы открыть «Создать видео», сборки, хуки и сценарии;
+ * - полная распаковка - 5 шагов раздела «Полная распаковка», только с активной подпиской.
+ *
+ * available=false - не смогли прочитать (нет миграции, сбой): ничего не блокируем.
+ */
+export type UnpackGate = {
+  available: boolean;
+  /** Экспресс-распаковка пройдена (или пройдена полная). */
+  express: boolean;
+  /** Полная распаковка пройдена и подтверждена. */
+  done: boolean;
+  /** Активная подписка: полная распаковка открыта. */
+  paid: boolean;
+};
 
 /**
  * Блокируем новые сборки и генерацию хуков и сценариев, только если точно знаем,
- * что распаковки нет. Сбой чтения или нет миграции - не блокируем (кабинет не должен ломаться).
+ * что нет даже экспресс-распаковки. Сбой чтения или нет миграции - не блокируем.
  */
-export function unpackBlocks(gate: UnpackGate | null | undefined): boolean {
-  return Boolean(gate && gate.available && !gate.done);
+export function unpackBlocks(gate: Partial<UnpackGate> | null | undefined): boolean {
+  return Boolean(gate && gate.available && !gate.express && !gate.done);
 }
 
-/** Распаковка пройдена: есть подтверждённый и пригодный разбор. */
+/** Полная распаковка пройдена: есть подтверждённый и пригодный разбор. */
 export function unpackDone(
   row: { unpack_completed_at?: unknown; unpack_profile?: unknown } | null | undefined,
 ): boolean {
   return Boolean(row?.unpack_completed_at) && parseUnpackProfile(row?.unpack_profile) !== null;
 }
 
+/**
+ * Экспресс-распаковка пройдена - по уже существующим данным, без миграции:
+ * - онбординг-чат завершён (onboarding_chats.completed_at) или в нём уже есть подтверждённое
+ *   направление и готовые хуки (бесплатный флоу «один вопрос - направление и хуки»);
+ * - или у человека уже есть сборки роликов (прошёл прежний экспресс-флоу на три ролика);
+ * - или пройдена полная распаковка.
+ */
+export function expressDone(input: {
+  chatCompletedAt?: string | null;
+  chatState?: unknown;
+  batches?: number;
+  fullDone?: boolean;
+}): boolean {
+  if (input.fullDone) return true;
+  if (input.chatCompletedAt) return true;
+  if ((input.batches ?? 0) > 0) return true;
+  const st = input.chatState as
+    | { direction?: { confirmed?: unknown } | null; results?: { hooks?: unknown } | null }
+    | null
+    | undefined;
+  return Boolean(
+    st?.direction?.confirmed === true &&
+    st.results &&
+    Array.isArray(st.results.hooks) &&
+    st.results.hooks.length > 0,
+  );
+}
+
 export const UNPACK_REQUIRED_RU =
-  "Сначала сделай полную распаковку: 5 коротких шагов про тебя, твою аудиторию и конкурентов. Без неё я не смогу подобрать хуки и сценарии под тебя.";
+  "Сначала пройди экспресс-распаковку в чате: напиши, чем занимаешься, - и я подберу направление и первые хуки под тебя.";
 export const UNPACK_REQUIRED_EN =
-  "Do the full unpacking first: 5 short steps about you, your audience and competitors. Without it I can't fit hooks and scripts to you.";
+  "Do the express unpacking in the chat first: tell me what you do and I'll pick your direction and first hooks.";
 
 export function unpackRequiredError(lang: "ru" | "en" = "ru") {
   return {
@@ -219,6 +262,12 @@ export function unpackRequiredError(lang: "ru" | "en" = "ru") {
     error: lang === "en" ? UNPACK_REQUIRED_EN : UNPACK_REQUIRED_RU,
   };
 }
+
+/** Полная распаковка - только с подпиской: так отвечает сервер бесплатному. */
+export const UNPACK_PAID_RU =
+  "Полная распаковка доступна с подпиской. Оформи её в разделе «Подписка» - и я разберу тебя, твою аудиторию и конкурентов.";
+export const UNPACK_PAID_EN =
+  "The full unpacking is available with a subscription. Subscribe in the Subscription section and I'll analyze you, your audience and competitors.";
 
 /** Механизмы хуков (hook-writer): каждый хук пачки - на своём, чтобы не было десяти пересказов одного. */
 export const HOOK_MECHANISMS_RU = [
