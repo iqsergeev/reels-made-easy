@@ -1183,6 +1183,7 @@ export const en: CabinetDict = {
     cellLabel: (day, n) => (n ? `${day}: ${n} ${n === 1 ? "post" : "posts"}` : `${day}: no posts`),
     listTitle: "Planned by day",
     listHint: "Tap a reel to edit the caption, publish or delete it",
+    holdLabel: "Will be published once Autopilot is on",
     listToday: "Today",
     listTomorrow: "Tomorrow",
     listEmpty: "Nothing planned yet. Make reels - they will take the nearest slots by themselves.",

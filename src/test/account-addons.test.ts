@@ -17,6 +17,11 @@ import {
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 
+// Автопилот открыт и включён: эти тесты проверяют остальные условия автопостановки.
+vi.mock("@/lib/gallery-autopilot.server", () => ({
+  loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true })),
+}));
+
 vi.mock("@/lib/publish-status.server", () => ({
   loadPublications: vi.fn(async () => ({ byOutput: new Map() })),
   upsertPublications: vi.fn(async () => undefined),

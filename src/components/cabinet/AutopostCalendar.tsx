@@ -27,9 +27,10 @@ import type { ProfileTarget } from "@/lib/profile-sections";
 import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription";
 import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 import { MediaPlan } from "./MediaPlan";
+import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 import { LibraryGrid } from "./LibraryGrid";
 import type { ReelViewsResult } from "@/lib/reel-views.functions";
-import { publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
+import { planStatus, publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
 
 /** Экран "calendar": «Библиотека» (ready; archive - старый адрес фильтра «Вышли») и «Медиаплан» (calendar). */
 export type LibraryTab = "ready" | "calendar" | "archive";
@@ -142,6 +143,14 @@ export function AutopostCalendar({
   const saveCaption = useServerFn(saveCalendarReelCaption);
   const nowMs = now?.getTime() ?? Date.now();
   const today = moscowDateKey(now);
+  // Автопилот выключен или закрыт: ролики с датой, которых нет в очереди сетей, сами не выйдут.
+  const autopilotHold: AutopilotHold | null = !autopilot?.available
+    ? null
+    : autopilot.locked
+      ? "locked"
+      : autopilot.enabled
+        ? null
+        : "off";
 
   const byDate = useMemo(() => {
     const map = new Map<string, CabinetCalendarItem[]>();
@@ -435,6 +444,10 @@ export function AutopostCalendar({
             <h2 className="min-w-0 text-[22px] font-semibold first-letter:uppercase sm:text-[24px]">
               {formatSlotDay(`${openDay}T12:00:00+03:00`, t.locale)}
             </h2>
+            {autopilotHold &&
+              (byDate.get(openDay) ?? []).some((it) => planStatus(it, nowMs) === "planned") && (
+                <AutopilotHoldNote hold={autopilotHold} />
+              )}
           </div>
           {dayList(openDay)}
         </div>
@@ -451,6 +464,7 @@ export function AutopostCalendar({
           onOpenDay={openDayScreen}
           {...(onOpenStats ? { onOpenStats } : {})}
           onCreate={onCreate}
+          autopilotHold={autopilotHold}
         />
       )}
 

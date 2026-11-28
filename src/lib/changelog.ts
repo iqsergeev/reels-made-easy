@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.138",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Пока автопилот выключен, ролики с датой в медиаплане сами не публикуются, а рядом с датой стоит метка «Опубликуется после включения автопилота»",
+        "Когда включишь автопилот, ролики начнут выходить в свои дни, а те, чьё время уже прошло, встанут на ближайшие свободные слоты",
+      ],
+      en: [
+        "While Autopilot is off, reels with a date in the media plan are not published on their own, and a label next to the date says they will go out once Autopilot is on",
+        "When you turn Autopilot on, reels start going out on their days, and those whose time has passed move to the nearest free slots",
+      ],
+    },
+  },
+  {
     version: "1.137",
     date: "2026-11-29",
     bullets: {
