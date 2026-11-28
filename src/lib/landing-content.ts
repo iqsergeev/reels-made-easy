@@ -13,9 +13,9 @@ const ru = {
   heroToggleOn: "Автопилот включён",
   heroToggleOff: "Автопилот выключен",
   heroToggleGo: "Войти, чтобы включить автопилот",
-  heroLead: "Система создаёт контент за тебя.",
+  heroLead: "Система создаёт контент за тебя, который увеличивает охваты и подписчиков",
   heroText:
-    "Распакует твою экспертность, напишет заголовки-хуки по деятельности, создаёт каждый день пачками ролики, публикует их автоматически в разные социальные сети.",
+    "Распакует твою экспертность, напишет заголовки-хуки по деятельности, создаёт каждый день пачками ролики, публикует их автоматически в разные социальные сети",
   heroAfter: "Беру на себя всё, что не хочется делать руками",
   grabMagic: "Начать бесплатно",
   codeWord: "Кодовое слово:",
@@ -298,9 +298,9 @@ const en: Content = {
   heroToggleOn: "Autopilot is on",
   heroToggleOff: "Autopilot is off",
   heroToggleGo: "Sign in to turn on Autopilot",
-  heroLead: "The system creates content for you.",
+  heroLead: "The system creates content for you that grows your reach and followers",
   heroText:
-    "It will unpack your expertise, write hook headlines for your work, creates reels in batches every day, publishes them automatically to different social networks.",
+    "It will unpack your expertise, write hook headlines for your work, creates reels in batches every day, publishes them automatically to different social networks",
   heroAfter: "I take on everything you don't want to do by hand",
   grabMagic: "Start free",
   codeWord: "Code word:",
