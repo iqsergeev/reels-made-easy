@@ -12,6 +12,9 @@ import { helpTurnItems, onboardingItems } from "./notify.server";
 import { answerAction, routeChatText } from "./route";
 import type { TgDb } from "./store.server";
 import { handleTelegramWebhook } from "./webhook.server";
+import type { BackingSave, SttResult } from "./media.server";
+import { transcriptText } from "./media.server";
+import type { AccountFacts } from "../next-step";
 
 const TOKEN = "123456789:AAFakeTokenForTestsOnly_abcdefghijklmn";
 
@@ -204,30 +207,66 @@ function fakeDb(
   return { db, calls };
 }
 
-function fakeApi() {
+function fakeApi(
+  file: Awaited<ReturnType<TelegramApi["file"]>> = { ok: true, blob: new Blob(["x"]) },
+) {
   const sent: Array<{ method: string; body: Record<string, unknown> }> = [];
+  const files: string[] = [];
   const api: TelegramApi = {
     call: async (method: string, body: Record<string, unknown>) => {
       sent.push({ method, body });
       return { ok: true, result: {} } as any;
     },
+    file: async (id: string) => (files.push(id), file),
   } as TelegramApi;
   const texts = () =>
     sent.filter((s) => s.method === "sendMessage").map((s) => String(s.body["text"]));
-  return { api, sent, texts };
+  return { api, sent, texts, files };
 }
 
-function fakeChat(state: OnbState): ChatLogic & { acts: unknown[]; turns: unknown[] } {
+const FACTS: AccountFacts = {
+  unpacked: true,
+  started: true,
+  free: true,
+  backings: 0,
+  reels: 0,
+  socials: 0,
+  autopilot: true,
+  planned: 0,
+  published: 0,
+};
+
+function fakeChat(
+  state: OnbState,
+  opts: { stt?: SttResult; save?: BackingSave; facts?: AccountFacts | null; help?: string } = {},
+): ChatLogic & { acts: unknown[]; turns: unknown[]; saved: string[]; heard: number } {
   const acts: unknown[] = [];
   const turns: unknown[] = [];
-  return {
+  const saved: string[] = [];
+  const self = {
     acts,
     turns,
+    saved,
+    heard: 0,
+    facts: async () => (opts.facts === undefined ? FACTS : opts.facts),
+    transcribe: async () => {
+      self.heard += 1;
+      return opts.stt ?? { ok: true as const, text: "риелтор" };
+    },
+    saveBacking: async (_u: string, _b: Blob, name: string) => {
+      saved.push(name);
+      return opts.save ?? { ok: true as const, path: "u/x.mp4" };
+    },
     loadState: async () => state,
-    act: async (_u, action) => (acts.push(action), { ok: true, state }),
-    help: async () => ({ ok: true, intent: "help", answer: { kind: "text", text: "Ответ" } }),
-    saveTurn: async (_u, t) => (turns.push(t), true),
+    act: async (_u: string, action: unknown) => (acts.push(action), { ok: true, state }),
+    help: async () => ({
+      ok: true as const,
+      intent: "help" as const,
+      answer: { kind: "text" as const, text: opts.help ?? "Ответ" },
+    }),
+    saveTurn: async (_u: string, t: unknown) => (turns.push(t), true),
   };
+  return self as ChatLogic & typeof self;
 }
 
 const msg = (text: string, chatId = 555, type = "private") => ({
@@ -297,5 +336,123 @@ describe("telegram bot", () => {
     );
     expect(sent[0]?.method).toBe("answerCallbackQuery");
     expect(chat.acts).toEqual([{ type: "tone", tone: "vy" }]);
+  });
+});
+
+describe("telegram bot - голос, видео и следующее задание", () => {
+  const linked = () => fakeDb([{ user_id: "u", chat_id: 555 }], null).db;
+  const media = (extra: Record<string, unknown>) => ({
+    update_id: 3,
+    message: { message_id: 3, from: { id: 9 }, chat: { id: 555, type: "private" }, ...extra },
+  });
+
+  it("голосовое: распознаёт, показывает текст и отвечает на шаг", async () => {
+    const { api, texts, files } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, step: "who" });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ voice: { file_id: "v1", duration: 5 } }),
+    );
+    expect(files).toEqual(["v1"]);
+    expect(texts()[0]).toBe(BOT_TEXT.heard("риелтор"));
+    expect(chat.acts).toEqual([{ type: "answer", step: "who", text: "риелтор" }]);
+  });
+
+  it("кружок тоже распознаётся", async () => {
+    const { api } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, step: "who" });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ video_note: { file_id: "n1", duration: 20 } }),
+    );
+    expect(chat.heard).toBe(1);
+  });
+
+  it("голосовое длиннее 3 минут не скачивается", async () => {
+    const { api, texts, files } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ voice: { file_id: "v2", duration: 200 } }),
+    );
+    expect(files).toEqual([]);
+    expect(texts()).toEqual([BOT_TEXT.voiceTooLong]);
+  });
+
+  it("не распозналось - понятный ответ", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START }, { stt: { ok: false, error: "empty" } });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ voice: { file_id: "v3", duration: 3 } }),
+    );
+    expect(texts()).toEqual([BOT_TEXT.voiceFailed]);
+    expect(chat.acts).toEqual([]);
+  });
+
+  it("видео сохраняется как подложка, потом - следующее задание", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat(
+      { ...ONB_START, step: "results", completedAt: "2026-11-29T00:00:00Z" },
+      { facts: { ...FACTS, backings: 1 } },
+    );
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({
+        video: { file_id: "f1", file_size: 1000, mime_type: "video/mp4", file_name: "me.mp4" },
+      }),
+    );
+    expect(chat.saved).toEqual(["me.mp4"]);
+    expect(texts()[0]).toBe(BOT_TEXT.backingSaved);
+    expect(texts()[1]).toContain("Следующее задание: собери первый ролик");
+  });
+
+  it("файл video/* тоже подложка, а не-видео документ - нет", async () => {
+    const { api } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, completedAt: "x" });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ document: { file_id: "d1", mime_type: "video/quicktime", file_name: "a.mov" } }),
+    );
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ document: { file_id: "d2", mime_type: "application/pdf", file_name: "a.pdf" } }),
+    );
+    expect(chat.saved).toEqual(["a.mov"]);
+  });
+
+  it("видео больше 20 МБ - ответ с кнопкой «Открыть кабинет», без скачивания", async () => {
+    const { api, sent, files } = fakeApi();
+    const chat = fakeChat({ ...ONB_START });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ video: { file_id: "big", file_size: 25 * 1024 * 1024, mime_type: "video/mp4" } }),
+    );
+    expect(files).toEqual([]);
+    const m = sent.find((s) => s.method === "sendMessage")!;
+    expect(m.body["text"]).toBe(BOT_TEXT.fileTooBig);
+    expect(JSON.stringify(m.body["reply_markup"])).toContain("Открыть кабинет");
+  });
+
+  it("после распаковки /start даёт задание, а не «чем помочь»", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, step: "results", completedAt: "x" });
+    await processUpdate({ db: linked(), api, chat }, msg("/start"));
+    expect(texts()).toHaveLength(1);
+    expect(texts()[0]).toContain("Следующее задание: загрузи подложки");
+  });
+
+  it("новый пользователь: проактивное вступление и первый вопрос", async () => {
+    const { api, texts } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, tier: "free" });
+    await processUpdate({ db: linked(), api, chat }, msg("/start"));
+    expect(texts()[0]).toMatch(/^Смотри, нам надо сейчас первым делом пройти экспресс-распаковку/);
+    expect(texts()).toHaveLength(2);
+  });
+
+  it("ответ шлюза распознавания читается и строкой, и объектом", () => {
+    expect(transcriptText({ text: " привет " })).toBe("привет");
+    expect(transcriptText("ok")).toBe("ok");
+    expect(transcriptText(null)).toBe("");
   });
 });

@@ -86,9 +86,10 @@ export async function answerHelp(
     if (classified.intent === "hooks")
       return { ok: true, intent: "hooks", answer: { kind: "text", text: "" } };
     if (classified.intent === "help") {
-      const raw = classified.answer || "Напиши чуть конкретнее - я подскажу, куда нажать.";
+      const raw =
+        classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
       const text = mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw;
-      return { ok: true, intent: "help", answer: { kind: "text", text } };
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
     }
     try {
       const items = await loadUserReels(context.userId);
@@ -96,7 +97,7 @@ export async function answerHelp(
         const ready = items.filter((i) => !i.published).length;
         const archive = items.filter((i) => i.published).length;
         const text = `В библиотеке ${ready} ${reelWord(ready)}, в архиве - ${archive}.`;
-        return { ok: true, intent: "help", answer: { kind: "text", text } };
+        return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
       }
       if (classified.intent === "published") {
         const published = items
@@ -117,6 +118,16 @@ export async function answerHelp(
       return { ok: false, error: "Не получилось загрузить данные. Попробуй ещё раз." };
     }
   }
+}
+
+/** Помощник всегда ведёт сам: к ответу - следующее задание по состоянию аккаунта (подложки, ролик, соцсети, график…). */
+async function withTask(userId: string, text: string): Promise<string> {
+  const [{ loadAccountFacts }, { nextStep, withNextTask }] = await Promise.all([
+    import("./next-step.server"),
+    import("./next-step"),
+  ]);
+  const facts = await loadAccountFacts(userId);
+  return withNextTask(text, facts ? nextStep(facts) : null);
 }
 
 type Row = {

@@ -11,7 +11,9 @@ import { DEMO_VIDEOS } from "../demo-limit";
 import { hasActiveSubscription } from "../subscription";
 import { createTelegramApi, sendTgMessage, sendTgVideo, type TelegramApi } from "./api.server";
 import { telegramConfig } from "./config.server";
+import { nextStep, type NextStep } from "../next-step";
 import {
+  assistantMessage,
   cabinetUrl,
   directionLabel,
   helpAnswerMessage,
@@ -160,7 +162,26 @@ export async function mirrorOnboarding(
     if (items.length) await deliver(ctx, items);
     // Предложение подписки - один раз (его же может отправить и готовая сборка).
     if (upsell) await deliver(ctx, [{ kind: "text", msg: upsellReelsMessage(T) }], "upsell-reels");
+    // Распаковка только что завершена - сразу следующее задание (подложки, ролик…).
+    if (!prev.completedAt && next.completedAt) await sendNextTask(ctx);
   });
+}
+
+/** Следующее задание по состоянию аккаунта - помощник ведёт сам. */
+export function nextTaskMessage(step: NextStep): TgMessage {
+  const msg = assistantMessage(step.text);
+  return msg.buttons?.length
+    ? msg
+    : { ...msg, buttons: [[{ text: "Открыть кабинет", url: cabinetUrl("chat") }]] };
+}
+
+async function sendNextTask(ctx: Ctx): Promise<void> {
+  const { loadAccountFacts } = await import("../next-step.server");
+  const facts = await loadAccountFacts(ctx.link.userId);
+  if (!facts) return;
+  const step = nextStep(facts);
+  if (step.id === "unpack_start" || step.id === "unpack_continue") return;
+  await deliver(ctx, [{ kind: "text", msg: nextTaskMessage(step) }]);
 }
 
 /** Отдельное сообщение (ошибка шага, ответ без хода) - только если чат привязан. */
@@ -219,6 +240,7 @@ export async function notifyBatchReady(batchId: string): Promise<void> {
       await deliver(ctx, [item], `video:${o.id}`);
     }
     await maybeUpsellReels(ctx);
+    if (outputs.length) await sendNextTask(ctx);
   });
 }
 

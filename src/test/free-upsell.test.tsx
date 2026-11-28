@@ -61,10 +61,10 @@ function renderChat(state: OnbState, ctx: Partial<ChatVideoTimelineApi>) {
 }
 
 describe("free user: express unpacking, no subscription offer after the first reel", () => {
-  it("the free chat opens with «Сейчас я тебя проанализирую…» and keeps it after the answer", () => {
+  it("the free chat opens with the proactive express-unpacking intro and keeps it after the answer", () => {
     renderChat(freeResults(), { paid: false, readyCount: 0 });
     expect(
-      screen.getByText(/Сейчас я тебя проанализирую и сделаю твою экспресс-распаковку/),
+      screen.getByText(/Смотри, нам надо сейчас первым делом пройти экспресс-распаковку/),
     ).toBeTruthy();
     expect(screen.queryByText(new RegExp(UPSELL))).toBeNull();
     expect(screen.getByTestId("chat-composer").getAttribute("placeholder")).toBe("Напиши тут");

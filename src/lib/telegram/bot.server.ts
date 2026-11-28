@@ -6,7 +6,7 @@
 import { ru } from "../cabinet-i18n/ru";
 import type { HelpAnswer } from "../cabinet-help";
 import type { OnbState } from "../onboarding-chat";
-import { createTelegramApi, sendTgMessage, type TelegramApi } from "./api.server";
+import { TG_FILE_MAX, createTelegramApi, sendTgMessage, type TelegramApi } from "./api.server";
 import type { TelegramConfig } from "./config.server";
 import { cabinetUrl, stepChips, stepMessage, stepQuestion, type TgMessage } from "./format";
 import { isLinkCode, parseCommand } from "./link";
@@ -19,7 +19,9 @@ import {
   unlinkChat,
   type TgDb,
 } from "./store.server";
-import { TG_TURN_PREFIX } from "./notify.server";
+import { TG_TURN_PREFIX, nextTaskMessage } from "./notify.server";
+import type { BackingSave, SttResult } from "./media.server";
+import { FALLBACK_TASK, UNPACK_CONTINUE, nextStep, type AccountFacts } from "../next-step";
 
 const C = ru.onboardingChat;
 
@@ -39,6 +41,17 @@ type TgIncomingMessage = {
   from?: { id: number; is_bot?: boolean; username?: string; first_name?: string };
   chat: { id: number; type: string };
   text?: string;
+  caption?: string;
+  voice?: { file_id: string; duration?: number; file_size?: number; mime_type?: string };
+  video_note?: { file_id: string; duration?: number; file_size?: number };
+  video?: {
+    file_id: string;
+    duration?: number;
+    file_size?: number;
+    mime_type?: string;
+    file_name?: string;
+  };
+  document?: { file_id: string; file_size?: number; mime_type?: string; file_name?: string };
 };
 
 export const BOT_TEXT = {
@@ -49,10 +62,18 @@ export const BOT_TEXT = {
   connect: "Чтобы подключить бота, открой кабинет, раздел «Чат», и нажми «Подключить Telegram».",
   stopped:
     "Отключил. Сообщения из кабинета сюда больше не приходят. Подключить снова можно в разделе «Чат».",
-  textOnly: "Пока понимаю только текст. Ролики и подложки загружай в кабинете.",
+  textOnly:
+    "Понимаю текст, голосовые и видео: пришли видео, где ты в кадре, - сохраню его как подложку. Фото и другие файлы загружай в кабинете.",
   help: "Пиши сюда так же, как в чат кабинета - отвечу здесь и там. /stop - отключить бота.",
   stale: "Этот вопрос уже пройден.",
-  ready: "Напиши, чем помочь.",
+  heard: (text: string) => `🎤 Распознал: ${text}`,
+  voiceTooLong: "Голосовое длиннее 3 минут - запиши покороче или напиши текстом.",
+  voiceFailed: "Не получилось разобрать голосовое. Попробуй ещё раз или напиши текстом.",
+  fileTooBig:
+    "Видео больше 20 МБ - через Telegram такое не передать. Загрузи его в кабинете: скрепка слева от поля в чате.",
+  backingFormat: "Это не похоже на видео. Пришли ролик файлом MP4 или MOV - сохраню как подложку.",
+  backingFailed: "Не получилось сохранить подложку. Попробуй ещё раз или загрузи её в кабинете.",
+  backingSaved: "Подложка сохранена - она уже в кабинете, в «Ваших подложках».",
 };
 
 const openCabinet = (text = "Открыть кабинет") => [[{ text, url: cabinetUrl("chat") }]];
@@ -80,6 +101,12 @@ export type ChatLogic = {
     userId: string,
     turn: { id: string; at: number; user: string; answer?: HelpAnswer },
   ): Promise<boolean>;
+  /** Состояние аккаунта для следующего задания (подложки, ролики, соцсети, график…). */
+  facts(userId: string): Promise<AccountFacts | null>;
+  /** Речь из голосового или кружка - в текст. */
+  transcribe(userId: string, audio: Blob, fileName: string): Promise<SttResult>;
+  /** Видео - в подложки кабинета. */
+  saveBacking(userId: string, video: Blob, name: string, contentType: string): Promise<BackingSave>;
 };
 
 export async function realChatLogic(): Promise<ChatLogic> {
@@ -100,6 +127,11 @@ export async function realChatLogic(): Promise<ChatLogic> {
     help: (userId, question) =>
       help.answerHelp({ question: question.slice(0, 500), context: { section: "chat" } }, userId),
     saveTurn: (userId, turn) => onb.saveHelpTurnFor(userId, turn),
+    facts: async (userId) => (await import("../next-step.server")).loadAccountFacts(userId),
+    transcribe: async (userId, audio, name) =>
+      (await import("./media.server")).transcribeVoice(userId, audio, name),
+    saveBacking: async (userId, video, name, type) =>
+      (await import("./media.server")).saveTelegramBacking(userId, video, name, type),
   };
 }
 
@@ -172,7 +204,7 @@ export async function handleChatText(
   }
   const route = routeChatText(state, text);
   if (route.kind === "none") {
-    await say(deps, chatId, { text: BOT_TEXT.ready, buttons: openCabinet() });
+    await sendCurrentStep(deps, userId, chatId);
     return;
   }
   if (route.kind === "act") {
@@ -220,15 +252,98 @@ export async function handleChatText(
   await deps.chat.saveTurn(userId, { ...base, answer: withFollowUp(answer, followUp) });
 }
 
+/** Что делать дальше: вопрос распаковки или следующее задание по состоянию аккаунта. Бот всегда ведёт сам. */
 async function sendCurrentStep(deps: BotDeps, userId: string, chatId: number): Promise<void> {
   const state = await deps.chat.loadState(userId);
-  if (!state || state.completedAt || resultsInput(state) || state.step === "results") {
-    await say(deps, chatId, { text: BOT_TEXT.ready });
+  if (!state) {
+    await say(deps, chatId, { text: C.unavailable, buttons: openCabinet() });
     return;
   }
-  if (!history(state))
-    await say(deps, chatId, { text: state.tier === "free" ? C.leadFree : C.lead });
-  await say(deps, chatId, stepMessage(ru, state));
+  const unpacked = Boolean(state.completedAt) || resultsInput(state) || state.step === "results";
+  if (!unpacked) {
+    const intro = history(state) ? UNPACK_CONTINUE : state.tier === "free" ? C.leadFree : C.lead;
+    await say(deps, chatId, { text: intro });
+    await say(deps, chatId, stepMessage(ru, state));
+    return;
+  }
+  const facts = await deps.chat.facts(userId);
+  const step = facts ? nextStep({ ...facts, unpacked: true }) : null;
+  await say(
+    deps,
+    chatId,
+    step ? nextTaskMessage(step) : { text: FALLBACK_TASK, buttons: openCabinet() },
+  );
+}
+
+const VOICE_MAX_SEC = 180;
+
+/** Голосовое или кружок: распознаём и дальше - как обычный текст. */
+async function onVoice(
+  deps: BotDeps,
+  userId: string,
+  chatId: number,
+  media: { file_id: string; duration?: number; file_size?: number; mime_type?: string },
+  kind: "voice" | "video_note",
+): Promise<void> {
+  if ((media.duration ?? 0) > VOICE_MAX_SEC) {
+    await say(deps, chatId, { text: BOT_TEXT.voiceTooLong });
+    return;
+  }
+  await deps.api.call("sendChatAction", { chat_id: chatId, action: "typing" });
+  const file = await deps.api.file(media.file_id, media.file_size);
+  if (!file.ok) {
+    await say(deps, chatId, {
+      text: file.reason === "too_big" ? BOT_TEXT.voiceTooLong : BOT_TEXT.voiceFailed,
+    });
+    return;
+  }
+  const name = kind === "voice" ? "voice.ogg" : "video-note.mp4";
+  const res = await deps.chat.transcribe(userId, file.blob, name);
+  if (!res.ok) {
+    const quota = res.error !== "failed" && res.error !== "empty";
+    await say(deps, chatId, { text: quota ? res.error : BOT_TEXT.voiceFailed });
+    return;
+  }
+  await say(deps, chatId, { text: BOT_TEXT.heard(res.text) });
+  await handleChatText(deps, userId, chatId, res.text);
+}
+
+/** Видео (или файл video/*) - подложка в кабинет, тем же путём, что загрузка на сайте. */
+async function onVideo(
+  deps: BotDeps,
+  userId: string,
+  chatId: number,
+  media: { file_id: string; file_size?: number; mime_type?: string; file_name?: string },
+): Promise<void> {
+  if ((media.file_size ?? 0) > TG_FILE_MAX) {
+    await say(deps, chatId, { text: BOT_TEXT.fileTooBig, buttons: openCabinet() });
+    return;
+  }
+  await deps.api.call("sendChatAction", { chat_id: chatId, action: "upload_video" });
+  const file = await deps.api.file(media.file_id, media.file_size);
+  if (!file.ok) {
+    const big = file.reason === "too_big";
+    await say(deps, chatId, {
+      text: big ? BOT_TEXT.fileTooBig : BOT_TEXT.backingFailed,
+      buttons: openCabinet(),
+    });
+    return;
+  }
+  const saved = await deps.chat.saveBacking(
+    userId,
+    file.blob,
+    media.file_name ?? "telegram-video.mp4",
+    media.mime_type ?? "video/mp4",
+  );
+  if (!saved.ok) {
+    await say(deps, chatId, {
+      text: saved.error === "format" ? BOT_TEXT.backingFormat : BOT_TEXT.backingFailed,
+      buttons: openCabinet(),
+    });
+    return;
+  }
+  await say(deps, chatId, { text: BOT_TEXT.backingSaved });
+  await sendCurrentStep(deps, userId, chatId);
 }
 
 function history(state: OnbState): boolean {
@@ -284,6 +399,11 @@ async function onMessage(deps: BotDeps, m: TgIncomingMessage): Promise<void> {
     await say(deps, chatId, { text: BOT_TEXT.help });
     return;
   }
+  if (m.voice) return onVoice(deps, link.userId, chatId, m.voice, "voice");
+  if (m.video_note) return onVoice(deps, link.userId, chatId, m.video_note, "video_note");
+  const doc = m.document && /^video\//i.test(m.document.mime_type ?? "") ? m.document : null;
+  const video = m.video ?? doc;
+  if (video) return onVideo(deps, link.userId, chatId, video);
   if (!text || cmd) {
     await say(deps, chatId, {
       text: text ? BOT_TEXT.help : BOT_TEXT.textOnly,

@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.132",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Помощник сам ведёт по шагам: сразу начинает распаковку, а после каждого ответа даёт следующее задание",
+        "В Telegram-бот можно отправить голосовое или кружок - я распознаю речь и отвечу как на обычное сообщение",
+        "Видео, отправленное боту, сохраняется в твои подложки - как при загрузке в кабинете",
+      ],
+      en: [
+        "The assistant leads you step by step: it starts the unpacking right away and gives the next task after every answer",
+        "You can send the Telegram bot a voice message or a video note - I transcribe it and reply as to a normal message",
+        "A video sent to the bot is saved to your backing videos - just like an upload in the cabinet",
+      ],
+    },
+  },
+  {
     version: "1.131",
     date: "2026-11-29",
     bullets: {
