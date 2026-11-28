@@ -14,7 +14,25 @@ export type SidebarItem = {
   badge?: number | undefined;
   /** Скрыть пункт в телефонной шторке (на компьютере он остаётся). */
   mobileHidden?: boolean | undefined;
+  /** Некликабельный заголовок группы: одинаковая подпись у пунктов одной группы. */
+  group?: string | undefined;
+  /** Короткая метка рядом с пунктом (у «Чата» - «главное»). */
+  mark?: string | undefined;
 };
+
+type NavGroup = { key: string; label?: string; items: SidebarItem[] };
+
+/** Собирает подряд идущие пункты с одной подписью группы. Без group - отдельный блок сверху. */
+export function groupSidebarItems(items: SidebarItem[]): NavGroup[] {
+  const groups: NavGroup[] = [];
+  for (const item of items) {
+    const label = item.group;
+    const last = groups.at(-1);
+    if (last && last.label === label) last.items.push(item);
+    else groups.push({ key: label ?? item.id, ...(label ? { label } : {}), items: [item] });
+  }
+  return groups;
+}
 
 /** Ключ состояния «свёрнута / развёрнута» в localStorage - одно на все экраны кабинета. */
 export const SIDEBAR_KEY = "reels-sidebar";
@@ -28,41 +46,84 @@ export function readSidebarCollapsed(): boolean {
   }
 }
 
-function NavList({ items, collapsed, onPicked }: { items: SidebarItem[]; collapsed: boolean; onPicked?: () => void }) {
-  const t = useT();
+function NavItem({
+  it,
+  collapsed,
+  onPicked,
+}: {
+  it: SidebarItem;
+  collapsed: boolean;
+  onPicked?: (() => void) | undefined;
+}) {
   return (
-    <nav aria-label={t.nav.sections} className="flex flex-col gap-0.5">
-      {items.map((it) => (
-        <button
-          key={it.id}
-          type="button"
-          data-nav={it.id}
-          aria-current={it.active ? "page" : undefined}
-          title={collapsed ? it.label : undefined}
-          aria-label={collapsed ? it.label : undefined}
-          onClick={() => {
-            it.onSelect();
-            onPicked?.();
-          }}
+    <button
+      type="button"
+      data-nav={it.id}
+      aria-current={it.active ? "page" : undefined}
+      title={collapsed ? it.label : undefined}
+      aria-label={collapsed ? it.label : undefined}
+      onClick={() => {
+        it.onSelect();
+        onPicked?.();
+      }}
+      className={cn(
+        "relative flex h-10 cursor-pointer items-center gap-3 rounded-xl text-left text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        collapsed ? "w-10 justify-center" : "w-full px-3",
+        it.active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+      )}
+    >
+      <it.icon className="size-[18px] shrink-0" aria-hidden="true" />
+      {!collapsed && <span className="min-w-0 truncate">{it.label}</span>}
+      {!collapsed && it.mark && !it.badge ? (
+        <span
+          data-nav-mark={it.id}
+          className="ml-auto shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-muted-foreground"
+        >
+          {it.mark}
+        </span>
+      ) : null}
+      {it.badge ? (
+        <span
           className={cn(
-            "relative flex h-10 cursor-pointer items-center gap-3 rounded-xl text-left text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            collapsed ? "w-10 justify-center" : "w-full px-3",
-            it.active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+            "rounded-full bg-foreground px-1.5 text-[10px] font-bold leading-4 text-background",
+            collapsed ? "absolute -right-0.5 -top-0.5" : "ml-auto",
           )}
         >
-          <it.icon className="size-[18px] shrink-0" aria-hidden="true" />
-          {!collapsed && <span className="min-w-0 truncate">{it.label}</span>}
-          {it.badge ? (
-            <span
-              className={cn(
-                "rounded-full bg-foreground px-1.5 text-[10px] font-bold leading-4 text-background",
-                collapsed ? "absolute -right-0.5 -top-0.5" : "ml-auto",
-              )}
+          {it.badge}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function NavList({ items, collapsed, onPicked }: { items: SidebarItem[]; collapsed: boolean; onPicked?: () => void }) {
+  const t = useT();
+  const groups = groupSidebarItems(items);
+  return (
+    <nav aria-label={t.nav.sections} className="flex flex-col">
+      {groups.map((group, index) => (
+        <div
+          key={group.key}
+          role={group.label ? "group" : undefined}
+          aria-label={group.label}
+          data-nav-group={group.label ? group.key : undefined}
+          className={cn("flex flex-col gap-0.5", index > 0 && "mt-1.5")}
+        >
+          {group.label && !collapsed ? (
+            <div
+              data-nav-heading
+              className="pointer-events-none select-none px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
             >
-              {it.badge}
-            </span>
+              {group.label}
+            </div>
           ) : null}
-        </button>
+          {group.label && collapsed && index > 0 ? (
+            <div className="mx-auto my-1.5 h-px w-6 bg-border" aria-hidden="true" data-nav-divider />
+          ) : null}
+          {group.items.map((it) => (
+            <NavItem key={it.id} it={it} collapsed={collapsed} onPicked={onPicked} />
+          ))}
+        </div>
       ))}
     </nav>
   );

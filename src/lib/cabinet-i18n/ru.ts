@@ -125,6 +125,8 @@ export const ru = {
     openChat: "Открыть чат",
     closeMenu: "Закрыть меню",
     chat: "Чат",
+    chatBadge: "главное",
+    production: "Производство",
     sections: "Разделы кабинета",
     reels: "Студия",
     library: "Библиотека",

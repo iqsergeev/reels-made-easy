@@ -159,6 +159,8 @@ export const en: CabinetDict = {
     openChat: "Open chat",
     closeMenu: "Close menu",
     chat: "Chat",
+    chatBadge: "main",
+    production: "Production",
     sections: "Dashboard sections",
     reels: "Studio",
     library: "Library",
