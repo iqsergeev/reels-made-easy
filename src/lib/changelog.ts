@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.111",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "Подпись автопилота в меню («Автопилот: ждёт» и другие состояния) теперь выглядит как ссылка - с пунктиром и стрелкой",
+      ],
+      en: [
+        "The Autopilot label in the menu (Autopilot: waiting and the other states) now looks like a link - with a dotted underline and an arrow",
+      ],
+    },
+  },
+  {
     version: "1.110",
     date: "2026-11-28",
     bullets: {
