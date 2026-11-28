@@ -314,11 +314,26 @@
 .cinematic-site .rounded-\[2rem\] { border-radius: 8px; }
 .cinematic-site .eyebrow { color: var(--brand); }
 @keyframes hero-autopilot-on {
-  from { transform: translateX(0); }
-  to { transform: translateX(1.75rem); }
+  from { translate: 0 0; }
+  to { translate: 1.75rem 0; }
 }
 .hero-autopilot-knob-intro {
   animation: hero-autopilot-on 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* Покачивание бегунка на наведении и при клавиатурном фокусе - зовёт нажать.
+   В покое бегунок справа (включён). Без анимации при prefers-reduced-motion. */
+@keyframes hero-autopilot-knob-wiggle {
+  0%, 100% { translate: 1.75rem 0; }
+  35% { translate: 1.1rem 0; }
+  70% { translate: 1.9rem 0; }
+}
+.hero-autopilot-knob-on {
+  translate: 1.75rem 0;
+  transition: translate 0.3s ease-out;
+}
+.hero-autopilot a:hover .hero-autopilot-knob-on,
+.hero-autopilot a:focus-visible .hero-autopilot-knob-on {
+  animation: hero-autopilot-knob-wiggle 0.8s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
