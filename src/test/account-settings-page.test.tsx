@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
@@ -124,6 +124,27 @@ describe("Account settings (Аккаунт)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Open the update history/ }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Update history");
     expect(screen.getByText(/pick a track from the Instagram catalog/)).toBeInTheDocument();
+  });
+
+  it("exposes password-manager attributes on the change-password form", async () => {
+    wrap(<CabinetSettings />);
+    const current = await screen.findByLabelText("Текущий пароль");
+    expect(current).toHaveAttribute("name", "current-password");
+    expect(current).toHaveAttribute("autocomplete", "current-password");
+    expect(screen.getByLabelText("Новый пароль")).toHaveAttribute("name", "new-password");
+    expect(screen.getByLabelText("Новый пароль")).toHaveAttribute("autocomplete", "new-password");
+    expect(screen.getByLabelText("Повтори новый пароль")).toHaveAttribute("name", "new-password-confirm");
+    expect(screen.getByLabelText("Повтори новый пароль")).toHaveAttribute("autocomplete", "new-password");
+    const email = await waitFor(() => {
+      const input = document.getElementById("account-username") as HTMLInputElement | null;
+      expect(input).not.toBeNull();
+      return input!;
+    });
+    expect(email).toHaveAttribute("name", "email");
+    expect(email).toHaveAttribute("autocomplete", "username");
+    expect(email.value).toBe("a@b.c");
+    expect(email.closest("form")).toHaveAttribute("method", "post");
+    expect(screen.getByRole("button", { name: "Сменить пароль" })).toHaveAttribute("type", "submit");
   });
 });
 

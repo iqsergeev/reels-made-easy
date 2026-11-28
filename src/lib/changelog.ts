@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.110",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "На экране входа телефон и браузер могут сохранить почту и пароль и подставить их в следующий раз",
+      ],
+      en: [
+        "On the sign-in screen your phone or browser can save your email and password and fill them in next time",
+      ],
+    },
+  },
+  {
     version: "1.108",
     date: "2026-11-28",
     bullets: {

@@ -39,7 +39,7 @@ export function ForgotPasswordForm() {
       <Link to="/">
         <Wordmark className="text-lg" />
       </Link>
-      <form onSubmit={onSubmit} noValidate className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7">
+      <form method="post" action="/forgot-password" onSubmit={onSubmit} noValidate className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7">
         <h1 className="text-2xl">{copy.forgot.title}</h1>
         {sentTo ? (
           <p role="status" className="mt-4 text-sm text-foreground">
@@ -51,13 +51,18 @@ export function ForgotPasswordForm() {
             <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
               {copy.email}
               <Input
+                id="forgot-email"
+                name="email"
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
                 aria-invalid={Boolean(error)}
-                className="h-12"
+                className="h-12 text-base md:text-base"
               />
             </label>
             {error && (
