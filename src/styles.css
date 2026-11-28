@@ -474,6 +474,49 @@
   overscroll-behavior: none;
 }
 
+/*
+ * 1.104: чат на телефоне - обычная страница. Документ прокручивается сам, шапка (sticky top) и поле ввода
+ * (sticky bottom, в конце потока) держит Safari, в том числе при клавиатуре iOS 26. JS ничего не двигает.
+ */
+@media (max-width: 1023px) {
+  :root[data-cabinet][data-chatdoc],
+  :root[data-cabinet][data-chatdoc] body {
+    overflow-x: clip;
+    overflow-y: visible;
+    height: auto;
+  }
+  :root[data-chatdoc] [data-testid="cabinet-shell"] {
+    position: relative;
+    top: auto;
+    height: auto;
+    max-height: none;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+  :root[data-chatdoc] [data-testid="cabinet-column"],
+  :root[data-chatdoc] [data-testid="cabinet-main"] {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    flex: 1 0 auto;
+  }
+  :root[data-chatdoc] .onb-chat[data-variant="tab"] {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    flex: 1 0 auto;
+  }
+  :root[data-chatdoc] [data-testid="onb-scroller"] {
+    overflow: visible;
+    min-height: 0;
+    flex: 1 0 auto;
+  }
+  :root[data-chatdoc] .onb-chat[data-variant="tab"] [data-testid="onb-composer"] {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
 /* Отладочные режимы ?vvdebug=1: оболочка как в 1.102 (fixed). По умолчанию - absolute от документа. */
 :root[data-vvmode="fixed"] [data-testid="cabinet-shell"],
 :root[data-vvmode="fixed0"] [data-testid="cabinet-shell"] {

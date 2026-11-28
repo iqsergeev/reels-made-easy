@@ -209,6 +209,19 @@ function CabinetPage() {
   const t = useT();
   const { lang } = useLang();
   const [screen, setScreen] = useState<Screen>("chat");
+  // 1.104: на телефоне чат - обычная прокручиваемая страница (шапка и поле - sticky),
+  // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (screen === "chat") {
+      root.setAttribute("data-chatdoc", "");
+    } else {
+      root.removeAttribute("data-chatdoc");
+      if (window.scrollY !== 0) window.scrollTo(0, 0);
+    }
+    window.dispatchEvent(new Event("chatdoc"));
+  }, [screen]);
+  useEffect(() => () => document.documentElement.removeAttribute("data-chatdoc"), []);
   /** С экрана «Аккаунт» сразу открыть «Историю обновлений». */
   const [changelogOpen, setChangelogOpen] = useState(false);
   /** «Библиотека» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
@@ -1726,9 +1739,10 @@ function CabinetPage() {
         account={<SettingsGearButton onClick={openAccountSettings} />}
       />
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div data-testid="cabinet-column" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
         <main
+          data-testid="cabinet-main"
           className={cn(
             "min-w-0 flex-1",
             screen === "chat"

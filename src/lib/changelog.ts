@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.104",
+    date: "2026-11-28",
+    bullets: {
+      ru: [
+        "На iPhone чат стал обычной страницей: при открытии и закрытии клавиатуры больше нет пустых полос, поле ввода стоит над клавиатурой",
+      ],
+      en: [
+        "On iPhone the chat is now a regular page: no more blank gaps when the keyboard opens or closes, the input stays above the keyboard",
+      ],
+    },
+  },
+  {
     version: "1.103",
     date: "2026-11-28",
     bullets: {

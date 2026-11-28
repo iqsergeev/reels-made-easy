@@ -35,8 +35,28 @@ export function viewportVars(
  * и встроенный браузер шлют visualViewport.scroll на каждый жест, и страница
  * сразу возвращается наверх.
  */
-export function shouldResetWindowScroll(pathname: string, keyboardOpen: boolean): boolean {
-  return !keyboardOpen && isCabinetPath(pathname);
+export function shouldResetWindowScroll(
+  pathname: string,
+  keyboardOpen: boolean,
+  chatDoc = false,
+): boolean {
+  return !keyboardOpen && !chatDoc && isCabinetPath(pathname);
+}
+
+/** Ширина, на которой кабинет - телефонная раскладка (как lg в Tailwind). */
+export const PHONE_MEDIA = "(max-width: 1023px)";
+
+/**
+ * Чат на телефоне - обычный документ (data-chatdoc): страница прокручивается сама,
+ * шапка и поле ввода sticky. Тут JS ничего не двигает и не сбрасывает прокрутку -
+ * любое движение по visualViewport запаздывает за анимацией клавиатуры iOS 26 и даёт пустые полосы.
+ */
+export function isChatDoc(): boolean {
+  if (typeof window === "undefined") return false;
+  if (!document.documentElement.hasAttribute("data-chatdoc")) return false;
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia(PHONE_MEDIA).matches
+    : window.innerWidth < 1024;
 }
 
 const SCROLLABLE = /(auto|scroll|overlay)/;
@@ -45,7 +65,8 @@ const SCROLLABLE = /(auto|scroll|overlay)/;
 function scrollableAncestor(el: Element | null): HTMLElement | null {
   for (let n: Element | null = el; n && n !== document.documentElement; n = n.parentElement) {
     if (!(n instanceof HTMLElement)) continue;
-    if (SCROLLABLE.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1) return n;
+    if (SCROLLABLE.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1)
+      return n;
   }
   return null;
 }
@@ -56,11 +77,7 @@ function scrollableAncestor(el: Element | null): HTMLElement | null {
  * dy - смещение пальца: вниз положительное. Лента (и любой прокручиваемый блок) работает как обычно,
  * но на её краю жест тоже гасим, чтобы он не «протекал» в страницу.
  */
-export function shouldBlockTouchMove(
-  target: EventTarget | null,
-  dx: number,
-  dy: number,
-): boolean {
+export function shouldBlockTouchMove(target: EventTarget | null, dx: number, dy: number): boolean {
   if (Math.abs(dy) < Math.abs(dx) || dy === 0) return false;
   const el = target instanceof Element ? target : null;
   if (el?.closest("input, textarea, select, [contenteditable='true']")) return false;
@@ -120,7 +137,12 @@ export function readVvDebug(): boolean {
 }
 
 /** Сдвиг оболочки сверху для режима. pageTop - visualViewport.pageTop (или scrollY + offsetTop). */
-export function shellShift(mode: VvMode, open: boolean, offsetTop: number, pageTop: number): number {
+export function shellShift(
+  mode: VvMode,
+  open: boolean,
+  offsetTop: number,
+  pageTop: number,
+): number {
   if (!open) return 0;
   if (mode === "fixed") return Math.max(0, Math.round(offsetTop));
   if (mode === "fixed0") return 0;
@@ -162,10 +184,20 @@ export function useVisualViewportVars(pathname: string): void {
       root.setAttribute("data-cabinet", "");
       root.setAttribute("data-vvmode", mode);
       const ae = document.activeElement;
-      const editing = !!ae && ae instanceof Element && !!ae.closest("input, textarea, select, [contenteditable='true']");
+      const editing =
+        !!ae &&
+        ae instanceof Element &&
+        !!ae.closest("input, textarea, select, [contenteditable='true']");
       const v = viewportVars(window.innerHeight, vv, editing);
+      const chatDoc = isChatDoc();
       const pageTop = typeof vv.pageTop === "number" ? vv.pageTop : window.scrollY + vv.offsetTop;
-      if (v.open) {
+      if (chatDoc) {
+        // Документный чат: только отметка «клавиатура открыта» (убирает нижний safe-area у поля).
+        root.style.removeProperty("--vvh");
+        root.style.removeProperty("--vvt");
+        root.style.removeProperty("--kbh");
+        root.toggleAttribute("data-keyboard", v.open);
+      } else if (v.open) {
         if (mode === "fixed0" && window.scrollY !== 0) window.scrollTo(0, 0);
         root.style.setProperty("--vvh", `${v.vvh}px`);
         root.style.setProperty("--vvt", `${shellShift(mode, true, vv.offsetTop, pageTop)}px`);
@@ -174,7 +206,10 @@ export function useVisualViewportVars(pathname: string): void {
       } else {
         clear();
         // Клавиатура закрыта: страница возвращается на ноль, без пустых полос.
-        if (shouldResetWindowScroll(window.location.pathname, false) && window.scrollY !== 0) {
+        if (
+          shouldResetWindowScroll(window.location.pathname, false, chatDoc) &&
+          window.scrollY !== 0
+        ) {
           window.scrollTo(0, 0);
         }
       }
@@ -193,9 +228,11 @@ export function useVisualViewportVars(pathname: string): void {
         }
         // В координатах документа от верха видимой области: плашку видно при любом сдвиге iOS.
         badge.style.top = `${Math.round(pageTop) + 64}px`;
-        const shell = document.querySelector("[data-testid=cabinet-shell]")?.getBoundingClientRect();
+        const shell = document
+          .querySelector("[data-testid=cabinet-shell]")
+          ?.getBoundingClientRect();
         badge.textContent =
-          `mode ${mode} (тап - сменить)\n` +
+          `mode ${chatDoc ? "chatdoc" : mode} (тап - сменить)\n` +
           `innerH ${window.innerHeight}\n` +
           `vv.h ${Math.round(vv.height)}\n` +
           `vv.offTop ${Math.round(vv.offsetTop)}\n` +
@@ -231,15 +268,18 @@ export function useVisualViewportVars(pathname: string): void {
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length !== 1 || !e.cancelable) return;
       if (!root.hasAttribute("data-keyboard") || !isCabinetPath(window.location.pathname)) return;
+      if (isChatDoc()) return;
       const t = e.touches[0];
       if (!t) return;
-      if (shouldBlockTouchMove(e.target, t.clientX - startX, t.clientY - startY)) e.preventDefault();
+      if (shouldBlockTouchMove(e.target, t.clientX - startX, t.clientY - startY))
+        e.preventDefault();
     };
     apply();
     vv.addEventListener("resize", apply);
     vv.addEventListener("scroll", apply);
     window.addEventListener("focusout", late);
     window.addEventListener("orientationchange", late);
+    window.addEventListener("chatdoc", apply);
     // Прокрутку окна не «прижимаем» к нулю, пока открыта клавиатура: в 1.102 это боролось со сдвигом iOS.
     window.addEventListener("scroll", apply, { passive: true });
     document.addEventListener("focusin", onFocusIn);
@@ -252,6 +292,7 @@ export function useVisualViewportVars(pathname: string): void {
       vv.removeEventListener("scroll", apply);
       window.removeEventListener("focusout", late);
       window.removeEventListener("orientationchange", late);
+      window.removeEventListener("chatdoc", apply);
       window.removeEventListener("scroll", apply);
       document.removeEventListener("focusin", onFocusIn);
       document.removeEventListener("touchstart", onTouchStart);
