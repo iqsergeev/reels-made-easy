@@ -9,10 +9,10 @@ const META: Record<
 > = {
   ru: {
     home: {
-      title: "Хитрые Reels - рилс из твоих подложек без говорящей головы",
+      title: "Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками",
       description:
         "Сервис сам разбирает твои видео, пишет хуки под твоё направление и собирает готовые Reels. Снимать и монтировать не нужно.",
-      ogTitle: "Хитрые Reels - ролики из твоих подложек",
+      ogTitle: "Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками",
     },
     login: {
       title: "Вход - Хитрые Reels",
@@ -37,10 +37,10 @@ const META: Record<
   },
   en: {
     home: {
-      title: "Clever Reels - Reels from your clips, no talking-head videos",
+      title: "Clever Reels on the line, I take on everything you don't want to do by hand",
       description:
         "The service sorts your videos, writes hooks for your focus and assembles ready Reels. No filming or editing needed.",
-      ogTitle: "Clever Reels - Reels from your clips",
+      ogTitle: "Clever Reels on the line, I take on everything you don't want to do by hand",
     },
     login: {
       title: "Sign in - Clever Reels",
@@ -98,6 +98,8 @@ export function pageHead(
     { property: "og:site_name", content: lang === "en" ? "Clever Reels" : "Хитрые Reels" },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: page === "home" ? "summary_large_image" : "summary" },
+    { name: "twitter:title", content: meta.ogTitle },
+    { name: "twitter:description", content: ogDescription },
   ];
   if (extra?.ogImage) {
     tags.push(
