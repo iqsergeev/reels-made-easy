@@ -9,7 +9,12 @@ import {
 import { ReelsDemo } from "@/components/landing/ReelsDemo";
 import { LandingMedia } from "@/components/landing/LandingMedia";
 import { CabinetTour } from "@/components/landing/CabinetTour";
-import { ThemeToggle, StickyPaymentButton, landingCtaClass } from "@/components/landing/PageControls";
+import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
+import {
+  ThemeToggle,
+  StickyPaymentButton,
+  landingCtaClass,
+} from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
 import { HOME_OG_IMAGE, langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useContent } from "@/lib/landing-content";
@@ -98,30 +103,17 @@ function Landing() {
       <section className="cinematic-hero px-5 text-center">
         <div className="hero-inner mx-auto max-w-6xl">
           <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="mx-auto max-w-4xl font-display font-bold tracking-tight">
-            {c.subtitle}
-          </h1>
-          <p className="hero-lead mx-auto max-w-2xl text-muted-foreground">
-            {c.heroText}
-          </p>
-          <ul className="hero-points mx-auto max-w-[36rem] text-left">
-            {c.heroPoints.map((point) => (
-              <li key={point.lead}>
-                <span className="font-semibold text-foreground">{point.lead}</span>
-                <span className="text-muted-foreground"> - {point.rest}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="hero-note mx-auto max-w-[36rem] text-left text-muted-foreground">
-            {c.heroNote}
-          </p>
+          <h1 className="mx-auto max-w-4xl font-display font-bold tracking-tight">{c.subtitle}</h1>
+          <HeroAutopilot />
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 py-12">
         <div className="mx-auto mb-8 max-w-3xl text-center sm:mb-10">
           <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{c.demoHeading}</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">{c.demoLead}</p>
+          <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+            {c.demoLead}
+          </p>
         </div>
         <ReelsDemo />
         <div className="mt-8 text-center">
@@ -262,27 +254,26 @@ function Landing() {
         <p className="eyebrow">{c.mathEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-5xl">{c.mathTitle}</h2>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3 font-display sm:gap-8">
-          {[
-            [c.mathNumbers[0], c.mathLabels[0]],
-            ["×"],
-            [c.mathNumbers[1], c.mathLabels[1]],
-          ].map(([n, l], i) =>
-            l ? (
-              <div key={i} className="rounded-3xl bg-card px-4 py-4 shadow-card sm:px-6 sm:py-5">
-                <div className="text-3xl font-extrabold tracking-tight sm:text-5xl">{n}</div>
-                <div className="mt-1 font-sans text-sm">{l}</div>
-              </div>
-            ) : (
-              <span key={i} className="text-3xl text-muted-foreground sm:text-4xl">
-                {n}
-              </span>
-            ),
+          {[[c.mathNumbers[0], c.mathLabels[0]], ["×"], [c.mathNumbers[1], c.mathLabels[1]]].map(
+            ([n, l], i) =>
+              l ? (
+                <div key={i} className="rounded-3xl bg-card px-4 py-4 shadow-card sm:px-6 sm:py-5">
+                  <div className="text-3xl font-extrabold tracking-tight sm:text-5xl">{n}</div>
+                  <div className="mt-1 font-sans text-sm">{l}</div>
+                </div>
+              ) : (
+                <span key={i} className="text-3xl text-muted-foreground sm:text-4xl">
+                  {n}
+                </span>
+              ),
           )}
           {/* На телефоне знак «=» и результат держатся вместе на своей строке. */}
           <div className="flex basis-full items-center justify-center gap-3 sm:basis-auto sm:gap-8">
             <span className="text-3xl text-muted-foreground sm:text-4xl">=</span>
             <div className="bg-peach-gradient rounded-3xl px-4 py-4 text-peach-foreground shadow-card sm:px-6 sm:py-5">
-              <div className="text-3xl font-extrabold tracking-tight sm:text-5xl">{c.mathNumbers[2]}</div>
+              <div className="text-3xl font-extrabold tracking-tight sm:text-5xl">
+                {c.mathNumbers[2]}
+              </div>
               <div className="mt-1 font-sans text-sm">{c.mathLabels[2]}</div>
             </div>
           </div>
@@ -345,11 +336,15 @@ function Landing() {
           <p className="mt-4 text-lg text-muted-foreground">{c.statsText}</p>
           <div className="mt-6 grid grid-cols-2 gap-4">
             <div className="rounded-3xl border border-border bg-card p-5 shadow-card">
-              <div className="font-display text-xl font-extrabold sm:text-2xl">{c.statViews[0]}</div>
+              <div className="font-display text-xl font-extrabold sm:text-2xl">
+                {c.statViews[0]}
+              </div>
               <p className="mt-1 text-sm text-muted-foreground">{c.statViews[1]}</p>
             </div>
             <div className="rounded-3xl border border-border bg-card p-5 shadow-card">
-              <div className="font-display text-xl font-extrabold sm:text-2xl">{c.statReach[0]}</div>
+              <div className="font-display text-xl font-extrabold sm:text-2xl">
+                {c.statReach[0]}
+              </div>
               <p className="mt-1 text-sm text-muted-foreground">{c.statReach[1]}</p>
             </div>
           </div>
