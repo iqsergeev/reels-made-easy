@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
 import { TelegramIcon } from "./TelegramIcon";
-import { useTelegramActions, useTelegramPolling } from "./telegram-status";
+import { useChatAnswered, useTelegramActions, useTelegramPolling } from "./telegram-status";
 
 const btn =
   "inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50";
@@ -26,13 +26,21 @@ function readHidden(): boolean {
  * Полоска над лентой чата (не прокручивается вместе с историей): «Подключить Telegram».
  * Только если бот доступен и ещё не подключён; можно скрыть - значок в меню остаётся.
  */
-export function TelegramChatStrip({ className }: { className?: string }) {
+export function TelegramChatStrip({
+  className,
+  ready = false,
+}: {
+  className?: string;
+  /** Распаковка уже пройдена (по данным кабинета). Иначе ждём первый ответ в чате. */
+  ready?: boolean;
+}) {
   const T = useT().telegram;
+  const answered = useChatAnswered();
   const { status, linked, busy, link, error, connect } = useTelegramActions(T.error);
   const [hidden, setHidden] = useState(true);
   useEffect(() => setHidden(readHidden()), []);
 
-  if (!status?.available || linked || hidden) return null;
+  if (!status?.available || linked || hidden || !(ready || answered)) return null;
   return (
     <div className={className}>
       <div

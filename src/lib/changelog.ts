@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.133",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Новое вступление экспресс-распаковки: сразу просит написать, чем ты занимаешься, без лишнего «Привет!»",
+        "Предложение подключить Telegram появляется в чате после твоего первого ответа, а не при первом входе",
+      ],
+      en: [
+        "New express unpacking intro: it asks right away what you do, without an extra greeting",
+        "The offer to connect Telegram appears in the chat after your first answer, not on the first visit",
+      ],
+    },
+  },
+  {
     version: "1.132",
     date: "2026-11-29",
     bullets: {

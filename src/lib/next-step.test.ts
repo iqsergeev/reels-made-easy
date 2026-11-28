@@ -94,3 +94,13 @@ describe("помощник никогда не спрашивает «чем п�
     expect(hits).toEqual([]);
   });
 });
+
+describe("first unpacking question", () => {
+  it("does not greet again after the intro", async () => {
+    const { en } = await import("./cabinet-i18n/en");
+    for (const q of [ru.onboardingChat.q.who, ru.onboardingChat.q.focus])
+      expect(q).not.toMatch(/Привет/);
+    for (const q of [en.onboardingChat.q.who, en.onboardingChat.q.focus])
+      expect(q).not.toMatch(/^Hi\b/);
+  });
+});

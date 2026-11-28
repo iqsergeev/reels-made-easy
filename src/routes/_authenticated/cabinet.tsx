@@ -1766,7 +1766,7 @@ function CabinetPage() {
           )}
           {loaded && screen === "chat" && (
             // На телефоне чат - прокрутка всей страницы: полоска липнет под шапкой, а не уезжает вверх.
-            <TelegramChatStrip className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3 max-lg:sticky max-lg:top-14 max-lg:z-30 max-lg:bg-background max-lg:pb-2" />
+            <TelegramChatStrip ready={Boolean(unpackGate?.express || unpackGate?.done)} className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3 max-lg:sticky max-lg:top-14 max-lg:z-30 max-lg:bg-background max-lg:pb-2" />
           )}
           {connectPick && (
             <ConnectAccountPicker

@@ -489,7 +489,8 @@ export const en: CabinetDict = {
   onboardingChat: {
     title: "Let's get to know you",
     lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
-    leadFree: "Look, first we need to do the express unpacking to figure out which hooks go on your videos. Here is the plan: tell me in a few words what you do - I'll define your focus and pick the first hooks. Then you upload backing videos and I build your first reels from them. Let's start with the first question.",
+    leadFree:
+      "Look, first you need to do the express unpacking - this way I'll understand which hooks and headlines to make for your videos.\n\nHere is the plan. First tell me in a few words what you do: I'll define your focus.\n\nThen upload backing videos - these are videos from your gallery, I'll build reels from them.\n\nLet's start.",
     botName: "Hitrye Reels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type here",
@@ -506,8 +507,8 @@ export const en: CabinetDict = {
     unavailable: "The chat is not available yet. Try a bit later.",
     casualReply: "That is not an answer to the unpacking question - let's get back to it, answer in your own words.",
     q: {
-      who: "Hi! Who are you? Tell me in a few words what you do.",
-      focus: "Hi! What is your focus? Tell me in your own words what you do.",
+      who: "Who are you? Tell me in a few words what you do.",
+      focus: "What is your focus? Tell me in your own words what you do.",
       extend: "With a subscription we can do the full unpacking - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
       generatingFree: "Analyzing you and putting together your express unpacking…",
       what: "What do you sell: a service, a product, or do you just run a blog for now?",
