@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, CreditCard, Globe, HandCoins, LifeBuoy, LogOut, UserRound } from "lucide-react";
+import { Check, ChevronRight, CreditCard, Globe, HandCoins, LifeBuoy, LogOut, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +17,8 @@ import { useT } from "@/lib/cabinet-i18n";
 import { useLang, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+const LANGS: Lang[] = ["ru", "en"];
+
 /** Имя для блока профиля: часть почты до «@» и до «+метки», заглавными. */
 export function profileName(email: string | null): string {
   if (!email) return "";
@@ -28,6 +30,20 @@ export function profileName(email: string | null): string {
 export function profileInitial(email: string | null): string {
   const name = profileName(email);
   return name ? name.slice(0, 1) : "-";
+}
+
+/** Телефон и планшет: боковая панель живёт в шторке (до lg), боковому подменю там не хватает места. */
+function useNarrow() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(max-width: 1023px)");
+    const on = () => setNarrow(mql.matches);
+    on();
+    mql.addEventListener("change", on);
+    return () => mql.removeEventListener("change", on);
+  }, []);
+  return narrow;
 }
 
 function Avatar({ email, className }: { email: string | null; className?: string }) {
@@ -68,6 +84,8 @@ export function ProfileMenu({
   const { lang, setLang } = useLang();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
+  const narrow = useNarrow();
+  const [langOpen, setLangOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -89,6 +107,18 @@ export function ProfileMenu({
     setLang(id);
     void saveLocale(id);
   };
+
+  const langItem = (id: Lang) => (
+    <DropdownMenuItem
+      key={id}
+      onSelect={() => pickLang(id)}
+      className="min-h-10 cursor-pointer justify-between gap-3 rounded-lg px-3 py-2 text-[14px]"
+      data-testid={`profile-menu-lang-${id}`}
+    >
+      {id === "ru" ? t.settings.russian : t.settings.english}
+      {lang === id ? <Check className="size-4" aria-hidden="true" /> : null}
+    </DropdownMenuItem>
+  );
 
   const name = profileName(email);
   const itemClass = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-[18px]";
@@ -140,25 +170,38 @@ export function ProfileMenu({
           <HandCoins aria-hidden="true" />
           {t.profileMenu.partner}
         </DropdownMenuItem>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className={cn(itemClass, "[&>svg:last-child]:size-4")} data-testid="profile-menu-language">
-            <Globe aria-hidden="true" />
-            {t.profileMenu.language}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent collisionPadding={12} className="w-44 rounded-xl p-1.5">
-            {(["ru", "en"] as const).map((id) => (
-              <DropdownMenuItem
-                key={id}
-                onSelect={() => pickLang(id)}
-                className="min-h-10 cursor-pointer justify-between gap-3 rounded-lg px-3 py-2 text-[14px]"
-                data-testid={`profile-menu-lang-${id}`}
-              >
-                {id === "ru" ? t.settings.russian : t.settings.english}
-                {lang === id ? <Check className="size-4" aria-hidden="true" /> : null}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        {narrow ? (
+          <>
+            <DropdownMenuItem
+              onSelect={(e) => {
+                e.preventDefault();
+                setLangOpen((v) => !v);
+              }}
+              aria-expanded={langOpen}
+              className={itemClass}
+              data-testid="profile-menu-language"
+            >
+              <Globe aria-hidden="true" />
+              {t.profileMenu.language}
+              <ChevronRight className={cn("ml-auto transition-transform", langOpen && "rotate-90")} aria-hidden="true" />
+            </DropdownMenuItem>
+            {langOpen && (
+              <div className="ml-6 border-l border-border pl-1" data-testid="profile-menu-lang-list">
+                {LANGS.map(langItem)}
+              </div>
+            )}
+          </>
+        ) : (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className={cn(itemClass, "[&>svg:last-child]:size-4")} data-testid="profile-menu-language">
+              <Globe aria-hidden="true" />
+              {t.profileMenu.language}
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent collisionPadding={12} className="w-44 rounded-xl p-1.5">
+              {LANGS.map(langItem)}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        )}
         <DropdownMenuItem asChild className={itemClass}>
           <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support">
             <LifeBuoy aria-hidden="true" />
