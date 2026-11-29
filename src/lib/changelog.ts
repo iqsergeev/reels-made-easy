@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.147",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Из бокового меню убрали пункт «Подписка»: тарифы и оплата теперь только в меню профиля, «Оплата и подписка»",
+      ],
+      en: [
+        "The «Subscription» item is gone from the side menu: plans and billing are now only in the profile menu, «Billing and subscription»",
+      ],
+    },
+  },
+  {
     version: "1.146",
     date: "2026-11-29",
     bullets: {
