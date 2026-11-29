@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Download, LoaderCircle, Play, RotateCcw, Send, CalendarPlus, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -284,7 +284,7 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
 
   const pickChoices = store.backings.slice(0, PICK_MAX);
 
-  const JobBlock = ({ job, quietPay }: { job: ChatJob; quietPay?: boolean }) => {
+  const renderJob = ({ job, quietPay }: { job: ChatJob; quietPay?: boolean }) => {
         const b = job.batchId ? batches[job.batchId] : undefined;
         const status = job.batchId ? (b?.status ?? "queued") : null;
         const last = jobs[jobs.length - 1]?.key === job.key;
@@ -411,6 +411,18 @@ export function ChatVideoFlow(p: ChatVideoFlowProps) {
           </div>
         );
   };
+
+  // Компонент должен быть один и тот же между отрисовками: иначе React на каждое обновление чата
+  // размонтирует ролики, они грузятся заново, а окно просмотра закрывается (серая заглушка вместо видео).
+  const renderJobRef = useRef(renderJob);
+  renderJobRef.current = renderJob;
+  const JobBlock = useMemo(
+    () =>
+      function JobBlock(props: { job: ChatJob; quietPay?: boolean }) {
+        return renderJobRef.current(props);
+      },
+    [],
+  );
 
   const afterJobs = (
     <>

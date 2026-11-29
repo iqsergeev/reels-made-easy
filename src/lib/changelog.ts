@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.149",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Готовый ролик в чате больше не сбрасывается на серую заглушку при каждом обновлении чата, а окно просмотра не закрывается само",
+      ],
+      en: [
+        "A ready reel in the chat no longer drops back to the grey placeholder on every chat update, and the player window no longer closes by itself",
+      ],
+    },
+  },
+  {
     version: "1.148",
     date: "2026-11-29",
     bullets: {
