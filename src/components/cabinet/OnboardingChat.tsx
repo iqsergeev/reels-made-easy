@@ -1688,8 +1688,10 @@ export function OnboardingChat({
           "mt-3 space-y-4",
           // Чат ещё не начался: вступление и пустой ряд под полем делят остаток поровну - поле по центру;
           // длинное вступление не сжимается (min-content), тогда поле просто ниже.
-          chatEmpty ? "flex min-h-min flex-[1_1_0px] flex-col justify-end" : "flex-1",
-          variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain",
+          chatEmpty ? "flex min-h-min flex-[1_1_0px] flex-col [&>:first-child]:mt-auto" : "flex-1",
+          variant === "tab" && "overflow-y-auto overscroll-contain",
+          // В пустом чате вступление не сжимается (min-h-min выше) - иначе его верх уходит под шапку.
+          variant === "tab" && !chatEmpty && "min-h-0",
         )}
         aria-live="polite"
       >
