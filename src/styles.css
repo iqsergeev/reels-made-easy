@@ -557,7 +557,8 @@
   }
   /* Чат ещё не начался: поле по центру экрана, а не липнет к низу (1.136). */
   :root[data-chatdoc] .onb-chat[data-variant="tab"][data-empty="true"] [data-testid="onb-scroller"] {
-    flex: 0 0 auto;
+    flex: 1 1 0%;
+    min-height: min-content;
     padding-bottom: 0;
   }
   :root[data-chatdoc] .onb-chat[data-variant="tab"][data-empty="true"] [data-testid="onb-composer"] {

@@ -30,7 +30,7 @@ describe("поле ввода чата", () => {
     mount(applyOnboardingTier({ ...ONB_START }, false), <button data-testid="dock-toggle">+</button>);
     const section = document.querySelector(".onb-chat")!;
     expect(section.getAttribute("data-empty")).toBe("true");
-    expect(section.className).toContain("grid-rows-[minmax(min-content,1fr)_auto_1fr]");
+    expect(screen.getByTestId("onb-empty-spacer")).toBeTruthy();
     const box = screen.getByTestId("chat-composer-box");
     expect(box.className).toContain("rounded-3xl");
     expect(box.contains(screen.getByTestId("dock-toggle"))).toBe(true);
@@ -46,6 +46,7 @@ describe("поле ввода чата", () => {
     mount({ ...s, answers: { ...s.answers, focus: "Продаю квартиры" }, step: "direction" } as OnbState);
     const section = document.querySelector(".onb-chat")!;
     expect(section.getAttribute("data-empty")).toBeNull();
+    expect(screen.queryByTestId("onb-empty-spacer")).toBeNull();
     expect(screen.getByTestId("onb-composer").className).toContain("mt-auto");
   });
 });
