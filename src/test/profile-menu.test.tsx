@@ -56,7 +56,6 @@ describe("ProfileMenu", () => {
     await open();
     const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
     expect(items).toEqual(["Мой аккаунт", "Оплата и подписка", "Партнерская программа", "Язык", "Поддержка", "Выйти"]);
-    expect(screen.getByTestId("profile-menu-support").getAttribute("href")).toMatch(/^https:\/\/t\.me\//);
     fireEvent.click(screen.getByTestId("profile-menu-billing"));
     expect(fns.onBilling).toHaveBeenCalledTimes(1);
   });
@@ -94,9 +93,9 @@ describe("ProfileMenu", () => {
     window.matchMedia = mm as unknown as typeof window.matchMedia;
     wrap();
     await open();
-    expect(screen.queryByTestId("profile-menu-lang-list")).toBeNull();
+    expect(screen.queryByTestId("profile-menu-language-list")).toBeNull();
     fireEvent.click(screen.getByTestId("profile-menu-language"));
-    expect(await screen.findByTestId("profile-menu-lang-list")).toBeTruthy();
+    expect(await screen.findByTestId("profile-menu-language-list")).toBeTruthy();
     expect(screen.getByTestId("profile-menu")).toBeTruthy();
     fireEvent.click(screen.getByTestId("profile-menu-lang-en"));
     expect(saveLocale).toHaveBeenCalledWith("en");
@@ -114,5 +113,25 @@ describe("ProfileMenu", () => {
     expect(onLocked).toHaveBeenCalledTimes(1);
     expect(fns.onPartner).not.toHaveBeenCalled();
     expect(fns.onBilling).not.toHaveBeenCalled();
+  });
+
+  it("narrow: «Поддержка» opens inline with chat, documents and «О программе · vX»", async () => {
+    const mm = vi.fn((q: string) => ({
+      matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    window.matchMedia = mm as unknown as typeof window.matchMedia;
+    const onChangelog = vi.fn();
+    wrap({ onChangelog });
+    await open();
+    expect(screen.queryByTestId("profile-menu-support-list")).toBeNull();
+    fireEvent.click(screen.getByTestId("profile-menu-support"));
+    expect(await screen.findByTestId("profile-menu-support-list")).toBeTruthy();
+    expect(screen.getByTestId("profile-menu-support-chat").getAttribute("href")).toMatch(/^https:\/\/t\.me\//);
+    expect(screen.getByTestId("profile-menu-about").textContent).toMatch(/ · v1\.\d+$/);
+    fireEvent.click(screen.getByTestId("profile-menu-documents"));
+    expect(screen.getByTestId("profile-menu-offer").getAttribute("href")).toBe("/oferta");
+    expect(screen.getByTestId("profile-menu-privacy").getAttribute("href")).toBe("/privacy");
+    fireEvent.click(screen.getByTestId("profile-menu-about"));
+    expect(onChangelog).toHaveBeenCalledTimes(1);
   });
 });

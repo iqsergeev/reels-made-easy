@@ -1775,7 +1775,7 @@ function CabinetPage() {
           </>
         }
         account={(collapsed) => (
-          <ProfileMenu collapsed={collapsed} locked={cabinetClosed} onLocked={openExpressUnpack} onAccount={openAccountSettings} onBilling={openSubscription} onPartner={openReferral} />
+          <ProfileMenu collapsed={collapsed} locked={cabinetClosed} onLocked={openExpressUnpack} onAccount={openAccountSettings} onChangelog={openChangelog} onBilling={openSubscription} onPartner={openReferral} />
         )}
       />
 
@@ -2430,9 +2430,8 @@ function CabinetPage() {
             setSettingsFocus(null);
             setChangelogOpen(false);
           }}
+          onSubscription={openSubscription}
           plan={plan === "active" ? "active" : "demo"}
-          accounts={connectedHandles}
-          onOpenSocials={() => { setSettingsOpen(false); setSettingsFocus(null); setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }}
           passwordReset={settingsLink === "password"}
           verifyToken={verifyToken}
           focus={settingsFocus}

@@ -45,38 +45,31 @@ function follows(earlier: Node, later: Node) {
   expect(earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 }
 
-describe("CabinetSettingsSheet layout", () => {
-  it("puts theme under language, shrinks the version label, and keeps Sign out in the account card on top", () => {
-    wrap();
-    const language = screen.getByRole("heading", { name: "Язык / Language" });
-    const theme = screen.getByRole("radiogroup", { name: "Тема" });
-    const email = screen.getByText("Почта для входа");
-    const versionText = screen.getByTestId("settings-version-text");
-    const versionRow = screen.getByRole("button", { name: /Открыть историю обновлений/ });
-    const signOut = screen.getByTestId("settings-sign-out");
-
-    follows(language, theme);
-    follows(theme, email);
-    follows(email, versionRow);
-    follows(signOut, language);
-
-    expect(signOut).toHaveTextContent("Выйти");
-    expect(versionText).toHaveClass("text-[11px]");
-    expect(versionText).not.toHaveClass("text-[15px]");
-    expect(versionRow).toHaveClass("p-4");
-
-  });
-});
-
-describe("CabinetSettingsSheet as a modal", () => {
-  it("is one scrolling page: account and the rest, no modes, no subscription button, no side menu", () => {
-    wrap();
+describe("CabinetSettingsSheet", () => {
+  it("has only account, email, password and theme, in that order, in a centered modal", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSettingsSheet open onClose={() => {}} onSubscription={() => {}} plan="demo" />
+      </LangProvider>,
+    );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveClass("sm:rounded-3xl");
     expect(screen.queryByRole("navigation")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Учётная запись" })).toBeTruthy();
+    const account = screen.getByRole("heading", { name: "Учётная запись" });
+    const email = screen.getByText("Почта для входа");
+    const password = screen.getByRole("heading", { name: "Пароль" });
+    const theme = screen.getByRole("radiogroup", { name: "Тема" });
+    follows(account, email);
+    follows(email, password);
+    follows(password, theme);
+    expect(screen.getByTestId("settings-sign-out")).toHaveTextContent("Выйти");
+    expect(screen.getByTestId("settings-subscription")).toHaveTextContent("Подписка");
+    // всё остальное переехало: язык, документы, поддержка, версия - в меню профиля
+    expect(screen.queryByRole("heading", { name: "Язык / Language" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Документы" })).toBeNull();
+    expect(screen.queryByText(/Есть вопросы/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /История обновлений|историю обновлений/ })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Режимы" })).toBeNull();
-    expect(screen.queryByTestId("profile-autopilot-music")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Подписка" })).toBeNull();
+    expect(screen.queryByTestId("settings-socials-summary")).toBeNull();
   });
 });

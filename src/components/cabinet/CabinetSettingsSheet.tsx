@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { LogOut, X } from "lucide-react";
+import { CreditCard, LogOut, X } from "lucide-react";
 import { currentEmail, signOut } from "@/lib/auth";
-import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
-import { CURRENT_VERSION, formatChangelogDate } from "@/lib/changelog";
 import { cn } from "@/lib/utils";
 import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { AccountSettings } from "./AccountSettings";
-import { ChangelogPage, VersionRow } from "./ChangelogPage";
-import { LanguageSettings } from "./LanguageSettings";
+import { ChangelogPage } from "./ChangelogPage";
 import { ThemePicker } from "./ThemePicker";
 import { profileInitial, profileName } from "./ProfileMenu";
-import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 
 /**
  * Настройки кабинета - модальное окно по центру (на телефоне - на весь экран), одна страница
@@ -24,9 +20,8 @@ import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 export function CabinetSettingsSheet({
   open,
   onClose,
+  onSubscription,
   plan,
-  accounts = [],
-  onOpenSocials,
   passwordReset = false,
   verifyToken = null,
   focus,
@@ -36,16 +31,13 @@ export function CabinetSettingsSheet({
   onClose: () => void;
   /** Статус тарифа в карточке аккаунта (переехал из бывшего «Профиля»). */
   plan?: "active" | "demo" | undefined;
-  /** Подключённые соцсети: краткая сводка под карточкой аккаунта. */
-  accounts?: HandleAccount[];
-  onOpenSocials?: (() => void) | undefined;
+  onSubscription?: (() => void) | undefined;
   passwordReset?: boolean;
   verifyToken?: string | null;
   focus?: "email" | "password" | "direction" | "language" | null;
   openChangelog?: boolean;
 }) {
   const t = useT();
-  const { lang } = useLang();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const [changelog, setChangelog] = useState(false);
@@ -156,56 +148,34 @@ export function CabinetSettingsSheet({
                       {t.account.signOut}
                     </button>
                   </div>
-                </div>
-              </section>
-
-              {onOpenSocials && (
-                <section className="mt-6" data-testid="settings-socials-summary" aria-labelledby="settings-socials-title">
-                  <h3 id="settings-socials-title" className="px-1 text-[13px] font-semibold text-muted-foreground">
-                    {t.profile.socialsSummary}
-                  </h3>
-                  <div className="mt-2 rounded-2xl border border-border bg-card p-4">
-                  {accounts.length ? (
-                    <div className="mt-3">
-                      <AccountHandleList accounts={accounts} />
-                    </div>
-                  ) : (
-                    <p className="mt-2 text-[13px] text-muted-foreground">{t.profile.socialsEmpty}</p>
+                  {onSubscription && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onSubscription();
+                      }}
+                      data-testid="settings-subscription"
+                      className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-medium hover:bg-muted"
+                    >
+                      <CreditCard className="size-4" aria-hidden="true" />
+                      {t.account.subscription}
+                    </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={onOpenSocials}
-                    className="mt-3 inline-flex h-10 items-center rounded-xl border border-border px-3 text-[13px] font-medium hover:bg-muted"
-                  >
-                    {t.profile.openSocials}
-                  </button>
-                  </div>
-                </section>
-              )}
-
-              <section className="mt-6" aria-labelledby="settings-account-group">
-                <h3 id="settings-account-group" className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t.account.settings}
-                </h3>
-                <div className="mt-2">
-                  <LanguageSettings />
-                  <section id="settings-theme" className="mt-6 scroll-mt-4" aria-label={t.onboardingShell.theme}>
-                    <h3 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{t.onboardingShell.theme}</h3>
-                    <div className="mt-2 rounded-2xl border border-border bg-card p-4">
-                      <ThemePicker className="max-w-[420px]" />
-                      <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
-                    </div>
-                  </section>
-                  <AccountSettings passwordReset={passwordReset} verifyToken={verifyToken} />
                 </div>
               </section>
 
-              <div className="mt-8 border-t border-border pt-4">
-                <VersionRow onOpen={() => setChangelog(true)} />
-                <p className="mt-1 px-1 text-[12px] text-muted-foreground">
-                  {t.changelog.version(CURRENT_VERSION.version)} · {formatChangelogDate(CURRENT_VERSION.date, lang)}
-                </p>
-              </div>
+              <AccountSettings minimal passwordReset={passwordReset} verifyToken={verifyToken} />
+
+              <section id="settings-theme" className="mt-8 scroll-mt-4" aria-labelledby="settings-theme-title">
+                <h2 id="settings-theme-title" className="text-[17px]">
+                  {t.onboardingShell.theme}
+                </h2>
+                <div className="mt-4 rounded-2xl border border-border bg-card p-4">
+                  <ThemePicker className="max-w-[420px]" />
+                  <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
+                </div>
+              </section>
             </>
           )}
         </div>

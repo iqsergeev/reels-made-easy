@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.152",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "В меню профиля у «Поддержки» появилась стрелка и подменю: «Чат с поддержкой», «Документы» (оферта и политика) и «О программе · версия» - открывает историю обновлений",
+        "Окно «Мой аккаунт» стало короче: учётная запись, почта для входа, пароль и тема. Язык, документы, поддержка и версия теперь в меню профиля",
+      ],
+      en: [
+        "In the profile menu «Support» now has an arrow and a submenu: «Support chat», «Documents» (offer and privacy policy) and «About · version», which opens the update history",
+        "The «My account» window is shorter: account, sign-in email, password and theme. Language, documents, support and version are now in the profile menu",
+      ],
+    },
+  },
+  {
     version: "1.151",
     date: "2026-11-29",
     bullets: {
