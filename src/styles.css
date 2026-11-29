@@ -581,3 +581,13 @@
 :root[data-keyboard] [data-testid="onb-composer"] {
   padding-bottom: 0.5rem;
 }
+
+/* Пустой чат: вступление не сжимается, но с клавиатурой и на низких экранах поле ввода важнее - лента сжимается и прокручивается. */
+:root[data-keyboard] .onb-chat[data-variant="tab"][data-empty="true"] [data-testid="onb-scroller"] {
+  min-height: 0;
+}
+@media (max-height: 640px) {
+  .onb-chat[data-variant="tab"][data-empty="true"] [data-testid="onb-scroller"] {
+    min-height: 0;
+  }
+}
