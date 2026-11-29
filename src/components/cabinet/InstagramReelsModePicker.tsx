@@ -29,8 +29,13 @@ export function InstagramReelsModePicker({
   ];
   const autoId = `${idPrefix}-trial-auto`;
   return (
-    <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label={t.reelsMode.title} className="grid gap-2 sm:grid-cols-2">
+    <div className="flex min-w-0 flex-col gap-2">
+      {/* Две карточки в ряд, только если каждой хватает ~10 rem; на узком экране - одна колонка. */}
+      <div
+        role="radiogroup"
+        aria-label={t.reelsMode.title}
+        className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2"
+      >
         {options.map((option) => {
           const active = value.mode === option.mode;
           return (
@@ -41,7 +46,7 @@ export function InstagramReelsModePicker({
               active={active}
               disabled={disabled}
               data-testid={`reels-mode-${option.mode}`}
-              className="px-3 py-2.5 disabled:cursor-not-allowed disabled:opacity-70"
+              className="min-w-0 break-words px-3 py-2.5 disabled:cursor-not-allowed disabled:opacity-70"
               onClick={() => onChange({ ...value, mode: option.mode })}
             >
               <span className="block text-[14px]">{option.title}</span>

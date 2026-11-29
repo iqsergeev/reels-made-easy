@@ -168,10 +168,10 @@ export function PublishTargetsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[min(92vw,420px)] max-w-none gap-4 overflow-y-auto p-5" aria-describedby={undefined}>
-        <DialogTitle className="text-[17px] font-semibold leading-tight">{title ?? t.calendar.publishWhere}</DialogTitle>
+      <DialogContent className="max-h-[calc(100dvh-1.5rem)] w-[min(calc(100vw-1.5rem),420px)] max-w-none gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-4 min-[400px]:p-5" aria-describedby={undefined}>
+        <DialogTitle className="min-w-0 break-words pr-6 text-[17px] font-semibold leading-tight">{title ?? t.calendar.publishWhere}</DialogTitle>
         {children}
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           {/* Facebook показываем, только если страница подключена: у большинства её нет. */}
           {accountRows.map((acc) => {
             const state = accountState(acc);
@@ -251,7 +251,7 @@ export function PublishTargetsDialog({
           })}
         </div>
         {reels && withInstagram && (
-          <div className="flex flex-col gap-2" data-testid="publish-reels-mode">
+          <div className="flex min-w-0 flex-col gap-2" data-testid="publish-reels-mode">
             <span className="text-[15px] font-semibold">{t.reelsMode.dialogTitle}</span>
             <InstagramReelsModePicker value={reels} onChange={setReels} disabled={busy} idPrefix="publish" compact />
           </div>
