@@ -167,7 +167,7 @@ export const en: CabinetDict = {
     sections: "Dashboard sections",
     reels: "Workshop",
     library: "Library",
-    profile: "Profile",
+    profile: "Modes",
     stats: "Statistics",
     inWorkTitle: "In progress",
     loading: "Loading…",
@@ -1481,7 +1481,7 @@ export const en: CabinetDict = {
   },
 
   profile: {
-    title: "Profile",
+    title: "Modes",
     socialsSummary: "Connected accounts",
     socialsEmpty: "No accounts connected yet.",
     openSocials: "Open Socials",
@@ -1500,6 +1500,7 @@ export const en: CabinetDict = {
   },
 
   settings: {
+    accountSection: "Account",
     close: "Close",
     themeNote: "One setting for the whole site and the chat. System follows your phone or computer.",
     title: "Settings",

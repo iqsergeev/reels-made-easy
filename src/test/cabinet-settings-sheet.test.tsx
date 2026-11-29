@@ -46,7 +46,7 @@ function follows(earlier: Node, later: Node) {
 }
 
 describe("CabinetSettingsSheet layout", () => {
-  it("puts theme under language, shrinks the version label, and keeps Sign out last", () => {
+  it("puts theme under language, shrinks the version label, and keeps Sign out in the account card on top", () => {
     wrap();
     const language = screen.getByRole("heading", { name: "Язык / Language" });
     const theme = screen.getByRole("radiogroup", { name: "Тема" });
@@ -58,19 +58,25 @@ describe("CabinetSettingsSheet layout", () => {
     follows(language, theme);
     follows(theme, email);
     follows(email, versionRow);
-    follows(versionRow, signOut);
+    follows(signOut, language);
+    follows(screen.getByTestId("settings-modes"), language);
 
     expect(signOut).toHaveTextContent("Выйти");
     expect(versionText).toHaveClass("text-[11px]");
     expect(versionText).not.toHaveClass("text-[15px]");
     expect(versionRow).toHaveClass("p-4");
 
-    const sheet = screen.getByTestId("cabinet-settings-sheet");
-    const interactive = [...sheet.querySelectorAll("button, a, input")].filter((el) => {
-      const inHeader = el.closest("h2") || el.getAttribute("aria-label") === "Закрыть" || el.getAttribute("tabindex") === "-1";
-      // backdrop + header close stay above the list; ignore them for "last in the list"
-      return !inHeader && el.getAttribute("tabindex") !== "-1" && !el.className.includes("absolute inset-0");
-    });
-    expect(interactive.at(-1)).toBe(signOut);
+  });
+});
+
+describe("CabinetSettingsSheet as a modal", () => {
+  it("is one scrolling page: account, modes and the rest, no side menu", () => {
+    wrap();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveClass("sm:rounded-3xl");
+    expect(screen.queryByRole("navigation")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Учётная запись" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Режимы" })).toBeTruthy();
+    expect(screen.getByTestId("profile-autopilot-music")).toBeTruthy();
   });
 });

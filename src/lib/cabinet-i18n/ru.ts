@@ -132,7 +132,7 @@ export const ru = {
     sections: "Разделы кабинета",
     reels: "Цех",
     library: "Библиотека",
-    profile: "Профиль",
+    profile: "Режимы",
     stats: "Статистика",
     inWorkTitle: "Сейчас в работе",
     loading: "Загружаем…",
@@ -1463,7 +1463,7 @@ export const ru = {
   },
 
   profile: {
-    title: "Профиль",
+    title: "Режимы",
     lead: "Направление, Instagram и приглашения.",
     socialsSummary: "Подключённые соцсети",
     socialsEmpty: "Пока нет подключённых аккаунтов.",
@@ -1483,6 +1483,7 @@ export const ru = {
   },
 
   settings: {
+    accountSection: "Учётная запись",
     close: "Закрыть",
     themeNote: "Одна настройка для всего сайта и чата. «Как в системе» - тема меняется вместе с телефоном или компьютером.",
     title: "Настройки",
