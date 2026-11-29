@@ -31,7 +31,7 @@ import { LangProvider } from "@/lib/i18n";
 function wrap() {
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <CabinetSettingsSheet open onClose={() => {}} onSubscription={() => {}} />
+      <CabinetSettingsSheet open onClose={() => {}} />
     </LangProvider>,
   );
 }
@@ -59,7 +59,6 @@ describe("CabinetSettingsSheet layout", () => {
     follows(theme, email);
     follows(email, versionRow);
     follows(signOut, language);
-    follows(screen.getByTestId("settings-modes"), language);
 
     expect(signOut).toHaveTextContent("Выйти");
     expect(versionText).toHaveClass("text-[11px]");
@@ -70,13 +69,14 @@ describe("CabinetSettingsSheet layout", () => {
 });
 
 describe("CabinetSettingsSheet as a modal", () => {
-  it("is one scrolling page: account, modes and the rest, no side menu", () => {
+  it("is one scrolling page: account and the rest, no modes, no subscription button, no side menu", () => {
     wrap();
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveClass("sm:rounded-3xl");
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.getByRole("heading", { name: "Учётная запись" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Режимы" })).toBeTruthy();
-    expect(screen.getByTestId("profile-autopilot-music")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Режимы" })).toBeNull();
+    expect(screen.queryByTestId("profile-autopilot-music")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Подписка" })).toBeNull();
   });
 });
