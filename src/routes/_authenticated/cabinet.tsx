@@ -13,7 +13,6 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   BarChart3,
   CalendarDays,
-  CreditCard,
   Library,
   LoaderCircle,
   MessageCircle,
@@ -1709,7 +1708,6 @@ function CabinetPage() {
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
     { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
     { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
-    { id: "subscription", label: t.nav.subscription, icon: CreditCard, active: screen === "subscription", onSelect: openSubscription, group: t.nav.settings },
   ];
   // До конца экспресс-распаковки все разделы, кроме чата, под замком и ведут в чат.
   const navItems: SidebarItem[] = cabinetClosed
