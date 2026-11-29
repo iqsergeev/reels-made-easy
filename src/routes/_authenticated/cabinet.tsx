@@ -206,6 +206,13 @@ function storage(): Storage | null {
 const PROGRESS_STEP = 3;
 const PROGRESS_TICK = 160;
 
+/**
+ * 1.104 делал чат телефона обычной прокручиваемой страницей. С 1.145 снова окно во весь экран:
+ * шапка и поле ввода (с кнопкой подписки) закреплены, прокручивается только лента сообщений,
+ * клавиатуру iOS держит visualViewport (--vvh, --kbh). Вернуть документный режим - поставить true.
+ */
+const CHAT_AS_DOCUMENT = false;
+
 function CabinetPage() {
   const t = useT();
   const { lang } = useLang();
@@ -214,7 +221,7 @@ function CabinetPage() {
   // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
   useEffect(() => {
     const root = document.documentElement;
-    if (screen === "chat") {
+    if (screen === "chat" && CHAT_AS_DOCUMENT) {
       root.setAttribute("data-chatdoc", "");
     } else {
       root.removeAttribute("data-chatdoc");

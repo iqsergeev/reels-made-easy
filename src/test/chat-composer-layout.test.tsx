@@ -50,3 +50,13 @@ describe("поле ввода чата", () => {
     expect(screen.getByTestId("onb-composer").className).toContain("mt-auto");
   });
 });
+
+describe("закреплённая оболочка чата на телефоне", () => {
+  it("чат не включает документный режим: шапка и поле закреплены, прокручивается лента", async () => {
+    const { readFileSync } = await import("node:fs");
+    const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    expect(cab).toContain("const CHAT_AS_DOCUMENT = false;");
+    expect(cab).toContain('screen === "chat" && CHAT_AS_DOCUMENT');
+    expect(cab).toContain("h-[var(--vvh,100dvh)]");
+  });
+});
