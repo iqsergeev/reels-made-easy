@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.150",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Окно «Куда опубликовать» больше не вылезает за край экрана на телефоне: карточки «Основная лента» и «Пробный», поиск музыки и кнопки «Выбрать» помещаются целиком, а длинные названия аккаунтов и треков обрезаются",
+      ],
+      en: [
+        "The «Where to publish» window no longer runs off the edge of the screen on phones: the «Main feed» and «Trial» cards, music search and the «Select» buttons all fit, and long account and track names are shortened",
+      ],
+    },
+  },
+  {
     version: "1.149",
     date: "2026-11-29",
     bullets: {

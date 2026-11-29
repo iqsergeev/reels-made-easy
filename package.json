@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e:publish-dialog": "node e2e/publish-dialog/measure.mjs"
   },
   "overrides": {
     "rolldown": "1.2.1"

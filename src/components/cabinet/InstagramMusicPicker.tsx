@@ -111,7 +111,7 @@ export function InstagramMusicPicker({
   const showFacebook = needFacebook || (list.kind === "error" && list.error === "facebook_login");
 
   return (
-    <section aria-label={m.title} className="rounded-lg border border-border bg-card p-3">
+    <section aria-label={m.title} className="min-w-0 rounded-lg border border-border bg-card p-3">
       <div className="flex items-center gap-2">
         <Music className="size-4 shrink-0 text-brand" aria-hidden="true" />
         <span className="text-[14px] font-semibold">{m.title}</span>
@@ -177,15 +177,15 @@ export function InstagramMusicPicker({
       )}
 
       {open && !showFacebook && (
-        <div className="mt-3">
-          <form onSubmit={onSearch} className="flex gap-2">
+        <div className="mt-3 min-w-0">
+          <form onSubmit={onSearch} className="flex min-w-0 gap-2">
             <Input
               value={query}
               maxLength={MUSIC_QUERY_MAX}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={m.searchPlaceholder}
               aria-label={m.searchLabel}
-              className="h-9 text-[14px]"
+              className="h-9 min-w-0 flex-1 text-[14px]"
             />
             <Button
               type="submit"
@@ -219,7 +219,7 @@ export function InstagramMusicPicker({
                 <p className="mt-1 text-[13px] text-muted-foreground">{m.empty}</p>
               ) : (
                 <ul
-                  className="mt-1 max-h-60 overflow-y-auto pr-1"
+                  className="mt-1 max-h-60 min-w-0 overflow-x-hidden overflow-y-auto pr-1"
                   aria-label={list.query ? m.results : m.trending}
                 >
                   {list.tracks.map((track) => {
@@ -228,7 +228,7 @@ export function InstagramMusicPicker({
                     return (
                       <li
                         key={track.audioId}
-                        className="flex items-center gap-2 border-b border-border py-1.5 last:border-b-0"
+                        className="flex min-w-0 items-center gap-2 border-b border-border py-1.5 last:border-b-0"
                       >
                         {track.previewUrl || !track.instagramUrl ? (
                           <button
