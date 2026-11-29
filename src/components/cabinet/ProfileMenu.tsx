@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, ChevronRight, CreditCard, FileText, Globe, HandCoins, Info, LifeBuoy, Lock, LogOut, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, CreditCard, FileText, HandCoins, Info, LifeBuoy, Lock, LogOut, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,14 +11,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { currentEmail, saveLocale, signOut } from "@/lib/auth";
+import { currentEmail, signOut } from "@/lib/auth";
 import { SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
 import { CURRENT_VERSION } from "@/lib/changelog";
 import { useT } from "@/lib/cabinet-i18n";
-import { useLang, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-const LANGS: Lang[] = ["ru", "en"];
 
 /** Имя для блока профиля: часть почты до «@» и до «+метки», заглавными. */
 export function profileName(email: string | null): string {
@@ -148,7 +145,6 @@ export function ProfileMenu({
   onChangelog?: () => void;
 }) {
   const t = useT();
-  const { lang, setLang } = useLang();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const narrow = useNarrow();
@@ -167,24 +163,6 @@ export function ProfileMenu({
     await signOut();
     void navigate({ to: "/" });
   }
-
-  const pickLang = (id: Lang) => {
-    if (id === lang) return;
-    setLang(id);
-    void saveLocale(id);
-  };
-
-  const langItem = (id: Lang) => (
-    <DropdownMenuItem
-      key={id}
-      onSelect={() => pickLang(id)}
-      className="min-h-10 cursor-pointer justify-between gap-3 rounded-lg px-3 py-2 text-[14px]"
-      data-testid={`profile-menu-lang-${id}`}
-    >
-      {id === "ru" ? t.settings.russian : t.settings.english}
-      {lang === id ? <Check className="size-4" aria-hidden="true" /> : null}
-    </DropdownMenuItem>
-  );
 
   const name = profileName(email);
   const itemClass = ITEM_CLASS;
@@ -254,9 +232,6 @@ export function ProfileMenu({
           {t.profileMenu.partner}
           {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-partner-lock" />}
         </DropdownMenuItem>
-        <MenuGroup narrow={narrow} icon={Globe} label={t.profileMenu.language} testId="profile-menu-language" width="w-44">
-          {LANGS.map(langItem)}
-        </MenuGroup>
         <MenuGroup narrow={narrow} icon={LifeBuoy} label={t.profileMenu.support} testId="profile-menu-support" width="w-60">
           <DropdownMenuItem asChild className={subItemClass}>
             <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support-chat">

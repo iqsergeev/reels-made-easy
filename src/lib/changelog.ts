@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.153",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Выбор языка переехал из меню профиля в окно «Мой аккаунт»: отдельный блок «Язык» под темой",
+      ],
+      en: [
+        "Language choice moved from the profile menu into the «My account» window: a separate «Language» block under the theme",
+      ],
+    },
+  },
+  {
     version: "1.152",
     date: "2026-11-29",
     bullets: {
