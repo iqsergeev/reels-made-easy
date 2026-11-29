@@ -149,7 +149,7 @@ describe("Account settings (Аккаунт)", () => {
 });
 
 describe("offer and privacy policy inside the cabinet live only in Аккаунт → Документы", () => {
-  it("no cabinet screen links to /oferta or /privacy except account settings", () => {
+  it("no cabinet screen links to /oferta or /privacy except account settings and the profile menu (Поддержка → Документы)", () => {
     const root = join(__dirname, "..");
     const files: string[] = [join(root, "routes/_authenticated/cabinet.tsx")];
     const dir = join(root, "components/cabinet");
@@ -159,7 +159,7 @@ describe("offer and privacy policy inside the cabinet live only in Аккаун�
     }
     const offenders = files
       .map((f) => relative(root, f).replaceAll("\\", "/"))
-      .filter((f) => f !== "components/cabinet/AccountSettings.tsx")
+      .filter((f) => f !== "components/cabinet/AccountSettings.tsx" && f !== "components/cabinet/ProfileMenu.tsx")
       .filter((f) => /["'`]\/(oferta|privacy)["'`]/.test(readFileSync(join(root, f), "utf8")));
     expect(offenders).toEqual([]);
   });

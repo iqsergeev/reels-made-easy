@@ -60,7 +60,10 @@ const card = "mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:
 export function AccountSettings({
   passwordReset = false,
   verifyToken = null,
+  minimal = false,
 }: {
+  /** Только почта для входа и пароль: без документов и блока поддержки (они в меню профиля). */
+  minimal?: boolean;
   passwordReset?: boolean;
   /** Токен из ссылки «Подтвердить почту» (?verify=…), если пришёл по ней. */
   verifyToken?: string | null;
@@ -250,6 +253,8 @@ export function AccountSettings({
         <NoticeLine notice={passwordNotice} />
       </form>
 
+      {!minimal && (
+        <>
       <h2 id={settingsAnchor("documents")} className="mt-8 scroll-mt-20 text-[17px]">
         {t.settings.documents}
       </h2>
@@ -291,6 +296,8 @@ export function AccountSettings({
           </a>
         </Button>
       </div>
+        </>
+      )}
     </>
   );
 }

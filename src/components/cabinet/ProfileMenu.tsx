@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, ChevronRight, CreditCard, Globe, HandCoins, LifeBuoy, Lock, LogOut, UserRound } from "lucide-react";
+import { Check, ChevronRight, CreditCard, FileText, Globe, HandCoins, Info, LifeBuoy, Lock, LogOut, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { currentEmail, saveLocale, signOut } from "@/lib/auth";
 import { SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
+import { CURRENT_VERSION } from "@/lib/changelog";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang, type Lang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,66 @@ function useNarrow() {
   return narrow;
 }
 
+const ITEM_CLASS = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-[18px]";
+
+/**
+ * Пункт со стрелкой «>»: на компьютере - боковое подменю, на телефоне и планшете - список,
+ * раскрывающийся прямо в меню (боковому подменю в шторке не хватает места).
+ */
+function MenuGroup({
+  narrow,
+  icon: Icon,
+  label,
+  testId,
+  width = "w-52",
+  children,
+}: {
+  narrow: boolean;
+  icon: LucideIcon;
+  label: string;
+  testId: string;
+  width?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  if (narrow) {
+    return (
+      <>
+        <DropdownMenuItem
+          onSelect={(e) => {
+            e.preventDefault();
+            setOpen((v) => !v);
+          }}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          className={ITEM_CLASS}
+          data-testid={testId}
+        >
+          <Icon aria-hidden="true" />
+          {label}
+          <ChevronRight className={cn("ml-auto transition-transform", open && "rotate-90")} aria-hidden="true" />
+        </DropdownMenuItem>
+        {open && (
+          <div className="ml-6 border-l border-border pl-1" data-testid={`${testId}-list`}>
+            {children}
+          </div>
+        )}
+      </>
+    );
+  }
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger className={cn(ITEM_CLASS, "[&>svg:last-child]:size-4")} data-testid={testId}>
+        <Icon aria-hidden="true" />
+        {label}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent collisionPadding={12} className={cn(width, "rounded-xl p-1.5")}>
+        {children}
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 function Avatar({ email, className }: { email: string | null; className?: string }) {
   return (
     <span
@@ -72,6 +133,7 @@ export function ProfileMenu({
   collapsed = false,
   locked = false,
   onLocked,
+  onChangelog,
 }: {
   onAccount: () => void;
   onBilling: () => void;
@@ -82,13 +144,14 @@ export function ProfileMenu({
   locked?: boolean;
   /** Нажатие на закрытый пункт: ведём в чат с распаковкой. */
   onLocked?: () => void;
+  /** «О программе»: история обновлений (открывает «Мой аккаунт» на версиях). */
+  onChangelog?: () => void;
 }) {
   const t = useT();
   const { lang, setLang } = useLang();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const narrow = useNarrow();
-  const [langOpen, setLangOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -124,7 +187,8 @@ export function ProfileMenu({
   );
 
   const name = profileName(email);
-  const itemClass = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-[18px]";
+  const itemClass = ITEM_CLASS;
+  const subItemClass = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-4";
 
   return (
     <DropdownMenu>
@@ -190,44 +254,38 @@ export function ProfileMenu({
           {t.profileMenu.partner}
           {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-partner-lock" />}
         </DropdownMenuItem>
-        {narrow ? (
-          <>
-            <DropdownMenuItem
-              onSelect={(e) => {
-                e.preventDefault();
-                setLangOpen((v) => !v);
-              }}
-              aria-expanded={langOpen}
-              className={itemClass}
-              data-testid="profile-menu-language"
-            >
-              <Globe aria-hidden="true" />
-              {t.profileMenu.language}
-              <ChevronRight className={cn("ml-auto transition-transform", langOpen && "rotate-90")} aria-hidden="true" />
+        <MenuGroup narrow={narrow} icon={Globe} label={t.profileMenu.language} testId="profile-menu-language" width="w-44">
+          {LANGS.map(langItem)}
+        </MenuGroup>
+        <MenuGroup narrow={narrow} icon={LifeBuoy} label={t.profileMenu.support} testId="profile-menu-support" width="w-60">
+          <DropdownMenuItem asChild className={subItemClass}>
+            <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support-chat">
+              <MessageCircle aria-hidden="true" />
+              {t.profileMenu.supportChat}
+            </a>
+          </DropdownMenuItem>
+          <MenuGroup narrow={narrow} icon={FileText} label={t.profileMenu.documents} testId="profile-menu-documents" width="w-60">
+            <DropdownMenuItem asChild className={subItemClass}>
+              <a href="/oferta" target="_blank" rel="noopener noreferrer" data-testid="profile-menu-offer">
+                {t.settings.offer}
+              </a>
             </DropdownMenuItem>
-            {langOpen && (
-              <div className="ml-6 border-l border-border pl-1" data-testid="profile-menu-lang-list">
-                {LANGS.map(langItem)}
-              </div>
-            )}
-          </>
-        ) : (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className={cn(itemClass, "[&>svg:last-child]:size-4")} data-testid="profile-menu-language">
-              <Globe aria-hidden="true" />
-              {t.profileMenu.language}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent collisionPadding={12} className="w-44 rounded-xl p-1.5">
-              {LANGS.map(langItem)}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        )}
-        <DropdownMenuItem asChild className={itemClass}>
-          <a href={SUPPORT_TELEGRAM_URL} target="_blank" rel="noopener noreferrer" data-testid="profile-menu-support">
-            <LifeBuoy aria-hidden="true" />
-            {t.profileMenu.support}
-          </a>
-        </DropdownMenuItem>
+            <DropdownMenuItem asChild className={subItemClass}>
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" data-testid="profile-menu-privacy">
+                {t.settings.privacy}
+              </a>
+            </DropdownMenuItem>
+          </MenuGroup>
+          <DropdownMenuItem
+            onSelect={() => onChangelog?.()}
+            disabled={!onChangelog}
+            className={subItemClass}
+            data-testid="profile-menu-about"
+          >
+            <Info aria-hidden="true" />
+            {t.profileMenu.about} · v{CURRENT_VERSION.version}
+          </DropdownMenuItem>
+        </MenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />
         <DropdownMenuItem onSelect={() => void onSignOut()} className={itemClass} data-testid="profile-menu-signout">
           <LogOut aria-hidden="true" />
