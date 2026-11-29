@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { CreditCard, LogOut, Settings, X } from "lucide-react";
+import { CreditCard, LogOut, X } from "lucide-react";
 import { currentEmail, signOut } from "@/lib/auth";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
@@ -13,29 +13,10 @@ import { LanguageSettings } from "./LanguageSettings";
 import { ThemePicker } from "./ThemePicker";
 
 /**
- * Настройки кабинета в формате Grok: выезжают шестерёнкой снизу боковой панели,
- * кружка аккаунта больше нет. Сверху карточка аккаунта, сразу под языком - тема,
+ * Настройки кабинета в формате Grok: выезжают из меню профиля («Мой аккаунт») внизу боковой панели.
+ * Сверху карточка аккаунта, сразу под языком - тема,
  * внизу версия, последним - выход. «Пригласи друга» - отдельный раздел кабинета.
  */
-export function SettingsGearButton({ onClick, className }: { onClick: () => void; className?: string }) {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid="settings-open"
-      aria-label={t.settings.title}
-      title={t.settings.title}
-      className={cn(
-        "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        className,
-      )}
-    >
-      <Settings className="size-5" aria-hidden="true" />
-    </button>
-  );
-}
-
 export function CabinetSettingsSheet({
   open,
   onClose,
@@ -110,12 +91,12 @@ export function CabinetSettingsSheet({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t.settings.title}
+        aria-label={t.profileMenu.account}
         tabIndex={-1}
         className="absolute inset-y-0 right-0 flex w-full flex-col bg-background shadow-2xl outline-none sm:w-[420px] sm:border-l sm:border-border"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
-          <h2 className="text-[17px] font-semibold">{t.settings.title}</h2>
+          <h2 className="text-[17px] font-semibold">{t.profileMenu.account}</h2>
           <button
             type="button"
             onClick={onClose}

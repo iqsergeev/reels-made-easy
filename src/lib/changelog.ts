@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.141",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Вместо шестерёнки внизу меню - блок профиля: аватар, имя и почта. По нажатию открывается меню",
+        "В меню: «Мой аккаунт» (бывшие настройки), «Оплата и подписка», «Партнерская программа», «Язык», «Поддержка» и «Выйти»",
+      ],
+      en: [
+        "The gear at the bottom of the menu is replaced by a profile block with your avatar, name and email. Tap it to open the menu",
+        "The menu has My account (the old settings), Billing and subscription, Partner program, Language, Support and Sign out",
+      ],
+    },
+  },
+  {
     version: "1.140",
     date: "2026-11-29",
     bullets: {
