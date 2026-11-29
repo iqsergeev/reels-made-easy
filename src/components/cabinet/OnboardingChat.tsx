@@ -1688,7 +1688,7 @@ export function OnboardingChat({
           "mt-3 space-y-4",
           // Чат ещё не начался: вступление и пустой ряд под полем делят остаток поровну - поле по центру;
           // длинное вступление не сжимается (min-content), тогда поле просто ниже.
-          chatEmpty ? "flex min-h-min flex-[1_1_0%] flex-col justify-end" : "flex-1",
+          chatEmpty ? "flex min-h-min flex-[1_1_0px] flex-col justify-end" : "flex-1",
           variant === "tab" && "min-h-0 overflow-y-auto overscroll-contain",
         )}
         aria-live="polite"
@@ -2161,7 +2161,7 @@ export function OnboardingChat({
         </form>
         {composerBelow}
       </div>
-      {chatEmpty && <div aria-hidden="true" data-testid="onb-empty-spacer" className="min-h-0 flex-[1_1_0%]" />}
+      {chatEmpty && <div aria-hidden="true" data-testid="onb-empty-spacer" className="min-h-0 flex-[1_1_0px]" />}
       {unavailable && <p className="mt-3 text-sm text-muted-foreground">{C.unavailable}</p>}
       {variant !== "tab" && (
         <BotsPanel open={panel === "bots"} onClose={closePanel} nav={nav ?? {}} />
