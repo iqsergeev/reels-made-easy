@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.156",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Плашка «Подключить Telegram» стала компактной и закреплена сразу под шапкой, не наезжая на сообщения",
+        "«Оформить подписку» - маленькая кнопка прямо над полем ввода, а «К новым сообщениям» выше неё",
+      ],
+      en: [
+        "The «Connect Telegram» strip is compact and pinned right under the header, no longer overlapping messages",
+        "«Subscribe» is a small button right above the input, with «To latest messages» above it",
+      ],
+    },
+  },
+  {
     version: "1.155",
     date: "2026-11-29",
     bullets: {
