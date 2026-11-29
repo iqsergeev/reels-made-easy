@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.151",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "«Режимы» - отдельный раздел только с режимом Reels и музыкой автопилота, окно настроек «Мой аккаунт» теперь без них",
+      ],
+      en: [
+        "«Modes» is a separate section with only the Reels mode and autopilot music; the «My account» window no longer has them",
+      ],
+    },
+  },
+  {
     version: "1.150",
     date: "2026-11-29",
     bullets: {
