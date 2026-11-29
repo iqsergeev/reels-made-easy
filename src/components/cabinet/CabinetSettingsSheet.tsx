@@ -8,6 +8,7 @@ import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
 import { AccountSettings } from "./AccountSettings";
 import { ChangelogPage } from "./ChangelogPage";
 import { ThemePicker } from "./ThemePicker";
+import { LanguageSettings } from "./LanguageSettings";
 import { profileInitial, profileName } from "./ProfileMenu";
 
 /**
@@ -175,6 +176,10 @@ export function CabinetSettingsSheet({
                   <ThemePicker className="max-w-[420px]" />
                   <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
                 </div>
+              </section>
+
+              <section id="settings-language" className="scroll-mt-4" data-testid="settings-language" aria-label={t.settings.language}>
+                <LanguageSettings />
               </section>
             </>
           )}

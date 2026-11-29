@@ -46,7 +46,7 @@ function follows(earlier: Node, later: Node) {
 }
 
 describe("CabinetSettingsSheet", () => {
-  it("has only account, email, password and theme, in that order, in a centered modal", () => {
+  it("has account, email, password, theme and language, in that order, in a centered modal", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <CabinetSettingsSheet open onClose={() => {}} onSubscription={() => {}} plan="demo" />
@@ -62,10 +62,10 @@ describe("CabinetSettingsSheet", () => {
     follows(account, email);
     follows(email, password);
     follows(password, theme);
+    follows(theme, screen.getByRole("heading", { name: "Язык / Language" }));
     expect(screen.getByTestId("settings-sign-out")).toHaveTextContent("Выйти");
     expect(screen.getByTestId("settings-subscription")).toHaveTextContent("Подписка");
-    // всё остальное переехало: язык, документы, поддержка, версия - в меню профиля
-    expect(screen.queryByRole("heading", { name: "Язык / Language" })).toBeNull();
+    // всё остальное переехало: документы, поддержка, версия - в меню профиля
     expect(screen.queryByRole("heading", { name: "Документы" })).toBeNull();
     expect(screen.queryByText(/Есть вопросы/)).toBeNull();
     expect(screen.queryByRole("button", { name: /История обновлений|историю обновлений/ })).toBeNull();

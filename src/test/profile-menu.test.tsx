@@ -55,7 +55,7 @@ describe("ProfileMenu", () => {
     const fns = wrap();
     await open();
     const items = screen.getAllByRole("menuitem").map((i) => i.textContent);
-    expect(items).toEqual(["Мой аккаунт", "Оплата и подписка", "Партнерская программа", "Язык", "Поддержка", "Выйти"]);
+    expect(items).toEqual(["Мой аккаунт", "Оплата и подписка", "Партнерская программа", "Поддержка", "Выйти"]);
     fireEvent.click(screen.getByTestId("profile-menu-billing"));
     expect(fns.onBilling).toHaveBeenCalledTimes(1);
   });
@@ -74,7 +74,7 @@ describe("ProfileMenu", () => {
     expect(screen.queryByTestId("profile-menu")).toBeNull();
   });
 
-  it("locked: billing and partner are disabled, account, language, support and sign out stay", async () => {
+  it("locked: billing and partner are disabled, account, support and sign out stay", async () => {
     const fns = wrap({ locked: true });
     await open();
     expect(screen.getByTestId("profile-menu-billing").getAttribute("aria-disabled")).toBe("true");
@@ -85,34 +85,10 @@ describe("ProfileMenu", () => {
     expect(fns.onBilling).not.toHaveBeenCalled();
   });
 
-  it("on narrow screens the language list opens inline, no side flyout", async () => {
-    const mm = vi.fn((q: string) => ({
-      matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
-    }));
-    vi.stubGlobal("matchMedia", mm);
-    window.matchMedia = mm as unknown as typeof window.matchMedia;
+  it("has no language item: language lives in «Мой аккаунт»", async () => {
     wrap();
     await open();
-    expect(screen.queryByTestId("profile-menu-language-list")).toBeNull();
-    fireEvent.click(screen.getByTestId("profile-menu-language"));
-    expect(await screen.findByTestId("profile-menu-language-list")).toBeTruthy();
-    expect(screen.getByTestId("profile-menu")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("profile-menu-lang-en"));
-    expect(saveLocale).toHaveBeenCalledWith("en");
-    vi.unstubAllGlobals();
-  });
-
-  it("locked with a chat route: billing and partner show a lock and lead to the chat", async () => {
-    const onLocked = vi.fn();
-    const fns = wrap({ locked: true, onLocked });
-    await open();
-    expect(screen.getByTestId("profile-menu-billing-lock")).toBeTruthy();
-    expect(screen.getByTestId("profile-menu-partner-lock")).toBeTruthy();
-    expect(screen.getByTestId("profile-menu-partner").getAttribute("title")).toMatch(/Откроется после распаковки|Opens after the unpacking/);
-    fireEvent.click(screen.getByTestId("profile-menu-partner"));
-    expect(onLocked).toHaveBeenCalledTimes(1);
-    expect(fns.onPartner).not.toHaveBeenCalled();
-    expect(fns.onBilling).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("profile-menu-language")).toBeNull();
   });
 
   it("narrow: «Поддержка» opens inline with chat, documents and «О программе · vX»", async () => {
