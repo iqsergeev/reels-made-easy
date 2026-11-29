@@ -72,3 +72,21 @@ describe("кабинет закрыт до конца экспресс-расп�
     expect(toChat).toHaveBeenCalled();
   });
 });
+
+describe("«Пригласить друга» до распаковки", () => {
+  it("замок и подсказка, нажатие уходит в обработчик кабинета (чат)", async () => {
+    const { InviteFriendButton } = await import("@/components/cabinet/ReferralScreen");
+    const toChat = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <InviteFriendButton locked onClick={toChat} />
+      </LangProvider>,
+    );
+    const btn = screen.getByTestId("invite-friend");
+    expect(btn.getAttribute("data-locked")).toBe("true");
+    expect(btn.getAttribute("aria-label")).toBe("Пригласить друга. Откроется после распаковки");
+    expect(screen.getByTestId("invite-friend-lock")).toBeTruthy();
+    fireEvent.click(btn);
+    expect(toChat).toHaveBeenCalled();
+  });
+});
