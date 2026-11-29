@@ -96,14 +96,14 @@ describe("доплата за аккаунт: интерфейс", () => {
     expect(screen.queryByRole("button", { name: /Оплатить автопубликацию/ })).toBeNull();
   });
 
-  it("ролик без доплаты: нет «Опубликовать», есть «Скачать», «Скопировать подпись» и «Пора выложить»", () => {
+  it("ролик без доплаты: нет «Опубликовать», есть «Сохранить», «Скопировать подпись» и «Пора выложить»", () => {
     renderReel({
       enforced: true,
       accounts: { instagram: { covered: false, reason: "unpaid" } },
       onOpenAddons: vi.fn(),
     });
     expect(screen.queryByRole("button", { name: "Опубликовать" })).toBeNull();
-    expect(screen.getAllByText("Скачать").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Сохранить").length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "Скопировать подпись" })).toBeInTheDocument();
     expect(screen.getByText("Пора выложить: скачай ролик и скопируй подпись")).toBeInTheDocument();
     expect(

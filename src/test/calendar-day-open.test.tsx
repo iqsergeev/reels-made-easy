@@ -85,7 +85,7 @@ describe("AutopostCalendar day screen", () => {
     expect(screen.getByText("Охватный")).toBeInTheDocument();
     expect(screen.getByText("С заголовками")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Смотреть/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Скачать/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Сохранить/ })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /Удалить/ })).toHaveLength(2);
     // Медиаплан уходит с экрана дня.
     expect(screen.queryByTestId("mediaplan")).toBeNull();

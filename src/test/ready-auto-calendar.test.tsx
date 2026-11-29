@@ -83,7 +83,7 @@ describe("ready reels go to the calendar on their own", () => {
     expect(screen.queryByText(ru.ready.calendarHint)).toBeNull();
     expect(screen.queryByText(ru.ready.eyebrowDemo)).toBeNull();
     expect(screen.queryByText(/ГАЙД/)).toBeNull();
-    expect(screen.queryByRole("link", { name: /Скачать/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Сохранить/ })).toBeNull();
     expect(document.querySelectorAll("video")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: /Загрузить ещё подложки/ })).toBeNull();
   });
@@ -101,9 +101,9 @@ describe("ready reels go to the calendar on their own", () => {
   it("reels without a slot get a message and a download, not a silent loss", () => {
     renderReady([out(1), out(2, null)]);
     expect(screen.getByText(/1 ролик пока без даты/)).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: /Скачать/ });
+    const links = screen.getAllByRole("link", { name: /Сохранить/ });
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", "https://example.test/2.mp4?download");
+    expect(links[0]!.getAttribute("href")).toMatch(/^https:\/\/example\.test\/2\.mp4\?download=reel.*\.mp4$/);
     expect(readySummary([out(1), out(2, null)]).unslotted.map((o) => o.id)).toEqual(["o2"]);
   });
 
@@ -177,13 +177,15 @@ describe("calendar day: watch, download, delete", () => {
     return { onDelete };
   }
 
-  it("has «Смотреть» and «Скачать»", () => {
+  it("has «Смотреть» and «Сохранить»", () => {
     renderCard(item());
     expect(screen.getByRole("button", { name: /Смотреть/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Скачать/ })).toHaveAttribute(
-      "href",
-      "https://example.test/r.mp4?download",
-    );
+    const link = screen.getByRole("link", { name: /Сохранить/ });
+    const href = new URL(link.getAttribute("href")!);
+    expect(href.origin + href.pathname).toBe("https://example.test/r.mp4");
+    expect(href.searchParams.get("download")).toMatch(/^reel.*\.mp4$/);
+    expect(link).toHaveAttribute("download", href.searchParams.get("download")!);
+    expect(link).not.toHaveAttribute("target");
   });
 
   it("asks before deleting and calls the server", async () => {

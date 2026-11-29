@@ -835,6 +835,9 @@ export const ru = {
     batchFrom: (time: string, n: number) =>
       `Сборка от ${time} · ${n} ${reelWord(n)}`,
     montage: "Монтаж",
+    /** Под часами: ролик ещё собирается, сам появится здесь, когда будет готов. */
+    assembling: (n: number): string => (n === 1 ? "Ролик собирается…" : "Ролики собираются…"),
+    assemblingNote: "Можно не ждать: готовое превью появится здесь само.",
     inQueue: (pos: number) => `В очереди${pos > 1 ? ` · ${pos}-я` : ""}`,
     refresh: "Обновить",
     uploadMore: "Загрузить ещё видео",
@@ -867,7 +870,7 @@ export const ru = {
     errSend: "Не получилось отправить. Попробуй ещё раз.",
     noOutputs: "Ролики собраны, но не загрузились. Нажми «Обновить» или обнови страницу.",
     noPreview: "Превью не загрузилось. Обнови страницу.",
-    download: "Скачать",
+    download: "Сохранить",
     needInstagram: "Ролики уже в медиаплане. Чтобы они выходили, подключи Instagram или TikTok в разделе «Соцсети».",
     addedToCalendar: (n: number) =>
       `${n} ${reelWord(n)} ${pluralRu(n, "добавлен", "добавлено", "добавлено")} в медиаплан`,
@@ -1300,7 +1303,7 @@ export const ru = {
     alreadyPublished: "Уже опубликовано",
     alreadyScheduled: "Уже в расписании",
     alreadyPublishing: "Уже публикуется",
-    download: "Скачать",
+    download: "Сохранить",
     delete: "Удалить",
     deleteConfirm: "Удалить ролик из медиаплана? Вернуть его будет нельзя.",
     deleteYes: "Да, удалить",
@@ -1382,7 +1385,7 @@ export const ru = {
       "Бесплатные ролики закончились. Оформи подписку - и собирай сколько нужно, плюс полноценная распаковка.",
     select: "Выбрать",
     selected: "Выбрано",
-    download: "Скачать",
+    download: "Сохранить",
     selectedCount: (n: number) => `Выбрано роликов: ${n}`,
     publishNow: "Опубликовать",
     schedule: "В расписание",
