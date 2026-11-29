@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
-import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
@@ -297,7 +296,7 @@ function CabinetPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | "direction" | "language" | null>(null);
+  const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | "direction" | "language" | "modes" | null>(null);
   const [autopilotSheet, setAutopilotSheet] = useState(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
@@ -1461,6 +1460,13 @@ function CabinetPage() {
     setSettingsOpen(true);
   };
 
+  /** «Режимы»: окно настроек, прокрученное к режиму Reels и музыке автопилота. */
+  const openModes = () => {
+    setChangelogOpen(false);
+    setSettingsFocus("modes");
+    setSettingsOpen(true);
+  };
+
   /** История обновлений: из пункта версии в меню аккаунта. */
   const openChangelog = () => {
     setChangelogOpen(true);
@@ -1676,6 +1682,14 @@ function CabinetPage() {
     }
   }, [screen]);
 
+  // Старая ссылка на «Профиль» (режимы) открывает окно настроек на «Режимах», а не отдельный экран.
+  useEffect(() => {
+    if (!loaded || screen !== "profile" || profilePart === "socials") return;
+    openModes();
+    go("chat");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, screen, profilePart]);
+
   /** Назад/вперёд по адресу: ?section=subscription открывает раздел, без него уходим с него. */
   useEffect(() => {
     const onPop = () => {
@@ -1707,7 +1721,7 @@ function CabinetPage() {
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
     { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
     { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
-    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
+    { id: "profile", label: t.nav.profile, icon: UserCog, active: settingsOpen && settingsFocus === "modes", onSelect: openModes, group: t.nav.settings },
   ];
   // До конца экспресс-распаковки все разделы, кроме чата, под замком и ведут в чат.
   const navItems: SidebarItem[] = cabinetClosed
@@ -2334,16 +2348,6 @@ function CabinetPage() {
             <StatsScreen load={loadStats} adminHints={features.admin && !viewAsActive} />
           )}
 
-          {loaded && screen === "profile" && profilePart !== "socials" && (
-            <CabinetProfile
-              email={email}
-              plan={plan === "active" ? "active" : "demo"}
-              subscriptionExpiresAt={subscriptionExpiresAt}
-              accounts={connectedHandles}
-              onOpenSocials={() => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }}
-              onOpenPlan={openSubscription}
-            />
-          )}
 
           {loaded && screen === "profile" && profilePart === "socials" && (
             <ProfileSettings
@@ -2439,6 +2443,10 @@ function CabinetPage() {
             setChangelogOpen(false);
           }}
           onSubscription={openSubscription}
+          plan={plan === "active" ? "active" : "demo"}
+          subscriptionExpiresAt={subscriptionExpiresAt}
+          accounts={connectedHandles}
+          onOpenSocials={() => { setSettingsOpen(false); setSettingsFocus(null); setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }}
           passwordReset={settingsLink === "password"}
           verifyToken={verifyToken}
           focus={settingsFocus}

@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.148",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "«Мой аккаунт» и «Режимы» открываются окном по центру: одна страница с «Учётной записью», «Режимами» (режим Reels и музыка автопилота), соцсетями, языком и темой. На телефоне - на весь экран",
+        "Пункт «Профиль» в боковом меню стал «Режимы», остальное из него переехало в «Мой аккаунт»",
+      ],
+      en: [
+        "«My account» and «Modes» now open as a centered window: one page with Account, Modes (Reels mode and autopilot music), social networks, language and theme. Full screen on phones",
+        "The «Profile» item in the side menu is now «Modes», everything else moved into «My account»",
+      ],
+    },
+  },
+  {
     version: "1.147",
     date: "2026-11-29",
     bullets: {
