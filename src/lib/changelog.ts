@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.145",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Меню профиля на телефоне: выбор языка раскрывается прямо в меню и больше не уезжает за край экрана",
+      ],
+      en: [
+        "Profile menu on phones: the language choice now opens inside the menu instead of running off the edge of the screen",
+      ],
+    },
+  },
+  {
     version: "1.144",
     date: "2026-11-29",
     bullets: {

@@ -85,4 +85,21 @@ describe("ProfileMenu", () => {
     fireEvent.click(screen.getByTestId("profile-menu-billing"));
     expect(fns.onBilling).not.toHaveBeenCalled();
   });
+
+  it("on narrow screens the language list opens inline, no side flyout", async () => {
+    const mm = vi.fn((q: string) => ({
+      matches: true, media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    }));
+    vi.stubGlobal("matchMedia", mm);
+    window.matchMedia = mm as unknown as typeof window.matchMedia;
+    wrap();
+    await open();
+    expect(screen.queryByTestId("profile-menu-lang-list")).toBeNull();
+    fireEvent.click(screen.getByTestId("profile-menu-language"));
+    expect(await screen.findByTestId("profile-menu-lang-list")).toBeTruthy();
+    expect(screen.getByTestId("profile-menu")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("profile-menu-lang-en"));
+    expect(saveLocale).toHaveBeenCalledWith("en");
+    vi.unstubAllGlobals();
+  });
 });
