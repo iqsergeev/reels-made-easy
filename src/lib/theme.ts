@@ -69,9 +69,14 @@ export function useSiteTheme(): {
 } {
   const [choice, setChoiceState] = useState<ThemeChoice>(DEFAULT_THEME_CHOICE);
   const [systemDark, setSystemDark] = useState(false);
+  // Пока экземпляр не прочитал реальный выбор, он не вправе трогать <html>: иначе первый
+  // кадр с «системной/светлой» темой по умолчанию перебивает тёмную, а если компонент успел
+  // размонтироваться, светлая тема так и оставалась на странице.
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setChoiceState(readChoice());
+    setReady(true);
     const mql = systemQuery();
     setSystemDark(Boolean(mql?.matches));
     const onMedia = (e: MediaQueryListEvent) => setSystemDark(e.matches);
@@ -100,8 +105,9 @@ export function useSiteTheme(): {
   const theme: Theme = choice === "system" ? (systemDark ? "dark" : "light") : choice;
 
   useEffect(() => {
+    if (!ready) return;
     document.documentElement.dataset["theme"] = theme;
-  }, [theme]);
+  }, [theme, ready]);
 
   const setChoice = useCallback((c: ThemeChoice) => {
     setChoiceState(c);

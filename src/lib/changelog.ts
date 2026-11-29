@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.157",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "Тёмная тема больше не слетает на светлую: «История обновлений» и окно «Мой аккаунт» остаются тёмными",
+        "Предупреждающие плашки в кабинете тоже стали тёмными в тёмной теме",
+      ],
+      en: [
+        "Dark theme no longer flips to light: the update history and «My account» stay dark",
+        "Warning banners in the cabinet are now dark in the dark theme too",
+      ],
+    },
+  },
+  {
     version: "1.156",
     date: "2026-11-29",
     bullets: {
