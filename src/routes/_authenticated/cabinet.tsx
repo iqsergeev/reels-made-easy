@@ -1811,8 +1811,8 @@ function CabinetPage() {
             </div>
           )}
           {loaded && screen === "chat" && (
-            // На телефоне чат - прокрутка всей страницы: полоска липнет под шапкой, а не уезжает вверх.
-            <TelegramChatStrip ready={Boolean(unpackGate?.express || unpackGate?.done)} className="mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3 max-lg:sticky max-lg:top-14 max-lg:z-30 max-lg:bg-background max-lg:pb-2" />
+            // Часть закреплённой верхней области: сразу под шапкой, без зазора, не прокручивается с сообщениями.
+            <TelegramChatStrip ready={Boolean(unpackGate?.express || unpackGate?.done)} className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-1.5" />
           )}
           {connectPick && (
             <ConnectAccountPicker
@@ -2273,10 +2273,7 @@ function CabinetPage() {
                     type="button"
                     data-testid="chat-subscribe-pinned"
                     onClick={openSubscription}
-                    className={cn(
-                      cabinetCtaClass,
-                      "h-12 w-full rounded-full bg-foreground text-[15px] font-semibold text-background hover:bg-foreground/90",
-                    )}
+                    className="h-7 min-h-0 w-auto max-w-full rounded-full bg-foreground px-4 py-0 text-[12px] font-semibold leading-none text-background hover:bg-foreground/90"
                   >
                     {t.chatFlow.subscribePinned(SUBSCRIPTION_PRICE)}
                   </Button>

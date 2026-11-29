@@ -2067,21 +2067,8 @@ export function OnboardingChat({
           variant === "tab" ? "shrink-0" : "sticky bottom-[var(--kbh,0px)]",
         )}
       >
-        {composerPin ? (
-          <div data-testid="chat-composer-pin" className="mb-2">
-            {composerPin}
-          </div>
-        ) : null}
-        {afterHelp ? (
-          <div
-            data-testid="chat-composer-pay"
-            className="mb-2 max-h-[40vh] overflow-y-auto overscroll-contain"
-          >
-            {afterHelp}
-          </div>
-        ) : null}
         {variant === "tab" && away && (
-          <div className="mb-2 flex justify-end">
+          <div className="mb-1.5 flex justify-end">
             <button
               type="button"
               data-testid="chat-to-latest"
@@ -2093,6 +2080,19 @@ export function OnboardingChat({
             </button>
           </div>
         )}
+        {afterHelp ? (
+          <div
+            data-testid="chat-composer-pay"
+            className="mb-2 max-h-[40vh] overflow-y-auto overscroll-contain"
+          >
+            {afterHelp}
+          </div>
+        ) : null}
+        {composerPin ? (
+          <div data-testid="chat-composer-pin" className="mb-1.5 flex justify-center">
+            {composerPin}
+          </div>
+        ) : null}
         <form
           data-testid="chat-composer-box"
           className={cn(
