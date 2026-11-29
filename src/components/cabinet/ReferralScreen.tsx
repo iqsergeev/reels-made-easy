@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Copy, Gift, MessageCircle, Share2 } from "lucide-react";
+import { Check, Copy, Gift, MessageCircle, Share2, Lock } from "lucide-react";
 import { SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
@@ -22,13 +22,27 @@ const greyBtn =
   "inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 text-[15px] font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Кнопка «Пригласить друга» под тумблером автопилота в боковом меню и в шторке телефона. */
-export function InviteFriendButton({ active, onClick, className }: { active?: boolean; onClick: () => void; className?: string }) {
+export function InviteFriendButton({
+  active,
+  onClick,
+  className,
+  locked,
+}: {
+  active?: boolean;
+  onClick: () => void;
+  className?: string;
+  /** До распаковки: замок и подсказка, нажатие ведёт в чат (onClick задаёт кабинет). */
+  locked?: boolean;
+}) {
   const t = useT();
   return (
     <button
       type="button"
       onClick={onClick}
       data-testid="invite-friend"
+      data-locked={locked || undefined}
+      aria-label={locked ? `${t.nav.invite}. ${t.nav.lockedHint}` : undefined}
+      title={locked ? t.nav.lockedHint : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex h-10 w-full cursor-pointer items-center gap-3 rounded-xl border border-border px-3 text-left text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -37,7 +51,8 @@ export function InviteFriendButton({ active, onClick, className }: { active?: bo
       )}
     >
       <Gift className="size-[18px] shrink-0" aria-hidden="true" />
-      <span className="min-w-0 truncate">{t.nav.invite}</span>
+      <span className={cn("min-w-0 truncate", locked && "opacity-60")}>{t.nav.invite}</span>
+      {locked && <Lock className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" data-testid="invite-friend-lock" />}
     </button>
   );
 }

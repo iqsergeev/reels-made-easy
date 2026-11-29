@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.146",
+    date: "2026-11-29",
+    bullets: {
+      ru: [
+        "До распаковки «Пригласить друга», «Оплата и подписка» и «Партнерская программа» тоже с замком - нажатие ведёт в чат с распаковкой",
+      ],
+      en: [
+        "Before the unpacking, Invite a friend, Billing and the Partner program are locked too - a tap leads to the unpacking chat",
+      ],
+    },
+  },
+  {
     version: "1.145",
     date: "2026-11-29",
     bullets: {

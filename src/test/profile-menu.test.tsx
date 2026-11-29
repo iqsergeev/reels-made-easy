@@ -102,4 +102,17 @@ describe("ProfileMenu", () => {
     expect(saveLocale).toHaveBeenCalledWith("en");
     vi.unstubAllGlobals();
   });
+
+  it("locked with a chat route: billing and partner show a lock and lead to the chat", async () => {
+    const onLocked = vi.fn();
+    const fns = wrap({ locked: true, onLocked });
+    await open();
+    expect(screen.getByTestId("profile-menu-billing-lock")).toBeTruthy();
+    expect(screen.getByTestId("profile-menu-partner-lock")).toBeTruthy();
+    expect(screen.getByTestId("profile-menu-partner").getAttribute("title")).toMatch(/Откроется после распаковки|Opens after the unpacking/);
+    fireEvent.click(screen.getByTestId("profile-menu-partner"));
+    expect(onLocked).toHaveBeenCalledTimes(1);
+    expect(fns.onPartner).not.toHaveBeenCalled();
+    expect(fns.onBilling).not.toHaveBeenCalled();
+  });
 });

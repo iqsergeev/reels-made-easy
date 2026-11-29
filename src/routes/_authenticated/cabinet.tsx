@@ -1756,7 +1756,11 @@ function CabinetPage() {
               />
             ) : null}
             {loaded && screen !== "onboard" ? (
-              <InviteFriendButton active={screen === "referral"} onClick={openReferral} />
+              <InviteFriendButton
+                active={screen === "referral"}
+                locked={cabinetClosed}
+                onClick={cabinetClosed ? openExpressUnpack : openReferral}
+              />
             ) : null}
             {viewAsActive ? null : (
               <OwnerTestBar
@@ -1773,7 +1777,7 @@ function CabinetPage() {
           </>
         }
         account={(collapsed) => (
-          <ProfileMenu collapsed={collapsed} locked={cabinetClosed} onAccount={openAccountSettings} onBilling={openSubscription} onPartner={openReferral} />
+          <ProfileMenu collapsed={collapsed} locked={cabinetClosed} onLocked={openExpressUnpack} onAccount={openAccountSettings} onBilling={openSubscription} onPartner={openReferral} />
         )}
       />
 

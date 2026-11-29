@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Check, ChevronRight, CreditCard, Globe, HandCoins, LifeBuoy, LogOut, UserRound } from "lucide-react";
+import { Check, ChevronRight, CreditCard, Globe, HandCoins, LifeBuoy, Lock, LogOut, UserRound } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,6 +71,7 @@ export function ProfileMenu({
   onPartner,
   collapsed = false,
   locked = false,
+  onLocked,
 }: {
   onAccount: () => void;
   onBilling: () => void;
@@ -79,6 +80,8 @@ export function ProfileMenu({
   collapsed?: boolean;
   /** До распаковки разделы закрыты: «Оплата» и «Партнерская программа» недоступны. «Мой аккаунт», «Язык», «Поддержка» и «Выйти» работают всегда. */
   locked?: boolean;
+  /** Нажатие на закрытый пункт: ведём в чат с распаковкой. */
+  onLocked?: () => void;
 }) {
   const t = useT();
   const { lang, setLang } = useLang();
@@ -162,13 +165,30 @@ export function ProfileMenu({
           <UserRound aria-hidden="true" />
           {t.profileMenu.account}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onBilling} disabled={locked} className={itemClass} data-testid="profile-menu-billing">
+        {/* До распаковки: замок и подсказка, нажатие ведёт в чат (как закрытые пункты меню). */}
+        <DropdownMenuItem
+          onSelect={() => (locked ? onLocked?.() : onBilling())}
+          disabled={locked && !onLocked}
+          className={cn(itemClass, locked && "text-muted-foreground")}
+          data-testid="profile-menu-billing"
+          data-locked={locked || undefined}
+          title={locked ? t.nav.lockedHint : undefined}
+        >
           <CreditCard aria-hidden="true" />
           {t.profileMenu.billing}
+          {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-billing-lock" />}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onPartner} disabled={locked} className={itemClass} data-testid="profile-menu-partner">
+        <DropdownMenuItem
+          onSelect={() => (locked ? onLocked?.() : onPartner())}
+          disabled={locked && !onLocked}
+          className={cn(itemClass, locked && "text-muted-foreground")}
+          data-testid="profile-menu-partner"
+          data-locked={locked || undefined}
+          title={locked ? t.nav.lockedHint : undefined}
+        >
           <HandCoins aria-hidden="true" />
           {t.profileMenu.partner}
+          {locked && <Lock className="ml-auto !size-4" aria-label={t.nav.lockedHint} data-testid="profile-menu-partner-lock" />}
         </DropdownMenuItem>
         {narrow ? (
           <>
