@@ -170,6 +170,8 @@ import { nicheDisplayLabel } from "@/lib/niche-label";
 import { UnpackBanner, UnpackGateCard, UnpackScreen } from "@/components/cabinet/UnpackScreen";
 import { getUnpack } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
+import { KeywordBotWordsContext, type KeywordBotWords } from "@/components/cabinet/keyword-bots/words-context";
+import { keywordBotWords } from "@/lib/keyword-bots.functions";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -1732,7 +1734,23 @@ function CabinetPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, cabinetClosed, screen]);
 
+  // «Кодовые слова»: слова включённых ботов - метка «бот» на карточках «Календаря».
+  const [botWords, setBotWords] = useState<KeywordBotWords>({ words: new Set(), any: false });
+  useEffect(() => {
+    if (!loaded || screen !== "calendar") return;
+    let alive = true;
+    keywordBotWords()
+      .then((res) => {
+        if (alive) setBotWords({ words: new Set(res.words), any: res.any });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [loaded, screen]);
+
   return (
+    <KeywordBotWordsContext.Provider value={botWords}>
     <PublishAccessContext.Provider value={publishAccessUi}>
     <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
     <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
@@ -2469,5 +2487,6 @@ function CabinetPage() {
     </ReelsModeApiContext.Provider>
     </ReelsModeDefaultContext.Provider>
     </PublishAccessContext.Provider>
+    </KeywordBotWordsContext.Provider>
   );
 }
