@@ -2,6 +2,7 @@ import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import type { KeywordBot } from "@/lib/keyword-bots";
+import { syncErrorText } from "@/lib/keyword-bots";
 
 /** «Настройка завершена» и «Как протестировать» с другого аккаунта. */
 export function KeywordBotDone({ bot, onList }: { bot: KeywordBot; onList: () => void }) {
@@ -17,7 +18,7 @@ export function KeywordBotDone({ bot, onList }: { bot: KeywordBot; onList: () =>
         </p>
         {bot.syncError && (
           <p className="mt-2 break-words text-sm text-destructive">
-            {bot.syncError === "inbox_addon" ? t.inboxAddon : t.doneSyncWarn}
+            {syncErrorText(t, bot.syncError, t.doneSyncWarn)}
           </p>
         )}
       </div>

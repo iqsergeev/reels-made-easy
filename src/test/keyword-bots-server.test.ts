@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultKeywordBotDraft } from "@/lib/keyword-bots";
-import { runKeywordBotFollowups, syncBotToZernio, syncErrorCode, type KeywordBotRow } from "@/lib/keyword-bots.server";
+import {
+  runKeywordBotFollowups,
+  syncBotToZernio,
+  syncErrorCode,
+  type KeywordBotRow,
+} from "@/lib/keyword-bots.server";
 
 type Call = { url: string; method: string; body: Record<string, unknown> | null };
 
@@ -9,7 +14,11 @@ function mockFetch(handler: (c: Call) => { status: number; body: unknown }) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      const c = { url: String(url), method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null };
+      const c = {
+        url: String(url),
+        method: init?.method ?? "GET",
+        body: init?.body ? JSON.parse(String(init.body)) : null,
+      };
       calls.push(c);
       const r = handler(c);
       return new Response(JSON.stringify(r.body), { status: r.status });
@@ -20,15 +29,27 @@ function mockFetch(handler: (c: Call) => { status: number; body: unknown }) {
 
 afterEach(() => vi.unstubAllGlobals());
 
-const draft = { ...defaultKeywordBotDraft("ru", { platform: "instagram", id: "acc_1", username: "alex" }), keywords: ["ДОСТУП"], linkUrl: "https://x.ru/g", id: "b1" };
+const draft = {
+  ...defaultKeywordBotDraft("ru", { platform: "instagram", id: "acc_1", username: "alex" }),
+  keywords: ["ДОСТУП"],
+  linkUrl: "https://x.ru/g",
+  id: "b1",
+};
 
 describe("syncBotToZernio (mock Zernio, nothing real is sent)", () => {
   it("creates an automation when there is none", async () => {
     const calls = mockFetch(() => ({ status: 201, body: { automation: { id: "z1" } } }));
     const res = await syncBotToZernio("k", draft, [], { profileId: "p1", keywords: ["ДОСТУП"] });
     expect(res).toEqual({ ids: ["z1"], error: null });
-    expect(calls[0]).toMatchObject({ method: "POST", url: "https://zernio.com/api/v1/comment-automations" });
-    expect(calls[0]!.body).toMatchObject({ profileId: "p1", accountId: "acc_1", keywords: ["ДОСТУП"] });
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      url: "https://zernio.com/api/v1/comment-automations",
+    });
+    expect(calls[0]!.body).toMatchObject({
+      profileId: "p1",
+      accountId: "acc_1",
+      keywords: ["ДОСТУП"],
+    });
   });
   it("patches existing, deletes surplus, recreates a missing one", async () => {
     const calls = mockFetch((c) => {
@@ -37,10 +58,15 @@ describe("syncBotToZernio (mock Zernio, nothing real is sent)", () => {
       if (c.method === "POST") return { status: 201, body: { automation: { id: "z9" } } };
       return { status: 200, body: {} };
     });
-    const res = await syncBotToZernio("k", { ...draft, postsScope: "selected", postIds: ["m1", "m2"] }, ["z1", "z2", "z3"], {
-      profileId: "p1",
-      keywords: ["ДОСТУП"],
-    });
+    const res = await syncBotToZernio(
+      "k",
+      { ...draft, postsScope: "selected", postIds: ["m1", "m2"] },
+      ["z1", "z2", "z3"],
+      {
+        profileId: "p1",
+        keywords: ["ДОСТУП"],
+      },
+    );
     expect(res).toEqual({ ids: ["z1", "z9"], error: null });
     expect(calls.map((c) => c.method)).toEqual(["PATCH", "PATCH", "POST", "DELETE"]);
     expect(calls[0]!.body).not.toHaveProperty("profileId");
@@ -51,6 +77,20 @@ describe("syncBotToZernio (mock Zernio, nothing real is sent)", () => {
     const res = await syncBotToZernio("k", draft, [], { profileId: "p1", keywords: ["ДОСТУП"] });
     expect(res.error).toBe("inbox_addon");
     expect(syncErrorCode({ status: 0, body: {} })).toBe("unavailable");
+    expect(syncErrorCode({ status: 403, body: { code: "INBOX_REQUIRED" } })).toBe("inbox_addon");
+    expect(
+      syncErrorCode({
+        status: 403,
+        body: { code: "insufficient_permissions", required_group: "messages" },
+      }),
+    ).toBe("key_permissions");
+    expect(syncErrorCode({ status: 402, body: { code: "workspace_billing_required" } })).toBe(
+      "billing_required",
+    );
+    expect(syncErrorCode({ status: 403, body: { code: "feature_not_available" } })).toBe(
+      "feature_not_available",
+    );
+    expect(syncErrorCode({ status: 403, body: {} })).toBe("http_403");
   });
 });
 
@@ -117,28 +157,57 @@ describe("runKeywordBotFollowups (mock Zernio)", () => {
           status: 200,
           body: {
             logs: [
-              { id: "l1", commenterId: "u1", status: "sent", audienceOutcome: "gate_passed", createdAt: "2026-11-30T10:00:00.000Z" },
-              { id: "l2", commenterId: "u2", status: "sent", source: "comment", createdAt: "2026-11-30T10:00:00.000Z" },
+              {
+                id: "l1",
+                commenterId: "u1",
+                status: "sent",
+                audienceOutcome: "gate_passed",
+                createdAt: "2026-11-30T10:00:00.000Z",
+              },
+              {
+                id: "l2",
+                commenterId: "u2",
+                status: "sent",
+                source: "comment",
+                createdAt: "2026-11-30T10:00:00.000Z",
+              },
             ],
             pagination: { hasMore: false },
           },
         };
-      if (c.url.includes("/inbox/conversations?")) return { status: 200, body: { data: [{ id: "c1", participantId: "u1" }] } };
-      if (c.url.includes("/inbox/conversations/c1/messages")) return { status: 200, body: { success: true } };
+      if (c.url.includes("/inbox/conversations?"))
+        return { status: 200, body: { data: [{ id: "c1", participantId: "u1" }] } };
+      if (c.url.includes("/inbox/conversations/c1/messages"))
+        return { status: 200, body: { success: true } };
       return { status: 404, body: {} };
     });
     const { admin, upserts } = fakeAdmin([row()]);
     const report = await runKeywordBotFollowups(admin, "k", now);
     expect(report).toMatchObject({ bots: 1, sent: 1, skipped: 1, failed: 0 });
     const send = calls.find((c) => c.method === "POST");
-    expect(send!.body).toMatchObject({ accountId: "acc_1", message: "Напоминаю", buttons: [{ url: "https://x.ru/g" }] });
+    expect(send!.body).toMatchObject({
+      accountId: "acc_1",
+      message: "Напоминаю",
+      buttons: [{ url: "https://x.ru/g" }],
+    });
     expect(upserts).toEqual([
       expect.objectContaining({ log_id: "l1", kind: "reminder", status: "sent" }),
-      expect.objectContaining({ log_id: "l2", kind: "reminder", status: "skipped", error: "no_consent" }),
+      expect.objectContaining({
+        log_id: "l2",
+        kind: "reminder",
+        status: "skipped",
+        error: "no_consent",
+      }),
     ]);
   });
   it("does nothing without the Zernio key", async () => {
     const { admin } = fakeAdmin([row()]);
-    expect(await runKeywordBotFollowups(admin, undefined)).toEqual({ bots: 0, sent: 0, failed: 0, skipped: 0, resynced: 0 });
+    expect(await runKeywordBotFollowups(admin, undefined)).toEqual({
+      bots: 0,
+      sent: 0,
+      failed: 0,
+      skipped: 0,
+      resynced: 0,
+    });
   });
 });

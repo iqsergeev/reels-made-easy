@@ -1617,6 +1617,8 @@ export const ru = {
     statusOff: "Выключена",
     syncError: "Zernio не принял настройки - открой «Настройки» и сохрани ещё раз",
     inboxAddon: "В Zernio не включены входящие сообщения - бот пока не отвечает",
+    keyPermissions: "Ключу Zernio не хватает доступа к сообщениям - бот пока не отвечает",
+    billingRequired: "В Zernio не настроена оплата - бот пока не отвечает",
     contacts: "Контакты",
     conversion: "Конверсия",
     runs: "Запуски",

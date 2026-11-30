@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.159",
+    date: "2026-11-30",
+    bullets: {
+      ru: [
+        "«Кодовые слова»: точнее причина, если бот не запустился в Zernio",
+        "Бот, который не запустился, сам пробует снова, когда открываешь список ботов",
+      ],
+      en: [
+        "«Keywords»: a clearer reason when a bot couldn't start in Zernio",
+        "A bot that didn't start retries on its own when you open the bot list",
+      ],
+    },
+  },
+  {
     version: "1.158",
     date: "2026-11-30",
     bullets: {
