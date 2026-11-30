@@ -18,10 +18,9 @@ export type GalleryHooksAutopilot = Pick<
 /**
  * Строка направления в самом верху «Цеха» (вкладка роликов с заголовками): видна всегда,
  * при любом состоянии подложек, заготовок и сборки. «Изменить направление» открывает окно «Направление» (DirectionDialog).
+ * Только ссылка, без текста «Хуки напишем под твоё направление: …» (1.167).
  */
 export function NicheLine({
-  nicheLabel,
-  hasNiche,
   onOpenNiche,
 }: {
   nicheLabel: string;
@@ -31,7 +30,6 @@ export function NicheLine({
   const t = useT();
   return (
     <p className="mb-4 min-w-0 max-w-[900px] break-words text-sm" data-testid="niche-line">
-      {hasNiche ? t.gallery.nicheHint(nicheLabel) : t.gallery.nicheNone}{" "}
       <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
         {t.gallery.nicheChange}
       </button>
@@ -88,7 +86,6 @@ export function GalleryHooksStep({
     >
       {!hideNiche && (
         <p className="mb-2 text-sm">
-          {hasNiche ? t.gallery.nicheHint(nicheLabel) : t.gallery.nicheNone}{" "}
           <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
             {t.gallery.nicheChange}
           </button>

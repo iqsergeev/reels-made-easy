@@ -393,10 +393,11 @@ describe("GalleryHooksStep («Ролики с заголовками»)", () => 
     return onApply;
   }
 
-  it("has the niche hint and «Создать видео», no upload zone", () => {
+  it("has only the «Изменить направление» link and «Создать видео», no upload zone", () => {
     renderStep();
     expect(screen.getByTestId("studio-choice")).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(ru.gallery.nicheHint("Эксперт")))).toBeInTheDocument();
+    expect(screen.queryByText(/Хуки напишем под твоё направление/)).toBeNull();
+    expect(screen.getByRole("button", { name: ru.gallery.nicheChange })).toBeInTheDocument();
     expect(screen.queryByText(ru.upload.pickFiles)).toBeNull();
     expect(document.querySelector('input[type="file"]')).toBeNull();
     expect(screen.getByRole("button", { name: ru.gallery.apply })).toBeInTheDocument();
