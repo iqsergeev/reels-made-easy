@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.163",
+    date: "2026-12-01",
+    bullets: {
+      ru: [
+        "«Цех» стал проще: 1 - выбери подложки, 2 - «Сделать заготовки автоматически», 3 - поправь и собери",
+        "В заготовках сразу заполнены кодовое слово, что получит подписчик и описание с призывом написать слово в комментариях",
+        "Пока ролик собирается, «Цехом» можно пользоваться: сверху полоска сборки и ссылка в «Библиотеку»",
+      ],
+      en: [
+        "The workshop is simpler: 1 - pick clips, 2 - «Make drafts automatically», 3 - edit and build",
+        "Drafts come with the keyword, the offer and a caption asking to comment the word already filled in",
+        "While a reel builds you can keep working: a progress strip on top with a link to the «Library»",
+      ],
+    },
+  },
+  {
     version: "1.162",
     date: "2026-11-30",
     bullets: {

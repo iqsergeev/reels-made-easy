@@ -26,8 +26,11 @@ export function ReadyReelsGrid({
   onPublish,
   onOpenProfile,
   music,
+  hideRecent = false,
 }: {
   items: CabinetCalendarItem[];
+  /** Без ленты «Свежие ролики» (в «Цехе» её нет: готовые ролики смотрят в «Библиотеке»). */
+  hideRecent?: boolean;
   className?: string;
   nowMs?: number;
   captionPersistable?: boolean;
@@ -52,8 +55,13 @@ export function ReadyReelsGrid({
   const t = useT();
   const saveCaption = useServerFn(saveCalendarReelCaption);
   const now = nowMs ?? Date.now();
-  const visible = useMemo(() => items.filter((item) => item.url && !isPublishedReel(item)), [items]);
-  const { recent, older } = useMemo(() => splitRecentAndOlder(visible, new Date(now)), [visible, now]);
+  const visible = useMemo(
+    () => items.filter((item) => item.url && !isPublishedReel(item)),
+    [items],
+  );
+  const split = useMemo(() => splitRecentAndOlder(visible, new Date(now)), [visible, now]);
+  const recent = hideRecent ? [] : split.recent;
+  const older = split.older;
   const [olderOpen, setOlderOpen] = useState(false);
   const [olderPage, setOlderPage] = useState(1);
   const pages = olderPageCount(older.length);
@@ -77,7 +85,7 @@ export function ReadyReelsGrid({
     el.scrollBy({ left: dir * Math.max(el.clientWidth * 0.8, 160), behavior: "smooth" });
   };
 
-  if (!visible.length) return null;
+  if (!visible.length || (!recent.length && !older.length)) return null;
 
   const card = (item: CabinetCalendarItem) => (
     <CalendarReelCard

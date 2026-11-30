@@ -18,6 +18,7 @@ export function StudioTypeTabs({
   value,
   onChange,
   reachSoon = false,
+  hideLead = false,
   visibleKinds = visibleStudioKinds(false),
 }: {
   value: StudioKind;
@@ -26,12 +27,15 @@ export function StudioTypeTabs({
   reachSoon?: boolean;
   /** Какие вкладки показать. По умолчанию только открытые флаги; кабинет передаёт свой список. */
   visibleKinds?: readonly StudioKind[];
+  /** Скрыть пояснение под вкладками (в «Цехе» шаги говорят сами за себя). */
+  hideLead?: boolean;
 }) {
   const t = useT();
   const kinds = visibleKinds.length ? visibleKinds : STUDIO_KINDS;
   const cols = TAB_COLS[kinds.length] ?? "grid-cols-2 sm:grid-cols-4";
-  const lead =
-    value === "reach"
+  const lead = hideLead
+    ? ""
+    : value === "reach"
       ? reachSoon
         ? ""
         : t.studio.reachLead
