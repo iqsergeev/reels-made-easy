@@ -28,4 +28,20 @@ describe("client text has no Zernio", () => {
     }
     expect(strings(CHANGELOG).filter((s) => /zernio/i.test(s))).toEqual([]);
   });
+
+  it("changelog never names third-party software or hints at an external service", () => {
+    const banned = [
+      /zernio/i,
+      /\bmeta\b/i,
+      /openai|chatgpt|\bgpt|\bgrok\b|claude|anthropic|gemini|deepseek|llama|mistral/i,
+      /lovable|supabase|\bvps\b|ffmpeg|whisper|elevenlabs|vercel|docker|cloudflare/i,
+      /модел[ьиейя]|\bmodels?\b/i,
+      /\bии\b|(?<![а-яё])ИИ(?![а-яё])|\bAI\b|нейросет|neural/u,
+      /через\s+(сторонн\S*\s+)?сервис|сторонн|third[- ]party|external service|\bthe service\b/i,
+      /\bAPI\b/,
+    ];
+    const lines = CHANGELOG.flatMap((e) => [...e.bullets.ru, ...e.bullets.en]);
+    expect(lines.length).toBeGreaterThan(100);
+    expect(lines.filter((l) => banned.some((re) => re.test(l)))).toEqual([]);
+  });
 });
