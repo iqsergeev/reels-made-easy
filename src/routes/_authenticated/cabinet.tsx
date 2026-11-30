@@ -170,6 +170,8 @@ import { getUnpack } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 import { KeywordBotWordsContext, type KeywordBotWords } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
+import { WorkshopProductGrid, WorkshopProductSwitcher } from "@/components/cabinet/WorkshopProducts";
+import { readWorkshopProduct, saveWorkshopProduct, type WorkshopProduct } from "@/lib/workshop-products";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 
@@ -449,6 +451,14 @@ function CabinetPage() {
   const openSettings = useRef(false);
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
   const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
+  /** Продукт «Цеха» (1.166): undefined - ещё не прочитали из браузера, null - сетка продуктов. */
+  const [workshopProduct, setWorkshopProduct] = useState<WorkshopProduct | null | undefined>(undefined);
+  useEffect(() => setWorkshopProduct(readWorkshopProduct()), []);
+  const chooseWorkshopProduct = (product: WorkshopProduct | null) => {
+    setWorkshopProduct(product);
+    saveWorkshopProduct(product);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+  };
   /** Общий блок «Ваши подложки» над вкладками: грузим, как только открыли «Студию». */
   const [studioSeen, setStudioSeen] = useState(false);
   useEffect(() => {
@@ -1580,8 +1590,11 @@ function CabinetPage() {
   /** Новая сборка в «Студии» закрыта до полной распаковки. «Нарезка видео» от неё не зависит. */
   const studioGated = unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
   /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
+  /** Вход в «Цех»: сетка продуктов вместо шагов, пока продукт не выбран (1.166). */
+  const workshopEntry = effectiveStudioKind === "regular" && loaded && !cabinetClosed && (screen === "start" || screen === "done");
+  const productGrid = workshopEntry && screen === "start" && workshopProduct === null;
   const workshopOn =
-    effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done");
+    effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done") && !productGrid;
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -1719,7 +1732,7 @@ function CabinetPage() {
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat, mark: t.nav.chatBadge, accessory: <TelegramMenuStatus /> },
+    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat, accessory: <TelegramMenuStatus /> },
     { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined, group: t.nav.production },
     { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar", "ready"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
     { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
@@ -1935,8 +1948,19 @@ function CabinetPage() {
           {effectiveStudioKind === "regular" && loaded && isReelsScreen(screen) && screen !== "magic" && (
             <NicheLine nicheLabel={nicheLabel} hasNiche={Boolean(brief.niche)} onOpenNiche={() => go("chat")} />
           )}
+          {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
+          {workshopEntry && !productGrid && workshopProduct !== undefined && (
+            <WorkshopProductSwitcher
+              value={workshopProduct ?? "backing"}
+              onChange={chooseWorkshopProduct}
+              onAll={() => {
+                chooseWorkshopProduct(null);
+                if (screen !== "start") go("start");
+              }}
+            />
+          )}
           {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
-          {effectiveStudioKind === "regular" && loaded && !studioGated && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && !productGrid && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
             <GalleryHooksStep
               hideNiche
               nicheLabel={nicheLabel}
@@ -1972,9 +1996,12 @@ function CabinetPage() {
             />
           )}
 
+          {/* Сетка продуктов - под полоской сборки, чтобы идущая сборка была видна сразу. */}
+          {productGrid && <WorkshopProductGrid onOpen={chooseWorkshopProduct} />}
+
           {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
               В «Нарезке видео» подложки не нужны - блок не показываем. В «Цехе» они - шаг 1 внутри заготовок. */}
-          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && !workshopOn && (
+          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && !workshopOn && !productGrid && (
             <SharedBackings
               hideUpload
               store={backingStore}
@@ -1986,7 +2013,7 @@ function CabinetPage() {
             />
           )}
 
-          {loaded && isReelsScreen(screen) && (
+          {loaded && isReelsScreen(screen) && !productGrid && (
             <StudioTypeTabs
               value={effectiveStudioKind}
               onChange={changeStudioKind}
@@ -1996,7 +2023,7 @@ function CabinetPage() {
             />
           )}
 
-          {loaded && studioGated && <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />}
+          {loaded && studioGated && !productGrid && <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />}
 
           {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
           {workshopOn && (
@@ -2017,7 +2044,7 @@ function CabinetPage() {
 
           {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
 
-          {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "start" && (batch || latest?.status === "failed") && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && !productGrid && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
                 <span className="text-destructive">{t.page.lastFailed}</span>
@@ -2028,7 +2055,7 @@ function CabinetPage() {
             </div>
           )}
 
-          {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "start" && locked && (
+          {effectiveStudioKind === "regular" && loaded && !studioGated && !productGrid && screen === "start" && locked && (
             <DemoPaywall onOpenPlan={() => openProfile("plan")} />
           )}
 
