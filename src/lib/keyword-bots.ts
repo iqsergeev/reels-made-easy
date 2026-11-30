@@ -429,3 +429,15 @@ export function followupsDue(
   }
   return out;
 }
+
+/** Текст ошибки синхронизации по коду из syncErrorCode; прочие коды - запасной текст. */
+export function syncErrorText(
+  t: { inboxAddon: string; keyPermissions: string; billingRequired: string },
+  code: string | null | undefined,
+  fallback: string,
+): string {
+  if (code === "inbox_addon") return t.inboxAddon;
+  if (code === "key_permissions") return t.keyPermissions;
+  if (code === "billing_required") return t.billingRequired;
+  return fallback;
+}

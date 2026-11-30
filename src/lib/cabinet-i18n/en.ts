@@ -1642,6 +1642,8 @@ export const en: CabinetDict = {
     statusOff: "Off",
     syncError: "Zernio didn't accept the settings - open «Settings» and save again",
     inboxAddon: "Inbox isn't enabled in Zernio - the bot isn't replying yet",
+    keyPermissions: "The Zernio key has no access to messages - the bot isn't replying yet",
+    billingRequired: "Billing isn't set up in Zernio - the bot isn't replying yet",
     contacts: "Contacts",
     conversion: "Conversion",
     runs: "Runs",

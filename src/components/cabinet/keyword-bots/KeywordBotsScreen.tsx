@@ -9,6 +9,7 @@ import {
   defaultKeywordBotDraft,
   type KeywordBot,
   type KeywordBotDraft,
+  syncErrorText,
 } from "@/lib/keyword-bots";
 import type { KeywordBotAccount } from "@/lib/keyword-bots.functions";
 import { defaultKeywordBotsApi, type KeywordBotsApi } from "./api";
@@ -196,7 +197,7 @@ export function KeywordBotsScreen({
               replaceBot(res.bot);
               setView(view.botId ? { kind: "list" } : { kind: "done", bot: res.bot });
               if (view.botId && res.bot.syncError)
-                toast(res.bot.syncError === "inbox_addon" ? t.inboxAddon : t.syncError);
+                toast(syncErrorText(t, res.bot.syncError, t.syncError));
               return null;
             }}
           />

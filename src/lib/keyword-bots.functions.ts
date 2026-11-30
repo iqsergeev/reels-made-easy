@@ -130,7 +130,30 @@ export const listKeywordBots = createServerFn({ method: "POST" })
       loadWorkshopWords(db, context.userId),
     ]);
     const key = process.env["ZERNIO_API_KEY"];
-    const rows = (data ?? []) as unknown as KeywordBotRow[];
+    let rows = (data ?? []) as unknown as KeywordBotRow[];
+    // Боты, которые не дошли до Zernio (например, Inbox включили позже), пробуем запустить снова.
+    const stuck = key
+      ? rows.filter((r) => r.is_active && r.sync_error && !(r.zernio_automation_ids ?? []).length)
+      : [];
+    if (key && stuck.length) {
+      const { saveAndSync } = await import("./keyword-bots.server");
+      const { ensureUserProfile } = await import("./zernio.server");
+      const retried = new Map<string, KeywordBotRow>();
+      for (const r of stuck.slice(0, 3)) {
+        retried.set(
+          r.id,
+          await saveAndSync({
+            admin: db,
+            key,
+            userId: context.userId,
+            row: r,
+            workshopWords,
+            profileId: () => ensureUserProfile(key, context.userId),
+          }),
+        );
+      }
+      rows = rows.map((r) => retried.get(r.id) ?? r);
+    }
     const bots = await Promise.all(
       rows.map(async (r) => {
         const ids = r.zernio_automation_ids ?? [];

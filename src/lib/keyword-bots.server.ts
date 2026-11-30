@@ -142,13 +142,19 @@ async function zernio(key: string, path: string, init?: RequestInit): Promise<Ze
 export function syncErrorCode(r: ZernioResult): string {
   if (r.status === 0) return "unavailable";
   if (r.status === 401) return "unauthorized";
-  if (r.status === 402 || r.status === 403) return "inbox_addon";
+  const rawCode = typeof r.body["code"] === "string" ? (r.body["code"] as string) : "";
+  const text = typeof r.body["error"] === "string" ? (r.body["error"] as string) : "";
+  // Нет Inbox только когда Zernio прямо это говорит (INBOX_REQUIRED / «Inbox ... required»),
+  // а не на любой 402/403: это может быть ключ без группы messages или неоплаченное пространство.
+  if (rawCode.toUpperCase() === "INBOX_REQUIRED" || /inbox[^.]*required/i.test(text))
+    return "inbox_addon";
+  if (rawCode === "insufficient_permissions") return "key_permissions";
+  if (r.status === 402) return "billing_required";
   if (r.status === 404) return "not_found";
   if (r.status === 409) return "post_taken";
   if (r.status === 429) return "rate_limited";
   if (r.status >= 500) return "unavailable";
-  const code = typeof r.body["code"] === "string" ? (r.body["code"] as string) : "";
-  return (code || `http_${r.status}`).replace(/[^a-z0-9_]/gi, "").slice(0, 60) || "error";
+  return (rawCode || `http_${r.status}`).replace(/[^a-z0-9_]/gi, "").slice(0, 60) || "error";
 }
 
 /** Синхронизировать бота с Zernio: PATCH существующих автоматизаций, недостающие создать, лишние удалить. */

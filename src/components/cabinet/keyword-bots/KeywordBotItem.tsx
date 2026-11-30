@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/lib/cabinet-i18n";
-import { botTitleWord, type KeywordBot } from "@/lib/keyword-bots";
+import { botTitleWord, type KeywordBot, syncErrorText } from "@/lib/keyword-bots";
 
 export type KeywordBotAction =
   "edit" | "analytics" | "contacts" | "link" | "duplicate" | "settings";
@@ -168,7 +168,7 @@ export function KeywordBotItem({
 
       {bot.syncError && (
         <p className="mt-3 break-words text-xs text-destructive" role="status">
-          {bot.syncError === "inbox_addon" ? t.inboxAddon : t.syncError}
+          {syncErrorText(t, bot.syncError, t.syncError)}
         </p>
       )}
 
