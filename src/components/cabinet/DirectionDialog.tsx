@@ -342,6 +342,11 @@ export function DirectionDialog({ open, onOpenChange, onSaved }: DirectionDialog
     <Dialog open={open} onOpenChange={(v) => !saving && onOpenChange(v)}>
       <DialogContent
         data-testid="direction-dialog"
+        // На телефоне не открываем клавиатуру сразу: фокус на самом окне, поля - по нажатию.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
         className="flex max-h-[min(92dvh,860px)] w-[min(calc(100vw-1.5rem),640px)] max-w-none flex-col gap-0 overflow-hidden p-0 max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[92dvh] max-sm:w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[env(safe-area-inset-bottom)]"
       >
         <div className="shrink-0 border-b border-border px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
