@@ -7,10 +7,13 @@ import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { NICHE_IDS } from "./cabinet-content";
+import { NICHE_IDS, cleanSubtype } from "./cabinet-content";
+import { ABOUT_MAX } from "./brief-infer";
 import { IMAGE_TYPES } from "./upload-queue";
 import {
   WORKSHOP_ADD_MAX,
+  WORKSHOP_AUTOFILL_BATCH,
+  composeDraftExtras,
   WORKSHOP_BUILD_CHUNK,
   WORKSHOP_BUILT_SHOW_MS,
   WORKSHOP_DRAFTS_MAX,
@@ -25,7 +28,7 @@ import {
 } from "./workshop-drafts";
 
 const COLUMNS =
-  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at";
+  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done";
 
 const ID = z.string().uuid();
 
@@ -363,4 +366,115 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     }
     const list = await loadDrafts(db, userId);
     return { ok: true, built, drafts: list.ok ? list.drafts : [] };
+  });
+
+const briefSchema = z.object({
+  niche: z.enum(NICHE_IDS).nullable(),
+  nicheSubtype: z.string().max(200).default(""),
+  codeWord: z.string().max(60).default(""),
+  product: z.string().max(200).default(""),
+  audience: z.string().max(200).default(""),
+  tone: z.enum(["ty", "vy"]).default("ty"),
+  notes: z.array(z.string().max(300)).max(5).default([]),
+  about: z.string().max(ABOUT_MAX).default(""),
+  lang: z.enum(["ru", "en"]).default("ru"),
+});
+
+/**
+ * Дописывает пустые поля заготовок: кодовое слово, «что получит подписчик» и описание с призывом.
+ * Тем же генератором, что и тексты на видео. Уже заполненное (в том числе руками) не трогаем:
+ * каждое поле пишется только если оно в базе всё ещё пустое. Один раз на заготовку (autofill_done).
+ */
+export const fillWorkshopDrafts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => briefSchema.parse(d))
+  .handler(async ({ data, context }): Promise<WorkshopListResult> => {
+    const userId = context.userId;
+    const db = await admin();
+    const { data: pending, error } = await db
+      .from("workshop_drafts")
+      .select(COLUMNS)
+      .eq("user_id", userId)
+      .eq("status", "draft")
+      .eq("autofill_done", false)
+      .order("created_at", { ascending: true })
+      .limit(WORKSHOP_AUTOFILL_BATCH);
+    if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
+    const rows = (pending ?? []) as WorkshopDraftRow[];
+    if (rows.length) {
+      const need = rows.filter(
+        (r) => !(r.code_word ?? "") || !(r.code_word_reward ?? "") || !(r.caption ?? "").trim(),
+      );
+      let raw: { codeWord: string; reward: string; caption: string }[] = [];
+      if (need.length) {
+        try {
+          const { loadUnpackProfile } = await import("./unpack.server");
+          const { generateDraftExtras } = await import("./niche-hooks.server");
+          const unpack = await loadUnpackProfile(userId);
+          raw = await generateDraftExtras(
+            {
+              niche: data.niche,
+              nicheSubtype: cleanSubtype(data.niche ?? "", data.nicheSubtype),
+              codeWord: data.codeWord,
+              product: data.product,
+              audience: data.audience,
+              tone: data.tone,
+              notes: data.notes,
+              about: data.about,
+              lang: data.lang,
+              unpack,
+            },
+            need.map((r) => ({
+              hook: cleanHookText(r.hook_text) || r.file_name,
+              ...(r.code_word ? { codeWord: r.code_word } : {}),
+            })),
+          );
+        } catch (e) {
+          console.error(
+            "workshop autofill generation failed, using fallback",
+            e instanceof Error ? e.message : e,
+          );
+        }
+      }
+      const now = new Date().toISOString();
+      for (const [i, row] of need.entries()) {
+        const extras = composeDraftExtras(raw[i], {
+          lang: data.lang,
+          tone: data.tone,
+          keepWord: row.code_word ?? "",
+          fallbackWord: data.codeWord,
+        });
+        // Если человек уже вписал своё слово или оффер, призыв в описании строим из его варианта.
+        const reward = row.code_word_reward || extras.reward;
+        const word = row.code_word || extras.codeWord;
+        const caption = composeDraftExtras(
+          { codeWord: word, reward, caption: raw[i]?.caption ?? "" },
+          { lang: data.lang, tone: data.tone, keepWord: word },
+        ).caption;
+        const fields: [string, string][] = [
+          ["code_word", extras.codeWord],
+          ["code_word_reward", reward],
+          ["caption", caption],
+        ];
+        for (const [col, value] of fields) {
+          // Пишем, только если поле в базе всё ещё пустое: правка человека за это время не потеряется.
+          await db
+            .from("workshop_drafts")
+            .update({ [col]: value, updated_at: now })
+            .eq("id", row.id)
+            .eq("user_id", userId)
+            .eq("status", "draft")
+            .eq(col, "");
+        }
+      }
+      await db
+        .from("workshop_drafts")
+        .update({ autofill_done: true })
+        .eq("user_id", userId)
+        .in(
+          "id",
+          rows.map((r) => r.id),
+        );
+    }
+    return loadDrafts(db, userId);
   });

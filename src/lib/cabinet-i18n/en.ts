@@ -1624,10 +1624,23 @@ export const en: CabinetDict = {
     }
     return /[А-Яа-яЁё]/.test(message) ? "Something went wrong, please try again." : message;
   },
+  buildStrip: {
+    title: (n: number) => `Building ${n} ${n === 1 ? "reel" : "reels"}`,
+    note: "You can keep working. Finished reels show up in the «Library».",
+    row: (time: string, n: number) => `Build from ${time} · ${n} ${n === 1 ? "reel" : "reels"}`,
+    more: (n: number) => `${n} more ${n === 1 ? "build" : "builds"}`,
+    done: (n: number) =>
+      n === 1
+        ? "The build is done - reels are in the «Library»"
+        : `${n} builds done - reels are in the «Library»`,
+    openLibrary: "Open library",
+    dismiss: "Hide",
+  },
+
   workshop: {
     title: "Drafts",
     subtitle:
-      "Reels that are not built yet: a background clip, on-screen text, a caption and a keyword. Edit what you need and press «Build reel» - the finished reel goes to the «Library».",
+      "On-screen text, caption, keyword and offer are filled in for you. The finished reel goes to the «Library».",
     add: "Add drafts",
     addTitle: "Pick clips",
     addHint: "I will write on-screen text for each clip - you can edit it later.",
@@ -1635,7 +1648,7 @@ export const en: CabinetDict = {
     addEmpty: "No clips yet. Upload videos in the chat - they will show up here.",
     adding: "Writing texts…",
     cancel: "Cancel",
-    empty: "No drafts yet. Add clips - I will write the texts, and you build a reel when it is ready.",
+    empty: "No drafts yet.",
     statusDraft: "Not built yet",
     statusBuilding: "Building",
     statusBuilt: "In the library",
@@ -1665,6 +1678,12 @@ export const en: CabinetDict = {
     notReady: "The workshop is updating - drafts will appear in a couple of minutes.",
     generateError: "Could not write the texts. Try again.",
     buildError: "Could not start the build. Try again.",
+    filling: "Picking a keyword, an offer and a caption…",
+    step1: "Upload or pick clips",
+    step2: "Make drafts",
+    step3: "Edit and build",
+    autoMake: (n: number) => (n ? `Make drafts automatically (${n})` : "Make drafts automatically"),
+    pickHint: "Tick clips in step 1",
     autoTitle: "Auto-build",
     autoOn: "On: finished reels show up in the «Library» on schedule by themselves.",
     autoOff: "Off. Turn on autopilot - and finished reels will show up in the «Library» on schedule by themselves.",

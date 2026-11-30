@@ -30,10 +30,10 @@ function item(partial: Partial<CabinetCalendarItem> & Pick<CabinetCalendarItem, 
   };
 }
 
-function renderGrid(items: CabinetCalendarItem[]) {
+function renderGrid(items: CabinetCalendarItem[], hideRecent = false) {
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <ReadyReelsGrid items={items} nowMs={nowMs} />
+      <ReadyReelsGrid items={items} nowMs={nowMs} hideRecent={hideRecent} />
     </LangProvider>,
   );
 }
@@ -59,6 +59,15 @@ describe("ReadyReelsGrid", () => {
     expect(screen.getByRole("button", { name: `${ru.calendar.watch}: Сегодня` })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `${ru.calendar.watch}: Вчера` })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ru.gallery.olderToggle(1) })).toBeNull();
+  });
+
+  it("в «Цехе» слайдера «Свежие ролики» нет", () => {
+    renderGrid(
+      [item({ id: "today", hook: "Сегодня", createdAt: "2026-11-18T10:00:00+03:00" })],
+      true,
+    );
+    expect(screen.queryByLabelText(ru.gallery.recentSlider)).toBeNull();
+    expect(screen.queryByRole("button", { name: `${ru.calendar.watch}: Сегодня` })).toBeNull();
   });
 
   it("старые ролики прячет в один блок и листает по 5", () => {

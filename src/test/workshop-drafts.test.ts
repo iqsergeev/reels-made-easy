@@ -28,6 +28,7 @@ const draft = (p: Partial<WorkshopDraft> = {}): WorkshopDraft => ({
   failed: false,
   builtAt: null,
   createdAt: "2026-11-30T00:00:00.000Z",
+  autofillPending: false,
   ...p,
 });
 
@@ -117,5 +118,32 @@ describe("workshop drafts wiring", () => {
     const ui = readFileSync("src/components/cabinet/WorkshopDrafts.tsx", "utf8");
     expect(ui).not.toMatch(/setGalleryAutopilot|changeAutopilot|refillAutopilot/);
     expect(fns).not.toMatch(/gallery_autopilot|refillAutopilot|autoScheduleFreshOutputs/);
+  });
+});
+
+describe("composeDraftExtras / retargetCaption", async () => {
+  const { composeDraftExtras, retargetCaption } = await import("@/lib/workshop-drafts");
+  it("keeps the user's word, adds the CTA with the offer to the caption", () => {
+    const x = composeDraftExtras(
+      { codeWord: "доступ", reward: "чек-лист.", caption: "Три шага к заявкам" },
+      { lang: "ru", tone: "ty", keepWord: "" },
+    );
+    expect(x.codeWord).toBe("ДОСТУП");
+    expect(x.reward).toBe("чек-лист");
+    expect(x.caption).toContain("Три шага к заявкам");
+    expect(x.caption).toContain("«ДОСТУП»");
+    expect(x.caption).toContain("чек-лист");
+    const kept = composeDraftExtras(
+      { codeWord: "ДОСТУП" },
+      { lang: "ru", tone: "ty", keepWord: "СХЕМА" },
+    );
+    expect(kept.codeWord).toBe("СХЕМА");
+    expect(kept.reward.length).toBeGreaterThan(0);
+  });
+  it("retargets the word and the offer in the caption", () => {
+    const c = "Текст\n\nНапиши «ДОСТУП» в комментарии - пришлю чек-лист";
+    expect(
+      retargetCaption(c, { word: "ДОСТУП", reward: "чек-лист" }, { word: "СХЕМА", reward: "гайд" }),
+    ).toBe("Текст\n\nНапиши «СХЕМА» в комментарии - пришлю гайд");
   });
 });

@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   buildWorkshopDrafts: vi.fn(),
   deleteWorkshopDraft: vi.fn(),
   updateWorkshopDraft: vi.fn(),
+  fillWorkshopDrafts: vi.fn(),
   generateHookPreview: vi.fn(),
 }));
 vi.mock("@/lib/workshop-drafts.functions", () => ({
@@ -19,6 +20,7 @@ vi.mock("@/lib/workshop-drafts.functions", () => ({
   buildWorkshopDrafts: api.buildWorkshopDrafts,
   deleteWorkshopDraft: api.deleteWorkshopDraft,
   updateWorkshopDraft: api.updateWorkshopDraft,
+  fillWorkshopDrafts: api.fillWorkshopDrafts,
 }));
 vi.mock("@/lib/hook-preview.functions", () => ({
   generateHookPreview: api.generateHookPreview,
@@ -54,6 +56,7 @@ const d = (p: Partial<WorkshopDraft> = {}): WorkshopDraft => ({
   failed: false,
   builtAt: null,
   createdAt: "2026-11-30T00:00:00.000Z",
+  autofillPending: false,
   ...p,
 });
 
@@ -70,6 +73,8 @@ function wrap(
   onQueued = vi.fn(),
   onOpenLibrary = vi.fn(),
   autoBuild?: { enabled: boolean; locked: boolean; onOpen: () => void },
+  selected: (typeof backing)[] = [],
+  onMade = vi.fn(),
 ) {
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
@@ -80,6 +85,9 @@ function wrap(
         onQueued={onQueued}
         onOpenLibrary={onOpenLibrary}
         autoBuild={autoBuild}
+        selected={selected}
+        onMade={onMade}
+        backingsSlot={<div data-testid="slot">подложки</div>}
       />
     </LangProvider>,
   );
@@ -142,7 +150,7 @@ describe("WorkshopDrafts", () => {
     expect(onOpen).toHaveBeenCalled();
   });
 
-  it("adds drafts from backings with generated text", async () => {
+  it("step 2 makes drafts from the ticked backings, then fills keyword, offer and caption", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук"],
@@ -151,21 +159,43 @@ describe("WorkshopDrafts", () => {
     });
     api.addWorkshopDrafts.mockResolvedValue({
       ok: true,
-      drafts: [d({ hookText: "Сгенерированный хук" })],
+      drafts: [
+        d({ hookText: "Сгенерированный хук", codeWord: "", reward: "", autofillPending: true }),
+      ],
     });
-    wrap();
+    api.fillWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      drafts: [
+        d({
+          hookText: "Сгенерированный хук",
+          codeWord: "ДОСТУП",
+          reward: "чек-лист",
+          caption: "Текст\n\nНапиши ДОСТУП в комментариях",
+        }),
+      ],
+    });
+    const onMade = vi.fn();
+    wrap(vi.fn(), vi.fn(), undefined, [backing], onMade);
     expect(await screen.findByText(/Заготовок пока нет/)).toBeTruthy();
-    fireEvent.click(screen.getByTestId("workshop-add"));
-    fireEvent.click(await screen.findByRole("button", { name: "a.mp4" }));
-    fireEvent.click(screen.getByTestId("workshop-pick-confirm"));
+    expect(screen.getByTestId("slot")).toBeTruthy();
+    expect(screen.getByTestId("workshop-step-3")).toBeTruthy();
+    const make = screen.getByTestId("workshop-make");
+    expect(make.textContent).toContain("Сделать заготовки автоматически (1)");
+    fireEvent.click(make);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
-    expect(item).toMatchObject({
-      path: "u/a.mp4",
-      hookText: "Сгенерированный хук",
-      codeWord: "ГАЙД",
-    });
-    expect(await screen.findByDisplayValue("Сгенерированный хук")).toBeTruthy();
+    expect(item).toMatchObject({ path: "u/a.mp4", hookText: "Сгенерированный хук", codeWord: "" });
+    await waitFor(() => expect(api.fillWorkshopDrafts).toHaveBeenCalled());
+    expect(await screen.findByDisplayValue("ДОСТУП")).toBeTruthy();
+    expect(onMade).toHaveBeenCalled();
+  });
+
+  it("step 2 is disabled until a backing is ticked", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    wrap();
+    expect(await screen.findByText(/Заготовок пока нет/)).toBeTruthy();
+    expect((screen.getByTestId("workshop-make") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Отметь подложки галочкой в шаге 1")).toBeTruthy();
   });
 
   it("uses only the short dash in its copy", async () => {
@@ -198,6 +228,7 @@ describe("WorkshopDrafts", () => {
           onQueued={vi.fn()}
           onOpenLibrary={vi.fn()}
           onOpenPlan={onOpenPlan}
+          selected={[]}
         />
       </LangProvider>,
     );

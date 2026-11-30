@@ -129,3 +129,91 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   if (!Array.isArray(hooks) || hooks.length === 0) throw new Error("No hooks");
   return hooks;
 }
+
+/** Что нужно дописать к заготовке «Цеха»: хук и уже заданное слово (если человек его вписал). */
+export type DraftExtrasRequest = { hook: string; codeWord?: string };
+export type DraftExtrasRaw = { codeWord: string; reward: string; caption: string };
+
+/** Промпт кодового слова, оффера и подписи к заготовкам (чистая функция для тестов). */
+export function draftExtrasInput(brief: HookBrief, items: readonly DraftExtrasRequest[]): string {
+  const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
+  const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
+  const context = [
+    `Направление автора: ${label}.`,
+    personal ? "Это личный блог: оффер - что-то полезное от автора, без продаж в лоб." : "",
+    brief.about && `Автор о себе: ${brief.about}.`,
+    brief.product && `Что продаёт автор: ${brief.product}.`,
+    brief.audience && `Кому это нужно: ${brief.audience}.`,
+    `Обращение к зрителю: ${address}.`,
+    unpackPromptBlock(brief.unpack, brief.lang),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const list = items
+    .map((it, i) => `${i + 1}. Хук: ${it.hook}${it.codeWord ? `\n   Кодовое слово уже выбрано: ${it.codeWord} (верни его же)` : ""}`)
+    .join("\n");
+  return [context, `Ролики:\n${list}`, `Return exactly ${items.length} items in the same order. Return JSON.`].join("\n");
+}
+
+/**
+ * Кодовое слово, «что получит подписчик» и подпись для заготовок «Цеха» - тем же генератором, что и хуки.
+ * Подпись без призыва: призыв «напиши СЛОВО в комментариях» добавляет код. Бросает ошибку при сбое.
+ */
+export async function generateDraftExtras(
+  brief: HookBrief,
+  items: readonly DraftExtrasRequest[],
+  options?: HookGenerateOptions,
+): Promise<DraftExtrasRaw[]> {
+  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const language = brief.lang === "en" ? "English" : "Russian";
+  const res = await generateResponse({
+    model: options?.model ?? "openai/gpt-6-astra",
+    instructions: `You prepare Instagram Reels posts for a creator. Language: ${language}. For every reel (given by its on-screen hook) return:
+- codeWord: ONE short word (3-10 letters, letters only, no spaces) that fits the reel topic and the creator's niche; the viewer will comment it to get the lead magnet. Examples: ДОСТУП, ГАЙД, ЦЕНА, ПЛАН, СПИСОК. If a code word is already given for the reel, return exactly that word.
+- reward: the lead magnet the viewer gets for the word, fitting the topic: a guide, a checklist, a breakdown, a price list, a template etc. 2-6 words, lowercase start, no final period, written so it follows the phrase "пришлю" / "I'll send" (e.g. "чек-лист по выбору квартиры", "разбор трёх ошибок новичка"). At most 70 characters.
+- caption: the post caption body, 2-4 short sentences that continue the hook and make the viewer want the lead magnet. Do NOT include the call to comment, the code word, hashtags or emoji: the call is added separately. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most 600 characters.
+Address the viewer as the creator does. Never mention AI, models or third-party services.`,
+    input: draftExtrasInput(brief, items),
+    text: {
+      format: {
+        type: "json_schema",
+        name: "draft_extras",
+        strict: true,
+        schema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["items"],
+          properties: {
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                additionalProperties: false,
+                required: ["codeWord", "reward", "caption"],
+                properties: {
+                  codeWord: { type: "string" },
+                  reward: { type: "string" },
+                  caption: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    ...(options?.maxRetries !== undefined ? { maxRetries: options.maxRetries } : {}),
+    ...(options?.signal ? { signal: options.signal } : {}),
+  });
+  const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
+  const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
+  const out = (JSON.parse(text) as { items: unknown[] }).items;
+  if (!Array.isArray(out) || out.length === 0) throw new Error("No extras");
+  return out.map((x) => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    return {
+      codeWord: typeof o["codeWord"] === "string" ? o["codeWord"] : "",
+      reward: typeof o["reward"] === "string" ? o["reward"] : "",
+      caption: typeof o["caption"] === "string" ? o["caption"] : "",
+    };
+  });
+}

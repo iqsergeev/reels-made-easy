@@ -172,6 +172,7 @@ import { getUnpack } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 import { KeywordBotWordsContext, type KeywordBotWords } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
+import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
@@ -1484,9 +1485,9 @@ function CabinetPage() {
       setLibraryTab("ready");
       return go("calendar", "ready");
     }
+    // Сборка в работе не закрывает «Цех»: прогресс - плашка сверху, заготовки доступны.
     if (next === "start" && screen !== "queued" && screen !== "done") {
-      if (activeBatches.length) return go("queued");
-      if (batch) return go("done");
+      if (batch && !activeBatches.length) return go("done");
     }
     go(next);
   };
@@ -1571,9 +1572,18 @@ function CabinetPage() {
   const showTrendExpert = canSeeTrendAndExpertReels(shown.admin);
   // Пока флаги не загрузились, не сбрасываем ?studio=reach|expert: иначе админ потеряет глубокую ссылку.
   const effectiveStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
+  /** Экрана «Собираем ролики» вместо «Цеха» больше нет: прогресс - плашка BuildProgressStrip, «Цех» остаётся рабочим. */
+  useEffect(() => {
+    if (loaded && screen === "queued" && effectiveStudioKind === "regular")
+      setScreen(batch && !activeBatches.length ? "done" : "start");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, screen, effectiveStudioKind]);
   const studioTabs = visibleStudioKinds(showTrendExpert);
   /** Новая сборка в «Студии» закрыта до полной распаковки. «Нарезка видео» от неё не зависит. */
   const studioGated = unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
+  /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
+  const workshopOn =
+    effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done");
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -1947,9 +1957,21 @@ function CabinetPage() {
             />
           )}
 
+          {/* Сборка идёт отдельно от работы: компактная плашка сверху «Цеха», экран не подменяется. */}
+          {loaded && isReelsScreen(screen) && screen !== "magic" && effectiveStudioKind !== "cuts" && (
+            <BuildProgressStrip
+              batches={activeBatches}
+              onOpenLibrary={() => {
+                setLibraryTab("ready");
+                go("calendar", "ready");
+                window.scrollTo({ top: 0 });
+              }}
+            />
+          )}
+
           {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
-              В «Нарезке видео» подложки не нужны - блок не показываем. */}
-          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && (
+              В «Нарезке видео» подложки не нужны - блок не показываем. В «Цехе» они - шаг 1 внутри заготовок. */}
+          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && !workshopOn && (
             <SharedBackings
               hideUpload
               store={backingStore}
@@ -1967,15 +1989,19 @@ function CabinetPage() {
               onChange={changeStudioKind}
               reachSoon={loaded && !shown.reach}
               visibleKinds={studioTabs}
+              hideLead={workshopOn}
             />
           )}
 
           {loaded && studioGated && <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />}
 
           {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
-          {effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done") && (
+          {workshopOn && (
             <WorkshopDrafts
               backings={backingStore.backings}
+              backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}
+              selected={backingStore.selected}
+              onMade={() => backingStore.selectedPaths.forEach((path) => backingStore.toggle(path))}
               brief={brief}
               activeBatches={activeBatches.length}
               onQueued={() => {
@@ -2002,6 +2028,7 @@ function CabinetPage() {
 
           {effectiveStudioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
             <ReadyReelsGrid
+              hideRecent
               items={regularReadyItems(calendarItems, outputs, batch?.id)}
               captionPersistable={calendarCaptionEditable}
               rewardPersistable={calendarRewardEditable}
@@ -2048,9 +2075,6 @@ function CabinetPage() {
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
               {latest?.status === "failed" && (
                 <span className="text-destructive">{t.page.lastFailed}</span>
-              )}
-              {activeBatches.length > 0 && (
-                <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.inWork(activeBatches.length)}</Button>
               )}
               {batch && (
                 <Button variant="outline" size="sm" onClick={() => go("done")}>{t.page.toReady}</Button>
@@ -2191,13 +2215,6 @@ function CabinetPage() {
           )}
 
           {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
-          {effectiveStudioKind === "regular" && loaded && screen === "done" && activeBatches.length > 0 && (
-            <div className="mt-10 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-              <LoaderCircle className="size-4 animate-spin text-brand" aria-hidden="true" />
-              <span>{t.page.stillInWork(activeBatches.length)}</span>
-              <Button variant="outline" size="sm" onClick={() => go("queued")}>{t.page.look}</Button>
-            </div>
-          )}
 
           {loaded && screen === "calendar" && (
             <AutopostCalendar

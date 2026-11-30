@@ -6,7 +6,10 @@
  */
 import {
   CODE_WORD_REWARD_MAX,
+  DEFAULT_CODE_WORD,
   HOOK_TEXT_MAX,
+  codeWordCall,
+  stripCodeWordCall,
   optionalCodeWord,
   optionalReward,
   sanitizeDashes,
@@ -41,6 +44,8 @@ export type WorkshopDraft = {
   failed: boolean;
   builtAt: string | null;
   createdAt: string;
+  /** Кодовое слово, оффер и описание ещё не подобраны (0055). */
+  autofillPending: boolean;
 };
 
 export type WorkshopDraftRow = {
@@ -59,6 +64,7 @@ export type WorkshopDraftRow = {
   built_at: string | null;
   created_at: string;
   updated_at?: string | null;
+  autofill_done?: boolean | null;
 };
 
 export type WorkshopDraftPatch = {
@@ -114,6 +120,7 @@ export function draftFromRow(row: WorkshopDraftRow): WorkshopDraft {
     failed: Boolean(row.last_error),
     builtAt: row.built_at,
     createdAt: row.created_at,
+    autofillPending: row.status === "draft" && row.autofill_done === false,
   };
 }
 
@@ -148,4 +155,60 @@ export function buildChunks<T>(items: readonly T[], size: number = WORKSHOP_BUIL
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
+}
+
+/** Сколько заготовок дописываем за один вызов генерации. */
+export const WORKSHOP_AUTOFILL_BATCH = 10;
+
+export type DraftExtras = { codeWord: string; reward: string; caption: string };
+
+/** Описание без призыва: короткие тире, без хвостового «напиши слово», без хэштегов в конце. */
+function captionBody(raw: string): string {
+  return cleanCaption(
+    stripCodeWordCall(sanitizeDashes(raw ?? "")).replace(/(\s#[\p{L}\p{N}_]+)+\s*$/u, ""),
+  );
+}
+
+/**
+ * Готовые поля заготовки из ответа генерации: слово капсом, оффер, подпись + призыв
+ * «Напиши «СЛОВО» в комментарии - пришлю …». Уже вписанное человеком слово не меняем.
+ * Генерация не ответила - запасной вариант: слово профиля или ГАЙД и общий оффер.
+ */
+export function composeDraftExtras(
+  raw: Partial<DraftExtras> | null | undefined,
+  opts: { lang: "ru" | "en"; tone: "ty" | "vy"; keepWord?: string; fallbackWord?: string },
+): DraftExtras {
+  const word =
+    optionalCodeWord(opts.keepWord) ||
+    optionalCodeWord(raw?.codeWord) ||
+    optionalCodeWord(opts.fallbackWord) ||
+    DEFAULT_CODE_WORD;
+  const reward =
+    optionalReward((raw?.reward ?? "").replace(/[.!]+$/u, "")) ||
+    (opts.lang === "en" ? "a short guide on this topic" : "короткий гайд по теме");
+  const body = captionBody(raw?.caption ?? "");
+  const call = codeWordCall(word, opts.lang, opts.tone, reward);
+  const caption = cleanCaption(body ? `${body}\n\n${call}` : call);
+  return { codeWord: word, reward: reward.slice(0, CODE_WORD_REWARD_MAX), caption };
+}
+
+/**
+ * Поменялось кодовое слово или оффер - меняем их и в готовом описании (если там стоял прежний вариант),
+ * чтобы призыв не разъехался с полями. Свой текст человека не трогаем.
+ */
+export function retargetCaption(
+  caption: string,
+  from: { word: string; reward: string },
+  to: { word: string; reward: string },
+): string {
+  let next = caption;
+  if (from.word && to.word && from.word !== to.word)
+    next = next
+      .split(`«${from.word}»`)
+      .join(`«${to.word}»`)
+      .split(`“${from.word}”`)
+      .join(`“${to.word}”`);
+  if (from.reward && to.reward && from.reward !== to.reward)
+    next = next.split(from.reward).join(to.reward);
+  return next;
 }
