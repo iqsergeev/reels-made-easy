@@ -53,7 +53,7 @@ describe("off-topic questions on the express-unpacking step", () => {
     const box = renderFreeChat();
     // Вступление само просит написать, чем занимаешься: отдельного вопроса на старте нет.
     expect(screen.queryByText(ru.onboardingChat.q.focus)).toBeNull();
-    expect(screen.getByText(/Смотри, тебе первым делом нужно пройти экспресс-распаковку/)).toBeInTheDocument();
+    expect(screen.getByText(/Начнём с экспресс-распаковки/)).toBeInTheDocument();
     fireEvent.change(box, { target: { value: "кто твой создатель" } });
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() => expect(screen.getByTestId("chat-help-turn").textContent).toContain(ASSISTANT_IDENTITY_RU));

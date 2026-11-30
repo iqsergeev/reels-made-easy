@@ -22,12 +22,12 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "«Цех» открывается выбором продукта: «Видео с подложкой» уже работает, остальные форматы скоро откроются",
         "Внутри продукта сверху переключатель и «Все продукты» - «Цех» помнит, где ты остановился",
-        "В меню у «Чата» больше нет метки «главное»",
+        "«Чат» проще: короткое первое сообщение, в меню без метки «главное», над сообщениями только кнопка «Сделать распаковку»",
       ],
       en: [
         "The workshop opens with a product choice: «Video on your clip» works now, other formats open soon",
         "Inside a product there is a switcher and «All products» on top - the workshop remembers where you stopped",
-        "The «Chat» menu item no longer has the «main» label",
+        "A cleaner «Chat»: a short first message, no «main» label in the menu, only the unpacking button above messages",
       ],
     },
   },

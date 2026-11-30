@@ -506,7 +506,7 @@ export const en: CabinetDict = {
     title: "Let's get to know you",
     lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
     leadFree:
-      "Look, first you need to do the express unpacking - this way I'll understand which hooks and headlines to make for your videos.\n\nHere is the plan. First tell me in a few words what you do: I'll define your focus.\n\nThen upload backing videos - these are videos from your gallery, I'll build reels from them.\n\nLet's start.",
+      "Let's start with the express unpacking - so I can pick hooks and headlines.\n1. Tell me in a few words what you do.\n2. Upload backing videos - clips from your gallery.",
     botName: "Hitrye Reels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type here",

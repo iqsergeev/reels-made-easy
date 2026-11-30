@@ -455,7 +455,7 @@ describe("telegram bot - голос, видео и следующее задан
     const chat = fakeChat(applyOnboardingTier(ONB_START, false));
     await processUpdate({ db: linked(), api, chat }, msg("/start"));
     expect(texts()).toEqual([ru.onboardingChat.leadFree]);
-    expect(texts()[0]).toMatch(/^Смотри, тебе первым делом нужно пройти экспресс-распаковку/);
+    expect(texts()[0]).toMatch(/^Начнём с экспресс-распаковки/);
     expect(texts().join(" ")).not.toMatch(/привет|Какое у тебя направление/i);
   });
 
