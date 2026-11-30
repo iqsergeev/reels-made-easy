@@ -102,7 +102,7 @@ import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggl
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
-import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
+import { NicheLine, GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { VideoCutsStudio } from "@/components/cabinet/VideoCutsStudio";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
@@ -1931,9 +1931,14 @@ function CabinetPage() {
               </Button>
             </div>
           )}
-          {/* Вверху «Студии»: ниша и выбор «Включить автопилот» / «Создать видео». */}
+          {/* Направление всегда в самом верху «Цеха» (вкладка роликов с заголовками), при любом состоянии. */}
+          {effectiveStudioKind === "regular" && loaded && isReelsScreen(screen) && screen !== "magic" && (
+            <NicheLine nicheLabel={nicheLabel} hasNiche={Boolean(brief.niche)} onOpenNiche={() => go("chat")} />
+          )}
+          {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
           {effectiveStudioKind === "regular" && loaded && !studioGated && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
             <GalleryHooksStep
+              hideNiche
               nicheLabel={nicheLabel}
               hasNiche={Boolean(brief.niche)}
               selected={backingStore.selected}
