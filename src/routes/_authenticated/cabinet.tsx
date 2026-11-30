@@ -171,6 +171,7 @@ import { UnpackBanner, UnpackGateCard, UnpackScreen } from "@/components/cabinet
 import { getUnpack } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 import { KeywordBotWordsContext, type KeywordBotWords } from "@/components/cabinet/keyword-bots/words-context";
+import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
@@ -1737,7 +1738,7 @@ function CabinetPage() {
   // «Кодовые слова»: слова включённых ботов - метка «бот» на карточках «Календаря».
   const [botWords, setBotWords] = useState<KeywordBotWords>({ words: new Set(), any: false });
   useEffect(() => {
-    if (!loaded || screen !== "calendar") return;
+    if (!loaded || (screen !== "calendar" && !isReelsScreen(screen))) return;
     let alive = true;
     keywordBotWords()
       .then((res) => {
@@ -1970,6 +1971,33 @@ function CabinetPage() {
           )}
 
           {loaded && studioGated && <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />}
+
+          {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
+          {effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done") && (
+            <WorkshopDrafts
+              backings={backingStore.backings}
+              brief={brief}
+              activeBatches={activeBatches.length}
+              onQueued={() => {
+                void refresh(false);
+                void reloadBackings();
+              }}
+              onOpenLibrary={() => {
+                setLibraryTab("ready");
+                go("calendar", "ready");
+                window.scrollTo({ top: 0 });
+              }}
+              {...(galleryAutopilotPersistable
+                ? {
+                    autoBuild: {
+                      enabled: galleryAutopilot && autopilotUnlocked,
+                      locked: !autopilotUnlocked,
+                      onOpen: () => openProfile("autopilot"),
+                    },
+                  }
+                : {})}
+            />
+          )}
 
           {effectiveStudioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
             <ReadyReelsGrid

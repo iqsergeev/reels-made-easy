@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.160",
+    date: "2026-11-30",
+    bullets: {
+      ru: [
+        "В «Цехе» появились заготовки: подложка, текст на видео, описание, кодовое слово и что получит подписчик - всё можно поправить до сборки",
+        "Кнопка «Собрать ролик» (или «Собрать все») отправляет заготовку в сборку, готовый ролик сам появляется в «Библиотеке»",
+        "Рядом видно, включена ли автосборка, а кодовое слово заготовки после сборки становится триггером бота «Кодовые слова»",
+      ],
+      en: [
+        "The «Workshop» now has drafts: a clip, on-screen text, a caption, a keyword and what the follower gets - edit all of it before building",
+        "«Build reel» (or «Build all») sends a draft to build, and the finished reel shows up in the «Library» by itself",
+        "You also see whether auto-build is on, and after the build the draft keyword becomes a «Keywords» bot trigger",
+      ],
+    },
+  },
+  {
     version: "1.159",
     date: "2026-11-30",
     bullets: {
