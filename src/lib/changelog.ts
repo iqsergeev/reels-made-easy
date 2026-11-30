@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.167",
+    date: "2026-12-01",
+    bullets: {
+      ru: [
+        "«Изменить направление» в «Цеху» открывает окно «Направление»: имя, фамилия, сайт, соцсети, аудитория и вся распаковка",
+        "Любое поле можно поправить и сохранить - новые хуки сразу пишем по обновлённым данным",
+        "На телефоне окно выезжает снизу и прокручивается внутри",
+      ],
+      en: [
+        "«Change focus» in the workshop opens the «Your focus» window: name, website, socials, audience and the whole deep dive",
+        "Edit any field and save - new hooks use the updated data right away",
+        "On a phone the window slides up from the bottom and scrolls inside",
+      ],
+    },
+  },
+  {
     version: "1.166",
     date: "2026-12-01",
     bullets: {

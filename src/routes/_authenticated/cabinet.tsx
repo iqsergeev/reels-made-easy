@@ -103,6 +103,7 @@ import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBa
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { NicheLine, GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
+import { DirectionDialog } from "@/components/cabinet/DirectionDialog";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { VideoCutsStudio } from "@/components/cabinet/VideoCutsStudio";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
@@ -258,6 +259,8 @@ function CabinetPage() {
   const [autopilotNotice, setAutopilotNotice] = useState<string | null>(null);
   const [autopilotPending, setAutopilotPending] = useState(false);
   const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
+  /** Окно «Направление» (имя, сайт, соцсети, бриф и распаковка) - из строки направления в «Цеху». */
+  const [directionOpen, setDirectionOpen] = useState(false);
   /** Демо: три загруженные подложки ждут утверждения хуков. */
   const [clips, setClips] = useState<UploadedClip[]>([]);
   /** Период публикации по умолчанию: две недели. Селектор на экране готовых роликов убран. */
@@ -1946,7 +1949,7 @@ function CabinetPage() {
           )}
           {/* Направление всегда в самом верху «Цеха» (вкладка роликов с заголовками), при любом состоянии. */}
           {effectiveStudioKind === "regular" && loaded && isReelsScreen(screen) && screen !== "magic" && (
-            <NicheLine nicheLabel={nicheLabel} hasNiche={Boolean(brief.niche)} onOpenNiche={() => go("chat")} />
+            <NicheLine nicheLabel={nicheLabel} hasNiche={Boolean(brief.niche)} onOpenNiche={() => setDirectionOpen(true)} />
           )}
           {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
           {workshopEntry && !productGrid && workshopProduct !== undefined && (
@@ -1967,7 +1970,7 @@ function CabinetPage() {
               hasNiche={Boolean(brief.niche)}
               selected={backingStore.selected}
               demoRemaining={plan === "active" ? undefined : demoRemaining}
-              onOpenNiche={() => go("chat")}
+              onOpenNiche={() => setDirectionOpen(true)}
               onApply={(next) => {
                 setClips(next);
                 go("hooks");
@@ -2499,6 +2502,22 @@ function CabinetPage() {
             onOpenPlan={openSubscription}
           />
         )}
+        <DirectionDialog
+          open={directionOpen}
+          onOpenChange={setDirectionOpen}
+          onSaved={(card) =>
+            patchBrief({
+              niche: card.niche,
+              nicheSubtype: card.nicheSubtype,
+              product: card.product,
+              audience: card.audience,
+              about: card.about,
+              site: card.site,
+              tone: card.tone,
+              notes: card.notes,
+            })
+          }
+        />
       </div>
     </div>
     </AutopilotReelTypeApiContext.Provider>
