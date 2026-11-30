@@ -174,6 +174,8 @@ export type OnbState = {
   backingsAt?: string;
   /** Когда бесплатному после трёх готовых роликов предложили подписку ради полной распаковки (один раз). */
   upsellReelsAt?: string;
+  /** Когда дан ответ на шаг (ISO): по нему разговор с помощником встаёт в ленту по времени (1.166). */
+  answeredAt?: Partial<Record<OnbTextStep, string>>;
 };
 
 export const ONB_START: OnbState = {
@@ -317,7 +319,7 @@ export function onbHistory(state: OnbState): OnbStep[] {
 const RESETS_DIRECTION: OnbStep[] = ["who", "what", "whom", "combined", "topics", "links", "focus"];
 
 export type OnbAction =
-  | { type: "answer"; step: OnbTextStep; text: string }
+  | { type: "answer"; step: OnbTextStep; text: string; at?: string }
   | { type: "skip"; step: OnbStep }
   | { type: "tone"; tone: "ty" | "vy" }
   | { type: "links"; links: OnbLink[]; report: OnbLinkReport }
@@ -369,6 +371,7 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
         ...state,
         answers: { ...state.answers, [action.step]: text },
         skipped: state.skipped.filter((x) => x !== action.step),
+        ...(action.at ? { answeredAt: { ...state.answeredAt, [action.step]: action.at } } : {}),
       };
       return next(resetDirection(s, action.step));
     }
@@ -540,6 +543,7 @@ export function onbReduce(state: OnbState, action: OnbAction): OnbState {
 /** Объект из JSON с известными ключами (без индексной сигнатуры). */
 export type Loose = Partial<
   Record<
+    | "answeredAt"
     | "url"
     | "results"
     | "reason"
@@ -854,6 +858,15 @@ export function parseOnboardingState(raw: unknown): OnbState {
   if (typeof o.upsellReelsAt === "string" && o.upsellReelsAt)
     state.upsellReelsAt = o.upsellReelsAt.slice(0, 40);
   if (typeof o.backingsAt === "string" && o.backingsAt) state.backingsAt = o.backingsAt.slice(0, 40);
+  if (o.answeredAt && typeof o.answeredAt === "object") {
+    const at = o.answeredAt as Loose;
+    const answeredAt: Partial<Record<OnbTextStep, string>> = {};
+    for (const k of ONB_TEXT_STEPS) {
+      const v = at[k];
+      if (answers[k] && typeof v === "string" && v && Number.isFinite(Date.parse(v))) answeredAt[k] = v.slice(0, 40);
+    }
+    if (Object.keys(answeredAt).length) state.answeredAt = answeredAt;
+  }
   // Шаг, до которого человек ещё не дошёл, не открываем: продолжаем с первого без ответа.
   const pending = firstPending(state);
   const path = onbPath(state);
