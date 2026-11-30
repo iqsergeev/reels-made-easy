@@ -1595,7 +1595,8 @@ function CabinetPage() {
   /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
   /** Вход в «Цех»: сетка продуктов вместо шагов, пока продукт не выбран (1.166). */
   const workshopEntry = effectiveStudioKind === "regular" && loaded && !cabinetClosed && (screen === "start" || screen === "done");
-  const productGrid = workshopEntry && screen === "start" && workshopProduct === null;
+  // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
+  const productGrid = workshopEntry && workshopProduct === null;
   const workshopOn =
     effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done") && !productGrid;
 
@@ -2099,7 +2100,7 @@ function CabinetPage() {
 
           {effectiveStudioKind === "regular" && screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
 
-          {effectiveStudioKind === "regular" && screen === "done" && batch && (
+          {effectiveStudioKind === "regular" && screen === "done" && batch && !productGrid && (
             <BatchReady
               plan={plan}
               period={activePeriod}
