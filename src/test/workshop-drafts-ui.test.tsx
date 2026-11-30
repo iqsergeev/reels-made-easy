@@ -76,6 +76,8 @@ function wrap(
   selected: (typeof backing)[] = [],
   onMade = vi.fn(),
 ) {
+  void onOpenLibrary;
+  void autoBuild;
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
       <WorkshopDrafts
@@ -83,8 +85,6 @@ function wrap(
         brief={{ ...EMPTY_BRIEF, codeWord: "ГАЙД", codeWordMode: "single" }}
         activeBatches={0}
         onQueued={onQueued}
-        onOpenLibrary={onOpenLibrary}
-        autoBuild={autoBuild}
         selected={selected}
         onMade={onMade}
         backingsSlot={<div data-testid="slot">подложки</div>}
@@ -134,20 +134,16 @@ describe("WorkshopDrafts", () => {
     );
   });
 
-  it("built drafts go to the library line, autobuild row links to settings", async () => {
+  it("in the workshop: no «built» line, no autobuild row - only drafts to build", async () => {
     api.listWorkshopDrafts.mockResolvedValue({
       ok: true,
       drafts: [d({ status: "built", builtAt: new Date().toISOString() })],
     });
-    const onOpenLibrary = vi.fn();
-    const onOpen = vi.fn();
-    wrap(vi.fn(), onOpenLibrary, { enabled: true, locked: false, onOpen });
-    expect(await screen.findByText(/Собрано за сутки: 1/)).toBeTruthy();
-    fireEvent.click(screen.getByTestId("workshop-open-library"));
-    expect(onOpenLibrary).toHaveBeenCalled();
-    expect(screen.getByTestId("workshop-autobuild").textContent).toContain("Включена");
-    fireEvent.click(screen.getByRole("button", { name: "Настроить" }));
-    expect(onOpen).toHaveBeenCalled();
+    wrap();
+    expect(await screen.findByText(/Заготовок пока нет/)).toBeTruthy();
+    expect(screen.queryByText(/Собрано за сутки/)).toBeNull();
+    expect(screen.queryByTestId("workshop-open-library")).toBeNull();
+    expect(screen.queryByTestId("workshop-autobuild")).toBeNull();
   });
 
   it("step 2 makes drafts from the ticked backings, then fills keyword, offer and caption", async () => {
@@ -226,7 +222,6 @@ describe("WorkshopDrafts", () => {
           brief={{ ...EMPTY_BRIEF }}
           activeBatches={0}
           onQueued={vi.fn()}
-          onOpenLibrary={vi.fn()}
           onOpenPlan={onOpenPlan}
           selected={[]}
         />

@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.164",
+    date: "2026-12-01",
+    bullets: {
+      ru: ["«Цех» стал чище: в нём только заготовки и сборка, всё готовое - в «Библиотеке»"],
+      en: ["The workshop is cleaner: only drafts and building, everything finished is in the «Library»"],
+    },
+  },
+  {
     version: "1.163",
     date: "2026-12-01",
     bullets: {

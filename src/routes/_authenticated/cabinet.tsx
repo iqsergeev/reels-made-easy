@@ -98,7 +98,6 @@ import { MagicStep } from "@/components/cabinet/MagicStep";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
-import { ReadyReelsGrid } from "@/components/cabinet/ReadyReelsGrid";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
@@ -146,7 +145,6 @@ import type { PublishAccess } from "@/lib/account-addons";
 import { PublishAccessContext, type PublishAccessUi } from "@/components/cabinet/publish-access-context";
 import type { MultiAccountsUi, SocialAddonState } from "@/lib/social-networks";
 import { cn } from "@/lib/utils";
-import { regularReadyItems } from "@/lib/regular-ready-items";
 import {
   DEFAULT_STUDIO_KIND,
   parseStudioKind,
@@ -2009,67 +2007,10 @@ function CabinetPage() {
                 void reloadBackings();
               }}
               onOpenPlan={() => openProfile("plan")}
-              onOpenLibrary={() => {
-                setLibraryTab("ready");
-                go("calendar", "ready");
-                window.scrollTo({ top: 0 });
-              }}
-              {...(galleryAutopilotPersistable
-                ? {
-                    autoBuild: {
-                      enabled: galleryAutopilot && autopilotUnlocked,
-                      locked: !autopilotUnlocked,
-                      onOpen: () => openProfile("autopilot"),
-                    },
-                  }
-                : {})}
             />
           )}
 
-          {effectiveStudioKind === "regular" && loaded && (screen === "start" || screen === "done") && (
-            <ReadyReelsGrid
-              hideRecent
-              items={regularReadyItems(calendarItems, outputs, batch?.id)}
-              captionPersistable={calendarCaptionEditable}
-              rewardPersistable={calendarRewardEditable}
-              tone={brief.tone}
-              onCaptionSaved={({ id, caption, codeWord, reward }) => {
-                setCalendarItems((items) =>
-                  items.map((it) => (it.id === id ? { ...it, caption, codeWord, reward } : it)),
-                );
-              }}
-              onDelete={async (id) => {
-                const res = await removeCalendarReel({ data: { outputId: id } });
-                if (res.ok) {
-                  setCalendarItems((items) => items.filter((it) => it.id !== id));
-                  setOutputs((list) => list.filter((o) => o.id !== id));
-                }
-                return res;
-              }}
-              connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
-              music={musicApi}
-              onOpenProfile={openProfile}
-              onPublish={async ({ id, batchId, platforms, accountIds, mode, music, reels }) => {
-                const res = await publishReels({
-                  data: {
-                    batchId,
-                    outputIds: [id],
-                    mode,
-                    periodDays: 7,
-                    platforms,
-                    ...(accountIds?.length ? { accountIds } : {}),
-                    ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
-                    ...(reels ? { reels } : {}),
-                  },
-                });
-                if (res.ok) {
-                  void refresh(false);
-                  if (galleryAutopilot) void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
-                }
-                return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
-              }}
-            />
-          )}
+          {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
 
           {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "start" && (batch || latest?.status === "failed") && (
             <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
