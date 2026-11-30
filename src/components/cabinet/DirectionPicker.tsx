@@ -96,7 +96,8 @@ export function DirectionPicker({ brief, onChange, ariaLabel }: Props) {
                 placeholder={t.niche.subtypeOtherPlaceholder}
                 onChange={(e) => onChange({ nicheSubtype: e.target.value })}
                 className="h-12"
-                autoFocus
+                // Фокус - только после нажатия «Другое»; уже сохранённый свой вариант не открывает клавиатуру.
+                autoFocus={otherOpen && !isCustom}
               />
             </label>
           )}
