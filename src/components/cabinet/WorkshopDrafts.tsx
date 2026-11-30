@@ -69,6 +69,7 @@ export function WorkshopDrafts({
   activeBatches,
   onQueued,
   onOpenLibrary,
+  onOpenPlan,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
@@ -77,6 +78,8 @@ export function WorkshopDrafts({
   activeBatches: number;
   onQueued: () => void;
   onOpenLibrary: () => void;
+  /** Демо закончилось - кнопка «Оформить подписку» рядом с ошибкой сборки. */
+  onOpenPlan?: (() => void) | undefined;
 }) {
   const t = useT();
   const w = t.workshop;
@@ -92,6 +95,7 @@ export function WorkshopDrafts({
   const [building, setBuilding] = useState<string[] | null>(null);
   const [error, setError] = useState("");
   const [queuedNote, setQueuedNote] = useState(0);
+  const [needPlan, setNeedPlan] = useState(false);
 
   const reload = useCallback(async () => {
     try {
@@ -126,6 +130,7 @@ export function WorkshopDrafts({
   const runBuild = async (ids: string[]) => {
     setBuilding(ids);
     setError("");
+    setNeedPlan(false);
     try {
       const res = await build({ data: { ids, niche: brief.niche || null, lang } });
       if (res.drafts) setDrafts(res.drafts);
@@ -138,6 +143,7 @@ export function WorkshopDrafts({
           onQueued();
         }
         setError(res.error);
+        setNeedPlan(Boolean(res.paymentRequired));
       }
     } catch {
       setError(w.buildError);
@@ -241,9 +247,22 @@ export function WorkshopDrafts({
       {autoBuild && <AutoBuildRow auto={autoBuild} />}
 
       {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error}
-        </p>
+        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+          <p role="alert" className="min-w-0 text-sm text-destructive">
+            {error}
+          </p>
+          {needPlan && onOpenPlan && (
+            <Button
+              variant="hero"
+              size="sm"
+              className="w-full shrink-0 sm:w-auto"
+              onClick={onOpenPlan}
+              data-testid="workshop-open-plan"
+            >
+              {t.subscribeBar.button}
+            </Button>
+          )}
+        </div>
       )}
       {queuedNote > 0 && !error && (
         <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
@@ -584,7 +603,7 @@ function DraftCard({
               setWord(next);
               void save({ codeWord: next });
             }}
-            className="mt-1 uppercase"
+            className="mt-1 uppercase placeholder:normal-case"
           />
         </div>
         <div className="min-w-0">

@@ -178,4 +178,33 @@ describe("WorkshopDrafts", () => {
         .join(" ");
     expect(text).not.toMatch(/[\u2013\u2014]|партия|OpenAI|GPT/i);
   });
+
+  it("demo is over: shows the error and «Оформить подписку»", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d()] });
+    api.buildWorkshopDrafts.mockResolvedValue({
+      ok: false,
+      error: "Демо закончилось",
+      paymentRequired: true,
+      built: 0,
+      drafts: [d()],
+    });
+    const onOpenPlan = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <WorkshopDrafts
+          backings={[backing]}
+          brief={{ ...EMPTY_BRIEF }}
+          activeBatches={0}
+          onQueued={vi.fn()}
+          onOpenLibrary={vi.fn()}
+          onOpenPlan={onOpenPlan}
+        />
+      </LangProvider>,
+    );
+    fireEvent.click(await screen.findByTestId("workshop-build"));
+    expect(await screen.findByText("Демо закончилось")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("workshop-open-plan"));
+    expect(onOpenPlan).toHaveBeenCalled();
+    expect(screen.getByText("Ещё не собран")).toBeTruthy();
+  });
 });

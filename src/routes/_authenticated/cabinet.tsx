@@ -1982,6 +1982,7 @@ function CabinetPage() {
                 void refresh(false);
                 void reloadBackings();
               }}
+              onOpenPlan={() => openProfile("plan")}
               onOpenLibrary={() => {
                 setLibraryTab("ready");
                 go("calendar", "ready");
