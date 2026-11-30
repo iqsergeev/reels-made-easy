@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.162",
+    date: "2026-11-30",
+    bullets: {
+      ru: ["Подчистили формулировки в истории обновлений"],
+      en: ["Tidied up the wording in the update history"],
+    },
+  },
+  {
     version: "1.161",
     date: "2026-11-30",
     bullets: {
@@ -1110,12 +1118,12 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "Ответ помощника не теряется, даже если ты перезагрузил страницу, пока он думал - он появится сам",
         "После «Всё верно» твои сообщения и просьбы переписать хуки идут обычным чатом внизу, без повторного «Что поменять?»",
-        "На iPhone поле «Написать в чат» стоит прямо над клавиатурой, а помощник больше не путает тебя названиями моделей",
+        "На iPhone поле «Написать в чат» стоит прямо над клавиатурой, а помощник больше не путает тебя служебными названиями",
       ],
       en: [
         "The assistant's reply is no longer lost if you reload while it is thinking - it shows up on its own",
         "After «Looks right» your messages and hook rewrite requests go to the normal chat at the bottom, without asking «What to change?» again",
-        "On iPhone the «Message chat» field sits right above the keyboard, and the assistant no longer confuses you with model names",
+        "On iPhone the «Message chat» field sits right above the keyboard, and the assistant no longer confuses you with technical names",
       ],
     },
   },
@@ -1174,7 +1182,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-26",
     bullets: {
       ru: [
-        "Пока кабинет загружается, по центру экрана по очереди печатаются короткие строки о том, что умеет сервис",
+        "Пока кабинет загружается, по центру экрана по очереди печатаются короткие строки о том, что умеет кабинет",
       ],
       en: [
         "While the dashboard is loading, short lines about what the product does type out in the center of the screen",
@@ -1273,12 +1281,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Чат не перескакивает вверх: новые сообщения всегда внизу, поле ввода никогда не блокируется, можно ответить текстом или голосом. Из любого раздела можно написать помощнику - он знает, где ты, и по вопросам вроде «какие ролики выйдут завтра» показывает карточку из календаря",
-        "Настройки открываются шестерёнкой, как в Grok, отдельного «Профиля» больше нет: режим Reels и музыка - в автопилоте. Внизу разделов - поле «Написать в чат». Знакомство только в чате, старый онбординг больше сам не всплывает",
+        "Настройки открываются шестерёнкой, отдельного «Профиля» больше нет: режим Reels и музыка - в автопилоте. Внизу разделов - поле «Написать в чат». Знакомство только в чате, старый онбординг больше сам не всплывает",
         "Убрали лишние кнопки из чата и кнопки обновления в студии. Рядом с аккаунтом видны площадка и имя",
       ],
       en: [
         "Chat stays at the bottom: new messages always append there, the composer is never locked, and you can answer by typing or by voice. From any section you can message the helper - it knows where you are, and questions like “what reels go out tomorrow” show a card from the calendar",
-        "Settings open from the gear, Grok-style, and Profile is gone: Reels mode and music live in Autopilot. Non-chat sections have a Message chat field at the bottom. Onboarding happens only in the chat - the old flow no longer pops up on its own",
+        "Settings open from the gear, and Profile is gone: Reels mode and music live in Autopilot. Non-chat sections have a Message chat field at the bottom. Onboarding happens only in the chat - the old flow no longer pops up on its own",
         "Watermark mentions are gone, extra chat buttons are gone, and Studio no longer has Refresh or Upload more. Account handles now show the platform next to the name",
       ],
     },
@@ -1305,12 +1313,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Чат - главный экран кабинета: под каждым хуком кнопка «Создать видео», ролик собирается прямо в чате, готовые видео появляются карточками - выбери их и опубликуй или поставь в расписание. «Оформить подписку» - тоже здесь, без отдельной страницы тарифов",
-        "Новая боковая панель, как у чатов с ИИ: все разделы, автопилот, направление и тема слева, панель сворачивается в полосу иконок. На телефоне - шторка по кнопке в левом верхнем углу",
+        "Новая боковая панель: все разделы, автопилот, направление и тема слева, панель сворачивается в полосу иконок. На телефоне - шторка по кнопке в левом верхнем углу",
         "Поле ввода в чате видно всегда, а окна подтверждения (например, выключение автопилота) больше не прячутся под панелью",
       ],
       en: [
         "Chat is now the main screen: every hook has a Create video button, the reel is built right in the chat and finished videos show up as cards - select them and publish or schedule. Subscribe is here too, no separate plans page",
-        "A new sidebar like in AI chats: all sections, Autopilot, focus and theme on the left, and it collapses into an icon rail. On the phone it is a drawer behind the top-left button",
+        "A new sidebar: all sections, Autopilot, focus and theme on the left, and it collapses into an icon rail. On the phone it is a drawer behind the top-left button",
         "The chat message field is always visible, and confirmation windows (like turning Autopilot off) no longer hide under the panel",
       ],
     },
@@ -1352,12 +1360,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-25",
     bullets: {
       ru: [
-        "Знакомство выглядит как чат с ИИ: сообщения бота печатаются по буквам, пока он думает - видны три точки, а поле ввода всегда внизу",
+        "Знакомство выглядит как живой чат: сообщения бота печатаются по буквам, пока он думает - видны три точки, а поле ввода всегда внизу",
         "Чат сам подстраивается под тёмную или светлую тему телефона. В настройках чата (шестерёнка внизу) можно выбрать тему вручную: «Тёмная», «Светлая» или «Как в системе»",
         "Кнопка слева сверху открывает «Боты и автоматизация»: автопилот, расписание публикаций и нарезку видео можно открыть прямо из чата",
       ],
       en: [
-        "Onboarding now looks like an AI chat: bot messages type out letter by letter, three dots show while it thinks, and the input stays at the bottom",
+        "Onboarding now looks like a live chat: bot messages type out letter by letter, three dots show while it thinks, and the input stays at the bottom",
         "The chat follows your phone's dark or light theme. In chat settings (gear at the bottom) you can pick Dark, Light or System yourself",
         "The top-left button opens Bots and automation: Autopilot, the posting schedule and video cuts are one tap away from the chat",
       ],
@@ -1385,13 +1393,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Знакомство теперь идёт как чат: вопросы по одному, ответ можно выбрать кнопкой или написать, а любой прошлый ответ - поправить",
-        "Можно прислать ссылку на Telegram-канал, Instagram или сайт - сервис посмотрит, что там, и подскажет, что подтянуть в шапке",
-        "Направление сервис определяет сам, а в конце сразу готовит заголовки, хуки и сценарии под тебя. Пройти заново можно в «Профиле»",
+        "Можно прислать ссылку на Telegram-канал, Instagram или сайт - посмотрим, что там, и подскажем, что подтянуть в шапке",
+        "Направление определяется само, а в конце сразу готовит заголовки, хуки и сценарии под тебя. Пройти заново можно в «Профиле»",
       ],
       en: [
         "Onboarding is now a chat: one question at a time, answer with a button or your own words, and edit any previous answer",
-        "Send a link to your Telegram channel, Instagram or website and the service will review it and suggest what to improve",
-        "The service detects your focus itself and prepares headlines, hooks and scripts for you. You can retake it in Profile",
+        "Send a link to your Telegram channel, Instagram or website and we'll review it and suggest what to improve",
+        "Your focus is detected automatically, and we prepare headlines, hooks and scripts for you. You can retake it in Profile",
       ],
     },
   },
