@@ -16,15 +16,23 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.160",
+    date: "2026-11-30",
+    bullets: {
+      ru: ["«Кодовые слова»: спокойные понятные подсказки, если бот пока не отвечает"],
+      en: ["«Keywords»: calm, clear hints when a bot isn't replying yet"],
+    },
+  },
+  {
     version: "1.159",
     date: "2026-11-30",
     bullets: {
       ru: [
-        "«Кодовые слова»: точнее причина, если бот не запустился в Zernio",
+        "«Кодовые слова»: точнее причина, если бот не запустился",
         "Бот, который не запустился, сам пробует снова, когда открываешь список ботов",
       ],
       en: [
-        "«Keywords»: a clearer reason when a bot couldn't start in Zernio",
+        "«Keywords»: a clearer reason when a bot couldn't start",
         "A bot that didn't start retries on its own when you open the bot list",
       ],
     },
@@ -213,12 +221,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.144",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "Поле ввода в пустом чате встало точно по центру, вступление - над ним",
-      ],
-      en: [
-        "The input in an empty chat is now exactly centered, with the intro above it",
-      ],
+      ru: ["Поле ввода в пустом чате встало точно по центру, вступление - над ним"],
+      en: ["The input in an empty chat is now exactly centered, with the intro above it"],
     },
   },
   {
@@ -243,7 +247,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "В «Цехе» убраны «Охватные ролики» и «Экспертные ролики»: остаются только ролики из экспресс-распаковки",
       ],
       en: [
-        "A ready reel in the chat, workshop and media plan shows a preview with a Watch button; while it is being built, the clock says \"Your reel is being built…\" and the preview appears by itself",
+        'A ready reel in the chat, workshop and media plan shows a preview with a Watch button; while it is being built, the clock says "Your reel is being built…" and the preview appears by itself',
         "The Save button on a ready reel downloads a named mp4 right away, and opens Share where a direct download is not possible",
         "The workshop no longer has Reach reels and Expert reels: only express unpacking reels are left",
       ],
@@ -275,7 +279,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Until you finish the express unpacking, cabinet sections are locked - only the unpacking chat is open",
         "The unpacking counts as done once you have a focus, backing videos, hooks and your first launched reel",
-        "Until then the Telegram bot replies \"Do the unpacking first\" and reminds you of the current step",
+        'Until then the Telegram bot replies "Do the unpacking first" and reminds you of the current step',
       ],
     },
   },
@@ -283,9 +287,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.139",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "Пока чат пустой, поле ввода стоит ровно по центру экрана, а вступление - над ним",
-      ],
+      ru: ["Пока чат пустой, поле ввода стоит ровно по центру экрана, а вступление - над ним"],
       en: [
         "While the chat is empty, the input sits exactly in the middle of the screen with the intro above it",
       ],
@@ -315,8 +317,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Когда бесплатные ролики закончились, сообщение об этом одно, а кнопка «Оформить подписку» закреплена над полем ввода",
       ],
       en: [
-        "Backing uploads are visible in the chat: a card for each video with a percentage, done or Retry, and the button shows \"Uploading 1 of 3\"",
-        "After \"Show hooks\" you immediately see that hooks are being picked for your videos - in the chat and in the Telegram bot",
+        'Backing uploads are visible in the chat: a card for each video with a percentage, done or Retry, and the button shows "Uploading 1 of 3"',
+        'After "Show hooks" you immediately see that hooks are being picked for your videos - in the chat and in the Telegram bot',
         "When the free reels run out there is a single message about it, and the Subscribe button is pinned above the input",
       ],
     },
@@ -399,8 +401,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.131",
     date: "2026-11-29",
     bullets: {
-      ru: ["На телефоне полоска «Подключить Telegram» закреплена под шапкой чата и не уезжает вверх с историей"],
-      en: ["On phones the \"Connect Telegram\" bar stays pinned under the chat header instead of scrolling away with the history"],
+      ru: [
+        "На телефоне полоска «Подключить Telegram» закреплена под шапкой чата и не уезжает вверх с историей",
+      ],
+      en: [
+        'On phones the "Connect Telegram" bar stays pinned under the chat header instead of scrolling away with the history',
+      ],
     },
   },
   {
@@ -413,7 +419,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "По значку открывается окно, где можно подключить или отключить бота",
       ],
       en: [
-        "The \"Connect Telegram\" button now stays visible above the chat instead of hiding at the top of the history",
+        'The "Connect Telegram" button now stays visible above the chat instead of hiding at the top of the history',
         "The Chat item in the menu has a Telegram icon with a dot: green - the bot is connected, grey - it is not",
         "Tap the icon to connect or disconnect the bot",
       ],
@@ -423,24 +429,16 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.129",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "В превью Цеха на главной больше нет вкладки нарезки",
-      ],
-      en: [
-        "The Workshop preview on the home page no longer shows the cuts tab",
-      ],
+      ru: ["В превью Цеха на главной больше нет вкладки нарезки"],
+      en: ["The Workshop preview on the home page no longer shows the cuts tab"],
     },
   },
   {
     version: "1.128",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "В вопросах на главной появился ответ, безопасно ли подключать аккаунты",
-      ],
-      en: [
-        "The FAQ on the home page now answers whether connecting accounts is safe",
-      ],
+      ru: ["В вопросах на главной появился ответ, безопасно ли подключать аккаунты"],
+      en: ["The FAQ on the home page now answers whether connecting accounts is safe"],
     },
   },
   {
@@ -463,36 +461,24 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.126",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "У переключателя автопилота на главной подписи «ВЫКЛ» и «ВКЛ» по бокам",
-      ],
-      en: [
-        "The Autopilot switch on the home page now has \"OFF\" and \"ON\" labels on the sides",
-      ],
+      ru: ["У переключателя автопилота на главной подписи «ВЫКЛ» и «ВКЛ» по бокам"],
+      en: ['The Autopilot switch on the home page now has "OFF" and "ON" labels on the sides'],
     },
   },
   {
     version: "1.125",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "На переключателе автопилота на главной теперь подпись «ВКЛ/ВЫКЛ»",
-      ],
-      en: [
-        "The Autopilot switch on the home page now says \"ON/OFF\"",
-      ],
+      ru: ["На переключателе автопилота на главной теперь подпись «ВКЛ/ВЫКЛ»"],
+      en: ['The Autopilot switch on the home page now says "ON/OFF"'],
     },
   },
   {
     version: "1.124",
     date: "2026-11-29",
     bullets: {
-      ru: [
-        "Уточнил пояснение про автопилот на первом экране главной",
-      ],
-      en: [
-        "The Autopilot explanation on the first screen of the home page is clearer",
-      ],
+      ru: ["Уточнил пояснение про автопилот на первом экране главной"],
+      en: ["The Autopilot explanation on the first screen of the home page is clearer"],
     },
   },
   {
@@ -519,7 +505,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Бегунок переключателя «Автопилот» покачивается, когда наводишь курсор",
       ],
       en: [
-        "The heading on the first screen of the home page is now \"Just - turn on Autopilot\"",
+        'The heading on the first screen of the home page is now "Just - turn on Autopilot"',
         "The Autopilot explanation on the first screen is updated",
         "The Autopilot switch knob rocks when you hover over it",
       ],
@@ -533,7 +519,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "В блоке «Весь кабинет» телефон со скрином раздела снова всегда на месте - и на компьютере, и на телефоне",
       ],
       en: [
-        "In the \"The whole cabinet\" block, the phone with the section screenshot is always visible again - on computer and on phone",
+        'In the "The whole cabinet" block, the phone with the section screenshot is always visible again - on computer and on phone',
       ],
     },
   },
@@ -573,8 +559,8 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Этот заголовок теперь и в превью ссылки",
       ],
       en: [
-        "The browser tab now shows the slogan \"Clever Reels on the line, I take on everything you don't want to do by hand\"",
-        "The tab icon is the same \"Clever Reels\" logo as in the site header",
+        'The browser tab now shows the slogan "Clever Reels on the line, I take on everything you don\'t want to do by hand"',
+        'The tab icon is the same "Clever Reels" logo as in the site header',
         "The same title now appears in the link preview",
       ],
     },
@@ -589,7 +575,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Готовые ролики тоже приходят в бот - видео или ссылкой на кабинет",
       ],
       en: [
-        "The Chat section has a \"Connect Telegram\" button - the bot links to your account in one tap",
+        'The Chat section has a "Connect Telegram" button - the bot links to your account in one tap',
         "Everything from the chat arrives in Telegram, and you can reply right there - answer options are buttons",
         "Finished reels arrive in the bot too - as a video or a link to the cabinet",
       ],
@@ -605,9 +591,9 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Кнопка «Начать бесплатно» стала компактнее",
       ],
       en: [
-        "The \"The whole cabinet\" block on the home page now fits on one screen",
+        'The "The whole cabinet" block on the home page now fits on one screen',
         "Section screenshots in that block appear right away",
-        "The \"Start free\" button is more compact",
+        'The "Start free" button is more compact',
       ],
     },
   },
@@ -645,12 +631,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.113",
     date: "2026-11-28",
     bullets: {
-      ru: [
-        "С главной страницы убрана ссылка «Как это работает» в шапке",
-      ],
-      en: [
-        "The \"How it works\" link is gone from the header on the home page",
-      ],
+      ru: ["С главной страницы убрана ссылка «Как это работает» в шапке"],
+      en: ['The "How it works" link is gone from the header on the home page'],
     },
   },
   {
@@ -695,21 +677,15 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.108",
     date: "2026-11-28",
     bullets: {
-      ru: [
-        "На iPhone в тёмной теме у крестика в меню больше нет синей обводки",
-      ],
-      en: [
-        "On iPhone in dark theme the menu close button no longer shows a blue outline",
-      ],
+      ru: ["На iPhone в тёмной теме у крестика в меню больше нет синей обводки"],
+      en: ["On iPhone in dark theme the menu close button no longer shows a blue outline"],
     },
   },
   {
     version: "1.107",
     date: "2026-11-28",
     bullets: {
-      ru: [
-        "Раздел «Студия» теперь называется «Цех»: в меню, в кабинете и на главной странице",
-      ],
+      ru: ["Раздел «Студия» теперь называется «Цех»: в меню, в кабинете и на главной странице"],
       en: [
         "The Studio section is now called Workshop: in the menu, the cabinet and on the home page",
       ],
@@ -722,9 +698,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "В меню кабинета разделы собраны в группы: Чат с меткой «главное», Производство и Настройки",
       ],
-      en: [
-        "The cabinet menu is now grouped: Chat with a \"main\" mark, Production, and Settings",
-      ],
+      en: ['The cabinet menu is now grouped: Chat with a "main" mark, Production, and Settings'],
     },
   },
   {
@@ -735,7 +709,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "На главной странице появился блок «Весь кабинет»: разделы кабинета со скриншотами, листаются вкладками и свайпом",
       ],
       en: [
-        "The home page has a new \"The whole cabinet\" block: cabinet sections with screenshots, switched by tabs or a swipe",
+        'The home page has a new "The whole cabinet" block: cabinet sections with screenshots, switched by tabs or a swipe',
       ],
     },
   },
@@ -1514,11 +1488,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-24",
     bullets: {
       ru: [
-        "При подключении Instagram и Facebook сразу открывается вход самой сети, без экрана Zernio",
+        "При подключении Instagram и Facebook сразу открывается вход самой сети, без лишних экранов",
         "Если нужно выбрать страницу Facebook или аккаунт Instagram, выбор идёт на нашей странице, в том же стиле, что и кабинет",
       ],
       en: [
-        "Connecting Instagram and Facebook now opens the network's own login, without a Zernio screen",
+        "Connecting Instagram and Facebook now opens the network's own login, without extra screens",
         "If you need to pick a Facebook Page or Instagram account, the choice is on our page, styled like the cabinet",
       ],
     },

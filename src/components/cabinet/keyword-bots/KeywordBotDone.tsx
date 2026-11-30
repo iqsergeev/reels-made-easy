@@ -17,7 +17,7 @@ export function KeywordBotDone({ bot, onList }: { bot: KeywordBot; onList: () =>
           {bot.isActive ? t.doneLead : t.doneLeadOff}
         </p>
         {bot.syncError && (
-          <p className="mt-2 break-words text-sm text-destructive">
+          <p className="mt-2 break-words text-sm text-muted-foreground">
             {syncErrorText(t, bot.syncError, t.doneSyncWarn)}
           </p>
         )}
