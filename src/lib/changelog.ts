@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.166",
+    date: "2026-12-01",
+    bullets: {
+      ru: [
+        "«Цех» открывается выбором продукта: «Видео с подложкой» уже работает, остальные форматы скоро откроются",
+        "Внутри продукта сверху переключатель и «Все продукты» - «Цех» помнит, где ты остановился",
+        "В меню у «Чата» больше нет метки «главное»",
+      ],
+      en: [
+        "The workshop opens with a product choice: «Video on your clip» works now, other formats open soon",
+        "Inside a product there is a switcher and «All products» on top - the workshop remembers where you stopped",
+        "The «Chat» menu item no longer has the «main» label",
+      ],
+    },
+  },
+  {
     version: "1.165",
     date: "2026-12-01",
     bullets: {
