@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.164",
+    date: "2026-12-01",
+    bullets: {
+      ru: [
+        "«Цех» стал чище: в нём только заготовки и сборка, всё готовое - в «Библиотеке»",
+        "Твоё направление теперь всегда видно в самом верху «Цеха», рядом ссылка «Изменить направление»",
+      ],
+      en: [
+        "The workshop is cleaner: only drafts and building, everything finished is in the «Library»",
+        "Your focus is always shown at the very top of the workshop, with «Change focus» next to it",
+      ],
+    },
+  },
+  {
     version: "1.163",
     date: "2026-12-01",
     bullets: {

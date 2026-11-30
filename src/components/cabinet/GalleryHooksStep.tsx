@@ -16,6 +16,30 @@ export type GalleryHooksAutopilot = Pick<
 };
 
 /**
+ * Строка направления в самом верху «Цеха» (вкладка роликов с заголовками): видна всегда,
+ * при любом состоянии подложек, заготовок и сборки. «Изменить направление» ведёт в чат.
+ */
+export function NicheLine({
+  nicheLabel,
+  hasNiche,
+  onOpenNiche,
+}: {
+  nicheLabel: string;
+  hasNiche: boolean;
+  onOpenNiche: () => void;
+}) {
+  const t = useT();
+  return (
+    <p className="mb-4 min-w-0 max-w-[900px] break-words text-sm" data-testid="niche-line">
+      {hasNiche ? t.gallery.nicheHint(nicheLabel) : t.gallery.nicheNone}{" "}
+      <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
+        {t.gallery.nicheChange}
+      </button>
+    </p>
+  );
+}
+
+/**
  * Вкладка «Ролики с заголовками»: вверху «Студии» подсказка про нишу
  * и выбор из двух действий - включить автопилот или «Создать видео».
  * Подложки берём из общего блока «Ваши подложки» ниже (выбранные галочкой),
@@ -29,7 +53,10 @@ export function GalleryHooksStep({
   onOpenNiche,
   onApply,
   autopilot,
+  hideNiche = false,
 }: {
+  /** Направление уже показано строкой NicheLine сверху «Цеха» - здесь не дублируем. */
+  hideNiche?: boolean;
   nicheLabel: string;
   hasNiche: boolean;
   /** Выбранные подложки по порядку выбора. */
@@ -59,13 +86,15 @@ export function GalleryHooksStep({
       data-testid="studio-choice"
       className="mb-6 max-w-[760px] rounded-2xl border border-border bg-card p-4"
     >
-      <p className="text-sm">
-        {hasNiche ? t.gallery.nicheHint(nicheLabel) : t.gallery.nicheNone}{" "}
-        <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
-          {t.gallery.nicheChange}
-        </button>
-      </p>
-      <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+      {!hideNiche && (
+        <p className="mb-2 text-sm">
+          {hasNiche ? t.gallery.nicheHint(nicheLabel) : t.gallery.nicheNone}{" "}
+          <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
+            {t.gallery.nicheChange}
+          </button>
+        </p>
+      )}
+      <p className="text-sm text-muted-foreground" aria-live="polite">
         {taken.length ? t.gallery.picked(taken.length) : t.gallery.needPick}
         {over ? ` ${t.gallery.overLimit(limits.max)}` : ""}
       </p>

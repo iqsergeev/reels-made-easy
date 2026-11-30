@@ -3,16 +3,13 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Bot,
   Wand2,
-  Check,
   Film,
   Hammer,
-  Library,
   LoaderCircle,
   Plus,
   RefreshCw,
   Sparkles,
   Trash2,
-  Zap,
 } from "lucide-react";
 import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,27 +47,17 @@ import {
 import { BackingThumb } from "./BackingThumb";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 
-export type WorkshopAutoBuild = {
-  /** Автопилот включён и открыт. */
-  enabled: boolean;
-  /** Автопилот ещё закрыт (нет первых роликов или оплаты). */
-  locked: boolean;
-  onOpen: () => void;
-};
-
 /**
  * «Цех» - заготовки, которые ещё не собраны (0054): подложка, текст на видео, описание,
  * кодовое слово и то, что получит подписчик. «Собрать ролик» ставит их в обычную очередь
- * сборки, готовый ролик попадает в «Библиотеку». Автосборка - это автопилот: здесь только
- * его состояние и ссылка на настройки, логика автопилота не меняется.
+ * сборки, готовый ролик попадает в «Библиотеку». Собранные заготовки, автосборка и старые
+ * ролики в «Цехе» не показываются (1.164): всё готовое - в «Библиотеке».
  */
 export function WorkshopDrafts({
   backings,
   brief,
-  autoBuild,
   activeBatches,
   onQueued,
-  onOpenLibrary,
   onOpenPlan,
   backingsSlot,
   selected,
@@ -78,11 +65,9 @@ export function WorkshopDrafts({
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
-  autoBuild?: WorkshopAutoBuild | undefined;
   /** Сколько партий сейчас в работе: меняется - перечитываем статусы заготовок. */
   activeBatches: number;
   onQueued: () => void;
-  onOpenLibrary: () => void;
   /** Демо закончилось - кнопка «Оформить подписку» рядом с ошибкой сборки. */
   onOpenPlan?: (() => void) | undefined;
   /** Шаг 1: блок «Подложки для видео» (загрузка и выбор галочкой). */
@@ -170,7 +155,6 @@ export function WorkshopDrafts({
   const byPath = useMemo(() => new Map(backings.map((b) => [b.path, b])), [backings]);
   const shown = useMemo(() => visibleDrafts(drafts ?? [], Date.now()), [drafts]);
   const pending = shown.filter((d) => d.status !== "built");
-  const built = shown.filter((d) => d.status === "built");
   const ready = pending.filter(draftReady);
 
   const runBuild = async (ids: string[]) => {
@@ -396,27 +380,9 @@ export function WorkshopDrafts({
             </ul>
           )}
 
-          {built.length > 0 && (
-            <div className="mt-4 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
-              <span className="flex min-w-0 items-center gap-2">
-                <Check className="size-4 shrink-0 text-brand" aria-hidden="true" />
-                {w.builtLine(built.length)}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full sm:w-auto"
-                onClick={onOpenLibrary}
-                data-testid="workshop-open-library"
-              >
-                <Library /> {w.openLibrary}
-              </Button>
-            </div>
-          )}
         </li>
       </ol>
 
-      {autoBuild && <AutoBuildRow auto={autoBuild} />}
     </section>
   );
 }
@@ -432,43 +398,6 @@ function StepLabel({ n, text }: { n: number; text: string }) {
       </span>
       <span className="min-w-0">{text}</span>
     </p>
-  );
-}
-
-function AutoBuildRow({ auto }: { auto: WorkshopAutoBuild }) {
-  const w = useT().workshop;
-  const text = auto.locked ? w.autoLocked : auto.enabled ? w.autoOn : w.autoOff;
-  return (
-    <div
-      className="mt-4 flex flex-col gap-3 rounded-lg border border-border bg-card p-4 text-sm sm:flex-row sm:items-center sm:justify-between"
-      data-testid="workshop-autobuild"
-    >
-      <div className="flex min-w-0 items-start gap-3">
-        <span
-          className={cn(
-            "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full",
-            auto.enabled && !auto.locked
-              ? "bg-peach text-peach-foreground"
-              : "bg-muted text-muted-foreground",
-          )}
-          aria-hidden="true"
-        >
-          <Zap className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <p className="font-semibold">{w.autoTitle}</p>
-          <p className="text-muted-foreground">{text}</p>
-        </div>
-      </div>
-      <Button
-        variant="outline"
-        size="sm"
-        className="w-full shrink-0 sm:w-auto"
-        onClick={auto.onOpen}
-      >
-        {w.autoSettings}
-      </Button>
-    </div>
   );
 }
 
