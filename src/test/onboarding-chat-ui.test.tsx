@@ -191,7 +191,7 @@ describe("OnboardingChat free mode", () => {
     expect(screen.queryByText(ru.onboardingChat.q.focus)).toBeNull();
     expect(screen.queryByText(/Привет/)).toBeNull();
     expect(
-      screen.getByText(/Смотри, тебе первым делом нужно пройти экспресс-распаковку/),
+      screen.getByText(/Начнём с экспресс-распаковки/),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Риелтор" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: ru.onboardingChat.skip })).toBeNull();

@@ -77,7 +77,7 @@ import {
   type HelpContext,
   type HelpSection,
 } from "@/lib/cabinet-help";
-import { CHAT_HISTORY_AT, CHAT_VIDEOS_AT, dedupePaywall, orderChatTimeline } from "@/lib/chat-timeline";
+import { CHAT_HISTORY_AT, CHAT_VIDEOS_AT, dedupePaywall, orderChatTimeline, placeTurnsBeforeAnswers } from "@/lib/chat-timeline";
 import { jobCreatedAt } from "@/lib/chat-jobs";
 import { ChatVideoTimelineCtx, isTimelineHost } from "./chat-video-timeline-ctx";
 import { VoiceDictationButton } from "./VoiceDictationButton";
@@ -834,6 +834,11 @@ export function OnboardingChat({
   }, [state]);
   const [unavailable, setUnavailable] = useState(false);
   const [busy, setBusy] = useState<null | { label: string; echo?: string }>(null);
+  /** Сообщение, отправленное, пока я печатаю: уходит сразу после ответа (1.166). */
+  const [queued, setQueued] = useState<null | {
+    value: string;
+    meta?: { section?: HelpSection; context?: HelpContext };
+  }>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [pickNiche, setPickNiche] = useState<NicheId | null>(null);
@@ -853,6 +858,13 @@ export function OnboardingChat({
   const sendRef = useRef<
     (value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => void
   >(() => {});
+  // Я ответил - отправляем то, что человек написал, пока я печатал. Порядок в ленте - как он писал.
+  useEffect(() => {
+    if (busy || !queued) return;
+    const next = queued;
+    setQueued(null);
+    sendRef.current(next.value, next.meta);
+  }, [busy, queued]);
 
   const act = useCallback(
     async (action: Action, label: string, echo?: string): Promise<OnbState | null> => {
@@ -1333,6 +1345,15 @@ export function OnboardingChat({
     }
   };
 
+  // Ходы помощника, отправленные раньше ответа на шаг, показываем перед этим ответом (1.166).
+  const { before: turnsBefore, rest: laterTurns } = placeTurnsBeforeAnswers(
+    helpTurns,
+    history.flatMap((s) => {
+      const at = state.answeredAt?.[s as OnbTextStep];
+      return at && answerOf(s) ? [{ key: s as string, at: Date.parse(at) }] : [];
+    }),
+  );
+
   // Ни ответа человека, ни вопроса в работе, ни разговора с помощником: чат ещё не начался.
   const chatEmpty =
     variant === "tab" &&
@@ -1359,7 +1380,15 @@ export function OnboardingChat({
 
   const send = (value?: string, meta?: { section?: HelpSection; context?: HelpContext }) => {
     const v = (value ?? text).trim();
-    if (!v || disabled) return;
+    if (!v) return;
+    // Пока я печатаю, новое сообщение не теряем и не обгоняем: ставим в очередь, отправим после ответа.
+    if (busy && !unavailable && value === undefined) {
+      if (queued) return;
+      setText("");
+      setQueued({ value: v, ...(meta ? { meta } : {}) });
+      return;
+    }
+    if (disabled) return;
     setText("");
     const restore = (_s: OnbState | null) => {
       // Поле очищаем в момент отправки и не возвращаем текст, даже если запрос не прошёл.
@@ -1702,6 +1731,20 @@ export function OnboardingChat({
         {history.map((s) => (
           <div key={s} className="space-y-2">
             {!leadAsks(s) && <BotBubble>{question(s)}</BotBubble>}
+            {/* Разговор с помощником до ответа на этот шаг - перед ответом, по времени отправки. */}
+            {answerOf(s) &&
+              turnsBefore.get(s)?.map((turn) => (
+                <HelpTurnView
+                  key={turn.id}
+                  turn={turn}
+                  editLabel={C.edit}
+                  typingLabel={busy?.label ?? C.typing}
+                  lang={lang === "en" ? "en" : "ru"}
+                  sectionChip={t.chatFlow.sectionChip}
+                  onOpenCalendarDay={onOpenCalendarDay}
+                  onOpenSection={nav?.onOpenSection}
+                />
+              ))}
             {answerOf(s) && (
               <UserBubble
                 editLabel={C.edit}
@@ -1730,8 +1773,6 @@ export function OnboardingChat({
               <Typewriter key={questionKey} text={currentQuestion} animate={animateQuestion} />
             </BotBubble>
           )}
-        {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
-        {busy && busy.echo && <TypingDots label={busy.label} />}
         {error && (
           <div className="flex justify-start" role="alert">
             <div
@@ -2035,7 +2076,7 @@ export function OnboardingChat({
         {/* «Подбираю хуки…» - внизу ленты, под карточками загрузок и кнопками. */}
         {busy && !busy.echo && busy.label !== C.typing && <GeneratingBubble label={busy.label} />}
         <ChatTimelineExtras
-          helpTurns={helpTurns}
+          helpTurns={laterTurns}
           fallbackVideos={isTimelineHost(children) ? null : children}
           editLabel={C.edit}
           typingLabel={busy?.label ?? C.typing}
@@ -2051,6 +2092,15 @@ export function OnboardingChat({
             onShown: markUpsellReels,
           }}
         />
+        {/* Ответ на шаг, который ещё в пути, - всегда последним в ленте, под всем отправленным раньше. */}
+        {busy?.echo && <UserBubble editLabel={C.edit}>{busy.echo}</UserBubble>}
+        {busy && busy.echo && <TypingDots label={busy.label} />}
+        {/* Сообщение, отправленное, пока я печатаю: уйдёт сразу после ответа, порядок сохранится. */}
+        {queued && (
+          <div className="opacity-70" data-testid="chat-queued">
+            <UserBubble editLabel={C.edit}>{queued.value}</UserBubble>
+          </div>
+        )}
         <div ref={endRef} className="h-2" />
       </div>
 
@@ -2183,6 +2233,62 @@ export function OnboardingChat({
   return column;
 }
 
+/** Один ход разговора с помощником: сообщение человека и ответ (или «Печатает…», пока ответа нет). */
+function HelpTurnView({
+  turn,
+  editLabel,
+  typingLabel,
+  lang,
+  sectionChip,
+  onOpenCalendarDay,
+  onOpenSection,
+}: {
+  turn: ChatHelpTurn;
+  editLabel: string;
+  typingLabel: string;
+  lang: "ru" | "en";
+  sectionChip: string;
+  onOpenCalendarDay?: ((day: string | null) => void) | undefined;
+  onOpenSection?: ((id: ChatSectionId) => void) | undefined;
+}) {
+  return (
+    <div
+      className="space-y-2"
+      data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}
+    >
+      <div className="flex flex-col items-end gap-1">
+        {turn.section && turn.section !== "chat" && (
+          <span
+            data-testid="help-section-chip"
+            className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+          >
+            {sectionChip.replace("{section}", HELP_SECTION_LABEL[turn.section][lang])}
+          </span>
+        )}
+        <UserBubble editLabel={editLabel}>{turn.user}</UserBubble>
+      </div>
+      {turn.answer ? (
+        <>
+          <BotBubble>
+            <ChatSectionText
+              text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+              onOpen={onOpenSection}
+            />
+          </BotBubble>
+          {turn.answer.kind === "cards" && (
+            <ChatHelpCard
+              answer={turn.answer}
+              {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})}
+            />
+          )}
+        </>
+      ) : turn.pending ? (
+        <TypingDots label={typingLabel} />
+      ) : null}
+    </div>
+  );
+}
+
 function ChatTimelineExtras({
   helpTurns,
   fallbackVideos,
@@ -2259,41 +2365,16 @@ function ChatTimelineExtras({
           const turn = helpTurns.find((entry) => entry.id === item.id);
           if (!turn) return null;
           return (
-            <div
+            <HelpTurnView
               key={turn.id}
-              className="space-y-2"
-              data-testid={turn.answer ? "chat-help-turn" : "chat-pending-turn"}
-            >
-              <div className="flex flex-col items-end gap-1">
-                {turn.section && turn.section !== "chat" && (
-                  <span
-                    data-testid="help-section-chip"
-                    className="rounded-full border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
-                  >
-                    {sectionChip.replace("{section}", HELP_SECTION_LABEL[turn.section][lang])}
-                  </span>
-                )}
-                <UserBubble editLabel={editLabel}>{turn.user}</UserBubble>
-              </div>
-              {turn.answer ? (
-                <>
-                  <BotBubble>
-                    <ChatSectionText
-                      text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
-                      onOpen={onOpenSection}
-                    />
-                  </BotBubble>
-                  {turn.answer.kind === "cards" && (
-                    <ChatHelpCard
-                      answer={turn.answer}
-                      {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})}
-                    />
-                  )}
-                </>
-              ) : turn.pending ? (
-                <TypingDots label={typingLabel} />
-              ) : null}
-            </div>
+              turn={turn}
+              editLabel={editLabel}
+              typingLabel={typingLabel}
+              lang={lang}
+              sectionChip={sectionChip}
+              onOpenCalendarDay={onOpenCalendarDay}
+              onOpenSection={onOpenSection}
+            />
           );
         }
         return null;
