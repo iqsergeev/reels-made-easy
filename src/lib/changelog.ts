@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.158",
+    date: "2026-11-30",
+    bullets: {
+      ru: [
+        "«Кодовые слова» в «Соцсетях»: бот присылает ссылку в директ тому, кто написал слово под роликом или в директ",
+        "Мастер в 3 шага с живым превью телефона, проверкой подписки, автоответами в комментариях и напоминанием",
+        "Аналитика бота: воронка «запустили - получили ссылку - открыли», клиенты по дням, а в «Календаре» метка «бот» у слов, на которые он отвечает",
+      ],
+      en: [
+        "«Keywords» in «Socials»: a bot DMs a link to anyone who writes the word under your reel or in DMs",
+        "A 3-step setup with a live phone preview, follow check, comment auto-replies and a reminder",
+        "Bot analytics: started - got the link - opened, clients per day, and a «bot» badge in the calendar on words it answers",
+      ],
+    },
+  },
+  {
     version: "1.157",
     date: "2026-11-29",
     bullets: {

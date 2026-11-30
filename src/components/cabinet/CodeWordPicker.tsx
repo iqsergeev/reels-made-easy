@@ -66,6 +66,11 @@ export function CodeWordPicker({
           className="mt-2 h-12 uppercase"
         />
       )}
+      {mode !== "none" && (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="code-word-bot-hint">
+          {t.keywordBots.workshopHint}
+        </p>
+      )}
       {showReward && (
         <label className="mt-3 block">
           <span className="text-sm font-semibold">{t.codeWords.rewardLabel}</span>

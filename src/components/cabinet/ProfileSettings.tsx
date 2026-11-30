@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { MessagesSquare, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
+import { KeywordBotsEntryCard } from "./keyword-bots/KeywordBotsEntryCard";
+import { KeywordBotsScreen } from "./keyword-bots/KeywordBotsScreen";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
@@ -57,6 +60,7 @@ export type ProfileSettingsProps = {
 export function ProfileSettings(p: ProfileSettingsProps) {
   const t = useT();
   const part = p.part ?? "profile";
+  const [keywordBots, setKeywordBots] = useState(false);
 
   const socials = (
     <SocialNetworksCard
@@ -84,10 +88,24 @@ export function ProfileSettings(p: ProfileSettingsProps) {
 
   // «Соцсети» - отдельный пункт боковой панели (v1.63): здесь только подключение сетей.
   if (part === "socials") {
+    if (keywordBots) {
+      return (
+        <KeywordBotsScreen
+          onBack={() => setKeywordBots(false)}
+          onConnectInstagram={p.autopostActive ? p.onConnect : p.onOpenPlan}
+          onConnectFacebook={p.autopostActive ? p.facebook?.onConnect : p.onOpenPlan}
+        />
+      );
+    }
     return (
       <>
         <h1 className="text-[32px] leading-tight">{t.nav.socials}</h1>
         <div className="mt-6" data-testid="socials-screen">{socials}</div>
+        {/* «Кодовые слова» (1.158): боты, которые по слову в комментарии или директе присылают ссылку. */}
+        <section className="mt-8 max-w-[720px]" aria-label={t.keywordBots.modesTitle}>
+          <h2 className="mb-3 text-lg font-semibold">{t.keywordBots.modesTitle}</h2>
+          <KeywordBotsEntryCard onOpen={() => setKeywordBots(true)} />
+        </section>
       </>
     );
   }

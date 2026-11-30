@@ -14,6 +14,7 @@ import {
   type CalendarEditBlock,
 } from "@/lib/calendar-caption";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
+import { useKeywordBotCovers } from "./keyword-bots/words-context";
 import { CODE_WORD_MAX, CODE_WORD_REWARD_MAX, optionalReward, stripLeadingHook } from "@/lib/hook-text";
 import { type ConnectedNetworks, type PublishNetwork } from "@/lib/publish-targets";
 import { publishButtonState, publishErrorMessage, type PlatformPublication, type PublishErrorCode } from "@/lib/publish-status";
@@ -147,6 +148,7 @@ export function CalendarReelCard({
   const [overflow, setOverflow] = useState(false);
   const [captionDraft, setCaptionDraft] = useState(() => stripLeadingHook(item.caption, item.hook));
   const [wordDraft, setWordDraft] = useState(item.codeWord);
+  const botCovers = useKeywordBotCovers(item.codeWord);
   const [rewardDraft, setRewardDraft] = useState(item.reward ?? "");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -542,6 +544,15 @@ export function CalendarReelCard({
               >
                 {item.codeWord || t.calendar.codeWordNone}
               </span>
+              {botCovers ? (
+                <span
+                  className="inline-flex w-fit items-center rounded-full border border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400"
+                  title={t.keywordBots.botBadgeTitle}
+                  data-testid="calendar-bot-badge"
+                >
+                  {t.keywordBots.botBadge}
+                </span>
+              ) : null}
               {item.codeWord && item.reward ? (
                 <span className="inline-flex w-fit rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-foreground">
                   {item.reward}

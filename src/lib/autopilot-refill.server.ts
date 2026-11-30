@@ -256,7 +256,16 @@ export async function handleAutopilotRefillRequest(request: Request, token: stri
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const report = await refillAllAutopilotUsers();
-    return json(report);
+    // «Кодовые слова»: напоминания и допсообщения по тому же расписанию воркера. Автопилот не трогает.
+    let keywordBots: unknown = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { runKeywordBotFollowups } = await import("./keyword-bots.server");
+      keywordBots = await runKeywordBotFollowups(supabaseAdmin as unknown as Parameters<typeof runKeywordBotFollowups>[0], process.env["ZERNIO_API_KEY"]);
+    } catch (error) {
+      console.error("keyword bot followups failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    }
+    return json({ ...report, keywordBots });
   } catch (error) {
     console.error("autopilot refill failed", error instanceof Error ? error.message : error);
     return json({ error: "Worker operation failed" }, 500);
