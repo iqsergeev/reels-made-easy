@@ -167,7 +167,7 @@ export function KeywordBotItem({
       </dl>
 
       {bot.syncError && (
-        <p className="mt-3 break-words text-xs text-destructive" role="status">
+        <p className="mt-3 break-words text-xs text-muted-foreground" role="status">
           {syncErrorText(t, bot.syncError, t.syncError)}
         </p>
       )}
