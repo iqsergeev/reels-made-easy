@@ -960,6 +960,8 @@ export const ru = {
     loadError: "Не удалось загрузить подложки.",
     retry: "Повторить",
     countLine: (n: number) => `Подложки для видео: ${n}`,
+    interrupted: (names: string) => `Загрузка не завершилась, страница перезагрузилась: ${names}. Загрузи видео ещё раз.`,
+    interruptedDismiss: "Скрыть",
     show: "Показать",
     hide: "Скрыть",
     dropHint: "Можно перетащить сразу несколько видео.",

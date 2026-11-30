@@ -986,6 +986,8 @@ export const en: CabinetDict = {
     loadError: "Couldn't load your clips.",
     retry: "Retry",
     countLine: (n: number) => `Video backgrounds: ${n}`,
+    interrupted: (names: string) => `The upload did not finish, the page reloaded: ${names}. Upload the video again.`,
+    interruptedDismiss: "Hide",
     show: "Show",
     hide: "Hide",
     dropHint: "You can drop several videos at once.",
