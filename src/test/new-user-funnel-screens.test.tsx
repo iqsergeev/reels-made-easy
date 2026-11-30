@@ -77,6 +77,8 @@ function store(paths: string[]): BackingLibrary {
     remove: vi.fn(),
     lastAutopilot: null,
     markUsed: vi.fn(),
+    interrupted: [],
+    dismissInterrupted: vi.fn(),
   };
 }
 

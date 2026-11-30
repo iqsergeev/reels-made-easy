@@ -32,6 +32,7 @@ import { AutopilotStatusIndicator } from "./AutopilotStatusIndicator";
 import { ReadyReelPreview } from "./ReadyReelPreview";
 import { BackingThumb } from "./BackingThumb";
 import { sendBackingPoster } from "@/lib/use-backing-poster";
+import { journalDrop, journalSet, readJournal, splitJournal } from "@/lib/backing-upload-journal";
 
 /** «Последняя» - подложка, которая позже всех ушла в ролик. */
 export function lastUsedBackingPath(backings: readonly ReachBacking[]): string | undefined {
@@ -111,6 +112,9 @@ export type BackingLibrary = {
     opts?: { folder?: "funnel" },
   ) => Promise<ReachBacking & { durationSec?: number | null }>;
   remove: (path: string) => Promise<{ ok: boolean; error?: string }>;
+  /** Загрузки, оборванные перезагрузкой страницы (файл не успел дойти): имена файлов. */
+  interrupted: string[];
+  dismissInterrupted: () => void;
   /** Подложка ушла в ролик: она становится «Последней» и первой в списке. */
   markUsed: (path: string) => void;
   lastAutopilot: {
@@ -148,6 +152,9 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
   const saving = useRef(false);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(0);
+  const journalChecked = useRef(false);
+  const reloadRef = useRef<(() => Promise<void>) | null>(null);
+  const [interrupted, setInterrupted] = useState<string[]>([]);
   /** Превью только что загруженных подложек: уходит на сервер после записи подложки в базу (0030). */
   const pendingPosters = useRef(new Map<string, Promise<string | null>>());
 
@@ -158,9 +165,20 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
       while (pendingSave.current.length) {
         const batch = pendingSave.current.splice(0);
         try {
-          const res = await saveMany({ data: { items: batch, lang: opts?.lang ?? "ru" } });
-          if (!res.ok) console.error("save backings failed", res.error);
+          let res = await saveMany({ data: { items: batch, lang: opts?.lang ?? "ru" } }).catch((e: unknown) => {
+            console.error("save backings failed", e);
+            return null;
+          });
+          // Сбой сети или сервера: ещё две попытки. Не вышло - запись останется в журнале
+          // и допишется при следующем открытии страницы, подложка не пропадёт.
+          for (let attempt = 1; attempt <= 2 && !res?.ok; attempt++) {
+            await new Promise((r) => setTimeout(r, 1500 * attempt));
+            res = await saveMany({ data: { items: batch, lang: opts?.lang ?? "ru" } }).catch(() => null);
+          }
+          if (!res) console.error("save backings failed");
+          else if (!res.ok) console.error("save backings failed", res.error);
           else {
+            if (userId.current) journalDrop(userId.current, batch.map((b) => b.path));
             if ("autopilot" in res && res.autopilot) setLastAutopilot(res.autopilot);
             for (const item of batch) {
               const poster = pendingPosters.current.get(item.path);
@@ -193,6 +211,29 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
       setFailed(false);
       const res = await load();
       setLibrary(res.library);
+      if (!journalChecked.current) {
+        journalChecked.current = true;
+        if (!userId.current) {
+          const { data: session } = await supabase.auth.getSession();
+          userId.current = session.session?.user.id ?? null;
+        }
+        if (userId.current) {
+          const { resave, interrupted: cut } = splitJournal(
+            readJournal(userId.current),
+            new Set(res.backings.map((b) => b.path)),
+          );
+          // Уже на сервере или оборвано - из журнала убираем; недописанные - дописываем.
+          const known = readJournal(userId.current)
+            .filter((e) => !resave.some((r) => r.path === e.path))
+            .map((e) => e.path);
+          journalDrop(userId.current, known);
+          if (cut.length) setInterrupted(cut.map((e) => e.name));
+          if (resave.length) {
+            pendingSave.current.push(...resave.map(({ path, name, size, contentType }) => ({ path, name, size, contentType })));
+            void flushSaves().then(() => reloadRef.current?.());
+          }
+        }
+      }
       setBackings((prev) => {
         // Только что загруженные, но ещё не сохранённые (сбой записи) - не теряем до перезагрузки.
         const known = new Set(res.backings.map((b) => b.path));
@@ -209,11 +250,24 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
     } finally {
       setLoaded(true);
     }
-  }, [load]);
+  }, [load, flushSaves]);
+  reloadRef.current = reload;
 
   useEffect(() => {
     if (enabled) void reload();
   }, [enabled, reload]);
+
+  // Пока файл грузится или запись не подтверждена, уход со страницы спрашиваем (где браузер умеет).
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (inFlight.current > 0 || pendingSave.current.length > 0 || saving.current) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
 
   useEffect(() => () => {
     if (flushTimer.current) clearTimeout(flushTimer.current);
@@ -235,6 +289,8 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
           ? funnelBackingPath(userId.current, crypto.randomUUID(), file.name)
           : `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
       inFlight.current += 1;
+      const item = { path, name: file.name.slice(0, 255), size: file.size, contentType };
+      journalSet(userId.current, item, "uploading");
       // Первый кадр - из исходного файла, пока идёт загрузка: превью есть сразу и на сервере.
       const poster = captureVideoPoster(original).catch(() => null);
       pendingPosters.current.set(path, poster);
@@ -246,7 +302,8 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
           contentType,
           onProgress: (loadedBytes, total) => onProgress(uploadPercent(loadedBytes, total)),
         }).start();
-        const saved = { path, name: file.name.slice(0, 255), size: file.size, contentType };
+        const saved = item;
+        journalSet(userId.current!, item, "saving");
         // Список не перечитываем: добавляем локально, запись в базу - пачкой.
         pendingSave.current.push(saved);
         if (inFlight.current <= 1) {
@@ -268,6 +325,7 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
         return { ...next, durationSec: prepared.durationSec };
       } catch (e) {
         pendingPosters.current.delete(path);
+        if (userId.current) journalDrop(userId.current, [path]);
         throw e;
       } finally {
         inFlight.current = Math.max(0, inFlight.current - 1);
@@ -311,7 +369,24 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
   const byPath = new Map(backings.map((b) => [b.path, b]));
   const selected = selectedPaths.map((p) => byPath.get(p)).filter((b): b is ReachBacking => Boolean(b));
   const primary = selected[0] ?? backings.find((b) => b.path === lastUsedBackingPath(backings)) ?? backings[0] ?? null;
-  return { loaded, failed, library, backings, selectedPaths, selected, primary, toggle, reload, upload, remove, markUsed, lastAutopilot };
+  const dismissInterrupted = useCallback(() => setInterrupted([]), []);
+  return {
+    loaded,
+    failed,
+    library,
+    backings,
+    selectedPaths,
+    selected,
+    primary,
+    toggle,
+    reload,
+    upload,
+    remove,
+    markUsed,
+    lastAutopilot,
+    interrupted,
+    dismissInterrupted,
+  };
 }
 
 type ViewProps = {
@@ -894,7 +969,8 @@ export function SharedBackings({
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
   hideUpload?: boolean | undefined;
 }) {
-  return (
+  const t = useT();
+  const view = (
     <SharedBackingsView
       backings={store.backings}
       selectedPaths={store.selectedPaths}
@@ -910,5 +986,26 @@ export function SharedBackings({
       autopilot={autopilot}
       hideUpload={hideUpload}
     />
+  );
+  if (!store.interrupted.length) return view;
+  return (
+    <>
+      <div
+        role="alert"
+        data-testid="backings-interrupted"
+        className="mb-2 flex min-w-0 items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+      >
+        <span className="min-w-0 flex-1 break-words">{t.backings.interrupted(store.interrupted.join(", "))}</span>
+        <button
+          type="button"
+          onClick={store.dismissInterrupted}
+          aria-label={t.backings.interruptedDismiss}
+          className="shrink-0 text-muted-foreground"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      {view}
+    </>
   );
 }

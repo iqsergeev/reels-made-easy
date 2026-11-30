@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.165",
+    date: "2026-12-01",
+    bullets: {
+      ru: [
+        "Загруженные подложки не пропадают после перезагрузки страницы",
+        "Если загрузка видео оборвалась на середине, «Цех» скажет об этом - достаточно загрузить его ещё раз",
+      ],
+      en: [
+        "Uploaded clips no longer disappear after a page reload",
+        "If a video upload was cut off midway, the workshop tells you - just upload it again",
+      ],
+    },
+  },
+  {
     version: "1.164",
     date: "2026-12-01",
     bullets: {
