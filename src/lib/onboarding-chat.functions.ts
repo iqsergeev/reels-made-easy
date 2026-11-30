@@ -482,7 +482,7 @@ export async function runOnboardingAct(
             extra = { ...quota.patch };
             const { generateFreeOnboarding } = await import("./onboarding-chat.server");
             const pack = await generateFreeOnboarding(a.text, data.lang);
-            state = onbReduce(state, { type: "answer", step: "focus", text: a.text });
+            state = onbReduce(state, { type: "answer", step: "focus", text: a.text, at: new Date().toISOString() });
             state = onbReduce(state, { type: "detected", direction: pack.direction });
             state = onbReduce(state, { type: "confirm" });
             state = onbReduce(state, {
@@ -497,7 +497,7 @@ export async function runOnboardingAct(
             });
             break;
           }
-          state = onbReduce(state, { type: "answer", step: a.step, text: a.text });
+          state = onbReduce(state, { type: "answer", step: a.step, text: a.text, at: new Date().toISOString() });
           break;
         }
         case "skip":
@@ -656,7 +656,7 @@ export async function runOnboardingAct(
           const server = await import("./onboarding-chat.server");
           if (!paid) {
             const pack = await server.generateFreeOnboarding(a.text, data.lang);
-            state = onbReduce(state, { type: "answer", step: "focus", text: a.text });
+            state = onbReduce(state, { type: "answer", step: "focus", text: a.text, at: new Date().toISOString() });
             state = onbReduce(state, { type: "detected", direction: pack.direction });
             state = onbReduce(state, { type: "confirm" });
             state = onbReduce(state, {

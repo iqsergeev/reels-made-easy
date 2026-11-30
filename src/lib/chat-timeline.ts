@@ -51,3 +51,30 @@ export function dedupePaywall(
   });
   return { items: out, quiet };
 }
+
+/**
+ * Разговор с помощником во время распаковки встаёт перед ответом на шаг, если был раньше него:
+ * «Хай» (ход помощника), потом «ничем» (ответ на шаг) - в ленте ровно в таком порядке (1.166).
+ * answers - ответы на шаги со временем отправки. Ход уходит к первому ответу, который позже его;
+ * ходы позже всех ответов (и все ходы у старых данных без времени ответов) остаются в общей ленте.
+ */
+export function placeTurnsBeforeAnswers<T extends { id: string; at: number }>(
+  turns: readonly T[],
+  answers: readonly { key: string; at: number }[],
+): { before: Map<string, T[]>; rest: T[] } {
+  const sorted = answers.filter((a) => Number.isFinite(a.at)).sort((a, b) => a.at - b.at);
+  const before = new Map<string, T[]>();
+  const rest: T[] = [];
+  const ordered = [...turns].sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  for (const turn of ordered) {
+    const owner = sorted.find((a) => a.at > turn.at);
+    if (!owner) {
+      rest.push(turn);
+      continue;
+    }
+    const list = before.get(owner.key) ?? [];
+    list.push(turn);
+    before.set(owner.key, list);
+  }
+  return { before, rest };
+}

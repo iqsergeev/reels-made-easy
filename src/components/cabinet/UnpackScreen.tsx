@@ -40,19 +40,14 @@ export function UnpackBanner({
   const t = useT();
   const b = t.unpack.banner;
   if (compact) {
+    // В «Чате» - только кнопка (1.166): подпись «Сделай распаковку» рядом с ней дублировала её.
     return (
-      <div
-        data-testid="unpack-banner"
-        role="status"
-        className="flex min-w-0 items-center gap-3 rounded-2xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950 dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-50"
-      >
-        <Sparkles className="size-5 shrink-0" aria-hidden="true" />
-        <p className="min-w-0 flex-1 text-[14px] font-semibold leading-tight">{b.title}</p>
+      <div data-testid="unpack-banner" role="status" className="flex min-w-0 justify-center">
         <button
           type="button"
           onClick={onOpen}
           data-testid="unpack-banner-cta"
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-xl bg-foreground px-3 text-[14px] font-medium text-background"
+          className="inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-5 text-[15px] font-medium text-background transition-opacity hover:opacity-90 sm:w-auto"
         >
           {b.cta}
         </button>
