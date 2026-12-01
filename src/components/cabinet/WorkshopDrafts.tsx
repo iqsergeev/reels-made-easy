@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
@@ -27,6 +28,13 @@ import {
   reelCaption,
 } from "@/lib/hook-text";
 import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
+import { SCENARIO_TEXT_MAX, splitScenarioText } from "@/lib/scenario-samples";
+import {
+  getWorkshopScenario,
+  makeScenarioDrafts,
+  regenerateScenarioDraft,
+  setWorkshopScenario,
+} from "@/lib/scenario-samples.functions";
 import { generateHookPreview } from "@/lib/hook-preview.functions";
 import type { ReachBacking } from "@/lib/reach-section.functions";
 import {
@@ -85,6 +93,9 @@ export function WorkshopDrafts({
   const build = useServerFn(buildWorkshopDrafts);
   const generate = useServerFn(generateHookPreview);
   const fill = useServerFn(fillWorkshopDrafts);
+  const loadScenario = useServerFn(getWorkshopScenario);
+  const saveScenario = useServerFn(setWorkshopScenario);
+  const makeScenario = useServerFn(makeScenarioDrafts);
 
   const [drafts, setDrafts] = useState<WorkshopDraft[] | null>(null);
   const [state, setState] = useState<"ok" | "load" | "not_ready">("ok");
@@ -96,6 +107,28 @@ export function WorkshopDrafts({
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState("");
   const fillTries = useRef(0);
+  // «Сделать сценарные ролики» (1.168): галочка видна, только если образцов хватает (не меньше 5).
+  const [scenarioAvailable, setScenarioAvailable] = useState(false);
+  const [scenarioOn, setScenarioOn] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    loadScenario()
+      .then((res) => {
+        if (!alive) return;
+        setScenarioAvailable(res.available);
+        setScenarioOn(res.available && res.enabled);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [loadScenario]);
+
+  const toggleScenario = (next: boolean) => {
+    setScenarioOn(next);
+    void saveScenario({ data: { enabled: next } }).catch(() => undefined);
+  };
 
   const reload = useCallback(async () => {
     try {
@@ -228,11 +261,31 @@ export function WorkshopDrafts({
     return "";
   };
 
+  const addScenarioDrafts = async (picked: readonly ReachBacking[]) => {
+    const res = await makeScenario({
+      data: {
+        items: picked.map((b) => ({
+          path: b.path,
+          name: b.name,
+          size: b.size,
+          contentType: b.contentType,
+        })),
+        brief: scenarioBriefInput(brief, lang),
+      },
+    });
+    if (!res.ok) return res.error;
+    setDrafts(res.drafts);
+    setState("ok");
+    return "";
+  };
+
   const makeDrafts = async () => {
     setMaking(true);
     setMakeError("");
     try {
-      const err = await addDrafts(selected.slice(0, WORKSHOP_ADD_MAX));
+      const picked = selected.slice(0, WORKSHOP_ADD_MAX);
+      const err =
+        scenarioOn && scenarioAvailable ? await addScenarioDrafts(picked) : await addDrafts(picked);
       if (err) setMakeError(err);
       else onMade?.();
     } catch {
@@ -265,6 +318,26 @@ export function WorkshopDrafts({
         </li>
         <li className="min-w-0" data-testid="workshop-step-2">
           <StepLabel n={2} text={w.step2} />
+          {scenarioAvailable && selected.length > 0 && (
+            <label
+              className="mt-2 flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
+              data-testid="workshop-scenario-toggle"
+            >
+              <Checkbox
+                checked={scenarioOn}
+                disabled={making}
+                onCheckedChange={(v) => toggleScenario(v === true)}
+                className="mt-0.5"
+                aria-describedby="workshop-scenario-hint"
+              />
+              <span className="min-w-0">
+                <span className="block font-semibold">{w.scenarioToggle}</span>
+                <span id="workshop-scenario-hint" className="block text-xs text-muted-foreground">
+                  {w.scenarioHint}
+                </span>
+              </span>
+            </label>
+          )}
           <Button
             variant="hero"
             size="lg"
@@ -274,7 +347,13 @@ export function WorkshopDrafts({
             data-testid="workshop-make"
           >
             {making ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{" "}
-            {making ? w.adding : w.autoMake(Math.min(selected.length, WORKSHOP_ADD_MAX))}
+            {scenarioOn && scenarioAvailable
+              ? making
+                ? w.scenarioAdding
+                : w.scenarioMake(Math.min(selected.length, WORKSHOP_ADD_MAX))
+              : making
+                ? w.adding
+                : w.autoMake(Math.min(selected.length, WORKSHOP_ADD_MAX))}
           </Button>
           {selected.length === 0 && !making && (
             <p className="mt-1 text-xs text-muted-foreground">{w.pickHint}</p>
@@ -379,12 +458,24 @@ export function WorkshopDrafts({
               ))}
             </ul>
           )}
-
         </li>
       </ol>
-
     </section>
   );
+}
+
+/** Поля распаковки для сценария - те же, что читает генерация хуков. */
+function scenarioBriefInput(brief: Brief, lang: "ru" | "en") {
+  return {
+    niche: brief.niche || null,
+    nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+    product: brief.product.slice(0, 200),
+    audience: brief.audience.slice(0, 200),
+    tone: brief.tone,
+    notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+    about: brief.about.slice(0, 600),
+    lang,
+  };
 }
 
 function StepLabel({ n, text }: { n: number; text: string }) {
@@ -424,11 +515,22 @@ function DraftPreview({
           <Film className="size-6" aria-hidden="true" />
         </span>
       )}
-      {text && (
+      {text && draft.style === "scenario" ? (
+        <div className="absolute inset-x-1 top-1/2 flex -translate-y-1/2 flex-col gap-0.5">
+          {splitScenarioText(text).map((p, i) => (
+            <div
+              key={i}
+              className="line-clamp-3 rounded-sm bg-white px-0.5 py-px text-center text-[6px] font-semibold leading-tight text-black sm:text-[7px]"
+            >
+              {p}
+            </div>
+          ))}
+        </div>
+      ) : text ? (
         <div className="absolute inset-x-1 top-1/2 -translate-y-1/2 rounded bg-black/55 p-1 text-center text-[9px] font-semibold leading-tight text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)] sm:text-[10px]">
           {hookForVideo(text)}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -461,6 +563,8 @@ function DraftCard({
   const update = useServerFn(updateWorkshopDraft);
   const remove = useServerFn(deleteWorkshopDraft);
   const generate = useServerFn(generateHookPreview);
+  const regenerateScenario = useServerFn(regenerateScenarioDraft);
+  const scenario = draft.style === "scenario";
   const [hook, setHook] = useState(draft.hookText);
   const [caption, setCaption] = useState(draft.caption);
   const [word, setWord] = useState(draft.codeWord);
@@ -507,6 +611,20 @@ function DraftCard({
   const another = async () => {
     setWriting(true);
     setErr("");
+    if (scenario) {
+      try {
+        const res = await regenerateScenario({
+          data: { id: draft.id, brief: scenarioBriefInput(brief, lang) },
+        });
+        if (res.ok) onChange(res.draft);
+        else setErr(res.error);
+      } catch {
+        setErr(w.generateError);
+      } finally {
+        setWriting(false);
+      }
+      return;
+    }
     try {
       const res = await generate({
         data: {
@@ -570,16 +688,24 @@ function DraftCard({
               )}
               <span className="truncate">{status}</span>
             </span>
+            {scenario && (
+              <span
+                className="inline-flex shrink-0 items-center rounded-full bg-peach px-2 py-0.5 text-[11px] font-semibold text-peach-foreground"
+                data-testid="workshop-scenario-badge"
+              >
+                {w.scenarioBadge}
+              </span>
+            )}
             {saving && <span className="text-[11px] text-muted-foreground">{w.saving}</span>}
           </div>
           <label htmlFor={fieldId("hook")} className="text-xs text-muted-foreground">
-            {w.hookLabel}
+            {scenario ? w.scenarioHookLabel : w.hookLabel}
           </label>
           <Textarea
             id={fieldId("hook")}
             value={hook}
-            maxLength={HOOK_TEXT_MAX}
-            rows={3}
+            maxLength={scenario ? SCENARIO_TEXT_MAX : HOOK_TEXT_MAX}
+            rows={scenario ? 7 : 3}
             disabled={locked || writing}
             onChange={(e) => setHook(e.target.value)}
             onBlur={() => void save({ hookText: hook })}
@@ -603,61 +729,63 @@ function DraftCard({
         <p className="text-xs text-destructive">{w.failed}</p>
       )}
 
-      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-        <div className="min-w-0">
-          <label htmlFor={fieldId("word")} className="text-xs text-muted-foreground">
-            {w.codeWordLabel}
-          </label>
-          <Input
-            id={fieldId("word")}
-            value={word}
-            maxLength={CODE_WORD_MAX + 4}
-            placeholder={w.codeWordPlaceholder}
-            disabled={locked || filling}
-            onChange={(e) => setWord(e.target.value)}
-            onBlur={() => {
-              const next = optionalCodeWord(word);
-              setWord(next);
-              // Слово в готовом призыве описания меняем вместе с полем.
-              const nextCaption = retargetCaption(
-                caption,
-                { word: draft.codeWord, reward: "" },
-                { word: next, reward: "" },
-              );
-              if (nextCaption !== caption) setCaption(nextCaption);
-              void save({
-                codeWord: next,
-                ...(nextCaption !== caption ? { caption: nextCaption } : {}),
-              });
-            }}
-            className="mt-1 uppercase placeholder:normal-case"
-          />
+      {!scenario && (
+        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <div className="min-w-0">
+            <label htmlFor={fieldId("word")} className="text-xs text-muted-foreground">
+              {w.codeWordLabel}
+            </label>
+            <Input
+              id={fieldId("word")}
+              value={word}
+              maxLength={CODE_WORD_MAX + 4}
+              placeholder={w.codeWordPlaceholder}
+              disabled={locked || filling}
+              onChange={(e) => setWord(e.target.value)}
+              onBlur={() => {
+                const next = optionalCodeWord(word);
+                setWord(next);
+                // Слово в готовом призыве описания меняем вместе с полем.
+                const nextCaption = retargetCaption(
+                  caption,
+                  { word: draft.codeWord, reward: "" },
+                  { word: next, reward: "" },
+                );
+                if (nextCaption !== caption) setCaption(nextCaption);
+                void save({
+                  codeWord: next,
+                  ...(nextCaption !== caption ? { caption: nextCaption } : {}),
+                });
+              }}
+              className="mt-1 uppercase placeholder:normal-case"
+            />
+          </div>
+          <div className="min-w-0">
+            <label htmlFor={fieldId("reward")} className="text-xs text-muted-foreground">
+              {w.rewardLabel}
+            </label>
+            <Input
+              id={fieldId("reward")}
+              value={reward}
+              maxLength={CODE_WORD_REWARD_MAX}
+              placeholder={w.rewardPlaceholder}
+              disabled={locked || filling || !optionalCodeWord(word)}
+              onChange={(e) => setReward(e.target.value)}
+              onBlur={() => {
+                const nextCaption = retargetCaption(
+                  caption,
+                  { word: "", reward: draft.reward },
+                  { word: "", reward: reward.trim() },
+                );
+                if (nextCaption !== caption) setCaption(nextCaption);
+                void save({ reward, ...(nextCaption !== caption ? { caption: nextCaption } : {}) });
+              }}
+              className="mt-1"
+            />
+          </div>
         </div>
-        <div className="min-w-0">
-          <label htmlFor={fieldId("reward")} className="text-xs text-muted-foreground">
-            {w.rewardLabel}
-          </label>
-          <Input
-            id={fieldId("reward")}
-            value={reward}
-            maxLength={CODE_WORD_REWARD_MAX}
-            placeholder={w.rewardPlaceholder}
-            disabled={locked || filling || !optionalCodeWord(word)}
-            onChange={(e) => setReward(e.target.value)}
-            onBlur={() => {
-              const nextCaption = retargetCaption(
-                caption,
-                { word: "", reward: draft.reward },
-                { word: "", reward: reward.trim() },
-              );
-              if (nextCaption !== caption) setCaption(nextCaption);
-              void save({ reward, ...(nextCaption !== caption ? { caption: nextCaption } : {}) });
-            }}
-            className="mt-1"
-          />
-        </div>
-      </div>
-      {optionalCodeWord(word) && (
+      )}
+      {!scenario && optionalCodeWord(word) && (
         <p
           className="flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground"
           data-testid="workshop-bot-hint"
@@ -675,7 +803,7 @@ function DraftCard({
           id={fieldId("caption")}
           value={caption}
           maxLength={SCENARIO_CAPTION_MAX}
-          rows={2}
+          rows={scenario ? 5 : 2}
           placeholder={autoCaption}
           disabled={locked || filling}
           onChange={(e) => setCaption(e.target.value)}

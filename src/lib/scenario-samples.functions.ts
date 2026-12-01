@@ -1,0 +1,497 @@
+/**
+ * «Сценарные ролики» по образцам (1.168): галочка в «Цехе», сценарные заготовки и админка
+ * (образцы из таблицы, подборка треков). Образцы и треки читает только сервер.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { NICHE_IDS } from "./cabinet-content";
+import { ABOUT_MAX } from "./brief-infer";
+import { IMAGE_TYPES } from "./upload-queue";
+import { loadUserFeatures } from "./user-features";
+import {
+  WORKSHOP_ADD_MAX,
+  WORKSHOP_DRAFTS_MAX,
+  draftFromRow,
+  type WorkshopDraft,
+  type WorkshopDraftRow,
+} from "./workshop-drafts";
+import { joinScenarioText, SCENARIO_SAMPLES_MIN } from "./scenario-samples";
+
+const briefSchema = z.object({
+  niche: z.enum(NICHE_IDS).nullable(),
+  nicheSubtype: z.string().max(200).default(""),
+  product: z.string().max(200).default(""),
+  audience: z.string().max(200).default(""),
+  tone: z.enum(["ty", "vy"]).default("ty"),
+  notes: z.array(z.string().max(300)).max(5).default([]),
+  about: z.string().max(ABOUT_MAX).default(""),
+  lang: z.enum(["ru", "en"]).default("ru"),
+});
+type BriefInput = z.infer<typeof briefSchema>;
+
+const DRAFT_COLUMNS =
+  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
+
+async function admin(): Promise<SupabaseClient> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin as unknown as SupabaseClient;
+}
+
+export type WorkshopScenarioState = { available: boolean; enabled: boolean };
+
+/** Показывать ли галочку (активных образцов не меньше 5) и сохранённый выбор. */
+export const getWorkshopScenario = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<WorkshopScenarioState> => {
+    try {
+      const db = await admin();
+      const { loadUsableSamples } = await import("./scenario-samples.server");
+      const [samples, profile] = await Promise.all([
+        loadUsableSamples(db),
+        db.from("profiles").select("workshop_scenario").eq("user_id", context.userId).maybeSingle(),
+      ]);
+      const available = samples.length >= SCENARIO_SAMPLES_MIN;
+      const enabled = Boolean(
+        (profile.data as { workshop_scenario?: boolean } | null)?.workshop_scenario,
+      );
+      return { available, enabled: available && enabled };
+    } catch {
+      return { available: false, enabled: false };
+    }
+  });
+
+/** Сохраняет галочку: её читают «Цех» и автопилот (сценарные сборки, пока галочка стоит). */
+export const setWorkshopScenario = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ enabled: z.boolean() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean }> => {
+    const db = await admin();
+    const { error } = await db
+      .from("profiles")
+      .update({ workshop_scenario: data.enabled } as never)
+      .eq("user_id", context.userId);
+    return { ok: !error };
+  });
+
+async function scenarioBrief(
+  userId: string,
+  data: BriefInput,
+  db: SupabaseClient,
+  avoid: string[] = [],
+) {
+  const { loadUnpackProfile } = await import("./unpack.server");
+  const unpack = await loadUnpackProfile(userId);
+  let handle = "";
+  try {
+    const { data: row } = await db
+      .from("profiles")
+      .select("instagram_username")
+      .eq("user_id", userId)
+      .maybeSingle();
+    handle = String(
+      (row as { instagram_username?: string | null } | null)?.instagram_username ?? "",
+    )
+      .replace(/^@+/, "")
+      .trim();
+  } catch {
+    handle = "";
+  }
+  return {
+    niche: data.niche,
+    nicheSubtype: data.nicheSubtype,
+    product: data.product,
+    audience: data.audience,
+    tone: data.tone,
+    notes: data.notes,
+    about: data.about,
+    lang: data.lang,
+    handle,
+    unpack,
+    avoid,
+  };
+}
+
+const itemSchema = z.object({
+  path: z.string().min(1).max(700),
+  name: z.string().min(1).max(255),
+  size: z
+    .number()
+    .int()
+    .positive()
+    .max(500 * 1024 * 1024),
+  contentType: z
+    .string()
+    .max(100)
+    .refine(
+      (t) => t.startsWith("video/") || (IMAGE_TYPES as readonly string[]).includes(t),
+      "Unsupported type",
+    ),
+});
+
+export type ScenarioDraftsResult =
+  { ok: true; drafts: WorkshopDraft[] } | { ok: false; error: string; unpackRequired?: true };
+
+const GENERATE_ERROR = "Не получилось написать сценарии. Попробуй ещё раз.";
+
+/** «Сделать сценарные ролики»: на каждую подложку - 3 абзаца по образцам и описание. */
+export const makeScenarioDrafts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({ items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX), brief: briefSchema })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<ScenarioDraftsResult> => {
+    const userId = context.userId;
+    if (data.items.some((it) => !it.path.startsWith(`${userId}/`) || it.path.includes(".."))) {
+      return { ok: false, error: "Не удалось подтвердить владельца подложки." };
+    }
+    const { requireUnpack } = await import("./unpack.server");
+    const blocked = await requireUnpack(userId, data.brief.lang);
+    if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
+    const db = await admin();
+    const { count } = await db
+      .from("workshop_drafts")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .neq("status", "built");
+    if ((count ?? 0) + data.items.length > WORKSHOP_DRAFTS_MAX) {
+      return {
+        ok: false,
+        error: `В цехе можно держать до ${WORKSHOP_DRAFTS_MAX} заготовок. Собери или удали лишние.`,
+      };
+    }
+    const { generateSampleScenarios } = await import("./scenario-samples.server");
+    let items: { paragraphs: string[]; caption: string }[];
+    try {
+      items = await generateSampleScenarios(
+        await scenarioBrief(userId, data.brief, db),
+        data.items.length,
+      );
+    } catch (e) {
+      console.error(
+        "scenario drafts generation failed",
+        e instanceof Error ? e.message.slice(0, 200) : e,
+      );
+      return { ok: false, error: GENERATE_ERROR };
+    }
+    const rows = data.items.map((it, i) => ({
+      user_id: userId,
+      object_path: it.path,
+      file_name: it.name,
+      file_size: it.size,
+      content_type: it.contentType,
+      hook_text: joinScenarioText(items[i]!.paragraphs),
+      caption: items[i]!.caption,
+      code_word: "",
+      code_word_reward: "",
+      reel_style: "scenario",
+      autofill_done: true,
+    }));
+    const { error } = await db.from("workshop_drafts").insert(rows);
+    if (error) {
+      console.error("scenario drafts insert failed", error.message);
+      return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
+    }
+    const { data: list, error: listError } = await db
+      .from("workshop_drafts")
+      .select(DRAFT_COLUMNS)
+      .eq("user_id", userId)
+      .neq("status", "built")
+      .order("created_at", { ascending: false })
+      .limit(WORKSHOP_DRAFTS_MAX + 40);
+    if (listError) return { ok: false, error: "Не удалось обновить цех. Обнови страницу." };
+    return { ok: true, drafts: ((list ?? []) as WorkshopDraftRow[]).map(draftFromRow) };
+  });
+
+/** «Другой текст» у сценарной заготовки: новые 3 абзаца и описание. */
+export const regenerateScenarioDraft = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), brief: briefSchema }).parse(d))
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ ok: true; draft: WorkshopDraft } | { ok: false; error: string }> => {
+      const db = await admin();
+      const { data: row } = await db
+        .from("workshop_drafts")
+        .select("hook_text, reel_style, status")
+        .eq("id", data.id)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      const current = row as { hook_text?: string; reel_style?: string; status?: string } | null;
+      if (!current || current.reel_style !== "scenario" || current.status !== "draft") {
+        return { ok: false, error: "Заготовка уже собирается или её нет." };
+      }
+      const { generateSampleScenarios } = await import("./scenario-samples.server");
+      let item: { paragraphs: string[]; caption: string };
+      try {
+        [item] = (await generateSampleScenarios(
+          await scenarioBrief(context.userId, data.brief, db, [current.hook_text ?? ""]),
+          1,
+        )) as [{ paragraphs: string[]; caption: string }];
+      } catch {
+        return { ok: false, error: GENERATE_ERROR };
+      }
+      const { data: updated, error } = await db
+        .from("workshop_drafts")
+        .update({
+          hook_text: joinScenarioText(item.paragraphs),
+          caption: item.caption,
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", data.id)
+        .eq("user_id", context.userId)
+        .eq("status", "draft")
+        .select(DRAFT_COLUMNS)
+        .maybeSingle();
+      if (error || !updated) return { ok: false, error: "Не удалось сохранить. Попробуй ещё раз." };
+      return { ok: true, draft: draftFromRow(updated as WorkshopDraftRow) };
+    },
+  );
+
+// ---------- админка ----------
+
+async function requireAdmin(context: { supabase: unknown; userId: string }): Promise<boolean> {
+  const features = await loadUserFeatures(context.supabase, context.userId);
+  return features.admin;
+}
+
+export type ScenarioAdminSample = {
+  code: string;
+  url: string;
+  status: string;
+  paragraphs: number;
+  lastError: string | null;
+  collectedAt: string | null;
+};
+
+export type ScenarioAdminTrack = {
+  id: string;
+  title: string;
+  actualFrom: string;
+  actualUntil: string | null;
+  enabled: boolean;
+  current: boolean;
+  size: number;
+};
+
+export type ScenarioAdminOverview =
+  | {
+      ok: true;
+      samples: ScenarioAdminSample[];
+      counts: Record<string, number>;
+      usable: number;
+      lastSyncAt: string | null;
+      lastError: string | null;
+      tracks: ScenarioAdminTrack[];
+    }
+  | { ok: false; error: string };
+
+async function overview(db: SupabaseClient): Promise<ScenarioAdminOverview> {
+  const { loadUsableSamples, moscowDate, trackIsCurrent } =
+    await import("./scenario-samples.server");
+  const [samples, tracks, state, usable] = await Promise.all([
+    db
+      .from("scenario_samples")
+      .select("reel_code, url, status, paragraphs, last_error, collected_at, sheet_position")
+      .order("sheet_position", { ascending: true, nullsFirst: false })
+      .limit(500),
+    db
+      .from("scenario_music_tracks")
+      .select("id, title, actual_from, actual_until, enabled, file_size, created_at")
+      .order("created_at", { ascending: false })
+      .limit(200),
+    db.from("app_settings").select("value").eq("key", "scenario_samples").maybeSingle(),
+    loadUsableSamples(db),
+  ]);
+  if (samples.error || tracks.error)
+    return { ok: false, error: "Таблицы ещё обновляются. Попробуй через пару минут." };
+  const list = (samples.data ?? []) as {
+    reel_code: string;
+    url: string;
+    status: string;
+    paragraphs: string[] | null;
+    last_error: string | null;
+    collected_at: string | null;
+  }[];
+  const counts: Record<string, number> = {};
+  for (const s of list) counts[s.status] = (counts[s.status] ?? 0) + 1;
+  const value = ((state.data as { value?: Record<string, unknown> } | null)?.value ?? {}) as {
+    lastSyncAt?: string;
+    lastError?: string | null;
+  };
+  const today = moscowDate();
+  return {
+    ok: true,
+    samples: list.map((s) => ({
+      code: s.reel_code,
+      url: s.url,
+      status: s.status,
+      paragraphs: s.paragraphs?.length ?? 0,
+      lastError: s.last_error,
+      collectedAt: s.collected_at,
+    })),
+    counts,
+    usable: usable.length,
+    lastSyncAt: value.lastSyncAt ?? null,
+    lastError: value.lastError ?? null,
+    tracks: (
+      (tracks.data ?? []) as {
+        id: string;
+        title: string;
+        actual_from: string;
+        actual_until: string | null;
+        enabled: boolean;
+        file_size: number;
+      }[]
+    ).map((t) => ({
+      id: t.id,
+      title: t.title,
+      actualFrom: t.actual_from,
+      actualUntil: t.actual_until,
+      enabled: t.enabled,
+      current: trackIsCurrent(t, today),
+      size: Number(t.file_size) || 0,
+    })),
+  };
+}
+
+const DENIED = { ok: false as const, error: "Только для администратора." };
+
+export const scenarioAdminOverview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ScenarioAdminOverview> => {
+    if (!(await requireAdmin(context))) return DENIED;
+    return overview(await admin());
+  });
+
+/** «Обновить сейчас»: таблица читается сразу, кадры и подписи новых ссылок соберёт сервер в течение 10 минут. */
+export const scenarioAdminSync = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ScenarioAdminOverview & { sync?: string }> => {
+    if (!(await requireAdmin(context))) return DENIED;
+    const db = await admin();
+    const { requestScenarioSync } = await import("./scenario-samples.server");
+    const res = await requestScenarioSync(db);
+    const view = await overview(db);
+    const sync = res.ok
+      ? `Ссылок в таблице: ${res.total}. Новых: ${res.added}, снова в работе: ${res.reactivated}, выключено: ${res.deactivated}.`
+      : res.message;
+    return view.ok ? { ...view, sync } : view;
+  });
+
+const AUDIO_TYPES = [
+  "audio/mpeg",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/x-m4a",
+  "audio/aac",
+  "audio/wav",
+  "audio/x-wav",
+  "audio/ogg",
+] as const;
+
+/** Ссылка для загрузки трека в приватное хранилище подборки. */
+export const scenarioAdminTrackUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        name: z.string().min(1).max(200),
+        contentType: z.enum(AUDIO_TYPES),
+        size: z
+          .number()
+          .int()
+          .positive()
+          .max(25 * 1024 * 1024),
+      })
+      .parse(d),
+  )
+  .handler(
+    async ({
+      data,
+      context,
+    }): Promise<{ ok: true; path: string; token: string } | { ok: false; error: string }> => {
+      if (!(await requireAdmin(context))) return DENIED;
+      const ext = (/\.([a-z0-9]{2,4})$/i.exec(data.name)?.[1] ?? "mp3").toLowerCase();
+      const path = `tracks/${crypto.randomUUID()}.${ext}`;
+      const db = await admin();
+      const { data: signed, error } = await db.storage
+        .from("scenario-music")
+        .createSignedUploadUrl(path);
+      if (error || !signed) return { ok: false, error: "Не удалось подготовить загрузку." };
+      return { ok: true, path, token: signed.token };
+    },
+  );
+
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const scenarioAdminAddTrack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        path: z.string().regex(/^tracks\/[0-9a-f-]{36}\.[a-z0-9]{2,4}$/),
+        title: z.string().trim().min(1).max(200),
+        contentType: z.enum(AUDIO_TYPES),
+        size: z
+          .number()
+          .int()
+          .positive()
+          .max(25 * 1024 * 1024),
+        actualFrom: dateSchema,
+        actualUntil: dateSchema.nullable(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<ScenarioAdminOverview> => {
+    if (!(await requireAdmin(context))) return DENIED;
+    if (data.actualUntil && data.actualUntil < data.actualFrom)
+      return { ok: false, error: "Дата окончания раньше начала." };
+    const db = await admin();
+    const { error } = await db.from("scenario_music_tracks").insert({
+      title: data.title,
+      object_path: data.path,
+      content_type: data.contentType,
+      file_size: data.size,
+      actual_from: data.actualFrom,
+      actual_until: data.actualUntil,
+      created_by: context.userId,
+    });
+    if (error) return { ok: false, error: "Не удалось сохранить трек." };
+    return overview(db);
+  });
+
+export const scenarioAdminUpdateTrack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().uuid(),
+        enabled: z.boolean().optional(),
+        remove: z.boolean().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<ScenarioAdminOverview> => {
+    if (!(await requireAdmin(context))) return DENIED;
+    const db = await admin();
+    if (data.remove) {
+      const { data: row } = await db
+        .from("scenario_music_tracks")
+        .select("object_path")
+        .eq("id", data.id)
+        .maybeSingle();
+      await db.from("scenario_music_tracks").delete().eq("id", data.id);
+      const path = (row as { object_path?: string } | null)?.object_path;
+      if (path) await db.storage.from("scenario-music").remove([path]);
+    } else if (data.enabled !== undefined) {
+      await db.from("scenario_music_tracks").update({ enabled: data.enabled }).eq("id", data.id);
+    }
+    return overview(db);
+  });

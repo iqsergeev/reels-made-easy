@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.168",
+    date: "2026-12-01",
+    bullets: {
+      ru: [
+        "В «Цехе» под подложками появилась галочка «Сделать сценарные ролики»: на видео - история в трёх абзацах, развязка - в описании",
+        "Сценарии пишутся по образцам удачных роликов и под твоё направление, без копирования чужих текстов",
+        "В сценарный ролик сразу вшивается трендовый трек - публикация идёт как обычно",
+      ],
+      en: [
+        "The workshop has a new «Make story reels» checkbox under your clips: a three-paragraph story on the video, the ending in the caption",
+        "Stories follow proven reel examples and your focus, without copying anyone's text",
+        "A trending track is built right into story reels - publishing works as usual",
+      ],
+    },
+  },
+  {
     version: "1.167",
     date: "2026-12-01",
     bullets: {

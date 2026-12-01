@@ -22,10 +22,14 @@ describe("scenario hook", () => {
     expect(finalizeScenarioHook("Эксперт поднял цену — в 3 РАЗА (через месяц все вернулись)")).toBe(
       "Эксперт поднял цену - в 3 РАЗА (через месяц все вернулись):",
     );
-    expect(finalizeScenarioHook("«Клиент ушёл к конкуренту (а потом вернулся.»")).toBe("Клиент ушёл к конкуренту (а потом вернулся):");
+    expect(finalizeScenarioHook("«Клиент ушёл к конкуренту (а потом вернулся.»")).toBe(
+      "Клиент ушёл к конкуренту (а потом вернулся):",
+    );
   });
   it("never exceeds the on-video limit", () => {
-    const long = finalizeScenarioHook(`${"Очень длинная история про клиента ".repeat(12)}(и поворот)`);
+    const long = finalizeScenarioHook(
+      `${"Очень длинная история про клиента ".repeat(12)}(и поворот)`,
+    );
     expect(long.length).toBeLessThanOrEqual(SCENARIO_HOOK_MAX);
     expect(long.endsWith(":")).toBe(true);
   });
@@ -76,8 +80,13 @@ describe("scenario caption", () => {
     expect(c).not.toMatch(/@/);
   });
   it("keeps the caption within the Instagram limit", () => {
-    const body = Array.from({ length: 12 }, (_, i) => `${i + 1}️⃣ ${"Длинный абзац истории. ".repeat(20)}`).join("\n\n");
-    const c = finalizeScenarioCaption(`${body}\n\nКто прав: X или Y?\n\nНапиши, что думаешь.\n\n❤️ Подпишись\n\n#a #b`);
+    const body = Array.from(
+      { length: 12 },
+      (_, i) => `${i + 1}️⃣ ${"Длинный абзац истории. ".repeat(20)}`,
+    ).join("\n\n");
+    const c = finalizeScenarioCaption(
+      `${body}\n\nКто прав: X или Y?\n\nНапиши, что думаешь.\n\n❤️ Подпишись\n\n#a #b`,
+    );
     expect(c.length).toBeLessThanOrEqual(SCENARIO_CAPTION_MAX);
     expect(c).toContain("Кто прав: X или Y?");
     expect(c.endsWith("#a #b")).toBe(true);
@@ -91,9 +100,15 @@ describe("render worker: scenario batches", () => {
   function setup(action: "claim" | "complete", body: unknown = {}) {
     const store = {
       claim: vi.fn<WorkerStore["claim"]>().mockResolvedValue({ id, user_id: owner }),
-      assets: vi.fn().mockResolvedValue([{ object_path: `${owner}/source.mp4`, file_name: "source.mp4", hook_text: HOOK }]),
+      assets: vi
+        .fn()
+        .mockResolvedValue([
+          { object_path: `${owner}/source.mp4`, file_name: "source.mp4", hook_text: HOOK },
+        ]),
       download: vi.fn().mockResolvedValue("https://storage.example/source"),
-      batch: vi.fn().mockResolvedValue({ id, user_id: owner, status: "processing", reel_style: "scenario" }),
+      batch: vi
+        .fn()
+        .mockResolvedValue({ id, user_id: owner, status: "processing", reel_style: "scenario" }),
       upload: vi.fn().mockResolvedValue("https://storage.example/upload"),
       complete: vi.fn().mockResolvedValue(true),
       fail: vi.fn().mockResolvedValue(true),
@@ -109,19 +124,67 @@ describe("render worker: scenario batches", () => {
   }
   it("sends the full story hook with hook_style scenario", async () => {
     const s = setup("claim");
-    const json = (await (await s.run()).json()) as { assets: { hook_text: string; hook_style?: string }[] };
+    const json = (await (await s.run()).json()) as {
+      assets: { hook_text: string; hook_style?: string }[];
+    };
     expect(json.assets[0]!.hook_text).toBe(HOOK);
     expect(json.assets[0]!.hook_style).toBe("scenario");
   });
+  it("story by samples (1.168): three paragraphs go as hook_paragraphs, the current track goes along", async () => {
+    const s = setup("claim");
+    const text = "Абзац один при всех.\n\nОна молча вышла.\n\nА утром позвонил брат…";
+    s.store.assets.mockResolvedValue([
+      { object_path: `${owner}/source.mp4`, file_name: "source.mp4", hook_text: text },
+    ]);
+    const music = vi.fn().mockResolvedValue({
+      id: "t1",
+      download_url: "https://storage.example/track",
+      title: "Трек",
+    });
+    Object.assign(s.store, { scenarioMusic: music });
+    const json = (await (await s.run()).json()) as {
+      assets: { hook_text: string; hook_paragraphs?: string[] }[];
+      music?: { download_url: string };
+    };
+    expect(json.assets[0]!.hook_paragraphs).toEqual([
+      "Абзац один при всех.",
+      "Она молча вышла.",
+      "А утром позвонил брат…",
+    ]);
+    expect(json.assets[0]!.hook_text).toBe(
+      "Абзац один при всех. Она молча вышла. А утром позвонил брат…",
+    );
+    expect(json.music?.download_url).toBe("https://storage.example/track");
+  });
+  it("no track in the collection - no music field, the reel keeps its sound", async () => {
+    const s = setup("claim");
+    Object.assign(s.store, { scenarioMusic: vi.fn().mockResolvedValue(null) });
+    const json = (await (await s.run()).json()) as {
+      music?: unknown;
+      assets: { hook_paragraphs?: string[] }[];
+    };
+    expect(json.music).toBeUndefined();
+    expect(json.assets[0]!.hook_paragraphs).toBeUndefined();
+  });
   it("simple batches get no hook_style and the old hook limit", async () => {
     const s = setup("claim");
-    s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", reel_style: "simple" });
-    const json = (await (await s.run()).json()) as { assets: { hook_text: string; hook_style?: string }[] };
+    s.store.batch.mockResolvedValue({
+      id,
+      user_id: owner,
+      status: "processing",
+      reel_style: "simple",
+    });
+    const json = (await (await s.run()).json()) as {
+      assets: { hook_text: string; hook_style?: string }[];
+    };
     expect(json.assets[0]!.hook_style).toBeUndefined();
     expect(json.assets[0]!.hook_text.length).toBe(HOOK_TEXT_MAX);
   });
   it("copies scenario captions after completion", async () => {
-    const s = setup("complete", { batch_id: id, outputs: [{ sequence: 1, object_path: `${owner}/${id}/reel-1.mp4`, hook_text: HOOK }] });
+    const s = setup("complete", {
+      batch_id: id,
+      outputs: [{ sequence: 1, object_path: `${owner}/${id}/reel-1.mp4`, hook_text: HOOK }],
+    });
     expect((await s.run()).status).toBe(200);
     expect(s.store.applyScenarioCaptions).toHaveBeenCalledWith(id);
   });

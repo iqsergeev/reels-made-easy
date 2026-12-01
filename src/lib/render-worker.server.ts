@@ -1,3 +1,4 @@
+import { splitScenarioText } from "./scenario-samples";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isCleanFunnelBatch, isFunnelSourcePath } from "./funnel-clean";
 import { z } from "zod";
@@ -6,7 +7,13 @@ import { HOOK_SCENARIO_MAX, hookForVideo } from "./hook-text";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
 export type WorkerBatch = {
-  id: string; user_id: string; status?: string; niche?: string | null; lang?: string | null; kind?: string | null; template_id?: string | null;
+  id: string;
+  user_id: string;
+  status?: string;
+  niche?: string | null;
+  lang?: string | null;
+  kind?: string | null;
+  template_id?: string | null;
   /** «Сценарные ролики» (0036): scenario - хук-история на белой плашке, подпись из reel_batch_assets.scenario_caption. */
   reel_style?: string | null;
 };
@@ -43,14 +50,24 @@ export type WorkerReachTemplate = {
   text_layers: Array<Record<string, unknown>>;
 };
 
-export type ReachInsertSegment = { position: "start" | "middle"; start_sec: number; end_sec: number | null };
+export type ReachInsertSegment = {
+  position: "start" | "middle";
+  start_sec: number;
+  end_sec: number | null;
+};
 
 /**
  * Заменяемый кусок шаблона для воркера. Пустое поле, «середина» без head или
  * кривые времена — «начало» (как у шаблонов, разобранных до 0019).
  */
-export function reachInsertSegment(template: Pick<WorkerReachTemplate, "insert_position" | "insert_start_sec" | "insert_end_sec" | "head_path" | "cut_point_sec">): ReachInsertSegment {
-  const num = (value: unknown) => (value == null || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null);
+export function reachInsertSegment(
+  template: Pick<
+    WorkerReachTemplate,
+    "insert_position" | "insert_start_sec" | "insert_end_sec" | "head_path" | "cut_point_sec"
+  >,
+): ReachInsertSegment {
+  const num = (value: unknown) =>
+    value == null || value === "" ? null : Number.isFinite(Number(value)) ? Number(value) : null;
   const cut = num(template.cut_point_sec);
   if (template.insert_position === "middle") {
     const start = num(template.insert_start_sec);
@@ -63,9 +80,17 @@ export function reachInsertSegment(template: Pick<WorkerReachTemplate, "insert_p
 }
 
 export interface WorkerStore {
-
   claim(): Promise<WorkerBatch | null>;
-  assets(batchId: string): Promise<{ object_path: string; file_name: string; content_type?: string | null; hook_text?: string | null; code_word?: string | null; backing_kind?: string | null }[]>;
+  assets(batchId: string): Promise<
+    {
+      object_path: string;
+      file_name: string;
+      content_type?: string | null;
+      hook_text?: string | null;
+      code_word?: string | null;
+      backing_kind?: string | null;
+    }[]
+  >;
   /** Шаблон охватного ролика (хвост, аудио, слои текста) — только для kind=reach. */
   reachTemplate?(templateId: string): Promise<WorkerReachTemplate | null>;
   downloadReach?(path: string, seconds: number): Promise<string>;
@@ -84,26 +109,57 @@ export interface WorkerStore {
   hasActivePlan?(userId: string): Promise<boolean>;
   /** Сколько сборок пользователя было до этой (без упавших): первая сборка воронки - без водяного знака. */
   earlierBatches?(userId: string, batchId: string): Promise<number>;
+  /** Сценарный ролик (1.168): актуальный трек из подборки (ссылка на час) или null. */
+  scenarioMusic?(
+    batchId: string,
+  ): Promise<{ id: string; download_url: string; title: string } | null>;
 }
 
 const sequence = z.number().int().min(1).max(10000);
-const batchInput = z.object({ batch_id: z.string().uuid().transform((id) => id.toLowerCase()) });
+const batchInput = z.object({
+  batch_id: z
+    .string()
+    .uuid()
+    .transform((id) => id.toLowerCase()),
+});
 const uploadInput = batchInput.extend({ sequence }).strict();
-const completeInput = batchInput.extend({
-  outputs: z.array(z.object({ sequence, object_path: z.string().min(1).max(700), hook_text: z.string().max(2000) }).strict()).min(1).max(500),
-  /** Видео, которые воркер пропустил (битый файл): сборка готова без них. Пишем в лог и число в reel_batches.skipped_sources. */
-  skipped: z
-    .array(z.object({ sequence, error: z.string().transform((text) => text.trim().slice(0, 300) || "Render failed") }).strict())
-    .max(500)
-    .optional(),
-}).strict();
+const completeInput = batchInput
+  .extend({
+    outputs: z
+      .array(
+        z
+          .object({
+            sequence,
+            object_path: z.string().min(1).max(700),
+            hook_text: z.string().max(2000),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(500),
+    /** Видео, которые воркер пропустил (битый файл): сборка готова без них. Пишем в лог и число в reel_batches.skipped_sources. */
+    skipped: z
+      .array(
+        z
+          .object({
+            sequence,
+            error: z.string().transform((text) => text.trim().slice(0, 300) || "Render failed"),
+          })
+          .strict(),
+      )
+      .max(500)
+      .optional(),
+  })
+  .strict();
 // Длинный текст ошибки (ffmpeg кладёт в него всю команду и stderr) не повод отвечать 400:
 // тогда партия навсегда остаётся в processing. Обрезаем до 2000 символов; размер тела ограничен 2 МБ выше.
-const failInput = batchInput.extend({
-  error: z.string().transform((text) => text.trim().slice(0, 2000) || "Render failed"),
-}).strict();
-const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-
+const failInput = batchInput
+  .extend({
+    error: z.string().transform((text) => text.trim().slice(0, 2000) || "Render failed"),
+  })
+  .strict();
+const json = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 async function loadReachClaim(store: WorkerStore, info: WorkerBatch | null) {
   if ((info?.kind ?? "standard") !== "reach") return null;
@@ -116,7 +172,9 @@ async function loadReachClaim(store: WorkerStore, info: WorkerBatch | null) {
   const [tail_download_url, audio_download_url, head_download_url] = await Promise.all([
     store.downloadReach(template.tail_path, 3600),
     store.downloadReach(template.audio_path, 3600),
-    segment.position === "middle" && template.head_path ? store.downloadReach(template.head_path, 3600) : Promise.resolve(null),
+    segment.position === "middle" && template.head_path
+      ? store.downloadReach(template.head_path, 3600)
+      : Promise.resolve(null),
   ]);
   return {
     template_id: template.id,
@@ -125,7 +183,8 @@ async function loadReachClaim(store: WorkerStore, info: WorkerBatch | null) {
     cut_frame: template.cut_frame,
     duration_sec: template.duration_sec == null ? null : Number(template.duration_sec),
     fps: template.fps == null ? null : Number(template.fps),
-    hook_duration_sec: template.hook_duration_sec == null ? null : Number(template.hook_duration_sec),
+    hook_duration_sec:
+      template.hook_duration_sec == null ? null : Number(template.hook_duration_sec),
     insert_position: segment.position,
     insert_start_sec: segment.start_sec,
     insert_end_sec: segment.end_sec,
@@ -148,16 +207,27 @@ export async function handleRenderWorker(
 ): Promise<Response> {
   const supplied = /^Bearer ([^\s]+)$/i.exec(request.headers.get("Authorization") ?? "")?.[1] ?? "";
   // Fixed-size digests avoid early returns based on either credential's length.
-  const matches = timingSafeEqual(createHash("sha256").update(supplied).digest(), createHash("sha256").update(deps.token ?? "").digest());
+  const matches = timingSafeEqual(
+    createHash("sha256").update(supplied).digest(),
+    createHash("sha256")
+      .update(deps.token ?? "")
+      .digest(),
+  );
   if (!matches || !supplied || !deps.token) return json({ error: "Unauthorized" }, 401);
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     let raw: unknown = {};
     if (action !== "claim") {
-      if (Number(request.headers.get("Content-Length")) > 2_000_000) return json({ error: "Body too large" }, 413);
+      if (Number(request.headers.get("Content-Length")) > 2_000_000)
+        return json({ error: "Body too large" }, 413);
       const body = await request.text();
-      if (new TextEncoder().encode(body).length > 2_000_000) return json({ error: "Body too large" }, 413);
-      try { raw = JSON.parse(body); } catch { return json({ error: "Invalid JSON" }, 400); }
+      if (new TextEncoder().encode(body).length > 2_000_000)
+        return json({ error: "Body too large" }, 413);
+      try {
+        raw = JSON.parse(body);
+      } catch {
+        return json({ error: "Invalid JSON" }, 400);
+      }
     }
     if (action === "claim") {
       const store = await deps.store();
@@ -165,7 +235,11 @@ export async function handleRenderWorker(
       if (!batch) return json({ batch: null });
       try {
         const assets = await store.assets(batch.id);
-        if (!assets.length || assets.some((asset) => !asset.object_path.startsWith(`${batch.user_id}/`))) throw new Error("Invalid source assets");
+        if (
+          !assets.length ||
+          assets.some((asset) => !asset.object_path.startsWith(`${batch.user_id}/`))
+        )
+          throw new Error("Invalid source assets");
         const info = await store.batch(batch.id);
         const niche = info?.niche ?? null;
         const lang: HookLang = info?.lang === "en" ? "en" : "ru";
@@ -186,29 +260,58 @@ export async function handleRenderWorker(
         // На видео только хук: призыв с кодовым словом уходит в подпись при публикации.
         // Если в утверждённом хуке модель уже дописала призыв — снимаем его.
         const scenario = info?.reel_style === "scenario" && info?.kind !== "reach";
-        const hookFor = (index: number) => hookForVideo(approved[index] || hooks[index]!, scenario ? HOOK_SCENARIO_MAX : undefined);
-        const signed = await Promise.all(assets.map(async (asset, index) => ({
-          sequence: index + 1, file_name: asset.file_name, download_url: await store.download(asset.object_path, 3600), hook_text: hookFor(index) || hooks[index]!,
-          // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
-          kind: sourceKind(asset.content_type),
-          ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
-          // Сценарный ролик: белая плашка, чёрный текст, мельче кегль. Старые воркеры поле игнорируют.
-          ...(scenario ? { hook_style: "scenario" } : {}),
-        })));
+        const hookFor = (index: number) =>
+          hookForVideo(approved[index] || hooks[index]!, scenario ? HOOK_SCENARIO_MAX : undefined);
+        // Сценарный ролик по образцам (1.168): 3 абзаца через пустую строку - отдельными блоками на видео.
+        const paragraphsFor = (index: number) => {
+          if (!scenario) return null;
+          const list = splitScenarioText(approved[index]);
+          return list.length >= 2 ? list.slice(0, 3) : null;
+        };
+        const signed = await Promise.all(
+          assets.map(async (asset, index) => ({
+            sequence: index + 1,
+            file_name: asset.file_name,
+            download_url: await store.download(asset.object_path, 3600),
+            hook_text: paragraphsFor(index)?.join(" ") || hookFor(index) || hooks[index]!,
+            ...(paragraphsFor(index) ? { hook_paragraphs: paragraphsFor(index) } : {}),
+            // Фото воркер превращает в ролик из одного кадра; старые воркеры поле игнорируют.
+            kind: sourceKind(asset.content_type),
+            ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
+            // Сценарный ролик: белая плашка, чёрный текст, мельче кегль. Старые воркеры поле игнорируют.
+            ...(scenario ? { hook_style: "scenario" } : {}),
+          })),
+        );
         // Водяного знака нет ни у кого (v1.63): watermark_text воркеру больше не отправляем.
         // Демо ограничено только числом роликов (DEMO_VIDEOS, сервер и триггеры БД).
         const reach = await loadReachClaim(store, info);
+        // Трендовый трек из подборки вшивается в сценарный ролик. Нет трека или сбой - звук как раньше.
+        let music: { id: string; download_url: string; title: string } | null = null;
+        if (scenario && store.scenarioMusic) {
+          try {
+            music = await store.scenarioMusic(batch.id);
+          } catch {
+            music = null;
+          }
+        }
         return json({
-          batch: { id: batch.id, user_id: batch.user_id, ...(reach ? { kind: "reach", template_id: reach.template_id } : {}) },
+          batch: {
+            id: batch.id,
+            user_id: batch.user_id,
+            ...(reach ? { kind: "reach", template_id: reach.template_id } : {}),
+          },
           assets: signed,
           ...(reach ? { reach } : {}),
+          ...(music ? { music } : {}),
         });
       } catch {
         await store.fail(batch.id);
         throw new Error("Could not prepare source assets");
       }
     }
-    const parsed = (action === "upload-url" ? uploadInput : action === "complete" ? completeInput : failInput).safeParse(raw);
+    const parsed = (
+      action === "upload-url" ? uploadInput : action === "complete" ? completeInput : failInput
+    ).safeParse(raw);
     if (!parsed.success) return json({ error: "Invalid payload" }, 400);
     const store = await deps.store();
     const batch = await store.batch(parsed.data.batch_id);
@@ -222,10 +325,16 @@ export async function handleRenderWorker(
     if (action === "complete") {
       const input = completeInput.parse(raw);
       const sequences = new Set(input.outputs.map((o) => o.sequence));
-      if (sequences.size !== input.outputs.length || input.outputs.some((o) => o.object_path !== `${batch.user_id}/${batch.id}/reel-${o.sequence}.mp4`)) {
+      if (
+        sequences.size !== input.outputs.length ||
+        input.outputs.some(
+          (o) => o.object_path !== `${batch.user_id}/${batch.id}/reel-${o.sequence}.mp4`,
+        )
+      ) {
         return json({ error: "Output path or sequence mismatch" }, 400);
       }
-      if (!await store.complete(batch.id, input.outputs)) return json({ error: "Batch is not processing" }, 409);
+      if (!(await store.complete(batch.id, input.outputs)))
+        return json({ error: "Batch is not processing" }, 409);
       if (store.applyScenarioCaptions) {
         try {
           await store.applyScenarioCaptions(batch.id);
@@ -235,9 +344,14 @@ export async function handleRenderWorker(
       }
       if (input.skipped?.length) {
         const list = input.skipped
-          .map((s) => `#${s.sequence}: ${(deps.token ? s.error.split(deps.token).join("[redacted]") : s.error).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/[\r\n\x00-\x1f]/g, " ")}`)
+          .map(
+            (s) =>
+              `#${s.sequence}: ${(deps.token ? s.error.split(deps.token).join("[redacted]") : s.error).replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/[\r\n\x00-\x1f]/g, " ")}`,
+          )
           .join("; ");
-        (deps.log ?? console.error)(`Render batch ${batch.id} ready without ${input.skipped.length} broken source(s): ${list}`);
+        (deps.log ?? console.error)(
+          `Render batch ${batch.id} ready without ${input.skipped.length} broken source(s): ${list}`,
+        );
         // Плашка в кабинете - не повод отвечать воркеру ошибкой: ролики уже записаны.
         const count = new Set(input.skipped.map((s) => s.sequence)).size;
         try {
@@ -272,7 +386,8 @@ export async function handleRenderWorker(
         if (telegramConfig()) {
           const { notifyBatchReady } = await import("./telegram/notify.server");
           const work = notifyBatchReady(batch.id).catch(() => undefined);
-          const waitUntil = (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+          const waitUntil = (request as Request & { waitUntil?: (p: Promise<unknown>) => void })
+            .waitUntil;
           if (typeof waitUntil === "function") waitUntil.call(request, work);
           else await work;
         }
@@ -281,9 +396,13 @@ export async function handleRenderWorker(
       }
     } else {
       const input = failInput.parse(raw);
-      if (!await store.fail(batch.id)) return json({ error: "Batch is not processing" }, 409);
+      if (!(await store.fail(batch.id))) return json({ error: "Batch is not processing" }, 409);
       // The error comes from an external caller: strip credentials and control characters before logging.
-      const safeError = input.error.split(deps.token).join("[redacted]").replace(/Bearer\s+\S+/gi, "Bearer [redacted]").replace(/[\r\n\x00-\x1f]/g, " ");
+      const safeError = input.error
+        .split(deps.token)
+        .join("[redacted]")
+        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+        .replace(/[\r\n\x00-\x1f]/g, " ");
       (deps.log ?? console.error)(`Render batch ${batch.id} failed: ${safeError}`);
     }
     return json({ ok: true });

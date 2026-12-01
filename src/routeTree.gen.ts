@@ -30,6 +30,8 @@ import { Route as ApiPublicWorkerCutsFailRouteImport } from './routes/api/public
 import { Route as ApiPublicWorkerFailRouteImport } from './routes/api/public/worker/fail'
 import { Route as ApiPublicWorkerReachClaimAnalysisRouteImport } from './routes/api/public/worker/reach-claim-analysis'
 import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './routes/api/public/worker/reach-complete-analysis'
+import { Route as ApiPublicWorkerScenarioSampleCollectRouteImport } from './routes/api/public/worker/scenario-sample-collect'
+import { Route as ApiPublicWorkerScenarioSamplesRouteImport } from './routes/api/public/worker/scenario-samples'
 import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
 
 const IndexRoute = IndexRouteImport.update({
@@ -142,6 +144,18 @@ const ApiPublicWorkerReachCompleteAnalysisRoute =
     path: '/api/public/worker/reach-complete-analysis',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWorkerScenarioSampleCollectRoute =
+  ApiPublicWorkerScenarioSampleCollectRouteImport.update({
+    id: '/api/public/worker/scenario-sample-collect',
+    path: '/api/public/worker/scenario-sample-collect',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicWorkerScenarioSamplesRoute =
+  ApiPublicWorkerScenarioSamplesRouteImport.update({
+    id: '/api/public/worker/scenario-samples',
+    path: '/api/public/worker/scenario-samples',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicWorkerUploadUrlRoute =
   ApiPublicWorkerUploadUrlRouteImport.update({
     id: '/api/public/worker/upload-url',
@@ -170,6 +184,8 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
+  '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
+  '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRoutesByTo {
@@ -193,6 +209,8 @@ export interface FileRoutesByTo {
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
+  '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
+  '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRoutesById {
@@ -218,6 +236,8 @@ export interface FileRoutesById {
   '/api/public/worker/fail': typeof ApiPublicWorkerFailRoute
   '/api/public/worker/reach-claim-analysis': typeof ApiPublicWorkerReachClaimAnalysisRoute
   '/api/public/worker/reach-complete-analysis': typeof ApiPublicWorkerReachCompleteAnalysisRoute
+  '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
+  '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
 }
 export interface FileRouteTypes {
@@ -243,6 +263,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/fail'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
+    | '/api/public/worker/scenario-sample-collect'
+    | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -266,6 +288,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/fail'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
+    | '/api/public/worker/scenario-sample-collect'
+    | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
   id:
     | '__root__'
@@ -290,6 +314,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/fail'
     | '/api/public/worker/reach-claim-analysis'
     | '/api/public/worker/reach-complete-analysis'
+    | '/api/public/worker/scenario-sample-collect'
+    | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
   fileRoutesById: FileRoutesById
 }
@@ -314,6 +340,8 @@ export interface RootRouteChildren {
   ApiPublicWorkerFailRoute: typeof ApiPublicWorkerFailRoute
   ApiPublicWorkerReachClaimAnalysisRoute: typeof ApiPublicWorkerReachClaimAnalysisRoute
   ApiPublicWorkerReachCompleteAnalysisRoute: typeof ApiPublicWorkerReachCompleteAnalysisRoute
+  ApiPublicWorkerScenarioSampleCollectRoute: typeof ApiPublicWorkerScenarioSampleCollectRoute
+  ApiPublicWorkerScenarioSamplesRoute: typeof ApiPublicWorkerScenarioSamplesRoute
   ApiPublicWorkerUploadUrlRoute: typeof ApiPublicWorkerUploadUrlRoute
 }
 
@@ -466,6 +494,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerReachCompleteAnalysisRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/worker/scenario-sample-collect': {
+      id: '/api/public/worker/scenario-sample-collect'
+      path: '/api/public/worker/scenario-sample-collect'
+      fullPath: '/api/public/worker/scenario-sample-collect'
+      preLoaderRoute: typeof ApiPublicWorkerScenarioSampleCollectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/worker/scenario-samples': {
+      id: '/api/public/worker/scenario-samples'
+      path: '/api/public/worker/scenario-samples'
+      fullPath: '/api/public/worker/scenario-samples'
+      preLoaderRoute: typeof ApiPublicWorkerScenarioSamplesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/worker/upload-url': {
       id: '/api/public/worker/upload-url'
       path: '/api/public/worker/upload-url'
@@ -510,6 +552,9 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicWorkerReachClaimAnalysisRoute,
   ApiPublicWorkerReachCompleteAnalysisRoute:
     ApiPublicWorkerReachCompleteAnalysisRoute,
+  ApiPublicWorkerScenarioSampleCollectRoute:
+    ApiPublicWorkerScenarioSampleCollectRoute,
+  ApiPublicWorkerScenarioSamplesRoute: ApiPublicWorkerScenarioSamplesRoute,
   ApiPublicWorkerUploadUrlRoute: ApiPublicWorkerUploadUrlRoute,
 }
 export const routeTree = rootRouteImport
