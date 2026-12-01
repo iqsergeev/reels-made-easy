@@ -13,6 +13,16 @@ const api = vi.hoisted(() => ({
   updateWorkshopDraft: vi.fn(),
   fillWorkshopDrafts: vi.fn(),
   generateHookPreview: vi.fn(),
+  getWorkshopScenario: vi.fn(async () => ({ available: false, enabled: false })),
+  setWorkshopScenario: vi.fn(async () => ({ ok: true })),
+  makeScenarioDrafts: vi.fn(),
+  regenerateScenarioDraft: vi.fn(),
+}));
+vi.mock("@/lib/scenario-samples.functions", () => ({
+  getWorkshopScenario: api.getWorkshopScenario,
+  setWorkshopScenario: api.setWorkshopScenario,
+  makeScenarioDrafts: api.makeScenarioDrafts,
+  regenerateScenarioDraft: api.regenerateScenarioDraft,
 }));
 vi.mock("@/lib/workshop-drafts.functions", () => ({
   listWorkshopDrafts: api.listWorkshopDrafts,
@@ -39,6 +49,7 @@ import type { WorkshopDraft } from "@/lib/workshop-drafts";
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  api.getWorkshopScenario.mockImplementation(async () => ({ available: false, enabled: false }));
 });
 
 const d = (p: Partial<WorkshopDraft> = {}): WorkshopDraft => ({
@@ -232,5 +243,52 @@ describe("WorkshopDrafts", () => {
     fireEvent.click(screen.getByTestId("workshop-open-plan"));
     expect(onOpenPlan).toHaveBeenCalled();
     expect(screen.getByText("Ещё не собран")).toBeTruthy();
+  });
+
+  it("«Сделать сценарные ролики»: hidden without samples, off by default, makes story drafts when on", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    wrap(vi.fn(), vi.fn(), undefined, [backing]);
+    await screen.findByTestId("workshop-make");
+    expect(screen.queryByTestId("workshop-scenario-toggle")).toBeNull();
+    cleanup();
+
+    api.getWorkshopScenario.mockImplementation(async () => ({ available: true, enabled: false }));
+    const story = d({
+      style: "scenario",
+      hookText: "Абзац один.\n\nАбзац два.\n\nАбзац три…",
+      caption: "ЗАГОЛОВОК",
+      codeWord: "",
+      reward: "",
+    });
+    api.makeScenarioDrafts.mockResolvedValue({ ok: true, drafts: [story] });
+    const onMade = vi.fn();
+    wrap(vi.fn(), vi.fn(), undefined, [backing], onMade);
+    const toggle = await screen.findByTestId("workshop-scenario-toggle");
+    expect(toggle.textContent).toContain("Сделать сценарные ролики");
+    const box = screen.getByRole("checkbox");
+    expect(box.getAttribute("data-state")).toBe("unchecked");
+    fireEvent.click(box);
+    await waitFor(() =>
+      expect(api.setWorkshopScenario).toHaveBeenCalledWith({ data: { enabled: true } }),
+    );
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.makeScenarioDrafts).toHaveBeenCalled());
+    expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
+    expect(api.makeScenarioDrafts.mock.calls[0]![0].data.items[0].path).toBe("u/a.mp4");
+    await waitFor(() => expect(onMade).toHaveBeenCalled());
+    expect(await screen.findByTestId("workshop-scenario-badge")).toBeTruthy();
+    expect(
+      (screen.getByLabelText("Текст на видео - 3 абзаца") as HTMLTextAreaElement).value,
+    ).toContain("Абзац два.");
+    expect(screen.queryByLabelText("Кодовое слово")).toBeNull();
+  });
+
+  it("story drafts are not hidden when the toggle is off", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      drafts: [d({ style: "scenario", hookText: "А.\n\nБ.\n\nВ…", codeWord: "", reward: "" })],
+    });
+    wrap();
+    expect(await screen.findByTestId("workshop-scenario-badge")).toBeTruthy();
   });
 });

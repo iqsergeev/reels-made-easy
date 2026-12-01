@@ -26,9 +26,10 @@ import {
   type WorkshopDraft,
   type WorkshopDraftRow,
 } from "./workshop-drafts";
+import { cleanScenarioText } from "./scenario-samples";
 
 const COLUMNS =
-  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done";
+  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
 
 const ID = z.string().uuid();
 
@@ -217,8 +218,19 @@ export const updateWorkshopDraft = createServerFn({ method: "POST" })
       data,
       context,
     }): Promise<{ ok: true; draft: WorkshopDraft } | { ok: false; error: string }> => {
-      const patch = cleanDraftPatch(data);
       const db = await admin();
+      // Сценарная заготовка (0057) хранит 3 абзаца через пустую строку - чистим по её правилам.
+      const { data: current } = await db
+        .from("workshop_drafts")
+        .select("reel_style")
+        .eq("id", data.id)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      const style =
+        (current as { reel_style?: string } | null)?.reel_style === "scenario"
+          ? "scenario"
+          : "simple";
+      const patch = cleanDraftPatch(data, style);
       const { data: row, error } = await db
         .from("workshop_drafts")
         .update({ ...patch, last_error: null, updated_at: new Date().toISOString() })
@@ -313,14 +325,32 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
 
     const { queueRegularReelBatch } = await import("./reel-batches.functions");
     let built = 0;
-    const chunks = buildChunks(rows, WORKSHOP_BUILD_CHUNK);
+    // Сценарные (0057) и обычные заготовки - разные партии: у партии один вид роликов.
+    const scenarioRows = rows.filter((r) => r.reel_style === "scenario");
+    const simpleRows = rows.filter((r) => r.reel_style !== "scenario");
+    const chunks = [
+      ...buildChunks(simpleRows, WORKSHOP_BUILD_CHUNK),
+      ...buildChunks(scenarioRows, WORKSHOP_BUILD_CHUNK),
+    ].filter((c) => c.length);
     for (const [i, chunk] of chunks.entries()) {
+      const scenario = chunk[0]?.reel_style === "scenario";
       const res = await queueRegularReelBatch({
         supabase: context.supabase as never,
         userId,
         niche: data.niche,
         lang: data.lang,
+        ...(scenario ? { style: "scenario" as const } : {}),
         assets: chunk.map((r) => {
+          if (scenario) {
+            return {
+              path: r.object_path,
+              name: r.file_name,
+              size: Number(r.file_size),
+              contentType: r.content_type,
+              hookText: cleanScenarioText(r.hook_text),
+              scenarioCaption: cleanCaption(r.caption),
+            };
+          }
           const word = r.code_word ?? "";
           const reward = r.code_word_reward ?? "";
           const caption = cleanCaption(r.caption);
@@ -397,6 +427,7 @@ export const fillWorkshopDrafts = createServerFn({ method: "POST" })
       .eq("user_id", userId)
       .eq("status", "draft")
       .eq("autofill_done", false)
+      .neq("reel_style", "scenario")
       .order("created_at", { ascending: true })
       .limit(WORKSHOP_AUTOFILL_BATCH);
     if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };

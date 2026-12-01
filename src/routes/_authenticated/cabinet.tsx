@@ -72,14 +72,25 @@ import {
 } from "@/lib/instagram-music";
 import { claimReferral } from "@/lib/referral.functions";
 import { getInstagramReelsMode, saveInstagramReelsMode } from "@/lib/instagram-trial.functions";
-import { DEFAULT_REELS_SETTING, type InstagramReelsModeApi, type InstagramReelsSetting } from "@/lib/instagram-trial";
-import { ReelsModeApiContext, ReelsModeDefaultContext } from "@/components/cabinet/reels-mode-context";
+import {
+  DEFAULT_REELS_SETTING,
+  type InstagramReelsModeApi,
+  type InstagramReelsSetting,
+} from "@/lib/instagram-trial";
+import {
+  ReelsModeApiContext,
+  ReelsModeDefaultContext,
+} from "@/components/cabinet/reels-mode-context";
 import { getAutopilotMusic, saveAutopilotMusic } from "@/lib/autopilot-music.functions";
 import { DEFAULT_AUTOPILOT_MUSIC, type AutopilotMusicSetting } from "@/lib/autopilot-music";
 import { AutopilotMusicApiContext } from "@/components/cabinet/autopilot-music-context";
 import { AutopilotReelTypeApiContext } from "@/components/cabinet/autopilot-reel-type-context";
 import { getAutopilotReelType, saveAutopilotReelType } from "@/lib/autopilot-reel-type.functions";
-import { DEFAULT_AUTOPILOT_REEL_TYPE, type AutopilotReelType, type AutopilotReelTypeApi } from "@/lib/autopilot-reel-type";
+import {
+  DEFAULT_AUTOPILOT_REEL_TYPE,
+  type AutopilotReelType,
+  type AutopilotReelTypeApi,
+} from "@/lib/autopilot-reel-type";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
 import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import {
@@ -108,7 +119,14 @@ import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { VideoCutsStudio } from "@/components/cabinet/VideoCutsStudio";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
 import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
-import { NO_FEATURES, VIEW_AS_USER_KEY, effectiveFeatures, parseViewAs, type UserFeatures, type ViewAsMode } from "@/lib/user-features";
+import {
+  NO_FEATURES,
+  VIEW_AS_USER_KEY,
+  effectiveFeatures,
+  parseViewAs,
+  type UserFeatures,
+  type ViewAsMode,
+} from "@/lib/user-features";
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { useT } from "@/lib/cabinet-i18n";
@@ -129,7 +147,11 @@ import {
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
 import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/TelegramConnect";
-import { cabinetSectionSearch, parseCabinetSection, type CabinetSection } from "@/lib/cabinet-section";
+import {
+  cabinetSectionSearch,
+  parseCabinetSection,
+  type CabinetSection,
+} from "@/lib/cabinet-section";
 import {
   FUNNEL_START,
   clearFunnel,
@@ -143,7 +165,10 @@ import {
 import { currentPlan, DEMO_REELS, SUBSCRIPTION_PRICE, type Plan } from "@/lib/plan";
 import { startAddonCheckout } from "@/lib/account-addons.functions";
 import type { PublishAccess } from "@/lib/account-addons";
-import { PublishAccessContext, type PublishAccessUi } from "@/components/cabinet/publish-access-context";
+import {
+  PublishAccessContext,
+  type PublishAccessUi,
+} from "@/components/cabinet/publish-access-context";
 import type { MultiAccountsUi, SocialAddonState } from "@/lib/social-networks";
 import { cn } from "@/lib/utils";
 import {
@@ -169,10 +194,21 @@ import { nicheDisplayLabel } from "@/lib/niche-label";
 import { UnpackBanner, UnpackGateCard, UnpackScreen } from "@/components/cabinet/UnpackScreen";
 import { getUnpack } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
-import { KeywordBotWordsContext, type KeywordBotWords } from "@/components/cabinet/keyword-bots/words-context";
+import {
+  KeywordBotWordsContext,
+  type KeywordBotWords,
+} from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
-import { WorkshopProductGrid, WorkshopProductSwitcher } from "@/components/cabinet/WorkshopProducts";
-import { readWorkshopProduct, saveWorkshopProduct, type WorkshopProduct } from "@/lib/workshop-products";
+import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
+import {
+  WorkshopProductGrid,
+  WorkshopProductSwitcher,
+} from "@/components/cabinet/WorkshopProducts";
+import {
+  readWorkshopProduct,
+  saveWorkshopProduct,
+  type WorkshopProduct,
+} from "@/lib/workshop-products";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 
@@ -273,10 +309,18 @@ function CabinetPage() {
   const [facebook, setFacebook] = useState<{ pageName: string } | null>(null);
   const [autopostActive, setAutopostActive] = useState(false);
   /** Доплата за аккаунт автопубликации (0039): включена ли и что оплачено. */
-  const [addons, setAddons] = useState<PublishAccess>({ enforced: false, accounts: {}, byAccount: {} });
+  const [addons, setAddons] = useState<PublishAccess>({
+    enforced: false,
+    accounts: {},
+    byAccount: {},
+  });
   /** Ключ занятости и итога оплаты: сеть (основной аккаунт) или id аккаунта Zernio. */
   const [addonBusy, setAddonBusy] = useState<string | null>(null);
-  const [addonNotice, setAddonNotice] = useState<{ network: string | null; kind: "ok" | "error"; text: string } | null>(null);
+  const [addonNotice, setAddonNotice] = useState<{
+    network: string | null;
+    kind: "ok" | "error";
+    text: string;
+  } | null>(null);
   /** Все аккаунты Instagram и TikTok (0046). */
   const [socialAccounts, setSocialAccounts] = useState<SocialAccountItem[]>([]);
   const [socialAccountsPersistable, setSocialAccountsPersistable] = useState(false);
@@ -307,15 +351,24 @@ function CabinetPage() {
   const [profilePart, setProfilePart] = useState<"profile" | "socials">("profile");
   const SOCIAL_SECTIONS: readonly ProfileSection[] = ["instagram", "tiktok", "facebook"];
   useEffect(() => {
-    if (profileFocus) setProfilePart(SOCIAL_SECTIONS.includes(profileFocus) ? "socials" : "profile");
+    if (profileFocus)
+      setProfilePart(SOCIAL_SECTIONS.includes(profileFocus) ? "socials" : "profile");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsFocus, setSettingsFocus] = useState<"email" | "password" | "direction" | "language" | null>(null);
+  const [settingsFocus, setSettingsFocus] = useState<
+    "email" | "password" | "direction" | "language" | null
+  >(null);
   const [autopilotSheet, setAutopilotSheet] = useState(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
-  type SocialStatus = { busy: boolean; error: "connect" | "disconnect" | null; errorText: string | null };
-  const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>({});
+  type SocialStatus = {
+    busy: boolean;
+    error: "connect" | "disconnect" | null;
+    errorText: string | null;
+  };
+  const [socialStatus, setSocialStatus] = useState<Partial<Record<SocialNetworkId, SocialStatus>>>(
+    {},
+  );
   const patchSocial = (id: SocialNetworkId, patch: Partial<SocialStatus>) =>
     setSocialStatus((prev) => ({
       ...prev,
@@ -382,12 +435,15 @@ function CabinetPage() {
   const [reelsEditable, setReelsEditable] = useState<boolean | null>(null);
   const readAutopilotMusic = useServerFn(getAutopilotMusic);
   const writeAutopilotMusic = useServerFn(saveAutopilotMusic);
-  const [autopilotMusic, setAutopilotMusic] = useState<AutopilotMusicSetting>(DEFAULT_AUTOPILOT_MUSIC);
+  const [autopilotMusic, setAutopilotMusic] =
+    useState<AutopilotMusicSetting>(DEFAULT_AUTOPILOT_MUSIC);
   const [autopilotMusicEditable, setAutopilotMusicEditable] = useState<boolean | null>(null);
   /** Какие ролики собирает автопилот (0041): простые, сценарные или по очереди. */
   const readAutopilotReelType = useServerFn(getAutopilotReelType);
   const writeAutopilotReelType = useServerFn(saveAutopilotReelType);
-  const [autopilotReelType, setAutopilotReelType] = useState<AutopilotReelType>(DEFAULT_AUTOPILOT_REEL_TYPE);
+  const [autopilotReelType, setAutopilotReelType] = useState<AutopilotReelType>(
+    DEFAULT_AUTOPILOT_REEL_TYPE,
+  );
   const [autopilotReelTypeEditable, setAutopilotReelTypeEditable] = useState<boolean | null>(null);
   const [progress, setProgress] = useState(0);
   const [realPlan, setPlan] = useState<Plan>("demo");
@@ -455,7 +511,9 @@ function CabinetPage() {
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
   const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
   /** Продукт «Цеха» (1.166): undefined - ещё не прочитали из браузера, null - сетка продуктов. */
-  const [workshopProduct, setWorkshopProduct] = useState<WorkshopProduct | null | undefined>(undefined);
+  const [workshopProduct, setWorkshopProduct] = useState<WorkshopProduct | null | undefined>(
+    undefined,
+  );
   useEffect(() => setWorkshopProduct(readWorkshopProduct()), []);
   const chooseWorkshopProduct = (product: WorkshopProduct | null) => {
     setWorkshopProduct(product);
@@ -465,7 +523,8 @@ function CabinetPage() {
   /** Общий блок «Ваши подложки» над вкладками: грузим, как только открыли «Студию». */
   const [studioSeen, setStudioSeen] = useState(false);
   useEffect(() => {
-    if (loaded && (isReelsScreen(screen) || screen === "onboard" || screen === "chat")) setStudioSeen(true);
+    if (loaded && (isReelsScreen(screen) || screen === "onboard" || screen === "chat"))
+      setStudioSeen(true);
   }, [loaded, screen]);
 
   useEffect(() => {
@@ -528,7 +587,8 @@ function CabinetPage() {
     setAutopilotPending((res.pendingLeft ?? 0) > 0);
     if (res.paymentRequired) setAutopilotNotice(t.backings.autopilotNeedPay);
     else if (res.error) setAutopilotNotice(res.error);
-    else if ((res.leftover ?? 0) > 0) setAutopilotNotice(t.backings.autopilotLeft(res.leftover ?? 0));
+    else if ((res.leftover ?? 0) > 0)
+      setAutopilotNotice(t.backings.autopilotLeft(res.leftover ?? 0));
     else setAutopilotNotice(null);
     if ((res.queued ?? 0) > 0) void refresh(true);
   };
@@ -556,23 +616,22 @@ function CabinetPage() {
     }
   };
 
-  const autopilotPanel =
-    galleryAutopilotPersistable
-      ? {
-          enabled: galleryAutopilot && autopilotUnlocked,
-          locked: !autopilotUnlocked,
-          available: true,
-          tomorrowReady,
-          tomorrowNeeded,
-          shortage: autopilotShortage,
-          funnelOnly: autopilotFunnelOnly,
-          // Демо израсходовано: автопилот включён, но собирать не будет, пока нет подписки.
-          waitingForPlan: paymentRequired && plan !== "active",
-          busy: autopilotBusy,
-          notice: autopilotNotice,
-          onToggle: (enabled: boolean) => void changeAutopilot(enabled),
-        }
-      : undefined;
+  const autopilotPanel = galleryAutopilotPersistable
+    ? {
+        enabled: galleryAutopilot && autopilotUnlocked,
+        locked: !autopilotUnlocked,
+        available: true,
+        tomorrowReady,
+        tomorrowNeeded,
+        shortage: autopilotShortage,
+        funnelOnly: autopilotFunnelOnly,
+        // Демо израсходовано: автопилот включён, но собирать не будет, пока нет подписки.
+        waitingForPlan: paymentRequired && plan !== "active",
+        busy: autopilotBusy,
+        notice: autopilotNotice,
+        onToggle: (enabled: boolean) => void changeAutopilot(enabled),
+      }
+    : undefined;
 
   useEffect(() => {
     if (backingStore.lastAutopilot) applyAutopilotResult(backingStore.lastAutopilot);
@@ -637,14 +696,19 @@ function CabinetPage() {
   }, [claimRef]);
 
   const networkName = (id: SocialNetworkId) =>
-    id === "facebook" ? t.calendar.networkFacebook : id === "tiktok" ? t.calendar.networkTiktok : t.calendar.networkInstagram;
+    id === "facebook"
+      ? t.calendar.networkFacebook
+      : id === "tiktok"
+        ? t.calendar.networkTiktok
+        : t.calendar.networkInstagram;
 
   /** Понятный текст ошибки подключения по коду Zernio. */
   const connectErrorText = (id: SocialNetworkId, code: string): string => {
     const e = t.socials.connectErrors;
     if (code === "multi_paid") return t.socials.multiPaid;
     const kind = connectErrorKind(code);
-    if (kind === "duplicate") return id === "facebook" ? e.duplicateFacebook : e.duplicate(networkName(id));
+    if (kind === "duplicate")
+      return id === "facebook" ? e.duplicateFacebook : e.duplicate(networkName(id));
     if (kind === "limit") return e.limit;
     if (kind === "cancelled") return e.cancelled;
     if (kind === "mismatch") return e.mismatch;
@@ -732,7 +796,11 @@ function CabinetPage() {
       if (kind === "duplicate" || ret.error === "code_already_redeemed") {
         patchSocial(id, { busy: true });
         if (id === "tiktok") {
-          patchSocial(id, { busy: false, error: "connect", errorText: connectErrorText(id, ret.error) });
+          patchSocial(id, {
+            busy: false,
+            error: "connect",
+            errorText: connectErrorText(id, ret.error),
+          });
           return;
         }
         void relinkAccount({ data: { platform: id } })
@@ -744,10 +812,19 @@ function CabinetPage() {
             patchSocial(id, {
               busy: false,
               error: ret.error === "code_already_redeemed" && res.ok ? null : "connect",
-              errorText: ret.error === "code_already_redeemed" && res.ok ? null : connectErrorText(id, ret.error),
+              errorText:
+                ret.error === "code_already_redeemed" && res.ok
+                  ? null
+                  : connectErrorText(id, ret.error),
             });
           })
-          .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: connectErrorText(id, ret.error) }));
+          .catch(() =>
+            patchSocial(id, {
+              busy: false,
+              error: "connect",
+              errorText: connectErrorText(id, ret.error),
+            }),
+          );
         return;
       }
       patchSocial(id, { error: "connect", errorText: connectErrorText(id, ret.error) });
@@ -802,7 +879,14 @@ function CabinetPage() {
       .catch(() => patchSocial(id, { busy: false, error: "connect", errorText: null }));
     // patchSocial/connectErrorText берут только стабильные setState и словарь.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishConnect, finishFbConnect, finishTtConnect, readSocialLinks, relinkAccount, listConnectOptions]);
+  }, [
+    finishConnect,
+    finishFbConnect,
+    finishTtConnect,
+    readSocialLinks,
+    relinkAccount,
+    listConnectOptions,
+  ]);
 
   /**
    * «Подключить» Instagram или Facebook: OAuth Zernio открываем в новой вкладке
@@ -818,7 +902,9 @@ function CabinetPage() {
     patchSocial(platform, { busy: true, error: null, errorText: null });
     try {
       const mode = await openConnectTab(async () => {
-        const res = await startConnect({ data: { origin: window.location.origin, from, loginMethod, platform, another } });
+        const res = await startConnect({
+          data: { origin: window.location.origin, from, loginMethod, platform, another },
+        });
         if (!res.ok) throw new Error(res.error);
         return res.url;
       }, window);
@@ -832,12 +918,18 @@ function CabinetPage() {
         busy: false,
         error: "connect",
         errorText:
-          code === "limit" ? t.socials.connectErrors.limit : code === "multi_paid" ? t.socials.multiPaid : null,
+          code === "limit"
+            ? t.socials.connectErrors.limit
+            : code === "multi_paid"
+              ? t.socials.multiPaid
+              : null,
       });
     }
   };
-  const connectInstagram = (from: ConnectFrom = "profile", loginMethod: "instagram" | "facebook" = "instagram") =>
-    connectNetwork("instagram", from, loginMethod);
+  const connectInstagram = (
+    from: ConnectFrom = "profile",
+    loginMethod: "instagram" | "facebook" = "instagram",
+  ) => connectNetwork("instagram", from, loginMethod);
 
   /** Вернулись на вкладку после подключения в новой вкладке: свежие статусы и проба музыки без кеша. */
   useEffect(() => {
@@ -858,8 +950,14 @@ function CabinetPage() {
           setSocialStatus((prev) => {
             const next = { ...prev };
             for (const id of ["instagram", "facebook", "tiktok"] as const) {
-              const connectedNow = id === "instagram" ? links.instagram : id === "tiktok" ? links.tiktok : links.facebook;
-              if (connectedNow && next[id]?.error === "connect") next[id] = { busy: false, error: null, errorText: null };
+              const connectedNow =
+                id === "instagram"
+                  ? links.instagram
+                  : id === "tiktok"
+                    ? links.tiktok
+                    : links.facebook;
+              if (connectedNow && next[id]?.error === "connect")
+                next[id] = { busy: false, error: null, errorText: null };
             }
             return next;
           });
@@ -1037,7 +1135,9 @@ function CabinetPage() {
   /** Автопилот публикует (или нет) в этот аккаунт. */
   const toggleAccountAutopilot = async (accountId: string, on: boolean) => {
     const before = socialAccounts;
-    setSocialAccounts((prev) => prev.map((item) => (item.id === accountId ? { ...item, autopilot: on } : item)));
+    setSocialAccounts((prev) =>
+      prev.map((item) => (item.id === accountId ? { ...item, autopilot: on } : item)),
+    );
     setAccountBusy(accountId);
     try {
       const res = await writeAccountAutopilot({ data: { accountId, on } });
@@ -1141,146 +1241,163 @@ function CabinetPage() {
    * Ниша, статусы партий и готовые ролики из базы. pickScreen — выбрать экран по
    * статусу: в работе → «queued», есть готовая → «done», иначе загрузка или онбординг.
    */
-  const refresh = useCallback(async (pickScreen: boolean) => {
-    setRefreshing(true);
-    try {
-      const [st, session] = await Promise.all([loadState(), supabase.auth.getSession()]);
-      userIdRef.current = session.data.session?.user.id ?? null;
-      setPlan(st.plan);
-      setFeatures(st.features ?? NO_FEATURES);
-      setBatch(st.readyBatch);
-      setLatest(st.batch);
-      setOutputs(st.outputs);
-      setTotalOutputs(st.totalOutputs);
-      setReadyReels(st.readyReels ?? 0);
-      setPaymentRequired(st.paymentRequired);
-      setDemoRemaining(st.remainingDemoVideos);
-      setQueue(st.queue);
-      setActiveBatches(st.activeBatches);
-      setInstagram(st.instagram);
-      setTiktok(st.tiktok);
-      setFacebook(st.facebook);
-      setAutopostActive(st.autopostActive);
-      setAddons(st.addons ?? { enforced: false, accounts: {}, byAccount: {} });
-      setSocialAccounts(st.socialAccounts ?? []);
-      setSocialAccountsPersistable(Boolean(st.socialAccountsPersistable));
-      setSubscriptionExpiresAt(st.subscriptionExpiresAt);
-      setCalendarItems(st.calendar);
-      setPostingSlots(st.postingSlots);
-      setPostingSlotsEditable(st.postingSlotsEditable);
-      setCalendarCaptionEditable(st.calendarCaptionEditable);
-      setCalendarRewardEditable(st.calendarRewardEditable);
-      setGalleryAutopilotOn(Boolean(st.galleryAutopilot));
-      setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
-      setAutopilotUnlocked(Boolean(st.autopilotUnlocked));
-      setTomorrowReady(st.tomorrowReady ?? 0);
-      setTomorrowNeeded(st.tomorrowNeeded ?? 0);
-      setAutopilotShortage((st.autopilotShortage ?? 0) > 0);
-      setAutopilotFunnelOnly(Boolean(st.autopilotFunnelOnly));
-      setAutopilotPending(Boolean(st.autopilotPending));
-      setLoadError(false);
-      if (isNicheId(st.niche)) {
-        const savedNiche = st.niche;
-        setBrief((b) =>
-          b.niche ? b : { ...b, niche: savedNiche, nicheSubtype: st.nicheSubtype ?? "" },
-        );
-      }
-      if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
-      if (st.codeWordReward) setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
-      // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
-      setBrief((b) => ({
-        ...b,
-        codeWordMode: st.codeWordMode,
-        about: b.about || st.brief.about,
-        site: b.site || st.brief.site,
-        product: b.product || st.brief.product,
-        audience: b.audience || st.brief.audience,
-        tone: b.about || b.product ? b.tone : st.brief.tone,
-        notes: b.notes.length ? b.notes : st.brief.notes,
-      }));
-      const ig = igReturnRef.current ?? (connectPickRef.current
-        ? { from: connectPickRef.current.from, ok: true as const, platform: connectPickRef.current.platform, accountId: "pending", username: "" }
-        : null);
-      const savedFunnel = pickScreen ? readFunnel(storage(), userIdRef.current) : null;
-      const funnelCtx = {
-        activeBatches: st.activeBatches.length,
-        readyId: st.readyBatch?.id ?? null,
-        latestId: st.batch?.id ?? null,
-        latestStatus: st.batch?.status ?? null,
-      };
-      if (pickScreen && ig) {
-        // Только что вернулись с Instagram: воронка, если она не пройдена, иначе раздел Instagram в «Профиле».
-        // Пока ждём выбор страницы, воронку не открываем.
-        igReturnRef.current = null;
-        const selecting = Boolean(connectPickRef.current);
-        const inFunnel =
-          !selecting &&
-          ig.from === "onboard" &&
-          shouldEnterFunnel({
+  const refresh = useCallback(
+    async (pickScreen: boolean) => {
+      setRefreshing(true);
+      try {
+        const [st, session] = await Promise.all([loadState(), supabase.auth.getSession()]);
+        userIdRef.current = session.data.session?.user.id ?? null;
+        setPlan(st.plan);
+        setFeatures(st.features ?? NO_FEATURES);
+        setBatch(st.readyBatch);
+        setLatest(st.batch);
+        setOutputs(st.outputs);
+        setTotalOutputs(st.totalOutputs);
+        setReadyReels(st.readyReels ?? 0);
+        setPaymentRequired(st.paymentRequired);
+        setDemoRemaining(st.remainingDemoVideos);
+        setQueue(st.queue);
+        setActiveBatches(st.activeBatches);
+        setInstagram(st.instagram);
+        setTiktok(st.tiktok);
+        setFacebook(st.facebook);
+        setAutopostActive(st.autopostActive);
+        setAddons(st.addons ?? { enforced: false, accounts: {}, byAccount: {} });
+        setSocialAccounts(st.socialAccounts ?? []);
+        setSocialAccountsPersistable(Boolean(st.socialAccountsPersistable));
+        setSubscriptionExpiresAt(st.subscriptionExpiresAt);
+        setCalendarItems(st.calendar);
+        setPostingSlots(st.postingSlots);
+        setPostingSlotsEditable(st.postingSlotsEditable);
+        setCalendarCaptionEditable(st.calendarCaptionEditable);
+        setCalendarRewardEditable(st.calendarRewardEditable);
+        setGalleryAutopilotOn(Boolean(st.galleryAutopilot));
+        setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
+        setAutopilotUnlocked(Boolean(st.autopilotUnlocked));
+        setTomorrowReady(st.tomorrowReady ?? 0);
+        setTomorrowNeeded(st.tomorrowNeeded ?? 0);
+        setAutopilotShortage((st.autopilotShortage ?? 0) > 0);
+        setAutopilotFunnelOnly(Boolean(st.autopilotFunnelOnly));
+        setAutopilotPending(Boolean(st.autopilotPending));
+        setLoadError(false);
+        if (isNicheId(st.niche)) {
+          const savedNiche = st.niche;
+          setBrief((b) =>
+            b.niche ? b : { ...b, niche: savedNiche, nicheSubtype: st.nicheSubtype ?? "" },
+          );
+        }
+        if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
+        if (st.codeWordReward)
+          setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
+        // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
+        setBrief((b) => ({
+          ...b,
+          codeWordMode: st.codeWordMode,
+          about: b.about || st.brief.about,
+          site: b.site || st.brief.site,
+          product: b.product || st.brief.product,
+          audience: b.audience || st.brief.audience,
+          tone: b.about || b.product ? b.tone : st.brief.tone,
+          notes: b.notes.length ? b.notes : st.brief.notes,
+        }));
+        const ig =
+          igReturnRef.current ??
+          (connectPickRef.current
+            ? {
+                from: connectPickRef.current.from,
+                ok: true as const,
+                platform: connectPickRef.current.platform,
+                accountId: "pending",
+                username: "",
+              }
+            : null);
+        const savedFunnel = pickScreen ? readFunnel(storage(), userIdRef.current) : null;
+        const funnelCtx = {
+          activeBatches: st.activeBatches.length,
+          readyId: st.readyBatch?.id ?? null,
+          latestId: st.batch?.id ?? null,
+          latestStatus: st.batch?.status ?? null,
+        };
+        if (pickScreen && ig) {
+          // Только что вернулись с Instagram: воронка, если она не пройдена, иначе раздел Instagram в «Профиле».
+          // Пока ждём выбор страницы, воронку не открываем.
+          igReturnRef.current = null;
+          const selecting = Boolean(connectPickRef.current);
+          const inFunnel =
+            !selecting &&
+            ig.from === "onboard" &&
+            shouldEnterFunnel({
+              saved: savedFunnel,
+              niche: st.niche,
+              hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
+            });
+          if (inFunnel) {
+            setFunnel(
+              adjustFunnelForTier(
+                resumeFunnel(savedFunnel, funnelCtx),
+                st.plan === "active",
+                Boolean(st.niche),
+              ),
+            );
+            setScreen("chat");
+          } else {
+            setScreen("profile");
+            setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
+          }
+        } else if (pickScreen && !openSettings.current) {
+          // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
+          const openDay = parseCalendarDay(window.location.search);
+          const openSectionParam = parseCabinetSection(window.location.search);
+          const enterFunnel = shouldEnterFunnel({
             saved: savedFunnel,
             niche: st.niche,
             hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
           });
-        if (inFunnel) {
-          setFunnel(
-            adjustFunnelForTier(
-              resumeFunnel(savedFunnel, funnelCtx),
-              st.plan === "active",
-              Boolean(st.niche),
-            ),
+          const canOpenCabinet = Boolean(
+            st.niche || st.batch || st.readyBatch || st.calendar.length || st.activeBatches.length,
           );
-          setScreen("chat");
-        } else {
-          setScreen("profile");
-          setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
+          // Начатая старая воронка (подложки, хуки, сборка) - продолжаем её. Новый пользователь - сразу в чат:
+          // знакомство, хуки, ролики живут там. Подписка - отдельный раздел по ?section=subscription.
+          const funnelStarted = Boolean(
+            savedFunnel &&
+            (savedFunnel.paths.length > 0 ||
+              (savedFunnel.step !== "niche" && savedFunnel.step !== "backings")),
+          );
+          if (enterFunnel && !funnelStarted && !openSectionParam) {
+            setScreen("chat");
+          } else if (openDay && canOpenCabinet) {
+            setLibraryTab("calendar");
+            setScreen("calendar");
+          } else if (openSectionParam === "mediaplan" || openSectionParam === "library") {
+            // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
+            setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
+            setScreen("calendar");
+          } else if (openSectionParam) {
+            // ?section=subscription или ?section=referral - отдельный раздел кабинета.
+            setScreen(openSectionParam);
+          }
+          // Главный экран кабинета - чат: и для новых, и для тех, кто уже собирал ролики.
+          else setScreen("chat");
         }
-      } else if (pickScreen && !openSettings.current) {
-        // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
-        const openDay = parseCalendarDay(window.location.search);
-        const openSectionParam = parseCabinetSection(window.location.search);
-        const enterFunnel = shouldEnterFunnel({
-          saved: savedFunnel,
-          niche: st.niche,
-          hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
-        });
-        const canOpenCabinet = Boolean(
-          st.niche || st.batch || st.readyBatch || st.calendar.length || st.activeBatches.length,
-        );
-        // Начатая старая воронка (подложки, хуки, сборка) - продолжаем её. Новый пользователь - сразу в чат:
-        // знакомство, хуки, ролики живут там. Подписка - отдельный раздел по ?section=subscription.
-        const funnelStarted = Boolean(savedFunnel && (savedFunnel.paths.length > 0 || savedFunnel.step !== "niche" && savedFunnel.step !== "backings"));
-        if (enterFunnel && !funnelStarted && !openSectionParam) {
-          setScreen("chat");
-        } else if (openDay && canOpenCabinet) {
-          setLibraryTab("calendar");
-          setScreen("calendar");
-        } else if (openSectionParam === "mediaplan" || openSectionParam === "library") {
-          // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
-          setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
-          setScreen("calendar");
-        } else if (openSectionParam) {
-          // ?section=subscription или ?section=referral - отдельный раздел кабинета.
-          setScreen(openSectionParam);
-        }
-        // Главный экран кабинета - чат: и для новых, и для тех, кто уже собирал ролики.
-        else setScreen("chat");
+        openSettings.current = false;
+        setLoaded(true);
+      } catch (e) {
+        console.error("cabinet state failed", e);
+        setLoadError(true);
+      } finally {
+        setRefreshing(false);
       }
-      openSettings.current = false;
-      setLoaded(true);
-    } catch (e) {
-      console.error("cabinet state failed", e);
-      setLoadError(true);
-    } finally {
-      setRefreshing(false);
-    }
-  }, [loadState]);
+    },
+    [loadState],
+  );
 
   /** Ролики чата: читаем один раз после входа, дальше пишем при каждом изменении. */
   useEffect(() => {
     if (!loaded || chatJobsLoaded.current) return;
     chatJobsLoaded.current = true;
     const saved = readChatJobs(storage(), userIdRef.current);
-    if (saved.length) setChatJobs((cur) => [...saved, ...cur.filter((j) => !saved.some((s) => s.key === j.key))]);
+    if (saved.length)
+      setChatJobs((cur) => [...saved, ...cur.filter((j) => !saved.some((s) => s.key === j.key))]);
   }, [loaded]);
   useEffect(() => {
     if (!chatJobsLoaded.current) return;
@@ -1360,7 +1477,12 @@ function CabinetPage() {
         .channel(`reel-batches-${data.user.id}`)
         .on(
           "postgres_changes",
-          { event: "*", schema: "public", table: "reel_batches", filter: `user_id=eq.${data.user.id}` },
+          {
+            event: "*",
+            schema: "public",
+            table: "reel_batches",
+            filter: `user_id=eq.${data.user.id}`,
+          },
           () => refreshAuto(),
         )
         .subscribe();
@@ -1373,7 +1495,10 @@ function CabinetPage() {
 
   /** Бриф в профиль: направление и всё, что нужно генерации хуков следующих партий. */
   const persistBrief = (
-    b: Pick<Brief, "niche" | "nicheSubtype" | "product" | "audience" | "tone" | "about" | "site" | "notes">,
+    b: Pick<
+      Brief,
+      "niche" | "nicheSubtype" | "product" | "audience" | "tone" | "about" | "site" | "notes"
+    >,
   ) => {
     void storeBrief({
       data: {
@@ -1416,7 +1541,8 @@ function CabinetPage() {
             ? "mediaplan"
             : "library"
           : null;
-    const nextUrl = window.location.pathname + cabinetSectionSearch(window.location.search, section);
+    const nextUrl =
+      window.location.pathname + cabinetSectionSearch(window.location.search, section);
     const current = window.location.pathname + window.location.search;
     if (current !== nextUrl) {
       window.history.pushState({ screen: next }, "", nextUrl);
@@ -1476,7 +1602,7 @@ function CabinetPage() {
 
   const startReadyUpload = useRef<(() => void) | null>(null);
 
-    /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
+  /** «Аккаунт» (язык, почта, пароль, документы): из меню кружка в шапке. */
   const openAccountSettings = () => {
     setChangelogOpen(false);
     setSettingsFocus(null);
@@ -1591,14 +1717,24 @@ function CabinetPage() {
   }, [loaded, screen, effectiveStudioKind]);
   const studioTabs = visibleStudioKinds(showTrendExpert);
   /** Новая сборка в «Студии» закрыта до полной распаковки. «Нарезка видео» от неё не зависит. */
-  const studioGated = unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
+  const studioGated =
+    unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
   /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
   /** Вход в «Цех»: сетка продуктов вместо шагов, пока продукт не выбран (1.166). */
-  const workshopEntry = effectiveStudioKind === "regular" && loaded && !cabinetClosed && (screen === "start" || screen === "done");
+  const workshopEntry =
+    effectiveStudioKind === "regular" &&
+    loaded &&
+    !cabinetClosed &&
+    (screen === "start" || screen === "done");
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
   const productGrid = workshopEntry && workshopProduct === null;
   const workshopOn =
-    effectiveStudioKind === "regular" && loaded && !studioGated && !cabinetClosed && (screen === "start" || screen === "done") && !productGrid;
+    effectiveStudioKind === "regular" &&
+    loaded &&
+    !studioGated &&
+    !cabinetClosed &&
+    (screen === "start" || screen === "done") &&
+    !productGrid;
 
   useEffect(() => {
     document.title = t.meta.title;
@@ -1634,13 +1770,21 @@ function CabinetPage() {
         return;
       }
       if (res.ok) {
-        setAddonNotice({ network: key, kind: "ok", text: "assigned" in res ? t.addons.assigned : t.addons.already });
+        setAddonNotice({
+          network: key,
+          kind: "ok",
+          text: "assigned" in res ? t.addons.assigned : t.addons.already,
+        });
         void refreshRef.current?.(false);
       } else {
         setAddonNotice({ network: key, kind: "error", text: t.serverError(res.error) });
       }
     } catch {
-      setAddonNotice({ network: key, kind: "error", text: t.serverError("Не удалось создать оплату, попробуй ещё раз") });
+      setAddonNotice({
+        network: key,
+        kind: "error",
+        text: t.serverError("Не удалось создать оплату, попробуй ещё раз"),
+      });
     }
     setAddonBusy(null);
   };
@@ -1652,19 +1796,28 @@ function CabinetPage() {
       access,
       onPay: () => void payAddon(network),
       busy: addonBusy === network,
-      notice: addonNotice && addonNotice.network === network ? { kind: addonNotice.kind, text: addonNotice.text } : null,
+      notice:
+        addonNotice && addonNotice.network === network
+          ? { kind: addonNotice.kind, text: addonNotice.text }
+          : null,
     };
   };
 
   /** Доплата за конкретный аккаунт (несколько аккаунтов одной сети). */
-  const addonFor = (platform: MultiAccountPlatform, accountId: string): SocialAddonState | undefined => {
+  const addonFor = (
+    platform: MultiAccountPlatform,
+    accountId: string,
+  ): SocialAddonState | undefined => {
     const access = addons.byAccount?.[accountId];
     if (!addons.enforced || !access) return undefined;
     return {
       access,
       onPay: () => void payAddon(platform, accountId),
       busy: addonBusy === accountId,
-      notice: addonNotice && addonNotice.network === accountId ? { kind: addonNotice.kind, text: addonNotice.text } : null,
+      notice:
+        addonNotice && addonNotice.network === accountId
+          ? { kind: addonNotice.kind, text: addonNotice.text }
+          : null,
     };
   };
 
@@ -1685,12 +1838,16 @@ function CabinetPage() {
     onOpenAddons: (network) => openProfile(network),
   };
 
-
   const connectedHandles: HandleAccount[] = uniqueHandles([
-    ...(instagram?.username ? [{ platform: "instagram" as const, username: instagram.username }] : []),
+    ...(instagram?.username
+      ? [{ platform: "instagram" as const, username: instagram.username }]
+      : []),
     ...(tiktok?.username ? [{ platform: "tiktok" as const, username: tiktok.username }] : []),
     ...(facebook?.pageName ? [{ platform: "facebook" as const, username: facebook.pageName }] : []),
-    ...socialAccounts.map((a) => ({ platform: a.platform as HandleAccount["platform"], username: a.username })),
+    ...socialAccounts.map((a) => ({
+      platform: a.platform as HandleAccount["platform"],
+      username: a.username,
+    })),
   ]);
 
   /** Карточка «Открыть в медиаплане» из чата: день медиаплана, один шаг в истории. */
@@ -1699,7 +1856,10 @@ function CabinetPage() {
     stopTimer();
     setScreen("calendar");
     if (typeof window !== "undefined") {
-      const search = calendarDaySearch(cabinetSectionSearch(window.location.search, "mediaplan"), day);
+      const search = calendarDaySearch(
+        cabinetSectionSearch(window.location.search, "mediaplan"),
+        day,
+      );
       window.history.pushState({ calendarDay: day }, "", window.location.pathname + search);
     }
   };
@@ -1723,7 +1883,16 @@ function CabinetPage() {
         // Старая ссылка на день календаря без ?section= - это день медиаплана.
         setLibraryTab("calendar");
         setScreen("calendar");
-      } else setScreen((cur) => (cur === "subscription" || cur === "referral" || cur === "calendar" || cur === "stats" || cur === "unpack" ? "chat" : cur));
+      } else
+        setScreen((cur) =>
+          cur === "subscription" ||
+          cur === "referral" ||
+          cur === "calendar" ||
+          cur === "stats" ||
+          cur === "unpack"
+            ? "chat"
+            : cur,
+        );
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1736,20 +1905,95 @@ function CabinetPage() {
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    { id: "chat", label: t.nav.chat, icon: MessageCircle, active: screen === "chat", onSelect: openChat, accessory: <TelegramMenuStatus /> },
-    { id: "studio", label: t.nav.reels, icon: Wand2, active: isReelsScreen(screen), onSelect: () => openSection("start"), badge: inWorkCount || undefined, group: t.nav.production },
-    { id: "library", label: t.nav.library, icon: Library, active: screen === "calendar" && libraryTab !== "calendar", onSelect: () => { setLibraryTab("ready"); go("calendar", "ready"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
-    { id: "calendar", label: t.nav.calendar, icon: CalendarDays, active: screen === "calendar" && libraryTab === "calendar", onSelect: () => { setLibraryTab("calendar"); go("calendar", "calendar"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
-    { id: "stats", label: t.nav.stats, icon: BarChart3, active: screen === "stats", onSelect: () => { go("stats"); window.scrollTo({ top: 0 }); }, group: t.nav.production },
-    { id: "socials", label: t.nav.socials, icon: Share2, active: screen === "profile" && profilePart === "socials", onSelect: () => { setProfilePart("socials"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
-    { id: "profile", label: t.nav.profile, icon: UserCog, active: screen === "profile" && profilePart !== "socials", onSelect: () => { setProfilePart("profile"); go("profile"); window.scrollTo({ top: 0 }); }, group: t.nav.settings },
+    {
+      id: "chat",
+      label: t.nav.chat,
+      icon: MessageCircle,
+      active: screen === "chat",
+      onSelect: openChat,
+      accessory: <TelegramMenuStatus />,
+    },
+    {
+      id: "studio",
+      label: t.nav.reels,
+      icon: Wand2,
+      active: isReelsScreen(screen),
+      onSelect: () => openSection("start"),
+      badge: inWorkCount || undefined,
+      group: t.nav.production,
+    },
+    {
+      id: "library",
+      label: t.nav.library,
+      icon: Library,
+      active: screen === "calendar" && libraryTab !== "calendar",
+      onSelect: () => {
+        setLibraryTab("ready");
+        go("calendar", "ready");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.production,
+    },
+    {
+      id: "calendar",
+      label: t.nav.calendar,
+      icon: CalendarDays,
+      active: screen === "calendar" && libraryTab === "calendar",
+      onSelect: () => {
+        setLibraryTab("calendar");
+        go("calendar", "calendar");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.production,
+    },
+    {
+      id: "stats",
+      label: t.nav.stats,
+      icon: BarChart3,
+      active: screen === "stats",
+      onSelect: () => {
+        go("stats");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.production,
+    },
+    {
+      id: "socials",
+      label: t.nav.socials,
+      icon: Share2,
+      active: screen === "profile" && profilePart === "socials",
+      onSelect: () => {
+        setProfilePart("socials");
+        go("profile");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.settings,
+    },
+    {
+      id: "profile",
+      label: t.nav.profile,
+      icon: UserCog,
+      active: screen === "profile" && profilePart !== "socials",
+      onSelect: () => {
+        setProfilePart("profile");
+        go("profile");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.settings,
+    },
   ];
   // До конца экспресс-распаковки все разделы, кроме чата, под замком и ведут в чат.
   const navItems: SidebarItem[] = cabinetClosed
     ? sidebarItems.map((it) =>
         it.id === "chat"
           ? it
-          : { ...it, locked: true, lockedHint: t.nav.lockedHint, active: false, onSelect: openExpressUnpack },
+          : {
+              ...it,
+              locked: true,
+              lockedHint: t.nav.lockedHint,
+              active: false,
+              onSelect: openExpressUnpack,
+            },
       )
     : sidebarItems;
   // Прямой адрес закрытого раздела - в чат (там шильдик «Сделай распаковку»).
@@ -1777,755 +2021,940 @@ function CabinetPage() {
 
   return (
     <KeywordBotWordsContext.Provider value={botWords}>
-    <PublishAccessContext.Provider value={publishAccessUi}>
-    <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
-    <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
-    <AutopilotMusicApiContext.Provider value={autopilotMusicEditable ? autopilotMusicApi : null}>
-    <AutopilotReelTypeApiContext.Provider value={autopilotReelTypeEditable ? autopilotReelTypeApi : null}>
-    <div
-      data-testid="cabinet-shell"
-      // Высота - видимая часть экрана над клавиатурой (--vvh), сдвиг (--vvt) - верх видимой области в координатах документа (visualViewport.pageTop), см. visual-viewport.ts.
-      className="absolute inset-x-0 top-[var(--vvt,0px)] flex h-[var(--vvh,100dvh)] max-h-[var(--vvh,100dvh)] flex-col overflow-hidden bg-background text-foreground lg:flex-row"
-    >
-      {/* Общая боковая панель кабинета (как у чатов с ИИ): на компьютере слева во всю высоту
-          и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
-      <CabinetSidebar
-        items={screen === "onboard" || !loaded ? [] : navItems}
-        onBrand={loaded && screen !== "onboard" ? openChat : undefined}
-        footer={
-          <>
-            {loaded && screen !== "onboard" && autopilotPanel ? (
-              <AutopilotHeaderToggle
-                state={autopilotPanel}
-                onToggle={autopilotPanel.onToggle}
-                onOpen={() => setAutopilotSheet(true)}
-                onOpenPlan={openSubscription}
-                showLockedHint
-                className="px-2"
-              />
-            ) : null}
-            {loaded && screen !== "onboard" ? (
-              <InviteFriendButton
-                active={screen === "referral"}
-                locked={cabinetClosed}
-                onClick={cabinetClosed ? openExpressUnpack : openReferral}
-              />
-            ) : null}
-            {viewAsActive ? null : (
-              <OwnerTestBar
-                variant="sidebar"
-                plan={realPlan}
-                onReset={() => {
-                  clearUserChatClientState(userIdRef.current);
-                  window.location.reload();
-                }}
-                onSubscription={() => void refresh(false)}
-                onViewAsUser={features.admin ? () => setViewAs("user") : undefined}
-              />
-            )}
-          </>
-        }
-        account={(collapsed) => (
-          <ProfileMenu collapsed={collapsed} locked={cabinetClosed} onLocked={openExpressUnpack} onAccount={openAccountSettings} onChangelog={openChangelog} onBilling={openSubscription} onPartner={openReferral} />
-        )}
-      />
-
-      <div data-testid="cabinet-column" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
-        <main
-          data-testid="cabinet-main"
-          className={cn(
-            "min-w-0 flex-1",
-            screen === "chat"
-              ? // Чат занимает оставшуюся высоту колонки: поле «Напиши тут» только здесь.
-                "flex h-full min-h-0 w-full flex-col overflow-hidden"
-              : cn(
-                  // Поля чата на других экранах нет - контент идёт до низа, с учётом safe-area.
-                  "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6",
-                ),
-            screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
-          )}
-        >
-          <div className={cn(screen === "chat" && payment !== "none" && "mx-auto max-w-[640px] px-4 pt-4")}>
-            <PaymentBanner state={payment} email={email} onNext={() => go("chat")} />
-          </div>
-          {loaded && (unpackBlocked || cabinetClosed) && screen !== "unpack" && (
-            <div className={cn(screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3")}>
-              <UnpackBanner onOpen={openExpressUnpack} autopilot={galleryAutopilot} compact={screen === "chat"} />
-            </div>
-          )}
-          {loaded && screen === "chat" && (
-            // Часть закреплённой верхней области: сразу под шапкой, без зазора, не прокручивается с сообщениями.
-            <TelegramChatStrip ready={Boolean(unpackGate?.express || unpackGate?.done)} className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-1.5" />
-          )}
-          {connectPick && (
-            <ConnectAccountPicker
-              platform={connectPick.platform}
-              pages={connectPages}
-              loading={connectPagesLoading}
-              error={connectPagesError}
-              submittingId={connectSubmittingId}
-              onCancel={() => {
-                const id = connectPick.platform;
-                setConnectPick(null);
-                connectPickRef.current = null;
-                setConnectPages([]);
-                setConnectPagesError(null);
-                setConnectSubmittingId(null);
-                patchSocial(id, { busy: false, error: "connect", errorText: t.socials.connectErrors.cancelled });
-              }}
-              onSelect={(pageId) => {
-                const pick = connectPick;
-                setConnectSubmittingId(pageId);
-                setConnectPagesError(null);
-                void confirmConnectPage({
-                  data: {
-                    platform: pick.platform,
-                    profileId: pick.profileId,
-                    pageId,
-                    tempToken: pick.tempToken,
-                    origin: window.location.origin,
-                    from: pick.from,
-                    ...(pick.connectToken ? { connectToken: pick.connectToken } : {}),
-                    ...(pick.userProfile ? { userProfile: pick.userProfile } : {}),
-                    ...(pick.scopes ? { scopes: pick.scopes } : {}),
-                  },
-                })
-                  .then((res) => {
-                    if (!res.ok) {
-                      const text =
-                        res.error === "no_pages"
-                          ? t.socials.connectErrors.noPages
-                          : res.error === "mismatch"
-                            ? t.socials.connectErrors.mismatch
-                            : res.error === "expired"
-                              ? t.socials.connectErrors.expired
-                              : t.socials.connectErrors.generic(
-                                  pick.platform === "facebook" ? t.calendar.networkFacebook : t.calendar.networkInstagram,
-                                );
-                      setConnectPagesError(text);
-                      setConnectSubmittingId(null);
-                      return;
-                    }
-                    const finish =
-                      pick.platform === "facebook"
-                        ? finishFbConnect({ data: { accountId: res.accountId } }).then((done) => {
-                            if (!done.ok) throw new Error("finish");
-                            setFacebook({ pageName: done.pageName });
-                          })
-                        : finishConnect({ data: { accountId: res.accountId, infer: false } }).then((done) => {
-                            if (!done.ok) throw new Error("finish");
-                            setInstagram({ username: done.username });
-                          });
-                    return finish.then(() => {
-                      setConnectPick(null);
-                      connectPickRef.current = null;
-                      setConnectPages([]);
-                      setConnectSubmittingId(null);
-                      patchSocial(pick.platform, { busy: false, error: null, errorText: null });
-                    });
-                  })
-                  .catch(() => {
-                    setConnectPagesError(
-                      t.socials.connectErrors.generic(
-                        pick.platform === "facebook" ? t.calendar.networkFacebook : t.calendar.networkInstagram,
-                      ),
-                    );
-                    setConnectSubmittingId(null);
-                  });
-              }}
-            />
-          )}
-          {loaded && (
-            <ReachBuildProgress inWork={reachInWork} processing={reachProcessing} waveTotal={reachWave || null} />
-          )}
-          {loadError && (
-            <div className="mb-6 rounded-lg border border-border bg-card p-5" role="alert">
-              <p className="font-semibold">{t.page.loadErrorTitle}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{t.page.loadErrorText}</p>
-              <Button variant="outline" size="lg" className="mt-4" disabled={refreshing} onClick={() => void refresh(!loaded)}>
-                {t.page.retry}
-              </Button>
-            </div>
-          )}
-          {/* Направление всегда в самом верху «Цеха» (вкладка роликов с заголовками), при любом состоянии. */}
-          {effectiveStudioKind === "regular" && loaded && isReelsScreen(screen) && screen !== "magic" && (
-            <NicheLine nicheLabel={nicheLabel} hasNiche={Boolean(brief.niche)} onOpenNiche={() => setDirectionOpen(true)} />
-          )}
-          {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
-          {workshopEntry && !productGrid && workshopProduct !== undefined && (
-            <WorkshopProductSwitcher
-              value={workshopProduct ?? "backing"}
-              onChange={chooseWorkshopProduct}
-              onAll={() => {
-                chooseWorkshopProduct(null);
-                if (screen !== "start") go("start");
-              }}
-            />
-          )}
-          {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
-          {effectiveStudioKind === "regular" && loaded && !studioGated && !productGrid && (screen === "start" || (screen === "hooks" && clips.length === 0)) && !locked && (
-            <GalleryHooksStep
-              hideNiche
-              nicheLabel={nicheLabel}
-              hasNiche={Boolean(brief.niche)}
-              selected={backingStore.selected}
-              demoRemaining={plan === "active" ? undefined : demoRemaining}
-              onOpenNiche={() => setDirectionOpen(true)}
-              onApply={(next) => {
-                setClips(next);
-                go("hooks");
-              }}
-              {...(autopilotPanel
-                ? {
-                    autopilot: {
-                      ...autopilotPanel,
-                      onEnable: () => void changeAutopilot(true),
-                      onOpen: () => openProfile("autopilot"),
-                    },
-                  }
-                : {})}
-            />
-          )}
-
-          {/* Сборка идёт отдельно от работы: компактная плашка сверху «Цеха», экран не подменяется. */}
-          {loaded && isReelsScreen(screen) && screen !== "magic" && effectiveStudioKind !== "cuts" && (
-            <BuildProgressStrip
-              batches={activeBatches}
-              onOpenLibrary={() => {
-                setLibraryTab("ready");
-                go("calendar", "ready");
-                window.scrollTo({ top: 0 });
-              }}
-            />
-          )}
-
-          {/* Сетка продуктов - под полоской сборки, чтобы идущая сборка была видна сразу. */}
-          {productGrid && <WorkshopProductGrid onOpen={chooseWorkshopProduct} />}
-
-          {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
-              В «Нарезке видео» подложки не нужны - блок не показываем. В «Цехе» они - шаг 1 внутри заготовок. */}
-          {loaded && isReelsScreen(screen) && screen !== "hooks" && screen !== "magic" && effectiveStudioKind !== "cuts" && !workshopOn && !productGrid && (
-            <SharedBackings
-              hideUpload
-              store={backingStore}
-              onUploadMore={
-                screen === "done" && effectiveStudioKind === "regular" && (plan === "active" || demoRemaining > 0)
-                  ? () => startReadyUpload.current?.()
-                  : undefined
-              }
-            />
-          )}
-
-          {loaded && isReelsScreen(screen) && !productGrid && (
-            <StudioTypeTabs
-              value={effectiveStudioKind}
-              onChange={changeStudioKind}
-              reachSoon={loaded && !shown.reach}
-              visibleKinds={studioTabs}
-              hideLead={workshopOn}
-            />
-          )}
-
-          {loaded && studioGated && !productGrid && <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />}
-
-          {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
-          {workshopOn && (
-            <WorkshopDrafts
-              backings={backingStore.backings}
-              backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}
-              selected={backingStore.selected}
-              onMade={() => backingStore.selectedPaths.forEach((path) => backingStore.toggle(path))}
-              brief={brief}
-              activeBatches={activeBatches.length}
-              onQueued={() => {
-                void refresh(false);
-                void reloadBackings();
-              }}
-              onOpenPlan={() => openProfile("plan")}
-            />
-          )}
-
-          {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
-
-          {effectiveStudioKind === "regular" && loaded && !studioGated && !productGrid && screen === "start" && (batch || latest?.status === "failed") && (
-            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-              {latest?.status === "failed" && (
-                <span className="text-destructive">{t.page.lastFailed}</span>
-              )}
-              {batch && (
-                <Button variant="outline" size="sm" onClick={() => go("done")}>{t.page.toReady}</Button>
-              )}
-            </div>
-          )}
-
-          {effectiveStudioKind === "regular" && loaded && !studioGated && !productGrid && screen === "start" && locked && (
-            <DemoPaywall onOpenPlan={() => openProfile("plan")} />
-          )}
-
-
-
-          {effectiveStudioKind === "regular" && loaded && !studioGated && screen === "hooks" && clips.length > 0 && (
-            <HookPreview
-              clips={clips}
-              brief={brief}
-              styles
-              rewardPersistable={calendarRewardEditable}
-              onCodeWord={(patch) => patchBrief(patch)}
-              onQueued={() => {
-                setClips([]);
-                queuedFromGallery();
-              }}
-              onBack={() => {
-                setClips([]);
-                go("start");
-              }}
-            />
-          )}
-
-          {effectiveStudioKind === "regular" && loaded && screen === "queued" &&
-            (activeBatches.length ? (
-              <BatchQueued
-                batches={activeBatches}
-                onNewBatch={() => go("start")}
-                onRefresh={() => void refresh(false)}
-                refreshing={refreshing}
-              />
-            ) : (
-              <section className="max-w-[760px]">
-                <h1 className="text-[32px] leading-tight">{t.page.emptyQueueTitle}</h1>
-                <Button variant="hero" size="xl" className={`mt-6 sm:w-auto ${cabinetCtaClass}`} onClick={() => go("start")}>{t.page.uploadVideo}</Button>
-              </section>
-            ))}
-
-          {effectiveStudioKind === "regular" && screen === "magic" && <MagicStep progress={progress} total={delivered} hooks={hooks} />}
-
-          {effectiveStudioKind === "regular" && screen === "done" && batch && !productGrid && (
-            <BatchReady
-              plan={plan}
-              period={activePeriod}
-              batchId={batch.id}
-              skipped={batch.skippedSources ?? 0}
-              outputs={outputs}
-              totalOutputs={totalOutputs}
-              nicheLabel={nicheLabel}
-              demoRemaining={demoRemaining}
-              autopostActive={autopostActive}
-              instagramConnected={Boolean(instagram)}
-              tiktokConnected={Boolean(tiktok)}
-              onChanged={() => void refresh(false)}
-              onNewBatch={() => go("start")}
-              onOpenProfile={openProfile}
-              onOpenCalendar={() => {
-                setLibraryTab("calendar");
-                go("calendar", "calendar");
-              }}
-              uploadMoreRef={startReadyUpload}
-              renderUpload={(files) => (
-                <StartStep
-                  inline
-                  initialFiles={files}
-                  niche={brief.niche}
-                  mode={plan === "active" ? "full" : "demo"}
-                  demoRemaining={plan === "active" ? undefined : demoRemaining}
-                  codeWord={brief.codeWord}
-                  codeWordMode={brief.codeWordMode}
-                  codeWordReward={brief.codeWordReward}
-                  rewardPersistable={calendarRewardEditable}
-                  onCodeWord={persistCodeWord}
-                  onQueued={queuedFromGallery}
-                  onUploaded={(next) => {
-                    setClips(next);
-                    go("hooks");
-                  }}
-                />
-              )}
-            />
-          )}
-
-          {effectiveStudioKind === "reach" && loaded && isReelsScreen(screen) && showTrendExpert && !shown.reach && <ReachReelsSoon />}
-
-          {effectiveStudioKind === "reach" && loaded && !studioGated && isReelsScreen(screen) && showTrendExpert && shown.reach && (
-            <ReachStudio
-              // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
-              key={plan === "active" ? "reach-active" : "reach-locked"}
-              niche={brief.niche || null}
-              ready={calendarItems.filter((it) => it.kind === "reach" && it.url)}
-              codeWord={brief.codeWord}
-              codeWordMode={brief.codeWordMode}
-              codeWordReward={brief.codeWordReward}
-              rewardPersistable={calendarRewardEditable}
-              onCodeWord={persistCodeWord}
-              onQueued={(count) => {
-                if (count) setOptimisticReach((n) => n + count);
-                void refresh(false);
-              }}
-              backings={backingStore.backings}
-              defaultBacking={backingStore.primary}
-              captionTone={brief.tone}
-              onBackingUsed={backingStore.markUsed}
-              onOpenCalendar={() => {
-                setLibraryTab("calendar");
-                go("calendar", "calendar");
-              }}
-              onOpenPlan={() => openProfile("plan")}
-            />
-          )}
-
-          {effectiveStudioKind === "expert" && loaded && isReelsScreen(screen) && showTrendExpert && <ExpertReelsStub />}
-
-          {effectiveStudioKind === "cuts" && loaded && isReelsScreen(screen) && (
-            // Только по подписке; владелец/админ - без неё (в режиме «как пользователь без подписки» - замок).
-            <VideoCutsStudio
-              locked={plan !== "active" && !(features.admin && !viewAsActive)}
-              onOpenPlan={() => openProfile("plan")}
-              connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
-              slots={postingSlots}
-              music={musicApi}
-              onOpenNetworks={() => openProfile("instagram")}
-              onOpenCalendar={() => {
-                setLibraryTab("calendar");
-                go("calendar", "calendar");
-              }}
-              onCalendarChanged={() => void refresh(false)}
-            />
-          )}
-
-          {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
-
-          {loaded && screen === "calendar" && (
-            <AutopostCalendar
-              tab={libraryTab}
-              loadViews={loadReelViews}
-              onTab={(next) => {
-                setLibraryTab(next);
-                // Адрес раздела меняется вместе с вкладкой (день из «Библиотеки» открывается в медиаплане).
-                const section = next === "calendar" ? "mediaplan" : "library";
-                const url = window.location.pathname + cabinetSectionSearch(window.location.search, section);
-                if (url !== window.location.pathname + window.location.search) {
-                  window.history.replaceState(window.history.state, "", url);
-                }
-              }}
-              items={calendarItems}
-              autopostActive={autopostActive}
-              subscriptionExpiresAt={subscriptionExpiresAt}
-              username={instagram?.username ?? ""}
-              accounts={connectedHandles}
-              onOpenProfile={openProfile}
-              onOpenStats={() => {
-                go("stats");
-                window.scrollTo({ top: 0 });
-              }}
-              onCreate={() => go("start")}
-              onAddReels={() => {
-                // Пустой день в календаре → «Студия», вкладка «Ролики с заголовками» (по умолчанию).
-                changeStudioKind(DEFAULT_STUDIO_KIND);
-                openSection("start");
-              }}
-              slots={postingSlots}
-              slotsEditable={postingSlotsEditable}
-              captionEditable={calendarCaptionEditable}
-              rewardEditable={calendarRewardEditable}
-              captionTone={brief.tone}
-              onCaptionSaved={({ id, caption, codeWord, reward }) => {
-                setCalendarItems((items) =>
-                  items.map((it) => (it.id === id ? { ...it, caption, codeWord, reward } : it)),
-                );
-              }}
-              onDeleteReel={async (id) => {
-                const res = await removeCalendarReel({ data: { outputId: id } });
-                if (res.ok) {
-                  setCalendarItems((items) => items.filter((it) => it.id !== id));
-                  setOutputs((list) => list.filter((o) => o.id !== id));
-                }
-                return res;
-              }}
-              onSlotsSaved={(slots) => {
-                setPostingSlots(slots);
-                // Перенесённые ролики — сразу в «Календарь» и «Студию».
-                void refresh(false);
-              }}
-              connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
-              music={musicApi}
-              {...(autopilotPanel
-                ? { autopilot: { ...autopilotPanel, onOpen: () => openProfile("autopilot") } }
-                : {})}
-              onPublish={async ({ id, batchId, platforms, accountIds, mode, music, reels }) => {
-                const res = await publishReels({
-                  data: {
-                    batchId,
-                    outputIds: [id],
-                    mode,
-                    periodDays: 7,
-                    platforms,
-                    ...(accountIds?.length ? { accountIds } : {}),
-                    ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
-                    ...(reels ? { reels } : {}),
-                  },
-                });
-                if (res.ok) {
-                  void refresh(false);
-                  if (galleryAutopilot) void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
-                }
-                return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
-              }}
-            />
-          )}
-
-          {loaded && screen === "chat" && (
-            <OnboardingChat
-              key="chat-tab"
-              variant="tab"
-              onReady={onChatReady}
-              onOpenPlan={openSubscription}
-              onDone={(b) => {
-                patchBrief(b);
-                // Экспресс-распаковка пройдена: шильдик и блокировка снимаются сразу.
-                setUnpackGate((g) => (g ? { ...g, express: true } : g));
-                setChatUnpackGate(false);
-                refreshUnpackGate();
-              }}
-              nav={chatNav}
-              onCreateVideo={(hook, backingPath) => {
-                // Новая сборка в чате - только после экспресс-распаковки.
-                if (unpackBlocked) {
-                  setChatUnpackGate(true);
-                  return;
-                }
-                // Хук экспресса привязан к своей подложке - ролик соберётся на ней.
-                if (backingPath) setChosenBacking(backingPath);
-                setChatJobs((list) => [...list, newChatJob(hook)]);
-              }}
-              backings={{
-                items: backingStore.backings.map((b) => ({ path: b.path, name: b.name })),
-                onUpload: backingsDock.pick,
-                accept: backingsDock.accept,
-                onFiles: backingsDock.feedFiles,
-                uploads: backingsDock.feed,
-                onRetry: backingsDock.retryFeed,
-              }}
-              composerLead={backingsDock.button}
-              composerBelow={backingsDock.below}
-              composerPin={
-                // Бесплатные ролики кончились, подписки нет: одна кнопка оплаты над полем ввода.
-                plan !== "active" &&
-                (paymentRequired || chatJobs.some((j) => !j.batchId && j.stage === "payment")) ? (
-                  <Button
-                    type="button"
-                    data-testid="chat-subscribe-pinned"
-                    onClick={openSubscription}
-                    className="h-7 min-h-0 w-auto max-w-full rounded-full bg-foreground px-4 py-0 text-[12px] font-semibold leading-none text-background hover:bg-foreground/90"
-                  >
-                    {t.chatFlow.subscribePinned(SUBSCRIPTION_PRICE)}
-                  </Button>
-                ) : undefined
-              }
-              onOpenCalendarDay={openCalendarDay}
+      <PublishAccessContext.Provider value={publishAccessUi}>
+        <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
+          <ReelsModeApiContext.Provider value={reelsEditable ? reelsModeApi : null}>
+            <AutopilotMusicApiContext.Provider
+              value={autopilotMusicEditable ? autopilotMusicApi : null}
             >
-              <ChatVideoFlow
-                notice={
-                  chatUnpackGate && unpackBlocked ? (
-                    <UnpackGateCard onOpen={openExpressUnpack} className="mx-1 my-3" />
-                  ) : null
-                }
-                hidePaywall
-                readyReels={readyReels}
-                jobs={chatJobs}
-                setJobs={setChatJobs}
-                chosenBacking={chosenBacking}
-                onChosenUsed={() => setChosenBacking(null)}
-                store={backingStore}
-                niche={brief.niche || null}
-                paid={plan === "active"}
-                email={email}
-                total={total}
-                subscriptionExpiresAt={subscriptionExpiresAt}
-                renewing={renewing}
-                onRenew={() => {
-                  setRenewing(true);
-                  openSubscription();
-                }}
-                paywall={false}
-                onPaywall={(open) => {
-                  if (open) openSubscription();
-                }}
-                connected={{ instagram, tiktok, facebook: facebook ? { username: facebook.pageName } : null }}
-                onOpenProfile={() => openProfile("instagram")}
-                onQueued={() => {
-                  void refresh(false);
-                  void reloadBackings();
-                  // Первый ролик запущен - экспресс пройден, кабинет открывается.
-                  refreshUnpackGate();
-                }}
-                onPublish={async ({ batchId, outputIds, mode, platforms, accountIds }) => {
-                  const res = await publishReels({
-                    data: {
-                      batchId,
-                      outputIds,
-                      mode,
-                      periodDays: 7,
-                      platforms,
-                      ...(accountIds?.length ? { accountIds } : {}),
-                    },
-                  });
-                  if (res.ok) void refresh(false);
-                  return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
-                }}
-              />
-            </OnboardingChat>
-          )}
+              <AutopilotReelTypeApiContext.Provider
+                value={autopilotReelTypeEditable ? autopilotReelTypeApi : null}
+              >
+                <div
+                  data-testid="cabinet-shell"
+                  // Высота - видимая часть экрана над клавиатурой (--vvh), сдвиг (--vvt) - верх видимой области в координатах документа (visualViewport.pageTop), см. visual-viewport.ts.
+                  className="absolute inset-x-0 top-[var(--vvt,0px)] flex h-[var(--vvh,100dvh)] max-h-[var(--vvh,100dvh)] flex-col overflow-hidden bg-background text-foreground lg:flex-row"
+                >
+                  {/* Общая боковая панель кабинета (как у чатов с ИИ): на компьютере слева во всю высоту
+          и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
+                  <CabinetSidebar
+                    items={screen === "onboard" || !loaded ? [] : navItems}
+                    onBrand={loaded && screen !== "onboard" ? openChat : undefined}
+                    footer={
+                      <>
+                        {loaded && screen !== "onboard" && autopilotPanel ? (
+                          <AutopilotHeaderToggle
+                            state={autopilotPanel}
+                            onToggle={autopilotPanel.onToggle}
+                            onOpen={() => setAutopilotSheet(true)}
+                            onOpenPlan={openSubscription}
+                            showLockedHint
+                            className="px-2"
+                          />
+                        ) : null}
+                        {loaded && screen !== "onboard" ? (
+                          <InviteFriendButton
+                            active={screen === "referral"}
+                            locked={cabinetClosed}
+                            onClick={cabinetClosed ? openExpressUnpack : openReferral}
+                          />
+                        ) : null}
+                        {viewAsActive ? null : (
+                          <OwnerTestBar
+                            variant="sidebar"
+                            plan={realPlan}
+                            onReset={() => {
+                              clearUserChatClientState(userIdRef.current);
+                              window.location.reload();
+                            }}
+                            onSubscription={() => void refresh(false)}
+                            onViewAsUser={features.admin ? () => setViewAs("user") : undefined}
+                          />
+                        )}
+                      </>
+                    }
+                    account={(collapsed) => (
+                      <ProfileMenu
+                        collapsed={collapsed}
+                        locked={cabinetClosed}
+                        onLocked={openExpressUnpack}
+                        onAccount={openAccountSettings}
+                        onChangelog={openChangelog}
+                        onBilling={openSubscription}
+                        onPartner={openReferral}
+                      />
+                    )}
+                  />
 
-          {loaded && screen === "stats" && (
-            <StatsScreen load={loadStats} adminHints={features.admin && !viewAsActive} />
-          )}
+                  <div
+                    data-testid="cabinet-column"
+                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                  >
+                    {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
+                    <main
+                      data-testid="cabinet-main"
+                      className={cn(
+                        "min-w-0 flex-1",
+                        screen === "chat"
+                          ? // Чат занимает оставшуюся высоту колонки: поле «Напиши тут» только здесь.
+                            "flex h-full min-h-0 w-full flex-col overflow-hidden"
+                          : cn(
+                              // Поля чата на других экранах нет - контент идёт до низа, с учётом safe-area.
+                              "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6",
+                            ),
+                        screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          screen === "chat" &&
+                            payment !== "none" &&
+                            "mx-auto max-w-[640px] px-4 pt-4",
+                        )}
+                      >
+                        <PaymentBanner state={payment} email={email} onNext={() => go("chat")} />
+                      </div>
+                      {loaded && (unpackBlocked || cabinetClosed) && screen !== "unpack" && (
+                        <div
+                          className={cn(
+                            screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3",
+                          )}
+                        >
+                          <UnpackBanner
+                            onOpen={openExpressUnpack}
+                            autopilot={galleryAutopilot}
+                            compact={screen === "chat"}
+                          />
+                        </div>
+                      )}
+                      {loaded && screen === "chat" && (
+                        // Часть закреплённой верхней области: сразу под шапкой, без зазора, не прокручивается с сообщениями.
+                        <TelegramChatStrip
+                          ready={Boolean(unpackGate?.express || unpackGate?.done)}
+                          className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-1.5"
+                        />
+                      )}
+                      {connectPick && (
+                        <ConnectAccountPicker
+                          platform={connectPick.platform}
+                          pages={connectPages}
+                          loading={connectPagesLoading}
+                          error={connectPagesError}
+                          submittingId={connectSubmittingId}
+                          onCancel={() => {
+                            const id = connectPick.platform;
+                            setConnectPick(null);
+                            connectPickRef.current = null;
+                            setConnectPages([]);
+                            setConnectPagesError(null);
+                            setConnectSubmittingId(null);
+                            patchSocial(id, {
+                              busy: false,
+                              error: "connect",
+                              errorText: t.socials.connectErrors.cancelled,
+                            });
+                          }}
+                          onSelect={(pageId) => {
+                            const pick = connectPick;
+                            setConnectSubmittingId(pageId);
+                            setConnectPagesError(null);
+                            void confirmConnectPage({
+                              data: {
+                                platform: pick.platform,
+                                profileId: pick.profileId,
+                                pageId,
+                                tempToken: pick.tempToken,
+                                origin: window.location.origin,
+                                from: pick.from,
+                                ...(pick.connectToken ? { connectToken: pick.connectToken } : {}),
+                                ...(pick.userProfile ? { userProfile: pick.userProfile } : {}),
+                                ...(pick.scopes ? { scopes: pick.scopes } : {}),
+                              },
+                            })
+                              .then((res) => {
+                                if (!res.ok) {
+                                  const text =
+                                    res.error === "no_pages"
+                                      ? t.socials.connectErrors.noPages
+                                      : res.error === "mismatch"
+                                        ? t.socials.connectErrors.mismatch
+                                        : res.error === "expired"
+                                          ? t.socials.connectErrors.expired
+                                          : t.socials.connectErrors.generic(
+                                              pick.platform === "facebook"
+                                                ? t.calendar.networkFacebook
+                                                : t.calendar.networkInstagram,
+                                            );
+                                  setConnectPagesError(text);
+                                  setConnectSubmittingId(null);
+                                  return;
+                                }
+                                const finish =
+                                  pick.platform === "facebook"
+                                    ? finishFbConnect({ data: { accountId: res.accountId } }).then(
+                                        (done) => {
+                                          if (!done.ok) throw new Error("finish");
+                                          setFacebook({ pageName: done.pageName });
+                                        },
+                                      )
+                                    : finishConnect({
+                                        data: { accountId: res.accountId, infer: false },
+                                      }).then((done) => {
+                                        if (!done.ok) throw new Error("finish");
+                                        setInstagram({ username: done.username });
+                                      });
+                                return finish.then(() => {
+                                  setConnectPick(null);
+                                  connectPickRef.current = null;
+                                  setConnectPages([]);
+                                  setConnectSubmittingId(null);
+                                  patchSocial(pick.platform, {
+                                    busy: false,
+                                    error: null,
+                                    errorText: null,
+                                  });
+                                });
+                              })
+                              .catch(() => {
+                                setConnectPagesError(
+                                  t.socials.connectErrors.generic(
+                                    pick.platform === "facebook"
+                                      ? t.calendar.networkFacebook
+                                      : t.calendar.networkInstagram,
+                                  ),
+                                );
+                                setConnectSubmittingId(null);
+                              });
+                          }}
+                        />
+                      )}
+                      {loaded && (
+                        <ReachBuildProgress
+                          inWork={reachInWork}
+                          processing={reachProcessing}
+                          waveTotal={reachWave || null}
+                        />
+                      )}
+                      {loadError && (
+                        <div
+                          className="mb-6 rounded-lg border border-border bg-card p-5"
+                          role="alert"
+                        >
+                          <p className="font-semibold">{t.page.loadErrorTitle}</p>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {t.page.loadErrorText}
+                          </p>
+                          <Button
+                            variant="outline"
+                            size="lg"
+                            className="mt-4"
+                            disabled={refreshing}
+                            onClick={() => void refresh(!loaded)}
+                          >
+                            {t.page.retry}
+                          </Button>
+                        </div>
+                      )}
+                      {/* Направление всегда в самом верху «Цеха» (вкладка роликов с заголовками), при любом состоянии. */}
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        isReelsScreen(screen) &&
+                        screen !== "magic" && (
+                          <NicheLine
+                            nicheLabel={nicheLabel}
+                            hasNiche={Boolean(brief.niche)}
+                            onOpenNiche={() => setDirectionOpen(true)}
+                          />
+                        )}
+                      {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
+                      {workshopEntry && !productGrid && workshopProduct !== undefined && (
+                        <WorkshopProductSwitcher
+                          value={workshopProduct ?? "backing"}
+                          onChange={chooseWorkshopProduct}
+                          onAll={() => {
+                            chooseWorkshopProduct(null);
+                            if (screen !== "start") go("start");
+                          }}
+                        />
+                      )}
+                      {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        !studioGated &&
+                        !productGrid &&
+                        (screen === "start" || (screen === "hooks" && clips.length === 0)) &&
+                        !locked && (
+                          <GalleryHooksStep
+                            hideNiche
+                            nicheLabel={nicheLabel}
+                            hasNiche={Boolean(brief.niche)}
+                            selected={backingStore.selected}
+                            demoRemaining={plan === "active" ? undefined : demoRemaining}
+                            onOpenNiche={() => setDirectionOpen(true)}
+                            onApply={(next) => {
+                              setClips(next);
+                              go("hooks");
+                            }}
+                            {...(autopilotPanel
+                              ? {
+                                  autopilot: {
+                                    ...autopilotPanel,
+                                    onEnable: () => void changeAutopilot(true),
+                                    onOpen: () => openProfile("autopilot"),
+                                  },
+                                }
+                              : {})}
+                          />
+                        )}
 
+                      {/* Сборка идёт отдельно от работы: компактная плашка сверху «Цеха», экран не подменяется. */}
+                      {loaded &&
+                        isReelsScreen(screen) &&
+                        screen !== "magic" &&
+                        effectiveStudioKind !== "cuts" && (
+                          <BuildProgressStrip
+                            batches={activeBatches}
+                            onOpenLibrary={() => {
+                              setLibraryTab("ready");
+                              go("calendar", "ready");
+                              window.scrollTo({ top: 0 });
+                            }}
+                          />
+                        )}
 
-          {loaded && screen === "profile" && profilePart !== "socials" && <CabinetProfile />}
+                      {/* Сетка продуктов - под полоской сборки, чтобы идущая сборка была видна сразу. */}
+                      {productGrid && <WorkshopProductGrid onOpen={chooseWorkshopProduct} />}
 
-          {loaded && screen === "profile" && profilePart === "socials" && (
-            <ProfileSettings
-              part="socials"
-              {...(autopilotPanel
-                ? {
-                    autopilot: {
-                      ...autopilotPanel,
-                      onUploadMore: () => {
-                        changeStudioKind(DEFAULT_STUDIO_KIND);
-                        openSection("start");
-                      },
-                    },
-                  }
-                : {})}
-              brief={brief}
-              onBriefChange={patchBrief}
-              onBriefSave={() => persistBrief(brief)}
-              username={instagram?.username ?? ""}
-              tiktokUsername={tiktok?.username ?? ""}
-              autopostActive={autopostActive}
-              onOpenPlan={openSubscription}
-              igBusy={igBusy}
-              igError={igError}
-              igErrorText={socialStatus.instagram?.errorText ?? null}
-              onConnect={() => void connectInstagram("profile")}
-              igMusicAccess={igMusicAccess}
-              onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
-              onDisconnect={() => void disconnectNetwork("instagram")}
-              addonsEnforced={addons.enforced}
-              igAddon={addonState("instagram")}
-              tiktok={{
-                username: tiktok?.username ?? "",
-                busy: Boolean(socialStatus.tiktok?.busy),
-                error: socialStatus.tiktok?.error ?? null,
-                errorText: socialStatus.tiktok?.errorText ?? null,
-                onConnect: () => void connectNetwork("tiktok"),
-                connectEnabled: autopostActive,
-                onDisconnect: () => void disconnectNetwork("tiktok"),
-                ...(addonState("tiktok") ? { addon: addonState("tiktok")! } : {}),
-              }}
-              multi={multiAccounts}
-              facebook={{
-                username: facebook?.pageName ?? "",
-                busy: Boolean(socialStatus.facebook?.busy),
-                error: socialStatus.facebook?.error ?? null,
-                errorText: socialStatus.facebook?.errorText ?? null,
-                onConnect: () => void connectNetwork("facebook"),
-                onDisconnect: () => void disconnectNetwork("facebook"),
-                connectEnabled: autopostActive,
-                ...(addonState("facebook") ? { addon: addonState("facebook")! } : {}),
-              }}
-            />
-          )}
+                      {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
+              В «Нарезке видео» подложки не нужны - блок не показываем. В «Цехе» они - шаг 1 внутри заготовок. */}
+                      {loaded &&
+                        isReelsScreen(screen) &&
+                        screen !== "hooks" &&
+                        screen !== "magic" &&
+                        effectiveStudioKind !== "cuts" &&
+                        !workshopOn &&
+                        !productGrid && (
+                          <SharedBackings
+                            hideUpload
+                            store={backingStore}
+                            onUploadMore={
+                              screen === "done" &&
+                              effectiveStudioKind === "regular" &&
+                              (plan === "active" || demoRemaining > 0)
+                                ? () => startReadyUpload.current?.()
+                                : undefined
+                            }
+                          />
+                        )}
 
-          {loaded && screen === "referral" && <ReferralScreen />}
+                      {loaded && isReelsScreen(screen) && !productGrid && (
+                        <StudioTypeTabs
+                          value={effectiveStudioKind}
+                          onChange={changeStudioKind}
+                          reachSoon={loaded && !shown.reach}
+                          visibleKinds={studioTabs}
+                          hideLead={workshopOn}
+                        />
+                      )}
 
-          {loaded && screen === "unpack" && (
-            <UnpackScreen
-              onChange={(st) =>
-                setUnpackGate({
-                  available: st.available,
-                  express: st.express,
-                  done: st.done,
-                  paid: st.paid,
-                  complete: st.complete,
-                })
-              }
-              onStudio={() => openSection("start")}
-              onSubscribe={openSubscription}
-            />
-          )}
+                      {loaded && studioGated && !productGrid && (
+                        <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />
+                      )}
 
-          {loaded && screen === "subscription" && (
-            <SubscriptionScreen
-              plan={plan === "active" ? "active" : "demo"}
-              subscriptionExpiresAt={subscriptionExpiresAt}
-              onRenew={() => setRenewing(true)}
-              renewing={renewing}
-              email={email}
-              total={total}
-            />
-          )}
+                      {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
+                      {workshopOn && (
+                        <WorkshopDrafts
+                          backings={backingStore.backings}
+                          backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}
+                          selected={backingStore.selected}
+                          onMade={() =>
+                            backingStore.selectedPaths.forEach((path) => backingStore.toggle(path))
+                          }
+                          brief={brief}
+                          activeBatches={activeBatches.length}
+                          onQueued={() => {
+                            void refresh(false);
+                            void reloadBackings();
+                          }}
+                          onOpenPlan={() => openProfile("plan")}
+                        />
+                      )}
 
-          {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
+                      {/* Админка «Сценарных роликов» (1.168): образцы из таблицы и подборка треков - только администратору. */}
+                      {workshopOn && features.admin && !viewAsActive && <ScenarioAdminPanel />}
 
-        </main>
-        <CabinetSettingsSheet
-          open={settingsOpen}
-          onClose={() => {
-            setSettingsOpen(false);
-            setSettingsFocus(null);
-            setChangelogOpen(false);
-          }}
-          onSubscription={openSubscription}
-          plan={plan === "active" ? "active" : "demo"}
-          passwordReset={settingsLink === "password"}
-          verifyToken={verifyToken}
-          focus={settingsFocus}
-          openChangelog={changelogOpen}
-        />
-        {autopilotPanel && (
-          <AutopilotSheet
-            open={autopilotSheet}
-            onClose={() => setAutopilotSheet(false)}
-            state={{
-              ...autopilotPanel,
-              onToggle: autopilotPanel.onToggle,
-              onUploadMore: () => {
-                changeStudioKind(DEFAULT_STUDIO_KIND);
-                openSection("start");
-              },
-            }}
-            onToggle={autopilotPanel.onToggle}
-            onUploadMore={() => {
-              changeStudioKind(DEFAULT_STUDIO_KIND);
-              openSection("start");
-              setAutopilotSheet(false);
-            }}
-            onOpenPlan={openSubscription}
-          />
-        )}
-        <DirectionDialog
-          open={directionOpen}
-          onOpenChange={setDirectionOpen}
-          onSaved={(card) =>
-            patchBrief({
-              niche: card.niche,
-              nicheSubtype: card.nicheSubtype,
-              product: card.product,
-              audience: card.audience,
-              about: card.about,
-              site: card.site,
-              tone: card.tone,
-              notes: card.notes,
-            })
-          }
-        />
-      </div>
-    </div>
-    </AutopilotReelTypeApiContext.Provider>
-    </AutopilotMusicApiContext.Provider>
-    </ReelsModeApiContext.Provider>
-    </ReelsModeDefaultContext.Provider>
-    </PublishAccessContext.Provider>
+                      {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
+
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        !studioGated &&
+                        !productGrid &&
+                        screen === "start" &&
+                        (batch || latest?.status === "failed") && (
+                          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
+                            {latest?.status === "failed" && (
+                              <span className="text-destructive">{t.page.lastFailed}</span>
+                            )}
+                            {batch && (
+                              <Button variant="outline" size="sm" onClick={() => go("done")}>
+                                {t.page.toReady}
+                              </Button>
+                            )}
+                          </div>
+                        )}
+
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        !studioGated &&
+                        !productGrid &&
+                        screen === "start" &&
+                        locked && <DemoPaywall onOpenPlan={() => openProfile("plan")} />}
+
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        !studioGated &&
+                        screen === "hooks" &&
+                        clips.length > 0 && (
+                          <HookPreview
+                            clips={clips}
+                            brief={brief}
+                            styles
+                            rewardPersistable={calendarRewardEditable}
+                            onCodeWord={(patch) => patchBrief(patch)}
+                            onQueued={() => {
+                              setClips([]);
+                              queuedFromGallery();
+                            }}
+                            onBack={() => {
+                              setClips([]);
+                              go("start");
+                            }}
+                          />
+                        )}
+
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        screen === "queued" &&
+                        (activeBatches.length ? (
+                          <BatchQueued
+                            batches={activeBatches}
+                            onNewBatch={() => go("start")}
+                            onRefresh={() => void refresh(false)}
+                            refreshing={refreshing}
+                          />
+                        ) : (
+                          <section className="max-w-[760px]">
+                            <h1 className="text-[32px] leading-tight">{t.page.emptyQueueTitle}</h1>
+                            <Button
+                              variant="hero"
+                              size="xl"
+                              className={`mt-6 sm:w-auto ${cabinetCtaClass}`}
+                              onClick={() => go("start")}
+                            >
+                              {t.page.uploadVideo}
+                            </Button>
+                          </section>
+                        ))}
+
+                      {effectiveStudioKind === "regular" && screen === "magic" && (
+                        <MagicStep progress={progress} total={delivered} hooks={hooks} />
+                      )}
+
+                      {effectiveStudioKind === "regular" &&
+                        screen === "done" &&
+                        batch &&
+                        !productGrid && (
+                          <BatchReady
+                            plan={plan}
+                            period={activePeriod}
+                            batchId={batch.id}
+                            skipped={batch.skippedSources ?? 0}
+                            outputs={outputs}
+                            totalOutputs={totalOutputs}
+                            nicheLabel={nicheLabel}
+                            demoRemaining={demoRemaining}
+                            autopostActive={autopostActive}
+                            instagramConnected={Boolean(instagram)}
+                            tiktokConnected={Boolean(tiktok)}
+                            onChanged={() => void refresh(false)}
+                            onNewBatch={() => go("start")}
+                            onOpenProfile={openProfile}
+                            onOpenCalendar={() => {
+                              setLibraryTab("calendar");
+                              go("calendar", "calendar");
+                            }}
+                            uploadMoreRef={startReadyUpload}
+                            renderUpload={(files) => (
+                              <StartStep
+                                inline
+                                initialFiles={files}
+                                niche={brief.niche}
+                                mode={plan === "active" ? "full" : "demo"}
+                                demoRemaining={plan === "active" ? undefined : demoRemaining}
+                                codeWord={brief.codeWord}
+                                codeWordMode={brief.codeWordMode}
+                                codeWordReward={brief.codeWordReward}
+                                rewardPersistable={calendarRewardEditable}
+                                onCodeWord={persistCodeWord}
+                                onQueued={queuedFromGallery}
+                                onUploaded={(next) => {
+                                  setClips(next);
+                                  go("hooks");
+                                }}
+                              />
+                            )}
+                          />
+                        )}
+
+                      {effectiveStudioKind === "reach" &&
+                        loaded &&
+                        isReelsScreen(screen) &&
+                        showTrendExpert &&
+                        !shown.reach && <ReachReelsSoon />}
+
+                      {effectiveStudioKind === "reach" &&
+                        loaded &&
+                        !studioGated &&
+                        isReelsScreen(screen) &&
+                        showTrendExpert &&
+                        shown.reach && (
+                          <ReachStudio
+                            // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
+                            key={plan === "active" ? "reach-active" : "reach-locked"}
+                            niche={brief.niche || null}
+                            ready={calendarItems.filter((it) => it.kind === "reach" && it.url)}
+                            codeWord={brief.codeWord}
+                            codeWordMode={brief.codeWordMode}
+                            codeWordReward={brief.codeWordReward}
+                            rewardPersistable={calendarRewardEditable}
+                            onCodeWord={persistCodeWord}
+                            onQueued={(count) => {
+                              if (count) setOptimisticReach((n) => n + count);
+                              void refresh(false);
+                            }}
+                            backings={backingStore.backings}
+                            defaultBacking={backingStore.primary}
+                            captionTone={brief.tone}
+                            onBackingUsed={backingStore.markUsed}
+                            onOpenCalendar={() => {
+                              setLibraryTab("calendar");
+                              go("calendar", "calendar");
+                            }}
+                            onOpenPlan={() => openProfile("plan")}
+                          />
+                        )}
+
+                      {effectiveStudioKind === "expert" &&
+                        loaded &&
+                        isReelsScreen(screen) &&
+                        showTrendExpert && <ExpertReelsStub />}
+
+                      {effectiveStudioKind === "cuts" && loaded && isReelsScreen(screen) && (
+                        // Только по подписке; владелец/админ - без неё (в режиме «как пользователь без подписки» - замок).
+                        <VideoCutsStudio
+                          locked={plan !== "active" && !(features.admin && !viewAsActive)}
+                          onOpenPlan={() => openProfile("plan")}
+                          connected={{
+                            instagram,
+                            tiktok,
+                            facebook: facebook ? { username: facebook.pageName } : null,
+                          }}
+                          slots={postingSlots}
+                          music={musicApi}
+                          onOpenNetworks={() => openProfile("instagram")}
+                          onOpenCalendar={() => {
+                            setLibraryTab("calendar");
+                            go("calendar", "calendar");
+                          }}
+                          onCalendarChanged={() => void refresh(false)}
+                        />
+                      )}
+
+                      {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
+
+                      {loaded && screen === "calendar" && (
+                        <AutopostCalendar
+                          tab={libraryTab}
+                          loadViews={loadReelViews}
+                          onTab={(next) => {
+                            setLibraryTab(next);
+                            // Адрес раздела меняется вместе с вкладкой (день из «Библиотеки» открывается в медиаплане).
+                            const section = next === "calendar" ? "mediaplan" : "library";
+                            const url =
+                              window.location.pathname +
+                              cabinetSectionSearch(window.location.search, section);
+                            if (url !== window.location.pathname + window.location.search) {
+                              window.history.replaceState(window.history.state, "", url);
+                            }
+                          }}
+                          items={calendarItems}
+                          autopostActive={autopostActive}
+                          subscriptionExpiresAt={subscriptionExpiresAt}
+                          username={instagram?.username ?? ""}
+                          accounts={connectedHandles}
+                          onOpenProfile={openProfile}
+                          onOpenStats={() => {
+                            go("stats");
+                            window.scrollTo({ top: 0 });
+                          }}
+                          onCreate={() => go("start")}
+                          onAddReels={() => {
+                            // Пустой день в календаре → «Студия», вкладка «Ролики с заголовками» (по умолчанию).
+                            changeStudioKind(DEFAULT_STUDIO_KIND);
+                            openSection("start");
+                          }}
+                          slots={postingSlots}
+                          slotsEditable={postingSlotsEditable}
+                          captionEditable={calendarCaptionEditable}
+                          rewardEditable={calendarRewardEditable}
+                          captionTone={brief.tone}
+                          onCaptionSaved={({ id, caption, codeWord, reward }) => {
+                            setCalendarItems((items) =>
+                              items.map((it) =>
+                                it.id === id ? { ...it, caption, codeWord, reward } : it,
+                              ),
+                            );
+                          }}
+                          onDeleteReel={async (id) => {
+                            const res = await removeCalendarReel({ data: { outputId: id } });
+                            if (res.ok) {
+                              setCalendarItems((items) => items.filter((it) => it.id !== id));
+                              setOutputs((list) => list.filter((o) => o.id !== id));
+                            }
+                            return res;
+                          }}
+                          onSlotsSaved={(slots) => {
+                            setPostingSlots(slots);
+                            // Перенесённые ролики — сразу в «Календарь» и «Студию».
+                            void refresh(false);
+                          }}
+                          connected={{
+                            instagram,
+                            tiktok,
+                            facebook: facebook ? { username: facebook.pageName } : null,
+                          }}
+                          music={musicApi}
+                          {...(autopilotPanel
+                            ? {
+                                autopilot: {
+                                  ...autopilotPanel,
+                                  onOpen: () => openProfile("autopilot"),
+                                },
+                              }
+                            : {})}
+                          onPublish={async ({
+                            id,
+                            batchId,
+                            platforms,
+                            accountIds,
+                            mode,
+                            music,
+                            reels,
+                          }) => {
+                            const res = await publishReels({
+                              data: {
+                                batchId,
+                                outputIds: [id],
+                                mode,
+                                periodDays: 7,
+                                platforms,
+                                ...(accountIds?.length ? { accountIds } : {}),
+                                ...(music
+                                  ? {
+                                      music: {
+                                        audioId: music.audioId,
+                                        keepVideoSound: music.keepVideoSound,
+                                      },
+                                    }
+                                  : {}),
+                                ...(reels ? { reels } : {}),
+                              },
+                            });
+                            if (res.ok) {
+                              void refresh(false);
+                              if (galleryAutopilot)
+                                void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
+                            }
+                            return res.ok
+                              ? { ok: true as const }
+                              : { ok: false as const, error: res.error };
+                          }}
+                        />
+                      )}
+
+                      {loaded && screen === "chat" && (
+                        <OnboardingChat
+                          key="chat-tab"
+                          variant="tab"
+                          onReady={onChatReady}
+                          onOpenPlan={openSubscription}
+                          onDone={(b) => {
+                            patchBrief(b);
+                            // Экспресс-распаковка пройдена: шильдик и блокировка снимаются сразу.
+                            setUnpackGate((g) => (g ? { ...g, express: true } : g));
+                            setChatUnpackGate(false);
+                            refreshUnpackGate();
+                          }}
+                          nav={chatNav}
+                          onCreateVideo={(hook, backingPath) => {
+                            // Новая сборка в чате - только после экспресс-распаковки.
+                            if (unpackBlocked) {
+                              setChatUnpackGate(true);
+                              return;
+                            }
+                            // Хук экспресса привязан к своей подложке - ролик соберётся на ней.
+                            if (backingPath) setChosenBacking(backingPath);
+                            setChatJobs((list) => [...list, newChatJob(hook)]);
+                          }}
+                          backings={{
+                            items: backingStore.backings.map((b) => ({
+                              path: b.path,
+                              name: b.name,
+                            })),
+                            onUpload: backingsDock.pick,
+                            accept: backingsDock.accept,
+                            onFiles: backingsDock.feedFiles,
+                            uploads: backingsDock.feed,
+                            onRetry: backingsDock.retryFeed,
+                          }}
+                          composerLead={backingsDock.button}
+                          composerBelow={backingsDock.below}
+                          composerPin={
+                            // Бесплатные ролики кончились, подписки нет: одна кнопка оплаты над полем ввода.
+                            plan !== "active" &&
+                            (paymentRequired ||
+                              chatJobs.some((j) => !j.batchId && j.stage === "payment")) ? (
+                              <Button
+                                type="button"
+                                data-testid="chat-subscribe-pinned"
+                                onClick={openSubscription}
+                                className="h-7 min-h-0 w-auto max-w-full rounded-full bg-foreground px-4 py-0 text-[12px] font-semibold leading-none text-background hover:bg-foreground/90"
+                              >
+                                {t.chatFlow.subscribePinned(SUBSCRIPTION_PRICE)}
+                              </Button>
+                            ) : undefined
+                          }
+                          onOpenCalendarDay={openCalendarDay}
+                        >
+                          <ChatVideoFlow
+                            notice={
+                              chatUnpackGate && unpackBlocked ? (
+                                <UnpackGateCard onOpen={openExpressUnpack} className="mx-1 my-3" />
+                              ) : null
+                            }
+                            hidePaywall
+                            readyReels={readyReels}
+                            jobs={chatJobs}
+                            setJobs={setChatJobs}
+                            chosenBacking={chosenBacking}
+                            onChosenUsed={() => setChosenBacking(null)}
+                            store={backingStore}
+                            niche={brief.niche || null}
+                            paid={plan === "active"}
+                            email={email}
+                            total={total}
+                            subscriptionExpiresAt={subscriptionExpiresAt}
+                            renewing={renewing}
+                            onRenew={() => {
+                              setRenewing(true);
+                              openSubscription();
+                            }}
+                            paywall={false}
+                            onPaywall={(open) => {
+                              if (open) openSubscription();
+                            }}
+                            connected={{
+                              instagram,
+                              tiktok,
+                              facebook: facebook ? { username: facebook.pageName } : null,
+                            }}
+                            onOpenProfile={() => openProfile("instagram")}
+                            onQueued={() => {
+                              void refresh(false);
+                              void reloadBackings();
+                              // Первый ролик запущен - экспресс пройден, кабинет открывается.
+                              refreshUnpackGate();
+                            }}
+                            onPublish={async ({
+                              batchId,
+                              outputIds,
+                              mode,
+                              platforms,
+                              accountIds,
+                            }) => {
+                              const res = await publishReels({
+                                data: {
+                                  batchId,
+                                  outputIds,
+                                  mode,
+                                  periodDays: 7,
+                                  platforms,
+                                  ...(accountIds?.length ? { accountIds } : {}),
+                                },
+                              });
+                              if (res.ok) void refresh(false);
+                              return res.ok
+                                ? { ok: true as const }
+                                : { ok: false as const, error: res.error };
+                            }}
+                          />
+                        </OnboardingChat>
+                      )}
+
+                      {loaded && screen === "stats" && (
+                        <StatsScreen
+                          load={loadStats}
+                          adminHints={features.admin && !viewAsActive}
+                        />
+                      )}
+
+                      {loaded && screen === "profile" && profilePart !== "socials" && (
+                        <CabinetProfile />
+                      )}
+
+                      {loaded && screen === "profile" && profilePart === "socials" && (
+                        <ProfileSettings
+                          part="socials"
+                          {...(autopilotPanel
+                            ? {
+                                autopilot: {
+                                  ...autopilotPanel,
+                                  onUploadMore: () => {
+                                    changeStudioKind(DEFAULT_STUDIO_KIND);
+                                    openSection("start");
+                                  },
+                                },
+                              }
+                            : {})}
+                          brief={brief}
+                          onBriefChange={patchBrief}
+                          onBriefSave={() => persistBrief(brief)}
+                          username={instagram?.username ?? ""}
+                          tiktokUsername={tiktok?.username ?? ""}
+                          autopostActive={autopostActive}
+                          onOpenPlan={openSubscription}
+                          igBusy={igBusy}
+                          igError={igError}
+                          igErrorText={socialStatus.instagram?.errorText ?? null}
+                          onConnect={() => void connectInstagram("profile")}
+                          igMusicAccess={igMusicAccess}
+                          onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
+                          onDisconnect={() => void disconnectNetwork("instagram")}
+                          addonsEnforced={addons.enforced}
+                          igAddon={addonState("instagram")}
+                          tiktok={{
+                            username: tiktok?.username ?? "",
+                            busy: Boolean(socialStatus.tiktok?.busy),
+                            error: socialStatus.tiktok?.error ?? null,
+                            errorText: socialStatus.tiktok?.errorText ?? null,
+                            onConnect: () => void connectNetwork("tiktok"),
+                            connectEnabled: autopostActive,
+                            onDisconnect: () => void disconnectNetwork("tiktok"),
+                            ...(addonState("tiktok") ? { addon: addonState("tiktok")! } : {}),
+                          }}
+                          multi={multiAccounts}
+                          facebook={{
+                            username: facebook?.pageName ?? "",
+                            busy: Boolean(socialStatus.facebook?.busy),
+                            error: socialStatus.facebook?.error ?? null,
+                            errorText: socialStatus.facebook?.errorText ?? null,
+                            onConnect: () => void connectNetwork("facebook"),
+                            onDisconnect: () => void disconnectNetwork("facebook"),
+                            connectEnabled: autopostActive,
+                            ...(addonState("facebook") ? { addon: addonState("facebook")! } : {}),
+                          }}
+                        />
+                      )}
+
+                      {loaded && screen === "referral" && <ReferralScreen />}
+
+                      {loaded && screen === "unpack" && (
+                        <UnpackScreen
+                          onChange={(st) =>
+                            setUnpackGate({
+                              available: st.available,
+                              express: st.express,
+                              done: st.done,
+                              paid: st.paid,
+                              complete: st.complete,
+                            })
+                          }
+                          onStudio={() => openSection("start")}
+                          onSubscribe={openSubscription}
+                        />
+                      )}
+
+                      {loaded && screen === "subscription" && (
+                        <SubscriptionScreen
+                          plan={plan === "active" ? "active" : "demo"}
+                          subscriptionExpiresAt={subscriptionExpiresAt}
+                          onRenew={() => setRenewing(true)}
+                          renewing={renewing}
+                          email={email}
+                          total={total}
+                        />
+                      )}
+
+                      {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
+                    </main>
+                    <CabinetSettingsSheet
+                      open={settingsOpen}
+                      onClose={() => {
+                        setSettingsOpen(false);
+                        setSettingsFocus(null);
+                        setChangelogOpen(false);
+                      }}
+                      onSubscription={openSubscription}
+                      plan={plan === "active" ? "active" : "demo"}
+                      passwordReset={settingsLink === "password"}
+                      verifyToken={verifyToken}
+                      focus={settingsFocus}
+                      openChangelog={changelogOpen}
+                    />
+                    {autopilotPanel && (
+                      <AutopilotSheet
+                        open={autopilotSheet}
+                        onClose={() => setAutopilotSheet(false)}
+                        state={{
+                          ...autopilotPanel,
+                          onToggle: autopilotPanel.onToggle,
+                          onUploadMore: () => {
+                            changeStudioKind(DEFAULT_STUDIO_KIND);
+                            openSection("start");
+                          },
+                        }}
+                        onToggle={autopilotPanel.onToggle}
+                        onUploadMore={() => {
+                          changeStudioKind(DEFAULT_STUDIO_KIND);
+                          openSection("start");
+                          setAutopilotSheet(false);
+                        }}
+                        onOpenPlan={openSubscription}
+                      />
+                    )}
+                    <DirectionDialog
+                      open={directionOpen}
+                      onOpenChange={setDirectionOpen}
+                      onSaved={(card) =>
+                        patchBrief({
+                          niche: card.niche,
+                          nicheSubtype: card.nicheSubtype,
+                          product: card.product,
+                          audience: card.audience,
+                          about: card.about,
+                          site: card.site,
+                          tone: card.tone,
+                          notes: card.notes,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              </AutopilotReelTypeApiContext.Provider>
+            </AutopilotMusicApiContext.Provider>
+          </ReelsModeApiContext.Provider>
+        </ReelsModeDefaultContext.Provider>
+      </PublishAccessContext.Provider>
     </KeywordBotWordsContext.Provider>
   );
 }

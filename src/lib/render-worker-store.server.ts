@@ -20,39 +20,93 @@ export async function createWorkerStore(): Promise<WorkerStore> {
     },
     async assets(batchId) {
       // Since migration 0013 every asset may carry its own code word.
-      const withKind = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text,code_word,backing_kind").eq("batch_id", batchId).order("created_at").order("id");
+      const withKind = await db
+        .from("reel_batch_assets")
+        .select("object_path,file_name,content_type,hook_text,code_word,backing_kind")
+        .eq("batch_id", batchId)
+        .order("created_at")
+        .order("id");
       if (!withKind.error) return withKind.data ?? [];
-      const withWords = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text,code_word").eq("batch_id", batchId).order("created_at").order("id");
+      const withWords = await db
+        .from("reel_batch_assets")
+        .select("object_path,file_name,content_type,hook_text,code_word")
+        .eq("batch_id", batchId)
+        .order("created_at")
+        .order("id");
       if (!withWords.error) return withWords.data ?? [];
-      const withHooks = await db.from("reel_batch_assets").select("object_path,file_name,content_type,hook_text").eq("batch_id", batchId).order("created_at").order("id");
+      const withHooks = await db
+        .from("reel_batch_assets")
+        .select("object_path,file_name,content_type,hook_text")
+        .eq("batch_id", batchId)
+        .order("created_at")
+        .order("id");
       if (!withHooks.error) return withHooks.data ?? [];
       // Before migration 0008 the hook_text column does not exist yet.
-      const { data, error } = await db.from("reel_batch_assets").select("object_path,file_name,content_type").eq("batch_id", batchId).order("created_at").order("id");
+      const { data, error } = await db
+        .from("reel_batch_assets")
+        .select("object_path,file_name,content_type")
+        .eq("batch_id", batchId)
+        .order("created_at")
+        .order("id");
       if (error) throw new Error("Assets read failed");
       return data ?? [];
     },
     async download(path, seconds) {
-      const { data, error } = await db.storage.from("reel-source-videos").createSignedUrl(path, seconds);
+      const { data, error } = await db.storage
+        .from("reel-source-videos")
+        .createSignedUrl(path, seconds);
       if (error || !data) throw new Error("Source URL failed");
       return browserUrl(data.signedUrl);
     },
     async batch(id) {
       // reel_style - миграция 0036 («Сценарные ролики»); до неё читаем как раньше.
-      const withStyle = await db.from("reel_batches").select("id,user_id,status,niche,lang,kind,template_id,reel_style").eq("id", id).maybeSingle();
+      const withStyle = await db
+        .from("reel_batches")
+        .select("id,user_id,status,niche,lang,kind,template_id,reel_style")
+        .eq("id", id)
+        .maybeSingle();
       if (!withStyle.error) return withStyle.data;
-      const withReach = await db.from("reel_batches").select("id,user_id,status,niche,lang,kind,template_id").eq("id", id).maybeSingle();
+      const withReach = await db
+        .from("reel_batches")
+        .select("id,user_id,status,niche,lang,kind,template_id")
+        .eq("id", id)
+        .maybeSingle();
       if (!withReach.error) return withReach.data;
-      const { data, error } = await db.from("reel_batches").select("id,user_id,status,niche,lang").eq("id", id).maybeSingle();
+      const { data, error } = await db
+        .from("reel_batches")
+        .select("id,user_id,status,niche,lang")
+        .eq("id", id)
+        .maybeSingle();
       if (error) throw new Error("Batch read failed");
       return data;
     },
+    async scenarioMusic(batchId) {
+      const { pickCurrentTrack, SCENARIO_MUSIC_BUCKET } =
+        await import("@/lib/scenario-samples.server");
+      const track = await pickCurrentTrack(db as never);
+      if (!track) return null;
+      const { data, error } = await db.storage
+        .from(SCENARIO_MUSIC_BUCKET)
+        .createSignedUrl(track.object_path, 3600);
+      if (error || !data) return null;
+      await db
+        .from("reel_batches")
+        .update({ music_track_id: track.id } as never)
+        .eq("id", batchId);
+      return { id: track.id, download_url: browserUrl(data.signedUrl), title: track.title };
+    },
     async upload(path) {
-      const { data, error } = await db.storage.from("reel-ready-videos").createSignedUploadUrl(path, { upsert: true });
+      const { data, error } = await db.storage
+        .from("reel-ready-videos")
+        .createSignedUploadUrl(path, { upsert: true });
       if (error || !data) throw new Error("Upload URL failed");
       return browserUrl(data.signedUrl);
     },
     async complete(id, outputs) {
-      const { data, error } = await db.rpc("complete_reel_batch", { p_batch_id: id, p_outputs: outputs });
+      const { data, error } = await db.rpc("complete_reel_batch", {
+        p_batch_id: id,
+        p_outputs: outputs,
+      });
       if (error) throw new Error("Complete failed");
       return data === true;
     },
@@ -67,7 +121,8 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       if (error) throw new Error("Scenario captions read failed");
       let written = 0;
       for (const [index, asset] of (assets ?? []).entries()) {
-        const caption = typeof asset.scenario_caption === "string" ? asset.scenario_caption.trim() : "";
+        const caption =
+          typeof asset.scenario_caption === "string" ? asset.scenario_caption.trim() : "";
         if (!caption) continue;
         const { error: updateError } = await db
           .from("reel_batch_outputs")
@@ -82,7 +137,10 @@ export async function createWorkerStore(): Promise<WorkerStore> {
     },
     async markSkipped(id, count) {
       // До миграции 0022 колонки нет: ошибка, обработчик только логирует.
-      const { error } = await db.from("reel_batches").update({ skipped_sources: count }).eq("id", id);
+      const { error } = await db
+        .from("reel_batches")
+        .update({ skipped_sources: count })
+        .eq("id", id);
       if (error) throw new Error("Skipped update failed");
     },
     async markBrokenSources(userId, paths) {
@@ -90,36 +148,67 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       if (!unique.length) return;
       const { error } = await db
         .from("user_backings")
-        .update({ autopilot_broken: true, autopilot_status: "skipped", autopilot_error: "broken" } as never)
+        .update({
+          autopilot_broken: true,
+          autopilot_status: "skipped",
+          autopilot_error: "broken",
+        } as never)
         .eq("user_id", userId)
         .in("object_path", unique);
       if (error) throw new Error("Broken source update failed");
     },
     async fail(id) {
-      const { data, error } = await db.from("reel_batches").update({ status: "failed" }).eq("id", id).eq("status", "processing").select("id");
+      const { data, error } = await db
+        .from("reel_batches")
+        .update({ status: "failed" })
+        .eq("id", id)
+        .eq("status", "processing")
+        .select("id");
       if (error) throw new Error("Fail update failed");
       return (data?.length ?? 0) === 1;
     },
 
     async reachTemplate(templateId) {
-      const baseColumns = "id,hook_type,cut_point_sec,cut_frame,duration_sec,fps,hook_duration_sec,tail_path,audio_path,status";
-      const read = (columns: string) => db.from("reach_templates").select(columns).eq("id", templateId).maybeSingle();
-      let { data: row, error } = await read(`${baseColumns},insert_position,insert_start_sec,insert_end_sec,head_path`);
+      const baseColumns =
+        "id,hook_type,cut_point_sec,cut_frame,duration_sec,fps,hook_duration_sec,tail_path,audio_path,status";
+      const read = (columns: string) =>
+        db.from("reach_templates").select(columns).eq("id", templateId).maybeSingle();
+      let { data: row, error } = await read(
+        `${baseColumns},insert_position,insert_start_sec,insert_end_sec,head_path`,
+      );
       // До миграции 0019 колонок куска нет — читаем как раньше, кусок = начало.
-      if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist|could not find the .* column/i.test(error.message ?? ""))) {
+      if (
+        error &&
+        (error.code === "42703" ||
+          error.code === "PGRST204" ||
+          /column .* does not exist|could not find the .* column/i.test(error.message ?? ""))
+      ) {
         ({ data: row, error } = await read(baseColumns));
       }
       if (error) throw new Error("Reach template read failed");
       type ReachRow = {
-        id: string; status: string | null; hook_type: unknown; cut_point_sec: unknown; cut_frame: unknown;
-        duration_sec: unknown; fps: unknown; hook_duration_sec: unknown; tail_path: unknown; audio_path: unknown;
-        insert_position?: unknown; insert_start_sec?: unknown; insert_end_sec?: unknown; head_path?: unknown;
+        id: string;
+        status: string | null;
+        hook_type: unknown;
+        cut_point_sec: unknown;
+        cut_frame: unknown;
+        duration_sec: unknown;
+        fps: unknown;
+        hook_duration_sec: unknown;
+        tail_path: unknown;
+        audio_path: unknown;
+        insert_position?: unknown;
+        insert_start_sec?: unknown;
+        insert_end_sec?: unknown;
+        head_path?: unknown;
       };
       const data = row as unknown as ReachRow | null;
       if (!data || (data.status !== "ready" && data.status !== "needs_review")) return null;
       const { data: layers, error: layerError } = await db
         .from("reach_template_text_layers")
-        .select("content,x,y,width,height,align,font_size,font_weight,font_color,stroke_color,stroke_width,box_color,box_alpha,start_sec,end_sec,z_index,region")
+        .select(
+          "content,x,y,width,height,align,font_size,font_weight,font_color,stroke_color,stroke_width,box_color,box_alpha,start_sec,end_sec,z_index,region",
+        )
         .eq("template_id", templateId)
         .order("z_index")
         .order("created_at");
@@ -144,7 +233,9 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       };
     },
     async downloadReach(path, seconds) {
-      const { data, error } = await db.storage.from("reach-templates").createSignedUrl(path, seconds);
+      const { data, error } = await db.storage
+        .from("reach-templates")
+        .createSignedUrl(path, seconds);
       if (error || !data) throw new Error("Reach media URL failed");
       return browserUrl(data.signedUrl);
     },

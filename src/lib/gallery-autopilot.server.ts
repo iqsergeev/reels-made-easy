@@ -3,6 +3,7 @@
  * на каждый заход той же подложки, буфер на завтра по числу слотов.
  * Один заход - одна пачка до UPLOAD_MAX.
  */
+import { SCENARIO_SAMPLES_MIN, joinScenarioText } from "./scenario-samples";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { hasActiveSubscription } from "./subscription";
@@ -98,7 +99,11 @@ async function loadAutopilotFlag(
   db: Db,
   userId: string,
 ): Promise<{ available: boolean; enabled: boolean; unlocked: boolean }> {
-  const { data, error } = await db.from("profiles").select("gallery_autopilot").eq("user_id", userId).maybeSingle();
+  const { data, error } = await db
+    .from("profiles")
+    .select("gallery_autopilot")
+    .eq("user_id", userId)
+    .maybeSingle();
   if (error && isMissingColumn(error)) return { available: false, enabled: false, unlocked: false };
   if (error) {
     console.error("gallery autopilot flag failed", error.message);
@@ -108,9 +113,12 @@ async function loadAutopilotFlag(
   return { available: true, enabled: data?.gallery_autopilot === true && unlocked, unlocked };
 }
 
-
 export async function loadTomorrowBuffer(db: Db, userId: string): Promise<TomorrowBuffer> {
-  const { data: profile } = await db.from("profiles").select("posting_slots").eq("user_id", userId).maybeSingle();
+  const { data: profile } = await db
+    .from("profiles")
+    .select("posting_slots")
+    .eq("user_id", userId)
+    .maybeSingle();
   const slots = parsePostingSlots(profile?.posting_slots);
   const { data: batches, error: batchError } = await db
     .from("reel_batches")
@@ -124,7 +132,10 @@ export async function loadTomorrowBuffer(db: Db, userId: string): Promise<Tomorr
   let scheduledFor: (string | null)[] = [];
   let unscheduledReady = 0;
   if (ids.length) {
-    const { data: outputs, error } = await db.from("reel_batch_outputs").select("scheduled_for, batch_id").in("batch_id", ids);
+    const { data: outputs, error } = await db
+      .from("reel_batch_outputs")
+      .select("scheduled_for, batch_id")
+      .in("batch_id", ids);
     if (error) console.error("autopilot buffer outputs failed", error.message);
     scheduledFor = (outputs ?? []).map((row) => row.scheduled_for);
     unscheduledReady = (outputs ?? []).filter((row) => !row.scheduled_for).length;
@@ -155,7 +166,10 @@ function withUserHistory(
 async function usedHooksByPath(db: Db, paths: string[]): Promise<Map<string, Set<string>>> {
   const map = new Map<string, Set<string>>();
   if (!paths.length) return map;
-  const { data, error } = await db.from("reel_batch_assets").select("object_path, hook_text").in("object_path", paths);
+  const { data, error } = await db
+    .from("reel_batch_assets")
+    .select("object_path, hook_text")
+    .in("object_path", paths);
   if (error) {
     if (!isMissingColumn(error)) console.error("autopilot used hooks failed", error.message);
     return map;
@@ -171,19 +185,28 @@ async function usedHooksByPath(db: Db, paths: string[]): Promise<Map<string, Set
 }
 
 async function loadCursor(db: Db, userId: string): Promise<string | null> {
-  const { data, error } = await db.from("profiles").select("gallery_autopilot_cursor").eq("user_id", userId).maybeSingle();
+  const { data, error } = await db
+    .from("profiles")
+    .select("gallery_autopilot_cursor")
+    .eq("user_id", userId)
+    .maybeSingle();
   if (error) {
     if (!isMissingColumn(error)) console.error("autopilot cursor load failed", error.message);
     return null;
   }
-  const value = (data as { gallery_autopilot_cursor?: string | null } | null)?.gallery_autopilot_cursor;
+  const value = (data as { gallery_autopilot_cursor?: string | null } | null)
+    ?.gallery_autopilot_cursor;
   return value && value.length ? value : null;
 }
 
 async function saveCursor(userId: string, path: string): Promise<void> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { error } = await supabaseAdmin.from("profiles").update({ gallery_autopilot_cursor: path } as never).eq("user_id", userId);
-  if (error && !isMissingColumn(error)) console.error("autopilot cursor save failed", error.message);
+  const { error } = await supabaseAdmin
+    .from("profiles")
+    .update({ gallery_autopilot_cursor: path } as never)
+    .eq("user_id", userId);
+  if (error && !isMissingColumn(error))
+    console.error("autopilot cursor save failed", error.message);
 }
 
 async function markBrokenBackings(db: Db, userId: string, paths: string[]): Promise<void> {
@@ -191,10 +214,15 @@ async function markBrokenBackings(db: Db, userId: string, paths: string[]): Prom
   const unique = [...new Set(paths)];
   const { error } = await db
     .from("user_backings")
-    .update({ autopilot_broken: true, autopilot_status: "skipped", autopilot_error: "broken" } as never)
+    .update({
+      autopilot_broken: true,
+      autopilot_status: "skipped",
+      autopilot_error: "broken",
+    } as never)
     .eq("user_id", userId)
     .in("object_path", unique);
-  if (error && !isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot mark broken failed", error.message);
+  if (error && !isMissingColumn(error) && !isMissingRelation(error))
+    console.error("autopilot mark broken failed", error.message);
 }
 
 /** По уже готовым сборкам с пропущенными исходниками помечаем битые подложки. */
@@ -216,7 +244,10 @@ async function discoverBrokenBackings(db: Db, userId: string): Promise<Set<strin
       .eq("batch_id", batch.id)
       .order("created_at")
       .order("id");
-    const { data: outputs } = await db.from("reel_batch_outputs").select("sequence").eq("batch_id", batch.id);
+    const { data: outputs } = await db
+      .from("reel_batch_outputs")
+      .select("sequence")
+      .eq("batch_id", batch.id);
     const paths = inferBrokenAssetPaths({
       assetPaths: (assets ?? []).map((row) => row.object_path),
       outputSequences: (outputs ?? []).map((row) => row.sequence),
@@ -235,27 +266,40 @@ type StatusRow = {
   autopilot_broken?: boolean | null;
 };
 
-async function loadStatuses(db: Db, userId: string, paths: string[]): Promise<Map<string, { status: string | null; startedAt: string | null; broken: boolean }>> {
-  const map = new Map<string, { status: string | null; startedAt: string | null; broken: boolean }>();
+async function loadStatuses(
+  db: Db,
+  userId: string,
+  paths: string[],
+): Promise<Map<string, { status: string | null; startedAt: string | null; broken: boolean }>> {
+  const map = new Map<
+    string,
+    { status: string | null; startedAt: string | null; broken: boolean }
+  >();
   if (!paths.length) return map;
   const withBroken = await db
     .from("user_backings")
     .select("object_path, autopilot_status, autopilot_started_at, autopilot_broken")
     .eq("user_id", userId)
     .in("object_path", paths);
-  const { data, error } = withBroken.error && isMissingColumn(withBroken.error)
-    ? await db
-        .from("user_backings")
-        .select("object_path, autopilot_status, autopilot_started_at")
-        .eq("user_id", userId)
-        .in("object_path", paths)
-    : withBroken;
+  const { data, error } =
+    withBroken.error && isMissingColumn(withBroken.error)
+      ? await db
+          .from("user_backings")
+          .select("object_path, autopilot_status, autopilot_started_at")
+          .eq("user_id", userId)
+          .in("object_path", paths)
+      : withBroken;
   if (error) {
-    if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot status load failed", error.message);
+    if (!isMissingColumn(error) && !isMissingRelation(error))
+      console.error("autopilot status load failed", error.message);
     return map;
   }
   for (const row of (data ?? []) as unknown as StatusRow[]) {
-    map.set(row.object_path, { status: row.autopilot_status, startedAt: row.autopilot_started_at, broken: row.autopilot_broken === true });
+    map.set(row.object_path, {
+      status: row.autopilot_status,
+      startedAt: row.autopilot_started_at,
+      broken: row.autopilot_broken === true,
+    });
   }
   return map;
 }
@@ -274,13 +318,20 @@ async function markBackings(
     .in("object_path", paths)
     .select("object_path");
   if (error) {
-    if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot status save failed", error.message);
+    if (!isMissingColumn(error) && !isMissingRelation(error))
+      console.error("autopilot status save failed", error.message);
     return [];
   }
   return (data ?? []).map((row) => row.object_path);
 }
 
-async function claimChunk(db: Db, userId: string, paths: string[], lang: HookLang, nowIso: string): Promise<string[]> {
+async function claimChunk(
+  db: Db,
+  userId: string,
+  paths: string[],
+  lang: HookLang,
+  nowIso: string,
+): Promise<string[]> {
   if (!paths.length) return [];
   const staleBefore = new Date(Date.now() - AUTOPILOT_STALE_MS).toISOString();
   const { data, error } = await db
@@ -294,7 +345,9 @@ async function claimChunk(db: Db, userId: string, paths: string[], lang: HookLan
     .eq("user_id", userId)
     .in("object_path", paths)
     .or("autopilot_broken.is.null,autopilot_broken.eq.false")
-    .or(`autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,autopilot_status.eq.done,autopilot_status.eq.skipped,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`)
+    .or(
+      `autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,autopilot_status.eq.done,autopilot_status.eq.skipped,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`,
+    )
     .select("object_path");
   if (error && isMissingColumn(error)) {
     const retry = await db
@@ -307,10 +360,13 @@ async function claimChunk(db: Db, userId: string, paths: string[], lang: HookLan
       } as never)
       .eq("user_id", userId)
       .in("object_path", paths)
-      .or(`autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,autopilot_status.eq.done,autopilot_status.eq.skipped,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`)
+      .or(
+        `autopilot_status.is.null,autopilot_status.eq.pending,autopilot_status.eq.failed,autopilot_status.eq.done,autopilot_status.eq.skipped,and(autopilot_status.eq.running,autopilot_started_at.lt.${staleBefore})`,
+      )
       .select("object_path");
     if (retry.error) {
-      if (!isMissingColumn(retry.error) && !isMissingRelation(retry.error)) console.error("autopilot claim failed", retry.error.message);
+      if (!isMissingColumn(retry.error) && !isMissingRelation(retry.error))
+        console.error("autopilot claim failed", retry.error.message);
       return [];
     }
     return (retry.data ?? []).map((row) => row.object_path);
@@ -339,11 +395,18 @@ async function hooksFor(args: {
   /** unix ms: если времени почти не осталось, сразу шаблоны. */
   deadline?: number;
 }): Promise<string[]> {
-  const opts = { niche: args.niche, codeWord: "", count: args.count, lang: args.lang, tone: args.tone };
+  const opts = {
+    niche: args.niche,
+    codeWord: "",
+    count: args.count,
+    lang: args.lang,
+    tone: args.tone,
+  };
   if (args.deadline != null && shouldSkipSlowHooks(args.deadline)) {
     return templateHooks(args.niche, "", args.count, args.lang, args.tone);
   }
-  const remaining = args.deadline != null ? remainingGenerationMs(args.deadline) : AUTOPILOT_AI_BUDGET_MS;
+  const remaining =
+    args.deadline != null ? remainingGenerationMs(args.deadline) : AUTOPILOT_AI_BUDGET_MS;
   try {
     const { generateBriefHooks } = await import("./niche-hooks.server");
     const raw = await generateBriefHooks(
@@ -379,6 +442,21 @@ async function hooksFor(args: {
  * что у «Сценарных роликов» в «Студии» (без кодового слова и без пометки о вымысле).
  * null - хотя бы одна история не написалась: сборка уйдёт простой.
  */
+/** Галочка «Сделать сценарные ролики» (profiles.workshop_scenario, 0057). Нет колонки - выключено. */
+async function workshopScenarioOn(db: Db, userId: string): Promise<boolean> {
+  try {
+    const { data, error } = await db
+      .from("profiles")
+      .select("workshop_scenario" as never)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) return false;
+    return Boolean((data as { workshop_scenario?: boolean } | null)?.workshop_scenario);
+  } catch {
+    return false;
+  }
+}
+
 async function scenarioAssetsFor(args: {
   /** Прошёл онбординг-чат: истории - явно условные примеры, без выдуманных клиентов и цифр. */
   honest?: boolean;
@@ -407,7 +485,11 @@ async function scenarioAssetsFor(args: {
     .eq("user_id", args.userId)
     .maybeSingle();
   if (!handleError) {
-    handle = String((row as { instagram_username?: string | null } | null)?.instagram_username ?? "").replace(/^@+/, "").trim();
+    handle = String(
+      (row as { instagram_username?: string | null } | null)?.instagram_username ?? "",
+    )
+      .replace(/^@+/, "")
+      .trim();
   }
   const brief = {
     niche: args.profile?.niche ?? null,
@@ -426,12 +508,40 @@ async function scenarioAssetsFor(args: {
   try {
     const { generateScenarioItem } = await import("./scenario-reels.server");
     const offset = Math.floor(Math.random() * 10);
-    const remaining = args.deadline != null ? remainingGenerationMs(args.deadline) : AUTOPILOT_AI_BUDGET_MS;
+    const remaining =
+      args.deadline != null ? remainingGenerationMs(args.deadline) : AUTOPILOT_AI_BUDGET_MS;
     if (remaining < 1) {
       console.error("autopilot scenario stories skipped, no time left");
       return null;
     }
     const signal = AbortSignal.timeout(remaining);
+    // 1.168: есть образцы из таблицы владельца - пишем 3 абзаца на подложку и описание по ним.
+    const { loadUsableSamples, generateSampleScenarios } =
+      await import("./scenario-samples.server");
+    const samples = await loadUsableSamples(args.db as never);
+    if (samples.length >= SCENARIO_SAMPLES_MIN) {
+      try {
+        const items = await generateSampleScenarios(
+          { ...brief, avoid: brief.history.slice(0, 12) },
+          args.items.length,
+          { samples, model: AUTOPILOT_SCENARIO_MODEL, attempts: 2, maxRetries: 0, signal },
+        );
+        return args.items.map((item, i) => ({
+          path: item.path,
+          name: item.name,
+          size: item.size,
+          contentType: item.contentType,
+          hookText: joinScenarioText(items[i]!.paragraphs),
+          scenarioCaption: items[i]!.caption,
+        }));
+      } catch (e) {
+        console.error(
+          "autopilot sample scenarios failed",
+          e instanceof Error ? e.message.slice(0, 160) : e,
+        );
+        if (signal.aborted) return null;
+      }
+    }
     const settled = await Promise.allSettled(
       args.items.map((_, i) =>
         generateScenarioItem(brief, i, [], offset, {
@@ -487,7 +597,9 @@ export async function runGalleryAutopilot(args: {
 
   const paths = candidates.map((item) => item.path);
   const statuses = await loadStatuses(args.db, args.userId, paths);
-  const brokenPaths = new Set([...statuses.entries()].filter(([, row]) => row.broken).map(([path]) => path));
+  const brokenPaths = new Set(
+    [...statuses.entries()].filter(([, row]) => row.broken).map(([path]) => path),
+  );
   const eligible = eligibleAutopilotItems({
     userId: args.userId,
     items: candidates,
@@ -507,12 +619,22 @@ export async function runGalleryAutopilot(args: {
     .eq("user_id", args.userId)
     .maybeSingle();
   if (profileRes.error && isMissingColumn(profileRes.error)) {
-    profileRes = await args.db.from("profiles").select(profileSelect).eq("user_id", args.userId).maybeSingle();
+    profileRes = await args.db
+      .from("profiles")
+      .select(profileSelect)
+      .eq("user_id", args.userId)
+      .maybeSingle();
   }
   const { data: profile, error: profileError } = profileRes;
   if (profileError) {
     console.error("autopilot profile failed", profileError.message);
-    return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз.", shortage };
+    return {
+      ...EMPTY,
+      available: true,
+      enabled: true,
+      error: "Не удалось проверить тариф. Попробуй ещё раз.",
+      shortage,
+    };
   }
   const active = hasActiveSubscription(profile);
   if (args.paidOnly && !active) {
@@ -534,7 +656,13 @@ export async function runGalleryAutopilot(args: {
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {
       console.error("autopilot demo count failed", countError.message);
-      return { ...EMPTY, available: true, enabled: true, error: "Не удалось проверить тариф. Попробуй ещё раз.", shortage };
+      return {
+        ...EMPTY,
+        available: true,
+        enabled: true,
+        error: "Не удалось проверить тариф. Попробуй ещё раз.",
+        shortage,
+      };
     }
     remainingDemo = remainingDemoVideos(usedVideosFromBatches(counted));
     if (!canCreateBatch({ active, usedVideos: usedVideosFromBatches(counted) })) {
@@ -556,7 +684,8 @@ export async function runGalleryAutopilot(args: {
   const want = buffer.assemble;
   const room = Math.min(autopilotRoom({ active, remainingDemo }), want);
   const cursorPath =
-    (profile as { gallery_autopilot_cursor?: string | null } | null)?.gallery_autopilot_cursor ?? (await loadCursor(args.db, args.userId));
+    (profile as { gallery_autopilot_cursor?: string | null } | null)?.gallery_autopilot_cursor ??
+    (await loadCursor(args.db, args.userId));
   const rotated = rotateAutopilotItems({ items: eligible, cursorPath, need: room });
   const take = rotated.take;
   const leftover = eligible.length && want > take.length ? want - take.length : 0;
@@ -590,161 +719,182 @@ export async function runGalleryAutopilot(args: {
   );
   const claimedItems = take.filter((item) => claimed.includes(item.path));
   if (!claimedItems.length) {
-    return { available: true, enabled: true, queued: 0, leftover, pendingLeft: leftover, buffer, freeBackings: eligible.length, shortage };
-  }
-
-  let claimedSettled = false;
-  try {
-  const deadline = Date.now() + AUTOPILOT_AI_BUDGET_MS;
-  const tone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
-  // Вид сборки (0041): «Простые», «Сценарные» или «Чередовать» по кругу на пользователя.
-  const { loadAutopilotReelType, saveAutopilotReelTypeLast } = await import("./autopilot-reel-type.server");
-  const reelType = await loadAutopilotReelType(args.db as never, args.userId);
-  let style: ReelStyle = nextAutopilotReelStyle(reelType.type, reelType.last);
-  let assets: RegularBatchAsset[] | null = null;
-  // Онбординг-чат: его заголовки идут в сборки первыми, сценарные - без выдуманных историй.
-  const { loadOnboardingAutopilot, freshOnboardingHeadlines, markOnboardingHeadlinesUsed } = await import(
-    "./onboarding-autopilot.server"
-  );
-  const onboarding = await loadOnboardingAutopilot(args.userId);
-  // Полная распаковка (если пройдена) и история хуков человека: хуки под него и без повторов.
-  // Нет распаковки - автопилот работает на тех данных, что есть, как раньше.
-  const { loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
-  const [unpack, recentHooks] = await Promise.all([
-    loadUnpackProfile(args.userId, args.db as never),
-    loadRecentHooks(args.userId, args.db as never),
-  ]);
-  if (style === "scenario") {
-    assets = await scenarioAssetsFor({
-      honest: Boolean(onboarding?.completed),
-      db: args.db,
-      userId: args.userId,
-      items: claimedItems,
-      lang: args.lang,
-      tone,
-      deadline,
-      unpack,
-      history: hooksForPrompt(recentHooks),
-      profile,
-    });
-    // Истории не написались - не стопорим автопилот: эта сборка будет простой.
-    if (!assets) style = "simple";
-  }
-  if (!assets) {
-    const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
-    const generated = await hooksFor({
-      niche: profile?.niche ?? null,
-      nicheSubtype: profile?.niche_subtype ?? null,
-      lang: args.lang,
-      tone,
-      count: poolCount,
-      product: profile?.brief_product ?? "",
-      audience: profile?.brief_audience ?? "",
-      notes: profile?.brief_notes ?? [],
-      about: profile?.about ?? "",
-      unpack,
-      avoid: hooksForPrompt(recentHooks),
-      deadline,
-    });
-    // С распаковкой запас - заготовки под человека; общие заготовки направления - только последними.
-    const templates = [
-      ...(unpack?.hookAngles ?? []),
-      ...templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone),
-    ];
-    const usedHooks = withUserHistory(await usedHooksByPath(args.db, uniquePaths), uniquePaths, recentHooks);
-    const savedItems = freshOnboardingHeadlines(onboarding, claimedItems.length);
-    const saved = savedItems.map((item) => hookForVideo(item.text));
-    const captionByHook = new Map<string, string>();
-    for (const item of savedItems) {
-      const hook = hookForVideo(item.text);
-      const caption = item.caption.trim();
-      if (hook && caption) captionByHook.set(hook, caption);
-    }
-    const hooks = assignUnusedHooks({
-      paths: claimedItems.map((item) => item.path),
-      pool: [...saved, ...generated.map((hook) => hookForVideo(hook)), ...templates.map((hook) => hookForVideo(hook))],
-      usedByPath: usedHooks,
-    });
-    const takenSaved = saved.filter((hook) => hooks.includes(hook)).length;
-    if (onboarding && takenSaved > 0) await markOnboardingHeadlinesUsed(args.userId, onboarding.used + takenSaved);
-    const words = codeWordsForAutopilot(
-      parseCodeWordMode(profile?.code_word_mode),
-      profile?.code_word,
-      profile?.code_word_reward,
-      claimedItems.length,
-    );
-    assets = claimedItems.map((item, i) => {
-      const hook = hookForVideo(hooks[i] ?? "");
-      const postCaption = captionByHook.get(hook);
-      return {
-        path: item.path,
-        name: item.name,
-        size: item.size,
-        contentType: item.contentType,
-        hookText: hook,
-        ...(postCaption ? { postCaption } : {}),
-        ...(words.words[i] ? { codeWord: words.words[i] } : {}),
-        ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
-      };
-    });
-  }
-
-  const queued = await queueRegularReelBatch({
-    supabase: args.db,
-    userId: args.userId,
-    assets,
-    niche: normalizeNicheId(profile?.niche),
-    lang: args.lang,
-    remember: false,
-    ...(style === "scenario" ? { style } : {}),
-  });
-
-  if (!queued.ok) {
-    claimedSettled = true;
-    await markBackings(args.db, args.userId, claimed, {
-      autopilot_status: queued.paymentRequired ? "skipped" : "failed",
-      autopilot_error: (queued.error ?? "error").slice(0, 500),
-      autopilot_started_at: null,
-    });
     return {
       available: true,
       enabled: true,
       queued: 0,
       leftover,
       pendingLeft: leftover,
-      paymentRequired: queued.paymentRequired,
-      error: queued.error,
       buffer,
       freeBackings: eligible.length,
       shortage,
     };
   }
 
-  claimedSettled = true;
-  const now = new Date().toISOString();
-  await markBackings(args.db, args.userId, claimed, {
-    autopilot_status: "done",
-    autopilot_batch_id: queued.id,
-    autopilot_error: null,
-    autopilot_started_at: now,
-    last_used_at: now,
-  });
-  const nextCursor = claimedItems[claimedItems.length - 1]!.path;
-  await saveCursor(args.userId, nextCursor);
-  if (reelType.editable) await saveAutopilotReelTypeLast(args.userId, style);
+  let claimedSettled = false;
+  try {
+    const deadline = Date.now() + AUTOPILOT_AI_BUDGET_MS;
+    const tone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
+    // Вид сборки (0041): «Простые», «Сценарные» или «Чередовать» по кругу на пользователя.
+    const { loadAutopilotReelType, saveAutopilotReelTypeLast } =
+      await import("./autopilot-reel-type.server");
+    const reelType = await loadAutopilotReelType(args.db as never, args.userId);
+    let style: ReelStyle = nextAutopilotReelStyle(reelType.type, reelType.last);
+    // Галочка «Сделать сценарные ролики» в «Цехе» (0057): пока она стоит, автопилот собирает сценарные.
+    if (style !== "scenario" && (await workshopScenarioOn(args.db, args.userId)))
+      style = "scenario";
+    let assets: RegularBatchAsset[] | null = null;
+    // Онбординг-чат: его заголовки идут в сборки первыми, сценарные - без выдуманных историй.
+    const { loadOnboardingAutopilot, freshOnboardingHeadlines, markOnboardingHeadlinesUsed } =
+      await import("./onboarding-autopilot.server");
+    const onboarding = await loadOnboardingAutopilot(args.userId);
+    // Полная распаковка (если пройдена) и история хуков человека: хуки под него и без повторов.
+    // Нет распаковки - автопилот работает на тех данных, что есть, как раньше.
+    const { loadUnpackProfile, loadRecentHooks, hooksForPrompt } = await import("./unpack.server");
+    const [unpack, recentHooks] = await Promise.all([
+      loadUnpackProfile(args.userId, args.db as never),
+      loadRecentHooks(args.userId, args.db as never),
+    ]);
+    if (style === "scenario") {
+      assets = await scenarioAssetsFor({
+        honest: Boolean(onboarding?.completed),
+        db: args.db,
+        userId: args.userId,
+        items: claimedItems,
+        lang: args.lang,
+        tone,
+        deadline,
+        unpack,
+        history: hooksForPrompt(recentHooks),
+        profile,
+      });
+      // Истории не написались - не стопорим автопилот: эта сборка будет простой.
+      if (!assets) style = "simple";
+    }
+    if (!assets) {
+      const poolCount = Math.max(claimedItems.length * 3, claimedItems.length + 8);
+      const generated = await hooksFor({
+        niche: profile?.niche ?? null,
+        nicheSubtype: profile?.niche_subtype ?? null,
+        lang: args.lang,
+        tone,
+        count: poolCount,
+        product: profile?.brief_product ?? "",
+        audience: profile?.brief_audience ?? "",
+        notes: profile?.brief_notes ?? [],
+        about: profile?.about ?? "",
+        unpack,
+        avoid: hooksForPrompt(recentHooks),
+        deadline,
+      });
+      // С распаковкой запас - заготовки под человека; общие заготовки направления - только последними.
+      const templates = [
+        ...(unpack?.hookAngles ?? []),
+        ...templateHooks(profile?.niche ?? null, "", poolCount, args.lang, tone),
+      ];
+      const usedHooks = withUserHistory(
+        await usedHooksByPath(args.db, uniquePaths),
+        uniquePaths,
+        recentHooks,
+      );
+      const savedItems = freshOnboardingHeadlines(onboarding, claimedItems.length);
+      const saved = savedItems.map((item) => hookForVideo(item.text));
+      const captionByHook = new Map<string, string>();
+      for (const item of savedItems) {
+        const hook = hookForVideo(item.text);
+        const caption = item.caption.trim();
+        if (hook && caption) captionByHook.set(hook, caption);
+      }
+      const hooks = assignUnusedHooks({
+        paths: claimedItems.map((item) => item.path),
+        pool: [
+          ...saved,
+          ...generated.map((hook) => hookForVideo(hook)),
+          ...templates.map((hook) => hookForVideo(hook)),
+        ],
+        usedByPath: usedHooks,
+      });
+      const takenSaved = saved.filter((hook) => hooks.includes(hook)).length;
+      if (onboarding && takenSaved > 0)
+        await markOnboardingHeadlinesUsed(args.userId, onboarding.used + takenSaved);
+      const words = codeWordsForAutopilot(
+        parseCodeWordMode(profile?.code_word_mode),
+        profile?.code_word,
+        profile?.code_word_reward,
+        claimedItems.length,
+      );
+      assets = claimedItems.map((item, i) => {
+        const hook = hookForVideo(hooks[i] ?? "");
+        const postCaption = captionByHook.get(hook);
+        return {
+          path: item.path,
+          name: item.name,
+          size: item.size,
+          contentType: item.contentType,
+          hookText: hook,
+          ...(postCaption ? { postCaption } : {}),
+          ...(words.words[i] ? { codeWord: words.words[i] } : {}),
+          ...(words.rewards[i] ? { codeWordReward: words.rewards[i] } : {}),
+        };
+      });
+    }
 
-  return {
-    available: true,
-    enabled: true,
-    queued: claimedItems.length,
-    batchId: queued.id,
-    style,
-    leftover,
-    pendingLeft: leftover,
-    buffer,
-    freeBackings: eligible.length,
-    shortage,
-  };
+    const queued = await queueRegularReelBatch({
+      supabase: args.db,
+      userId: args.userId,
+      assets,
+      niche: normalizeNicheId(profile?.niche),
+      lang: args.lang,
+      remember: false,
+      ...(style === "scenario" ? { style } : {}),
+    });
+
+    if (!queued.ok) {
+      claimedSettled = true;
+      await markBackings(args.db, args.userId, claimed, {
+        autopilot_status: queued.paymentRequired ? "skipped" : "failed",
+        autopilot_error: (queued.error ?? "error").slice(0, 500),
+        autopilot_started_at: null,
+      });
+      return {
+        available: true,
+        enabled: true,
+        queued: 0,
+        leftover,
+        pendingLeft: leftover,
+        paymentRequired: queued.paymentRequired,
+        error: queued.error,
+        buffer,
+        freeBackings: eligible.length,
+        shortage,
+      };
+    }
+
+    claimedSettled = true;
+    const now = new Date().toISOString();
+    await markBackings(args.db, args.userId, claimed, {
+      autopilot_status: "done",
+      autopilot_batch_id: queued.id,
+      autopilot_error: null,
+      autopilot_started_at: now,
+      last_used_at: now,
+    });
+    const nextCursor = claimedItems[claimedItems.length - 1]!.path;
+    await saveCursor(args.userId, nextCursor);
+    if (reelType.editable) await saveAutopilotReelTypeLast(args.userId, style);
+
+    return {
+      available: true,
+      enabled: true,
+      queued: claimedItems.length,
+      batchId: queued.id,
+      style,
+      leftover,
+      pendingLeft: leftover,
+      buffer,
+      freeBackings: eligible.length,
+      shortage,
+    };
   } catch (e) {
     console.error("autopilot run aborted", e instanceof Error ? e.message : e);
     return {
@@ -756,7 +906,8 @@ export async function runGalleryAutopilot(args: {
       buffer,
       freeBackings: eligible.length,
       shortage,
-      error: e instanceof Error ? e.message.slice(0, 500) : "Сборка оборвалась до постановки в очередь.",
+      error:
+        e instanceof Error ? e.message.slice(0, 500) : "Сборка оборвалась до постановки в очередь.",
     };
   } finally {
     if (!claimedSettled) {
@@ -781,18 +932,24 @@ export async function loadAutopilotLibrary(db: Db, userId: string): Promise<Auto
   await discoverBrokenBackings(db, userId);
   const withBroken = await db
     .from("user_backings")
-    .select("object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at, autopilot_broken")
+    .select(
+      "object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at, autopilot_broken",
+    )
     .eq("user_id", userId)
     .order("created_at", { ascending: true });
-  const { data, error } = withBroken.error && isMissingColumn(withBroken.error)
-    ? await db
-        .from("user_backings")
-        .select("object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-    : withBroken;
+  const { data, error } =
+    withBroken.error && isMissingColumn(withBroken.error)
+      ? await db
+          .from("user_backings")
+          .select(
+            "object_path, file_name, file_size, content_type, autopilot_status, autopilot_started_at",
+          )
+          .eq("user_id", userId)
+          .order("created_at", { ascending: true })
+      : withBroken;
   if (error) {
-    if (!isMissingColumn(error) && !isMissingRelation(error)) console.error("autopilot library load failed", error.message);
+    if (!isMissingColumn(error) && !isMissingRelation(error))
+      console.error("autopilot library load failed", error.message);
     return { library: [], usable: [], funnelCount: 0 };
   }
   const now = Date.now();
@@ -818,7 +975,10 @@ export async function loadAutopilotLibrary(db: Db, userId: string): Promise<Auto
 }
 
 /** Подложки, которые можно взять в круг (порядок загрузки, без битых и занятых). */
-export async function loadUnassembledAutopilotItems(db: Db, userId: string): Promise<AutopilotBacking[]> {
+export async function loadUnassembledAutopilotItems(
+  db: Db,
+  userId: string,
+): Promise<AutopilotBacking[]> {
   return (await loadAutopilotLibrary(db, userId)).usable;
 }
 
@@ -856,11 +1016,15 @@ export async function cancelScheduledAutoPublish(userId: string): Promise<{ canc
     console.error("autopilot cancel skipped: no zernio key");
     return { cancelled: 0 };
   }
-  const { loadPublications, upsertPublications, updateOutputPublishStatus } = await import("./publish-status.server");
+  const { loadPublications, upsertPublications, updateOutputPublishStatus } =
+    await import("./publish-status.server");
   const { canClearAfterZernioCancel, scheduledZernioPostIds } = await import("./publish-status");
   const { deleteVideoPost } = await import("./zernio.server");
   const { PUBLISH_NETWORKS } = await import("./publish-targets");
-  const { byOutput } = await loadPublications(supabaseAdmin, rows.map((row) => row.id));
+  const { byOutput } = await loadPublications(
+    supabaseAdmin,
+    rows.map((row) => row.id),
+  );
   let cancelled = 0;
   for (const row of rows) {
     const pubs = byOutput.get(row.id) ?? [];
@@ -881,7 +1045,11 @@ export async function cancelScheduledAutoPublish(userId: string): Promise<{ canc
     );
     await upsertPublications(supabaseAdmin, row.id, cleared);
     await updateOutputPublishStatus(supabaseAdmin, row.id, cleared);
-    await supabaseAdmin.from("reel_batch_outputs").update({ publish_status: "none", zernio_post_id: null }).eq("id", row.id).eq("publish_status", "scheduled");
+    await supabaseAdmin
+      .from("reel_batch_outputs")
+      .update({ publish_status: "none", zernio_post_id: null })
+      .eq("id", row.id)
+      .eq("publish_status", "scheduled");
     cancelled += 1;
   }
   return { cancelled };

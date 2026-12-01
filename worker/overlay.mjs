@@ -153,6 +153,85 @@ export function isScenarioAsset(asset) {
 }
 
 /**
+ * Сценарий по образцам (1.168): 3 абзаца - 3 отдельные белые плашки друг под другом, по центру
+ * кадра, между плашками зазор. Кегль 44 → 40 → 36: первый, при котором стопка не выше 75% кадра.
+ */
+export const SCENARIO_BLOCK_FONT_SIZES = [44, 40, 36];
+export const SCENARIO_BLOCK_GAP = 28;
+export const SCENARIO_BLOCK_MAX_HEIGHT = Math.round(FRAME_HEIGHT * 0.75);
+export const SCENARIO_BLOCK_MAX_LINES = 7;
+
+export function scenarioParagraphs(asset) {
+  const list = Array.isArray(asset?.hook_paragraphs) ? asset.hook_paragraphs : [];
+  return list
+    .map((p) => sanitizeDashes(String(p ?? "")).replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+export function scenarioBlocksPlacement(paragraphs, metrics = null) {
+  let best = null;
+  for (const fontsize of SCENARIO_BLOCK_FONT_SIZES) {
+    const maxChars = scenarioWrapChars(fontsize);
+    const blocks = paragraphs.map((p) => {
+      const lines = wrapHook(p, maxChars).split("\n").filter(Boolean);
+      if (lines.length > SCENARIO_BLOCK_MAX_LINES) {
+        const kept = lines.slice(0, SCENARIO_BLOCK_MAX_LINES);
+        kept[kept.length - 1] = `${kept[kept.length - 1].slice(0, Math.max(1, maxChars - 1))}…`;
+        return kept;
+      }
+      return lines;
+    });
+    const heights = blocks.map((lines) => hookLayout(lines, metrics, fontsize, hookLineHeight(fontsize)).blockHeight + HOOK_BOX_PADDING * 2);
+    const total = heights.reduce((a, b) => a + b, 0) + SCENARIO_BLOCK_GAP * Math.max(0, blocks.length - 1);
+    let top = Math.round((FRAME_HEIGHT - total) / 2);
+    const centers = heights.map((h) => {
+      const center = top + h / 2;
+      top += h + SCENARIO_BLOCK_GAP;
+      return Math.round(center);
+    });
+    best = { fontsize, blocks: blocks.map((lines, i) => ({ lines, center: centers[i] })), total };
+    if (total <= SCENARIO_BLOCK_MAX_HEIGHT) break;
+  }
+  return best;
+}
+
+/**
+ * Фильтр ffmpeg для абзацев-плашек. blocks - [{ textFile, lineFiles, lines, center }]:
+ * textFile рисует плашку (текст прозрачный), lineFiles - строки по центру (ffmpeg 5.1 без text_align).
+ */
+export function buildScenarioBlocksFilter({ fontFile, blocks, metrics, fontsize, watermarkTextFile, styles = {} }) {
+  const hook = drawtextColors(styles.hook ?? SCENARIO_STYLE);
+  const mark = drawtextColors(styles.watermark ?? { ...BASE_STYLES.dark, boxAlpha: 0.4, borderw: 2 });
+  const parts = [
+    `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:force_original_aspect_ratio=increase`,
+    `crop=${FRAME_WIDTH}:${FRAME_HEIGHT}`,
+    "setsar=1",
+  ];
+  for (const block of blocks) {
+    const layout = hookLayout(block.lines, metrics, fontsize, hookLineHeight(fontsize), block.center);
+    parts.push(
+      drawtext({
+        fontFile, textFile: block.textFile, fontsize, fontcolor: "white@0", lineSpacing: layout.lineSpacing, y: layout.boxY,
+        box: { color: hook.boxcolor, borderw: HOOK_BOX_PADDING },
+      }),
+      ...block.lineFiles.map((textFile, index) =>
+        drawtext({ fontFile, textFile, fontsize, fontcolor: hook.fontcolor, borderw: hook.borderw, bordercolor: hook.bordercolor, y: layout.lineY[index] }),
+      ),
+    );
+  }
+  if (watermarkTextFile) {
+    parts.push(
+      drawtext({
+        fontFile, textFile: watermarkTextFile, fontsize: WATERMARK_FONT_SIZE, fontcolor: mark.fontcolor, borderw: mark.borderw,
+        bordercolor: mark.bordercolor, y: `h-text_h-h*${WATERMARK_BOTTOM_RATIO}`, box: { color: mark.boxcolor, borderw: WATERMARK_BOX_PADDING },
+      }),
+    );
+  }
+  return parts.join(",");
+}
+
+/**
  * drawtext только из опций ffmpeg 5.1 (Debian 12 в образе воркера).
  * Нельзя: text_align, y_align, boxw/boxh, несколько значений boxborderw — они появились в 6.1+.
  */

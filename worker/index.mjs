@@ -6,7 +6,9 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { HOOK_POSITIONS, SCENARIO_STYLE, buildRenderArgs, buildVideoFilter, hookFor, imageExtension, isImageSource, isScenarioAsset, overlayRegions, resolveFontFile, scenarioPlacement } from "./overlay.mjs";
+import { HOOK_POSITIONS, SCENARIO_STYLE, buildRenderArgs, buildScenarioBlocksFilter, buildVideoFilter, hookFor, imageExtension, isImageSource, isScenarioAsset, overlayRegions, resolveFontFile, scenarioBlocksPlacement, scenarioParagraphs, scenarioPlacement } from "./overlay.mjs";
+import { mixMusic } from "./music-mix.mjs";
+import { collectReel } from "./scenario-collector.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { detectFaces } from "./face-detect.mjs";
@@ -20,6 +22,9 @@ const execute = promisify(execFile);
 const pollMs = Number(process.env.POLL_INTERVAL_MS ?? 15000);
 const refillMs = Number(process.env.AUTOPILOT_REFILL_MS ?? 20 * 60 * 1000);
 let lastAutopilotRefill = 0;
+// Образцы «Сценарных роликов» (1.168): раз в 10 минут спрашиваем сайт, что собрать (таблицу он перечитывает раз в сутки).
+const samplesMs = Number(process.env.SCENARIO_SAMPLES_MS ?? 10 * 60 * 1000);
+let lastSamplesRun = 0;
 const base = (process.env.WORKER_API_URL ?? "").replace(/\/+$/, "");
 const token = process.env.RENDER_WORKER_TOKEN;
 
@@ -227,6 +232,50 @@ function watermarkFromClaim(claimed) {
     : "";
 }
 
+async function uploadReel(batchId, sequence, file) {
+  const { object_path: objectPath, upload_url: uploadUrl } = await api("/upload-url", {
+    batch_id: batchId,
+    sequence,
+  });
+  const uploadResponse = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": "video/mp4" },
+    body: await readFile(file),
+  });
+  if (!uploadResponse.ok) {
+    const text = await uploadResponse.text();
+    throw new Error(`Upload failed with ${uploadResponse.status}: ${text}`);
+  }
+  return objectPath;
+}
+
+/** Образцы «Сценарных роликов»: забрать у сайта несобранные ссылки и прислать кадр и подпись. */
+async function maybeCollectScenarioSamples(now = Date.now()) {
+  if (now - lastSamplesRun < samplesMs) return;
+  lastSamplesRun = now;
+  const jobs = await api("/scenario-samples").catch((error) => {
+    console.error("Scenario samples poll failed", error instanceof Error ? error.message.slice(0, 160) : error);
+    return null;
+  });
+  const items = Array.isArray(jobs?.items) ? jobs.items : [];
+  if (jobs?.sync) console.log(`Scenario samples sheet sync: ${JSON.stringify(jobs.sync)}`);
+  if (!items.length) return;
+  const folder = await mkdtemp(join(tmpdir(), "reels-samples-"));
+  try {
+    for (const item of items) {
+      if (typeof item?.code !== "string") continue;
+      const result = await collectReel(item.code, { folder });
+      await api("/scenario-sample-collect", { code: item.code, frame: result.frame, caption: result.caption, error: result.error }).catch((error) => {
+        console.error(`Scenario sample ${item.code}: report failed`, error instanceof Error ? error.message.slice(0, 160) : error);
+      });
+      console.log(`Scenario sample ${item.code}: ${result.frame ? "frame" : "no frame"}, caption ${result.caption.length}${result.error ? `, ${result.error}` : ""}`);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+}
+
 async function processBatch(claimed) {
   const { batch, assets } = claimed;
   if (!assets?.length) throw new Error("The queued batch has no source videos.");
@@ -234,6 +283,17 @@ async function processBatch(claimed) {
 
   const folder = await mkdtemp(join(tmpdir(), "reels-worker-"));
   try {
+    // Трендовый трек для сценарных роликов (1.168): один файл на партию. Не скачался - ролики со своим звуком.
+    let musicFile = null;
+    if (claimed.music?.download_url && assets.some((a) => isScenarioAsset(a))) {
+      try {
+        musicFile = join(folder, "music-track");
+        await downloadToFile(claimed.music.download_url, musicFile);
+      } catch (error) {
+        musicFile = null;
+        console.error(`Batch ${batch.id}: music track download failed`, error instanceof Error ? error.message.slice(0, 160) : error);
+      }
+    }
     // Один битый файл не роняет всю партию: его пропускаем, остальные ролики собираем.
     const renderOne = async (asset, index) => {
       const sequence = asset.sequence ?? index + 1;
@@ -252,6 +312,43 @@ async function processBatch(claimed) {
       input = `${input}${extension}`;
       // Сценарный ролик: белая плашка по центру, кегль 46/42, без учёта лиц и фона.
       const scenario = isScenarioAsset(asset);
+      // Сценарий по образцам (1.168): 3 абзаца - отдельные плашки.
+      const paragraphs = scenario ? scenarioParagraphs(asset) : [];
+      let finalOutput = output;
+      if (paragraphs.length >= 2) {
+        const placed = scenarioBlocksPlacement(paragraphs, fontMetrics);
+        const blocks = [];
+        for (const [b, block] of placed.blocks.entries()) {
+          const textFile = join(folder, `hook-${sequence}-p${b + 1}.txt`);
+          await writeFile(textFile, block.lines.join("\n"), "utf8");
+          const lineFiles = [];
+          for (const [l, line] of block.lines.entries()) {
+            const lineFile = join(folder, `hook-${sequence}-p${b + 1}-l${l + 1}.txt`);
+            await writeFile(lineFile, line, "utf8");
+            lineFiles.push(lineFile);
+          }
+          blocks.push({ textFile, lineFiles, lines: block.lines, center: block.center });
+        }
+        let markFile;
+        if (watermark) {
+          markFile = join(folder, `watermark-${sequence}.txt`);
+          await writeFile(markFile, watermark, "utf8");
+        }
+        const filter = buildScenarioBlocksFilter({ fontFile, blocks, metrics: fontMetrics, fontsize: placed.fontsize, watermarkTextFile: markFile, styles: { hook: SCENARIO_STYLE } });
+        await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
+        console.log(`Batch ${batch.id} reel ${sequence}: scenario paragraphs ${paragraphs.length}, ${placed.fontsize}px`);
+        if (musicFile) {
+          try {
+            finalOutput = await mixMusic({ video: output, track: musicFile, output: join(folder, `reel-${sequence}-music.mp4`) });
+            console.log(`Batch ${batch.id} reel ${sequence}: music track added`);
+          } catch (error) {
+            finalOutput = output;
+            console.error(`Batch ${batch.id} reel ${sequence}: music mix failed, keeping reel sound`, error instanceof Error ? error.message.slice(0, 160) : error);
+          }
+        }
+        const uploaded = await uploadReel(batch.id, sequence, finalOutput);
+        return { sequence, object_path: uploaded, hook_text: paragraphs.join("\n\n") };
+      }
       // Лица на кадрах ролика → место и кегль хука. Ошибка или лиц нет — прежнее место.
       const detection = !scenario && faceAware ? await detectFaces(input, { image }) : null;
       const placement = scenario
@@ -291,20 +388,15 @@ async function processBatch(claimed) {
         fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile, position, fontsize, styles,
       });
       await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
-
-      const { object_path: objectPath, upload_url: uploadUrl } = await api("/upload-url", {
-        batch_id: batch.id,
-        sequence,
-      });
-      const uploadResponse = await fetch(uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": "video/mp4" },
-        body: await readFile(output),
-      });
-      if (!uploadResponse.ok) {
-        const text = await uploadResponse.text();
-        throw new Error(`Upload failed with ${uploadResponse.status}: ${text}`);
+      if (scenario && musicFile) {
+        try {
+          finalOutput = await mixMusic({ video: output, track: musicFile, output: join(folder, `reel-${sequence}-music.mp4`) });
+        } catch (error) {
+          finalOutput = output;
+          console.error(`Batch ${batch.id} reel ${sequence}: music mix failed, keeping reel sound`, error instanceof Error ? error.message.slice(0, 160) : error);
+        }
       }
+      const objectPath = await uploadReel(batch.id, sequence, finalOutput);
       return { sequence, object_path: objectPath, hook_text: hook };
     };
     const { outputs, skipped } = await renderEachSkippingBroken(
@@ -452,6 +544,7 @@ async function tick() {
     if (!claimed) {
       const cut = await claimCutJob();
       if (cut) await processCutJob(cut);
+      else await maybeCollectScenarioSamples();
       return;
     }
     batch = claimed.batch;

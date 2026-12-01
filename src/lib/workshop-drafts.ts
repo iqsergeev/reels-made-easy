@@ -16,6 +16,7 @@ import {
 } from "./hook-text";
 import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
 import { UPLOAD_MAX } from "./upload-limits";
+import { cleanScenarioText } from "./scenario-samples";
 
 /** Сколько несобранных заготовок может лежать в цехе у одного человека. */
 export const WORKSHOP_DRAFTS_MAX = 30;
@@ -46,7 +47,11 @@ export type WorkshopDraft = {
   createdAt: string;
   /** Кодовое слово, оффер и описание ещё не подобраны (0055). */
   autofillPending: boolean;
+  /** simple - обычный хук, scenario - сценарный ролик по образцам: 3 абзаца + описание (0057). */
+  style?: WorkshopDraftStyle | undefined;
 };
+
+export type WorkshopDraftStyle = "simple" | "scenario";
 
 export type WorkshopDraftRow = {
   id: string;
@@ -65,6 +70,7 @@ export type WorkshopDraftRow = {
   created_at: string;
   updated_at?: string | null;
   autofill_done?: boolean | null;
+  reel_style?: string | null;
 };
 
 export type WorkshopDraftPatch = {
@@ -90,9 +96,14 @@ export function cleanCaption(raw: string | null | undefined): string {
 }
 
 /** Поля заготовки в том виде, в каком их пишем в базу. Пустое слово - ролик без кодового слова. */
-export function cleanDraftPatch(patch: WorkshopDraftPatch): Record<string, string> {
+export function cleanDraftPatch(
+  patch: WorkshopDraftPatch,
+  style: WorkshopDraftStyle = "simple",
+): Record<string, string> {
   const out: Record<string, string> = {};
-  if (patch.hookText !== undefined) out["hook_text"] = cleanHookText(patch.hookText);
+  if (patch.hookText !== undefined)
+    out["hook_text"] =
+      style === "scenario" ? cleanScenarioText(patch.hookText) : cleanHookText(patch.hookText);
   if (patch.caption !== undefined) out["caption"] = cleanCaption(patch.caption);
   if (patch.codeWord !== undefined) out["code_word"] = optionalCodeWord(patch.codeWord);
   if (patch.reward !== undefined)
@@ -121,6 +132,7 @@ export function draftFromRow(row: WorkshopDraftRow): WorkshopDraft {
     builtAt: row.built_at,
     createdAt: row.created_at,
     autofillPending: row.status === "draft" && row.autofill_done === false,
+    style: row.reel_style === "scenario" ? "scenario" : "simple",
   };
 }
 

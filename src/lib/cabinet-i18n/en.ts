@@ -51,7 +51,8 @@ const SERVER_ERRORS: Record<string, string> = {
   "Шаблон больше недоступен. Обнови страницу и выбери другой.":
     "This template is no longer available. Refresh the page and pick another one.",
   "Пока нет готовых шаблонов охватных роликов.": "There are no ready reach reel templates yet.",
-  "Подложка не найдена. Загрузи видео ещё раз.": "The clip wasn't found. Please upload the video again.",
+  "Подложка не найдена. Загрузи видео ещё раз.":
+    "The clip wasn't found. Please upload the video again.",
   "Не удалось удалить подложку. Попробуй ещё раз.": "Couldn't delete the clip. Please try again.",
   "Эта подложка сейчас в работе. Удалите её, когда ролик будет готов.":
     "This clip is being rendered right now. Delete it once the reel is ready.",
@@ -105,7 +106,8 @@ export const en: CabinetDict = {
     lastFailed: "Your last reels failed to build. Please upload the videos again.",
     inWork: (n) => `In progress: ${n}`,
     toReady: "← To ready reels",
-    stillInWork: (n) => `Still in progress: ${n}. When the reels are done, they'll land on the media plan automatically.`,
+    stillInWork: (n) =>
+      `Still in progress: ${n}. When the reels are done, they'll land on the media plan automatically.`,
     look: "View",
     emptyQueueTitle: "Queue is empty",
     uploadVideo: "Upload videos",
@@ -136,12 +138,17 @@ export const en: CabinetDict = {
     funnelComments: "Left a comment",
     funnelShare: (p: number) => `${p}% of views`,
     watchedHint: "Only TikTok reports full watches, Instagram does not share this number.",
-    notConnected: "Views and comments from social networks are coming soon. For now you can see how many reels were published.",
+    notConnected:
+      "Views and comments from social networks are coming soon. For now you can see how many reels were published.",
     codeWordsSoon: "Counting code words in comments is coming soon.",
-    pending: "Social networks have not shared the numbers yet. This usually takes up to a day after a reel is published.",
-    nonePublished: "Numbers will appear once your first reel is published. Turn on Autopilot or publish a reel from the Media plan.",
-    adminAnalytics: "Admin: the Zernio Analytics add-on is not connected, so views, full watches and comments do not arrive.",
-    adminInbox: "Admin: Zernio has no Inbox (per-account billing), so code words in comments are not counted.",
+    pending:
+      "Social networks have not shared the numbers yet. This usually takes up to a day after a reel is published.",
+    nonePublished:
+      "Numbers will appear once your first reel is published. Turn on Autopilot or publish a reel from the Media plan.",
+    adminAnalytics:
+      "Admin: the Zernio Analytics add-on is not connected, so views, full watches and comments do not arrive.",
+    adminInbox:
+      "Admin: Zernio has no Inbox (per-account billing), so code words in comments are not counted.",
     syncedAt: (time: string) => `Updated: ${time}`,
     loading: "Loading statistics…",
     loadError: "Could not load statistics. Please try again.",
@@ -186,15 +193,19 @@ export const en: CabinetDict = {
     expert: "Expert reels",
     soon: "Soon",
     reachSoonTitle: "Reach reels",
-    reachSoonBody: "We're getting this ready: a trending reel with your clip in it and the same headline. Coming soon.",
-    reachLead: "We take a trending reel and put your clip and the same headline into it. The ending and music stay.",
-    regularLead: "A reel with a hook from your video: your backdrop, a hook, and a short description of the offer.",
+    reachSoonBody:
+      "We're getting this ready: a trending reel with your clip in it and the same headline. Coming soon.",
+    reachLead:
+      "We take a trending reel and put your clip and the same headline into it. The ending and music stay.",
+    regularLead:
+      "A reel with a hook from your video: your backdrop, a hook, and a short description of the offer.",
     expertLead: "You on camera, speaking as an expert. Voice and an avatar will come later.",
     expertTitle: "Expert reels",
     expertBody:
       "A talking-head reel: you speak on camera as an expert. We'll add voice and an avatar soon - this section is on the way.",
     cuts: "Video cuts",
-    cutsLead: "Paste a YouTube link - we cut 3-5 highlights into vertical clips with captions. Nothing is posted for you: you watch and choose.",
+    cutsLead:
+      "Paste a YouTube link - we cut 3-5 highlights into vertical clips with captions. Nothing is posted for you: you watch and choose.",
   },
 
   videoCuts: {
@@ -207,13 +218,16 @@ export const en: CabinetDict = {
     errBusy: "One video is already being cut. Wait until it's done, then start the next one.",
     errDaily: "Daily limit: 5 videos a day. Try again tomorrow.",
     lockedTitle: "Video cuts are part of the subscription",
-    lockedBody: "Paste a YouTube link and we cut 3-5 highlights into vertical clips with captions and hashtags. This section is for subscribers.",
+    lockedBody:
+      "Paste a YouTube link and we cut 3-5 highlights into vertical clips with captions and hashtags. This section is for subscribers.",
     lockedGate: "Subscribe and video cuts open right away.",
     errPaid: "Video cuts are available with a subscription.",
     errSave: "Couldn't start. Please try again.",
-    rights: "Use videos you have rights to or the author's permission: social networks may flag or block reposted content.",
+    rights:
+      "Use videos you have rights to or the author's permission: social networks may flag or block reposted content.",
     queued: "Queued - starting soon",
-    processing: "Downloading the video and looking for highlights. Usually 2-5 minutes, you can leave this page.",
+    processing:
+      "Downloading the video and looking for highlights. Usually 2-5 minutes, you can leave this page.",
     failed: "Couldn't cut this video",
     fail: {
       download_blocked: "YouTube didn't let us download this video. Try later or another video.",
@@ -235,7 +249,8 @@ export const en: CabinetDict = {
     copied: "Copied",
     download: "Download",
     pick: "Pick",
-    review: "Watch the clips, edit captions and pick the ones you want. We never post anything for you: a clip goes to the media plan or your socials only when you press the button.",
+    review:
+      "Watch the clips, edit captions and pick the ones you want. We never post anything for you: a clip goes to the media plan or your socials only when you press the button.",
     toCalendar: (n: number) => `Add to media plan (${n})`,
     publishNow: (n: number) => `Publish now (${n})`,
     calendarTitle: "Add to media plan",
@@ -245,15 +260,18 @@ export const en: CabinetDict = {
     pickTime: "Time (Moscow)",
     pickHint: "If the time is taken, the clip goes to the next free slot.",
     calendarNetworks: "Publish at that time",
-    calendarOnlyHint: "No network checked - the clip just goes to the media plan and you publish it from there.",
+    calendarOnlyHint:
+      "No network checked - the clip just goes to the media plan and you publish it from there.",
     calendarConfirm: "Add to media plan",
     inCalendar: (when: string) => `In media plan: ${when}`,
     statusScheduled: "waiting to publish",
     statusPublished: "published",
     statusFailed: "failed to publish",
     openCalendar: "Open media plan",
-    placedOk: (n: number) => (n === 1 ? "Clip added to the media plan" : `${n} clips added to the media plan`),
-    placedPublishFailed: "The clip is in the media plan, but scheduling the post failed. Try from the media plan.",
+    placedOk: (n: number) =>
+      n === 1 ? "Clip added to the media plan" : `${n} clips added to the media plan`,
+    placedPublishFailed:
+      "The clip is in the media plan, but scheduling the post failed. Try from the media plan.",
     publishedOk: "Sent for publishing",
     alreadyInCalendar: "The picked clips are already in the media plan",
     errPast: "That time has passed. Pick another one.",
@@ -303,9 +321,18 @@ export const en: CabinetDict = {
       voice: "Your voice",
     } as Record<string, string>,
     fields: {
-      about: { label: "Who you are and what you sell", hint: "For example: a realtor helping families buy their first home" },
-      audience: { label: "Your ideal client", hint: "Who they are, their situation, what they've tried" },
-      pains: { label: "What bothers them", hint: "In their own words: \"afraid to overpay the bank\"" },
+      about: {
+        label: "Who you are and what you sell",
+        hint: "For example: a realtor helping families buy their first home",
+      },
+      audience: {
+        label: "Your ideal client",
+        hint: "Who they are, their situation, what they've tried",
+      },
+      pains: {
+        label: "What bothers them",
+        hint: 'In their own words: "afraid to overpay the bank"',
+      },
       desires: { label: "What they want", hint: "The result in their words" },
       objections: { label: "What stops them", hint: "Doubts and common questions" },
       triggers: { label: "What makes them buy now", hint: "Events and moments" },
@@ -322,7 +349,8 @@ export const en: CabinetDict = {
     analyze: "Analyze",
     analyzing: "Analyzing your answers. This takes up to a minute…",
     resultTitle: "Here's how I understood you",
-    resultLead: "Check it. If it's right, tap \"All correct\" and hooks, headlines and scripts will be built on it.",
+    resultLead:
+      'Check it. If it\'s right, tap "All correct" and hooks, headlines and scripts will be built on it.',
     confirm: "All correct",
     edit: "Edit answers",
     done: "Unpacking done. Hooks, headlines and scripts are now built on it.",
@@ -348,7 +376,8 @@ export const en: CabinetDict = {
     banner: {
       title: "Do your unpacking",
       text: "The express unpacking is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
-      textAutopilot: "Autopilot keeps working as before; new builds open after the express unpacking.",
+      textAutopilot:
+        "Autopilot keeps working as before; new builds open after the express unpacking.",
       cta: "Do the unpacking",
       badge: "Do your unpacking",
     },
@@ -365,14 +394,16 @@ export const en: CabinetDict = {
         "I'll find how you differ from competitors",
         "Hooks, headlines and scripts will be built on it - and as many reels as you want",
       ],
-      express: "The express unpacking already works for free: your direction and first hooks from the chat.",
+      express:
+        "The express unpacking already works for free: your direction and first hooks from the chat.",
       cta: "Subscribe",
     },
   },
 
   referralPage: {
     title: "Invite a friend",
-    lead: (p) => `Share your link. When a friend pays for a subscription, you get ${p}% of the amount on your balance - from every payment, including renewals and extra accounts.`,
+    lead: (p) =>
+      `Share your link. When a friend pays for a subscription, you get ${p}% of the amount on your balance - from every payment, including renewals and extra accounts.`,
     linkLabel: "Your link",
     copy: "Copy",
     copied: "Copied",
@@ -394,12 +425,14 @@ export const en: CabinetDict = {
     balance: "Balance",
     earned: "Total earned",
     historyTitle: "Earnings",
-    historyEmpty: "No earnings yet. Send the link to a friend - the first one shows up after their payment.",
+    historyEmpty:
+      "No earnings yet. Send the link to a friend - the first one shows up after their payment.",
     kindFirst: "First payment",
     kindRenewal: "Renewal",
     loading: "Loading…",
     unavailable: "This section isn't available yet. Try reloading a bit later.",
-    payoutNote: "The balance can't be withdrawn - you can use it to pay for your own subscription. To do that, message the admin.",
+    payoutNote:
+      "The balance can't be withdrawn - you can use it to pay for your own subscription. To do that, message the admin.",
     contactAdmin: "Message the admin",
   },
 
@@ -460,14 +493,16 @@ export const en: CabinetDict = {
       "Media plan: the system publishes reels on schedule by itself.",
       "Set it up once - then everything runs without you. No more figuring out what to post or spending time on it.",
     ] as readonly string[],
-    buildLead: "It usually takes a few minutes. Keep this page open - ready reels will show up here.",
+    buildLead:
+      "It usually takes a few minutes. Keep this page open - ready reels will show up here.",
     buildQueued: "Queued",
     buildMontage: "Editing",
     buildFailed: "Couldn't build the reels. Try again or upload other videos.",
     retry: "Try again",
     finalTitle: "Your reels are ready",
     finalLead: "Here's how they look. They're already in your media plan.",
-    finalEmpty: "Reels are built, but the preview hasn't loaded yet. They're already in your media plan.",
+    finalEmpty:
+      "Reels are built, but the preview hasn't loaded yet. They're already in your media plan.",
     toCabinet: "Go to cabinet",
   },
 
@@ -521,17 +556,21 @@ export const en: CabinetDict = {
     loadError: "Could not load the chat.",
     retry: "Try again",
     unavailable: "The chat is not available yet. Try a bit later.",
-    casualReply: "That is not an answer to the unpacking question - let's get back to it, answer in your own words.",
+    casualReply:
+      "That is not an answer to the unpacking question - let's get back to it, answer in your own words.",
     q: {
       who: "Who are you? Tell me in a few words what you do.",
       focus: "What is your focus? Tell me in your own words what you do.",
-      extend: "With a subscription we can do the full unpacking - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
+      extend:
+        "With a subscription we can do the full unpacking - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
       generatingFree: "Analyzing you and putting together your express unpacking…",
       what: "What do you sell: a service, a product, or do you just run a blog for now?",
       whom: "Who needs it? Describe your audience.",
       goal: "What do you want from your reels?",
-      links: "Send links to your Telegram channel, Instagram or website. I'll take a look and suggest what to improve.",
-      combined: "You skipped a few questions. In one message: what you do, who it's for and what you expect from reels?",
+      links:
+        "Send links to your Telegram channel, Instagram or website. I'll take a look and suggest what to improve.",
+      combined:
+        "You skipped a few questions. In one message: what you do, who it's for and what you expect from reels?",
       topics: "Then a couple of questions instead. What do you post or film about most often?",
       tone: "How do you address your followers?",
       directionThinking: "Detecting your direction…",
@@ -544,7 +583,8 @@ export const en: CabinetDict = {
       subtypeOtherPlaceholder: "Your own, e.g. coach",
       generating: "Preparing headlines, hooks and scripts. This takes up to a minute…",
       results: "Done! Here is what I prepared for you.",
-      resultsDirection: (label: string) => `Your focus - ${label}. Here is what I prepared for you:`,
+      resultsDirection: (label: string) =>
+        `Your focus - ${label}. Here is what I prepared for you:`,
       backings: (label: string) =>
         `${label ? `Your focus - ${label}.\n\n` : ""}Next task: upload 1 to 3 backing videos - videos from your gallery where you are in the frame. I'll pick hooks for them and build reels.`,
       backingsUpload: "Upload backing videos",
@@ -556,11 +596,13 @@ export const en: CabinetDict = {
       backingRetry: "Retry",
       hooksPicking: "Picking hooks for your backing videos…",
       hooksPickingShort: "Picking hooks…",
-      backingsCount: (n: number) => `Backing videos uploaded: ${n} of 3. Add more or go to the hooks.`,
+      backingsCount: (n: number) =>
+        `Backing videos uploaded: ${n} of 3. Add more or go to the hooks.`,
       resultsBackings: "Done! Here are preliminary hooks for your backing videos:",
       backingFor: (i: number, name: string) => `Backing ${i}${name ? ` · ${name}` : ""}`,
       refine: "Here is how I understood you:",
-      refineAsk: "Want to clarify or add something? Write it in your own words. If everything is right, tap «All correct».",
+      refineAsk:
+        "Want to clarify or add something? Write it in your own words. If everything is right, tap «All correct».",
       refineUpdated: "Updated your profile with the clarification.",
       refineUpdatedTexts: "I also rewrote the texts for the updated profile.",
       refining: "Applying your clarification…",
@@ -574,8 +616,22 @@ export const en: CabinetDict = {
       unknown: "not set",
     },
     chips: {
-      who: ["Realtor", "Mortgage broker", "Network marketing / MLM", "Psychologist", "Tarot reader", "Personal blog"],
-      focus: ["Realtor", "Mortgage broker", "Network marketing / MLM", "Psychologist", "Tarot reader", "Personal blog"],
+      who: [
+        "Realtor",
+        "Mortgage broker",
+        "Network marketing / MLM",
+        "Psychologist",
+        "Tarot reader",
+        "Personal blog",
+      ],
+      focus: [
+        "Realtor",
+        "Mortgage broker",
+        "Network marketing / MLM",
+        "Psychologist",
+        "Tarot reader",
+        "Personal blog",
+      ],
       what: {
         realty: ["I help buy a home", "I help sell", "Rentals", "New builds and mortgages"],
         mlm: ["Company products", "Recruiting to my team", "Both"],
@@ -631,16 +687,20 @@ export const en: CabinetDict = {
       done: "Done",
       next: "Next",
       empty: "Could not prepare the texts. Try again.",
-      assumptions: "Where you skipped, I used general phrasing. You can adjust it right in the chat.",
-      upsell: "With a subscription we'll do the full unpacking - and the hooks will 100% fit your audience",
+      assumptions:
+        "Where you skipped, I used general phrasing. You can adjust it right in the chat.",
+      upsell:
+        "With a subscription we'll do the full unpacking - and the hooks will 100% fit your audience",
       upsellButton: "Subscribe",
       extendButton: "Continue the full unpacking",
-      upsellAfterReels: "Your free reels are used up. Subscribe to build as many as you need, plus the full unpacking.",
+      upsellAfterReels:
+        "Your free reels are used up. Subscribe to build as many as you need, plus the full unpacking.",
       upsellAfterVideo:
         "Want the full unpacking and a full analysis? Switch to the paid version - we'll perfect your headlines, hooks and scripts, and your conversion will be super.",
     },
     profileTitle: "Unpacking",
-    profileLead: "Correct what the service understood about you or answer the questions again - headlines, hooks and scripts will adapt.",
+    profileLead:
+      "Correct what the service understood about you or answer the questions again - headlines, hooks and scripts will adapt.",
     profileButton: "Retake the unpacking",
     profileRefine: "Clarify",
   },
@@ -677,7 +737,8 @@ export const en: CabinetDict = {
     title: "Instagram account",
     connected: "Connected",
     notConnected: "Not connected",
-    connectedNote: "Autoposting goes to this account. The subscription includes one Instagram account.",
+    connectedNote:
+      "Autoposting goes to this account. The subscription includes one Instagram account.",
   },
 
   ttAccount: {
@@ -693,9 +754,11 @@ export const en: CabinetDict = {
     feed: "Main feed",
     feedHint: "Followers see the reel right away, it shows on your profile",
     trial: "Trial",
-    trialHint: "At first only people who don't follow you see it. It doesn't show on your profile or in followers' feeds",
+    trialHint:
+      "At first only people who don't follow you see it. It doesn't show on your profile or in followers' feeds",
     autoGraduate: "Move it to the main feed automatically if it performs well",
-    manualHint: "Without the checkbox you share it yourself: open the reel in Instagram, tap View insights, then Share to everyone",
+    manualHint:
+      "Without the checkbox you share it yourself: open the reel in Instagram, tap View insights, then Share to everyone",
     eligibility:
       "Instagram gives trial reels to public Creator or Business accounts with at least 200 followers. If Instagram refuses, the reel won't go out - pick the main feed then.",
     saveError: "Couldn't save. Try again.",
@@ -725,12 +788,15 @@ export const en: CabinetDict = {
     connectErrors: {
       duplicate: (network: string) => `This ${network} is already connected`,
       duplicateFacebook: "This Facebook Page is already connected",
-      limit: "The publishing service's connected account limit is reached. Write to support and we'll sort it out.",
+      limit:
+        "The publishing service's connected account limit is reached. Write to support and we'll sort it out.",
       cancelled: "Connection cancelled. Try again when you're ready.",
-      mismatch: "You signed in to a different account. Sign in to the one you connected and try again.",
+      mismatch:
+        "You signed in to a different account. Sign in to the one you connected and try again.",
       noPages:
-        "No Facebook Page found. In the Facebook window tap \"Edit settings\" and tick a Page (or create one), then connect again.",
-      personal: "This is a personal Instagram account. Switch it to Creator or Business in Instagram settings and connect again.",
+        'No Facebook Page found. In the Facebook window tap "Edit settings" and tick a Page (or create one), then connect again.',
+      personal:
+        "This is a personal Instagram account. Switch it to Creator or Business in Instagram settings and connect again.",
       generic: (network: string) => `Couldn't connect ${network}. Try again.`,
       expired: "The selection step expired. Connect again.",
     },
@@ -739,7 +805,8 @@ export const en: CabinetDict = {
     pickInstagramTitle: "Choose an Instagram account",
     pickFacebookHint: "Reels will go out on the page you pick.",
     pickInstagramHint: "Reels will go out to the account you pick.",
-    pickEmpty: "No matching page found. Create one or tick it in the Facebook window, then connect again.",
+    pickEmpty:
+      "No matching page found. Create one or tick it in the Facebook window, then connect again.",
     pickCancel: "Cancel",
     pickSubmit: "Connect",
     pickLoading: "Loading the list…",
@@ -750,22 +817,27 @@ export const en: CabinetDict = {
     autopilot: "Autopilot",
     autopilotAria: (handle: string) => `Autopilot posts to ${handle}`,
     moreLocked: "Several Instagram and TikTok accounts come with a subscription.",
-    anotherTiktokHint: "To connect another TikTok, first log out of the current one on tiktok.com in this browser.",
+    anotherTiktokHint:
+      "To connect another TikTok, first log out of the current one on tiktok.com in this browser.",
     confirmAccountTitle: (handle: string) => `Disconnect ${handle}?`,
-    multiPaid: "You can connect another account with a subscription. Get one in «Subscription» and connect again.",
+    multiPaid:
+      "You can connect another account with a subscription. Get one in «Subscription» and connect again.",
   },
 
   addons: {
     payCta: (price: string) => `Pay for autoposting - ${price}/mo`,
-    unpaid: "Without the add-on, reels are not posted to this account - you can download them and copy the caption.",
+    unpaid:
+      "Without the add-on, reels are not posted to this account - you can download them and copy the caption.",
     paidUntil: (date: string) => `Autoposting paid until ${date}`,
     cancelledUntil: (date: string) => `Autoposting cancelled, works until ${date}`,
-    grandfatheredUntil: (date: string, price: string) => `Autoposting free until ${date}, then ${price}/mo`,
+    grandfatheredUntil: (date: string, price: string) =>
+      `Autoposting free until ${date}, then ${price}/mo`,
     opening: "Opening payment…",
     assigned: "Payment linked to this account",
     already: "Autoposting to this account is already paid",
     success: "Payment received - autoposting turns on as soon as the payment is confirmed.",
-    hint: (price: string) => `The subscription covers building reels and the media plan. Posting to each account is extra, ${price}/mo.`,
+    hint: (price: string) =>
+      `The subscription covers building reels and the media plan. Posting to each account is extra, ${price}/mo.`,
     timeToPost: "Time to post: download the reel and copy the caption",
     postYourself: "Post it yourself: download the reel and copy the caption",
     copyCaption: "Copy caption",
@@ -825,7 +897,8 @@ export const en: CabinetDict = {
     fileUploaded: (mb) => `Uploaded · ${mb} MB`,
     fileError: "Error",
     fileQueued: (mb) => `Queued · ${mb} MB`,
-    notAllUploaded: "Some files didn't upload. Click Retry next to the failed files or remove them.",
+    notAllUploaded:
+      "Some files didn't upload. Click Retry next to the failed files or remove them.",
     creating: "Starting the build…",
     uploading: (done, total) => `Uploading ${done}/${total}…`,
     makeHooks: "Write hooks",
@@ -852,7 +925,8 @@ export const en: CabinetDict = {
     styleScenario: "Story reels",
     styleScenarioHint: "A client story on the video and a long hooky caption. No code word",
     scenarioRegenerateAll: "Write new stories",
-    scenarioNote: "Stories are invented for your focus: no real people, brands or companies. You can edit the text before editing starts.",
+    scenarioNote:
+      "Stories are invented for your focus: no real people, brands or companies. You can edit the text before editing starts.",
     scenarioWriting: "Writing a story…",
     scenarioCaption: (n) => (n ? `Post caption · ${n} characters` : "Post caption"),
     scenarioCaptionAria: (i) => `Caption for reel ${i}`,
@@ -900,7 +974,8 @@ export const en: CabinetDict = {
     noOutputs: "The reels are done, but they didn't load. Click «Refresh» or reload the page.",
     noPreview: "Preview didn't load. Reload the page.",
     download: "Save",
-    needInstagram: "Your reels are already on the media plan. To have them go out, connect Instagram or TikTok in Socials.",
+    needInstagram:
+      "Your reels are already on the media plan. To have them go out, connect Instagram or TikTok in Socials.",
     addedToCalendar: (n) => `${n} ${reelWord(n)} added to the media plan`,
     noSlot: (n) =>
       `${n} ${reelWord(n)} without a date yet: the media plan is full for the next 90 reels. ${n === 1 ? "It will be" : "They will be"} added automatically once a slot frees up. You can download ${n === 1 ? "it" : "them"} now.`,
@@ -948,7 +1023,7 @@ export const en: CabinetDict = {
     nicheNone: "No focus picked, hooks will be general.",
     nicheChange: "Change focus",
     picked: (n: number) => `Clips picked: ${n}. Each one becomes its own reel.`,
-    needPick: "Tick clips in \"Video backgrounds\" below or upload new ones.",
+    needPick: 'Tick clips in "Video backgrounds" below or upload new ones.',
     overLimit: (n: number) => `Up to ${n} at a time, we'll take the first ${n}.`,
     apply: "Create video",
     recentSlider: "Fresh reels",
@@ -985,7 +1060,8 @@ export const en: CabinetDict = {
     loadError: "Couldn't load your clips.",
     retry: "Retry",
     countLine: (n: number) => `Video backgrounds: ${n}`,
-    interrupted: (names: string) => `The upload did not finish, the page reloaded: ${names}. Upload the video again.`,
+    interrupted: (names: string) =>
+      `The upload did not finish, the page reloaded: ${names}. Upload the video again.`,
     interruptedDismiss: "Hide",
     show: "Show",
     hide: "Hide",
@@ -995,20 +1071,27 @@ export const en: CabinetDict = {
     uploadRetry: "Retry",
     dismissUpload: (name: string) => `Remove ${name}`,
     broken: (names: string) => `The file is damaged or unreadable, not uploaded: ${names}.`,
-    short: "The video is shorter than 6 seconds - the reel will be short. 6-10 seconds works best, but this is fine too.",
+    short:
+      "The video is shorter than 6 seconds - the reel will be short. 6-10 seconds works best, but this is fine too.",
     autopilot: "Autopilot",
     autopilotOnState: "on",
     autopilotOffState: "off",
     autopilotAria: (on: boolean): string => (on ? "Autopilot: on" : "Autopilot: off"),
-    autopilotOn: "The cabinet runs on its own: free clips get hooks, finished reels go on the media plan and go out on schedule.",
-    autopilotOff: "Building and publishing wait for you: build reels with the Create video button, and publish with Publish.",
-    autopilotLeft: (n: number) => `We'll build another ${n} ${n === 1 ? "clip" : "clips"} on the next run.`,
-    autopilotFailed: "Couldn't build the reels automatically. Try again or build them with the Create video button.",
-    autopilotNeedPay: "The demo is over: subscribe to keep autopilot building reels. The videos are already in your library.",
+    autopilotOn:
+      "The cabinet runs on its own: free clips get hooks, finished reels go on the media plan and go out on schedule.",
+    autopilotOff:
+      "Building and publishing wait for you: build reels with the Create video button, and publish with Publish.",
+    autopilotLeft: (n: number) =>
+      `We'll build another ${n} ${n === 1 ? "clip" : "clips"} on the next run.`,
+    autopilotFailed:
+      "Couldn't build the reels automatically. Try again or build them with the Create video button.",
+    autopilotNeedPay:
+      "The demo is over: subscribe to keep autopilot building reels. The videos are already in your library.",
     autopilotSaveError: "Couldn't save the setting. Try again.",
     autopilotTomorrow: (ready: number, need: number) => `Ready for tomorrow: ${ready} of ${need}`,
     autopilotShortage: "Upload at least one clip",
-    autopilotShortageFunnel: "The clips from your first run are already made into reels. Upload new ones for autopilot.",
+    autopilotShortageFunnel:
+      "The clips from your first run are already made into reels. Upload new ones for autopilot.",
     autopilotWaitingLabel: "Autopilot is waiting for a subscription",
     autopilotWaitingAria: "Autopilot is waiting for a subscription. Open settings in your profile",
     enableAutopilot: "Turn on Autopilot",
@@ -1023,9 +1106,11 @@ export const en: CabinetDict = {
     autopilotLockedHint: "Autopilot opens after unpacking, your first reels and choosing a plan",
     autopilotLockedLabel: "Autopilot locked",
     autopilotShortLocked: "Autopilot: locked",
-    autopilotLockedAria: "Autopilot is locked: it opens after unpacking, your first reels and choosing a plan",
+    autopilotLockedAria:
+      "Autopilot is locked: it opens after unpacking, your first reels and choosing a plan",
     autopilotOffConfirmTitle: "Turn off Autopilot?",
-    autopilotOffConfirmText: "Reels will be taken off the media plan publish queue. You can publish them yourself.",
+    autopilotOffConfirmText:
+      "Reels will be taken off the media plan publish queue. You can publish them yourself.",
     autopilotOffConfirmAction: "Turn off",
     autopilotOffConfirmCancel: "Cancel",
     autopilotMusic: {
@@ -1053,7 +1138,8 @@ export const en: CabinetDict = {
     title: "Reach reels",
     templatesTitle: "1. Trending reels",
     templatesTitleLocked: "Trending reels",
-    templatesHint: "The headline stays as in the original: that is what brings the reach. Pick one or several reels.",
+    templatesHint:
+      "The headline stays as in the original: that is what brings the reach. Pick one or several reels.",
     auto: "Pick for me",
     autoHint: (n: number) => `We'll take ${n} ${plural(n, "reel", "reels")} you haven't made yet`,
     selected: (n: number) => `Selected: ${n}`,
@@ -1065,25 +1151,29 @@ export const en: CabinetDict = {
     own: "Yours",
     noPreview: "No preview",
     emptyTitle: "No templates yet",
-    emptyText: "We're still filling the library of trending reels. Meanwhile you can upload your own trending reel: we'll analyse it and make a template just for you.",
+    emptyText:
+      "We're still filling the library of trending reels. Meanwhile you can upload your own trending reel: we'll analyse it and make a template just for you.",
     backingChosen: (name: string) => `Clip: ${name}`,
     uploadError: "Couldn't upload the video. Please try again.",
     backingTitle: "2. Clip",
-    backingHint: "Pick one of your clips. Upload a new one in \"Video backgrounds\" above.",
+    backingHint: 'Pick one of your clips. Upload a new one in "Video backgrounds" above.',
     backingPick: (name: string) => `Clip ${name}`,
-    backingEmpty: "No clips yet. Upload a video in \"Video backgrounds\" above.",
+    backingEmpty: 'No clips yet. Upload a video in "Video backgrounds" above.',
     codeTitle: "3. Code word and caption",
-    codeHint: "The code word is optional: one for all reels or its own for each. Every reel gets a post caption.",
+    codeHint:
+      "The code word is optional: one for all reels or its own for each. Every reel gets a post caption.",
     reelsTitle: "Picked reels",
     reelLabel: (i: number, hook: string) => `Reel ${i}: ${hook}`,
     captionLabel: "Caption",
-    captionAuto: "Every reel gets a caption: a call with the code word, or the reel title without one.",
+    captionAuto:
+      "Every reel gets a caption: a call with the code word, or the reel title without one.",
     build: (n: number) => `Make ${n} reach ${plural(n, "reel", "reels")}`,
-    needTemplate: "Pick at least one reel or \"Pick for me\".",
-    needBacking: "First pick or upload a clip in \"Video backgrounds\" above.",
+    needTemplate: 'Pick at least one reel or "Pick for me".',
+    needBacking: 'First pick or upload a clip in "Video backgrounds" above.',
     demoLeft: (n: number) => `${n} more in the demo`,
     limit: (n: number) => `You can pick up to ${n} at a time`,
-    queued: (n: number) => `${n} reach ${plural(n, "reel is", "reels are")} in progress. Ready ones appear in the Media plan marked "Reach".`,
+    queued: (n: number) =>
+      `${n} reach ${plural(n, "reel is", "reels are")} in progress. Ready ones appear in the Media plan marked "Reach".`,
     inWork: (n: number) => `Reach reels in progress: ${n}`,
     processingBar: "Processing",
     building: (n: number) => `Making ${n} reach ${plural(n, "reel", "reels")}`,
@@ -1091,7 +1181,8 @@ export const en: CabinetDict = {
     readyTitle: "Ready reach reels",
     toCalendar: "Open media plan",
     ownTitle: "Your own trending reel",
-    ownHint: "Upload a reel that took off and copy its headline word for word. We'll analyse it and make a template just for you.",
+    ownHint:
+      "Upload a reel that took off and copy its headline word for word. We'll analyse it and make a template just for you.",
     ownOpen: "Upload your trending reel",
     ownFile: "Reel video (MP4 or MOV, up to 200 MB)",
     ownPick: "Choose video",
@@ -1112,10 +1203,12 @@ export const en: CabinetDict = {
     } as Record<string, string>,
     libraryToggle: "To the shared library (owner only)",
     librarySource: "Link to the original (optional)",
-    libraryRights: "We have the rights: our own reel or a licence. Other people's Instagram reels don't go into the library.",
+    libraryRights:
+      "We have the rights: our own reel or a licence. Other people's Instagram reels don't go into the library.",
     unavailable: "Reach reels aren't available yet. Please try later.",
     lockedTitle: "Reach reels are part of the subscription",
-    lockedText: "Browse the library of trending reels. Picking reels and building your own reach reel is available with a subscription.",
+    lockedText:
+      "Browse the library of trending reels. Picking reels and building your own reach reel is available with a subscription.",
     lockedHint: "Tap a reel to watch it.",
     watchTemplate: (hook: string) => `Watch: ${hook}`,
     watchError: "Couldn't open the video. Please try again.",
@@ -1169,7 +1262,6 @@ export const en: CabinetDict = {
     actionsLabel: "Caption and actions",
   },
 
-
   mediaplan: {
     title: "Media plan",
     lead: "What goes out on your socials and when. Times are Moscow time.",
@@ -1181,7 +1273,14 @@ export const en: CabinetDict = {
     nextToday: "Today",
     nextTomorrow: "Tomorrow",
     msk: "MSK",
-    inTime: (d, h, m) => (d > 0 ? `in ${d} d ${h} h` : h > 0 ? `in ${h} h ${m} min` : m > 0 ? `in ${m} min` : "in less than a minute"),
+    inTime: (d, h, m) =>
+      d > 0
+        ? `in ${d} d ${h} h`
+        : h > 0
+          ? `in ${h} h ${m} min`
+          : m > 0
+            ? `in ${m} min`
+            : "in less than a minute",
     planTitle: "Planned",
     planCount: (n) => `${n} ${n === 1 ? "post" : "posts"}`,
     planLast: (when) => `The last one goes out ${when}`,
@@ -1214,7 +1313,8 @@ export const en: CabinetDict = {
     feedEmpty: "A preview of your feed will appear here",
     feedPlanned: "planned",
     emptyTitle: "Your media plan is empty",
-    emptyText: "Make your first reels - they will take the nearest slots, and autopilot will post them to Instagram and TikTok.",
+    emptyText:
+      "Make your first reels - they will take the nearest slots, and autopilot will post them to Instagram and TikTok.",
   },
   calendar: {
     title: "Media plan",
@@ -1228,11 +1328,14 @@ export const en: CabinetDict = {
     slotsSave: "Save times",
     slotsReset: (times) => `Reset to ${times}`,
     slotsSaved: (moved) =>
-      moved ? `Saved. Moved ${moved} ${moved === 1 ? "reel" : "reels"} to the new times.` : "Saved.",
+      moved
+        ? `Saved. Moved ${moved} ${moved === 1 ? "reel" : "reels"} to the new times.`
+        : "Saved.",
     slotsErrorFormat: "Use the HH:MM format.",
     slotsErrorDuplicate: "Slot times must not repeat.",
     slotsErrorSave: "Couldn't save the times. Please try again.",
-    slotsNotReady: "You'll be able to set your own posting times soon. Default slots are used for now.",
+    slotsNotReady:
+      "You'll be able to set your own posting times soon. Default slots are used for now.",
     slotsClose: "Close",
     slotsDay: (times) => `Slots: ${times}`,
     empty: "No ready reels yet - they'll show up here on their own.",
@@ -1253,10 +1356,14 @@ export const en: CabinetDict = {
     captionSaving: "Saving…",
     captionSaved: "Saved.",
     captionError: "Couldn't save. Please try again.",
-    captionNotReady: "You'll be able to save a custom caption soon. For now only the code word can be changed.",
-    captionLockedPublished: "This reel is already published, so the caption and code word can't be changed.",
-    captionLockedScheduled: "This reel is already queued in Instagram, so the caption and code word can't be changed.",
-    captionLockedPast: "The posting time has already passed, so the caption and code word can't be changed.",
+    captionNotReady:
+      "You'll be able to save a custom caption soon. For now only the code word can be changed.",
+    captionLockedPublished:
+      "This reel is already published, so the caption and code word can't be changed.",
+    captionLockedScheduled:
+      "This reel is already queued in Instagram, so the caption and code word can't be changed.",
+    captionLockedPast:
+      "The posting time has already passed, so the caption and code word can't be changed.",
     weekdays: ["M", "T", "W", "T", "F", "S", "S"],
     dayEmpty: "No reels on this day.",
     dayAdd: "Add reels",
@@ -1281,10 +1388,14 @@ export const en: CabinetDict = {
     publishErrorKey: "There's no connection to the publishing service. We're already on it",
     publishErrorQuota: "The publishing service is unavailable right now. Please try again later.",
     publishErrorNetwork: "Couldn't reach the publishing service. Please try again.",
-    publishErrorMusicLogin: "Music wasn't added: Instagram is connected via Instagram login. Reconnect it via Facebook.",
-    publishErrorMusicTrack: "This track is no longer available. Pick another one or publish without music.",
-    publishErrorTrialFollowers: "Instagram didn't allow a trial reel: it needs a public account with at least 200 followers. Post it to the main feed.",
-    publishErrorTrialLimit: "Instagram limited how many trial reels you can post. Post to the main feed or try later.",
+    publishErrorMusicLogin:
+      "Music wasn't added: Instagram is connected via Instagram login. Reconnect it via Facebook.",
+    publishErrorMusicTrack:
+      "This track is no longer available. Pick another one or publish without music.",
+    publishErrorTrialFollowers:
+      "Instagram didn't allow a trial reel: it needs a public account with at least 200 followers. Post it to the main feed.",
+    publishErrorTrialLimit:
+      "Instagram limited how many trial reels you can post. Post to the main feed or try later.",
     music: {
       title: "Music",
       none: "No music",
@@ -1354,7 +1465,8 @@ export const en: CabinetDict = {
     menuOn: "Telegram connected",
     menuOff: "Telegram not connected",
     dialogTitle: "Telegram",
-    dialogLead: "Chat messages will be mirrored to the @{bot} bot. You can reply right in Telegram - the reply shows up here too.",
+    dialogLead:
+      "Chat messages will be mirrored to the @{bot} bot. You can reply right in Telegram - the reply shows up here too.",
     statusOn: "Connected",
     statusOff: "Not connected",
     confirm: "Disconnect Telegram? Chat messages will stop arriving in the bot.",
@@ -1371,7 +1483,10 @@ export const en: CabinetDict = {
       prev: "Back",
       next: "Next",
       uploading: (p: number) => `Uploading background… ${p}%`,
-      uploaded: (n: number) => (n === 1 ? "Background uploaded and picked for the next video" : `Backgrounds uploaded: ${n}`),
+      uploaded: (n: number) =>
+        n === 1
+          ? "Background uploaded and picked for the next video"
+          : `Backgrounds uploaded: ${n}`,
       hint: "Tap a background to use it for the next video",
       chosen: "Picked: the next «Create video» will use this background",
     },
@@ -1399,7 +1514,8 @@ export const en: CabinetDict = {
     uploadFailed: "Could not upload the video. Try again.",
     queueing: "Queuing your reel…",
     queued: "Your reel is queued.",
-    processing: "Building your reel - usually a couple of minutes. No need to wait: it will show up here.",
+    processing:
+      "Building your reel - usually a couple of minutes. No need to wait: it will show up here.",
     ready: "Done! Watch the reel and choose what to do with it.",
     readyDemo: "This is a demo reel. A subscription lets you build without a limit.",
     failed: "The reel was not built. Try again or pick another backing.",
@@ -1424,7 +1540,8 @@ export const en: CabinetDict = {
     scheduledNote: "Already scheduled",
     subscribePinned: (price: string) => `Subscribe for ${price}`,
     subscribeAsk: "Subscribe",
-    subscribeLead: "Here is what the subscription gives you. Secure card payment - you will come back here after.",
+    subscribeLead:
+      "Here is what the subscription gives you. Secure card payment - you will come back here after.",
     activeLead: "Your subscription is active - build reels without limits.",
     close: "Close",
     videoAria: (hook: string) => `Reel: ${hook}`,
@@ -1445,8 +1562,10 @@ export const en: CabinetDict = {
       "Full unpacking: a review of your socials and help refining your focus, hooks and tone",
       "Autoposting to a connected account is extra - $7.32/mo per account",
     ],
-    includesNote: "Without a subscription you get up to 3 backing clips in total. Publishing, Autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
-    includesNoteNoCuts: "Without a subscription you get up to 3 backing clips in total. Publishing, Autopilot, reach reels and connecting socials stay locked.",
+    includesNote:
+      "Without a subscription you get up to 3 backing clips in total. Publishing, Autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
+    includesNoteNoCuts:
+      "Without a subscription you get up to 3 backing clips in total. Publishing, Autopilot, reach reels and connecting socials stay locked.",
     perMonth: "a month",
     agree: (price) => `I agree to a monthly charge of ${price}. Cancel any time.`,
     errAgree: "Please agree to the monthly charge",
@@ -1493,20 +1612,21 @@ export const en: CabinetDict = {
     planTitle: "Plan",
     planActive: "Full access",
     planDemo: "Demo",
-    demoLeft: (n) =>
-      n > 0 ? `${n} demo ${reelWord(n)} left.` : "The demo is used up.",
+    demoLeft: (n) => (n > 0 ? `${n} demo ${reelWord(n)} left.` : "The demo is used up."),
     accountTitle: "Account",
     toInstagram: "Connect Instagram",
     toPlan: "Subscribe",
     instagramGate: "Instagram is connected in Socials.",
     planGate: "You can subscribe in the «Subscription» section of the menu.",
-    renewGate: (n) => (n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today."),
+    renewGate: (n) =>
+      n > 0 ? `Your plan ends in ${n} ${n === 1 ? "day" : "days"}.` : "Your plan ends today.",
   },
 
   settings: {
     accountSection: "Account",
     close: "Close",
-    themeNote: "One setting for the whole site and the chat. System follows your phone or computer.",
+    themeNote:
+      "One setting for the whole site and the chat. System follows your phone or computer.",
     title: "Settings",
     lead: "Language, sign-in email, password and documents.",
     back: "Back",
@@ -1523,7 +1643,8 @@ export const en: CabinetDict = {
     emailConfirmSent: (email: string | null) =>
       `We sent an email to ${email ?? "your address"}. Follow the link in it - it works for 24 hours. No email - check Spam.`,
     emailConfirmDone: "Done - your email is verified.",
-    emailConfirmInvalid: "This link has expired or was already used. Tap Verify again - we'll send a new one.",
+    emailConfirmInvalid:
+      "This link has expired or was already used. Tap Verify again - we'll send a new one.",
     emailConfirmTooSoon: "The email is on its way - you can request a new one in a minute.",
     emailConfirmTooMany: "Too many emails this hour - try again later.",
     emailConfirmFailed: "Couldn't send the email. Try again a bit later.",
@@ -1640,7 +1761,8 @@ export const en: CabinetDict = {
 
   workshopProducts: {
     title: "Workshop",
-    subtitle: "Pick a product - each has its own build steps. The finished reel goes to the «Library».",
+    subtitle:
+      "Pick a product - each has its own build steps. The finished reel goes to the «Library».",
     aria: "Workshop products",
     all: "All products",
     soon: "Soon",
@@ -1720,10 +1842,17 @@ export const en: CabinetDict = {
     pickHint: "Tick clips in step 1",
     autoTitle: "Auto-build",
     autoOn: "On: finished reels show up in the «Library» on schedule by themselves.",
-    autoOff: "Off. Turn on autopilot - and finished reels will show up in the «Library» on schedule by themselves.",
+    autoOff:
+      "Off. Turn on autopilot - and finished reels will show up in the «Library» on schedule by themselves.",
     autoLocked: "Unlocks after your first reels and payment.",
     autoSettings: "Set up",
     previewAria: (name: string) => `Draft preview ${name}`,
+    scenarioToggle: "Make story reels",
+    scenarioHint: "A three-paragraph story on the video, the ending goes to the caption",
+    scenarioMake: (n: number) => (n ? `Make story drafts (${n})` : "Make story drafts"),
+    scenarioAdding: "Writing stories…",
+    scenarioBadge: "Story",
+    scenarioHookLabel: "Text on video - 3 paragraphs",
   },
 
   keywordBots: {
@@ -1768,7 +1897,8 @@ export const en: CabinetDict = {
     cancel: "Cancel",
     actionError: "Something went wrong, try again",
     noAccountTitle: "Connect an account",
-    noAccountLead: "The bot needs an Instagram or Facebook account. You connect it without a login or password.",
+    noAccountLead:
+      "The bot needs an Instagram or Facebook account. You connect it without a login or password.",
     continueInstagram: "Continue with Instagram",
     continueFacebook: "Continue with Facebook",
     wizardNew: "New bot",
@@ -1781,7 +1911,8 @@ export const en: CabinetDict = {
     name: "Name - only you see it",
     namePlaceholder: "For example, Reels guide",
     checkFollow: "Check follow",
-    checkFollowHint: "The link goes to followers only. Others are asked to follow and tap «I'm following».",
+    checkFollowHint:
+      "The link goes to followers only. Others are asked to follow and tap «I'm following».",
     checkFollowFbOff: "Follow check works on Instagram only",
     where: "Where it starts",
     whereComment: "Reel comment",
@@ -1796,7 +1927,8 @@ export const en: CabinetDict = {
     keywordsHint: "Press Enter or a comma to add a word",
     removeWord: (w: string) => `Remove ${w}`,
     workshopWords: "Add keywords from your workshop reels",
-    workshopWordsHint: (list: string) => (list ? `In the workshop now: ${list}` : "No keywords in the workshop yet"),
+    workshopWordsHint: (list: string) =>
+      list ? `In the workshop now: ${list}` : "No keywords in the workshop yet",
     exact: "Exact match",
     exactHint: "The comment must be exactly the word, case doesn't matter",
     wordHint: "The word can be part of a phrase",
@@ -1819,7 +1951,8 @@ export const en: CabinetDict = {
     addReply: "Add",
     removeReply: "Remove reply",
     reminder: "Reminder after 10 minutes",
-    reminderHint: "If the link wasn't opened. Instagram allows a second message only to people who wrote to you or tapped «I'm following».",
+    reminderHint:
+      "If the link wasn't opened. Instagram allows a second message only to people who wrote to you or tapped «I'm following».",
     reminderText: "Reminder text",
     extra: "Extra message",
     extraText: "Extra message text",
@@ -1858,7 +1991,8 @@ export const en: CabinetDict = {
     doneSyncWarn: "The bot isn't replying yet - open «Settings» and save again.",
     testTitle: "How to test",
     testStep1: "Use another account: Instagram won't send a message to yourself.",
-    testStep2: (word: string) => (word ? `Comment «${word}» under a reel` : "Leave any comment under a reel"),
+    testStep2: (word: string) =>
+      word ? `Comment «${word}» under a reel` : "Leave any comment under a reel",
     testStep3: "Check DMs: a message with a link button should arrive.",
     testStep4: "Comments written before the bot was turned on are not processed.",
     doneToList: "Back to bots",
