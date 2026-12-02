@@ -30,6 +30,7 @@ export type Database = {
           user_id: string
           zernio_account_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string | null
@@ -66,17 +67,18 @@ export type Database = {
         Row: {
           key: string
           updated_at: string
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Update: {
           key?: string
           updated_at?: string
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -90,6 +92,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -110,6 +113,145 @@ export type Database = {
         }
         Relationships: []
       }
+      keyword_bot_followups: {
+        Row: {
+          bot_id: string
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          log_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          bot_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: string
+          log_id: string
+          status: string
+        }
+        Update: {
+          bot_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          log_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "keyword_bot_followups_bot_id_fkey"
+            columns: ["bot_id"]
+            isOneToOne: false
+            referencedRelation: "keyword_bots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      keyword_bots: {
+        Row: {
+          account_username: string | null
+          check_follow: boolean
+          comment_replies: string[]
+          created_at: string
+          dm_text: string
+          exact_match: boolean
+          extra_delay_minutes: number
+          extra_enabled: boolean
+          extra_text: string
+          follow_text: string
+          id: string
+          is_active: boolean
+          keywords: string[]
+          link_title: string
+          link_url: string
+          match_any: boolean
+          name: string
+          platform: string
+          post_ids: string[]
+          posts_scope: string
+          reminder_enabled: boolean
+          reminder_text: string
+          sync_error: string | null
+          synced_keywords: string[]
+          trigger: string
+          updated_at: string
+          use_workshop_words: boolean
+          user_id: string
+          zernio_account_id: string
+          zernio_automation_ids: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          account_username?: string | null
+          check_follow?: boolean
+          comment_replies?: string[]
+          created_at?: string
+          dm_text?: string
+          exact_match?: boolean
+          extra_delay_minutes?: number
+          extra_enabled?: boolean
+          extra_text?: string
+          follow_text?: string
+          id?: string
+          is_active?: boolean
+          keywords?: string[]
+          link_title?: string
+          link_url?: string
+          match_any?: boolean
+          name?: string
+          platform: string
+          post_ids?: string[]
+          posts_scope?: string
+          reminder_enabled?: boolean
+          reminder_text?: string
+          sync_error?: string | null
+          synced_keywords?: string[]
+          trigger?: string
+          updated_at?: string
+          use_workshop_words?: boolean
+          user_id: string
+          zernio_account_id: string
+          zernio_automation_ids?: string[]
+        }
+        Update: {
+          account_username?: string | null
+          check_follow?: boolean
+          comment_replies?: string[]
+          created_at?: string
+          dm_text?: string
+          exact_match?: boolean
+          extra_delay_minutes?: number
+          extra_enabled?: boolean
+          extra_text?: string
+          follow_text?: string
+          id?: string
+          is_active?: boolean
+          keywords?: string[]
+          link_title?: string
+          link_url?: string
+          match_any?: boolean
+          name?: string
+          platform?: string
+          post_ids?: string[]
+          posts_scope?: string
+          reminder_enabled?: boolean
+          reminder_text?: string
+          sync_error?: string | null
+          synced_keywords?: string[]
+          trigger?: string
+          updated_at?: string
+          use_workshop_words?: boolean
+          user_id?: string
+          zernio_account_id?: string
+          zernio_automation_ids?: string[]
+        }
+        Relationships: []
+      }
       onboarding_chats: {
         Row: {
           ai_calls: number
@@ -118,11 +260,12 @@ export type Database = {
           completed_at: string | null
           created_at: string
           headlines_used: number
-          help_turns: Json
-          state: Json
+          help_turns: NonNullable<Json>
+          state: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_calls?: number
           ai_calls_day?: string | null
@@ -130,8 +273,8 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           headlines_used?: number
-          help_turns?: Json
-          state?: Json
+          help_turns?: NonNullable<Json>
+          state?: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -142,8 +285,8 @@ export type Database = {
           completed_at?: string | null
           created_at?: string
           headlines_used?: number
-          help_turns?: Json
-          state?: Json
+          help_turns?: NonNullable<Json>
+          state?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -167,6 +310,7 @@ export type Database = {
           views: number | null
           zernio_post_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           analytics_state?: string
@@ -224,19 +368,22 @@ export type Database = {
           email_verified_for: string | null
           facebook_connected_at: string | null
           facebook_page_name: string | null
+          first_name: string | null
           gallery_autopilot: boolean
           gallery_autopilot_cursor: string | null
           instagram_connected_at: string | null
           instagram_reels_mode: string
           instagram_trial_graduation: string
           instagram_username: string | null
+          last_name: string | null
           lava_contract_id: string | null
           lava_event_at: string | null
-          music_recent: Json
+          music_recent: NonNullable<Json>
           niche: string | null
           niche_subtype: string | null
           posting_slots: string[] | null
           site_url: string | null
+          social_links: string[] | null
           subscription_expires_at: string | null
           subscription_status: string
           tiktok_connected_at: string | null
@@ -245,11 +392,13 @@ export type Database = {
           unpack_completed_at: string | null
           unpack_profile: Json | null
           user_id: string
+          workshop_scenario: boolean
           zernio_account_id: string | null
           zernio_facebook_account_id: string | null
           zernio_profile_id: string | null
           zernio_tiktok_account_id: string | null
         }
+        ComputedFields: never
         Insert: {
           about?: string | null
           autopilot_music_artist?: string | null
@@ -270,19 +419,22 @@ export type Database = {
           email_verified_for?: string | null
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
+          first_name?: string | null
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
           instagram_username?: string | null
+          last_name?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
-          music_recent?: Json
+          music_recent?: NonNullable<Json>
           niche?: string | null
           niche_subtype?: string | null
           posting_slots?: string[] | null
           site_url?: string | null
+          social_links?: string[] | null
           subscription_expires_at?: string | null
           subscription_status?: string
           tiktok_connected_at?: string | null
@@ -291,6 +443,7 @@ export type Database = {
           unpack_completed_at?: string | null
           unpack_profile?: Json | null
           user_id: string
+          workshop_scenario?: boolean
           zernio_account_id?: string | null
           zernio_facebook_account_id?: string | null
           zernio_profile_id?: string | null
@@ -316,19 +469,22 @@ export type Database = {
           email_verified_for?: string | null
           facebook_connected_at?: string | null
           facebook_page_name?: string | null
+          first_name?: string | null
           gallery_autopilot?: boolean
           gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
           instagram_trial_graduation?: string
           instagram_username?: string | null
+          last_name?: string | null
           lava_contract_id?: string | null
           lava_event_at?: string | null
-          music_recent?: Json
+          music_recent?: NonNullable<Json>
           niche?: string | null
           niche_subtype?: string | null
           posting_slots?: string[] | null
           site_url?: string | null
+          social_links?: string[] | null
           subscription_expires_at?: string | null
           subscription_status?: string
           tiktok_connected_at?: string | null
@@ -337,6 +493,7 @@ export type Database = {
           unpack_completed_at?: string | null
           unpack_profile?: Json | null
           user_id?: string
+          workshop_scenario?: boolean
           zernio_account_id?: string | null
           zernio_facebook_account_id?: string | null
           zernio_profile_id?: string | null
@@ -367,6 +524,7 @@ export type Database = {
           y: number
           z_index: number
         }
+        ComputedFields: never
         Insert: {
           align?: string
           box_alpha?: number | null
@@ -450,6 +608,7 @@ export type Database = {
           tail_path: string | null
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           analyzed_at?: string | null
           audio_path?: string | null
@@ -524,6 +683,7 @@ export type Database = {
           object_path: string
           scenario_caption: string | null
         }
+        ComputedFields: never
         Insert: {
           backing_kind?: string | null
           batch_id: string
@@ -535,7 +695,7 @@ export type Database = {
           file_size: number
           hook_text?: string | null
           id?: string
-          kind?: string | null
+          kind?: never
           object_path: string
           scenario_caption?: string | null
         }
@@ -550,7 +710,7 @@ export type Database = {
           file_size?: number
           hook_text?: string | null
           id?: string
-          kind?: string | null
+          kind?: never
           object_path?: string
           scenario_caption?: string | null
         }
@@ -578,6 +738,7 @@ export type Database = {
           sequence: number
           zernio_post_id: string | null
         }
+        ComputedFields: never
         Insert: {
           batch_id: string
           caption?: string | null
@@ -620,6 +781,7 @@ export type Database = {
           id: string
           kind: string
           lang: string
+          music_track_id: string | null
           niche: string | null
           reel_style: string
           skipped_sources: number
@@ -628,11 +790,13 @@ export type Database = {
           template_id: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           kind?: string
           lang?: string
+          music_track_id?: string | null
           niche?: string | null
           reel_style?: string
           skipped_sources?: number
@@ -646,6 +810,7 @@ export type Database = {
           id?: string
           kind?: string
           lang?: string
+          music_track_id?: string | null
           niche?: string | null
           reel_style?: string
           skipped_sources?: number
@@ -655,6 +820,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "reel_batches_music_track_id_fkey"
+            columns: ["music_track_id"]
+            isOneToOne: false
+            referencedRelation: "scenario_music_tracks"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "reel_batches_template_id_fkey"
             columns: ["template_id"]
@@ -677,6 +849,7 @@ export type Database = {
           updated_at: string
           zernio_post_id: string | null
         }
+        ComputedFields: never
         Insert: {
           account_id?: string
           error_message?: string | null
@@ -723,6 +896,7 @@ export type Database = {
           referrer_user_id: string
           reward_amount: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency: string
@@ -754,6 +928,7 @@ export type Database = {
           referred_user_id: string
           referrer_user_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -778,6 +953,7 @@ export type Database = {
           reward_percent: number
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           clicks?: number
           code?: string
@@ -798,6 +974,98 @@ export type Database = {
         }
         Relationships: []
       }
+      scenario_music_tracks: {
+        Row: {
+          actual_from: string
+          actual_until: string | null
+          content_type: string
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          file_size: number
+          id: string
+          object_path: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual_from?: string
+          actual_until?: string | null
+          content_type?: string
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          file_size?: number
+          id?: string
+          object_path: string
+          title: string
+        }
+        Update: {
+          actual_from?: string
+          actual_until?: string | null
+          content_type?: string
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          file_size?: number
+          id?: string
+          object_path?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      scenario_samples: {
+        Row: {
+          attempts: number
+          caption: string
+          collected_at: string | null
+          created_at: string
+          hashtags: string[]
+          id: string
+          last_error: string | null
+          paragraphs: string[]
+          reel_code: string
+          sheet_position: number | null
+          status: string
+          tags: string[]
+          updated_at: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          caption?: string
+          collected_at?: string | null
+          created_at?: string
+          hashtags?: string[]
+          id?: string
+          last_error?: string | null
+          paragraphs?: string[]
+          reel_code: string
+          sheet_position?: number | null
+          status?: string
+          tags?: string[]
+          updated_at?: string
+          url: string
+        }
+        Update: {
+          attempts?: number
+          caption?: string
+          collected_at?: string | null
+          created_at?: string
+          hashtags?: string[]
+          id?: string
+          last_error?: string | null
+          paragraphs?: string[]
+          reel_code?: string
+          sheet_position?: number | null
+          status?: string
+          tags?: string[]
+          updated_at?: string
+          url?: string
+        }
+        Relationships: []
+      }
       social_accounts: {
         Row: {
           autopilot: boolean
@@ -809,6 +1077,7 @@ export type Database = {
           username: string | null
           zernio_account_id: string
         }
+        ComputedFields: never
         Insert: {
           autopilot?: boolean
           connected_at?: string
@@ -839,6 +1108,7 @@ export type Database = {
           used_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code_hash: string
           created_at?: string
@@ -866,6 +1136,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           blocked_at?: string | null
           chat_id: number
@@ -894,6 +1165,7 @@ export type Database = {
           sent_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           key: string
           sent_at?: string
@@ -911,6 +1183,7 @@ export type Database = {
           received_at: string
           update_id: number
         }
+        ComputedFields: never
         Insert: {
           received_at?: string
           update_id: number
@@ -939,6 +1212,7 @@ export type Database = {
           poster_path: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           autopilot_batch_id?: string | null
           autopilot_broken?: boolean
@@ -983,6 +1257,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           is_admin?: boolean
@@ -1015,6 +1290,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           caption: string
           created_at?: string
@@ -1073,12 +1349,13 @@ export type Database = {
           finished_at: string | null
           id: string
           source_url: string
-          stats: Json
+          stats: NonNullable<Json>
           status: string
           title: string | null
           user_id: string
           video_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           batch_id?: string | null
@@ -1089,7 +1366,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           source_url: string
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: string
           title?: string | null
           user_id: string
@@ -1105,7 +1382,7 @@ export type Database = {
           finished_at?: string | null
           id?: string
           source_url?: string
-          stats?: Json
+          stats?: NonNullable<Json>
           status?: string
           title?: string | null
           user_id?: string
@@ -1121,15 +1398,84 @@ export type Database = {
           },
         ]
       }
+      workshop_drafts: {
+        Row: {
+          autofill_done: boolean
+          batch_id: string | null
+          built_at: string | null
+          caption: string
+          code_word: string
+          code_word_reward: string
+          content_type: string
+          created_at: string
+          file_name: string
+          file_size: number
+          hook_text: string
+          id: string
+          last_error: string | null
+          object_path: string
+          reel_style: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          autofill_done?: boolean
+          batch_id?: string | null
+          built_at?: string | null
+          caption?: string
+          code_word?: string
+          code_word_reward?: string
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_size: number
+          hook_text?: string
+          id?: string
+          last_error?: string | null
+          object_path: string
+          reel_style?: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          autofill_done?: boolean
+          batch_id?: string | null
+          built_at?: string | null
+          caption?: string
+          code_word?: string
+          code_word_reward?: string
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_size?: number
+          hook_text?: string
+          id?: string
+          last_error?: string | null
+          object_path?: string
+          reel_style?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workshop_drafts_batch_id_fkey"
+            columns: ["batch_id"]
+            isOneToOne: false
+            referencedRelation: "reel_batches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      autopilot_unlocked: {
-        Args: { p_user: string }
-        Returns: boolean
-      }
+      _autopilot_conditions: { Args: { p_user: string }; Returns: boolean }
       apply_lava_addon: {
         Args: {
           p_by_offer: boolean
@@ -1153,8 +1499,9 @@ export type Database = {
         }
         Returns: string
       }
+      autopilot_unlocked: { Args: { p_user: string }; Returns: boolean }
       claim_reach_analysis: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           analyzed_at: string | null
           audio_path: string | null
@@ -1191,7 +1538,7 @@ export type Database = {
         }
       }
       claim_reel_batch: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           id: string
           user_id: string
@@ -1209,7 +1556,7 @@ export type Database = {
         Returns: string
       }
       claim_video_cut_job: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           attempts: number
           batch_id: string | null
@@ -1220,7 +1567,7 @@ export type Database = {
           finished_at: string | null
           id: string
           source_url: string
-          stats: Json
+          stats: NonNullable<Json>
           status: string
           title: string | null
           user_id: string
@@ -1240,7 +1587,10 @@ export type Database = {
       demo_counted_video_count: { Args: { p_user_id: string }; Returns: number }
       enable_account_addons: { Args: { p_offer_id: string }; Returns: number }
       ensure_referrer: { Args: { p_uid: string }; Returns: string }
-      grandfather_account_addons: { Args: never; Returns: number }
+      grandfather_account_addons: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       record_referral_earning: {
         Args: {
           p_amount: number
@@ -1252,7 +1602,7 @@ export type Database = {
         Returns: string
       }
       referral_history: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           currency: string
@@ -1263,7 +1613,7 @@ export type Database = {
         }[]
       }
       referral_summary: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           balance: number
           clicks: number
@@ -1326,6 +1676,14 @@ export type Database = {
       }
       set_profile_gallery_autopilot: {
         Args: { p_enabled: boolean }
+        Returns: undefined
+      }
+      set_profile_identity: {
+        Args: {
+          p_first_name: string
+          p_last_name: string
+          p_social_links: string[]
+        }
         Returns: undefined
       }
       set_profile_instagram_reels_mode: {
