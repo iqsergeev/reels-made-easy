@@ -1359,8 +1359,13 @@ function CabinetPage() {
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
           } else if (openSectionParam === "agent" && !st.features?.admin) {
-            // «Работа агента» - только админ: остальным ссылка открывает «Цех».
+            // «Работа агента» - только админ: остальным ссылка открывает «Цех», а ?section=agent из адреса уходит.
             setScreen("start");
+            window.history.replaceState(
+              window.history.state,
+              "",
+              window.location.pathname + cabinetSectionSearch(window.location.search, null),
+            );
           } else if (openSectionParam) {
             // ?section=chat, ?section=subscription, ?section=referral - отдельный раздел кабинета.
             setScreen(openSectionParam);
