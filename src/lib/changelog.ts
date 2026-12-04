@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.172",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Если сборка не получилась, полоса сверху «Цеха» так и говорит - без «Готово»",
+        "Кнопка «Повторить» снова собирает заготовки, которые не собрались",
+      ],
+      en: [
+        "If a build did not work, the strip on top of the workshop says so - no more «Done»",
+        "The «Retry» button builds the drafts that did not work again",
+      ],
+    },
+  },
+  {
     version: "1.171",
     date: "2026-12-05",
     bullets: {

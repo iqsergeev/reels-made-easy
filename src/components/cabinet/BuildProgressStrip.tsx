@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Library, LoaderCircle, X } from "lucide-react";
+import { AlertCircle, Check, Library, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CabinetBatch } from "@/lib/cabinet.functions";
 import { useT } from "@/lib/cabinet-i18n";
@@ -15,29 +15,43 @@ function batchTime(iso: string, locale: string) {
 /**
  * Сборка роликов идёт отдельно от работы в «Цехе»: компактная плашка сверху, а заготовки,
  * подложки и новые сборки остаются доступны. По реальным статусам партий: «в очереди» или «монтаж».
- * Сборка закончилась - строка «Готово» со ссылкой в «Библиотеку».
+ * Сборка закончилась - строка «Готово» со ссылкой в «Библиотеку», сбой - понятная строка с «Повторить».
  */
 export function BuildProgressStrip({
   batches,
+  statuses = {},
   onOpenLibrary,
+  onRetry,
 }: {
   batches: readonly CabinetBatch[];
+  /** Статусы последних партий (id → status): ушедшая из работы партия - «ready» или «failed». */
+  statuses?: Readonly<Record<string, string>>;
   onOpenLibrary: () => void;
+  /** «Повторить» у сбоя: снова собрать заготовки, которые не собрались. */
+  onRetry?: (() => void) | undefined;
 }) {
   const t = useT();
   const s = t.buildStrip;
   const prev = useRef<Set<string>>(new Set(batches.map((b) => b.id)));
   const [finished, setFinished] = useState(0);
+  const [failed, setFailed] = useState(0);
 
   useEffect(() => {
     const now = new Set(batches.map((b) => b.id));
     let done = 0;
-    for (const id of prev.current) if (!now.has(id)) done += 1;
+    let bad = 0;
+    for (const id of prev.current) {
+      if (now.has(id)) continue;
+      // Сбой нельзя показывать как «Готово» (1.172): смотрим итоговый статус партии.
+      if (statuses[id] === "failed") bad += 1;
+      else done += 1;
+    }
     prev.current = now;
     if (done) setFinished((n) => n + done);
-  }, [batches]);
+    if (bad) setFailed((n) => n + bad);
+  }, [batches, statuses]);
 
-  if (!batches.length && !finished) return null;
+  if (!batches.length && !finished && !failed) return null;
   const rows = batches.slice(0, BUILD_STRIP_ROWS);
   const more = batches.length - rows.length;
   const reels = batches.reduce((n, b) => n + Math.max(1, b.sourceCount), 0);
@@ -90,11 +104,48 @@ export function BuildProgressStrip({
           {more > 0 && <p className="mt-2 text-xs text-muted-foreground">{s.more(more)}</p>}
         </>
       )}
-      {finished > 0 && (
+      {failed > 0 && (
         <div
           className={cn(
             "flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
             batches.length > 0 && "mt-3 border-t border-border pt-3",
+          )}
+          data-testid="build-strip-failed"
+          role="alert"
+        >
+          <span className="flex min-w-0 items-start gap-2">
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+            <span className="min-w-0">
+              <span className="block font-semibold">{s.failed(failed)}</span>
+              <span className="block text-xs text-muted-foreground">{onRetry ? s.failedHint : s.failedHintNoRetry}</span>
+            </span>
+          </span>
+          <div className="flex shrink-0 gap-2">
+            {onRetry && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                onClick={() => {
+                  setFailed(0);
+                  onRetry();
+                }}
+                data-testid="build-strip-retry"
+              >
+                <RotateCcw /> {s.retry}
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" aria-label={s.dismiss} onClick={() => setFailed(0)}>
+              <X />
+            </Button>
+          </div>
+        </div>
+      )}
+      {finished > 0 && (
+        <div
+          className={cn(
+            "flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
+            (batches.length > 0 || failed > 0) && "mt-3 border-t border-border pt-3",
           )}
           data-testid="build-strip-done"
         >

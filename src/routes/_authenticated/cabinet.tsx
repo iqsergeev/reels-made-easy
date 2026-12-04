@@ -477,6 +477,10 @@ function CabinetPage() {
   const [latest, setLatest] = useState<CabinetBatch | null>(null);
   const [queue, setQueue] = useState<CabinetQueue | null>(null);
   const [activeBatches, setActiveBatches] = useState<CabinetBatch[]>([]);
+  /** Итоговые статусы последних партий: полоса сборки отличает успех от сбоя (1.172). */
+  const [batchStatuses, setBatchStatuses] = useState<Record<string, string>>({});
+  /** «Повторить» в полосе сборки: растёт - «Цех» снова собирает несобравшиеся заготовки. */
+  const [buildRetry, setBuildRetry] = useState(0);
   /** Пока не знаем, что в базе, не показываем ни онбординг, ни загрузку. */
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -1255,6 +1259,7 @@ function CabinetPage() {
         setDemoRemaining(st.remainingDemoVideos);
         setQueue(st.queue);
         setActiveBatches(st.activeBatches);
+        setBatchStatuses(st.batchStatuses ?? {});
         setInstagram(st.instagram);
         setTiktok(st.tiktok);
         setFacebook(st.facebook);
@@ -2238,6 +2243,12 @@ function CabinetPage() {
                         effectiveStudioKind !== "cuts" && (
                           <BuildProgressStrip
                             batches={activeBatches}
+                            statuses={batchStatuses}
+                            onRetry={() => {
+                              if (workshopProduct !== "backing") chooseWorkshopProduct("backing");
+                              if (screen !== "start" && screen !== "done") go("start");
+                              setBuildRetry((n) => n + 1);
+                            }}
                             onOpenLibrary={() => {
                               setLibraryTab("ready");
                               go("calendar", "ready");
@@ -2293,6 +2304,7 @@ function CabinetPage() {
                           }
                           brief={brief}
                           activeBatches={activeBatches.length}
+                          retrySignal={buildRetry}
                           onQueued={() => {
                             void refresh(false);
                             void reloadBackings();

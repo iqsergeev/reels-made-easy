@@ -687,6 +687,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       queue,
       /** Партии в очереди и в монтаже, от старой к новой. */
       activeBatches,
+      /** Статусы последних партий: полоса сборки отличает «готово» от сбоя, когда партия уходит из работы. */
+      batchStatuses: Object.fromEntries(studioBatches.map((b) => [b.id, b.status])) as Record<string, string>,
     };
   });
 

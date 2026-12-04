@@ -1773,6 +1773,10 @@ export const en: CabinetDict = {
         : `${n} builds done - reels are in the «Library»`,
     openLibrary: "Open library",
     dismiss: "Hide",
+    failed: (n: number) => (n === 1 ? "The build did not work" : `Builds that did not work: ${n}`),
+    failedHint: "The drafts are still in step 3 - you can build them again.",
+    failedHintNoRetry: "Try building again or pick another clip.",
+    retry: "Retry",
   },
 
   workshopProducts: {
