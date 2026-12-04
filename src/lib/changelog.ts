@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.169",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "После входа и регистрации сразу открывается «Цех» - без обязательных вопросов и распаковки, направление задаётся там же",
+        "«Чат» стал отдельным помощником: спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше",
+        "Telegram-бот отвечает так же, как помощник в «Чате», а видео из бота сохраняются как подложки",
+      ],
+      en: [
+        "After sign-in and sign-up the Workshop opens right away - no required questions or unpacking, you set your focus there",
+        "Chat is now a standalone assistant: ask anything about the platform - it shows where things are and what to do next",
+        "The Telegram bot answers like the Chat assistant, and videos sent to the bot are saved as backings",
+      ],
+    },
+  },
+  {
     version: "1.168",
     date: "2026-12-01",
     bullets: {

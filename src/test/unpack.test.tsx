@@ -56,7 +56,7 @@ import {
   unpackRequiredError,
   type UnpackProfile,
 } from "@/lib/unpack";
-import { requireUnpack } from "@/lib/unpack.server";
+import { requireCabinet, requireUnpack } from "@/lib/unpack.server";
 import { briefHooksInput } from "@/lib/niche-hooks.server";
 import { scenarioPrompt } from "@/lib/scenario-reels.server";
 import { NICHE_HOOKS } from "@/lib/cabinet-content";
@@ -136,11 +136,10 @@ describe("express unpacking is enough to build, the full one is optional", () =>
     expect(unpackDone({ unpack_completed_at: "2026-11-28", unpack_profile: PROFILE })).toBe(true);
   });
 
-  it("server gate: a brand-new person without express unpacking is refused and sent to the chat", async () => {
+  it("server gate: a brand-new person without any unpacking is not blocked (onboarding removed in 1.169)", async () => {
     profileRow = { ...NO_FULL };
-    const blocked = await requireUnpack("u1");
-    expect(blocked).toEqual(unpackRequiredError("ru"));
-    expect(blocked?.error).toMatch(/экспресс-распаковку/);
+    await expect(requireUnpack("u1")).resolves.toBeNull();
+    await expect(requireCabinet("u1")).resolves.toBeNull();
   });
 
   it("server gate: passes right after the express unpacking in the chat (no full unpacking needed)", async () => {

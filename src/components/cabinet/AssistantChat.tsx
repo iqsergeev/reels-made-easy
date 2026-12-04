@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowUp } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useT } from "@/lib/cabinet-i18n";
+import { askCabinetHelp } from "@/lib/cabinet-help.functions";
+import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
+import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
+import type { HelpAnswer } from "@/lib/cabinet-help";
+import type { ChatSectionId } from "@/lib/cabinet-chat-links";
+import { ChatSectionText } from "./ChatSectionText";
+import { ChatHelpCard } from "./ChatHelpCard";
+import { TypingDots } from "./OnboardingShell";
+import { VoiceDictationButton } from "./VoiceDictationButton";
+
+/** Ход разговора: сообщение человека и ответ помощника (сервер хранит их, перезагрузка не теряет). */
+export type AssistantTurn = {
+  id: string;
+  at: number;
+  user: string;
+  answer?: HelpAnswer;
+  pending?: boolean;
+};
+
+const MAX_LEN = 500;
+
+const bubble = "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed";
+
+function BotBubble({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex justify-start">
+      <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{children}</div>
+    </div>
+  );
+}
+
+function UserBubble({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex justify-end">
+      <div className={cn(bubble, "rounded-br-md bg-foreground text-background")}>{children}</div>
+    </div>
+  );
+}
+
+/**
+ * «Чат» - отдельный раздел-помощник. Никаких шагов и обязательных вопросов: человек свободно
+ * пишет, помощник отвечает и подсказывает, где что на платформе. Ролики собираются в «Цехе».
+ */
+export function AssistantChat({
+  onOpenSection,
+  onOpenCalendarDay,
+  onReady,
+  initialTurns,
+}: {
+  onOpenSection?: ((id: ChatSectionId) => void) | undefined;
+  onOpenCalendarDay?: ((day: string | null) => void) | undefined;
+  onReady?: (() => void) | undefined;
+  /** Тесты: лента без сервера. */
+  initialTurns?: AssistantTurn[];
+}) {
+  const t = useT();
+  const A = t.assistantChat;
+  const [turns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const feedRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const readyRef = useRef(false);
+
+  const ready = useCallback(() => {
+    if (readyRef.current) return;
+    readyRef.current = true;
+    onReady?.();
+  }, [onReady]);
+
+  // Сохранённый разговор: после перезагрузки лента та же, недописанный ответ дождёмся.
+  useEffect(() => {
+    if (initialTurns) {
+      ready();
+      return;
+    }
+    let alive = true;
+    void Promise.resolve()
+      .then(() => getChatHelpTurns())
+      .then((res) => {
+        if (!alive) return;
+        const now = Date.now();
+        const saved: AssistantTurn[] = (res?.helpTurns ?? []).map((x) => ({
+          id: x.id,
+          at: x.at,
+          user: x.user,
+          ...(x.answer ? { answer: x.answer } : {}),
+          ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
+        }));
+        setTurns((cur) => [...saved, ...cur.filter((c) => !saved.some((s) => s.id === c.id))].sort((a, b) => a.at - b.at));
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (alive) ready();
+      });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Ответ ещё пишется на сервере (перезагрузили посреди ответа) - раз в 3 секунды спрашиваем.
+  const hasPending = turns.some((x) => x.pending && !busy);
+  useEffect(() => {
+    if (!hasPending) return;
+    const id = window.setInterval(() => {
+      void Promise.resolve()
+        .then(() => getChatHelpTurns())
+        .then((res) => {
+          const server = res?.helpTurns ?? [];
+          const now = Date.now();
+          setTurns((cur) =>
+            cur.map((x) => {
+              if (!x.pending) return x;
+              const got = server.find((s) => s.id === x.id);
+              if (got?.answer) return { ...x, answer: got.answer, pending: false };
+              return now - x.at > HELP_TURN_PENDING_MS ? { ...x, pending: false } : x;
+            }),
+          );
+        })
+        .catch(() => {});
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [hasPending]);
+
+  // Новое сообщение - вниз ленты.
+  useEffect(() => {
+    const el = feedRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    else el.scrollTop = el.scrollHeight;
+  }, [turns]);
+
+  const send = (value?: string) => {
+    const v = (value ?? text).trim().slice(0, MAX_LEN);
+    if (!v || busy) return;
+    setText("");
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const at = Date.now();
+    setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
+    setBusy(true);
+    const finish = (answer: HelpAnswer) =>
+      setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
+    void (async () => {
+      try {
+        const res = await askCabinetHelp({
+          data: { question: v, context: { section: "chat" }, turn: { id, at, section: "chat", keep: true } },
+        });
+        finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
+      } catch {
+        finish({ kind: "text", text: A.error });
+      } finally {
+        setBusy(false);
+        requestAnimationFrame(() => inputRef.current?.focus());
+      }
+    })();
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  };
+
+  const empty = turns.length === 0;
+
+  return (
+    <div className="mx-auto flex h-full min-h-0 w-full max-w-[680px] flex-1 flex-col" data-testid="assistant-chat">
+      <div
+        ref={feedRef}
+        data-testid="assistant-feed"
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
+        aria-live="polite"
+      >
+        <BotBubble>
+          <span data-testid="assistant-greeting">
+            <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
+          </span>
+        </BotBubble>
+        {empty && (
+          <div className="flex flex-wrap gap-2" role="group" aria-label={A.suggestionsLabel} data-testid="assistant-suggestions">
+            {A.suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => send(s)}
+                disabled={busy}
+                className="min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        {turns.map((turn) => (
+          <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
+            <UserBubble>{turn.user}</UserBubble>
+            {turn.answer ? (
+              <>
+                <BotBubble>
+                  <ChatSectionText
+                    text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                    onOpen={onOpenSection}
+                  />
+                </BotBubble>
+                {turn.answer.kind === "cards" && (
+                  <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
+                )}
+              </>
+            ) : turn.pending ? (
+              <TypingDots label={A.typing} />
+            ) : (
+              <BotBubble>{A.error}</BotBubble>
+            )}
+          </div>
+        ))}
+      </div>
+      <div
+        data-testid="assistant-composer"
+        className="shrink-0 bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:px-4"
+      >
+        <form
+          className="flex min-w-0 items-end gap-1 rounded-3xl border border-border bg-card p-1.5 pl-4 shadow-sm focus-within:border-foreground/30"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <textarea
+            ref={inputRef}
+            data-testid="assistant-input"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={onKey}
+            rows={1}
+            maxLength={MAX_LEN}
+            placeholder={A.placeholder}
+            aria-label={A.placeholder}
+            className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
+          />
+          <VoiceDictationButton value={text} onChange={setText} />
+          <button
+            type="submit"
+            aria-label={A.send}
+            data-testid="assistant-send"
+            disabled={busy || !text.trim()}
+            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ArrowUp className="size-5" aria-hidden="true" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

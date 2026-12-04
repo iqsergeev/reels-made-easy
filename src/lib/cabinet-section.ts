@@ -1,7 +1,7 @@
 /** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack. */
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack"] as const;
+export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые названия разделов: «Календарь» стал «Медиапланом» (1.83). */

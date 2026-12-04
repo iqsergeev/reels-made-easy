@@ -1,19 +1,18 @@
 /**
  * Проактивный помощник: после каждого ответа - следующее конкретное задание по состоянию аккаунта.
  * Общий для чата на сайте и бота @x_reels_bot. Никаких «чем помочь» - помощник всегда ведёт сам.
+ * Онбординга с вопросами больше нет: направление задаётся в «Цехе», ролики собираются там же.
  */
 
 export type AccountFacts = {
-  /** Экспресс- или полная распаковка пройдена. */
-  unpacked: boolean;
-  /** В распаковке уже есть ответы. */
-  started: boolean;
+  /** Направление задано (в «Цехе» - «Изменить направление»). */
+  direction: boolean;
   free: boolean;
   backings: number;
   reels: number;
   socials: number;
   autopilot: boolean;
-  /** Автопилот открыт: распаковка, первые ролики и этап оплаты пройдены (autopilot_unlocked). Пока нет - его не предлагаем. */
+  /** Автопилот открыт: первые ролики и этап оплаты пройдены (autopilot_unlocked). Пока нет - его не предлагаем. */
   autopilotUnlocked: boolean;
   /** Ролики в графике (ещё не вышли). */
   planned: number;
@@ -21,8 +20,7 @@ export type AccountFacts = {
 };
 
 export type NextStepId =
-  | "unpack_start"
-  | "unpack_continue"
+  | "direction"
   | "backings"
   | "first_reel"
   | "socials"
@@ -34,24 +32,17 @@ export type NextStepId =
 
 export type NextStep = { id: NextStepId; text: string };
 
-/** Первое сообщение распаковки (сайт и бот), дальше идёт первый вопрос. */
-export const UNPACK_INTRO =
-  "Смотри, нам надо сейчас первым делом пройти распаковку, чтобы определить, какие хуки будем добавлять на твои видео. Действуем так: я задаю короткие вопросы по одному - ты отвечаешь своими словами или жмёшь готовый вариант. Потом я определю твоё направление и подготовлю заголовки, хуки и сценарии под тебя. Начинаем с первого вопроса.";
-
-export const UNPACK_INTRO_FREE =
-  "Начнём с экспресс-распаковки - так я подберу хуки и заголовки.\n1. Напиши в двух словах, чем занимаешься.\n2. Загрузи подложки - видео из галереи.";
-
 /** Если состояние аккаунта не загрузилось. */
 export const FALLBACK_TASK =
-  "Следующее задание: открой чат в кабинете и нажми «Создать видео» под хуком, который тебе ближе всего - соберу ролик за пару минут.";
+  "Следующее задание: открой [Цех](cabinet:studio), загрузи подложки и собери ролик - готовые появятся в «Библиотеке».";
 
-export const UNPACK_CONTINUE = "Продолжаем распаковку - осталось совсем немного. Следующий вопрос:";
-
-const TEXT: Record<Exclude<NextStepId, "unpack_start" | "unpack_continue">, string> = {
+const TEXT: Record<NextStepId, string> = {
+  direction:
+    "Следующее задание: задай направление в [Цехе](cabinet:studio) - по нему я подбираю хуки и заголовки для твоих роликов.",
   backings:
-    "Следующее задание: загрузи подложки - от 1 до 3 видео, где ты в кадре. В чате кабинета нажми скрепку слева от поля «Напиши тут» и выбери видео - я наложу на них хуки и соберу ролики.",
+    "Следующее задание: загрузи подложки в [Цехе](cabinet:studio) - видео из галереи, где ты в кадре. На них ложатся хуки, из них собираются ролики.",
   first_reel:
-    "Следующее задание: собери первый ролик. В чате кабинета нажми «Создать видео» под хуком, который тебе ближе всего - через пару минут ролик будет готов.",
+    "Следующее задание: собери первый ролик в [Цехе](cabinet:studio) - выбери подложки и нажми «Собрать ролик». Готовый появится в «Библиотеке».",
   socials:
     "Следующее задание: подключи Instagram или TikTok в разделе [Соцсети](cabinet:socials) - тогда ролики будут выходить сами, без ручной выкладки.",
   schedule:
@@ -61,18 +52,15 @@ const TEXT: Record<Exclude<NextStepId, "unpack_start" | "unpack_continue">, stri
   fill_week:
     "Следующее задание: заполни график на неделю вперёд. Открой [Медиаплан](cabinet:mediaplan) и добавь ролики в пустые дни - регулярные выходы дают больше охватов.",
   stats:
-    "Следующее задание: открой [Статистику](cabinet:stats), посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подберу новые хуки в том же духе.",
+    "Следующее задание: открой [Статистику](cabinet:stats), посмотри охваты вышедших роликов и напиши мне, какие зашли лучше - подскажу, что снять дальше.",
   fresh_backings:
-    "Следующее задание: добавь 2-3 свежие подложки через скрепку в чате - чем разнообразнее кадры, тем живее ролики и лучше охваты.",
+    "Следующее задание: добавь 2-3 свежие подложки в [Цехе](cabinet:studio) - чем разнообразнее кадры, тем живее ролики и лучше охваты.",
 };
 
-/** Что делать дальше - по порядку: распаковка, подложки, ролик, соцсети, график, автопилот, охваты. */
+/** Что делать дальше - по порядку: направление, подложки, ролик, соцсети, график, автопилот, охваты. */
 export function nextStep(f: AccountFacts): NextStep {
-  if (!f.unpacked) {
-    if (!f.started) return { id: "unpack_start", text: f.free ? UNPACK_INTRO_FREE : UNPACK_INTRO };
-    return { id: "unpack_continue", text: UNPACK_CONTINUE };
-  }
-  const pick = (id: keyof typeof TEXT): NextStep => ({ id, text: TEXT[id] });
+  const pick = (id: NextStepId): NextStep => ({ id, text: TEXT[id] });
+  if (!f.direction) return pick("direction");
   if (f.backings === 0) return pick("backings");
   if (f.reels === 0) return pick("first_reel");
   if (f.socials === 0) return pick("socials");
@@ -112,7 +100,7 @@ export function stripPassiveTail(text: string): string {
 /** Ответ + следующее задание (если задание уже есть в тексте - не дублируем). */
 export function withNextTask(text: string, step: NextStep | null): string {
   const clean = stripPassiveTail(text);
-  if (!step || step.id === "unpack_start" || step.id === "unpack_continue") return clean;
+  if (!step) return clean;
   if (clean.includes(step.text)) return clean;
   return clean ? `${clean}\n\n${step.text}` : step.text;
 }

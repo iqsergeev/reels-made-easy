@@ -537,6 +537,22 @@ export const en: CabinetDict = {
     cancel: "Cancel",
   },
 
+  assistantChat: {
+    greeting:
+      "I am the Hitrye Reels assistant. Ask anything about the platform - I'll show where things are and what to do next. Reels are built in the [Workshop](cabinet:studio).",
+    suggestionsLabel: "Common questions",
+    suggestions: [
+      "How do I build my first reel?",
+      "What are scenario reels?",
+      "How do I connect Instagram?",
+      "When will my reels go out?",
+    ],
+    placeholder: "Type here",
+    send: "Send",
+    typing: "Typing…",
+    error: "Couldn't answer. Try again.",
+  },
+
   onboardingChat: {
     title: "Let's get to know you",
     lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
@@ -1450,7 +1466,7 @@ export const en: CabinetDict = {
   },
 
   telegram: {
-    lead: "Chat and get answers, unpacking results and finished reels right in Telegram.",
+    lead: "Ask the assistant and get answers and finished reels right in Telegram.",
     connect: "Connect Telegram",
     opening: "Opening Telegram…",
     openLink: "Open Telegram",

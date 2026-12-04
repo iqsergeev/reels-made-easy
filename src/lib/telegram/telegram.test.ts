@@ -225,8 +225,7 @@ function fakeApi(
 }
 
 const FACTS: AccountFacts = {
-  unpacked: true,
-  started: true,
+  direction: true,
   free: true,
   backings: 0,
   reels: 0,
@@ -288,8 +287,8 @@ describe("telegram bot", () => {
     const { api, texts } = fakeApi();
     const deps: BotDeps = { db, api, chat: fakeChat({ ...ONB_START }) };
     await processUpdate(deps, msg(`/start ${newLinkCode()}`));
-    expect(texts()[0]).toBe(BOT_TEXT.linked);
-    expect(texts().length).toBeGreaterThan(1);
+    // Без шагов онбординга: только подтверждение привязки.
+    expect(texts()).toEqual([BOT_TEXT.linked]);
   });
 
   it("refuses a bad code and ignores group chats", async () => {
@@ -318,15 +317,21 @@ describe("telegram bot", () => {
     expect(texts()).toEqual([BOT_TEXT.stopped]);
   });
 
-  it("routes a text answer into the shared chat logic", async () => {
+  it("text goes to the assistant, not to onboarding steps", async () => {
     const { db } = fakeDb([{ user_id: "u", chat_id: 555 }], null);
-    const { api } = fakeApi();
-    const chat = fakeChat({ ...ONB_START, step: "who" });
+    const { api, sent } = fakeApi();
+    const chat = fakeChat({ ...ONB_START, step: "who" }, { help: "Ролики собираются в Цехе." });
     await processUpdate({ db, api, chat }, msg("риелтор"));
-    expect(chat.acts).toEqual([{ type: "answer", step: "who", text: "риелтор" }]);
+    expect(chat.acts).toEqual([]);
+    expect(sent.some((x) => x.method === "sendChatAction" && x.body["action"] === "typing")).toBe(true);
+    expect(chat.turns).toHaveLength(2);
+    expect(chat.turns[1]).toMatchObject({
+      user: "риелтор",
+      answer: { kind: "text", text: "Ролики собираются в Цехе." },
+    });
   });
 
-  it("an inline button answers the step", async () => {
+  it("old step buttons do nothing", async () => {
     const { db } = fakeDb([{ user_id: "u", chat_id: 555 }], null);
     const { api, sent } = fakeApi();
     const chat = fakeChat({ ...ONB_START, step: "tone" });
@@ -343,7 +348,8 @@ describe("telegram bot", () => {
       },
     );
     expect(sent[0]?.method).toBe("answerCallbackQuery");
-    expect(chat.acts).toEqual([{ type: "tone", tone: "vy" }]);
+    // Старые кнопки шагов больше ничего не запускают.
+    expect(chat.acts).toEqual([]);
   });
 });
 
@@ -354,7 +360,7 @@ describe("telegram bot - голос, видео и следующее задан
     message: { message_id: 3, from: { id: 9 }, chat: { id: 555, type: "private" }, ...extra },
   });
 
-  it("голосовое: распознаёт, показывает текст и отвечает на шаг", async () => {
+  it("голосовое: распознаёт, показывает текст и отвечает помощником", async () => {
     const { api, texts, files } = fakeApi();
     const chat = fakeChat({ ...ONB_START, step: "who" });
     await processUpdate(
@@ -363,7 +369,8 @@ describe("telegram bot - голос, видео и следующее задан
     );
     expect(files).toEqual(["v1"]);
     expect(texts()[0]).toBe(BOT_TEXT.heard("риелтор"));
-    expect(chat.acts).toEqual([{ type: "answer", step: "who", text: "риелтор" }]);
+    expect(chat.acts).toEqual([]);
+    expect(chat.turns[0]).toMatchObject({ user: "риелтор" });
   });
 
   it("кружок тоже распознаётся", async () => {
@@ -442,36 +449,26 @@ describe("telegram bot - голос, видео и следующее задан
     expect(JSON.stringify(m.body["reply_markup"])).toContain("Открыть кабинет");
   });
 
-  it("после распаковки /start даёт задание, а не «чем помочь»", async () => {
-    const { api, texts } = fakeApi();
-    const chat = fakeChat({ ...ONB_START, step: "results", completedAt: "x" });
-    await processUpdate({ db: linked(), api, chat }, msg("/start"));
-    expect(texts()).toHaveLength(1);
-    expect(texts()[0]).toContain("Следующее задание: загрузи подложки");
-  });
-
-  it("новый бесплатный: одно вступление без отдельного вопроса и без «привет»", async () => {
+  it("/start без шагов: подсказка помощника и кнопка в кабинет", async () => {
     const { api, texts } = fakeApi();
     const chat = fakeChat(applyOnboardingTier(ONB_START, false));
     await processUpdate({ db: linked(), api, chat }, msg("/start"));
-    expect(texts()).toEqual([ru.onboardingChat.leadFree]);
-    expect(texts()[0]).toMatch(/^Начнём с экспресс-распаковки/);
-    expect(texts().join(" ")).not.toMatch(/привет|Какое у тебя направление/i);
+    expect(texts()).toEqual([BOT_TEXT.help]);
+    expect(texts().join(" ")).not.toMatch(/распаков|Какое у тебя направление/i);
   });
 
-  it("новый бесплатный: ответ на вступление засчитывается как ответ на шаг направления", async () => {
-    const { api } = fakeApi();
-    const chat = fakeChat(applyOnboardingTier(ONB_START, false));
-    await processUpdate({ db: linked(), api, chat }, msg("Я фитнес-тренер"));
-    expect(chat.acts).toContainEqual({ type: "answer", step: "focus", text: "Я фитнес-тренер" });
-  });
-
-  it("полная распаковка: вступление, затем первый вопрос без «привет»", async () => {
+  it("видео без направления: подложка сохраняется, задание - задать направление в Цехе", async () => {
     const { api, texts } = fakeApi();
-    const chat = fakeChat(applyOnboardingTier(ONB_START, true));
-    await processUpdate({ db: linked(), api, chat }, msg("/start"));
-    expect(texts()).toHaveLength(2);
-    expect(texts()[1]).not.toMatch(/Привет/);
+    const chat = fakeChat(applyOnboardingTier(ONB_START, false), {
+      facts: { ...FACTS, direction: false, backings: 1 },
+    });
+    await processUpdate(
+      { db: linked(), api, chat },
+      media({ video: { file_id: "f2", file_size: 1000, mime_type: "video/mp4", file_name: "x.mp4" } }),
+    );
+    expect(chat.saved).toEqual(["x.mp4"]);
+    expect(texts()[0]).toBe(BOT_TEXT.backingSaved);
+    expect(texts()[1]).toContain("задай направление");
   });
 
   it("ответ шлюза распознавания читается и строкой, и объектом", () => {
@@ -500,48 +497,6 @@ describe("telegram bot - экспресс: направление, подлож�
     },
   };
 
-  it("/start на шаге подложек: направление и задание загрузить 1-3 видео, без хуков", async () => {
-    const { api, texts } = fakeApi();
-    await processUpdate({ db: linked(), api, chat: fakeChat(atBackings()) }, msg("/start"));
-    expect(texts()).toHaveLength(1);
-    expect(texts()[0]).toContain("Твоё направление - фитнес для мам.");
-    expect(texts()[0]).toContain("Следующее задание: загрузи от 1 до 3 подложек");
-    expect(texts()[0]).not.toContain("Хук 1");
-  });
-
-  it("первая подложка: счётчик и кнопка «Показать хуки», хуки ещё не открываются", async () => {
-    const { api, texts, sent } = fakeApi();
-    const chat = fakeChat(atBackings(), { facts: { ...FACTS, unpacked: false, backings: 1 } });
-    await processUpdate({ db: linked(), api, chat }, video);
-    expect(chat.saved).toEqual(["me.mp4"]);
-    expect(texts()).toEqual([BOT_TEXT.backingsProgress(1)]);
-    const markup = JSON.stringify(sent.find((x) => x.method === "sendMessage")?.body);
-    expect(markup).toContain("b:done");
-    expect(chat.acts).toEqual([]);
-  });
-
-  it("третья подложка - сразу к хукам", async () => {
-    const { api } = fakeApi();
-    const chat = fakeChat(atBackings(), { facts: { ...FACTS, unpacked: false, backings: 3 } });
-    await processUpdate({ db: linked(), api, chat }, video);
-    expect(chat.acts).toContainEqual({ type: "backings_done" });
-  });
-
-  it("кнопка «Показать хуки» открывает хуки: сначала «печатает» и «Подбираю хуки…»", async () => {
-    const { api, sent, texts } = fakeApi();
-    const chat = fakeChat(atBackings());
-    await processUpdate(
-      { db: linked(), api, chat },
-      {
-        update_id: 8,
-        callback_query: { id: "q", from: { id: 9 }, data: "b:done", message: { chat: { id: 555, type: "private" } } },
-      },
-    );
-    expect(chat.acts).toEqual([{ type: "backings_done" }]);
-    expect(sent.some((x) => x.method === "sendChatAction" && x.body["action"] === "typing")).toBe(true);
-    expect(texts()).toContain(BOT_TEXT.pickingHooks);
-  });
-
   it("предложение подписки в боте - одно сообщение с одной кнопкой и ценой", () => {
     const m = upsellReelsMessage(ru);
     expect(m.text).toBe(ru.onboardingChat.results.upsellAfterReels);
@@ -563,52 +518,21 @@ describe("telegram bot - экспресс: направление, подлож�
   });
 });
 
-describe("telegram bot - до конца распаковки только она", () => {
+describe("telegram bot - помощник без онбординга", () => {
   const linked = () => fakeDb([{ user_id: "u", chat_id: 555 }], null).db;
-  const video = {
-    update_id: 9,
-    message: {
-      message_id: 9,
-      from: { id: 9, first_name: "A" },
-      chat: { id: 555, type: "private" },
-      video: { file_id: "v", file_size: 1000, mime_type: "video/mp4", file_name: "me.mp4" },
-    },
-  };
 
-  it("команда вне распаковки - «Сначала сделай распаковку» и текущий шаг", async () => {
+  it("/help - подсказка, без «сначала распаковка»", async () => {
     const { api, texts } = fakeApi();
-    const chat = fakeChat(applyOnboardingTier(ONB_START, false), { locked: true });
-    await processUpdate({ db: linked(), api, chat }, msg("/help"));
-    expect(texts()[0]).toBe(BOT_TEXT.unpackFirst);
-    expect(texts()[1]).toBe(ru.onboardingChat.leadFree);
-  });
-
-  it("видео до шага подложек не сохраняется - сначала направление", async () => {
-    const { api, texts } = fakeApi();
-    const chat = fakeChat(applyOnboardingTier(ONB_START, false), { locked: true });
-    await processUpdate({ db: linked(), api, chat }, video);
-    expect(chat.saved).toEqual([]);
-    expect(texts()[0]).toBe(BOT_TEXT.unpackFirst);
-  });
-
-  it("на шаге подложек видео принимается", async () => {
-    const { api } = fakeApi();
-    const st: OnbState = {
-      ...applyOnboardingTier(ONB_START, false),
-      step: "backings",
-      answers: { focus: "тренер" },
-      direction: { niche: "blog", subtype: "фитнес", source: "ai", confirmed: true },
-    };
-    const chat = fakeChat(st, { locked: true, facts: { ...FACTS, unpacked: false, backings: 1 } });
-    await processUpdate({ db: linked(), api, chat }, video);
-    expect(chat.saved).toEqual(["me.mp4"]);
-  });
-
-  it("открытый кабинет: /help как раньше", async () => {
-    const { api, texts } = fakeApi();
-    const chat = fakeChat({ ...ONB_START, step: "results", completedAt: "x" });
+    const chat = fakeChat(applyOnboardingTier(ONB_START, false));
     await processUpdate({ db: linked(), api, chat }, msg("/help"));
     expect(texts()).toEqual([BOT_TEXT.help]);
   });
-});
 
+  it("тексты бота - на «ты», без длинного тире и обещаний количества роликов", () => {
+    const all = Object.values(BOT_TEXT).map((v) => (typeof v === "function" ? v("x") : v));
+    for (const t of all) {
+      expect(t).not.toMatch(/[—–]|распаков|ниша/i);
+      expect(t).not.toMatch(/\bвы\b|\bвам\b|\bваш/i);
+    }
+  });
+});
