@@ -186,3 +186,22 @@ describe("direction-card helpers", () => {
     expect(src).toContain("<DirectionDialog");
   });
 });
+
+describe("Profile direction card", () => {
+  it("opens the same DirectionDialog instead of the old inline editor", async () => {
+    const { NicheCard } = await import("@/components/cabinet/NicheCard");
+    getDirectionCard.mockResolvedValue({ ok: true, card: CARD });
+    const onChange = vi.fn();
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <NicheCard brief={{ ...(await import("@/lib/cabinet-content")).EMPTY_BRIEF, niche: "realty" }} onChange={onChange} />
+      </LangProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Изменить направление/ }));
+    expect(await screen.findByTestId("direction-dialog")).toBeTruthy();
+    saveDirectionCard.mockResolvedValue({ ok: true, card: { ...CARD, product: "Новое" } });
+    await screen.findByDisplayValue("Иван");
+    fireEvent.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ product: "Новое", niche: "realty" })));
+  });
+});
