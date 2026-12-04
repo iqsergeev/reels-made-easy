@@ -1,12 +1,9 @@
-import { useState } from "react";
 import { MessagesSquare, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
-import { KeywordBotsEntryCard } from "./keyword-bots/KeywordBotsEntryCard";
-import { KeywordBotsScreen } from "./keyword-bots/KeywordBotsScreen";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
@@ -62,7 +59,6 @@ export type ProfileSettingsProps = {
 export function ProfileSettings(p: ProfileSettingsProps) {
   const t = useT();
   const part = p.part ?? "profile";
-  const [keywordBots, setKeywordBots] = useState(false);
 
   const socials = (
     <SocialNetworksCard
@@ -100,17 +96,6 @@ export function ProfileSettings(p: ProfileSettingsProps) {
     );
   }
 
-  // «Кодовые слова» (1.158) живут в «Режимах» (1.171): карточка открывает экран ботов.
-  if (keywordBots) {
-    return (
-      <KeywordBotsScreen
-        onBack={() => setKeywordBots(false)}
-        onConnectInstagram={p.autopostActive ? p.onConnect : p.onOpenPlan}
-        onConnectFacebook={p.autopostActive ? p.facebook?.onConnect : p.onOpenPlan}
-      />
-    );
-  }
-
   return (
     <>
       <h1 className="text-[32px] leading-tight">{t.profile.title}</h1>
@@ -129,13 +114,6 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           />
         </section>
       )}
-      <section
-        className="mt-5 max-w-[720px]"
-        aria-label={t.keywordBots.cardTitle}
-        data-testid="modes-keyword-bots"
-      >
-        <KeywordBotsEntryCard onOpen={() => setKeywordBots(true)} />
-      </section>
       <Lead>{t.profile.lead}</Lead>
 
       <div id={profileAnchor("niche")} className="mt-7 scroll-mt-20">

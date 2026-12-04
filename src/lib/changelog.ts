@@ -16,6 +16,16 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.176",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Карточка «Кодовые слова» появилась в «Режимах» - под «Направлением», оттуда же открываются боты",
+      ],
+      en: ["The «Keywords» card is now in «Modes» - under «Focus», and your bots open from there"],
+    },
+  },
+  {
     version: "1.175",
     date: "2026-12-05",
     bullets: {
@@ -57,7 +67,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.171",
     date: "2026-12-05",
     bullets: {
-      ru: ["«Кодовые слова» переехали в «Режимы» - в «Соцсетях» осталось только подключение аккаунтов"],
+      ru: [
+        "«Кодовые слова» переехали в «Режимы» - в «Соцсетях» осталось только подключение аккаунтов",
+      ],
       en: ["«Keywords» moved to «Modes» - «Socials» now only connects your accounts"],
     },
   },
