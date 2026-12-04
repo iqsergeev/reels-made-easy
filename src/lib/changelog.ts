@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.170",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Направление в «Профиле» правится в том же окне «Направление», что и в «Цеху» - данные везде одни и те же",
+      ],
+      en: [
+        "Your focus in «Profile» is edited in the same «Your focus» window as in the workshop - the data is the same everywhere",
+      ],
+    },
+  },
+  {
     version: "1.169",
     date: "2026-12-05",
     bullets: {

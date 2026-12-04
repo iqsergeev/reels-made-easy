@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
+vi.mock("@/lib/direction-card.functions", () => ({ getDirectionCard: vi.fn(), saveDirectionCard: vi.fn() }));
 const referral = vi.hoisted(() => ({ summary: null as null | Record<string, unknown> }));
 vi.mock("@/lib/referral.functions", () => ({
   getReferralSummary: vi.fn(async () => referral.summary),
