@@ -19,8 +19,8 @@ export const WATERMARK_BOTTOM_RATIO = 0.11;
 export const HOOK_FONT_SIZE = 64;
 export const WATERMARK_FONT_SIZE = 32;
 export const DEMO_WATERMARK = {
-  ru: "Хитрые Reels · демо",
-  en: "Clever Reels · demo",
+  ru: "xReels · демо",
+  en: "xReels · demo",
 };
 
 /**

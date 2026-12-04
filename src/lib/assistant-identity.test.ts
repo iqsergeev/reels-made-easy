@@ -11,7 +11,7 @@ describe("assistant never names a model or provider", () => {
 
   it("the canned answer is informal, short-dash only and names nobody", () => {
     expect(ASSISTANT_IDENTITY_RU).toContain("тебе");
-    expect(ASSISTANT_IDENTITY_RU).toContain("«Хитрые Reels»");
+    expect(ASSISTANT_IDENTITY_RU).toContain("xReels");
     expect(ASSISTANT_IDENTITY_RU).not.toMatch(/—|–/);
     expect(mentionsProvider(ASSISTANT_IDENTITY_RU)).toBe(false);
     expect(mentionsProvider("Меня создала OpenAI")).toBe(true);

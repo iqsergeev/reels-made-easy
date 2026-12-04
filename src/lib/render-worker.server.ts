@@ -19,8 +19,8 @@ export type WorkerBatch = {
 };
 export type WorkerOutput = { sequence: number; object_path: string; hook_text: string };
 export const DEMO_WATERMARK = {
-  ru: "Хитрые Reels · демо",
-  en: "Clever Reels · demo",
+  ru: "xReels · демо",
+  en: "xReels · demo",
 } as const;
 
 /** Тип исходника для воркера: фото (JPG, PNG, WebP) или видео. */

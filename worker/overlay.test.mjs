@@ -161,8 +161,8 @@ describe("worker overlay layout", () => {
     expect(hookFor(1)).toBe("Сохрани, чтобы не потерять");
     expect(hookFor(6)).toBe("Сохрани, чтобы не потерять");
     expect(demoWatermark("ru")).toBe(DEMO_WATERMARK.ru);
-    expect(demoWatermark("en")).toBe("Clever Reels · demo");
-    expect(demoWatermark(undefined)).toBe("Хитрые Reels · демо");
+    expect(demoWatermark("en")).toBe("xReels · demo");
+    expect(demoWatermark(undefined)).toBe("xReels · демо");
   });
 });
 

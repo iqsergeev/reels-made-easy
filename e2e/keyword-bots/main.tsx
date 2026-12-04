@@ -54,7 +54,7 @@ const api: KeywordBotsApi = {
     bots,
     accounts: [
       { platform: "instagram", id: "acc1", username: "alex.sergeev_live" },
-      { platform: "facebook", id: "fb1", username: "Хитрые Reels" },
+      { platform: "facebook", id: "fb1", username: "xReels" },
     ],
     workshopWords: ["ГАЙД", "ДОСТУП"],
   }),

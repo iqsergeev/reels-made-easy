@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.174",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Новое название - xReels: на сайте, в кабинете, в чате и в превью ссылок"],
+      en: ["New name - xReels: on the site, in the dashboard, in the chat and in link previews"],
+    },
+  },
+  {
     version: "1.173",
     date: "2026-12-05",
     bullets: {
@@ -728,13 +736,13 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-11-29",
     bullets: {
       ru: [
-        "Во вкладке браузера теперь слоган «Хитрый рилс на проводе, беру на себя всё, что не хочется делать руками»",
-        "Иконка вкладки - тот же логотип «Хитрые Reels», что в шапке сайта",
+        "Во вкладке браузера теперь слоган «xReels на проводе, беру на себя всё, что не хочется делать руками»",
+        "Иконка вкладки - тот же логотип xReels, что в шапке сайта",
         "Этот заголовок теперь и в превью ссылки",
       ],
       en: [
-        'The browser tab now shows the slogan "Clever Reels on the line, I take on everything you don\'t want to do by hand"',
-        'The tab icon is the same "Clever Reels" logo as in the site header',
+        'The browser tab now shows the slogan "xReels on the line, I take on everything you don\'t want to do by hand"',
+        'The tab icon is the same "xReels" logo as in the site header',
         "The same title now appears in the link preview",
       ],
     },
@@ -1237,11 +1245,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Больше не обещаем «42 ролика из 14 подложек»: такой сборки нет. На главной, в подписке и в превью ссылки пишем про ролики из подложек с хуками и автопубликацию",
-        "В превью ссылки теперь название «Хитрые Reels», а не «Trygrowig»",
+        "В превью ссылки теперь название xReels, а не «Trygrowig»",
       ],
       en: [
         "We no longer promise «42 reels from 14 clips»: that build does not exist. The site, the subscription card and the link preview now talk about hook reels from your clips and autoposting",
-        "The link preview now shows the name «Clever Reels», not «Trygrowig»",
+        "The link preview now shows the name «xReels», not «Trygrowig»",
       ],
     },
   },
@@ -1307,11 +1315,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Экран загрузки держится, пока кабинет и чат не загрузятся целиком - без пустого белого экрана",
-        "«Чат» снова первый в меню, а по логотипу «Хитрые Reels.» ты сразу попадаешь в чат",
+        "«Чат» снова первый в меню, а по логотипу «xReels.» ты сразу попадаешь в чат",
       ],
       en: [
         "The loading screen now stays until the dashboard and chat have fully loaded - no more blank white screen",
-        "«Chat» is back as the first menu item, and the «Clever Reels.» logo takes you straight to the chat",
+        "«Chat» is back as the first menu item, and the «xReels.» logo takes you straight to the chat",
       ],
     },
   },

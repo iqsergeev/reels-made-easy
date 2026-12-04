@@ -11,12 +11,12 @@ const SELLER_FULL = `Индивидуальный предприниматель
 
 export const OFERTA: LegalDoc = {
   title: "Публичная оферта",
-  intro: `${SELLER_FULL}, далее — «Исполнитель», предлагает любому дееспособному лицу, далее — «Пользователь», заключить договор на оказание услуг сервиса «Хитрые Reels» на условиях, изложенных ниже. Оплата подписки или использование сервиса означает полное согласие с этими условиями.`,
+  intro: `${SELLER_FULL}, далее — «Исполнитель», предлагает любому дееспособному лицу, далее — «Пользователь», заключить договор на оказание услуг сервиса xReels на условиях, изложенных ниже. Оплата подписки или использование сервиса означает полное согласие с этими условиями.`,
   sections: [
     {
       title: "1. Термины",
       paragraphs: [
-        "Сервис — программный комплекс «Хитрые Reels», доступный на сайте trygrowig.com и в личном кабинете, который обрабатывает загруженные Пользователем видео и изображения, подбирает текстовые заготовки (хуки) и собирает из них короткие ролики.",
+        "Сервис — программный комплекс xReels, доступный на сайте trygrowig.com и в личном кабинете, который обрабатывает загруженные Пользователем видео и изображения, подбирает текстовые заготовки (хуки) и собирает из них короткие ролики.",
         "Личный кабинет — закрытый раздел сайта, доступный после регистрации.",
         "Подписка — платный доступ к полным возможностям Сервиса на срок один месяц с автоматическим продлением.",
         "Демо-доступ — бесплатные возможности Сервиса, предоставляемые после регистрации без оплаты.",
@@ -117,7 +117,7 @@ export const OFERTA: LegalDoc = {
 
 export const PRIVACY: LegalDoc = {
   title: "Политика конфиденциальности",
-  intro: `Настоящая Политика описывает, какие персональные данные собирает ${SELLER_FULL} (далее — «Оператор») при использовании сайта trygrowig.com и сервиса «Хитрые Reels», для чего они используются и какие права есть у пользователя.`,
+  intro: `Настоящая Политика описывает, какие персональные данные собирает ${SELLER_FULL} (далее — «Оператор») при использовании сайта trygrowig.com и сервиса xReels, для чего они используются и какие права есть у пользователя.`,
   sections: [
     {
       title: "1. Какие данные мы собираем",
@@ -208,12 +208,12 @@ const SELLER_FULL_EN = `Individual entrepreneur ${SELLER.name} (OGRNIP ${SELLER.
 
 export const OFERTA_EN: LegalDoc = {
   title: "Terms of Service",
-  intro: `${SELLER_FULL_EN}, hereinafter the "Contractor", offers any legally capable person, hereinafter the "User", to enter into an agreement for the services of the "Clever Reels" service on the terms set out below. Paying for a subscription or using the service means full acceptance of these terms.`,
+  intro: `${SELLER_FULL_EN}, hereinafter the "Contractor", offers any legally capable person, hereinafter the "User", to enter into an agreement for the services of the "xReels" service on the terms set out below. Paying for a subscription or using the service means full acceptance of these terms.`,
   sections: [
     {
       title: "1. Definitions",
       paragraphs: [
-        'Service — the "Clever Reels" software available at trygrowig.com and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
+        'Service — the "xReels" software available at trygrowig.com and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
         "Personal account — a closed section of the website available after registration.",
         "Subscription — paid access to the full capabilities of the Service for one month with automatic renewal.",
         "Demo access — free capabilities of the Service provided after registration without payment.",
@@ -314,7 +314,7 @@ export const OFERTA_EN: LegalDoc = {
 
 export const PRIVACY_EN: LegalDoc = {
   title: "Privacy Policy",
-  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the trygrowig.com website and the "Clever Reels" service are used, what it is used for and what rights the user has.`,
+  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the trygrowig.com website and the "xReels" service are used, what it is used for and what rights the user has.`,
   sections: [
     {
       title: "1. What data we collect",
