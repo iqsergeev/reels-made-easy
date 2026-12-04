@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.171",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["«Кодовые слова» переехали в «Режимы» - в «Соцсетях» осталось только подключение аккаунтов"],
+      en: ["«Keywords» moved to «Modes» - «Socials» now only connects your accounts"],
+    },
+  },
+  {
     version: "1.170",
     date: "2026-12-05",
     bullets: {

@@ -49,7 +49,9 @@ export type ProfileSettingsProps = {
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
   /** "socials" - отдельный экран «Соцсети» (только подключение сетей), "profile" - всё остальное. */
   part?: "profile" | "socials";
-  autopilot?: (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void }) | undefined;
+  autopilot?:
+    | (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void })
+    | undefined;
 };
 
 /**
@@ -88,25 +90,24 @@ export function ProfileSettings(p: ProfileSettingsProps) {
 
   // «Соцсети» - отдельный пункт боковой панели (v1.63): здесь только подключение сетей.
   if (part === "socials") {
-    if (keywordBots) {
-      return (
-        <KeywordBotsScreen
-          onBack={() => setKeywordBots(false)}
-          onConnectInstagram={p.autopostActive ? p.onConnect : p.onOpenPlan}
-          onConnectFacebook={p.autopostActive ? p.facebook?.onConnect : p.onOpenPlan}
-        />
-      );
-    }
     return (
       <>
         <h1 className="text-[32px] leading-tight">{t.nav.socials}</h1>
-        <div className="mt-6" data-testid="socials-screen">{socials}</div>
-        {/* «Кодовые слова» (1.158): боты, которые по слову в комментарии или директе присылают ссылку. */}
-        <section className="mt-8 max-w-[720px]" aria-label={t.keywordBots.modesTitle}>
-          <h2 className="mb-3 text-lg font-semibold">{t.keywordBots.modesTitle}</h2>
-          <KeywordBotsEntryCard onOpen={() => setKeywordBots(true)} />
-        </section>
+        <div className="mt-6" data-testid="socials-screen">
+          {socials}
+        </div>
       </>
+    );
+  }
+
+  // «Кодовые слова» (1.158) живут в «Режимах» (1.171): карточка открывает экран ботов.
+  if (keywordBots) {
+    return (
+      <KeywordBotsScreen
+        onBack={() => setKeywordBots(false)}
+        onConnectInstagram={p.autopostActive ? p.onConnect : p.onOpenPlan}
+        onConnectFacebook={p.autopostActive ? p.facebook?.onConnect : p.onOpenPlan}
+      />
     );
   }
 
@@ -128,6 +129,13 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           />
         </section>
       )}
+      <section
+        className="mt-5 max-w-[720px]"
+        aria-label={t.keywordBots.cardTitle}
+        data-testid="modes-keyword-bots"
+      >
+        <KeywordBotsEntryCard onOpen={() => setKeywordBots(true)} />
+      </section>
       <Lead>{t.profile.lead}</Lead>
 
       <div id={profileAnchor("niche")} className="mt-7 scroll-mt-20">
@@ -141,12 +149,22 @@ export function ProfileSettings(p: ProfileSettingsProps) {
             <p className="text-sm text-muted-foreground">{t.onboardingChat.profileLead}</p>
             <div className="mt-3 flex flex-col gap-2 sm:flex-row">
               {p.onRefineOnboarding && (
-                <Button variant="outline" size="lg" className="min-h-12 w-full sm:w-auto" onClick={p.onRefineOnboarding}>
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="min-h-12 w-full sm:w-auto"
+                  onClick={p.onRefineOnboarding}
+                >
                   <PencilLine aria-hidden="true" />
                   {t.onboardingChat.profileRefine}
                 </Button>
               )}
-              <Button variant="outline" size="lg" className="min-h-12 w-full sm:w-auto" onClick={p.onRerunOnboarding}>
+              <Button
+                variant="outline"
+                size="lg"
+                className="min-h-12 w-full sm:w-auto"
+                onClick={p.onRerunOnboarding}
+              >
                 <MessagesSquare aria-hidden="true" />
                 {t.onboardingChat.profileButton}
               </Button>
