@@ -2659,7 +2659,14 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "profile" && profilePart !== "socials" && (
-                        <CabinetProfile brief={brief} onBriefChange={patchBrief} />
+                        <CabinetProfile
+                          brief={brief}
+                          onBriefChange={patchBrief}
+                          keywordBots={{
+                            onConnectInstagram: autopostActive ? () => void connectInstagram("profile") : openSubscription,
+                            onConnectFacebook: autopostActive ? () => void connectNetwork("facebook") : openSubscription,
+                          }}
+                        />
                       )}
 
                       {loaded && screen === "profile" && profilePart === "socials" && (
