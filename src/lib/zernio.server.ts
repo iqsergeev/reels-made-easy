@@ -1,4 +1,5 @@
 /** Zernio API: публикация роликов и подключение Instagram пользователя (OAuth). Только сервер. */
+import { humanizeCaption } from "./humanize-text";
 import { isUserProfile, userProfileKey, type ConnectChoice } from "./instagram-connect";
 import { connectUrlErrorCode } from "./social-connect";
 import {
@@ -142,7 +143,8 @@ export async function createVideoPost(
       "Idempotency-Key": p.idempotencyKey,
     },
     body: JSON.stringify({
-      content: p.caption,
+      // Последняя чистка перед публикацией: невидимые символы, тире, кавычки, пробелы.
+      content: humanizeCaption(p.caption),
       mediaItems: [{ type: "video", url: p.videoUrl }],
       platforms: p.accounts.map((account) => ({
         platform: account.platform,

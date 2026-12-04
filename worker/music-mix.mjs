@@ -5,6 +5,7 @@
  */
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
 
 const execute = promisify(execFile);
 
@@ -57,6 +58,7 @@ export function musicMixArgs({ video, track, output, duration, hasAudio }) {
     "-map", "0:v:0", "-map", "[a]",
     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
     "-t", d.toFixed(3),
+    ...CLEAN_METADATA_ARGS,
     "-movflags", "+faststart",
     output,
   ];

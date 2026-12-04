@@ -241,9 +241,11 @@ describe("photo sources", () => {
     expect(isImageSource({}, mp4)).toBe(false);
   });
 
-  it("video args stay as before", () => {
+  it("video args stay as before, plus metadata cleaning", () => {
     expect(buildRenderArgs({ input: "in.mp4", output: "out.mp4", filter: "F" })).toEqual([
-      "-y", "-i", "in.mp4", "-vf", "F", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart", "out.mp4",
+      "-y", "-i", "in.mp4", "-vf", "F", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac",
+      "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact",
+      "-movflags", "+faststart", "out.mp4",
     ]);
   });
 

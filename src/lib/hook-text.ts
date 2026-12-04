@@ -8,6 +8,7 @@
  *  и экран предпросмотра (правка руками).
  */
 import { fallbackHooks, type HookLang } from "./cabinet-content";
+import { humanizeHook } from "./humanize-text";
 
 /** Длина хука на видео. Воркер переносит строки сам. */
 export const HOOK_TEXT_MAX = 140;
@@ -92,9 +93,9 @@ export const HOOK_SCENARIO_MAX = 220;
 /** Текст для наложения на видео: без призыва, короткие тире, в пределах лимита.
  *  max - HOOK_SCENARIO_MAX для сценарных роликов и для показа уже сохранённых хуков. */
 export function hookForVideo(hook: string, max: number = HOOK_TEXT_MAX): string {
-  const text = stripCodeWordCall(hook);
+  const text = humanizeHook(stripCodeWordCall(hook));
   if (text.length <= max) return text;
-  return `${text.slice(0, max - 1).trimEnd()}…`;
+  return `${text.slice(0, max - 3).trimEnd()}...`;
 }
 
 /** Убирает хук из начала сохранённой подписи, чтобы на карточке и в Zernio не повторять заголовок. */

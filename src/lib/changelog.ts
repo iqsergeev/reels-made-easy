@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.177",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Тексты роликов звучат живее: меньше шаблонных оборотов, а кавычки, тире и многоточия везде в одном виде",
+        "В готовых роликах не остаётся служебных тегов исходного видео: названия, комментария и места съёмки",
+      ],
+      en: [
+        "Reel texts sound more natural: fewer stock phrases, and quotes, dashes and ellipses look the same everywhere",
+        "Finished reels no longer carry the source video's technical tags: title, comment and shooting location",
+      ],
+    },
+  },
+  {
     version: "1.176",
     date: "2026-12-05",
     bullets: {

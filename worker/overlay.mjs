@@ -3,6 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import { textExtent } from "./font-metrics.mjs";
 import { BASE_STYLES, drawtextColors } from "./contrast.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
+import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
 
 /** Раскладка текста на ролике: хук по центру на весь хронометраж, демо-знак снизу. */
 
@@ -411,7 +412,7 @@ export function isImageSource(asset, head) {
  * площадок не принимает ролик). Всё из опций ffmpeg 5.1.
  */
 export function buildRenderArgs({ input, output, filter, image = false, seconds = PHOTO_SECONDS }) {
-  const encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-movflags", "+faststart"];
+  const encode = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", ...CLEAN_METADATA_ARGS, "-movflags", "+faststart"];
   if (!image) return ["-y", "-i", input, "-vf", filter, ...encode, output];
   return [
     "-y",

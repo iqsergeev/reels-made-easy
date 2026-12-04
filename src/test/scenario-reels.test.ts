@@ -149,10 +149,10 @@ describe("render worker: scenario batches", () => {
     expect(json.assets[0]!.hook_paragraphs).toEqual([
       "Абзац один при всех.",
       "Она молча вышла.",
-      "А утром позвонил брат…",
+      "А утром позвонил брат...",
     ]);
     expect(json.assets[0]!.hook_text).toBe(
-      "Абзац один при всех. Она молча вышла. А утром позвонил брат…",
+      "Абзац один при всех. Она молча вышла. А утром позвонил брат...",
     );
     expect(json.music?.download_url).toBe("https://storage.example/track");
   });

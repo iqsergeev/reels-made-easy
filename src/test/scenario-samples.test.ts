@@ -44,6 +44,8 @@ const P1 =
   "На планёрке при всей команде я сказала Ане, что она завалила запуск. Три года вместе работаем, а тут - минус двести заявок. «Хватит оправданий».";
 const P2 = "Она спокойно закрыла ноутбук и вышла из переговорной.";
 const P3 = "А вечером позвонил подрядчик: оказывается, Аня трижды переносила дедлайн ради меня…";
+/** Санитайзер пишет три точки вместо символа «…»: в базе и на видео - вид P3_DOTS. */
+const P3_DOTS = P3.replace("…", "...");
 
 describe("sheet", () => {
   it("reads reel codes from column A, drops ?lqvp tails and repeats", () => {
@@ -132,20 +134,25 @@ describe("seeded samples", () => {
 describe("paragraphs", () => {
   it("three paragraphs within limits, the third ends with an ellipsis", () => {
     const ps = normalizeScenarioParagraphs([P1, P2, "А вечером позвонил подрядчик..."]);
-    expect(ps[2]!.endsWith("…")).toBe(true);
-    expect(ps[2]!.endsWith("……")).toBe(false);
+    expect(ps[2]!.endsWith("...")).toBe(true);
+    expect(ps[2]!.endsWith("....")).toBe(false);
+    expect(ps[2]!.endsWith("......")).toBe(false);
     expect(scenarioParagraphProblems(normalizeScenarioParagraphs([P1, P2, P3]))).toEqual([]);
+    // Валидатор принимает оба вида: «…» и три точки.
+    expect(scenarioParagraphProblems([P1, P2, P3])).toEqual([]);
+    expect(scenarioParagraphProblems([P1, P2, P3_DOTS])).toEqual([]);
+    expect(scenarioParagraphProblems([P1, P2, "А вечером позвонил подрядчик."])).toContain("p3_ellipsis");
     expect(scenarioParagraphProblems([P1, P2])).toEqual(["count"]);
     expect(scenarioParagraphProblems([P1 + P1, P2, P3])).toContain("p1_long");
   });
 
   it("long dashes become short ones", () => {
-    expect(normalizeScenarioParagraphs(["а — б", "в – г", "д"])).toEqual(["а - б", "в - г", "д…"]);
+    expect(normalizeScenarioParagraphs(["а — б", "в – г", "д"])).toEqual(["а - б", "в - г", "д..."]);
   });
 
   it("paragraphs are stored with a blank line between them and survive cleaning", () => {
     const text = joinScenarioText([P1, P2, P3]);
-    expect(splitScenarioText(cleanScenarioText(text))).toEqual([P1, P2, P3]);
+    expect(splitScenarioText(cleanScenarioText(text))).toEqual([P1, P2, P3_DOTS]);
   });
 
   it("no «ниша» and no third-party names", () => {
@@ -186,7 +193,7 @@ describe("generation", () => {
     );
     expect(ask).toHaveBeenCalledTimes(2);
     expect(prompts[1]).toContain("совпадение с образцом");
-    expect(item.paragraphs).toEqual([P1, P2, P3]);
+    expect(item.paragraphs).toEqual([P1, P2, P3_DOTS]);
     expect(item.caption).not.toContain("#");
     expect(prompts[0]).toContain("РОВНО 3 АБЗАЦА");
     expect(prompts[0]).toContain("Образец 6");

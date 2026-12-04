@@ -9,6 +9,7 @@
  *  Функции здесь чистые: ими пользуются генерация на сервере, воркер-API и экран предпросмотра.
  */
 import { HOOK_SCENARIO_MAX, sanitizeDashes } from "./hook-text";
+import { humanizeCaption, humanizeHook } from "./humanize-text";
 
 export const REEL_STYLES = ["simple", "scenario"] as const;
 export type ReelStyle = (typeof REEL_STYLES)[number];
@@ -62,7 +63,7 @@ function lines(text: string): string[] {
 
 /** Хук для видео: одна строка, короткие тире, без кавычек по краям, заканчивается на «):». */
 export function finalizeScenarioHook(raw: unknown): string {
-  let text = sanitizeDashes(typeof raw === "string" ? raw : "")
+  let text = humanizeHook(sanitizeDashes(typeof raw === "string" ? raw : ""))
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^["«“]+|["»”]+$/g, "")
@@ -101,7 +102,7 @@ export function finalizeScenarioCaption(
 ): string {
   const handle = cleanHandle(opts.handle);
   const own = handle ? `@${handle}` : "";
-  const text = sanitizeDashes(typeof raw === "string" ? raw : "");
+  const text = humanizeCaption(sanitizeDashes(typeof raw === "string" ? raw : ""));
   const out: string[] = [];
   for (const rawLine of lines(text)) {
     let line = rawLine.replace(/[ \t]+$/g, "");
