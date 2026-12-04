@@ -1,3 +1,4 @@
+import { humanizeText } from "./humanize-text";
 import { splitScenarioText } from "./scenario-samples";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { isCleanFunnelBatch, isFunnelSourcePath } from "./funnel-clean";
@@ -265,7 +266,7 @@ export async function handleRenderWorker(
         // Сценарный ролик по образцам (1.168): 3 абзаца через пустую строку - отдельными блоками на видео.
         const paragraphsFor = (index: number) => {
           if (!scenario) return null;
-          const list = splitScenarioText(approved[index]);
+          const list = splitScenarioText(humanizeText(approved[index]));
           return list.length >= 2 ? list.slice(0, 3) : null;
         };
         const signed = await Promise.all(

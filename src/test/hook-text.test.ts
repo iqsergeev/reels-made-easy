@@ -66,7 +66,8 @@ describe("hook for video and caption", () => {
   it("truncates a long hook without appending a call", () => {
     const hook = hookForVideo("а".repeat(300));
     expect(hook.length).toBeLessThanOrEqual(HOOK_TEXT_MAX);
-    expect(hook.endsWith("…")).toBe(true);
+    expect(hook.endsWith("...")).toBe(true);
+    expect(hook.endsWith("....")).toBe(false);
     expect(hook).not.toContain("комментариях");
   });
   it("codeWordCall wording follows language and tone", () => {

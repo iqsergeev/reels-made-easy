@@ -1,4 +1,6 @@
 import type { Json } from "@/integrations/supabase/types";
+import { humanizeCaption } from "./humanize-text";
+import { liveStyleRules, styleVariant } from "./humanize-style";
 import type {
   CompleteCutsInput,
   CutCaptionInput,
@@ -132,7 +134,10 @@ export async function generateCutCaptions(input: CutCaptionInput): Promise<CutCa
       "Ты пишешь подписи к коротким вертикальным клипам (Instagram Reels, TikTok), нарезанным из видео на YouTube. Язык: русский. " +
       "Для каждого клипа: 1-2 коротких живых предложения, которые цепляют и передают суть момента, без кликбейта и выдумок, обращение к зрителю на «ты», можно 1 эмодзи. " +
       "Затем 5-7 хэштегов по теме (без #, одно слово или слитно, по-русски или по-английски). " +
-      "Никогда не используй длинное или среднее тире (U+2013, U+2014), только дефис «-». Не упоминай, что это нарезка.",
+      "Никогда не используй длинное или среднее тире (U+2013, U+2014), только дефис «-». Не упоминай, что это нарезка. " +
+      liveStyleRules("ru") +
+      " " +
+      styleVariant("ru").line,
     input: `Видео: ${input.title.slice(0, 300) || "(без названия)"}\nОписание: ${input.description.slice(0, 1200) || "-"}\n${clips}\nВерни JSON: по одному элементу на клип с его номером.`,
     text: {
       format: {
@@ -178,7 +183,7 @@ export async function generateCutCaptions(input: CutCaptionInput): Promise<CutCa
   for (const item of list ?? []) {
     const seq = Number(item.clip);
     if (!input.clips.some((c) => c.sequence === seq) || captions.has(seq)) continue;
-    const body = String(item.text ?? "").trim();
+    const body = humanizeCaption(String(item.text ?? ""));
     if (!body) continue;
     captions.set(
       seq,

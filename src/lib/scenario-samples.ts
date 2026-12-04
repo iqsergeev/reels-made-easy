@@ -4,6 +4,7 @@
  * пишутся тексты на подложку (ровно 3 абзаца) и описание. Здесь только чистые правила без сети.
  */
 import { sanitizeDashes } from "./hook-text";
+import { humanizeCaption, humanizeText } from "./humanize-text";
 
 export const SCENARIO_SHEET_ID = "1-egANEEuFrE8rVhc6jDfOSoiodXa-o6lE1EmHNTcvx8";
 export const SCENARIO_SHEET_NAME = "Лист1";
@@ -300,17 +301,24 @@ export function pickScenarioSamples(
 
 /** Текст абзаца: короткие тире, без лишних пробелов. */
 function cleanParagraph(raw: unknown): string {
-  return sanitizeDashes(String(raw ?? ""))
-    .replace(/[\u2013\u2014]/g, "-")
+  return humanizeText(sanitizeDashes(String(raw ?? "")))
     .replace(/\s+/g, " ")
     .trim();
 }
 
-/** Абзацы от модели: чистка, не больше трёх, третий кончается многоточием «…». */
+/** Конец третьего абзаца: многоточие «…» или три точки «...». Санитайзер пишет три точки, оба вида допустимы. */
+export const ELLIPSIS_END = /(?:\u2026|\.{3})$/u;
+
+/** Длина абзаца: три точки в конце считаем как один знак, как «…» в шаблоне. */
+function paragraphLength(p: string): number {
+  return p.replace(/\.{3}$/u, "\u2026").length;
+}
+
+/** Абзацы от модели: чистка, не больше трёх, третий кончается тремя точками (допустимо и «…»). */
 export function normalizeScenarioParagraphs(raw: unknown): string[] {
   const list = (Array.isArray(raw) ? raw : []).map(cleanParagraph).filter(Boolean).slice(0, 3);
   if (list.length === 3) {
-    list[2] = list[2]!.replace(/[.!?…]*\.{2,}$|[.…]+$/u, "").trimEnd() + "…";
+    list[2] = list[2]!.replace(/[.!?…]*\.{2,}$|[.…]+$/u, "").trimEnd() + "...";
   }
   return list;
 }
@@ -321,10 +329,10 @@ export function scenarioParagraphProblems(paragraphs: readonly string[]): string
   if (paragraphs.length !== 3) return ["count"];
   paragraphs.forEach((p, i) => {
     const lim = SCENARIO_PARAGRAPH_LIMITS[i]!;
-    if (p.length < lim.min) out.push(`p${i + 1}_short`);
-    if (p.length > lim.max) out.push(`p${i + 1}_long`);
+    if (paragraphLength(p) < lim.min) out.push(`p${i + 1}_short`);
+    if (paragraphLength(p) > lim.max) out.push(`p${i + 1}_long`);
   });
-  if (!paragraphs[2]!.endsWith("…")) out.push("p3_ellipsis");
+  if (!ELLIPSIS_END.test(paragraphs[2]!)) out.push("p3_ellipsis");
   if (paragraphs.some((p) => /[\u2013\u2014]/.test(p))) out.push("dash");
   if (paragraphs.some((p) => /#[\p{L}\p{N}_]/u.test(p))) out.push("hashtag");
   return out;
@@ -332,9 +340,7 @@ export function scenarioParagraphProblems(paragraphs: readonly string[]): string
 
 /** Описание: короткие тире, без хэштегов, переносы сохраняем. */
 export function cleanScenarioCaption(raw: unknown): string {
-  const text = sanitizeDashes(String(raw ?? ""))
-    .replace(/[\u2013\u2014]/g, "-")
-    .replace(/\r\n?/g, "\n");
+  const text = humanizeCaption(sanitizeDashes(String(raw ?? "")));
   return splitCaption(text).caption.slice(0, SCENARIO_CAPTION_HARD_MAX);
 }
 
@@ -423,7 +429,7 @@ export function splitScenarioText(text: string | null | undefined): string[] {
 /** Текст сценарной заготовки: абзацы через пустую строку, короткие тире, в пределах лимита. */
 export function cleanScenarioText(raw: string | null | undefined): string {
   return joinScenarioText(
-    splitScenarioText(sanitizeDashes(String(raw ?? "")).replace(/[\u2013\u2014]/g, "-")),
+    splitScenarioText(humanizeText(sanitizeDashes(String(raw ?? "")))),
   ).slice(0, SCENARIO_TEXT_MAX);
 }
 

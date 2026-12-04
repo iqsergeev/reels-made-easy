@@ -1,4 +1,6 @@
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
+import { humanizeCaption, humanizeHook } from "./humanize-text";
+import { liveStyleRules, styleVariant } from "./humanize-style";
 import { HOOK_MAX, NICHE_HOOKS, nichePrompt, type HookLang } from "./cabinet-content";
 import { HOOK_MECHANISMS_RU, unpackPromptBlock, type UnpackProfile } from "./unpack";
 
@@ -16,7 +18,7 @@ export async function generateNicheHooks(
   const language = lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: "openai/gpt-6-astra",
-    instructions: `You write short on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook at most ${HOOK_MAX} characters, no hashtags, no emoji, no quotes. Every hook different.`,
+    instructions: `You write short on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook at most ${HOOK_MAX} characters, no hashtags, no emoji, no quotes. Every hook different. ${liveStyleRules(lang)} ${styleVariant(lang).line}`,
     input: `Niche: ${label}. Write exactly ${count} hooks in the style of these examples:\n${examples}\nReturn JSON.`,
     text: {
       format: {
@@ -35,7 +37,7 @@ export async function generateNicheHooks(
   const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
   const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
   const hooks = (JSON.parse(text) as { hooks: unknown[] }).hooks
-    .map((h) => String(h).trim().replace(/^["«]|["»]$/g, ""))
+    .map((h) => humanizeHook(String(h).trim().replace(/^["«]|["»]$/g, "")))
     .filter((h) => h.length > 0 && h.length <= HOOK_MAX);
   if (hooks.length < count) throw new Error("Not enough hooks");
   return hooks.slice(0, count);
@@ -105,7 +107,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
-    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different.`,
+    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different. ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line}`,
     input: briefHooksInput(brief, count),
     text: {
       format: {
@@ -127,7 +129,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
   const hooks = (JSON.parse(text) as { hooks: unknown[] }).hooks;
   if (!Array.isArray(hooks) || hooks.length === 0) throw new Error("No hooks");
-  return hooks;
+  return hooks.map((h) => (typeof h === "string" ? humanizeHook(h) : h));
 }
 
 /** Что нужно дописать к заготовке «Цеха»: хук и уже заданное слово (если человек его вписал). */
@@ -172,7 +174,8 @@ export async function generateDraftExtras(
 - codeWord: ONE short word (3-10 letters, letters only, no spaces) that fits the reel topic and the creator's niche; the viewer will comment it to get the lead magnet. Examples: ДОСТУП, ГАЙД, ЦЕНА, ПЛАН, СПИСОК. If a code word is already given for the reel, return exactly that word.
 - reward: the lead magnet the viewer gets for the word, fitting the topic: a guide, a checklist, a breakdown, a price list, a template etc. 2-6 words, lowercase start, no final period, written so it follows the phrase "пришлю" / "I'll send" (e.g. "чек-лист по выбору квартиры", "разбор трёх ошибок новичка"). At most 70 characters.
 - caption: the post caption body, 2-4 short sentences that continue the hook and make the viewer want the lead magnet. Do NOT include the call to comment, the code word, hashtags or emoji: the call is added separately. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most 600 characters.
-Address the viewer as the creator does. Never mention AI, models or third-party services.`,
+Address the viewer as the creator does. Never mention AI, models or third-party services.
+${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line}`,
     input: draftExtrasInput(brief, items),
     text: {
       format: {
@@ -212,8 +215,8 @@ Address the viewer as the creator does. Never mention AI, models or third-party 
     const o = (x ?? {}) as Record<string, unknown>;
     return {
       codeWord: typeof o["codeWord"] === "string" ? o["codeWord"] : "",
-      reward: typeof o["reward"] === "string" ? o["reward"] : "",
-      caption: typeof o["caption"] === "string" ? o["caption"] : "",
+      reward: typeof o["reward"] === "string" ? humanizeHook(o["reward"]) : "",
+      caption: typeof o["caption"] === "string" ? humanizeCaption(o["caption"]) : "",
     };
   });
 }

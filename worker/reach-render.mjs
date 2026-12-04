@@ -7,6 +7,7 @@
  */
 
 import { FRAME_HEIGHT, FRAME_WIDTH, escapeFilterPath } from "./overlay.mjs";
+import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
 
 export const REACH_CRF = 22;
 export const REACH_PRESET = "medium";
@@ -214,6 +215,7 @@ export function buildReachRenderArgs({
     "-profile:v", "high",
     "-level", "4.2",
     "-c:a", "copy",
+    ...CLEAN_METADATA_ARGS,
     "-movflags", "+faststart",
     output,
   ];
@@ -229,6 +231,7 @@ function encodeArgs(output) {
     "-profile:v", "high",
     "-level", "4.2",
     "-c:a", "copy",
+    ...CLEAN_METADATA_ARGS,
     "-movflags", "+faststart",
     output,
   ];
@@ -282,6 +285,7 @@ export function buildExtractHeadArgs({ input, output, endSec } = {}) {
     "-preset", "fast",
     "-crf", "20",
     "-pix_fmt", "yuv420p",
+    ...CLEAN_METADATA_ARGS,
     "-movflags", "+faststart",
     output,
   ];
@@ -299,6 +303,7 @@ export function buildExtractTailArgs({ input, output, cutPointSec, cutFrame } = 
     "-preset", "fast",
     "-crf", "20",
     "-pix_fmt", "yuv420p",
+    ...CLEAN_METADATA_ARGS,
     "-movflags", "+faststart",
     output,
   ];

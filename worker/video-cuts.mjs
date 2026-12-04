@@ -7,6 +7,7 @@ import { execFile, spawn } from "node:child_process";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
 
 const execute = promisify(execFile);
 
@@ -308,6 +309,7 @@ export function clipRenderArgs({ input, output, start, duration, hasAudio }) {
     "44100",
     "-ac",
     "2",
+    ...CLEAN_METADATA_ARGS,
     "-movflags",
     "+faststart",
     "-shortest",

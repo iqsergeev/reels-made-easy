@@ -17,6 +17,7 @@ import {
 import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
 import { UPLOAD_MAX } from "./upload-limits";
 import { cleanScenarioText } from "./scenario-samples";
+import { humanizeCaption, humanizeHook } from "./humanize-text";
 
 /** Сколько несобранных заготовок может лежать в цехе у одного человека. */
 export const WORKSHOP_DRAFTS_MAX = 30;
@@ -82,16 +83,18 @@ export type WorkshopDraftPatch = {
 
 /** Текст на видео: короткие тире, без лишних пробелов, не длиннее лимита хука. */
 export function cleanHookText(raw: string | null | undefined): string {
-  return sanitizeDashes((raw ?? "").replace(/\s+/g, " ").trim()).slice(0, HOOK_TEXT_MAX);
+  return humanizeHook(sanitizeDashes((raw ?? "").replace(/\s+/g, " ").trim())).slice(0, HOOK_TEXT_MAX);
 }
 
 /** Описание (подпись к посту): короткие тире, переносы строк сохраняем. */
 export function cleanCaption(raw: string | null | undefined): string {
-  return sanitizeDashes(
-    (raw ?? "")
-      .replace(/\r\n?/g, "\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
+  return humanizeCaption(
+    sanitizeDashes(
+      (raw ?? "")
+        .replace(/\r\n?/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim(),
+    ),
   ).slice(0, SCENARIO_CAPTION_MAX);
 }
 

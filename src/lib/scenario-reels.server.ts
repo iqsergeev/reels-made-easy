@@ -1,4 +1,5 @@
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
+import { liveStyleRules, styleVariant, type StyleVariant } from "./humanize-style";
 import { nichePrompt, type HookLang } from "./cabinet-content";
 import {
   SCENARIO_CAPTION_TARGET,
@@ -70,6 +71,7 @@ function instructions(lang: HookLang, personal = false, honest = false): string 
       "Never promise a sequel or continuation. Never ask to comment a code word. No links.",
       "Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus '-' only.",
       "No emoji in the hook.",
+      liveStyleRules(lang),
     ].join(" ");
   }
   return [
@@ -83,21 +85,23 @@ function instructions(lang: HookLang, personal = false, honest = false): string 
     "Never ask to comment a code word. No links.",
     "Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus '-' only.",
     "No emoji in the hook.",
+    liveStyleRules(lang),
   ].join(" ");
 }
 
-export function scenarioPrompt(brief: ScenarioBrief, archetype: string, avoid: string[]): string {
-  return prompt(brief, archetype, avoid);
+export function scenarioPrompt(brief: ScenarioBrief, archetype: string, avoid: string[], variant?: StyleVariant): string {
+  return prompt(brief, archetype, avoid, variant);
 }
 
-function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): string {
+function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], variant?: StyleVariant): string {
   const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
   const ru = brief.lang !== "en";
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const handle = (brief.handle ?? "").replace(/^@+/, "").trim();
+  const mark = variant?.emoji ?? "❤️";
   const subscribe = handle
-    ? `«❤️ Подпишись @${handle}, здесь …» (одна строка: о чём аккаунт, по теме автора)`
-    : "«❤️ Подпишись, здесь …» (одна строка: о чём аккаунт, по теме автора; без @)";
+    ? `«${mark} Подпишись @${handle}, здесь …» (одна строка: о чём аккаунт, по теме автора)`
+    : `«${mark} Подпишись, здесь …» (одна строка: о чём аккаунт, по теме автора; без @)`;
   const context = [
     `Направление автора: ${label}.`,
     personal ? "Это личный блог: история из жизни автора, без клиентов, договоров, консультаций и продаж." : "",
@@ -150,9 +154,9 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[]): strin
           ? `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: "Imagine:" [character] [typical situation in the author's field]. [contrast detail] ([unresolved twist]):`
           : `hook - on-screen text, ${SCENARIO_HOOK_TARGET_MIN}-${SCENARIO_HOOK_TARGET_MAX} characters, one line: [character] [did/got something unusual about money or results] [exact number]. [contrast detail] ([unresolved twist]):`,
         "1-3 key words in CAPS, the twist in parentheses, the hook ends exactly with \"):\".",
-        `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"❤️ Follow @${handle} for ..."` : '"❤️ Follow for ..." (no @)'}; last line 2-4 hashtags. Never say the story is fictional or made up and add no disclaimers.`,
+        `caption - about ${SCENARIO_CAPTION_TARGET} characters (max 2100): dramatic lead; paragraphs 1️⃣-5️⃣ with numbers and short quotes, 5️⃣ is the resolution; "Who is right: X or Y?"; "Comment ... Share with someone who ... Save ..."; ${handle ? `"${mark} Follow @${handle} for ..."` : `"${mark} Follow for ..." (no @)`}; last line 2-4 hashtags. Never say the story is fictional or made up and add no disclaimers.`,
       ].join("\n");
-  return `${context}\n\n${rules}\nReturn JSON.`;
+  return `${context}\n\n${rules}${variant ? `\n${variant.line}` : ""}\nReturn JSON.`;
 }
 
 async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[], options?: ScenarioGenerateOptions): Promise<ScenarioItem> {
@@ -160,7 +164,7 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[], 
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
     instructions: instructions(brief.lang, nichePrompt(brief.niche, brief.nicheSubtype).personal, Boolean(brief.honest)),
-    input: prompt(brief, archetype, avoid),
+    input: prompt(brief, archetype, avoid, styleVariant(brief.lang)),
     text: {
       format: {
         type: "json_schema",
