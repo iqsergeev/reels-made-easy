@@ -1,5 +1,4 @@
 /** Состояние аккаунта для следующего задания помощника. Только сервер; ошибки - null (без задания). */
-import { parseOnboardingState } from "./onboarding-chat";
 import { hasActiveSubscription } from "./subscription";
 import type { AccountFacts } from "./next-step";
 
@@ -25,12 +24,11 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
         };
       };
     };
-    const [chat, profile, socials, backings, batches] = await Promise.all([
-      db.from("onboarding_chats").select("state").eq("user_id", userId).maybeSingle(),
+    const [profile, socials, backings, batches] = await Promise.all([
       db
         .from("profiles")
         .select(
-          "subscription_status, subscription_expires_at, gallery_autopilot, zernio_account_id, zernio_tiktok_account_id",
+          "niche, subscription_status, subscription_expires_at, gallery_autopilot, zernio_account_id, zernio_tiktok_account_id",
         )
         .eq("user_id", userId)
         .maybeSingle(),
@@ -44,7 +42,6 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
         .eq("user_id", userId),
       db.from("reel_batches").select("id, kind").eq("user_id", userId).eq("status", "ready"),
     ]);
-    const state = parseOnboardingState((chat.data as { state?: unknown } | null)?.state ?? null);
     const p = (profile.data ?? {}) as Record<string, unknown>;
     const ids = ((batches.data ?? []) as { id: string; kind?: string | null }[])
       .filter((b) => b.kind !== "cuts")
@@ -76,8 +73,7 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
     const legacySocials =
       (p["zernio_account_id"] ? 1 : 0) + (p["zernio_tiktok_account_id"] ? 1 : 0);
     return {
-      unpacked: Boolean(state.completedAt || (state.results && state.direction?.confirmed)),
-      started: Object.keys(state.answers).length > 0 || state.skipped.length > 0,
+      direction: typeof p["niche"] === "string" && p["niche"].length > 0,
       free: !hasActiveSubscription(p as never),
       backings: backings.error ? 1 : (backings.count ?? 0),
       reels,

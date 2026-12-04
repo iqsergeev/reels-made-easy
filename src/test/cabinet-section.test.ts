@@ -6,7 +6,8 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=subscription")).toBe("subscription");
     expect(parseCabinetSection("section=subscription&payment=success")).toBe("subscription");
     expect(parseCabinetSection("?studio=reach")).toBeNull();
-    expect(parseCabinetSection("?section=chat")).toBeNull();
+    // С 1.169 главный экран - «Цех», а «Чат» - отдельный раздел со своим адресом.
+    expect(parseCabinetSection("?section=chat")).toBe("chat");
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
     expect(parseCabinetSection("")).toBeNull();

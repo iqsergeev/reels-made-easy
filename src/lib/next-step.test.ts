@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import { ru } from "./cabinet-i18n/ru";
 import {
   PASSIVE_PHRASES,
-  UNPACK_INTRO,
-  UNPACK_INTRO_FREE,
   nextStep,
   stripPassiveTail,
   withNextTask,
@@ -13,8 +11,7 @@ import {
 } from "./next-step";
 
 const base: AccountFacts = {
-  unpacked: true,
-  started: true,
+  direction: true,
   free: false,
   backings: 2,
   reels: 3,
@@ -26,9 +23,9 @@ const base: AccountFacts = {
 };
 
 describe("следующее задание по состоянию аккаунта", () => {
-  it("идёт по порядку: распаковка, подложки, ролик, соцсети, график, автопилот, неделя, охваты", () => {
-    expect(nextStep({ ...base, unpacked: false, started: false }).id).toBe("unpack_start");
-    expect(nextStep({ ...base, unpacked: false }).id).toBe("unpack_continue");
+  it("идёт по порядку: направление, подложки, ролик, соцсети, график, автопилот, неделя, охваты", () => {
+    expect(nextStep({ ...base, direction: false }).id).toBe("direction");
+    expect(nextStep({ ...base, direction: false }).text).toMatch(/\(cabinet:studio\)/);
     expect(nextStep({ ...base, backings: 0 }).id).toBe("backings");
     expect(nextStep({ ...base, reels: 0 }).id).toBe("first_reel");
     expect(nextStep({ ...base, socials: 0 }).id).toBe("socials");
@@ -41,10 +38,10 @@ describe("следующее задание по состоянию аккаун
     expect(nextStep({ ...base, published: 0 }).id).toBe("fresh_backings");
   });
 
-  it("вступление для сайта и бота одно и то же", () => {
-    expect(ru.onboardingChat.lead).toBe(UNPACK_INTRO);
-    expect(ru.onboardingChat.leadFree).toBe(UNPACK_INTRO_FREE);
-    expect(UNPACK_INTRO).toMatch(/^Смотри, нам надо сейчас первым делом пройти распаковку/);
+  it("никаких шагов распаковки: задания ведут в Цех, а не в онбординг", () => {
+    expect(nextStep({ ...base, direction: false, backings: 0 }).id).toBe("direction");
+    for (const f of [{ direction: false }, { backings: 0 }, { reels: 0 }])
+      expect(nextStep({ ...base, ...f }).text).not.toMatch(/распаков/i);
   });
 
   it("к ответу добавляется задание, пассивный хвост убирается", () => {
@@ -56,8 +53,9 @@ describe("следующее задание по состоянию аккаун
   });
 
   it("тексты заданий - на «ты», без длинного тире, «ниши», «партии» и 42 роликов", () => {
-    const all = [UNPACK_INTRO, UNPACK_INTRO_FREE];
+    const all: string[] = [];
     for (const f of [
+      { direction: false },
       { backings: 0 },
       { reels: 0 },
       { socials: 0 },
@@ -95,15 +93,5 @@ describe("помощник никогда не спрашивает «чем п�
       if (PASSIVE_PHRASES.some((re) => re.test(text))) hits.push(file);
     }
     expect(hits).toEqual([]);
-  });
-});
-
-describe("first unpacking question", () => {
-  it("does not greet again after the intro", async () => {
-    const { en } = await import("./cabinet-i18n/en");
-    for (const q of [ru.onboardingChat.q.who, ru.onboardingChat.q.focus])
-      expect(q).not.toMatch(/Привет/);
-    for (const q of [en.onboardingChat.q.who, en.onboardingChat.q.focus])
-      expect(q).not.toMatch(/^Hi\b/);
   });
 });

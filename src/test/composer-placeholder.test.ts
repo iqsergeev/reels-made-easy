@@ -20,7 +20,7 @@ describe("chat composer placeholders fit on one line on a phone", () => {
   }
 
   it("the placeholder never wraps: one line with an ellipsis as a fallback", () => {
-    for (const f of ["src/components/cabinet/OnboardingChat.tsx", "src/components/cabinet/CabinetBottomBar.tsx"]) {
+    for (const f of ["src/components/cabinet/AssistantChat.tsx", "src/components/cabinet/CabinetBottomBar.tsx"]) {
       const src = fs.readFileSync(f, "utf8");
       expect(src, f).toContain("placeholder:whitespace-nowrap");
       expect(src, f).toContain("placeholder:text-ellipsis");

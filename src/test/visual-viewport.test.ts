@@ -21,7 +21,8 @@ describe("bottom bar sits right above the iOS keyboard", () => {
   it("cabinet shell and composers use the vars, viewport asks Android to resize content", () => {
     expect(readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8")).toContain("h-[var(--vvh,100dvh)]");
     expect(readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8")).toContain("top-[var(--vvt,0px)]");
-    expect(readFileSync("src/components/cabinet/OnboardingChat.tsx", "utf8")).toContain("sticky bottom-[var(--kbh,0px)]");
+    // Помощник (1.169): поле ввода - внизу колонки во весь экран, лента прокручивается отдельно.
+    expect(readFileSync("src/components/cabinet/AssistantChat.tsx", "utf8")).toContain("min-h-0 flex-1");
     expect(readFileSync("src/routes/__root.tsx", "utf8")).toContain("interactive-widget=resizes-content");
   });
 
@@ -132,16 +133,12 @@ describe("bottom bar sits right above the iOS keyboard", () => {
       expect(block).toContain("padding-bottom: var(--onb-composer-h");
       expect(block).toContain("margin-top: calc(-1 * var(--onb-composer-h");
       expect(block).toContain("scroll-padding-bottom: var(--onb-composer-h");
-      const flow = readFileSync("src/components/cabinet/ChatVideoFlow.tsx", "utf8");
-      expect(flow).toContain("controls={false}");
-      expect(flow).toContain("fallbackTitle={video.hook}");
       const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
       expect(cab).toContain('root.setAttribute("data-chatdoc", "")');
       expect(cab).toContain('data-testid="cabinet-column"');
       expect(cab).toContain('data-testid="cabinet-main"');
       // предки поля с overflow:hidden ломают sticky
       expect(block).toContain('[data-testid="chat-video-flow"] > [data-testid="chat-video-wrap"]');
-      expect(readFileSync("src/components/cabinet/ChatVideoFlow.tsx", "utf8")).toContain('data-testid="chat-video-wrap"');
     });
   });
 });

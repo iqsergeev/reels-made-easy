@@ -13,7 +13,5 @@ export const getChatNextStep = createServerFn({ method: "GET" })
     const facts = await loadAccountFacts(context.userId);
     if (!facts) return null;
     const step = nextStep(facts);
-    // Вопросы распаковки чат задаёт сам - здесь только задания после неё.
-    if (step.id === "unpack_start" || step.id === "unpack_continue") return null;
     return { id: step.id, text: step.text };
   });

@@ -164,18 +164,17 @@ export async function loadUnpackGate(userId: string, db?: Db): Promise<UnpackGat
   return { available: row.available, express, done: row.done, paid, complete };
 }
 
+type GateBlock = { ok: false; unpackRequired: true; error: string };
+
 /**
- * Кабинет закрыт до конца экспресс-распаковки (Студия, публикации, генерация вне чата).
- * null - можно, иначе ответ «сначала распаковка» (тот же формат, что у requireUnpack).
+ * Раньше кабинет был закрыт до конца экспресс-распаковки. С 1.169 онбординга нет:
+ * Цех, публикации и генерация открыты сразу, направление задаётся в Цехе. Всегда null.
  */
-export async function requireCabinet(userId: string, lang: "ru" | "en" = "ru") {
-  const gate = await loadUnpackGate(userId);
-  if (!cabinetLocked(gate)) return null;
-  return {
-    ok: false as const,
-    unpackRequired: true as const,
-    error: lang === "en" ? CABINET_LOCKED_EN : CABINET_LOCKED_RU,
-  };
+export async function requireCabinet(
+  _userId: string,
+  _lang: "ru" | "en" = "ru",
+): Promise<GateBlock | null> {
+  return null;
 }
 
 /** Разбор для промптов: только подтверждённый. Сбой - null (генерация идёт по старым данным). */
@@ -184,15 +183,11 @@ export async function loadUnpackProfile(userId: string, db?: Db): Promise<Unpack
   return row.done ? row.profile : null;
 }
 
-/**
- * Обязательность: null - можно, иначе ответ «сначала экспресс-распаковка».
- * Хватает экспресс-распаковки (бесплатной), полная для запуска не нужна.
- * Только для действий человека (Студия, чат). Автопилот и уже запланированные публикации
- * сюда не ходят и работают на тех данных, что есть.
- */
-export async function requireUnpack(userId: string, lang: "ru" | "en" = "ru") {
-  const gate = await loadUnpackGate(userId);
-  if (unpackBlocks(gate)) return unpackRequiredError(lang);
+/** Раньше генерация ждала экспресс-распаковку. С 1.169 распаковка необязательна - всегда null. */
+export async function requireUnpack(
+  _userId: string,
+  _lang: "ru" | "en" = "ru",
+): Promise<GateBlock | null> {
   return null;
 }
 

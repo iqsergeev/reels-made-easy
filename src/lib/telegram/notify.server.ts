@@ -185,7 +185,6 @@ async function sendNextTask(ctx: Ctx): Promise<void> {
   const facts = await loadAccountFacts(ctx.link.userId);
   if (!facts) return;
   const step = nextStep(facts);
-  if (step.id === "unpack_start" || step.id === "unpack_continue") return;
   await deliver(ctx, [{ kind: "text", msg: nextTaskMessage(step) }]);
 }
 

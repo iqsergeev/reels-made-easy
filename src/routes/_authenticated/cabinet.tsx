@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
-import { ChatVideoFlow } from "@/components/cabinet/ChatVideoFlow";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
@@ -36,11 +35,9 @@ import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
 import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
-import { OnboardingChat } from "@/components/cabinet/OnboardingChat";
-import { useChatBackingsDock } from "@/components/cabinet/ChatBackingsDock";
+import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
-import type { OnbShellNav } from "@/components/cabinet/OnboardingShell";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
@@ -191,7 +188,7 @@ import {
   type Screen,
 } from "@/lib/cabinet-content";
 import { nicheDisplayLabel } from "@/lib/niche-label";
-import { UnpackBanner, UnpackGateCard, UnpackScreen } from "@/components/cabinet/UnpackScreen";
+import { UnpackScreen } from "@/components/cabinet/UnpackScreen";
 import { getUnpack } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 import {
@@ -257,7 +254,8 @@ const CHAT_AS_DOCUMENT = false;
 function CabinetPage() {
   const t = useT();
   const { lang } = useLang();
-  const [screen, setScreen] = useState<Screen>("chat");
+  // Главный экран кабинета - «Цех»: после входа и регистрации ролики создаются там.
+  const [screen, setScreen] = useState<Screen>("start");
   // 1.104: на телефоне чат - обычная прокручиваемая страница (шапка и поле - sticky),
   // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
   useEffect(() => {
@@ -397,9 +395,9 @@ function CabinetPage() {
   useEffect(() => {
     refreshUnpackGate();
   }, [refreshUnpackGate]);
-  const unpackBlocked = unpackBlocks(unpackGate);
-  /** Пока экспресс-распаковка не пройдена целиком, открыт только чат. */
-  const cabinetClosed = cabinetLocked(unpackGate);
+  // Онбординга с обязательной распаковкой больше нет: кабинет и сборки открыты всем (1.169).
+  const unpackBlocked = false;
+  const cabinetClosed = false;
   const addonCheckout = useServerFn(startAddonCheckout);
   const statsFn = useServerFn(getStats);
   const loadStats = useCallback(
@@ -558,7 +556,6 @@ function CabinetPage() {
   const backingStore = useBackingLibrary(studioSeen, { lang });
   // Подложка, выбранная в ленте под полем чата: на ней соберётся следующее «Создать видео».
   const [chosenBacking, setChosenBacking] = useState<string | null>(null);
-  const backingsDock = useChatBackingsDock(backingStore, chosenBacking, setChosenBacking);
   const reloadBackings = backingStore.reload;
   const [optimisticReach, setOptimisticReach] = useState(0);
   const [reachWave, setReachWave] = useState(0);
@@ -1323,27 +1320,9 @@ function CabinetPage() {
           // Пока ждём выбор страницы, воронку не открываем.
           igReturnRef.current = null;
           const selecting = Boolean(connectPickRef.current);
-          const inFunnel =
-            !selecting &&
-            ig.from === "onboard" &&
-            shouldEnterFunnel({
-              saved: savedFunnel,
-              niche: st.niche,
-              hasBatch: Boolean(st.batch || st.readyBatch || st.activeBatches.length),
-            });
-          if (inFunnel) {
-            setFunnel(
-              adjustFunnelForTier(
-                resumeFunnel(savedFunnel, funnelCtx),
-                st.plan === "active",
-                Boolean(st.niche),
-              ),
-            );
-            setScreen("chat");
-          } else {
-            setScreen("profile");
-            setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
-          }
+          void selecting;
+          setScreen("profile");
+          setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
         } else if (pickScreen && !openSettings.current) {
           // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
           const openDay = parseCalendarDay(window.location.search);
@@ -1363,9 +1342,9 @@ function CabinetPage() {
             (savedFunnel.paths.length > 0 ||
               (savedFunnel.step !== "niche" && savedFunnel.step !== "backings")),
           );
-          if (enterFunnel && !funnelStarted && !openSectionParam) {
-            setScreen("chat");
-          } else if (openDay && canOpenCabinet) {
+          void enterFunnel;
+          void funnelStarted;
+          if (openDay && canOpenCabinet) {
             setLibraryTab("calendar");
             setScreen("calendar");
           } else if (openSectionParam === "mediaplan" || openSectionParam === "library") {
@@ -1373,11 +1352,11 @@ function CabinetPage() {
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
           } else if (openSectionParam) {
-            // ?section=subscription или ?section=referral - отдельный раздел кабинета.
+            // ?section=chat, ?section=subscription, ?section=referral - отдельный раздел кабинета.
             setScreen(openSectionParam);
           }
-          // Главный экран кабинета - чат: и для новых, и для тех, кто уже собирал ролики.
-          else setScreen("chat");
+          // Главный экран кабинета - «Цех»: и для новых, и для тех, кто уже собирал ролики.
+          else setScreen("start");
         }
         openSettings.current = false;
         setLoaded(true);
@@ -1534,7 +1513,11 @@ function CabinetPage() {
     setScreen(next);
     if (typeof window === "undefined") return;
     const section: CabinetSection | null =
-      next === "subscription" || next === "referral" || next === "stats" || next === "unpack"
+      next === "subscription" ||
+      next === "referral" ||
+      next === "stats" ||
+      next === "unpack" ||
+      next === "chat"
         ? next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
@@ -1562,11 +1545,10 @@ function CabinetPage() {
     window.scrollTo({ top: 0 });
   };
 
-  /** Шильдик и блокировка ведут в «Чат»: там бесплатная экспресс-распаковка (направление и хуки). */
+  /** Старые ссылки на распаковку ведут в «Цех»: направление задаётся там. */
   const openExpressUnpack = () => {
-    setChatUnpackGate(false);
     setRenewing(false);
-    go("chat");
+    go("start");
     window.scrollTo({ top: 0 });
   };
 
@@ -1672,32 +1654,7 @@ function CabinetPage() {
     window.scrollTo({ top: 0 });
   };
 
-  /** Панели онбординг-чата (оверлей и вкладка «Чат»): переходы в разделы кабинета и автопилот. */
-  const chatNav: OnbShellNav = {
-    onNavigate: (target) => {
-      // «Расписание публикаций» - вкладка «Календарь» в «Библиотеке», а не «Готовые ролики».
-      if (target === "calendar") {
-        setLibraryTab("calendar");
-        go("calendar", "calendar");
-      } else if (target === "cuts") {
-        changeStudioKind("cuts");
-        go("start");
-      } else if (target === "direction") openProfile("niche");
-      else if (target === "socials") openProfile("instagram");
-      else if (target === "language") openAccountSettings();
-      else openProfile();
-      window.scrollTo({ top: 0 });
-    },
-    onOpenSection: openChatSection,
-    autopilot: autopilotPanel
-      ? {
-          state: autopilotPanel,
-          onToggle: autopilotPanel.onToggle,
-          onOpen: () => openProfile("autopilot"),
-          onOpenPlan: openSubscription,
-        }
-      : undefined,
-  };
+
 
   const activePeriod = PERIODS.find((p) => p.id === period) ?? PERIODS[1];
   const { total, hooks } = batchSize(activePeriod);
@@ -1867,7 +1824,7 @@ function CabinetPage() {
   useEffect(() => {
     if (screen === "onboard" || screen === "settings") {
       if (screen === "settings") setSettingsOpen(true);
-      go("chat");
+      go("start");
     }
   }, [screen]);
 
@@ -1889,8 +1846,9 @@ function CabinetPage() {
           cur === "referral" ||
           cur === "calendar" ||
           cur === "stats" ||
-          cur === "unpack"
-            ? "chat"
+          cur === "unpack" ||
+          cur === "chat"
+            ? "start"
             : cur,
         );
     };
@@ -1898,7 +1856,7 @@ function CabinetPage() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  /** «Чат» в меню и логотип: главный экран кабинета. */
+  /** «Чат» в меню: отдельный раздел-помощник (главный экран - «Цех»). */
   const openChat = () => {
     setRenewing(false);
     go("chat");
@@ -1906,21 +1864,20 @@ function CabinetPage() {
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
     {
-      id: "chat",
-      label: t.nav.chat,
-      icon: MessageCircle,
-      active: screen === "chat",
-      onSelect: openChat,
-      accessory: <TelegramMenuStatus />,
-    },
-    {
       id: "studio",
       label: t.nav.reels,
       icon: Wand2,
       active: isReelsScreen(screen),
       onSelect: () => openSection("start"),
       badge: inWorkCount || undefined,
-      group: t.nav.production,
+    },
+    {
+      id: "chat",
+      label: t.nav.chat,
+      icon: MessageCircle,
+      active: screen === "chat",
+      onSelect: openChat,
+      accessory: <TelegramMenuStatus />,
     },
     {
       id: "library",
@@ -1982,27 +1939,7 @@ function CabinetPage() {
       group: t.nav.settings,
     },
   ];
-  // До конца экспресс-распаковки все разделы, кроме чата, под замком и ведут в чат.
-  const navItems: SidebarItem[] = cabinetClosed
-    ? sidebarItems.map((it) =>
-        it.id === "chat"
-          ? it
-          : {
-              ...it,
-              locked: true,
-              lockedHint: t.nav.lockedHint,
-              active: false,
-              onSelect: openExpressUnpack,
-            },
-      )
-    : sidebarItems;
-  // Прямой адрес закрытого раздела - в чат (там шильдик «Сделай распаковку»).
-  useEffect(() => {
-    if (!loaded || !cabinetClosed) return;
-    if (screen === "chat" || screen === "unpack" || screen === "onboard") return;
-    openExpressUnpack();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, cabinetClosed, screen]);
+  const navItems: SidebarItem[] = sidebarItems;
 
   // «Кодовые слова»: слова включённых ботов - метка «бот» на карточках «Календаря».
   const [botWords, setBotWords] = useState<KeywordBotWords>({ words: new Set(), any: false });
@@ -2039,7 +1976,7 @@ function CabinetPage() {
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
                   <CabinetSidebar
                     items={screen === "onboard" || !loaded ? [] : navItems}
-                    onBrand={loaded && screen !== "onboard" ? openChat : undefined}
+                    onBrand={loaded && screen !== "onboard" ? () => openSection("start") : undefined}
                     footer={
                       <>
                         {loaded && screen !== "onboard" && autopilotPanel ? (
@@ -2112,25 +2049,12 @@ function CabinetPage() {
                             "mx-auto max-w-[640px] px-4 pt-4",
                         )}
                       >
-                        <PaymentBanner state={payment} email={email} onNext={() => go("chat")} />
+                        <PaymentBanner state={payment} email={email} onNext={() => go("start")} />
                       </div>
-                      {loaded && (unpackBlocked || cabinetClosed) && screen !== "unpack" && (
-                        <div
-                          className={cn(
-                            screen === "chat" && "mx-auto w-full max-w-[640px] shrink-0 px-4 pt-3",
-                          )}
-                        >
-                          <UnpackBanner
-                            onOpen={openExpressUnpack}
-                            autopilot={galleryAutopilot}
-                            compact={screen === "chat"}
-                          />
-                        </div>
-                      )}
                       {loaded && screen === "chat" && (
                         // Часть закреплённой верхней области: сразу под шапкой, без зазора, не прокручивается с сообщениями.
                         <TelegramChatStrip
-                          ready={Boolean(unpackGate?.express || unpackGate?.done)}
+                          ready
                           className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-1.5"
                         />
                       )}
@@ -2357,9 +2281,6 @@ function CabinetPage() {
                         />
                       )}
 
-                      {loaded && studioGated && !productGrid && (
-                        <UnpackGateCard onOpen={openExpressUnpack} className="mb-6" />
-                      )}
 
                       {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
                       {workshopOn && (
@@ -2683,122 +2604,11 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "chat" && (
-                        <OnboardingChat
-                          key="chat-tab"
-                          variant="tab"
+                        <AssistantChat
                           onReady={onChatReady}
-                          onOpenPlan={openSubscription}
-                          onDone={(b) => {
-                            patchBrief(b);
-                            // Экспресс-распаковка пройдена: шильдик и блокировка снимаются сразу.
-                            setUnpackGate((g) => (g ? { ...g, express: true } : g));
-                            setChatUnpackGate(false);
-                            refreshUnpackGate();
-                          }}
-                          nav={chatNav}
-                          onCreateVideo={(hook, backingPath) => {
-                            // Новая сборка в чате - только после экспресс-распаковки.
-                            if (unpackBlocked) {
-                              setChatUnpackGate(true);
-                              return;
-                            }
-                            // Хук экспресса привязан к своей подложке - ролик соберётся на ней.
-                            if (backingPath) setChosenBacking(backingPath);
-                            setChatJobs((list) => [...list, newChatJob(hook)]);
-                          }}
-                          backings={{
-                            items: backingStore.backings.map((b) => ({
-                              path: b.path,
-                              name: b.name,
-                            })),
-                            onUpload: backingsDock.pick,
-                            accept: backingsDock.accept,
-                            onFiles: backingsDock.feedFiles,
-                            uploads: backingsDock.feed,
-                            onRetry: backingsDock.retryFeed,
-                          }}
-                          composerLead={backingsDock.button}
-                          composerBelow={backingsDock.below}
-                          composerPin={
-                            // Бесплатные ролики кончились, подписки нет: одна кнопка оплаты над полем ввода.
-                            plan !== "active" &&
-                            (paymentRequired ||
-                              chatJobs.some((j) => !j.batchId && j.stage === "payment")) ? (
-                              <Button
-                                type="button"
-                                data-testid="chat-subscribe-pinned"
-                                onClick={openSubscription}
-                                className="h-7 min-h-0 w-auto max-w-full rounded-full bg-foreground px-4 py-0 text-[12px] font-semibold leading-none text-background hover:bg-foreground/90"
-                              >
-                                {t.chatFlow.subscribePinned(SUBSCRIPTION_PRICE)}
-                              </Button>
-                            ) : undefined
-                          }
+                          onOpenSection={openChatSection}
                           onOpenCalendarDay={openCalendarDay}
-                        >
-                          <ChatVideoFlow
-                            notice={
-                              chatUnpackGate && unpackBlocked ? (
-                                <UnpackGateCard onOpen={openExpressUnpack} className="mx-1 my-3" />
-                              ) : null
-                            }
-                            hidePaywall
-                            readyReels={readyReels}
-                            jobs={chatJobs}
-                            setJobs={setChatJobs}
-                            chosenBacking={chosenBacking}
-                            onChosenUsed={() => setChosenBacking(null)}
-                            store={backingStore}
-                            niche={brief.niche || null}
-                            paid={plan === "active"}
-                            email={email}
-                            total={total}
-                            subscriptionExpiresAt={subscriptionExpiresAt}
-                            renewing={renewing}
-                            onRenew={() => {
-                              setRenewing(true);
-                              openSubscription();
-                            }}
-                            paywall={false}
-                            onPaywall={(open) => {
-                              if (open) openSubscription();
-                            }}
-                            connected={{
-                              instagram,
-                              tiktok,
-                              facebook: facebook ? { username: facebook.pageName } : null,
-                            }}
-                            onOpenProfile={() => openProfile("instagram")}
-                            onQueued={() => {
-                              void refresh(false);
-                              void reloadBackings();
-                              // Первый ролик запущен - экспресс пройден, кабинет открывается.
-                              refreshUnpackGate();
-                            }}
-                            onPublish={async ({
-                              batchId,
-                              outputIds,
-                              mode,
-                              platforms,
-                              accountIds,
-                            }) => {
-                              const res = await publishReels({
-                                data: {
-                                  batchId,
-                                  outputIds,
-                                  mode,
-                                  periodDays: 7,
-                                  platforms,
-                                  ...(accountIds?.length ? { accountIds } : {}),
-                                },
-                              });
-                              if (res.ok) void refresh(false);
-                              return res.ok
-                                ? { ok: true as const }
-                                : { ok: false as const, error: res.error };
-                            }}
-                          />
-                        </OnboardingChat>
+                        />
                       )}
 
                       {loaded && screen === "stats" && (
