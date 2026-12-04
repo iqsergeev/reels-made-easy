@@ -35,8 +35,8 @@ export function visibleBootLoaderLines(
 }
 
 export const BOOT_LOADER_BRAND = {
-  ru: "Хитрые Reels",
-  en: "Clever Reels",
+  ru: "xReels",
+  en: "xReels",
 } as const;
 
 /** Задержка появления, чтобы быстрая загрузка не вспыхивала экраном. */

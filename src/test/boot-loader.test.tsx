@@ -59,8 +59,8 @@ describe("boot loader lines", () => {
       "Cutting YouTube videos into clips",
       "Making reach reels from templates",
     ]);
-    expect(BOOT_LOADER_BRAND.ru).toBe("Хитрые Reels");
-    expect(BOOT_LOADER_BRAND.en).toBe("Clever Reels");
+    expect(BOOT_LOADER_BRAND.ru).toBe("xReels");
+    expect(BOOT_LOADER_BRAND.en).toBe("xReels");
   });
 });
 

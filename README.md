@@ -1,4 +1,4 @@
-# Reels Made Easy
+# xReels
 
 Собери такой сайт для меня https://school.kosygina.com/hitry_reels?fbclid=PAVERFWAVV_KtleHRuA2FlbQIxMABwZG9mAmZkaWQWURcW8eg0Wt3VgqTQnKGElpRG67bjnXNydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp-sX5bWxtuKkNwKvN_MfHFwvIoqYGcb1pXfqd-3pmgvvqkZAZaFfOTJa2VAQ_aem_mTXylhvXM8xKnrxXxiAIfQ
 

@@ -240,7 +240,7 @@ export async function ensureUserProfile(key: string, userId: string): Promise<st
   const created = await request(key, "/profiles", {
     method: "POST",
     headers: { "Idempotency-Key": `profile-${name}` },
-    body: JSON.stringify({ name, externalId: name, description: "Хитрые Reels: аккаунт пользователя" }),
+    body: JSON.stringify({ name, externalId: name, description: "xReels: аккаунт пользователя" }),
   });
   if (created.status === 409) {
     const details = created.body["details"] as { existingProfileId?: string } | undefined;

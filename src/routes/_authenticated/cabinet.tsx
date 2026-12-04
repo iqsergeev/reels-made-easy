@@ -212,8 +212,8 @@ import { keywordBotWords } from "@/lib/keyword-bots.functions";
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
     meta: [
-      { title: "Хитрые Reels - личный кабинет" },
-      { property: "og:title", content: "Хитрые Reels - личный кабинет" },
+      { title: "xReels - личный кабинет" },
+      { property: "og:title", content: "xReels - личный кабинет" },
       {
         property: "og:description",
         content: "Твоё направление, подложки и готовые Reels на выбранный период.",

@@ -87,7 +87,7 @@ describe("«Пригласи друга»", () => {
     const data = shareFn.mock.calls[0]![0];
     expect(data.url).toBe("https://trygrowig.com/?ref=abcd1234");
     expect(data.title).toBeUndefined();
-    expect(data.text).toMatch(/^Я делаю Reels в Хитрых Reels/);
+    expect(data.text).toMatch(/^Я делаю Reels в xReels/);
     expect(data.text).toMatch(/направление/);
     expect(data.text).not.toMatch(/https?:|trygrowig|—|партия|ниш|42|14×3|скидк|бонус/i);
     Object.assign(navigator, { share: undefined, canShare: undefined });

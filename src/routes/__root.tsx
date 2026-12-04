@@ -90,9 +90,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "viewport",
         // Без масштабирования: iOS не увеличивает страницу при фокусе на поле и двойном тапе.
-        content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content",
+        content:
+          "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content",
       },
-      { title: loaderData?.lang === "en" ? "Clever Reels" : "Хитрые Reels" },
+      { title: "xReels" },
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },

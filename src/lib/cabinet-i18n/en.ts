@@ -75,7 +75,7 @@ export const en: CabinetDict = {
     backingGen: backingWord,
   },
   meta: {
-    title: "Clever Reels - your dashboard",
+    title: "xReels - your dashboard",
   },
   niches: {
     realty: { label: "Real estate" },
@@ -484,7 +484,7 @@ export const en: CabinetDict = {
     hooksTitle: "Hook titles for your videos",
     build: "Build videos",
     buildTitle: "Building your reels",
-    benefitsTitle: "Also in Clever Reels",
+    benefitsTitle: "Also in xReels",
     benefits: [
       "Generate as many reels with hooks and headlines as you like.",
       "A ready library of high-reach reels that adapt to your base videos.",
