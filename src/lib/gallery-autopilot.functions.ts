@@ -23,7 +23,7 @@ export const setGalleryAutopilot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ enabled: z.boolean(), lang: langSchema.optional() }).parse(d))
   .handler(async ({ data, context }) => {
-    // Включить можно только после экспресс-распаковки, первых роликов и этапа оплаты.
+    // Включить можно только после первых роликов и этапа оплаты.
     // Проверка стоит и здесь, и в самой функции базы (set_profile_gallery_autopilot, триггер на profiles).
     if (data.enabled && !(await loadAutopilotUnlocked(context.supabase, context.userId))) {
       return { ok: false as const, available: true as const, locked: true as const, error: AUTOPILOT_LOCKED_RU };
