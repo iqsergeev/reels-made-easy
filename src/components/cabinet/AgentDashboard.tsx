@@ -17,9 +17,25 @@ import {
 
 const DONE_SHOWN = 8;
 
-function Counter({ label, value, tone, testId }: { label: string; value: number; tone?: string; testId: string }) {
+function Counter({
+  label,
+  value,
+  tone,
+  testId,
+  wide,
+}: {
+  label: string;
+  value: number;
+  tone?: string;
+  testId: string;
+  /** На телефоне первые два счётчика шире: 2 + 3 в два ряда без одинокой карточки. */
+  wide?: boolean;
+}) {
   return (
-    <div className="min-w-0 rounded-2xl border border-border bg-card px-3 py-3" data-testid={testId}>
+    <div
+      className={cn("min-w-0 rounded-2xl border border-border bg-card px-3 py-3 sm:col-span-1", wide ? "col-span-3" : "col-span-2")}
+      data-testid={testId}
+    >
       <div className={cn("text-[26px] font-semibold leading-none", tone)}>{value}</div>
       <div className="mt-1.5 text-[13px] leading-tight text-muted-foreground">{label}</div>
     </div>
@@ -222,9 +238,9 @@ export function AgentDashboard() {
 
       {tasks && (
         <>
-          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5" data-testid="agent-counters">
-            <Counter testId="agent-count-in_progress" label="В работе" value={counts.in_progress} />
-            <Counter testId="agent-count-remaining" label="Не доделано" value={counts.remaining} />
+          <div className="mt-5 grid grid-cols-6 gap-2.5 sm:grid-cols-5" data-testid="agent-counters">
+            <Counter wide testId="agent-count-in_progress" label="В работе" value={counts.in_progress} />
+            <Counter wide testId="agent-count-remaining" label="Не доделано" value={counts.remaining} />
             <Counter testId="agent-count-queued" label="В очереди" value={counts.queued} />
             <Counter testId="agent-count-waiting_owner" label="Ждёт тебя" value={counts.waiting_owner} tone="text-brand" />
             <Counter testId="agent-count-done" label="Сделано" value={counts.done} />
