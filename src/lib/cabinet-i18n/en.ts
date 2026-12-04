@@ -172,6 +172,7 @@ export const en: CabinetDict = {
     production: "Production",
     sections: "Dashboard sections",
     reels: "Workshop",
+    agent: "Agent work",
     library: "Library",
     profile: "Modes",
     stats: "Statistics",
