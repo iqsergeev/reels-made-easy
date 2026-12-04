@@ -91,7 +91,7 @@ export async function createCutsWorkerStore(): Promise<CutsWorkerStore> {
           duration_sec: input.duration_sec ?? null,
           finished_at: new Date().toISOString(),
           error: null,
-          stats: { ...input.stats, ...extraStats } as NonNullable<Json>,
+          stats: { ...input.stats, ...extraStats } as unknown as { [key: string]: Json },
         })
         .eq("id", job.id)
         .eq("status", "processing")
