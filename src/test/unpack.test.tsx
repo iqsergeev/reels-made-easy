@@ -327,7 +327,7 @@ describe("unpacking screen", () => {
       "Полная распаковка - с подпиской",
     );
     expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
-      /Экспресс-распаковка уже работает бесплатно/,
+      /хуки подбираются по направлению/,
     );
     expect(document.body.textContent).not.toMatch(/—|42 ролик|ниш/i);
     fireEvent.click(screen.getByTestId("unpack-paywall-cta"));

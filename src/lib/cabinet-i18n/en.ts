@@ -395,7 +395,7 @@ export const en: CabinetDict = {
         "Hooks, headlines and scripts will be built on it - and as many reels as you want",
       ],
       express:
-        "The express unpacking already works for free: your direction and first hooks from the chat.",
+        "Without a subscription hooks are picked by your focus - set it in the Workshop.",
       cta: "Subscribe",
     },
   },
@@ -726,7 +726,7 @@ export const en: CabinetDict = {
     menuLead: "What works for you in Hitrye Reels",
     autopilot: "Autopilot",
     autopilotHint: "Builds and posts reels for you",
-    autopilotHintLocked: "Opens after unpacking, your first reels and choosing a plan",
+    autopilotHintLocked: "Opens after your first reels and choosing a plan",
     schedule: "Posting schedule",
     scheduleHint: "Media plan",
     onboarding: "Unpacking",
@@ -1119,11 +1119,11 @@ export const en: CabinetDict = {
     autopilotShortOff: "Autopilot: off",
     autopilotShortWaiting: "Autopilot: waiting",
     autopilotWaitingHeaderAria: "Autopilot is waiting for a subscription. Subscribe",
-    autopilotLockedHint: "Autopilot opens after unpacking, your first reels and choosing a plan",
+    autopilotLockedHint: "Autopilot opens after your first reels and choosing a plan",
     autopilotLockedLabel: "Autopilot locked",
     autopilotShortLocked: "Autopilot: locked",
     autopilotLockedAria:
-      "Autopilot is locked: it opens after unpacking, your first reels and choosing a plan",
+      "Autopilot is locked: it opens after your first reels and choosing a plan",
     autopilotOffConfirmTitle: "Turn off Autopilot?",
     autopilotOffConfirmText:
       "Reels will be taken off the media plan publish queue. You can publish them yourself.",
