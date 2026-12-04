@@ -2631,7 +2631,7 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "profile" && profilePart !== "socials" && (
-                        <CabinetProfile />
+                        <CabinetProfile brief={brief} onBriefChange={patchBrief} />
                       )}
 
                       {loaded && screen === "profile" && profilePart === "socials" && (

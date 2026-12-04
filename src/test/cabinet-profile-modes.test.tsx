@@ -18,3 +18,18 @@ describe("«Режимы» section", () => {
     expect(screen.getByTestId("cabinet-profile").querySelectorAll("section")).toHaveLength(2);
   });
 });
+
+describe("«Режимы»: направление", () => {
+  it("shows the direction card that opens the shared DirectionDialog", async () => {
+    const { EMPTY_BRIEF } = await import("@/lib/cabinet-content");
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetProfile brief={{ ...EMPTY_BRIEF, niche: "realty", nicheSubtype: "realtor" }} onBriefChange={() => {}} />
+      </LangProvider>,
+    );
+    const card = screen.getByTestId("profile-niche-card");
+    expect(card.textContent).toContain("Недвижимость");
+    expect(screen.getByRole("button", { name: /Изменить направление/ })).toBeTruthy();
+    expect(card.textContent).not.toMatch(/ниш/i);
+  });
+});
