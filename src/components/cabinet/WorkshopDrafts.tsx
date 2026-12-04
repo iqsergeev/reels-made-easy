@@ -65,6 +65,7 @@ export function WorkshopDrafts({
   backings,
   brief,
   activeBatches,
+  retrySignal = 0,
   onQueued,
   onOpenPlan,
   backingsSlot,
@@ -75,6 +76,8 @@ export function WorkshopDrafts({
   brief: Brief;
   /** Сколько партий сейчас в работе: меняется - перечитываем статусы заготовок. */
   activeBatches: number;
+  /** «Повторить» в полосе сборки: при каждом увеличении снова собираем заготовки после сбоя. */
+  retrySignal?: number;
   onQueued: () => void;
   /** Демо закончилось - кнопка «Оформить подписку» рядом с ошибкой сборки. */
   onOpenPlan?: (() => void) | undefined;
@@ -189,6 +192,29 @@ export function WorkshopDrafts({
   const shown = useMemo(() => visibleDrafts(drafts ?? [], Date.now()), [drafts]);
   const pending = shown.filter((d) => d.status !== "built");
   const ready = pending.filter(draftReady);
+
+  // «Повторить» из полосы сборки (1.172): сверяем статусы и собираем заготовки, которые не собрались.
+  const retryDone = useRef(retrySignal);
+  useEffect(() => {
+    if (!retrySignal || retrySignal === retryDone.current) return;
+    retryDone.current = retrySignal;
+    void (async () => {
+      let fresh = drafts ?? [];
+      try {
+        const res = await list();
+        if (res.ok) {
+          setDrafts(res.drafts);
+          fresh = res.drafts;
+        }
+      } catch {
+        // берём то, что уже на экране
+      }
+      const again = fresh.filter((d) => d.status === "draft" && d.failed && draftReady(d)).map((d) => d.id);
+      if (again.length) void runBuild(again);
+      else document.querySelector("[data-testid=workshop-step-3]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retrySignal]);
 
   const runBuild = async (ids: string[]) => {
     setBuilding(ids);
