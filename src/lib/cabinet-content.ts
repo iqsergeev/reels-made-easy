@@ -225,7 +225,9 @@ export type Screen =
   /** «Пригласи друга»: реферальная ссылка, статистика и начисления (?section=referral). */
   | "referral"
   /** «Полная распаковка»: анкета и разбор (?section=unpack). */
-  | "unpack";
+  | "unpack"
+  /** «Работа агента»: задачи ассистента, только админ (?section=agent). */
+  | "agent";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {

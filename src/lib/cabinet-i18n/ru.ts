@@ -133,6 +133,7 @@ export const ru = {
     production: "Производство",
     sections: "Разделы кабинета",
     reels: "Цех",
+    agent: "Работа агента",
     library: "Библиотека",
     profile: "Режимы",
     stats: "Статистика",

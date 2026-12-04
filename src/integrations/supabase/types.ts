@@ -63,6 +63,55 @@ export type Database = {
         }
         Relationships: []
       }
+      agent_tasks: {
+        Row: {
+          created_at: string
+          current_step: string | null
+          key: string
+          next_steps: Json
+          owner_action: string | null
+          pr_url: string | null
+          progress: number
+          remaining: string | null
+          sort: number
+          status: string
+          title: string
+          updated_at: string
+          version: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_step?: string | null
+          key: string
+          next_steps?: Json
+          owner_action?: string | null
+          pr_url?: string | null
+          progress?: number
+          remaining?: string | null
+          sort?: number
+          status?: string
+          title: string
+          updated_at?: string
+          version?: string | null
+        }
+        Update: {
+          created_at?: string
+          current_step?: string | null
+          key?: string
+          next_steps?: Json
+          owner_action?: string | null
+          pr_url?: string | null
+          progress?: number
+          remaining?: string | null
+          sort?: number
+          status?: string
+          title?: string
+          updated_at?: string
+          version?: string | null
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string

@@ -12,6 +12,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import {
   BarChart3,
+  Bot,
   CalendarDays,
   Library,
   LoaderCircle,
@@ -197,6 +198,7 @@ import {
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
+import { AgentDashboard } from "@/components/cabinet/AgentDashboard";
 import {
   WorkshopProductGrid,
   WorkshopProductSwitcher,
@@ -1356,6 +1358,9 @@ function CabinetPage() {
             // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
+          } else if (openSectionParam === "agent" && !st.features?.admin) {
+            // «Работа агента» - только админ: остальным ссылка открывает «Цех».
+            setScreen("start");
           } else if (openSectionParam) {
             // ?section=chat, ?section=subscription, ?section=referral - отдельный раздел кабинета.
             setScreen(openSectionParam);
@@ -1522,7 +1527,8 @@ function CabinetPage() {
       next === "referral" ||
       next === "stats" ||
       next === "unpack" ||
-      next === "chat"
+      next === "chat" ||
+      next === "agent"
         ? next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
@@ -1852,7 +1858,8 @@ function CabinetPage() {
           cur === "calendar" ||
           cur === "stats" ||
           cur === "unpack" ||
-          cur === "chat"
+          cur === "chat" ||
+          cur === "agent"
             ? "start"
             : cur,
         );
@@ -1944,7 +1951,26 @@ function CabinetPage() {
       group: t.nav.settings,
     },
   ];
+  // «Работа агента» - только админ (и не в режиме «Смотреть как пользователь»): пункт рядом с «Цехом».
+  const agentVisible = features.admin && !viewAsActive;
+  if (agentVisible)
+    sidebarItems.splice(1, 0, {
+      id: "agent",
+      label: t.nav.agent,
+      icon: Bot,
+      active: screen === "agent",
+      onSelect: () => {
+        go("agent");
+        window.scrollTo({ top: 0 });
+      },
+    });
   const navItems: SidebarItem[] = sidebarItems;
+
+  // Раздел «Работа агента» закрыт для не-админа: адрес или старое состояние уводят в «Цех».
+  useEffect(() => {
+    if (loaded && screen === "agent" && !agentVisible) go("start");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, screen, agentVisible]);
 
   // «Кодовые слова»: слова включённых ботов - метка «бот» на карточках «Календаря».
   const [botWords, setBotWords] = useState<KeywordBotWords>({ words: new Set(), any: false });
@@ -2622,6 +2648,8 @@ function CabinetPage() {
                           onOpenCalendarDay={openCalendarDay}
                         />
                       )}
+
+                      {loaded && screen === "agent" && agentVisible && <AgentDashboard />}
 
                       {loaded && screen === "stats" && (
                         <StatsScreen
