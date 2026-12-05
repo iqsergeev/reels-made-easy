@@ -119,7 +119,9 @@ export const ru = {
   },
   nav: {
     calendar: "Медиаплан",
-    socials: "Соцсети",
+    socials: "Социальные сети",
+    direction: "Направление",
+    keywords: "Кодовые слова",
     settings: "Настройки",
     subscription: "Подписка",
     invite: "Пригласить друга",

@@ -159,6 +159,8 @@ export const en: CabinetDict = {
   nav: {
     calendar: "Media plan",
     socials: "Social networks",
+    direction: "Focus",
+    keywords: "Keywords",
     settings: "Settings",
     subscription: "Subscription",
     invite: "Invite a friend",

@@ -14,9 +14,11 @@ import {
   BarChart3,
   Bot,
   CalendarDays,
+  Compass,
   Library,
   LoaderCircle,
   MessageCircle,
+  MessageSquareText,
   Settings as SettingsIcon,
   Share2,
   UserCog,
@@ -33,6 +35,8 @@ import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
 import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
+import { DirectionSection } from "@/components/cabinet/DirectionSection";
+import { KeywordBotsScreen } from "@/components/cabinet/keyword-bots/KeywordBotsScreen";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
 import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
@@ -347,12 +351,9 @@ function CabinetPage() {
   const [connectSubmittingId, setConnectSubmittingId] = useState<string | null>(null);
   /** К какому разделу «Настроек профиля» прокрутить после открытия вкладки. */
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
-  // «Профиль» и «Соцсети» - разные пункты боковой панели, один экран "profile" с двумя частями.
-  const [profilePart, setProfilePart] = useState<"profile" | "socials">("profile");
   const SOCIAL_SECTIONS: readonly ProfileSection[] = ["instagram", "tiktok", "facebook"];
   useEffect(() => {
-    if (profileFocus)
-      setProfilePart(SOCIAL_SECTIONS.includes(profileFocus) ? "socials" : "profile");
+    if (profileFocus && SOCIAL_SECTIONS.includes(profileFocus)) setScreen("socials");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -730,7 +731,7 @@ function CabinetPage() {
     if (pick) {
       connectPickRef.current = pick;
       setConnectPick(pick);
-      setScreen("profile");
+      setScreen("socials");
       setProfileFocus(pick.platform === "facebook" ? "facebook" : "instagram");
       setConnectPages([]);
       setConnectPagesError(null);
@@ -1328,7 +1329,7 @@ function CabinetPage() {
           igReturnRef.current = null;
           const selecting = Boolean(connectPickRef.current);
           void selecting;
-          setScreen("profile");
+          setScreen("socials");
           setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
         } else if (pickScreen && !openSettings.current) {
           // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
@@ -1533,7 +1534,11 @@ function CabinetPage() {
       next === "stats" ||
       next === "unpack" ||
       next === "chat" ||
-      next === "agent"
+      next === "agent" ||
+      next === "direction" ||
+      next === "keywords" ||
+      next === "socials" ||
+      next === "profile"
         ? next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
@@ -1587,9 +1592,8 @@ function CabinetPage() {
       return;
     }
     if (section && SOCIAL_SECTIONS.includes(section)) {
-      setProfilePart("socials");
       setProfileFocus(section);
-      go("profile");
+      go("socials");
       return;
     }
     setSettingsFocus(null);
@@ -1657,13 +1661,11 @@ function CabinetPage() {
       setLibraryTab("calendar");
       go("calendar", "calendar");
     } else if (id === "stats") go("stats");
-    else if (id === "socials") {
-      setProfilePart("socials");
-      go("profile");
-    } else if (id === "profile") {
-      setProfilePart("profile");
-      go("profile");
-    } else if (id === "subscription") openSubscription();
+    else if (id === "socials") go("socials");
+    else if (id === "profile") go("profile");
+    else if (id === "direction") go("direction");
+    else if (id === "keywords") go("keywords");
+    else if (id === "subscription") openSubscription();
     else if (id === "referral") openReferral();
     else if (id === "unpack") openUnpack();
     else go("chat");
@@ -1864,7 +1866,11 @@ function CabinetPage() {
           cur === "stats" ||
           cur === "unpack" ||
           cur === "chat" ||
-          cur === "agent"
+          cur === "agent" ||
+          cur === "direction" ||
+          cur === "keywords" ||
+          cur === "socials" ||
+          cur === "profile"
             ? "start"
             : cur,
         );
@@ -1933,13 +1939,34 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
+      id: "direction",
+      label: t.nav.direction,
+      icon: Compass,
+      active: screen === "direction",
+      onSelect: () => {
+        go("direction");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.settings,
+    },
+    {
+      id: "keywords",
+      label: t.nav.keywords,
+      icon: MessageSquareText,
+      active: screen === "keywords",
+      onSelect: () => {
+        go("keywords");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.settings,
+    },
+    {
       id: "socials",
       label: t.nav.socials,
       icon: Share2,
-      active: screen === "profile" && profilePart === "socials",
+      active: screen === "socials",
       onSelect: () => {
-        setProfilePart("socials");
-        go("profile");
+        go("socials");
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,
@@ -1948,9 +1975,8 @@ function CabinetPage() {
       id: "profile",
       label: t.nav.profile,
       icon: UserCog,
-      active: screen === "profile" && profilePart !== "socials",
+      active: screen === "profile",
       onSelect: () => {
-        setProfilePart("profile");
         go("profile");
         window.scrollTo({ top: 0 });
       },
@@ -2666,18 +2692,22 @@ function CabinetPage() {
                         />
                       )}
 
-                      {loaded && screen === "profile" && profilePart !== "socials" && (
-                        <CabinetProfile
-                          brief={brief}
-                          onBriefChange={patchBrief}
-                          keywordBots={{
-                            onConnectInstagram: autopostActive ? () => void connectInstagram("profile") : openSubscription,
-                            onConnectFacebook: autopostActive ? () => void connectNetwork("facebook") : openSubscription,
-                          }}
-                        />
+                      {loaded && screen === "direction" && (
+                        <DirectionSection brief={brief} onChange={patchBrief} />
                       )}
 
-                      {loaded && screen === "profile" && profilePart === "socials" && (
+                      {loaded && screen === "keywords" && (
+                        <div data-testid="keywords-section" className="mx-auto w-full max-w-[760px]">
+                          <KeywordBotsScreen
+                            onConnectInstagram={autopostActive ? () => void connectInstagram("profile") : openSubscription}
+                            onConnectFacebook={autopostActive ? () => void connectNetwork("facebook") : openSubscription}
+                          />
+                        </div>
+                      )}
+
+                      {loaded && screen === "profile" && <CabinetProfile />}
+
+                      {loaded && screen === "socials" && (
                         <ProfileSettings
                           part="socials"
                           {...(autopilotPanel

@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.180",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "«Направление» и «Кодовые слова» стали отдельными пунктами в «Настройках»",
+        "В «Режимах» остались переключатели роликов и музыки автопилота",
+      ],
+      en: [
+        "«Focus» and «Keywords» are now separate items in «Settings»",
+        "«Modes» now keeps only the reel mode and autopilot music switches",
+      ],
+    },
+  },
+  {
     version: "1.179",
     date: "2026-12-05",
     bullets: {
