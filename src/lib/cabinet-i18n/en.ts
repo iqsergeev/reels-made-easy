@@ -170,6 +170,7 @@ export const en: CabinetDict = {
     openChat: "Open chat",
     closeMenu: "Close menu",
     chat: "Chat",
+    chatBeta: "beta",
     lockedHint: "Opens after the unpacking",
     production: "Production",
     sections: "Dashboard sections",

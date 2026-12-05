@@ -68,8 +68,16 @@ function NavItem({
       type="button"
       data-nav={it.id}
       aria-current={it.active ? "page" : undefined}
-      title={it.locked ? it.lockedHint : collapsed ? it.label : undefined}
-      aria-label={it.locked ? `${it.label}. ${it.lockedHint ?? ""}`.trim() : collapsed ? it.label : undefined}
+      title={it.locked ? it.lockedHint : collapsed ? (it.mark ? `${it.label}, ${it.mark}` : it.label) : undefined}
+      aria-label={
+        it.locked
+          ? `${it.label}. ${it.lockedHint ?? ""}`.trim()
+          : it.mark
+            ? `${it.label}, ${it.mark}`
+            : collapsed
+              ? it.label
+              : undefined
+      }
       data-locked={it.locked ? "true" : undefined}
       onClick={() => {
         it.onSelect();
@@ -91,10 +99,15 @@ function NavItem({
           aria-hidden="true"
         />
       ) : null}
-      {!it.locked && !collapsed && it.mark && !it.badge ? (
+      {!it.locked && it.mark && !it.badge ? (
         <span
           data-nav-mark={it.id}
-          className="ml-auto shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-muted-foreground"
+          className={cn(
+            "shrink-0 rounded-md border border-border bg-background font-semibold text-muted-foreground",
+            collapsed
+              ? "absolute -right-1 -top-0.5 px-0.5 py-px text-[8px] leading-3"
+              : "ml-auto px-1.5 py-0.5 text-[10px] leading-4",
+          )}
         >
           {it.mark}
         </span>

@@ -1963,6 +1963,7 @@ function CabinetPage() {
       icon: MessageCircle,
       active: screen === "chat",
       onSelect: openChat,
+      mark: t.nav.chatBeta,
       accessory: <TelegramMenuStatus />,
     },
     {

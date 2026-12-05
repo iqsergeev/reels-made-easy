@@ -64,6 +64,7 @@ const ru = {
   tourSlides: [
     {
       tab: "Чат",
+      badge: "бета",
       text: "Напиши одной фразой, чем занимаешься - ассистент предложит **направление и хуки**, а кнопка «Создать видео» запустит сборку. Можно **надиктовать голосом**.",
     },
     {
@@ -397,6 +398,7 @@ const en: Content = {
   tourSlides: [
     {
       tab: "Chat",
+      badge: "beta",
       text: 'Describe what you do in one sentence - the assistant suggests your **focus and hooks**, and the "Create video" button starts the build. You can **dictate by voice**.',
     },
     {
