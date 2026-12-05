@@ -48,7 +48,7 @@ import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
-import { approveReel, setAutoApprove } from "@/lib/reel-approval.functions";
+import { approveReel, planReels, setAutoApprove } from "@/lib/reel-approval.functions";
 import { setReelVideoOptions } from "@/lib/workshop-drafts.functions";
 import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { getReelViews } from "@/lib/reel-views.functions";
@@ -513,6 +513,7 @@ function CabinetPage() {
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
   const approveOutput = useServerFn(approveReel);
+  const planOutputs = useServerFn(planReels);
   const storeAutoApprove = useServerFn(setAutoApprove);
   const storeReelCaption = useServerFn(saveCalendarReelCaption);
   const saveVideoOptions = useServerFn(setReelVideoOptions);
@@ -2384,7 +2385,16 @@ function CabinetPage() {
                         )}
 
                       {/* Сетка продуктов - под полоской сборки, чтобы идущая сборка была видна сразу. */}
-                      {productGrid && <WorkshopProductGrid onOpen={chooseWorkshopProduct} />}
+                      {productGrid && (
+                        <WorkshopProductGrid
+                          onOpen={chooseWorkshopProduct}
+                          waiting={{
+                            backing: calendarItems.filter(
+                              (it) => it.approved === false && it.kind === "regular" && Boolean(it.url),
+                            ).length,
+                          }}
+                        />
+                      )}
 
                       {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
               В «Нарезке видео» подложки не нужны - блок не показываем. В «Цехе» они - шаг 1 внутри заготовок. */}
@@ -2693,6 +2703,16 @@ function CabinetPage() {
                           items={approvedItems}
                           autopostActive={autopostActive}
                           saveVideoOptions={saveVideoOptions}
+                          onPlan={async ({ outputIds, mode, at }) => {
+                            const res = await planOutputs({ data: { outputIds, mode, ...(at ? { at } : {}) } });
+                            if (!res.ok) return { ok: false as const, error: res.error };
+                            const when = new Map(res.placements.map((p) => [p.outputId, p.scheduledFor]));
+                            setCalendarItems((list) =>
+                              list.map((it) => (when.has(it.id) ? { ...it, scheduledFor: when.get(it.id)! } : it)),
+                            );
+                            void refresh(false);
+                            return { ok: true as const };
+                          }}
                           onVideoOptionsSaved={(id, options) =>
                             setCalendarItems((list) =>
                               list.map((it) => {

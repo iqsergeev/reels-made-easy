@@ -4,6 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingColumn } from "./reel-batches.functions";
+import { parsePostingSlots } from "./calendar-slots";
+import { pickFreeSlots } from "./video-cuts-calendar";
 
 type ApproveResult = { ok: true; approvedAt: string } | { ok: false; error: "notFound" | "notReady" | "save" };
 
@@ -64,4 +66,111 @@ export const setAutoApprove = createServerFn({ method: "POST" })
       return { ok: false, error: "save" };
     }
     return { ok: true, enabled: data.enabled };
+  });
+
+export type PlanReelsResult =
+  | { ok: true; placements: { outputId: string; scheduledFor: string }[] }
+  | { ok: false; error: "notFound" | "notApproved" | "past" | "full" | "save" };
+
+/**
+ * «В план» в «Медиаплане»: подтверждённые ролики без слота встают на ближайшие свободные слоты
+ * (nearest) или начиная с выбранного (at). Публикации здесь нет: в сеть ролик уйдёт по «Опубликовать»
+ * или автопилотом публикации. Уже стоящие на слоте ролики не двигаем.
+ */
+export const planReels = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        outputIds: z.array(z.string().uuid()).min(1).max(20),
+        mode: z.enum(["nearest", "at"]),
+        at: z.string().datetime().optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<PlanReelsResult> => {
+    const { supabaseAdmin: rawAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = rawAdmin as unknown as SupabaseClient;
+    const { data: batches, error: batchError } = await admin
+      .from("reel_batches")
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("status", "ready");
+    if (batchError) {
+      console.error("plan reels batches failed", batchError.message);
+      return { ok: false, error: "save" };
+    }
+    const batchIds = (batches ?? []).map((b) => b.id as string);
+    if (!batchIds.length) return { ok: false, error: "notFound" };
+    const { data: rows, error: rowsError } = await admin
+      .from("reel_batch_outputs")
+      .select("id, batch_id, scheduled_for, approved_at, publish_status")
+      .in("id", data.outputIds);
+    if (rowsError) {
+      console.error("plan reels outputs failed", rowsError.message);
+      return { ok: false, error: "save" };
+    }
+    const own = ((rows ?? []) as {
+      id: string;
+      batch_id: string;
+      scheduled_for: string | null;
+      approved_at: string | null;
+      publish_status: string;
+    }[]).filter((r) => batchIds.includes(r.batch_id));
+    if (own.length !== data.outputIds.length) return { ok: false, error: "notFound" };
+    if (own.some((r) => !r.approved_at && !r.scheduled_for)) return { ok: false, error: "notApproved" };
+
+    const placements: { outputId: string; scheduledFor: string }[] = own
+      .filter((r) => r.scheduled_for)
+      .map((r) => ({ outputId: r.id, scheduledFor: r.scheduled_for! }));
+    const todo = data.outputIds.filter((id) => own.find((r) => r.id === id && !r.scheduled_for));
+    if (!todo.length) return { ok: true, placements };
+
+    const now = new Date();
+    let start = now;
+    if (data.mode === "at") {
+      const at = data.at ? new Date(data.at) : null;
+      if (!at || !Number.isFinite(at.getTime()) || at.getTime() <= now.getTime()) return { ok: false, error: "past" };
+      start = at;
+    }
+    const { data: profile } = await admin
+      .from("profiles")
+      .select("posting_slots")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    const slots = parsePostingSlots((profile as { posting_slots?: unknown } | null)?.posting_slots);
+    const { data: occupiedRows, error: occError } = await admin
+      .from("reel_batch_outputs")
+      .select("scheduled_for")
+      .in("batch_id", batchIds)
+      .not("scheduled_for", "is", null);
+    if (occError) {
+      console.error("plan reels calendar failed", occError.message);
+      return { ok: false, error: "save" };
+    }
+    const times = pickFreeSlots({
+      occupied: (occupiedRows ?? []).map((r) => r.scheduled_for as string | null),
+      start,
+      count: todo.length,
+      slots,
+      now,
+    });
+    if (times.length < todo.length) return { ok: false, error: "full" };
+    for (let i = 0; i < todo.length; i += 1) {
+      const id = todo[i]!;
+      const when = times[i]!;
+      const { data: written, error } = await admin
+        .from("reel_batch_outputs")
+        .update({ scheduled_for: when })
+        .eq("id", id)
+        .is("scheduled_for", null)
+        .select("id, scheduled_for");
+      if (error) {
+        console.error("plan reels write failed", error.message);
+        return { ok: false, error: "save" };
+      }
+      const row = (written ?? [])[0] as { id: string; scheduled_for: string } | undefined;
+      if (row) placements.push({ outputId: row.id, scheduledFor: row.scheduled_for });
+    }
+    return { ok: true, placements };
   });

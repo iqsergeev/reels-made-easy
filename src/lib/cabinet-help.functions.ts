@@ -101,9 +101,17 @@ export async function answerHelp(
     try {
       const items = await loadUserReels(context.userId);
       if (classified.intent === "library") {
-        const ready = items.filter((i) => !i.published).length;
-        const archive = items.filter((i) => i.published).length;
-        const text = `В библиотеке ${ready} ${reelWord(ready)}, в архиве - ${archive}.`;
+        // «Библиотека» - только подтверждённые в «Цехе» ролики (T-80); архива больше нет - есть фильтр «Вышли».
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { filterApprovedOutputIds } = await import("./reel-approval");
+        const approved = new Set(await filterApprovedOutputIds(supabaseAdmin, items.map((i) => i.id)));
+        const lib = items.filter((i) => approved.has(i.id) || i.scheduledFor || i.published);
+        const published = lib.filter((i) => i.published).length;
+        const planned = lib.filter((i) => !i.published && i.scheduledFor).length;
+        const unplanned = lib.length - published - planned;
+        const text =
+          `В библиотеке ${lib.length} ${reelWord(lib.length)}: в плане - ${planned}, ещё не в плане - ${unplanned}, вышли - ${published}.` +
+          (unplanned > 0 ? " Поставить в план можно в [Медиаплане](cabinet:mediaplan) - кнопка «В план»." : "");
         return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
       }
       if (classified.intent === "published") {

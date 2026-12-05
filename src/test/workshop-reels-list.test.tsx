@@ -104,4 +104,29 @@ describe("WorkshopReelsList", () => {
     wrap([]);
     expect(screen.getByTestId("workshop-list-empty").textContent).toContain("после «Собрать»");
   });
+
+  it("filters hook and scenario reels of the same product and labels the scenario text", () => {
+    wrap([
+      { key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "" }) },
+      {
+        key: "out-o2",
+        stage: "ready",
+        item: item({ id: "o2", approved: false, scheduledFor: "", style: "scenario", hook: "Абзац 1\n\nАбзац 2" }),
+      },
+    ]);
+    expect(screen.getByTestId("workshop-style-filter")).toBeTruthy();
+    expect(screen.getAllByTestId("workshop-ready-card")).toHaveLength(2);
+    fireEvent.click(screen.getByTestId("workshop-style-scenario"));
+    expect(screen.getAllByTestId("workshop-ready-card")).toHaveLength(1);
+    expect(screen.getByText("Текст ролика")).toBeTruthy();
+    expect(screen.getAllByTestId("workshop-approve")).toHaveLength(1);
+    fireEvent.click(screen.getByTestId("workshop-style-hooks"));
+    expect(screen.getAllByTestId("workshop-ready-card")).toHaveLength(1);
+    expect(screen.getByText("Текст на видео")).toBeTruthy();
+  });
+
+  it("hides the type filter when there is only one type", () => {
+    wrap([{ key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "" }) }]);
+    expect(screen.queryByTestId("workshop-style-filter")).toBeNull();
+  });
 });

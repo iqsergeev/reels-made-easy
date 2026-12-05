@@ -30,8 +30,11 @@ function useLockedToast() {
 export function WorkshopProductGrid({
   onOpen,
   last = null,
+  waiting = {},
 }: {
   onOpen: (product: WorkshopProduct) => void;
+  /** Сколько собранных этим продуктом роликов ждут проверки. */
+  waiting?: Partial<Record<WorkshopProduct, number>>;
   /** Последний открытый продукт - выделяем рамкой. */
   last?: WorkshopProduct | null;
 }) {
@@ -88,6 +91,14 @@ export function WorkshopProductGrid({
                     )}
                   </span>
                   <span className="mt-1 block break-words text-sm text-muted-foreground">{p.descriptions[product]}</span>
+                  {active && (waiting[product] ?? 0) > 0 && (
+                    <span
+                      className="mt-2 inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-[12px] font-semibold text-amber-900"
+                      data-testid={`workshop-product-waiting-${product}`}
+                    >
+                      {p.waiting(waiting[product] ?? 0)}
+                    </span>
+                  )}
                   {active && <span className="mt-2 block text-[13px] font-semibold text-foreground">{p.open} →</span>}
                 </span>
               </button>

@@ -1309,6 +1309,19 @@ export const en: CabinetDict = {
   },
 
   mediaplan: {
+    unplannedTitle: "Not in the plan yet",
+    unplannedHint:
+      "Approved reels are waiting for a spot in the plan. Put them on a slot - or turn on «Publishing autopilot» and it will place them itself.",
+    planNearest: "Add to plan",
+    planPick: "Pick a time",
+    planAll: (n: number) => `Add all to plan (${n})`,
+    planDialogTitle: "When to post",
+    planDay: "Day",
+    planSlot: "Moscow time",
+    planConfirm: "Add to plan",
+    planError: "Couldn't add to the plan. Try again.",
+    planFull: "No free slots in the plan - free up space or add posting times.",
+    planPast: "That time has passed - pick another one.",
     title: "Media plan",
     lead: "What goes out on your socials and when. Times are Moscow time.",
     tabsAria: "Platforms",
@@ -1360,7 +1373,7 @@ export const en: CabinetDict = {
     feedPlanned: "planned",
     emptyTitle: "Your media plan is empty",
     emptyText:
-      "Make your first reels - they will take the nearest slots, and publishing autopilot will post them to Instagram and TikTok.",
+      "Make your first reels and approve them in the «Workshop» - then add them to the plan with «Add to plan». With publishing autopilot they take slots and go out by themselves.",
   },
   calendar: {
     title: "Media plan",
@@ -1812,7 +1825,8 @@ export const en: CabinetDict = {
   workshopProducts: {
     title: "Workshop",
     subtitle:
-      "Pick a product - each has its own build steps. The finished reel goes to the «Library».",
+      "Pick a product - each has its own build steps. You watch and edit built reels right here, and «Approve» sends them to the «Library».",
+    waiting: (n: number) => `Waiting for review: ${n}`,
     aria: "Workshop products",
     all: "All products",
     soon: "Soon",
@@ -1891,9 +1905,9 @@ export const en: CabinetDict = {
     autoMake: (n: number) => (n ? `Make drafts automatically (${n})` : "Make drafts automatically"),
     pickHint: "Tick clips in step 1",
     autoTitle: "Auto-build",
-    autoOn: "On: finished reels show up in the «Library» on schedule by themselves.",
+    autoOn: "On: approved reels take slots in the «Media plan» and go out on schedule by themselves.",
     autoOff:
-      "Off. Turn on publishing autopilot - and finished reels will show up in the «Library» on schedule by themselves.",
+      "Off. Turn on publishing autopilot - and approved reels will take slots in the «Media plan» and go out on schedule by themselves.",
     autoLocked: "Unlocks after your first reels and payment.",
     autoSettings: "Set up",
     previewAria: (name: string) => `Draft preview ${name}`,
@@ -1906,6 +1920,12 @@ export const en: CabinetDict = {
   },
 
   workshopFlow: {
+    filterAria: "Reel type",
+    filterAll: "All",
+    filterHooks: "Hook titles",
+    filterScenario: "Scenario",
+    scenarioLabel: "Reel text",
+    filterEmpty: "No reels of this type here yet - switch the type above.",
     title: "Workshop",
     subtitle: "Three steps: clips, reel type and «Build». Review and approve finished reels right here.",
     stepsAria: "Build steps",

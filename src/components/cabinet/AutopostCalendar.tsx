@@ -30,6 +30,7 @@ import { MediaPlan } from "./MediaPlan";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 import { LibraryGrid } from "./LibraryGrid";
 import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
+import { UnplannedReels, type PlanReels } from "./UnplannedReels";
 import type { VideoOptions } from "@/lib/video-mode";
 import type { ReelViewsResult } from "@/lib/reel-views.functions";
 import { planStatus, publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
@@ -87,7 +88,10 @@ export function AutopostCalendar({
   loadViews,
   onVideoOptionsSaved,
   saveVideoOptions,
+  onPlan,
 }: {
+  /** «В план» для подтверждённых роликов без слота (planReels). Без него блока «Ещё не в плане» нет. */
+  onPlan?: PlanReels;
   /** setReelVideoOptions: «Как выложить» у ролика в медиаплане. */
   saveVideoOptions?: SaveReelVideoOptions;
   /** Режим и музыка ролика сохранены в «Медиаплане» - родитель обновляет ролик в списке. */
@@ -162,6 +166,10 @@ export function AutopostCalendar({
 
   /** Медиаплан - только ролики со слотом. В «Библиотеке» видны и подтверждённые без слота («Ещё не в плане»). */
   const planItems = useMemo(() => items.filter((it) => Boolean(it.scheduledFor)), [items]);
+  const unplannedItems = useMemo(
+    () => items.filter((it) => !it.scheduledFor && it.publishStatus !== "published" && Boolean(it.url)),
+    [items],
+  );
 
   const byDate = useMemo(() => {
     const map = new Map<string, CabinetCalendarItem[]>();
@@ -494,6 +502,8 @@ export function AutopostCalendar({
           {dayList(openDay)}
         </div>
       ) : (
+        <>
+        {onPlan && <UnplannedReels items={unplannedItems} slots={slots} onPlan={onPlan} />}
         <MediaPlan
           items={planItems}
           nowMs={nowMs}
@@ -508,6 +518,7 @@ export function AutopostCalendar({
           onCreate={onCreate}
           autopilotHold={autopilotHold}
         />
+        </>
       )}
 
     </>

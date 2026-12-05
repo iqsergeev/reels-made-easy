@@ -405,6 +405,18 @@ export const getCabinetState = createServerFn({ method: "GET" })
       // свободные слоты пользователя (profiles.posting_slots, по умолчанию 09:00/13:00/18:00).
       // Ролик без файла в хранилище (сборка оборвалась, файл удалён) не ставим в календарь: карточка без видео
       // в расписании бесполезна. Проверяем только тех, кому слот ещё не назначен.
+      // Подтверждённый ролик сам встаёт на слот, только если включён «Автопилот публикации» (T-80).
+      // Иначе он лежит в «Библиотеке» как «Ещё не в плане», в план его ставят кнопкой в «Медиаплане».
+      // Уже стоящие слоты не трогаем. До миграции 0061 - как раньше: слот получают все.
+      let autoPlan = !approval.persistable;
+      if (!autoPlan) {
+        try {
+          const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
+          autoPlan = (await loadAutopilotFlag(db, context.userId)).enabled;
+        } catch (err) {
+          console.error("cabinet autopilot flag failed", err instanceof Error ? err.message : "error");
+        }
+      }
       const unslotted = ordered.filter((r) => !r.scheduled_for && isApproved(r));
       const noFile = new Set<string>();
       if (unslotted.length) {
@@ -419,7 +431,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       }
       // Неподтверждённые ролики ждут в «Цехе»: слот им не нужен, автопилот их не берёт.
       const assigned = assignCalendarSlots(
-        ordered.filter((r) => !noFile.has(r.id) && isApproved(r)).map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
+        ordered.filter((r) => !noFile.has(r.id) && isApproved(r) && (autoPlan || Boolean(r.scheduled_for))).map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
         new Date(),
         CALENDAR_MAX_REELS,
         postingSlots,

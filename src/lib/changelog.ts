@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.193",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "«Подтвердить» больше не ставит ролик в план сам: он ждёт в «Библиотеке» как «Ещё не в плане». С «Автопилотом публикации» ролики встают на слоты сами, как раньше",
+        "В «Медиаплане» новый блок «Ещё не в плане»: «В план» ставит ролик на ближайший свободный слот, «Выбрать время» - на нужный день и время",
+        "В «Цехе» фильтр «Хуки-заголовки / Сценарные» в списке на проверку, а на карточке продукта видно, сколько роликов ждут проверки",
+      ],
+      en: [
+        "«Approve» no longer puts a reel into the plan by itself: it waits in the Library as «Not in the plan yet». With «Publishing autopilot» reels still take slots by themselves",
+        "New «Not in the plan yet» block in the Media plan: «Add to plan» takes the nearest free slot, «Pick a time» - the day and time you choose",
+        "The Workshop review list has a «Hook titles / Scenario» filter, and the product card shows how many reels wait for review",
+      ],
+    },
+  },
+  {
     version: "1.191",
     date: "2026-12-05",
     bullets: {

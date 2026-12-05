@@ -33,6 +33,13 @@ export type WorkshopSaveCaption = (p: {
 
 type Reel = WorkshopReel<CabinetCalendarItem>;
 
+/** Хуки-заголовки и сценарные ролики собирает один продукт «Видео с подложкой» - фильтр внутри списка. */
+export type WorkshopStyleFilter = "all" | "hooks" | "scenario";
+
+export function reelIsScenario(r: Reel): boolean {
+  return "item" in r ? r.item.style === "scenario" : r.draft?.style === "scenario";
+}
+
 /** Метка этапа: одинаковая на карточке и в счётчиках над списком. */
 export function StageBadge({ stage, className }: { stage: WorkshopStage; className?: string }) {
   const s = useT().workshopFlow.stage;
@@ -88,6 +95,14 @@ export function WorkshopReelsList({
 }) {
   const t = useT();
   const f = t.workshopFlow;
+  const [styleFilter, setStyleFilter] = useState<WorkshopStyleFilter>("all");
+  const scenarioCount = reels.filter(reelIsScenario).length;
+  const hooksCount = reels.length - scenarioCount;
+  const showFilter = scenarioCount > 0 && hooksCount > 0;
+  const filter: WorkshopStyleFilter = showFilter ? styleFilter : "all";
+  const shownReels =
+    filter === "all" ? reels : reels.filter((r) => reelIsScenario(r) === (filter === "scenario"));
+  const shownPending = filter === "all" ? pending : [];
   const counts = stageCounts(reels);
   counts.producing += pending.length;
   const total = reels.length + pending.length;
@@ -123,6 +138,38 @@ export function WorkshopReelsList({
         )}
       </div>
 
+      {showFilter && (
+        <div
+          role="radiogroup"
+          aria-label={f.filterAria}
+          className="mt-3 flex min-w-0 flex-wrap gap-2"
+          data-testid="workshop-style-filter"
+        >
+          {(
+            [
+              ["all", f.filterAll, reels.length + pending.length],
+              ["hooks", f.filterHooks, hooksCount],
+              ["scenario", f.filterScenario, scenarioCount],
+            ] as const
+          ).map(([key, label, n]) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={filter === key}
+              onClick={() => setStyleFilter(key)}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[14px] font-semibold",
+                filter === key ? "border-foreground bg-foreground text-background" : "border-border bg-card",
+              )}
+              data-testid={`workshop-style-${key}`}
+            >
+              {label} <span className={filter === key ? "opacity-80" : "text-muted-foreground"}>{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {total === 0 ? (
         <div
           className="mt-3 flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground"
@@ -144,9 +191,13 @@ export function WorkshopReelsList({
             </li>
           </ol>
         </div>
+      ) : shownReels.length + shownPending.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground" data-testid="workshop-style-empty">
+          {f.filterEmpty}
+        </p>
       ) : (
         <ul className="mt-3 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {pending.map((b) => (
+          {shownPending.map((b) => (
             <li
               key={`pending-${b.path}`}
               className="min-w-0"
@@ -156,7 +207,7 @@ export function WorkshopReelsList({
               <ProducingCard backing={b} hook="" step="writing" />
             </li>
           ))}
-          {reels.map((r) => (
+          {shownReels.map((r) => (
             <li key={r.key} className="min-w-0" data-testid="workshop-reel" data-stage={r.stage}>
               {r.stage === "producing" ? (
                 <ProducingCard
@@ -281,6 +332,7 @@ function ReadyCard({
   const [draft, setDraft] = useState(item.caption);
   const [editing, setEditing] = useState(false);
   const hook = item.hook || "";
+  const scenario = item.style === "scenario";
   const locked = calendarEditBlock(item) !== null;
   const canEditCaption = Boolean(onSaveCaption) && captionEditable && !locked && stage === "ready";
   const dirty = draft.trim() !== saved.trim();
@@ -345,10 +397,13 @@ function ReadyCard({
         {hook && (
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {f.hookLabel}
+              {scenario ? f.scenarioLabel : f.hookLabel}
             </p>
             <p
-              className="line-clamp-3 min-w-0 break-words text-[13px] font-medium leading-snug"
+              className={cn(
+                "min-w-0 break-words text-[13px] font-medium leading-snug",
+                scenario ? "line-clamp-6 whitespace-pre-line" : "line-clamp-3",
+              )}
               data-testid="workshop-reel-hook"
             >
               {hook}
