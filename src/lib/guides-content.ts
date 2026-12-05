@@ -918,6 +918,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "kak-podnyat-ohvaty-v-tiktok",
     lang: "ru",
+    alternate: "how-to-increase-tiktok-views",
     title: "Как увеличить охваты в TikTok: что влияет на просмотры - xReels",
     description:
       "Что влияет на охваты и просмотры в TikTok: досматриваемость, хук, регулярность и узкая тема. Простой план, как поднять просмотры уже выложенных роликов.",
@@ -1057,6 +1058,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "kak-perevesti-prosmotry-v-podpischikov",
     lang: "ru",
+    alternate: "why-views-dont-turn-into-followers",
     title: "Как перевести просмотры Reels в подписчиков - xReels",
     description:
       "Почему просмотры Reels не превращаются в подписчиков и что сделать: понятный профиль, серия роликов на одну тему, честный хук и призыв к действию.",
@@ -1890,6 +1892,492 @@ const RU_GUIDES: Guide[] = [
     ],
     related: ["kak-sdelat-rils-dlya-biznesa", "idei-dlya-rils", "avtoposting-rils"],
   },
+  {
+    slug: "pochemu-upali-prosmotry-v-tiktok",
+    lang: "ru",
+    title: "Почему упали просмотры в TikTok и что делать - xReels",
+    description:
+      "Почему в TikTok вдруг упали просмотры: смена темы, редкие публикации, усталость от повторов и естественные колебания. Чек-лист, что проверить и как вернуть ритм.",
+    h1: "Почему упали просмотры в TikTok",
+    lead: "Если просмотры в TikTok были и вдруг упали, причина чаще всего в одном из трёх: ролики стали хуже удерживать, поменялась тема или ритм, либо это обычные колебания. Платформа не раскрывает точную формулу, поэтому проще всего проверить свои ролики по списку и вернуться к тому, что работало.",
+    keywords: ["почему упали просмотры в тикток", "упали просмотры тикток", "просмотры в тикток резко упали", "что делать если упали охваты тикток"],
+    sections: [
+      {
+        h: "Это нормально или проблема",
+        p: [
+          "Просмотры в TikTok редко растут ровной линией: после удачных роликов обычно идёт спад, потому что рекомендации ищут, кому ещё показать. Один слабый ролик или неделя затишья - не повод паниковать.",
+          "Если же просмотры держатся на низком уровне уже у многих роликов подряд, стоит искать причину.",
+        ],
+      },
+      {
+        h: "Что проверить в первую очередь",
+        list: [
+          "Изменился ли хук: если ролики стали начинаться вяло, их меньше досматривают.",
+          "Не сменилась ли тема: зритель пришёл за одним, а получает другое.",
+          "Не стали ли публикации реже: пауза обрывает ритм, и аккаунт показывают реже.",
+          "Не повторяются ли ролики: одинаковые форматы утомляют даже подписчиков.",
+          "Не просело ли качество кадров: тёмные, размытые или случайные кадры.",
+          "Нет ли уведомлений о нарушениях правил в приложении.",
+        ],
+      },
+      {
+        h: "Как вернуть просмотры",
+        list: [
+          "Вернись к форматам и хукам тех роликов, которые набирали больше всего.",
+          "Выпусти несколько вариантов одной удачной идеи с разными хуками.",
+          "Сократи ролики до сути и убери вступления.",
+          "Верни регулярный ритм хотя бы на пару недель.",
+          "Добавь новый формат, но не заменяй им всё сразу.",
+        ],
+      },
+      {
+        h: "Чего не стоит делать",
+        p: [
+          "Не удаляй сразу все ролики и не меняй тему в панике. Не покупай просмотры и подписчиков: они не смотрят и не реагируют, а это ухудшает показатели. Лучше собрать данные по десятку роликов и сделать выводы.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает ролики пачкой: хуки пишутся под твою нишу, а один кадр с разными хуками даёт несколько вариантов. Автопилот держит ритм по календарю, а «Статистика» показывает просмотры и комментарии по TikTok за 7, 30 или 90 дней, так что видно, с какого момента начался спад.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Почему просмотры в TikTok упали без видимых причин?",
+        a: "Часто это колебания: после успешных роликов спад естественен. Если спад затянулся, проверь хуки, тему, регулярность и качество кадров.",
+      },
+      {
+        q: "Сколько ждать, прежде чем делать выводы?",
+        a: "Смотри не на один ролик, а на серию. Обычно нужно несколько публикаций в обычном ритме, чтобы увидеть, спад это или колебание.",
+      },
+      {
+        q: "Можно ли вернуть просмотры повторением удачных роликов?",
+        a: "Можно повторять удачные форматы и хуки с новой подачей. Дословная копия быстро надоедает, поэтому меняй кадры и формулировки.",
+      },
+      {
+        q: "Нужно ли удалять ролики с низкими просмотрами?",
+        a: "Необязательно. Лучше сделать выводы и выпустить улучшенные версии.",
+      },
+    ],
+    related: ["kak-podnyat-ohvaty-v-tiktok", "kak-nabrat-podpischikov-v-tiktok", "rils-ne-nabiraet-prosmotry"],
+  },
+  {
+    slug: "kak-uvelichit-prosmotry-youtube-shorts",
+    lang: "ru",
+    alternate: "how-to-get-more-youtube-shorts-views",
+    title: "Как увеличить просмотры YouTube Shorts: что работает - xReels",
+    description:
+      "Как увеличить просмотры YouTube Shorts: сильное начало, короткий ролик без воды, регулярность и серия на одну тему. Что делать, если Shorts не набирают просмотры.",
+    h1: "Как увеличить просмотры YouTube Shorts",
+    lead: "Просмотры Shorts растут, когда ролик сразу цепляет и его досматривают до конца. Для этого нужны сильное начало, короткая подача без воды, регулярность и серия роликов на одну тему. Точную формулу площадка не раскрывает, поэтому полезнее всего проверять свои ролики по списку.",
+    keywords: ["как увеличить просмотры youtube shorts", "шортс мало просмотров", "как раскрутить shorts", "просмотры шортс"],
+    sections: [
+      {
+        h: "Что влияет на просмотры Shorts",
+        list: [
+          "Начало ролика: первая секунда решает, останется ли человек.",
+          "Досмотры и пересмотры: короткий ролик проще досмотреть до конца.",
+          "Реакции: лайки, комментарии, подписки после просмотра.",
+          "Понятная тема канала: зрителю легче понять, зачем подписываться.",
+          "Регулярность: больше попыток - больше шансов на рекомендации.",
+        ],
+      },
+      {
+        h: "Как поднять просмотры",
+        p: [
+          "Сократи ролик до сути: убери вступление, паузы и повторы. Поставь хук сразу, текстом на экране или фразой, и держи обещание до конца.",
+          "Пробуй разные подачи одной идеи и смотри, какая даёт больше просмотров. Одна подача - это тест, а не вывод.",
+        ],
+      },
+      {
+        h: "Серия вместо отдельных роликов",
+        p: [
+          "Если несколько Shorts подряд отвечают на похожие вопросы, зритель с большей вероятностью досмотрит следующий. Выбери тему и держись её несколько недель, прежде чем менять.",
+        ],
+      },
+      {
+        h: "Если Shorts не набирают просмотры",
+        list: [
+          "Проверь первые секунды: ясно ли, зачем смотреть.",
+          "Сократи ролик и убери воду.",
+          "Выпусти несколько вариантов на одном кадре.",
+          "Проверь качество кадров и читаемость текста.",
+          "Дай серии несколько публикаций, прежде чем делать выводы.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает вертикальные ролики 9:16 с хуками под твою нишу из видео в галерее. Автопубликация сейчас работает для Instagram, TikTok и Facebook, а в YouTube Shorts готовый ролик можно сохранить из библиотеки и загрузить на канал вручную.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Почему у Shorts мало просмотров?",
+        a: "Чаще всего слабое начало, лишняя вода в ролике и редкие публикации. Начни с первых секунд и сократи ролик.",
+      },
+      {
+        q: "Сколько Shorts выкладывать?",
+        a: "В ритме, который ты можешь держать. Регулярность важнее разового рывка.",
+      },
+      {
+        q: "Можно ли публиковать те же ролики, что в Reels и TikTok?",
+        a: "Да, формат подходит. Загружай исходный файл без чужих водяных знаков.",
+      },
+      {
+        q: "Публикует ли xReels в YouTube автоматически?",
+        a: "Пока нет: ролик можно сохранить и загрузить вручную.",
+      },
+    ],
+    related: ["kak-sdelat-shorts", "huki-dlya-rils", "kak-podnyat-ohvaty-v-tiktok"],
+  },
+  {
+    slug: "kak-nabrat-pervyh-podpischikov-s-nulya",
+    lang: "ru",
+    title: "Как набрать первых подписчиков в Instagram с нуля - xReels",
+    description:
+      "С чего начать новый аккаунт в Instagram: тема, оформление профиля, первые Reels, ритм публикаций и как получить первых живых подписчиков без рекламы.",
+    h1: "Как набрать первых подписчиков в Instagram с нуля",
+    lead: "У нового аккаунта нет аудитории, но в Reels это не мешает: ролики показывают и тем, кто ещё не подписан. Поэтому первых подписчиков набирают так: определяют тему, оформляют профиль, выпускают серию Reels и держат ритм. Ниже - пошаговый план для нового аккаунта.",
+    keywords: ["как набрать подписчиков в инстаграм с нуля", "первые подписчики инстаграм", "новый аккаунт инстаграм раскрутка", "раскрутка с нуля"],
+    sections: [
+      {
+        h: "Шаг 1. Определи тему",
+        p: [
+          "Реши, о чём аккаунт и для кого. Одна понятная тема помогает и людям, и рекомендациям понять, кому тебя показывать. Если тем много, выбери одну на первые недели.",
+        ],
+      },
+      {
+        h: "Шаг 2. Оформи профиль",
+        list: [
+          "Имя и шапка: кто ты, кому помогаешь и что получит подписчик.",
+          "Аватар: чёткий и узнаваемый.",
+          "Ссылка или контакт: понятный следующий шаг.",
+          "Закреплённые ролики появятся позже, когда будет из чего выбирать.",
+        ],
+      },
+      {
+        h: "Шаг 3. Выпусти первую серию роликов",
+        p: [
+          "Подготовь несколько Reels заранее, прежде чем начинать публиковать. Выложи их в разные дни. Профиль, в котором уже есть несколько роликов по теме, выглядит живым, и подписаться на него проще.",
+          "Один кадр с разными хуками даёт несколько роликов, так что снимать с нуля каждый раз не нужно.",
+        ],
+      },
+      {
+        h: "Шаг 4. Держи ритм и смотри на результат",
+        list: [
+          "Выбери ритм, который сможешь удержать месяцами.",
+          "Раз в неделю смотри, какие ролики набрали больше просмотров и комментариев.",
+          "Повторяй удачные хуки и форматы с новой подачей.",
+          "Не покупай подписчиков: они не смотрят ролики и ухудшают показатели.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает ролики из видео в твоей галерее, пишет хуки под нишу и собирает готовые Reels в библиотеку. Автопилот ставит их в календарь и публикует в Instagram, TikTok и Facebook. Первые три ролика собираются бесплатно, карта не нужна.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Можно ли набрать подписчиков на новом аккаунте без рекламы?",
+        a: "Да, за счёт рекомендаций Reels. Реклама может ускорить рост, но не обязательна.",
+      },
+      {
+        q: "Сколько нужно ждать первых подписчиков?",
+        a: "Точных сроков нет. Всё зависит от темы, хуков и регулярности. Оценивай результат по серии роликов, а не по одному.",
+      },
+      {
+        q: "Нужно ли показывать лицо?",
+        a: "Нет. Ролик может состоять из кадра и хука текстом на экране.",
+      },
+      {
+        q: "Что публиковать, если ещё нет аудитории?",
+        a: "То же, что и для любой аудитории: полезные и понятные ролики по теме аккаунта. Аудитория придёт через рекомендации.",
+      },
+    ],
+    related: ["kak-nabrat-podpischikov-v-instagram", "kak-uvelichit-ohvaty-v-instagram", "idei-dlya-rils"],
+  },
+  {
+    slug: "podpischiki-ili-ohvaty",
+    lang: "ru",
+    title: "Что важнее: подписчики или охваты - xReels",
+    description:
+      "Что важнее для аккаунта: подписчики или охваты, как они связаны, на что смотреть в зависимости от цели и почему большая цифра не всегда означает живую аудиторию.",
+    h1: "Что важнее: подписчики или охваты",
+    lead: "Единого ответа нет, он зависит от цели. Охваты показывают, сколько людей увидели твой контент, подписчики - сколько готовы видеть его регулярно. Для роста важны оба показателя, а смотреть стоит на их связь: приводят ли просмотры к подпискам и откликам.",
+    keywords: ["подписчики или охваты что важнее", "охваты или подписчики", "что важнее охваты или подписчики", "показатели аккаунта"],
+    sections: [
+      {
+        h: "Чем они отличаются",
+        list: [
+          "Охват - сколько уникальных людей увидели ролик или пост.",
+          "Просмотры - сколько раз ролик посмотрели, включая повторы.",
+          "Подписчики - люди, которые решили видеть твой контент регулярно.",
+        ],
+      },
+      {
+        h: "Когда важнее охваты",
+        p: [
+          "Если аккаунт новый или нужно, чтобы больше людей узнали о тебе, главное - охваты. В Reels ролик показывают и неподписанным людям, так что именно охват приводит новую аудиторию.",
+        ],
+      },
+      {
+        h: "Когда важнее подписчики",
+        p: [
+          "Если нужно, чтобы людей можно было регулярно информировать и вовлекать, важнее подписчики. Живая подписанная аудитория чаще реагирует и обращается, чем случайные зрители.",
+        ],
+      },
+      {
+        h: "Что смотреть на практике",
+        list: [
+          "Приводят ли просмотры к подпискам: сравни ролики по числу новых подписчиков после них.",
+          "Комментарии и сообщения: показывают, что аудитория живая.",
+          "Сохранения и пересмотры: сигнал, что ролик полезен.",
+          "Не сравнивай аккаунты только по цифре подписчиков: накрутка и пассивная аудитория обманчивы.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels помогает с обоими показателями: ролики с хуками работают на охват, а регулярность по календарю поддерживает рост подписчиков. В «Статистике» видны просмотры и комментарии за 7, 30 или 90 дней по Instagram и TikTok.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Что важнее для нового аккаунта?",
+        a: "Охваты: они приводят людей, которые ещё тебя не знают. Подписчики придут, если профиль и ролики дают причину остаться.",
+      },
+      {
+        q: "Могут ли быть большие охваты и мало подписчиков?",
+        a: "Да, если ролик заходит, но профиль не объясняет, зачем подписываться. Поправь шапку и держись одной темы.",
+      },
+      {
+        q: "Стоит ли гнаться за числом подписчиков?",
+        a: "Число само по себе ничего не значит. Живая аудитория, которая смотрит и реагирует, важнее.",
+      },
+      {
+        q: "Как понять, что аудитория живая?",
+        a: "По комментариям, сообщениям, сохранениям и просмотрам роликов подписчиками.",
+      },
+    ],
+    related: ["kak-perevesti-prosmotry-v-podpischikov", "kak-uvelichit-ohvaty-v-instagram", "kak-nabrat-podpischikov-v-instagram"],
+  },
+  {
+    slug: "pochemu-ne-podpisyvayutsya",
+    lang: "ru",
+    title: "Почему смотрят Reels, но не подписываются: причины и решения - xReels",
+    description:
+      "Почему Reels смотрят, а подписываться не спешат: размытая тема, слабый профиль, хук не оправдан или нет причины ждать новых роликов. Что исправить.",
+    h1: "Почему смотрят Reels, но не подписываются",
+    lead: "Просмотры без подписок означают, что ролик зацепил, а профиль или тема не убедили остаться. Чаще всего причина в размытой теме, слабой шапке, хуке, который обещает больше, чем даёт ролик, или в том, что нет понятной причины ждать следующих роликов.",
+    keywords: ["почему не подписываются с рилс", "просмотры есть подписок нет", "смотрят но не подписываются", "почему не подписываются на аккаунт"],
+    sections: [
+      {
+        h: "Основные причины",
+        list: [
+          "Тема размыта: непонятно, о чём аккаунт и что будет дальше.",
+          "Профиль не отвечает на вопрос «зачем подписываться».",
+          "Хук обещает больше, чем показывает ролик.",
+          "Ролики случайные: нет серии, к которой хочется вернуться.",
+          "Нет призыва: зритель не понимает, что делать дальше.",
+          "Ролик скорее развлекает, чем объясняет, чем ты полезен.",
+        ],
+      },
+      {
+        h: "Что исправить в профиле",
+        list: [
+          "Имя и шапка: кто ты, кому помогаешь, что получит подписчик.",
+          "Закреплённые ролики: 2-3 видео, по которым ясна тема.",
+          "Ссылка или контакт: понятный следующий шаг.",
+        ],
+      },
+      {
+        h: "Что исправить в роликах",
+        list: [
+          "Держи обещание хука до конца ролика.",
+          "Публикуй серию на одну тему, а не разрозненные ролики.",
+          "Добавляй один понятный призыв: подписаться, сохранить или написать.",
+          "Говори о пользе для зрителя, а не только о себе.",
+        ],
+      },
+      {
+        h: "Как проверить, что стало лучше",
+        p: [
+          "Сравни приток подписчиков до и после правок на серии из нескольких роликов. Один ролик ничего не докажет. Следи также за комментариями и сообщениями: они появляются раньше подписок.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает серию роликов на одну нишу: хуки пишутся под тему, которую ты указываешь один раз. Автопилот публикует ролики регулярно, а «Статистика» показывает просмотры и комментарии за 7, 30 или 90 дней.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Почему много просмотров, но мало подписчиков?",
+        a: "Чаще всего профиль и тема не объясняют, зачем подписываться. Поправь шапку, закрепи подходящие ролики и держись одной темы.",
+      },
+      {
+        q: "Нужно ли просить подписаться в каждом ролике?",
+        a: "Необязательно, но один понятный призыв в части роликов помогает.",
+      },
+      {
+        q: "Помогает ли реклама профиля?",
+        a: "Она ускоряет охват, но не решает проблему слабого профиля. Сначала приведи в порядок профиль и ролики.",
+      },
+      {
+        q: "Сколько времени нужно, чтобы увидеть эффект?",
+        a: "Несколько роликов и пара недель. Оценивай результат по серии, а не по одному видео.",
+      },
+    ],
+    related: ["kak-perevesti-prosmotry-v-podpischikov", "kak-nabrat-podpischikov-v-instagram", "huki-dlya-rils"],
+  },
+  {
+    slug: "kak-uderzhat-podpischikov",
+    lang: "ru",
+    title: "Как удержать подписчиков в Instagram и TikTok - xReels",
+    description:
+      "Как удержать подписчиков в Instagram и TikTok: понятная тема, регулярность, польза и диалог. Почему люди отписываются и что делать, чтобы этого было меньше.",
+    h1: "Как удержать подписчиков в Instagram и TikTok",
+    lead: "Подписчики остаются, когда понимают, чего ждать, и получают это регулярно. Значит, держат аудиторию тема без резких поворотов, стабильный ритм, польза в каждом ролике и живой диалог. Небольшие колебания числа подписчиков - нормально, тревожнее долгий устойчивый отток.",
+    keywords: ["как удержать подписчиков", "почему отписываются", "как не терять подписчиков", "удержание аудитории"],
+    sections: [
+      {
+        h: "Почему люди отписываются",
+        list: [
+          "Тема резко изменилась, и контент перестал быть тем, ради чего подписывались.",
+          "Публикации стали слишком редкими или, наоборот, навязчивыми.",
+          "Ролики однообразны и повторяются.",
+          "Контент потерял пользу: остались одни призывы и реклама.",
+          "Аудитории просто стало неинтересно: это нормальная часть любого аккаунта.",
+        ],
+      },
+      {
+        h: "Что помогает удерживать",
+        list: [
+          "Понятная тема: подписчик знает, чего ждать.",
+          "Регулярный ритм, который не прерывается неделями.",
+          "Разные форматы внутри одной темы, чтобы не надоедать.",
+          "Польза: каждый ролик даёт что-то, что можно применить или запомнить.",
+          "Диалог: отвечай на комментарии и вопросы.",
+        ],
+      },
+      {
+        h: "Как менять тему без потери аудитории",
+        p: [
+          "Если тему нужно расширить, делай это постепенно: добавляй новое рядом с привычным и смотри на реакцию. Резкий разворот часто заканчивается оттоком.",
+        ],
+      },
+      {
+        h: "Что смотреть в статистике",
+        p: [
+          "Сравни, после каких роликов число подписчиков растёт и после каких падает. Ищи общее: тему, формат, частоту. Не делай выводов по одному дню.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels помогает держать ритм: ролики собираются пачкой, а автопилот публикует их по календарю в Instagram, TikTok и Facebook. Хуки пишутся под одну нишу, так что аккаунт остаётся последовательным, а «Статистика» показывает, как реагирует аудитория.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Нормально ли, что подписчики отписываются?",
+        a: "Да. Небольшие колебания есть у любого аккаунта. Тревожным стоит считать долгий устойчивый отток.",
+      },
+      {
+        q: "Как часто выкладывать, чтобы не терять подписчиков?",
+        a: "В ритме, который ты можешь держать. Резкие паузы и резкое увеличение частоты одинаково заметны аудитории.",
+      },
+      {
+        q: "Что делать после резкого оттока?",
+        a: "Посмотри, что изменилось перед ним: тема, частота, формат. Верни то, что работало, и действуй постепенно.",
+      },
+      {
+        q: "Помогают ли розыгрыши удерживать подписчиков?",
+        a: "Они привлекают людей ради приза, а не ради темы, и такие подписчики часто уходят. Лучше работает полезный и регулярный контент.",
+      },
+    ],
+    related: ["kak-nabrat-podpischikov-v-instagram", "podpischiki-ili-ohvaty", "kak-chasto-vykladyvat-rils"],
+  },
+  {
+    slug: "pochemu-instagram-ne-pokazyvaet-rils",
+    lang: "ru",
+    title: "Почему Instagram не показывает Reels и что проверить - xReels",
+    description:
+      "Почему Reels почти никому не показывают: формат, качество, ограничения аккаунта, удержание и регулярность. Честный чек-лист без мифов про теневой бан.",
+    h1: "Почему Instagram не показывает Reels",
+    lead: "Если Reels почти никто не видит, начни с проверки по списку: формат и качество ролика, удержание, регулярность и состояние аккаунта. Громкие объяснения про «теневой бан» редко подтверждаются. Чаще причина в самом ролике, и её можно исправить.",
+    keywords: ["почему инстаграм не показывает рилс", "рилс не показывают в рекомендациях", "reels не попадают в рекомендации", "теневой бан рилс"],
+    sections: [
+      {
+        h: "Проверь сам ролик",
+        list: [
+          "Формат: вертикальное видео 9:16, а не растянутое горизонтальное.",
+          "Начало: ясен ли хук в первые секунды.",
+          "Удержание: досматривают ли ролик или уходят сразу.",
+          "Качество кадров: тёмные, размытые или случайные кадры.",
+          "Текст: читается ли он и не закрыт ли интерфейсом приложения.",
+          "Чужие водяные знаки и копии роликов с других площадок.",
+        ],
+      },
+      {
+        h: "Проверь аккаунт",
+        list: [
+          "Нет ли уведомлений о нарушениях правил и ограничениях в разделе статуса аккаунта.",
+          "Не используешь ли запрещённую музыку или материалы без прав.",
+          "Не нарушаешь ли правила сообщества в подписях и роликах.",
+        ],
+      },
+      {
+        h: "Проверь привычки публикации",
+        list: [
+          "Регулярность: редкие публикации дают мало данных и мало попыток.",
+          "Тема: понятно ли, про что аккаунт.",
+          "Разнообразие подач: пробуй несколько хуков на одном кадре.",
+        ],
+      },
+      {
+        h: "Про «теневой бан»",
+        p: [
+          "Instagram не показывает аккаунтам «теневой бан» как отдельный статус, и надёжных способов его проверить нет. Если в приложении нет уведомлений об ограничениях, разумнее работать с хуком, удержанием и регулярностью, чем искать скрытое наказание.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает вертикальные ролики 9:16, убирает тёмные, размытые и дублирующиеся кадры и ставит текст в безопасную зону экрана. Хуки пишутся под твою нишу, а один кадр с разными хуками даёт несколько роликов для проверки.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Что делать, если Reels никто не видит?",
+        a: "Проверь формат, хук, удержание и регулярность. Выпусти несколько вариантов на одном кадре и сравни результаты.",
+      },
+      {
+        q: "Как узнать, есть ли ограничения на аккаунте?",
+        a: "Проверь уведомления и раздел статуса аккаунта в приложении. Если ограничений нет, ищи причину в самом контенте.",
+      },
+      {
+        q: "Влияет ли число подписчиков на показ Reels?",
+        a: "Слабо: Reels показывают и тем, кто не подписан. Главное - как ролик смотрят.",
+      },
+      {
+        q: "Помогает ли удаление и повторная публикация ролика?",
+        a: "Сам по себе такой приём ничего не гарантирует. Лучше улучшить ролик и выпустить новую версию.",
+      },
+    ],
+    related: ["rils-ne-nabiraet-prosmotry", "kak-uvelichit-ohvaty-v-instagram", "huki-dlya-rils"],
+  },
 ];
 
 const EN_GUIDES: Guide[] = [
@@ -2504,6 +2992,279 @@ const EN_GUIDES: Guide[] = [
       },
     ],
     related: ["how-to-make-reels-without-filming", "how-to-schedule-instagram-reels", "faceless-videos-for-social-media"],
+  },
+  {
+    slug: "how-to-increase-tiktok-views",
+    lang: "en",
+    alternate: "kak-podnyat-ohvaty-v-tiktok",
+    title: "How to increase TikTok views and reach - xReels",
+    description:
+      "What affects TikTok views: watch time, a strong hook, a clear topic and steady posting. A simple plan to lift views on the videos you already post.",
+    h1: "How to increase TikTok views and reach",
+    lead: "TikTok views grow when people watch your videos to the end, replay them and react. The platform doesn't publish an exact formula, but practice points the same way: a strong hook, no filler, one clear topic and regular posting. Start with the first seconds.",
+    keywords: ["how to increase tiktok views", "get more tiktok views", "tiktok reach", "grow tiktok views"],
+    sections: [
+      {
+        h: "What affects views on TikTok",
+        list: [
+          "Watch time: the more people finish the video, the more readily it is shown further.",
+          "The first seconds: the hook decides whether someone stays.",
+          "Reactions: comments, saves and replays show the video struck a chord.",
+          "A clear topic: it is easier to show your videos to the right people when your account talks about one thing.",
+        ],
+      },
+      {
+        h: "How to lift views",
+        p: [
+          "Cut the video down to the point: remove the intro, pauses and repeats. A short video is easier to finish, and finished videos help reach.",
+          "Put the hook first and keep its promise. If the start is intriguing but nothing follows, viewers leave and reach drops.",
+        ],
+      },
+      {
+        h: "Test variants",
+        p: [
+          "One idea can be presented with different hooks. Post several variants, see which gets more views and make more of that type. Judge by a series, not by a single video.",
+        ],
+      },
+      {
+        h: "Consistency and topic",
+        p: [
+          "Recommendations work better when there are many videos on one subject. Pick a topic and stay with it for a few weeks so the platform can see who to show you to.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds 9:16 videos with hooks from clips in your camera roll and writes hooks for your niche. Autopilot posts them to TikTok on a schedule, and Statistics shows views and comments for 7, 30 or 90 days. One clip with several hooks gives several videos, so testing needs no new filming.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Why are my TikTok views low?",
+        a: "Most often a weak hook, filler in the video and a vague topic. Start with the first seconds and trim the video to the point.",
+      },
+      {
+        q: "Do hashtags matter more than the video?",
+        a: "The video matters more: people must want to watch. Captions and tags add context, but without watch time reach doesn't grow.",
+      },
+      {
+        q: "How often should I post?",
+        a: "At a rhythm you can keep. Prepare videos in a batch and schedule them, then compare results at different frequencies.",
+      },
+      {
+        q: "Do I need to film my face?",
+        a: "No. A video can be a clip with a text hook on screen, no face or voiceover.",
+      },
+    ],
+    related: ["how-to-get-tiktok-followers", "reels-hooks", "how-to-schedule-instagram-reels"],
+  },
+  {
+    slug: "how-to-get-more-youtube-shorts-views",
+    lang: "en",
+    alternate: "kak-uvelichit-prosmotry-youtube-shorts",
+    title: "How to get more YouTube Shorts views - xReels",
+    description:
+      "How to get more views on YouTube Shorts: a strong opening, a short video with no filler, steady posting and a series on one topic. A checklist for low-view Shorts.",
+    h1: "How to get more YouTube Shorts views",
+    lead: "Shorts views grow when a video hooks people at once and they watch to the end. That takes a strong opening, a tight edit with no filler, steady posting and a series on one topic. The platform doesn't publish an exact formula, so a checklist on your own videos is the most useful tool.",
+    keywords: ["how to get more youtube shorts views", "youtube shorts views", "shorts not getting views", "grow shorts"],
+    sections: [
+      {
+        h: "What affects Shorts views",
+        list: [
+          "The opening: the first second decides whether someone stays.",
+          "Finishing and replaying: a short video is easier to watch to the end.",
+          "Reactions: likes, comments and subscribes after watching.",
+          "A clear channel topic: viewers understand why to subscribe.",
+          "Consistency: more attempts give more chances to be recommended.",
+        ],
+      },
+      {
+        h: "How to lift views",
+        p: [
+          "Cut the video to the point: drop the intro, pauses and repeats. Put the hook first, as text on screen or a spoken line, and keep the promise to the end.",
+          "Try different ways of presenting one idea and see which gets more views. One version is a test, not a conclusion.",
+        ],
+      },
+      {
+        h: "A series beats one-offs",
+        p: [
+          "When several Shorts in a row answer similar questions, a viewer is more likely to watch the next one. Choose a topic and stay with it for a few weeks before changing.",
+        ],
+      },
+      {
+        h: "If your Shorts get few views",
+        list: [
+          "Check the first seconds: is it clear why to watch?",
+          "Trim the video and remove filler.",
+          "Post several variants on the same clip.",
+          "Check footage quality and text legibility.",
+          "Give a series a few uploads before drawing conclusions.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds vertical 9:16 videos with hooks for your niche from clips in your camera roll. Autoposting currently covers Instagram, TikTok and Facebook. For YouTube Shorts you save the finished video from your library and upload it to your channel manually.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Why do my Shorts get so few views?",
+        a: "Usually a weak opening, filler and rare uploads. Start with the first seconds and trim the video.",
+      },
+      {
+        q: "How many Shorts should I post?",
+        a: "At a rhythm you can keep. Consistency beats a one-time burst.",
+      },
+      {
+        q: "Can I reuse my Reels and TikTok videos?",
+        a: "Yes, the format fits. Upload the original file without foreign watermarks.",
+      },
+      {
+        q: "Does xReels post to YouTube automatically?",
+        a: "Not yet. You can save a video and upload it yourself.",
+      },
+    ],
+    related: ["how-to-make-youtube-shorts", "reels-hooks", "how-to-increase-tiktok-views"],
+  },
+  {
+    slug: "how-to-get-youtube-subscribers-with-shorts",
+    lang: "en",
+    title: "How to get YouTube subscribers with Shorts - xReels",
+    description:
+      "How to turn Shorts viewers into YouTube subscribers: one clear channel topic, a series of videos, a simple call to action and a bridge to your longer videos.",
+    h1: "How to get YouTube subscribers with Shorts",
+    lead: "Shorts bring new people to your channel, but a view is not yet a subscription. Viewers subscribe when your channel has a clear topic, a series of videos worth coming back to and a simple reason to follow. Plan Shorts as the first step, and longer videos as the reason to stay.",
+    keywords: ["how to get youtube subscribers with shorts", "get subscribers from shorts", "youtube shorts subscribers", "grow youtube channel with shorts"],
+    sections: [
+      {
+        h: "Why Shorts views don't always become subscribers",
+        p: [
+          "A viewer can enjoy a Short and scroll on. To subscribe, they need to understand what your channel is about and why the next video will be worth watching too.",
+        ],
+      },
+      {
+        h: "What helps people subscribe",
+        list: [
+          "One clear topic for the channel, so the promise is obvious.",
+          "A series of Shorts on related questions, not scattered one-offs.",
+          "A hook that the video actually delivers on.",
+          "A simple call to action: subscribe if you want the next part.",
+          "A channel page that explains who it is for.",
+        ],
+      },
+      {
+        h: "Link Shorts to longer videos",
+        p: [
+          "Use Shorts as a doorway: show a part of a topic and point to a longer video where you go deeper. Those who want more will follow, and those who just wanted a quick answer still leave with it.",
+        ],
+      },
+      {
+        h: "Keep an eye on what works",
+        p: [
+          "Compare which Shorts bring more new subscribers and look for what they share: the topic, the hook, the format. Make more like those and fewer that bring views but no subscribers.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds vertical videos with hooks for your niche from clips in your camera roll, so a series is easy to prepare in a batch. Autoposting currently covers Instagram, TikTok and Facebook; for YouTube you save the video from your library and upload it yourself. YouTube statistics are not shown in xReels.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Do Shorts views count towards subscribers?",
+        a: "Views and subscribers are separate. A Short reaches people, and a clear channel with a series of useful videos convinces them to subscribe.",
+      },
+      {
+        q: "Should I ask people to subscribe in every Short?",
+        a: "Not in every one. One simple call to action in some videos helps without overloading them.",
+      },
+      {
+        q: "Is a single topic really needed?",
+        a: "It helps a lot. A clear topic makes it easy to see why to subscribe.",
+      },
+      {
+        q: "How long until I see results?",
+        a: "There is no fixed time. Judge by a series of Shorts over a few weeks, not by one video.",
+      },
+    ],
+    related: ["how-to-make-youtube-shorts", "how-to-get-more-youtube-shorts-views", "how-to-get-tiktok-followers"],
+  },
+  {
+    slug: "why-views-dont-turn-into-followers",
+    lang: "en",
+    alternate: "kak-perevesti-prosmotry-v-podpischikov",
+    title: "Why views don't turn into followers - xReels",
+    description:
+      "Why Reels get views but few followers: a vague topic, a weak profile, a hook that overpromises or no reason to come back. What to fix, step by step.",
+    h1: "Why views don't turn into followers",
+    lead: "A view means the video grabbed attention, a follow means the profile and topic convinced someone to stay. When views come without followers, the cause is usually a vague topic, a profile that doesn't explain why to follow, or a hook that promises more than the video delivers. All of these can be fixed.",
+    keywords: ["why views don't turn into followers", "views but no followers", "instagram views not followers", "convert views to followers"],
+    sections: [
+      {
+        h: "Common reasons",
+        list: [
+          "The topic is vague: it isn't clear what the account is about.",
+          "The profile doesn't answer «why follow?».",
+          "The hook promises more than the video gives.",
+          "The videos are scattered, with no series to come back to.",
+          "There is no clear next step for the viewer.",
+        ],
+      },
+      {
+        h: "Fix the profile",
+        list: [
+          "Name and bio: who you are, who you help, what a follower gets.",
+          "Pinned reels: two or three videos that make the topic obvious.",
+          "A link or contact: a clear next step.",
+        ],
+      },
+      {
+        h: "Fix the videos",
+        list: [
+          "Keep the promise of the hook until the end.",
+          "Post a series on one topic instead of random videos.",
+          "Add one simple call to action: follow, save or message.",
+          "Speak about the benefit to the viewer, not only about yourself.",
+        ],
+      },
+      {
+        h: "Check the result",
+        p: [
+          "Compare follower growth before and after the changes across a series of videos. One video proves nothing. Comments and messages usually appear before follows, so watch them too.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds a series of reels around one niche: hooks are written for the topic you set once. Autopilot posts regularly, and Statistics shows views and comments for 7, 30 or 90 days split by Instagram and TikTok.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Why do I get many views but few followers?",
+        a: "Most often the profile and topic don't explain why to follow. Improve the bio, pin fitting videos and keep to one topic.",
+      },
+      {
+        q: "Should I ask for a follow in every reel?",
+        a: "Not in every one, but a single clear call to action in some reels helps.",
+      },
+      {
+        q: "Do ads fix the problem?",
+        a: "Ads increase reach, but they won't fix a weak profile. Sort out the profile and videos first.",
+      },
+      {
+        q: "How long until I see an effect?",
+        a: "A few videos and a couple of weeks. Judge by a series, not a single video.",
+      },
+    ],
+    related: ["how-to-get-instagram-followers", "how-to-increase-instagram-reach", "reels-hooks"],
   },
 ];
 
