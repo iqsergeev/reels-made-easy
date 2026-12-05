@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.210",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» появились разборы про просмотры и подписчиков: почему упали просмотры, как удержать подписчиков и что делать, если смотрят, но не подписываются"],
+      en: ["New guides on views and followers: why views drop, how to keep followers and what to do when people watch but don't follow"],
+    },
+  },
+  {
     version: "1.209",
     date: "2026-12-05",
     bullets: {
