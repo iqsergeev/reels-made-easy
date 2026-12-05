@@ -110,20 +110,24 @@ function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 py-12">
-        <div className="mx-auto mb-8 max-w-3xl text-center sm:mb-10">
+      <section className="mx-auto max-w-6xl px-5 pb-8 pt-12">
+        <div className="mx-auto max-w-3xl text-center">
           <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{c.demoHeading}</h2>
           <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
             {c.demoLead}
           </p>
         </div>
-        <AssemblyDemo />
-        <div className="mt-8 text-center">
-          <Button asChild variant="hero" className={landingCtaClass}>
-            <Link to="/register">{c.grabMagic}</Link>
-          </Button>
-        </div>
       </section>
+
+      <section className="assembly-screen" data-assembly-screen="1">
+        <AssemblyDemo />
+      </section>
+
+      <div className="px-5 py-8 text-center">
+        <Button asChild variant="hero" className={landingCtaClass}>
+          <Link to="/register">{c.grabMagic}</Link>
+        </Button>
+      </div>
 
       {/* Marquee */}
       <div className="overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">

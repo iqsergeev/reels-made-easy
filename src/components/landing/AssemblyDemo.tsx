@@ -130,7 +130,16 @@ export function AssemblyDemo() {
       if (!ctx) return;
       size();
       const scene = mobileNow ? MOBILE_SCENE : DESKTOP_SCENE;
-      ctx.setTransform(canvas.width / scene.width, 0, 0, canvas.height / scene.height, 0, 0);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const cssW = canvas.width / dpr;
+      const cssH = canvas.height / dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#f5f5f5";
+      ctx.fillRect(0, 0, cssW, cssH);
+      const scale = Math.min(cssW / scene.width, cssH / scene.height);
+      const ox = (cssW - scene.width * scale) / 2;
+      const oy = (cssH - scene.height * scale) / 2;
+      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
       drawAssemblyScene(ctx, time, { hooks, images, copy }, mobileNow);
       const total = Math.min(TOTAL_REELS, hooks.length * Math.max(1, images.length || 30));
       const count = readyCount(time, total);
@@ -226,18 +235,19 @@ export function AssemblyDemo() {
     <div
       ref={wrapperRef}
       data-assembly-demo="1"
-      className="w-full max-w-full overflow-hidden rounded-xl border border-border bg-stage p-2 sm:p-3"
+      className="assembly-demo flex min-h-0 w-full max-w-full flex-1 flex-col overflow-hidden"
     >
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={c.assemblyAria}
-        className="block h-auto w-full max-w-full"
-        style={{ aspectRatio: `${scene.width} / ${scene.height}` }}
-        width={scene.width}
-        height={scene.height}
-      />
-      <div className="mt-2 flex flex-wrap items-center justify-center gap-3 px-2 sm:mt-3">
+      <div className="assembly-demo-stage min-h-0 w-full max-w-full flex-1 overflow-hidden">
+        <canvas
+          ref={canvasRef}
+          role="img"
+          aria-label={c.assemblyAria}
+          className="block h-full w-full max-w-full"
+          width={scene.width}
+          height={scene.height}
+        />
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-center gap-3 px-3 py-2">
         <strong className="font-display min-w-14 text-center text-3xl font-bold tabular-nums text-foreground sm:text-4xl">
           {ready}
         </strong>
@@ -247,7 +257,7 @@ export function AssemblyDemo() {
           {c.demoCount[1]}
         </span>
       </div>
-      <p className="mt-2 px-2 text-center text-[10px] text-muted-foreground sm:mt-3 sm:text-xs">{c.demoNote}</p>
+      <p className="shrink-0 px-3 pb-2 text-center text-[10px] text-muted-foreground sm:text-xs">{c.demoNote}</p>
     </div>
   );
 }

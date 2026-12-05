@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.223",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "На главной блок со сборкой рилс растянут на весь экран: без рамки и боковых отступов, и на телефоне, и на компьютере",
+      ],
+      en: [
+        "On the home page the reel assembly block now fills the screen: no frame and no side margins, on the phone and on the computer",
+      ],
+    },
+  },
+  {
     version: "1.222",
     date: "2026-12-05",
     bullets: {
