@@ -168,6 +168,19 @@ export function CabinetTour() {
                 {pad(i + 1)}
               </span>
               {s.tab}
+              {"badge" in s && s.badge ? (
+                <span
+                  data-nav-mark="chat"
+                  className={cn(
+                    "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-4",
+                    on
+                      ? "border border-background/30 bg-background/15 text-background"
+                      : "border border-border bg-background text-muted-foreground",
+                  )}
+                >
+                  {s.badge}
+                </span>
+              ) : null}
             </button>
           );
         })}

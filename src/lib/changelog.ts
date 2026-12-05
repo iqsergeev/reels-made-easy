@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.199",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["У пункта «Чат» в меню кабинета появилась пометка «бета»"],
+      en: ["The Chat item in the cabinet menu now has a «beta» label"],
+    },
+  },
+  {
     version: "1.198",
     date: "2026-12-05",
     bullets: {
@@ -65,7 +73,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.194",
     date: "2026-12-05",

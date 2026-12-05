@@ -131,6 +131,7 @@ export const ru = {
     openChat: "Открыть чат",
     closeMenu: "Закрыть меню",
     chat: "Чат",
+    chatBeta: "бета",
     lockedHint: "Откроется после распаковки",
     production: "Производство",
     sections: "Разделы кабинета",

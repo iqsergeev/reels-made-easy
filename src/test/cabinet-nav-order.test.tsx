@@ -11,7 +11,7 @@ const settings = "Настройки";
 
 function items(admin: boolean): SidebarItem[] {
   const list: SidebarItem[] = [
-    { id: "chat", label: "Чат", icon: MessageCircle, active: false, onSelect: vi.fn() },
+    { id: "chat", label: "Чат", icon: MessageCircle, active: false, onSelect: vi.fn(), mark: "бета" },
     { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: vi.fn(), group: production },
   ];
   if (admin) {
@@ -88,5 +88,17 @@ describe("порядок меню кабинета", () => {
       "keywords",
       "socials",
     ]);
+  });
+
+  it("у «Чата» в меню есть пометка «бета»", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <CabinetSidebar items={items(false)} />
+      </LangProvider>,
+    );
+    const mark = screen.getByTestId("cabinet-sidebar").querySelector("[data-nav-mark=chat]");
+    expect(mark).toBeTruthy();
+    expect(mark).toHaveTextContent("бета");
+    expect(screen.getByRole("button", { name: "Чат, бета" })).toBeInTheDocument();
   });
 });

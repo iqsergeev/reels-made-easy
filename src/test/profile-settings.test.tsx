@@ -103,7 +103,10 @@ describe("cabinet navigation", () => {
     const onGo = vi.fn();
     wrap(<CabinetTabBar screen="stats" onGo={onGo} queue={null} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Чат", "Цех", "Библиотека", "Статистика"]);
+    expect(buttons[0]).toHaveTextContent("Чат");
+    expect(buttons[0]).toHaveTextContent("бета");
+    expect(buttons[0]!.querySelector("[data-nav-mark=chat]")).toHaveTextContent("бета");
+    expect(buttons.slice(1).map((b) => b.textContent)).toEqual(["Цех", "Библиотека", "Статистика"]);
     expect(buttons[3]).toHaveAttribute("aria-current", "page");
     fireEvent.click(buttons[2]!);
     expect(onGo).toHaveBeenCalledWith("calendar");

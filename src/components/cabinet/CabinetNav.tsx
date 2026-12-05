@@ -75,6 +75,14 @@ export function CabinetNav({ screen, onGo }: NavProps) {
         >
           <s.icon className="size-[18px]" aria-hidden="true" />
           {t.nav[s.key]}
+          {s.id === "chat" ? (
+            <span
+              data-nav-mark="chat"
+              className="ml-auto shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-muted-foreground"
+            >
+              {t.nav.chatBeta}
+            </span>
+          ) : null}
         </button>
       ))}
     </nav>
@@ -112,6 +120,14 @@ export function CabinetTabBar({ screen, onGo, queue }: NavProps) {
             >
               <span className="relative">
                 <s.icon className="size-[22px]" aria-hidden="true" />
+                {s.id === "chat" ? (
+                  <span
+                    data-nav-mark="chat"
+                    className="absolute -right-4 -top-1.5 rounded-md border border-border bg-background px-0.5 py-px text-[8px] font-semibold leading-3 text-muted-foreground"
+                  >
+                    {t.nav.chatBeta}
+                  </span>
+                ) : null}
                 {s.id === REELS_TAB && count > 0 && (
                   <span className="absolute -right-3 -top-1.5 rounded-full bg-peach px-1.5 text-[10px] font-bold leading-4 text-peach-foreground">
                     {count}
