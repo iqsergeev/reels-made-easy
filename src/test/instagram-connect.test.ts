@@ -14,19 +14,26 @@ import {
 
 describe("instagram connect helpers", () => {
   it("allows only our origins for the OAuth return", () => {
+    expect(isAllowedOrigin("https://xreels.one")).toBe(true);
+    expect(isAllowedOrigin("https://www.xreels.one")).toBe(true);
     expect(isAllowedOrigin("https://trygrowig.com")).toBe(true);
+    expect(isAllowedOrigin("https://www.trygrowig.com")).toBe(true);
     expect(isAllowedOrigin("https://reels-made-easy.lovable.app")).toBe(true);
     expect(isAllowedOrigin("https://id-preview--abc.lovableproject.com")).toBe(true);
     expect(isAllowedOrigin("http://localhost:5173")).toBe(true);
     expect(isAllowedOrigin("http://trygrowig.com")).toBe(false);
+    expect(isAllowedOrigin("http://xreels.one")).toBe(false);
+    expect(isAllowedOrigin("https://xreels.one.evil.com")).toBe(false);
+    expect(isAllowedOrigin("https://evilxreels.one")).toBe(false);
+    expect(isAllowedOrigin("https://xreels.one/path")).toBe(false);
     expect(isAllowedOrigin("https://evil.com")).toBe(false);
     expect(isAllowedOrigin("https://trygrowig.com.evil.com")).toBe(false);
     expect(isAllowedOrigin("https://trygrowig.com/path")).toBe(false);
     expect(isAllowedOrigin("javascript:alert(1)")).toBe(false);
   });
   it("builds the return url and parses Zernio's answer", () => {
-    expect(connectReturnUrl("https://trygrowig.com", "onboard")).toBe("https://trygrowig.com/cabinet?ig=onboard");
-    expect(connectReturnUrl("https://trygrowig.com", "studio")).toBe("https://trygrowig.com/cabinet?ig=studio");
+    expect(connectReturnUrl("https://xreels.one", "onboard")).toBe("https://xreels.one/cabinet?ig=onboard");
+    expect(connectReturnUrl("https://xreels.one", "studio")).toBe("https://xreels.one/cabinet?ig=studio");
     expect(
       parseConnectReturn("?ig=onboard&connected=instagram&profileId=p1&accountId=acc_1&username=coffee.spb"),
     ).toEqual({ from: "onboard", ok: true, platform: "instagram", accountId: "acc_1", username: "coffee.spb" });

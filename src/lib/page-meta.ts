@@ -2,7 +2,7 @@ import type { Lang } from "./lang-detect";
 import { LANDING_SLIDER_SHOTS, landingSliderSrc } from "./landing-slider";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
-export const SITE_ORIGIN = "https://trygrowig.com";
+export const SITE_ORIGIN = "https://xreels.one";
 
 export const HOME_OG_IMAGE = `${SITE_ORIGIN}/og-share.png`;
 

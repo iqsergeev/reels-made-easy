@@ -1,6 +1,6 @@
 # External render worker API
 
-Base URL: `https://trygrowig.com/api/public/worker`
+Base URL: `https://xreels.one/api/public/worker`
 
 All operations are POST with `Authorization: Bearer <RENDER_WORKER_TOKEN>`.
 Set the same shared token in Lovable Cloud and the VPS worker environment; never use the database service key on the VPS. Bodies and responses are JSON. These paths deliberately use `/api/public/` so external callers do not encounter the site's sign-in gate; the handlers enforce bearer authentication themselves.

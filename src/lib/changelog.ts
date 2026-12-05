@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.203",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Основной адрес сайта теперь xreels.one: ссылки, оферта и политика обновлены"],
+      en: ["The main site address is now xreels.one: links, the offer and the privacy policy are updated"],
+    },
+  },
+  {
     version: "1.202",
     date: "2026-12-05",
     bullets: {
