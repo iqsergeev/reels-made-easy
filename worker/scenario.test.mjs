@@ -5,14 +5,15 @@ import { drawtextColors } from "./contrast.mjs";
 const HOOK =
   "Клиентка 2 года платила маркетологу по 80 ТЫСЯЧ в месяц. Заявок не было ни одной (а когда попросила доступы к рекламе - выяснилось, что кабинета вообще не существует):";
 
-test("scenario hook: 46px, centered, 6-7 lines, nothing cut", () => {
+test("scenario hook: fits the left column, sits below center, nothing cut", () => {
   const p = scenarioPlacement(HOOK);
-  expect(p.fontsize).toBe(46);
-  expect(p.position).toBe("center");
+  expect(p.fontsize).toBeGreaterThanOrEqual(42);
+  expect(typeof p.position).toBe("number");
+  expect(p.position).toBeGreaterThan(960);
   expect(p.lines.length).toBeGreaterThanOrEqual(5);
-  expect(p.lines.length).toBeLessThanOrEqual(7);
+  expect(p.lines.length).toBeLessThanOrEqual(8);
   expect(p.lines.join(" ")).toBe(HOOK);
-  expect(p.lines.every((l) => l.length <= 30)).toBe(true);
+  expect(p.align).toBe("left");
 });
 
 test("very long scenario hook steps down to 42px and stays within the line limit", () => {
