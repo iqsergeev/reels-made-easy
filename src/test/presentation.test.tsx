@@ -1,5 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock("@tanstack/react-router", async () => {
+  const actual = await vi.importActual<typeof import("@tanstack/react-router")>(
+    "@tanstack/react-router",
+  );
+  return { ...actual, useNavigate: () => navigate };
+});
+
 import { PresentationDeck } from "@/components/presentation/PresentationDeck";
 import { formatThousands, PRESENTATION_SLIDES } from "@/lib/presentation-content";
 import { Route } from "@/routes/presentation";
@@ -8,6 +17,7 @@ const scrollIntoView = vi.fn();
 
 beforeEach(() => {
   scrollIntoView.mockReset();
+  navigate.mockReset();
   Element.prototype.scrollIntoView = scrollIntoView;
   window.history.replaceState(null, "", "/presentation");
 });
@@ -91,4 +101,15 @@ describe("страница /presentation", () => {
   it("форматирует число с неразрывным пробелом", () => {
     expect(formatThousands(100000)).toBe("100\u00a0000");
   });
+
+  it("плашка «подписка от $20» на слайде цели ведёт на вход", () => {
+    render(<PresentationDeck />);
+    const pill = screen.getByRole("link", { name: "Подписка от $20 - перейти ко входу" });
+    expect(pill).toHaveAttribute("href", "/login");
+    fireEvent.pointerDown(pill, { clientX: 120, clientY: 200 });
+    fireEvent.click(pill, { clientX: 122, clientY: 201, button: 0 });
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith({ to: "/login" });
+  });
+
 });

@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.197",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "На слайде цели в презентации плашка «подписка от $20» ведёт на вход: если ты уже в аккаунте, сразу откроется кабинет",
+      ],
+      en: [
+        "On the goal slide of the presentation, the «subscription from $20» pill takes you to sign-in: if you are already signed in, the cabinet opens",
+      ],
+    },
+  },
+  {
     version: "1.196",
     date: "2026-12-05",
     bullets: {
