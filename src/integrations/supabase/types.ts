@@ -67,12 +67,16 @@ export type Database = {
         Row: {
           created_at: string
           current_step: string | null
+          is_tester: boolean
           key: string
+          kind: string
           next_steps: Json
           owner_action: string | null
           pr_url: string | null
+          product: string | null
           progress: number
           remaining: string | null
+          role: string | null
           sort: number
           status: string
           title: string
@@ -83,12 +87,16 @@ export type Database = {
         Insert: {
           created_at?: string
           current_step?: string | null
+          is_tester?: boolean
           key: string
+          kind?: string
           next_steps?: Json
           owner_action?: string | null
           pr_url?: string | null
+          product?: string | null
           progress?: number
           remaining?: string | null
+          role?: string | null
           sort?: number
           status?: string
           title: string
@@ -98,12 +106,16 @@ export type Database = {
         Update: {
           created_at?: string
           current_step?: string | null
+          is_tester?: boolean
           key?: string
+          kind?: string
           next_steps?: Json
           owner_action?: string | null
           pr_url?: string | null
+          product?: string | null
           progress?: number
           remaining?: string | null
+          role?: string | null
           sort?: number
           status?: string
           title?: string

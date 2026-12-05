@@ -1,6 +1,7 @@
 /**
- * «Работа агента» (1.175, только админ): задачи ассистента из таблицы agent_tasks (миграция 0058).
- * Строки пишет владелец базы (upsert по key), кабинет их только читает: RLS отдаёт таблицу админу.
+ * «Работа агентов» (1.175, только админ): задачи ассистента и команда агентов из таблицы agent_tasks
+ * (миграции 0058 и 0059). Строки пишет владелец базы (upsert по key), кабинет их только читает:
+ * RLS отдаёт таблицу админу. kind = 'task' - задача, kind = 'agent' - карточка агента.
  */
 
 export const AGENT_STATUSES = ["in_progress", "remaining", "queued", "waiting_owner", "done"] as const;
@@ -20,11 +21,20 @@ export type AgentTask = {
   prUrl: string;
   updatedAt: string;
   sort: number;
+  /** 'task' - задача ассистента, 'agent' - агент команды. */
+  kind: AgentKind;
+  /** Продукт агента (группа карточек); пусто - общий агент без продукта. */
+  product: string;
+  /** Зона агента: «Подложки видео», «Сборка и публикация» и т.д. */
+  role: string;
+  isTester: boolean;
 };
+
+export type AgentKind = "task" | "agent";
 
 /** Колонки, которые читает кабинет. */
 export const AGENT_TASK_COLUMNS =
-  "key, title, status, progress, current_step, remaining, next_steps, owner_action, version, pr_url, sort, updated_at";
+  "key, title, status, progress, current_step, remaining, next_steps, owner_action, version, pr_url, sort, updated_at, kind, product, role, is_tester";
 
 export const AGENT_POLL_MS = 15000;
 
@@ -57,8 +67,52 @@ export function taskFromRow(raw: unknown): AgentTask | null {
     prUrl: /^https:\/\//.test(url) ? url : "",
     updatedAt: text(r["updated_at"], 40),
     sort: Number.isFinite(sort) ? sort : 100,
+    kind: r["kind"] === "agent" ? "agent" : "task",
+    product: text(r["product"], 60),
+    role: text(r["role"], 60),
+    isTester: r["is_tester"] === true,
   };
 }
+
+/** Делит строки на задачи и агентов. */
+export function splitKinds(items: AgentTask[]): { tasks: AgentTask[]; agents: AgentTask[] } {
+  const tasks: AgentTask[] = [];
+  const agents: AgentTask[] = [];
+  for (const t of items) (t.kind === "agent" ? agents : tasks).push(t);
+  return { tasks, agents };
+}
+
+export type AgentProductGroup = { product: string; agents: AgentTask[] };
+
+/**
+ * Агенты по продуктам: порядок групп - по наименьшему sort в группе, внутри - по sort.
+ * Тестировщик всегда в конце своей группы. Агенты без продукта (координатор) - отдельная группа с пустым именем.
+ */
+export function groupAgentsByProduct(agents: AgentTask[]): AgentProductGroup[] {
+  const map = new Map<string, AgentTask[]>();
+  for (const a of agents) {
+    const list = map.get(a.product) ?? [];
+    list.push(a);
+    map.set(a.product, list);
+  }
+  const groups = [...map.entries()].map(([product, list]) => ({
+    product,
+    agents: [...list].sort(
+      (a, b) => Number(a.isTester) - Number(b.isTester) || a.sort - b.sort || a.title.localeCompare(b.title, "ru"),
+    ),
+  }));
+  const minSort = (g: AgentProductGroup) => Math.min(...g.agents.map((a) => a.sort));
+  return groups.sort((a, b) => minSort(a) - minSort(b) || a.product.localeCompare(b.product, "ru"));
+}
+
+/** Подпись статуса на карточке агента. */
+export const AGENT_STATUS_LABEL: Record<AgentStatus, string> = {
+  in_progress: "В работе",
+  remaining: "Не доделано",
+  queued: "В очереди",
+  waiting_owner: "Ждёт тебя",
+  done: "Готово",
+};
 
 export function tasksFromRows(rows: unknown): AgentTask[] {
   if (!Array.isArray(rows)) return [];

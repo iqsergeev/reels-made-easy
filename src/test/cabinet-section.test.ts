@@ -15,6 +15,9 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=socials")).toBe("socials");
     expect(parseCabinetSection("?section=profile")).toBe("profile");
     expect(parseCabinetSection("")).toBeNull();
+    // «Работа агентов»: старый ?section=agent и новый ?section=agents ведут в один раздел.
+    expect(parseCabinetSection("?section=agent")).toBe("agent");
+    expect(parseCabinetSection("?section=agents")).toBe("agent");
   });
 });
 

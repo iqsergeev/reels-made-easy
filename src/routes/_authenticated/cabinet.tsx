@@ -205,6 +205,7 @@ import {
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
 import { AgentDashboard } from "@/components/cabinet/AgentDashboard";
+import { setJarvisBroadcaster } from "@/lib/jarvis-signal";
 import {
   WorkshopProductGrid,
   WorkshopProductSwitcher,
@@ -1362,7 +1363,7 @@ function CabinetPage() {
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
           } else if (openSectionParam === "agent" && !st.features?.admin) {
-            // «Работа агента» - только админ: остальным ссылка открывает «Цех», а ?section=agent из адреса уходит.
+            // «Работа агентов» - только админ: остальным ссылка открывает «Цех», а ?section=agent из адреса уходит.
             setScreen("start");
             window.history.replaceState(
               window.history.state,
@@ -2023,7 +2024,7 @@ function CabinetPage() {
       group: t.nav.settings,
     },
   ];
-  // «Работа агента» - только админ (и не в режиме «Смотреть как пользователь»):
+  // «Работа агентов» - только админ (и не в режиме «Смотреть как пользователь»):
   // сразу после «Цеха» в группе «Производство». У остальных пользователей пункта нет.
   const agentVisible = features.admin && !viewAsActive;
   if (agentVisible)
@@ -2040,11 +2041,17 @@ function CabinetPage() {
     });
   const navItems: SidebarItem[] = sidebarItems;
 
-  // Раздел «Работа агента» закрыт для не-админа: адрес или старое состояние уводят в «Цех».
+  // Раздел «Работа агентов» закрыт для не-админа: адрес или старое состояние уводят в «Цех».
   useEffect(() => {
     if (loaded && screen === "agent" && !agentVisible) go("start");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, screen, agentVisible]);
+
+  // «Jarvis»: голос из чата уходит на страницу «Работа агентов» только у админа.
+  useEffect(() => {
+    setJarvisBroadcaster(loaded && agentVisible ? userIdRef.current : null);
+    return () => setJarvisBroadcaster(null);
+  }, [loaded, agentVisible]);
 
   // «Кодовые слова»: слова включённых ботов - метка «бот» на карточках «Календаря».
   const [botWords, setBotWords] = useState<KeywordBotWords>({ words: new Set(), any: false });
