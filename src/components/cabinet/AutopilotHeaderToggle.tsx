@@ -104,8 +104,9 @@ export function AutopilotHeaderToggle({
         aria-label={longLabel}
         className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-0.5 rounded-sm px-0.5 py-0.5 text-left text-[12px] leading-tight text-foreground underline decoration-dotted decoration-muted-foreground underline-offset-4 transition-colors hover:bg-muted/70 hover:text-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-[13px] [-webkit-tap-highlight-color:transparent]"
       >
-        <span className="min-w-0 truncate sm:hidden">{shortLabel}</span>
-        <span className="hidden min-w-0 truncate sm:inline">{longLabel}</span>
+        {/* «Автопилот публикации: вкл» длиннее прежнего - переносим на вторую строку, а не обрезаем. */}
+        <span className="line-clamp-2 min-w-0 break-words sm:hidden">{shortLabel}</span>
+        <span className="hidden min-w-0 break-words sm:line-clamp-2">{longLabel}</span>
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </button>
       <Switch
