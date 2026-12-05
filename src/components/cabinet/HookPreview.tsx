@@ -15,6 +15,7 @@ import { cleanSubtype, type Brief } from "@/lib/cabinet-content";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
 import { ReelStylePicker } from "./ReelStylePicker";
+import { HookStatText } from "./HookStatText";
 import { ScenarioPreview } from "./ScenarioPreview";
 import type { ReelStyle } from "@/lib/scenario-reels";
 
@@ -282,8 +283,8 @@ export function HookPreview({
                   className="size-full object-cover"
                 />
               )}
-              <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
-                {loading === "all" || loading === i ? t.hooks.writing : hookForVideo(hooks[i] ?? "")}
+              <div className="absolute inset-x-2 top-1/2 -translate-y-1/2 overflow-hidden rounded-md bg-black/55 p-2 text-center text-[13px] font-semibold leading-snug text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)]">
+                {loading === "all" || loading === i ? t.hooks.writing : <HookStatText text={hookForVideo(hooks[i] ?? "")} />}
               </div>
             </div>
             <label className="px-1 text-xs text-muted-foreground" htmlFor={`hook-${i}`}>

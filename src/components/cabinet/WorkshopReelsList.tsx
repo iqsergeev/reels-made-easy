@@ -9,6 +9,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { ReachBacking } from "@/lib/reach-section.functions";
 import { CAPTION_MAX, calendarEditBlock } from "@/lib/calendar-caption";
 import { hookForVideo } from "@/lib/hook-text";
+import { HookStatText } from "./HookStatText";
 import {
   stageCounts,
   type ProducingStep,
@@ -339,8 +340,8 @@ function ProducingCard({
           <StageBadge stage="producing" />
         </span>
         {text && (
-          <span className="absolute inset-x-2 top-1/2 line-clamp-4 -translate-y-1/2 rounded-md bg-black/55 p-1.5 text-center text-[11px] font-semibold leading-tight text-white">
-            {text}
+          <span className="absolute inset-x-2 top-1/2 line-clamp-4 -translate-y-1/2 overflow-hidden rounded-md bg-black/55 p-1.5 text-center text-[11px] font-semibold leading-tight text-white">
+            {scenario ? text : <HookStatText text={text} />}
           </span>
         )}
       </div>

@@ -4,6 +4,7 @@ import { liveStyleRules, styleVariant } from "./humanize-style";
 import { HOOK_MAX, NICHE_HOOKS, nichePrompt, type HookLang } from "./cabinet-content";
 import { nicheForPrompt } from "./niche-profile";
 import { HOOK_MECHANISMS_RU, unpackPromptBlock, type UnpackProfile } from "./unpack";
+import { HOOK_DIGITS_RULE, wordsToDigits } from "./hook-stat";
 
 /** Генерирует хуки для первого кадра под направление через AI gateway.
  *  Бросает ошибку при сбое - вызывающий код подставляет заготовки. */
@@ -19,7 +20,7 @@ export async function generateNicheHooks(
   const language = lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: "openai/gpt-6-astra",
-    instructions: `You write short on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook at most ${HOOK_MAX} characters, no hashtags, no emoji, no quotes. Every hook different. ${liveStyleRules(lang)} ${styleVariant(lang).line}`,
+    instructions: `You write short on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook at most ${HOOK_MAX} characters, no hashtags, no emoji, no quotes. Every hook different. ${HOOK_DIGITS_RULE} ${liveStyleRules(lang)} ${styleVariant(lang).line}`,
     input: `Niche: ${label}. Write exactly ${count} hooks in the style of these examples:\n${examples}\nReturn JSON.`,
     text: {
       format: {
@@ -38,7 +39,7 @@ export async function generateNicheHooks(
   const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
   const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
   const hooks = (JSON.parse(text) as { hooks: unknown[] }).hooks
-    .map((h) => humanizeHook(String(h).trim().replace(/^["«]|["»]$/g, "")))
+    .map((h) => wordsToDigits(humanizeHook(String(h).trim().replace(/^["«]|["»]$/g, ""))))
     .filter((h) => h.length > 0 && h.length <= HOOK_MAX);
   if (hooks.length < count) throw new Error("Not enough hooks");
   return hooks.slice(0, count);
@@ -108,7 +109,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
-    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different. ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line}`,
+    instructions: `You write on-screen hooks for the first frame of Instagram Reels / TikTok. Language: ${language}. Each hook is one punchy line that stops the scroll. Do not include a call to comment, a code word, or any "comment / напиши в комментариях" sentence: that belongs only in the post caption, not on the video. Never use an em dash or en dash (U+2013, U+2014); use a hyphen-minus "-" only. At most ${HOOK_TEXT_MAX} characters each, no hashtags, no emoji. Every hook different. ${HOOK_DIGITS_RULE} ${liveStyleRules(brief.lang)} ${styleVariant(brief.lang).line}`,
     input: briefHooksInput(brief, count),
     text: {
       format: {
@@ -130,7 +131,7 @@ export async function generateBriefHooks(brief: HookBrief, count: number, option
   const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
   const hooks = (JSON.parse(text) as { hooks: unknown[] }).hooks;
   if (!Array.isArray(hooks) || hooks.length === 0) throw new Error("No hooks");
-  return hooks.map((h) => (typeof h === "string" ? humanizeHook(h) : h));
+  return hooks.map((h) => (typeof h === "string" ? wordsToDigits(humanizeHook(h)) : h));
 }
 
 /** Что нужно дописать к заготовке «Цеха»: хук и уже заданное слово (если человек его вписал). */

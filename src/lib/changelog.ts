@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.222",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В карточках хуков в «Цехе» числа вроде 7 лет, 90% и 10 минут показываются цифрами: цифра крупная и жирная, единица обычным шрифтом рядом"],
+      en: ["In Workshop hook cards, numbers like 7 years, 90% and 10 minutes show as digits: the number is large and bold, the unit sits next to it in regular type"],
+    },
+  },
+  {
     version: "1.221",
     date: "2026-12-05",
     bullets: {

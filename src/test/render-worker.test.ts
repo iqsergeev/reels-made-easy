@@ -148,7 +148,7 @@ describe("render worker API", () => {
     s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "realty", lang: "ru" });
     const hooks = vi.fn().mockRejectedValue(new Error("gateway down"));
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
-    expect(body.assets[0].hook_text).toBe("Эту квартиру смотрели сорок раз. Почему не купили");
+    expect(body.assets[0].hook_text).toBe("Эту квартиру смотрели 40 раз. Почему не купили");
   });
   it("claim reads an old niche from history as the personal blog / expert direction", async () => {
     const s = setup("claim");
@@ -162,7 +162,7 @@ describe("render worker API", () => {
     s.store.batch.mockResolvedValue({ id, user_id: owner, status: "processing", niche: "realty", lang: "ru" });
     const hooks = vi.fn().mockResolvedValue(["x".repeat(61)]);
     const body = await (await handleRenderWorker(new Request("https://x.test", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), "claim", { ...s.deps, hooks })).json();
-    expect(body.assets[0].hook_text).toBe("Эту квартиру смотрели сорок раз. Почему не купили");
+    expect(body.assets[0].hook_text).toBe("Эту квартиру смотрели 40 раз. Почему не купили");
   });
   it("claim prefers the hook the user approved for the asset and skips generation", async () => {
     const s = setup("claim");

@@ -12,6 +12,7 @@ import {
 } from "./cabinet-content";
 import { extractSiteText } from "./brief-infer";
 import { sanitizeDashes } from "./hook-text";
+import { HOOK_DIGITS_RULE } from "./hook-stat";
 import { ASSISTANT_IDENTITY_RULE } from "./cabinet-help";
 import { unpackPromptBlock, type UnpackProfile } from "./unpack";
 import {
@@ -594,7 +595,7 @@ async function generateHeadlinesWithCaptions(args: {
         "Never use an em dash or en dash; use a hyphen-minus '-' only.",
         CAPTION_RULES_RU,
         NO_FAKE_RU,
-        "Every hook different. Return JSON.",
+        `Every hook different. ${HOOK_DIGITS_RULE} Return JSON.`,
       ].join(" "),
       input: `${context}\nПримеры стиля хуков:\n${NICHE_HOOKS[id][args.lang].join("\n")}\nWrite exactly ${args.count} items. Return JSON.`,
       schema: {
