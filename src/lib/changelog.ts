@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.179",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["«Цех» теперь в группе «Производство» - первым пунктом, над «Библиотекой»"],
+      en: ["«Workshop» is now in the «Production» group - first, above «Library»"],
+    },
+  },
+  {
     version: "1.178",
     date: "2026-12-05",
     bullets: {
