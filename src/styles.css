@@ -591,3 +591,17 @@
     min-height: 0;
   }
 }
+
+/* «Цех» 2.0: ролик в производстве - мягкий блик по превью, без чисел прогресса. */
+.workshop-shimmer {
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  background-size: 250% 100%;
+  animation: workshop-shimmer 1.8s linear infinite;
+}
+@keyframes workshop-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workshop-shimmer { animation: none; background: rgba(255, 255, 255, 0.12); }
+}
