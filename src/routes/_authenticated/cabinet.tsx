@@ -1881,20 +1881,21 @@ function CabinetPage() {
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
     {
-      id: "studio",
-      label: t.nav.reels,
-      icon: Wand2,
-      active: isReelsScreen(screen),
-      onSelect: () => openSection("start"),
-      badge: inWorkCount || undefined,
-    },
-    {
       id: "chat",
       label: t.nav.chat,
       icon: MessageCircle,
       active: screen === "chat",
       onSelect: openChat,
       accessory: <TelegramMenuStatus />,
+    },
+    {
+      id: "studio",
+      label: t.nav.reels,
+      icon: Wand2,
+      active: isReelsScreen(screen),
+      onSelect: () => openSection("start"),
+      badge: inWorkCount || undefined,
+      group: t.nav.production,
     },
     {
       id: "library",
@@ -1956,10 +1957,11 @@ function CabinetPage() {
       group: t.nav.settings,
     },
   ];
-  // «Работа агента» - только админ (и не в режиме «Смотреть как пользователь»): пункт рядом с «Цехом».
+  // «Работа агента» - только админ (и не в режиме «Смотреть как пользователь»):
+  // сразу после «Цеха» в группе «Производство». У остальных пользователей пункта нет.
   const agentVisible = features.admin && !viewAsActive;
   if (agentVisible)
-    sidebarItems.splice(1, 0, {
+    sidebarItems.splice(2, 0, {
       id: "agent",
       label: t.nav.agent,
       icon: Bot,
@@ -1968,6 +1970,7 @@ function CabinetPage() {
         go("agent");
         window.scrollTo({ top: 0 });
       },
+      group: t.nav.production,
     });
   const navItems: SidebarItem[] = sidebarItems;
 
