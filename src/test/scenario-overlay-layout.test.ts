@@ -18,8 +18,8 @@ const P = [
 ];
 
 describe("scenario overlay layout", () => {
-  it("defaults to variant A and the tighter spacing", () => {
-    expect(SCENARIO_OVERLAY_ALIGN).toBe("right");
+  it("defaults to variant B and the tighter spacing", () => {
+    expect(SCENARIO_OVERLAY_ALIGN).toBe("left");
     expect(SCENARIO_BLOCK_GAP).toBe(14);
     expect(SCENARIO_LINE_HEIGHT_RATIO).toBe(1.15);
     expect(SCENARIO_STACK_Y_SHIFT_RATIO).toBe(0.05);

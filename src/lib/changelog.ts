@@ -20,11 +20,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: [
-        "В «Цехе» текст на подложке сценарного ролика стоит левее и чуть ниже, а строки выровнены по правому краю",
+        "В «Цехе» текст на подложке сценарного ролика стоит левее и чуть ниже, а строки выровнены по левому краю",
         "Между строками и абзацами меньше пустого места, так что текст читается плотнее",
       ],
       en: [
-        "In the workshop, story text on a backing sits further left and a little lower, with lines aligned to the right",
+        "In the workshop, story text on a backing sits further left and a little lower, with lines aligned to the left",
         "Line and paragraph spacing is tighter, so the text reads more compactly",
       ],
     },

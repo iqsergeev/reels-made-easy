@@ -13,7 +13,7 @@ test("scenario hook: fits the left column, sits below center, nothing cut", () =
   expect(p.lines.length).toBeGreaterThanOrEqual(5);
   expect(p.lines.length).toBeLessThanOrEqual(8);
   expect(p.lines.join(" ")).toBe(HOOK);
-  expect(p.align).toBe("right");
+  expect(p.align).toBe("left");
 });
 
 test("very long scenario hook steps down to 42px and stays within the line limit", () => {

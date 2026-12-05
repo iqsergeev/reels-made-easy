@@ -1,6 +1,6 @@
 export const FRAME_WIDTH: number;
 export const FRAME_HEIGHT: number;
-/** A: "right" (default), B: "left". */
+/** B: "left" (default), A: "right". */
 export const SCENARIO_OVERLAY_ALIGN: "right" | "left";
 export const SCENARIO_BOX_PADDING: number;
 export const SCENARIO_LINE_HEIGHT_RATIO: number;

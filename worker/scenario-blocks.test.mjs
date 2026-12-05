@@ -34,7 +34,7 @@ describe("scenario paragraphs on the video", () => {
   it("stacks three separate plates in the left column, a little below center", () => {
     const placed = scenarioBlocksPlacement(P);
     expect(placed.blocks).toHaveLength(3);
-    expect(placed.align).toBe("right");
+    expect(placed.align).toBe("left");
     expect(placed.align).toBe(SCENARIO_OVERLAY_ALIGN);
     expect(placed.total).toBeLessThanOrEqual(SCENARIO_BLOCK_MAX_HEIGHT);
     const centers = placed.blocks.map((b) => b.center);
@@ -83,10 +83,10 @@ describe("scenario paragraphs on the video", () => {
     expect(filter.match(/box=1/g)).toHaveLength(3);
     expect(filter).not.toMatch(/text_align|y_align|boxw=/);
     expect(filter).toContain("boxcolor=white@1");
-    expect(filter).toContain(`x=${scenarioTextXExpr("right")}`);
+    expect(filter).toContain(`x=${scenarioTextXExpr("left")}`);
     expect(filter).not.toContain("x=(w-text_w)/2");
-    const leftFilter = buildScenarioBlocksFilter({ fontFile: "/f.ttf", blocks, fontsize: placed.fontsize, align: "left" });
-    expect(leftFilter).toContain(`x=${scenarioTextXExpr("left")}`);
+    const rightFilter = buildScenarioBlocksFilter({ fontFile: "/f.ttf", blocks, fontsize: placed.fontsize, align: "right" });
+    expect(rightFilter).toContain(`x=${scenarioTextXExpr("right")}`);
   });
 });
 
