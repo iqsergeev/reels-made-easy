@@ -187,14 +187,14 @@ describe("Zernio Facebook", () => {
       body: { authUrl: "https://facebook.com/dialog" },
     }));
     await expect(
-      connectUrl("k", "facebook", "p1", "https://trygrowig.com/cabinet?ig=profile"),
+      connectUrl("k", "facebook", "p1", "https://xreels.one/cabinet?ig=profile"),
     ).resolves.toBe("https://facebook.com/dialog");
     expect(calls[0]!.url).toContain("/connect/facebook?profileId=p1");
     expect(calls[0]!.url).toContain("headless=true");
     expect(calls[0]!.url).not.toContain("loginMethod");
     mockZernio(() => ({ status: 403, body: { code: "platform_account_limit", error: "limit" } }));
     await expect(
-      connectUrl("k", "facebook", "p1", "https://trygrowig.com/cabinet"),
+      connectUrl("k", "facebook", "p1", "https://xreels.one/cabinet"),
     ).rejects.toMatchObject({
       code: "limit",
     });
@@ -323,7 +323,7 @@ describe("Zernio headless page selection", () => {
         tempToken: "tmp",
         connectToken: "ctok",
         userProfile: { id: "1", username: "cafe" },
-        redirectUrl: "https://trygrowig.com/cabinet?ig=profile",
+        redirectUrl: "https://xreels.one/cabinet?ig=profile",
       }),
     ).resolves.toEqual({ ok: true, accountId: "acc_fb", username: "Кофейня" });
     const body = calls[0]!.body as Record<string, unknown>;

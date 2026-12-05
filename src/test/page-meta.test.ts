@@ -29,7 +29,7 @@ describe("pageHead", () => {
     expect(text).not.toMatch(/Lovable|OpenAI|Zernio|хитр/i);
     expect(text).toMatch(/xReels/);
     expect(text).toMatch(/X Reels/);
-    expect(HOME_OG_IMAGE).toBe("https://trygrowig.com/og-share.png");
+    expect(HOME_OG_IMAGE).toBe("https://xreels.one/og-share.png");
     expect(meta).toEqual(
       expect.arrayContaining([
         { property: "og:site_name", content: "xReels" },
@@ -59,13 +59,13 @@ describe("pageHead", () => {
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         { name: "twitter:image", content: HOME_OG_IMAGE },
-        { property: "og:url", content: "https://trygrowig.com/" },
+        { property: "og:url", content: "https://xreels.one/" },
         { property: "og:locale", content: "ru_RU" },
         { name: "keywords", content: "xReels, X Reels, икс рилс" },
       ]),
     );
     expect(text).toMatch(/икс рилс/);
-    expect(links).toEqual(expect.arrayContaining([{ rel: "canonical", href: "https://trygrowig.com/" }]));
+    expect(links).toEqual(expect.arrayContaining([{ rel: "canonical", href: "https://xreels.one/" }]));
   });
 
   it("для главной на английском ставит X Reels, site_name xReels и тоже без 42", () => {
@@ -137,8 +137,8 @@ describe("json-ld and paths", () => {
     expect(needsShellNoIndex("/cabinet")).toBe(true);
     expect(needsShellNoIndex("/login")).toBe(false);
     expect(needsShellNoIndex("/")).toBe(false);
-    expect(siteUrl("/")).toBe("https://trygrowig.com/");
-    expect(siteUrl("/privacy")).toBe("https://trygrowig.com/privacy");
+    expect(siteUrl("/")).toBe("https://xreels.one/");
+    expect(siteUrl("/privacy")).toBe("https://xreels.one/privacy");
   });
 });
 
@@ -153,16 +153,16 @@ describe("robots.txt and sitemap.xml", () => {
     expect(robots).toMatch(/Disallow: \/reset-password/);
     expect(robots).toMatch(/Disallow: \/presentation/);
     expect(robots).toMatch(/Disallow: \/api\//);
-    expect(robots).toMatch(/Sitemap: https:\/\/trygrowig\.com\/sitemap\.xml/);
+    expect(robots).toMatch(/Sitemap: https:\/\/xreels\.one\/sitemap\.xml/);
     expect(robots).not.toMatch(/Disallow: \/privacy/);
     expect(robots).not.toMatch(/Disallow: \/$/);
   });
 
   it("sitemap.xml содержит только публичные страницы", () => {
     const xml = readFileSync(resolve(process.cwd(), "public/sitemap.xml"), "utf8");
-    expect(xml).toMatch(/https:\/\/trygrowig\.com\//);
-    expect(xml).toMatch(/https:\/\/trygrowig\.com\/privacy/);
-    expect(xml).toMatch(/https:\/\/trygrowig\.com\/oferta/);
+    expect(xml).toMatch(/https:\/\/xreels\.one\//);
+    expect(xml).toMatch(/https:\/\/xreels\.one\/privacy/);
+    expect(xml).toMatch(/https:\/\/xreels\.one\/oferta/);
     expect(xml).not.toMatch(/\/cabinet/);
     expect(xml).not.toMatch(/\/login/);
     expect(xml).not.toMatch(/\/register/);

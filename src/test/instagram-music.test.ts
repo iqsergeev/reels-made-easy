@@ -229,7 +229,7 @@ describe("Zernio music calls", () => {
 
   it("requests the Facebook Login connect URL with loginMethod=facebook_login", async () => {
     const fetchMock = mockFetch(200, { authUrl: "https://www.facebook.com/v21.0/dialog/oauth?client_id=1" });
-    await expect(instagramConnectUrl("k", "prof1", "https://trygrowig.com/cabinet?ig=profile", "facebook")).resolves.toMatch(
+    await expect(instagramConnectUrl("k", "prof1", "https://xreels.one/cabinet?ig=profile", "facebook")).resolves.toMatch(
       /^https:\/\/www\.facebook\.com/,
     );
     const url = new URL(String(fetchMock.mock.calls[0]?.[0]));
@@ -238,7 +238,7 @@ describe("Zernio music calls", () => {
     expect(url.searchParams.get("loginMethod")).toBe("facebook_login");
 
     const plain = mockFetch(200, { authUrl: "https://www.instagram.com/oauth/authorize?x=1" });
-    await instagramConnectUrl("k", "prof1", "https://trygrowig.com/cabinet?ig=profile");
+    await instagramConnectUrl("k", "prof1", "https://xreels.one/cabinet?ig=profile");
     expect(new URL(String(plain.mock.calls[0]?.[0])).searchParams.has("loginMethod")).toBe(false);
   });
 });

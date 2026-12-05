@@ -29,7 +29,7 @@ export const CONNECT_FROM: readonly ConnectFrom[] = ["onboard", "profile", "cale
 export const IG_PARAM = "ig";
 
 /**
- * Разрешённые адреса возврата: боевой домен, превью Lovable и локальная разработка.
+ * Разрешённые адреса возврата: основной домен xReels (xreels.one, www), прежний trygrowig.com на время переезда, превью Lovable и локальная разработка.
  * Чужой origin не пропускаем, чтобы ссылку подключения нельзя было увести на другой сайт.
  */
 export function isAllowedOrigin(origin: string): boolean {
@@ -46,6 +46,8 @@ export function isAllowedOrigin(origin: string): boolean {
   }
   if (url.protocol !== "https:") return false;
   return (
+    host === "xreels.one" ||
+    host.endsWith(".xreels.one") ||
     host === "trygrowig.com" ||
     host.endsWith(".trygrowig.com") ||
     host.endsWith(".lovable.app") ||

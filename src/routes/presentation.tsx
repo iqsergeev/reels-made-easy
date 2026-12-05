@@ -21,7 +21,7 @@ export const Route = createFileRoute("/presentation")({
       { property: "og:description", content: PRESENTATION_DESCRIPTION },
       { property: "og:site_name", content: "xReels" },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: `https://trygrowig.com${PRESENTATION_PATH}` },
+      { property: "og:url", content: `https://xreels.one${PRESENTATION_PATH}` },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: PRESENTATION_TITLE },
       { name: "twitter:description", content: PRESENTATION_DESCRIPTION },

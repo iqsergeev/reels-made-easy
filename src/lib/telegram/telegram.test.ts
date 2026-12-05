@@ -100,7 +100,7 @@ describe("telegram formatting", () => {
     expect(m.text).toBe("Смотри Медиаплан.");
     expect(m.buttons?.[0]?.[0]).toEqual({
       text: "Медиаплан",
-      url: "https://trygrowig.com/cabinet?section=mediaplan",
+      url: "https://xreels.one/cabinet?section=mediaplan",
     });
   });
 

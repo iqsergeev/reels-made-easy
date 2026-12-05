@@ -49,7 +49,7 @@ describe("referral helpers", () => {
   });
 
   it("builds the link and counts 20% of a payment, to the kopeck", () => {
-    expect(referralLink("https://trygrowig.com/", "abcd1234")).toBe("https://trygrowig.com/?ref=abcd1234");
+    expect(referralLink("https://xreels.one/", "abcd1234")).toBe("https://xreels.one/?ref=abcd1234");
     expect(REFERRAL_REWARD_PERCENT).toBe(20);
     expect(referralReward(1590)).toBe(318);
     expect(referralRewardKopecks(1590)).toBe(31_800);

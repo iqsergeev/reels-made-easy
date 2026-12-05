@@ -1,8 +1,8 @@
 import { SELLER } from "./legal";
 
 /** Дата редакции документов. Меняйте при каждой правке текста. */
-export const LEGAL_REVISION = "11 ноября 2026 г.";
-export const LEGAL_REVISION_EN = "November 11, 2026";
+export const LEGAL_REVISION = "5 декабря 2026 г.";
+export const LEGAL_REVISION_EN = "December 5, 2026";
 
 export type LegalSection = { title: string; paragraphs: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
@@ -16,7 +16,7 @@ export const OFERTA: LegalDoc = {
     {
       title: "1. Термины",
       paragraphs: [
-        "Сервис — программный комплекс xReels, доступный на сайте trygrowig.com и в личном кабинете, который обрабатывает загруженные Пользователем видео и изображения, подбирает текстовые заготовки (хуки) и собирает из них короткие ролики.",
+        "Сервис — программный комплекс xReels, доступный на сайте xreels.one и в личном кабинете, который обрабатывает загруженные Пользователем видео и изображения, подбирает текстовые заготовки (хуки) и собирает из них короткие ролики.",
         "Личный кабинет — закрытый раздел сайта, доступный после регистрации.",
         "Подписка — платный доступ к полным возможностям Сервиса на срок один месяц с автоматическим продлением.",
         "Демо-доступ — бесплатные возможности Сервиса, предоставляемые после регистрации без оплаты.",
@@ -117,7 +117,7 @@ export const OFERTA: LegalDoc = {
 
 export const PRIVACY: LegalDoc = {
   title: "Политика конфиденциальности",
-  intro: `Настоящая Политика описывает, какие персональные данные собирает ${SELLER_FULL} (далее — «Оператор») при использовании сайта trygrowig.com и сервиса xReels, для чего они используются и какие права есть у пользователя.`,
+  intro: `Настоящая Политика описывает, какие персональные данные собирает ${SELLER_FULL} (далее — «Оператор») при использовании сайта xreels.one и сервиса xReels, для чего они используются и какие права есть у пользователя.`,
   sections: [
     {
       title: "1. Какие данные мы собираем",
@@ -213,7 +213,7 @@ export const OFERTA_EN: LegalDoc = {
     {
       title: "1. Definitions",
       paragraphs: [
-        'Service — the "xReels" software available at trygrowig.com and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
+        'Service — the "xReels" software available at xreels.one and in the personal account, which processes videos and images uploaded by the User, selects text hooks and assembles short clips from them.',
         "Personal account — a closed section of the website available after registration.",
         "Subscription — paid access to the full capabilities of the Service for one month with automatic renewal.",
         "Demo access — free capabilities of the Service provided after registration without payment.",
@@ -314,7 +314,7 @@ export const OFERTA_EN: LegalDoc = {
 
 export const PRIVACY_EN: LegalDoc = {
   title: "Privacy Policy",
-  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the trygrowig.com website and the "xReels" service are used, what it is used for and what rights the user has.`,
+  intro: `This Policy describes what personal data ${SELLER_FULL_EN} (hereinafter the "Operator") collects when the xreels.one website and the "xReels" service are used, what it is used for and what rights the user has.`,
   sections: [
     {
       title: "1. What data we collect",
