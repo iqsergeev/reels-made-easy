@@ -13,7 +13,7 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
-import { fallbackHelpText, mentionsProvider } from "@/lib/cabinet-help";
+import { casualHelpText, fallbackHelpText, isGreeting, looksLikeUnpackGate, mentionsProvider, rewriteDirectionToNiche } from "@/lib/cabinet-help";
 import { isChatSectionId } from "@/lib/cabinet-chat-links";
 
 afterEach(() => {
@@ -79,10 +79,44 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(fallbackHelpText("Не понимаю, что делать")).toContain("(cabinet:studio)");
   });
 
-  it("тексты помощника: на «ты», короткое тире, «направление», без обещаний числа роликов", () => {
+  it("тексты помощника: на «ты», короткое тире, без обещаний числа роликов", () => {
     const A = ru.assistantChat;
     const all = [A.greeting, A.placeholder, A.error, ...A.suggestions].join("\n");
-    expect(all).not.toMatch(/[—–]|ниша|\bвы\b|\bвам\b|\bваш|\d+\s*ролик/i);
+    expect(all).not.toMatch(/[—–]|\bвы\b|\bвам\b|\bваш|\d+\s*ролик/i);
+  });
+
+  it("на «Хай» помощник здоровается и предлагает Цех, без гейта по распаковке", async () => {
+    ask.mockResolvedValue({
+      ok: true,
+      intent: "help",
+      answer: { kind: "text", text: casualHelpText("Хай", { nicheEmpty: true }) },
+    });
+    wrap({ initialTurns: [] });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Хай" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("Привет"));
+    const feed = screen.getByTestId("assistant-feed").textContent ?? "";
+    expect(feed).toContain("Цех");
+    expect(feed).toMatch(/ниш/i);
+    expect(feed).not.toMatch(/сначала сделай распаковку|потом отвечу на всё/i);
+    expect(feed).not.toMatch(/[—–]/);
+  });
+
+  it("приветствие и запасной ответ: ниша по желанию, раздел называется «Ниша»", () => {
+    expect(isGreeting("Хай")).toBe(true);
+    expect(isGreeting("Привет!")).toBe(true);
+    expect(isGreeting("Как собрать ролик?")).toBe(false);
+    const hi = casualHelpText("Хай", { nicheEmpty: true });
+    expect(hi).toContain("Привет");
+    expect(hi).toContain("(cabinet:studio)");
+    expect(hi).toContain("(cabinet:niche)");
+    expect(hi).toMatch(/по желанию/);
+    expect(hi).not.toMatch(/сначала сделай распаковку|потом отвечу|направление/i);
+    expect(looksLikeUnpackGate("Сначала сделай распаковку - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
+    expect(looksLikeUnpackGate("Начни с Цеха: загрузи видео.")).toBe(false);
+    expect(rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».")).toContain("ниша");
+    expect(rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».")).toContain("«Ниша»");
+    expect(fallbackHelpText("Хай")).toContain("Привет");
   });
 
   it("кабинет: главный экран - «Цех», чат - отдельный раздел, онбординг-чата нет", () => {

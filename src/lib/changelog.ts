@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.215",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Помощник в чате на приветствие здоровается и подсказывает первый шаг, а нишу предлагает только по желанию - без обязательной распаковки"],
+      en: ["The chat assistant now greets you and suggests a first step; filling in your niche is optional, not a requirement"],
+    },
+  },
+  {
     version: "1.214",
     date: "2026-12-05",
     bullets: {

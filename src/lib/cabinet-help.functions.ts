@@ -7,7 +7,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, isHelpSection, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, casualHelpText, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, resolveDay } from "./cabinet-help.server";
@@ -79,6 +79,15 @@ export async function answerHelp(
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
     if (isIdentityQuestion(data.question))
       return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
+    // Приветствие и короткое «ок/спасибо» - сразу по сути, без ИИ и без гейта по распаковке.
+    if (isGreeting(data.question) || isAck(data.question)) {
+      const facts = await loadFacts(context.userId);
+      return {
+        ok: true,
+        intent: "help",
+        answer: { kind: "text", text: casualHelpText(data.question, { nicheEmpty: !facts?.direction }) },
+      };
+    }
     const quota = await consumeOnboardingAiCall(context.userId);
     // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
     if (!quota.ok && "transient" in quota && quota.transient)
@@ -102,7 +111,13 @@ export async function answerHelp(
     if (classified.intent === "help") {
       const raw =
         classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
-      const text = mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw;
+      if (looksLikeUnpackGate(raw))
+        return {
+          ok: true,
+          intent: "help",
+          answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) },
+        };
+      const text = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, text) } };
     }
     try {

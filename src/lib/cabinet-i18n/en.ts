@@ -580,10 +580,10 @@ export const en: CabinetDict = {
     retry: "Try again",
     unavailable: "The chat is not available yet. Try a bit later.",
     casualReply:
-      "That is not an answer to the unpacking question - let's get back to it, answer in your own words.",
+      "I can help with the cabinet right away. If you want to fill in your niche - tell me in your own words what you do, or open the Niche section.",
     q: {
       who: "Who are you? Tell me in a few words what you do.",
-      focus: "What is your focus? Tell me in your own words what you do.",
+      focus: "What is your niche? Tell me in your own words what you do.",
       extend:
         "With a subscription we can do the full unpacking - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
       generatingFree: "Analyzing you and putting together your express unpacking…",
@@ -596,10 +596,10 @@ export const en: CabinetDict = {
         "You skipped a few questions. In one message: what you do, who it's for and what you expect from reels?",
       topics: "Then a couple of questions instead. What do you post or film about most often?",
       tone: "How do you address your followers?",
-      directionThinking: "Detecting your direction…",
-      direction: (label: string) => `Looks like your direction is ${label}. Right?`,
-      directionManual: (label: string) => `Direction: ${label}. Right?`,
-      directionPick: "Pick your direction:",
+      directionThinking: "Detecting your niche…",
+      direction: (label: string) => `Looks like your niche is ${label}. Right?`,
+      directionManual: (label: string) => `Niche: ${label}. Right?`,
+      directionPick: "Pick your niche:",
       directionAsk: "Tell me what your content is about - in your own words, briefly.",
       subtypePick: "More precisely?",
       subtypeAny: "No details",
@@ -607,9 +607,9 @@ export const en: CabinetDict = {
       generating: "Preparing headlines, hooks and scripts. This takes up to a minute…",
       results: "Done! Here is what I prepared for you.",
       resultsDirection: (label: string) =>
-        `Your focus - ${label}. Here is what I prepared for you:`,
+        `Your niche - ${label}. Here is what I prepared for you:`,
       backings: (label: string) =>
-        `${label ? `Your focus - ${label}.\n\n` : ""}Next task: upload 1 to 3 backing videos - videos from your gallery where you are in the frame. I'll pick hooks for them and build reels.`,
+        `${label ? `Your niche - ${label}.\n\n` : ""}Next task: upload 1 to 3 backing videos - videos from your gallery where you are in the frame. I'll pick hooks for them and build reels.`,
       backingsUpload: "Upload backing videos",
       backingsMore: "Upload more",
       backingsContinue: "Show hooks",
@@ -635,7 +635,7 @@ export const en: CabinetDict = {
       what: "What you sell",
       whom: "Who it's for",
       goal: "Goal of reels",
-      direction: "Focus",
+      direction: "Niche",
       unknown: "not set",
     },
     chips: {

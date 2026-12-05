@@ -468,7 +468,7 @@ describe("telegram bot - голос, видео и следующее задан
     );
     expect(chat.saved).toEqual(["x.mp4"]);
     expect(texts()[0]).toBe(BOT_TEXT.backingSaved);
-    expect(texts()[1]).toContain("заполни Нишу");
+    expect(texts()[1]).toMatch(/Нишу.*по желанию/s);
   });
 
   it("ответ шлюза распознавания читается и строкой, и объектом", () => {
