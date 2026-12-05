@@ -1,5 +1,5 @@
 /** Query so browsers drop the old blue «M» favicon after this release. */
-export const FAVICON_VERSION = "118";
+export const FAVICON_VERSION = "195";
 
 const v = FAVICON_VERSION;
 

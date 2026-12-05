@@ -16,7 +16,7 @@ import {
   landingCtaClass,
 } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
-import { HOME_OG_IMAGE, langFromHeadMatches, pageHead } from "@/lib/page-meta";
+import { HOME_OG_IMAGE, homeJsonLdScript, langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { Wordmark } from "@/components/Wordmark";
@@ -68,9 +68,11 @@ function LangToggle() {
 
 function Landing() {
   const c = useContent();
+  const { lang } = useLang();
   const { forWho, steps, results, getItems, faq } = c;
   return (
     <div className="cinematic-site min-h-svh overflow-x-hidden">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: homeJsonLdScript(lang) }} />
       {/* Header */}
       {/* На телефоне всё умещается в одну низкую строку: логотип слева, справа
           вход, регистрация и переключатели. */}

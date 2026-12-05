@@ -22,6 +22,8 @@ import { DEFAULT_THEME, THEME_INIT_SCRIPT, useSiteTheme } from "@/lib/theme";
 import { captureRefFromLocation } from "@/lib/referral-capture";
 import { BOOT_LOADER_CSS, bootLoaderShellScript, releaseBoot } from "@/lib/boot-loader";
 import { FAVICON_LINKS } from "@/lib/favicon";
+import { HOME_OG_IMAGE, needsShellNoIndex } from "@/lib/page-meta";
+import { resolveRequestPathname } from "@/lib/request-path";
 import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
 
 function NotFoundComponent() {
@@ -83,7 +85,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: () => resolveRequestLang(),
+  loader: () => ({ ...resolveRequestLang(), pathname: resolveRequestPathname() }),
   head: ({ loaderData }) => ({
     meta: [
       { charSet: "utf-8" },
@@ -94,6 +96,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content",
       },
       { title: "xReels" },
+      { name: "application-name", content: "xReels" },
+      { name: "apple-mobile-web-app-title", content: "xReels" },
+      { property: "og:site_name", content: "xReels" },
+      { property: "og:image", content: HOME_OG_IMAGE },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:type", content: "image/png" },
+      { name: "twitter:image", content: HOME_OG_IMAGE },
+      ...(needsShellNoIndex(loaderData?.pathname ?? "/")
+        ? [{ name: "robots", content: "noindex, nofollow" }]
+        : []),
     ],
     links: [
       { rel: "preconnect", href: "https://fonts.googleapis.com" },

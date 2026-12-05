@@ -219,6 +219,7 @@ import {
 } from "@/lib/workshop-products";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
+import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -1733,8 +1734,8 @@ function CabinetPage() {
     !productGrid;
 
   useEffect(() => {
-    document.title = t.meta.title;
-  }, [t]);
+    document.title = cabinetDocumentTitle(t, screen, libraryTab);
+  }, [t, screen, libraryTab]);
 
   /** Ушли с экрана «Подписка» - карточку продления больше не держим открытой. */
   useEffect(() => {

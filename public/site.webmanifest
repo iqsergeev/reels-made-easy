@@ -7,13 +7,13 @@
   "theme_color": "#0a0a0a",
   "icons": [
     {
-      "src": "/favicon-192.png?v=118",
+      "src": "/favicon-192.png?v=195",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/favicon-512.png?v=118",
+      "src": "/favicon-512.png?v=195",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"

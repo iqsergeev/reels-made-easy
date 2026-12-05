@@ -412,7 +412,7 @@ export const en: CabinetDict = {
     copyFailed: "Couldn't copy - select the link and copy it manually.",
     share: "Share",
     shareText:
-      "I make my Reels with Hitrye Reels - it builds reels from your own clips and adds hooks for your focus. Then autopilot posts them to Instagram and TikTok, no filming or editing needed. Try it with my link:",
+      "I make my Reels with xReels - it builds reels from your own clips and adds hooks for your focus. Then autopilot posts them to Instagram and TikTok, no filming or editing needed. Try it with my link:",
     shareCopied: "Invite with your link copied - paste it into a message to your friend.",
     howTitle: "How it works",
     how: (p) => [
@@ -541,7 +541,7 @@ export const en: CabinetDict = {
 
   assistantChat: {
     greeting:
-      "I am the Hitrye Reels assistant. Ask anything about the platform - I'll show where things are and what to do next. Reels are built in the [Workshop](cabinet:studio).",
+      "I am the xReels assistant. Ask anything about the platform - I'll show where things are and what to do next. Reels are built in the [Workshop](cabinet:studio).",
     suggestionsLabel: "Common questions",
     suggestions: [
       "I don't know what to do",
@@ -564,7 +564,7 @@ export const en: CabinetDict = {
     lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
     leadFree:
       "Let's start with the express unpacking - so I can pick hooks and headlines.\n1. Tell me in a few words what you do.\n2. Upload backing videos - clips from your gallery.",
-    botName: "Hitrye Reels",
+    botName: "xReels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type here",
     linksPlaceholder: "Your links",
@@ -729,7 +729,7 @@ export const en: CabinetDict = {
 
   onboardingShell: {
     menu: "Bots and automation",
-    menuLead: "What works for you in Hitrye Reels",
+    menuLead: "What works for you in xReels",
     autopilot: "Publishing autopilot",
     autopilotHint: "Builds and posts reels for you",
     autopilotHintLocked: "Opens after your first reels and choosing a plan",

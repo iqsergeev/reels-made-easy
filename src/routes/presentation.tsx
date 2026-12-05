@@ -5,6 +5,7 @@ import {
   PRESENTATION_PATH,
   PRESENTATION_TITLE,
 } from "@/lib/presentation-content";
+import { HOME_OG_IMAGE } from "@/lib/page-meta";
 
 /**
  * Публичная презентация платформы xReels: без входа, вне кабинета. Для показа специалистам.
@@ -24,6 +25,8 @@ export const Route = createFileRoute("/presentation")({
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: PRESENTATION_TITLE },
       { name: "twitter:description", content: PRESENTATION_DESCRIPTION },
+      { property: "og:image", content: HOME_OG_IMAGE },
+      { name: "twitter:image", content: HOME_OG_IMAGE },
       { name: "theme-color", content: "#0a0a0a" },
     ],
   }),
