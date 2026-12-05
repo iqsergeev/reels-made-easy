@@ -120,8 +120,9 @@ export const en: CabinetDict = {
     lead: "Numbers for the reels published in the selected period. Updated every hour.",
     periodAria: "Period",
     period: (n: number) => `${n} ${plural(n, "day", "days")}`,
-    vsPrev: "vs previous period",
-    noCompare: "nothing to compare",
+    vsPrev: (days: number, prev: string) => `vs previous ${days} ${plural(days, "day", "days")} (was ${prev})`,
+    prevZero: (days: number) => `previous ${days} ${plural(days, "day", "days")}: 0`,
+    prevNone: (days: number) => `no data for the previous ${days} ${plural(days, "day", "days")}`,
     noData: "No data",
     soon: "Soon",
     views: "Views",
@@ -139,16 +140,16 @@ export const en: CabinetDict = {
     funnelShare: (p: number) => `${p}% of views`,
     watchedHint: "Only TikTok reports full watches, Instagram does not share this number.",
     notConnected:
-      "Views and comments from social networks are coming soon. For now you can see how many reels were published.",
-    codeWordsSoon: "Counting code words in comments is coming soon.",
+      "Views, comments and code words from social networks are not connected yet. Once they are, the numbers will show up here on their own - you don't need to do anything. Below you can see how many reels were published from your cabinet.",
+    codeWordsSoon: "Not connected yet",
     pending:
       "Social networks have not shared the numbers yet. This usually takes up to a day after a reel is published.",
     nonePublished:
       "Numbers will appear once your first reel is published. Turn on publishing autopilot or publish a reel from the Media plan.",
     adminAnalytics:
-      "Admin: the Zernio Analytics add-on is not connected, so views, full watches and comments do not arrive.",
+      "Admin: the site's Zernio workspace answers «analytics_addon_required» - it needs a card and per-account billing, then views, full watches and comments will arrive on their own (the hourly collector is already running).",
     adminInbox:
-      "Admin: Zernio has no Inbox (per-account billing), so code words in comments are not counted.",
+      "Admin: the site's Zernio workspace has no Inbox (per-account billing), so code words in comments are not counted.",
     syncedAt: (time: string) => `Updated: ${time}`,
     loading: "Loading statistics…",
     loadError: "Could not load statistics. Please try again.",

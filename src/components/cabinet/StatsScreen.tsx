@@ -181,7 +181,7 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
               fmt={fmt}
               testId="stats-codewords"
               {...(inboxOff && !none
-                ? { emptyHint: t.stats.codeWordsSoon, emptyLabel: t.stats.soon }
+                ? { emptyHint: t.stats.codeWordsSoon }
                 : {})}
             />
             <MetricCard
@@ -260,9 +260,17 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
   );
 
   function Delta({ pair }: { pair: Pair }) {
+    const days = data?.periodDays ?? period;
     const d = deltaPercent(pair.current, pair.previous);
-    if (d === null)
-      return <span className="text-[12px] text-muted-foreground">{t.stats.noCompare}</span>;
+    if (d === null) {
+      // Процент не посчитать: прошлый период пустой (0) или цифр за него нет - так и пишем.
+      if (pair.current === null) return null;
+      return (
+        <span className="min-w-0 break-words text-[12px] text-muted-foreground" data-testid="stats-compare">
+          {pair.previous === null ? t.stats.prevNone(days) : t.stats.prevZero(days)}
+        </span>
+      );
+    }
     const up = d >= 0;
     const Icon = up ? ArrowUpRight : ArrowDownRight;
     return (
@@ -274,7 +282,10 @@ export function StatsScreen({ load, adminHints = false }: { load: Loader; adminH
       >
         <Icon className="size-3.5" aria-hidden="true" />
         {up ? "+" : ""}
-        {d}% <span className="font-normal text-muted-foreground">{t.stats.vsPrev}</span>
+        {d}%{" "}
+        <span className="font-normal text-muted-foreground" data-testid="stats-compare">
+          {t.stats.vsPrev(days, fmt(pair.previous ?? 0))}
+        </span>
       </span>
     );
   }

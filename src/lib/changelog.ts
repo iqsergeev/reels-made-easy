@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.219",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "«Статистика» сама обновляет цифры роликов раз в час, даже если раздел не открывать",
+        "Вместо «не с чем сравнить» видно, сколько было за прошлый период, а рядом с процентом - прошлое число",
+      ],
+      en: [
+        "Statistics refreshes your reels' numbers every hour on its own, even when the section is closed",
+        "Instead of «nothing to compare» you now see the previous period's number, and the old number next to the percentage",
+      ],
+    },
+  },
+  {
     version: "1.218",
     date: "2026-12-05",
     bullets: {

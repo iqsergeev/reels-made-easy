@@ -104,8 +104,14 @@ export async function refreshStaleStats(input: {
   posts: PublishedPost[];
   rows: CachedRow[];
   now: Date;
+  /**
+   * Общее состояние на весь проход сборщика по всем пользователям: если источник ответил
+   * «не подключён», остальных пользователей в этом проходе по нему не дёргаем.
+   */
+  blocked?: StatsBlocked;
 }): Promise<CachedRow[]> {
   const { admin, key, userId, posts, rows, now } = input;
+  const shared = input.blocked;
   const rowBy = new Map(rows.map((r) => [`${r.zernio_post_id}:${r.platform}`, r]));
   const byPost = new Map<string, PublishedPost[]>();
   for (const p of posts) byPost.set(p.zernioPostId, [...(byPost.get(p.zernioPostId) ?? []), p]);
@@ -116,8 +122,8 @@ export async function refreshStaleStats(input: {
     .slice(0, REFRESH_LIMIT);
   if (!stale.length) return [];
 
-  let analyticsBlocked: SourceState | null = null;
-  let inboxBlocked: SourceState | null = null;
+  let analyticsBlocked: SourceState | null = shared?.analytics ?? null;
+  let inboxBlocked: SourceState | null = shared?.inbox ?? null;
   const fresh: CachedRow[] = [];
 
   await pool(stale, REFRESH_CONCURRENCY, async ([postId, list]) => {
@@ -172,6 +178,10 @@ export async function refreshStaleStats(input: {
     }
   });
 
+  if (shared) {
+    shared.analytics = analyticsBlocked;
+    shared.inbox = inboxBlocked;
+  }
   if (fresh.length) {
     const { error } = await admin.from("post_stats").upsert(
       fresh.map((r) => ({ ...r, user_id: userId })),
@@ -180,4 +190,121 @@ export async function refreshStaleStats(input: {
     if (error) console.error("stats cache write failed", error.message);
   }
   return fresh;
+}
+
+export type StatsBlocked = { analytics: SourceState | null; inbox: SourceState | null };
+
+/** Сколько пользователей и времени сборщик тратит за один проход воркера. */
+const COLLECT_MAX_USERS = 50;
+const COLLECT_BUDGET_MS = 20_000;
+const IN_CHUNK = 200;
+
+function chunks<T>(list: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+export type CollectStatsReport = {
+  users: number;
+  refreshed: number;
+  skippedUsers: number;
+  analytics: SourceState | "ok" | null;
+  inbox: SourceState | "ok" | null;
+};
+
+/**
+ * Фоновый сборщик «Статистики» (раз в час): воркер дёргает /api/public/worker/autopilot-refill
+ * каждые ~20 минут, а здесь обновляются только строки кэша старше часа - так цифры
+ * у каждого ролика освежаются примерно раз в час, даже если пользователь не открывает раздел.
+ * admin - service-role клиент (только сервер); ключ Zernio не покидает сайт.
+ */
+export async function collectAllStats(input: {
+  admin: SupabaseClient;
+  key: string | undefined;
+  now?: Date;
+}): Promise<CollectStatsReport> {
+  const { admin, key } = input;
+  const now = input.now ?? new Date();
+  const started = Date.now();
+  const report: CollectStatsReport = { users: 0, refreshed: 0, skippedUsers: 0, analytics: null, inbox: null };
+  if (!key) return report;
+
+  const maxDays = Math.max(...STATS_PERIODS) * 2;
+  const since = new Date(now.getTime() - maxDays * 24 * 3600 * 1000).toISOString();
+  const { data: pubs, error } = await admin
+    .from("reel_output_publications")
+    .select("output_id, zernio_post_id, platform, published_at, account_id")
+    .eq("status", "published")
+    .not("zernio_post_id", "is", null)
+    .gte("published_at", since)
+    .order("published_at", { ascending: false })
+    .limit(5000);
+  if (error) {
+    console.error("stats collect publications failed", error.message);
+    return report;
+  }
+  const list = ((pubs ?? []) as Array<{
+    output_id: string;
+    zernio_post_id: string | null;
+    platform: string;
+    published_at: string | null;
+    account_id: string | null;
+  }>).filter((r) => r.zernio_post_id && r.published_at && isStatsPlatform(r.platform));
+  if (!list.length) return report;
+
+  // Чей ролик: публикация -> ролик партии -> партия -> пользователь.
+  const outputIds = [...new Set(list.map((r) => r.output_id))];
+  const batchOf = new Map<string, string>();
+  for (const part of chunks(outputIds, IN_CHUNK)) {
+    const { data } = await admin.from("reel_batch_outputs").select("id, batch_id").in("id", part);
+    for (const o of (data ?? []) as Array<{ id: string; batch_id: string }>) batchOf.set(o.id, o.batch_id);
+  }
+  const batchIds = [...new Set(batchOf.values())];
+  const userOf = new Map<string, string>();
+  for (const part of chunks(batchIds, IN_CHUNK)) {
+    const { data } = await admin.from("reel_batches").select("id, user_id").in("id", part);
+    for (const b of (data ?? []) as Array<{ id: string; user_id: string }>) userOf.set(b.id, b.user_id);
+  }
+  const byUser = new Map<string, PublishedPost[]>();
+  for (const r of list) {
+    const batch = batchOf.get(r.output_id);
+    const userId = batch ? userOf.get(batch) : undefined;
+    if (!userId) continue;
+    const post: PublishedPost = {
+      zernioPostId: r.zernio_post_id!,
+      platform: r.platform as PublishedPost["platform"],
+      publishedAt: r.published_at!,
+      accountId: r.account_id || null,
+    };
+    byUser.set(userId, [...(byUser.get(userId) ?? []), post]);
+  }
+
+  const blocked: StatsBlocked = { analytics: null, inbox: null };
+  for (const [userId, posts] of byUser) {
+    if (report.users >= COLLECT_MAX_USERS || Date.now() - started > COLLECT_BUDGET_MS) {
+      report.skippedUsers += 1;
+      continue;
+    }
+    report.users += 1;
+    const ids = [...new Set(posts.map((p) => p.zernioPostId))];
+    const rows: CachedRow[] = [];
+    for (const part of chunks(ids, IN_CHUNK)) {
+      const { data } = await admin.from("post_stats").select(ROW_COLS).in("zernio_post_id", part);
+      rows.push(...((data ?? []) as CachedRow[]));
+    }
+    try {
+      const fresh = await refreshStaleStats({ admin, key, userId, posts, rows, now, blocked });
+      report.refreshed += fresh.length;
+      for (const r of fresh) {
+        if (r.analytics_state === "ok") report.analytics = "ok";
+        if (r.comments_state === "ok") report.inbox = "ok";
+      }
+    } catch (e) {
+      console.error("stats collect user failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+    }
+  }
+  report.analytics = report.analytics ?? blocked.analytics;
+  report.inbox = report.inbox ?? blocked.inbox;
+  return report;
 }
