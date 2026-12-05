@@ -52,7 +52,7 @@ describe("следующее задание по состоянию аккаун
     expect(stripPassiveTail("Готово. Что тебе нужно дальше?")).toBe("Готово.");
   });
 
-  it("тексты заданий - на «ты», без длинного тире, «ниши», «партии» и 42 роликов", () => {
+  it("тексты заданий - на «ты», без длинного тире, «партии» и 42 роликов", () => {
     const all: string[] = [];
     for (const f of [
       { direction: false },
@@ -66,8 +66,10 @@ describe("следующее задание по состоянию аккаун
       { published: 0 },
     ])
       all.push(nextStep({ ...base, ...f }).text);
+    expect(all[0]).toMatch(/Нишу.*по желанию/s);
+    expect(all[0]).not.toMatch(/Сначала|распаков/i);
     for (const t of all) {
-      expect(t).not.toMatch(/[—–]|нишa|ниша|парти[яи]|42/i);
+      expect(t).not.toMatch(/[—–]|парти[яи]|42/i);
       expect(t).not.toMatch(/\bвы\b|\bвам\b|\bваш/i);
     }
   });

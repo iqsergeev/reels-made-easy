@@ -239,7 +239,7 @@ export function expressComplete(input: {
 }
 
 export const CABINET_LOCKED_RU =
-  "Сначала сделай распаковку в чате: направление, подложки, хуки и первый ролик - потом откроется весь кабинет.";
+  "Сначала сделай распаковку в чате: ниша, подложки, хуки и первый ролик - потом откроется весь кабинет.";
 export const CABINET_LOCKED_EN =
   "Finish the unpacking in the chat first: focus, backing videos, hooks and your first reel - then the whole cabinet opens.";
 
@@ -294,9 +294,9 @@ export function expressDone(input: {
 }
 
 export const UNPACK_REQUIRED_RU =
-  "Сначала пройди экспресс-распаковку в чате: напиши, чем занимаешься, - и я подберу направление и первые хуки под тебя.";
+  "Сначала пройди экспресс-распаковку в чате: напиши, чем занимаешься, - и я подберу нишу и первые хуки под тебя.";
 export const UNPACK_REQUIRED_EN =
-  "Do the express unpacking in the chat first: tell me what you do and I'll pick your direction and first hooks.";
+  "Do the express unpacking in the chat first: tell me what you do and I'll pick your niche and first hooks.";
 
 export function unpackRequiredError(lang: "ru" | "en" = "ru") {
   return {
