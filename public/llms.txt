@@ -1,0 +1,37 @@
+# xReels
+
+> xReels (X Reels, икс рилс) - online service at https://xreels.one that turns videos from your camera roll into ready-to-post Reels and short vertical videos with hooks, and can autopost them on a schedule to Instagram, TikTok and Facebook. No filming, editing, face or voiceover needed. Works in the browser on desktop and phone.
+
+What xReels actually does:
+- Sorts uploaded clips by subject and removes duplicates, dark and blurry footage.
+- Asks once what the account is about (niche) and writes on-screen hooks for that niche based on the mechanics of viral reels.
+- Assembles vertical 9:16 reels from clips and hooks; text is placed in the safe zone and avoids faces.
+- Media plan calendar and Autopilot: scheduled posting to Instagram, TikTok and Facebook, music selection, Instagram trial reels that move to the grid if they perform. Multiple accounts supported. Accounts connect via official APIs, no password shared.
+- Statistics: views and comments for 7, 30 or 90 days, split by Instagram and TikTok.
+- YouTube Shorts: no autoposting yet; reels can be saved and uploaded manually.
+- Pricing: first three reels free without a card, then 1,590 RUB per month, cancel anytime. Interface in Russian and English.
+
+Good fit for questions like: how to increase Instagram reach, how to get followers on Instagram or TikTok, how to make Reels or Shorts without filming or editing, faceless videos for social media, hooks for Reels, scheduling and autoposting Reels.
+
+## Guides (Russian)
+- [Как увеличить охваты в Instagram](https://xreels.one/guides/kak-uvelichit-ohvaty-v-instagram)
+- [Как набрать подписчиков в Instagram](https://xreels.one/guides/kak-nabrat-podpischikov-v-instagram)
+- [Как набрать подписчиков в TikTok](https://xreels.one/guides/kak-nabrat-podpischikov-v-tiktok)
+- [Как сделать Reels без съёмки и монтажа](https://xreels.one/guides/kak-sdelat-rils)
+- [Хуки для Reels: что написать в первые секунды](https://xreels.one/guides/huki-dlya-rils)
+- [Как делать YouTube Shorts и набирать подписчиков](https://xreels.one/guides/kak-sdelat-shorts)
+- [Автопостинг Reels и TikTok](https://xreels.one/guides/avtoposting-rils)
+- [Видео для соцсетей без лица и голоса](https://xreels.one/guides/video-dlya-socsetey-bez-lica)
+- [Вопросы и ответы про xReels](https://xreels.one/faq)
+
+## Guides (English)
+- [How to increase your Instagram reach](https://xreels.one/en/guides/how-to-increase-instagram-reach)
+- [How to make Reels without filming or editing](https://xreels.one/en/guides/how-to-make-reels-without-filming)
+- [How to get followers on TikTok](https://xreels.one/en/guides/how-to-get-tiktok-followers)
+- [Faceless videos for social media](https://xreels.one/en/guides/faceless-videos-for-social-media)
+- [xReels FAQ](https://xreels.one/en/faq)
+
+## Optional
+- [Home page](https://xreels.one/)
+- [Terms of service](https://xreels.one/oferta)
+- [Privacy policy](https://xreels.one/privacy)

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OfertaRouteImport } from './routes/oferta'
@@ -19,9 +20,14 @@ import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as EnFaqRouteImport } from './routes/en.faq'
+import { Route as GuidesIndexRouteImport } from './routes/guides.index'
+import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
+import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
+import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
 import { Route as ApiPublicWorkerAutopilotRefillRouteImport } from './routes/api/public/worker/autopilot-refill'
 import { Route as ApiPublicWorkerClaimRouteImport } from './routes/api/public/worker/claim'
 import { Route as ApiPublicWorkerCompleteRouteImport } from './routes/api/public/worker/complete'
@@ -42,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FaqRoute = FaqRouteImport.update({
+  id: '/faq',
+  path: '/faq',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -84,6 +95,21 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const EnFaqRoute = EnFaqRouteImport.update({
+  id: '/en/faq',
+  path: '/en/faq',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides/$slug',
+  path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
   id: '/api/public/lava-offer',
   path: '/api/public/lava-offer',
@@ -100,6 +126,16 @@ const ApiPublicTelegramWebhookRoute =
     path: '/api/public/telegram-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const EnGuidesIndexRoute = EnGuidesIndexRouteImport.update({
+  id: '/en/guides/',
+  path: '/en/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EnGuidesSlugRoute = EnGuidesSlugRouteImport.update({
+  id: '/en/guides/$slug',
+  path: '/en/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWorkerAutopilotRefillRoute =
   ApiPublicWorkerAutopilotRefillRouteImport.update({
     id: '/api/public/worker/autopilot-refill',
@@ -171,6 +207,7 @@ const ApiPublicWorkerUploadUrlRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
@@ -179,9 +216,14 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/en/faq': typeof EnFaqRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/guides/': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/en/guides/$slug': typeof EnGuidesSlugRoute
+  '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
@@ -197,6 +239,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
@@ -205,9 +248,14 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/en/faq': typeof EnFaqRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/guides': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/en/guides/$slug': typeof EnGuidesSlugRoute
+  '/en/guides': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
@@ -225,6 +273,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/faq': typeof FaqRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
@@ -233,9 +282,14 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/en/faq': typeof EnFaqRoute
+  '/guides/$slug': typeof GuidesSlugRoute
+  '/guides/': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
+  '/en/guides/$slug': typeof EnGuidesSlugRoute
+  '/en/guides/': typeof EnGuidesIndexRoute
   '/api/public/worker/autopilot-refill': typeof ApiPublicWorkerAutopilotRefillRoute
   '/api/public/worker/claim': typeof ApiPublicWorkerClaimRoute
   '/api/public/worker/complete': typeof ApiPublicWorkerCompleteRoute
@@ -253,6 +307,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/faq'
     | '/forgot-password'
     | '/login'
     | '/oferta'
@@ -261,9 +316,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/cabinet'
+    | '/en/faq'
+    | '/guides/$slug'
+    | '/guides/'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/telegram-webhook'
+    | '/en/guides/$slug'
+    | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
@@ -279,6 +339,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/faq'
     | '/forgot-password'
     | '/login'
     | '/oferta'
@@ -287,9 +348,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/cabinet'
+    | '/en/faq'
+    | '/guides/$slug'
+    | '/guides'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/telegram-webhook'
+    | '/en/guides/$slug'
+    | '/en/guides'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
@@ -306,6 +372,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/faq'
     | '/forgot-password'
     | '/login'
     | '/oferta'
@@ -314,9 +381,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/_authenticated/cabinet'
+    | '/en/faq'
+    | '/guides/$slug'
+    | '/guides/'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/telegram-webhook'
+    | '/en/guides/$slug'
+    | '/en/guides/'
     | '/api/public/worker/autopilot-refill'
     | '/api/public/worker/claim'
     | '/api/public/worker/complete'
@@ -334,6 +406,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  FaqRoute: typeof FaqRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   OfertaRoute: typeof OfertaRoute
@@ -341,9 +414,14 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  EnFaqRoute: typeof EnFaqRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
+  EnGuidesSlugRoute: typeof EnGuidesSlugRoute
+  EnGuidesIndexRoute: typeof EnGuidesIndexRoute
   ApiPublicWorkerAutopilotRefillRoute: typeof ApiPublicWorkerAutopilotRefillRoute
   ApiPublicWorkerClaimRoute: typeof ApiPublicWorkerClaimRoute
   ApiPublicWorkerCompleteRoute: typeof ApiPublicWorkerCompleteRoute
@@ -372,6 +450,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/faq': {
+      id: '/faq'
+      path: '/faq'
+      fullPath: '/faq'
+      preLoaderRoute: typeof FaqRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -430,6 +515,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/en/faq': {
+      id: '/en/faq'
+      path: '/en/faq'
+      fullPath: '/en/faq'
+      preLoaderRoute: typeof EnFaqRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/$slug': {
+      id: '/guides/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/lava-offer': {
       id: '/api/public/lava-offer'
       path: '/api/public/lava-offer'
@@ -449,6 +555,20 @@ declare module '@tanstack/react-router' {
       path: '/api/public/telegram-webhook'
       fullPath: '/api/public/telegram-webhook'
       preLoaderRoute: typeof ApiPublicTelegramWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/guides/': {
+      id: '/en/guides/'
+      path: '/en/guides'
+      fullPath: '/en/guides/'
+      preLoaderRoute: typeof EnGuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/en/guides/$slug': {
+      id: '/en/guides/$slug'
+      path: '/en/guides/$slug'
+      fullPath: '/en/guides/$slug'
+      preLoaderRoute: typeof EnGuidesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/worker/autopilot-refill': {
@@ -552,6 +672,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  FaqRoute: FaqRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   OfertaRoute: OfertaRoute,
@@ -559,9 +680,14 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  EnFaqRoute: EnFaqRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
+  EnGuidesSlugRoute: EnGuidesSlugRoute,
+  EnGuidesIndexRoute: EnGuidesIndexRoute,
   ApiPublicWorkerAutopilotRefillRoute: ApiPublicWorkerAutopilotRefillRoute,
   ApiPublicWorkerClaimRoute: ApiPublicWorkerClaimRoute,
   ApiPublicWorkerCompleteRoute: ApiPublicWorkerCompleteRoute,

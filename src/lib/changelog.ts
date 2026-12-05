@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.205",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Появились статьи про охваты, подписчиков, Reels, Shorts и хуки, а ещё страница вопросов и ответов про xReels - их легко найти через поиск",
+      ],
+      en: [
+        "New guides on reach, followers, Reels, Shorts and hooks, plus an xReels FAQ page - easy to find through search",
+      ],
+    },
+  },
+  {
     version: "1.203",
     date: "2026-12-05",
     bullets: {

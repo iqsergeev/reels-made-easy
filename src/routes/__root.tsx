@@ -24,6 +24,7 @@ import { BOOT_LOADER_CSS, bootLoaderShellScript, releaseBoot } from "@/lib/boot-
 import { FAVICON_LINKS } from "@/lib/favicon";
 import { HOME_OG_IMAGE, needsShellNoIndex } from "@/lib/page-meta";
 import { resolveRequestPathname } from "@/lib/request-path";
+import { fixedLangForPath } from "@/lib/guides-meta";
 import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
 
 function NotFoundComponent() {
@@ -129,10 +130,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  const { lang, source } = Route.useLoaderData();
+  const { lang, source, pathname } = Route.useLoaderData();
+  // Статьи и FAQ написаны на одном языке, заданном адресом: <html lang> берём из адреса.
+  const htmlLang = fixedLangForPath(pathname ?? "/") ?? lang;
   return (
     // Тема как в системе или выбранная вручную: скрипт в <head> ставит её до отрисовки.
-    <html lang={lang} data-theme={DEFAULT_THEME} suppressHydrationWarning>
+    <html lang={htmlLang} data-theme={DEFAULT_THEME} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <style dangerouslySetInnerHTML={{ __html: BOOT_LOADER_CSS }} />
