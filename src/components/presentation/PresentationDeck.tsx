@@ -63,13 +63,22 @@ function Slide({
       id={`slide-${index + 1}`}
       data-slide={slide.id}
       aria-label={`${index + 1}. ${slide.label}`}
-      className={`xp-slide${isIn ? " is-in" : ""}`}
+      className={`xp-slide xp-slide--${slide.kind}${isIn ? " is-in" : ""}`}
+      data-kind={slide.kind}
       style={accentStyle(slide.accent)}
     >
       <div className="xp-inner">
         <div className="xp-copy">
-          <div className="xp-label xp-r" style={{ ["--i" as string]: 0 }}>
-            {hero ? "Презентация платформы" : slide.label}
+          {slide.kind === "addon" ? (
+            <div className="xp-kicker xp-r" style={{ ["--i" as string]: 0 }}>
+              До-продукты
+            </div>
+          ) : null}
+          <div
+            className={`xp-label${slide.kind === "product" ? " xp-badge" : slide.kind === "addon" ? " xp-badge xp-badge--addon" : ""} xp-r`}
+            style={{ ["--i" as string]: slide.kind === "addon" ? 1 : 0 }}
+          >
+            {hero ? "Презентация платформы" : slide.kind === "addon" ? "До-продукт" : slide.label}
           </div>
           {goal ? (
             <h2
@@ -276,19 +285,25 @@ export function PresentationDeck() {
       </div>
 
       <nav className="xp-dots" aria-label="Слайды" style={accentStyle(current.accent)}>
-        {PRESENTATION_SLIDES.map((slide, i) => (
-          <button
-            key={slide.id}
-            type="button"
-            className="xp-dot"
-            aria-label={`Слайд ${i + 1}: ${slide.label}`}
-            aria-current={i === active ? "true" : undefined}
-            title={slide.label}
-            onClick={() => goTo(i)}
-          >
-            <i />
-          </button>
-        ))}
+        {PRESENTATION_SLIDES.map((slide, i) => {
+          const prev = i > 0 ? PRESENTATION_SLIDES[i - 1] : null;
+          const gap = prev && prev.kind !== slide.kind;
+          const name = slide.kind === "addon" ? `До-продукт: ${slide.label}` : slide.label;
+          return (
+            <button
+              key={slide.id}
+              type="button"
+              className={`xp-dot xp-dot--${slide.kind}${gap ? " xp-dot--gap" : ""}`}
+              data-kind={slide.kind}
+              aria-label={`Слайд ${i + 1}: ${name}`}
+              aria-current={i === active ? "true" : undefined}
+              title={name}
+              onClick={() => goTo(i)}
+            >
+              <i />
+            </button>
+          );
+        })}
       </nav>
       <div className="xp-hint" aria-hidden="true">
         <kbd>←</kbd>

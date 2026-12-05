@@ -96,6 +96,32 @@
   background: var(--xp-accent);
   border-radius: 2px;
 }
+.xp-label.xp-badge {
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--xp-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--xp-accent) 14%, transparent);
+}
+.xp-label.xp-badge::before { display: none; }
+.xp-badge--addon {
+  border-radius: 6px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--xp-accent);
+}
+.xp-kicker {
+  margin: 0 0 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--xp-muted);
+}
+.xp-slide--addon {
+  border-bottom-color: color-mix(in srgb, var(--xp-accent) 35%, var(--xp-line));
+}
 .xp-title {
   margin: 0.9rem 0 0;
   font-family: var(--font-display, Inter, sans-serif);
@@ -218,6 +244,35 @@
 }
 .xp-dot:hover > i { background: #d4d4d4; }
 .xp-dot[aria-current="true"] > i { height: 1.35rem; width: 0.4rem; background: var(--xp-accent); }
+.xp-dot--addon > i {
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 2px;
+  background: transparent;
+  border: 1.5px solid #6a6a6a;
+  box-sizing: border-box;
+}
+.xp-dot--addon:hover > i { background: #d4d4d4; border-color: #d4d4d4; }
+.xp-dot--addon[aria-current="true"] > i {
+  height: 1.15rem;
+  width: 0.34rem;
+  background: var(--xp-accent);
+  border-color: var(--xp-accent);
+}
+.xp-dot--gap {
+  margin-top: 0.55rem;
+  position: relative;
+}
+.xp-dot--gap::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0.7rem;
+  height: 1px;
+  background: #3a3a3a;
+  transform: translate(-50%, -0.28rem);
+}
 .xp-dot:focus-visible { outline: 2px solid var(--xp-fg); outline-offset: -2px; border-radius: 6px; }
 .xp-hint {
   position: fixed;

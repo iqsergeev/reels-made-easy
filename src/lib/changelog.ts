@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.189",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "На странице «Презентация» инструменты отмечены как «Продукт 1-5», а кодовые слова и разбор профиля - как «До-продукты»",
+        "Порядок слайдов обновлён: генерация видео стала пятым продуктом, до-продукты стоят перед целью",
+      ],
+      en: [
+        "On the Presentation page the tools are marked as “Product 1-5”, and code words and the weekly profile review as “Add-ons”",
+        "Slide order updated: video generation is the fifth product, and the add-ons come before the goal",
+      ],
+    },
+  },
+  {
     version: "1.188",
     date: "2026-12-05",
     bullets: {
