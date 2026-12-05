@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.201",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["На главной в примере сборки карточки хуков больше не налезают друг на друга и не вылезают из плитки"],
+      en: ["On the homepage assembly demo, hook cards no longer overlap each other or spill out of their tile"],
+    },
+  },
+  {
     version: "1.200",
     date: "2026-12-05",
     bullets: {
