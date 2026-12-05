@@ -1064,7 +1064,7 @@ export const en: CabinetDict = {
     title: "Reels with hooks",
     nicheHint: (niche: string) => `We'll write hooks for your focus: ${niche}.`,
     nicheNone: "No focus picked, hooks will be general.",
-    nicheChange: "Change focus",
+    nicheChange: "Edit niche",
     picked: (n: number) => `Clips picked: ${n}. Each one becomes its own reel.`,
     needPick: 'Tick clips in "Video backgrounds" below or upload new ones.',
     overLimit: (n: number) => `Up to ${n} at a time, we'll take the first ${n}.`,

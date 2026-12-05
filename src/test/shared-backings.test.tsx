@@ -393,7 +393,7 @@ describe("GalleryHooksStep («Ролики с заголовками»)", () => 
     return onApply;
   }
 
-  it("has only the «Изменить направление» link and «Создать видео», no upload zone", () => {
+  it("has only the «Изменить нишу» link and «Создать видео», no upload zone", () => {
     renderStep();
     expect(screen.getByTestId("studio-choice")).toBeInTheDocument();
     expect(screen.queryByText(/Хуки напишем под твоё направление/)).toBeNull();

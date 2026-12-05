@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.188",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Ссылка в «Цехе» теперь называется «Изменить нишу» и ведёт на страницу «Ниша»"],
+      en: ["The link in the Workshop is now «Edit niche» and leads to the Niche page"],
+    },
+  },
+  {
     version: "1.187",
     date: "2026-12-05",
     bullets: {
