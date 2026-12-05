@@ -24,7 +24,7 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
         };
       };
     };
-    const [profile, socials, backings, batches] = await Promise.all([
+    const [profile, socials, backings, batches, bots] = await Promise.all([
       db
         .from("profiles")
         .select(
@@ -41,6 +41,10 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
         .select("object_path", { count: "exact", head: true })
         .eq("user_id", userId),
       db.from("reel_batches").select("id, kind").eq("user_id", userId).eq("status", "ready"),
+      db
+        .from("keyword_bots")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId),
     ]);
     const p = (profile.data ?? {}) as Record<string, unknown>;
     const ids = ((batches.data ?? []) as { id: string; kind?: string | null }[])
@@ -49,6 +53,7 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
     let reels = 0;
     let planned = 0;
     let published = 0;
+    let awaiting = 0;
     if (ids.length) {
       const out = await db
         .from("reel_batch_outputs")
@@ -66,6 +71,7 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
           (o.scheduled_for && Date.parse(o.scheduled_for) > now)
         )
           planned += 1;
+        else awaiting += 1;
       }
     }
     const { data: unlockedData, error: unlockedError } = await supabaseAdmin.rpc("autopilot_unlocked", { p_user: userId });
@@ -82,6 +88,8 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
       autopilotUnlocked,
       planned,
       published,
+      awaiting,
+      keywordBots: bots.error ? 0 : (bots.count ?? 0),
     };
   } catch (e) {
     console.error("account facts failed", e instanceof Error ? e.name : "error");

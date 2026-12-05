@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.181",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Помощник в «Чате» сам подсказывает следующий шаг: подложки, направление, готовые ролики, соцсети или кодовые слова - одной кнопкой",
+        "Подсказку можно скрыть, и она больше не появится; новые - не чаще раза в день",
+        "На «Не понимаю, что делать» помощник коротко объясняет «Цех», «Библиотеку» и «Медиаплан» и с чего начать",
+      ],
+      en: [
+        "The Chat assistant now suggests your next step itself: backings, focus, ready reels, socials or keywords - in one tap",
+        "You can hide a hint and it won't come back; new ones appear at most once a day",
+        "Ask «I don't know what to do» and the assistant briefly explains the Workshop, Library and Media plan and where to start",
+      ],
+    },
+  },
+  {
     version: "1.180",
     date: "2026-12-05",
     bullets: {
