@@ -53,9 +53,12 @@ export function publishIdempotencyKey(
   trialGraduation?: "MANUAL" | "SS_PERFORMANCE" | null,
   /** Не основные аккаунты (0046): свой ключ на каждый пост, иначе Zernio вернёт первый. */
   extraAccountIds?: string[] | null,
+  /** «Reels» (shareToFeed: false): другой пост, чем «Основная лента», свой ключ. */
+  reelsOnly?: boolean,
 ): string {
   const extra = extraAccountIds?.length ? `-a${[...extraAccountIds].sort().join(",")}` : "";
   const base = `${outputId}-${when ?? "now"}-${[...platforms].sort().join(",")}${extra}`;
   const withAudio = audioId ? `${base}-m${audioId}` : base;
+  if (reelsOnly) return `${withAudio}-rt`;
   return trialGraduation ? `${withAudio}-t${trialGraduation === "MANUAL" ? "m" : "a"}` : withAudio;
 }

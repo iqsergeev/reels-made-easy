@@ -771,11 +771,32 @@ export const en: CabinetDict = {
     connectedNote: "This account is shown in the profile. Autoposting to TikTok is not on yet.",
   },
 
+  videoOptions: {
+    modeTitle: "How to post",
+    musicTitle: "Music",
+    musicNone: "No music",
+    musicNoneHint: "The reel goes out with its own sound",
+    musicTrending: "Trending music",
+    musicTrendingHint: "We'll pick a track from Instagram trends",
+    musicCustom: "Your track from settings",
+    keepSound: "Keep the reel's sound",
+    buildTitle: "How to post these reels",
+    buildHint: "You can change it for each reel separately until you approve it.",
+    cardTitle: "How to post",
+    change: "Change",
+    done: "Done",
+    saved: "Saved",
+    saveError: "Couldn't save. Try again.",
+    summary: (mode: string, music: string): string => `${mode} · ${music}`,
+  },
+
   reelsMode: {
     title: "How to post Reels to Instagram",
     dialogTitle: "How to post to Instagram",
+    reels: "Reels",
+    reelsHint: "Only in the Reels tab, not on your profile grid",
     feed: "Main feed",
-    feedHint: "Followers see the reel right away, it shows on your profile",
+    feedHint: "Followers see the reel right away, it shows in Reels and on your profile",
     trial: "Trial",
     trialHint:
       "At first only people who don't follow you see it. It doesn't show on your profile or in followers' feeds",

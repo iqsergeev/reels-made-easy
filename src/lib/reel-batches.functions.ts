@@ -1,6 +1,7 @@
 import { funnelCopyKey, isFunnelSourcePath } from "./funnel-clean";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { parseVideoOptions } from "./video-mode";
 import { NICHE_IDS, type NicheId } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
@@ -78,6 +79,8 @@ const inputSchema = z.object({
         scenarioCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
         /** Готовая подпись к посту (простые ролики): хук из чата приходит вместе со своей подписью. */
         postCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
+        /** Режим выхода и музыка этого ролика («Цех», 0060). Нет - действуют значения аккаунта. */
+        videoOptions: z.unknown().optional(),
       }),
     )
     .min(1)
@@ -100,6 +103,8 @@ export type RegularBatchAsset = {
   scenarioCaption?: string | undefined;
   /** Готовая подпись к посту (простые ролики, в том числе из онбординга). */
   postCaption?: string | undefined;
+  /** Выбор ролика: режим выхода и музыка (reel_batch_assets.video_options, 0060). */
+  videoOptions?: unknown;
 };
 
 export type QueueRegularReelBatchResult =
@@ -292,8 +297,16 @@ export async function queueRegularReelBatch(args: {
     ...(optionalReward(asset.codeWordReward)
       ? { code_word_reward: optionalReward(asset.codeWordReward) }
       : {}),
+    ...(parseVideoOptions(asset.videoOptions) ? { video_options: parseVideoOptions(asset.videoOptions) } : {}),
   }));
   let { error: assetsError } = await supabase.from("reel_batch_assets").insert(rows);
+  if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "video_options" in row)) {
+    // Миграция 0060 ещё не применена: ролики собираем с настройками аккаунта.
+    console.error("reel_batch_assets.video_options missing, retrying without it");
+    ({ error: assetsError } = await supabase
+      .from("reel_batch_assets")
+      .insert(rows.map(({ video_options: _skip, ...row }) => row)));
+  }
   if (
     assetsError &&
     isMissingColumn(assetsError) &&

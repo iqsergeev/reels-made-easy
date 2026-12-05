@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { parseVideoOptions, serializeVideoOptions, type VideoOptions } from "./video-mode";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NICHE_IDS, cleanSubtype } from "./cabinet-content";
 import { ABOUT_MAX } from "./brief-infer";
@@ -269,6 +270,9 @@ const buildSchema = z.object({
   ids: z.array(ID).min(1).max(WORKSHOP_DRAFTS_MAX),
   niche: z.enum(NICHE_IDS).nullable(),
   lang: z.enum(["ru", "en"]),
+  /** Режим выхода и музыка для собираемых роликов (0060). Свой выбор заготовки - в perDraft. */
+  videoOptions: z.unknown().optional(),
+  perDraft: z.record(z.string().uuid(), z.unknown()).optional(),
 });
 
 export type WorkshopBuildResult =
@@ -324,6 +328,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     };
 
     const { queueRegularReelBatch } = await import("./reel-batches.functions");
+    const optionsFor = (id: string) => parseVideoOptions(data.perDraft?.[id]) ?? parseVideoOptions(data.videoOptions);
     let built = 0;
     // Сценарные (0057) и обычные заготовки - разные партии: у партии один вид роликов.
     const scenarioRows = rows.filter((r) => r.reel_style === "scenario");
@@ -349,6 +354,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
               contentType: r.content_type,
               hookText: cleanScenarioText(r.hook_text),
               scenarioCaption: cleanCaption(r.caption),
+              videoOptions: optionsFor(r.id),
             };
           }
           const word = r.code_word ?? "";
@@ -363,6 +369,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
             ...(word ? { codeWord: word } : {}),
             ...(word && reward ? { codeWordReward: reward } : {}),
             ...(caption ? { postCaption: caption } : {}),
+            videoOptions: optionsFor(r.id),
           };
         }),
       });
@@ -508,4 +515,43 @@ export const fillWorkshopDrafts = createServerFn({ method: "POST" })
         );
     }
     return loadDrafts(db, userId);
+  });
+
+/**
+ * Режим выхода и музыка готового ролика («Цех»): выбор человека перекрывает выбор партии и общие
+ * значения аккаунта. null - вернуться к значениям аккаунта. Только свой ролик, уже поставленный
+ * в публикацию ролик не меняется (пост в очереди остаётся как был).
+ */
+export const setReelVideoOptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({ outputId: z.string().uuid(), options: z.unknown().nullable() }).parse(d),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true; options: VideoOptions | null } | { ok: false; error: string }> => {
+    const db = await admin();
+    const { data: out } = await db
+      .from("reel_batch_outputs")
+      .select("id, batch_id, publish_status")
+      .eq("id", data.outputId)
+      .maybeSingle();
+    if (!out) return { ok: false, error: "Ролик не найден." };
+    const { data: batch } = await db
+      .from("reel_batches")
+      .select("id")
+      .eq("id", out.batch_id as string)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!batch) return { ok: false, error: "Ролик не найден." };
+    if (out.publish_status === "scheduled" || out.publish_status === "publishing" || out.publish_status === "published")
+      return { ok: false, error: "Ролик уже подтверждён, настройки не изменить." };
+    const options = serializeVideoOptions(parseVideoOptions(data.options));
+    const { error } = await db
+      .from("reel_batch_outputs")
+      .update({ video_options: options } as never)
+      .eq("id", data.outputId);
+    if (error) {
+      console.error("set video options failed", error.message);
+      return { ok: false, error: "Не получилось сохранить. Попробуй ещё раз." };
+    }
+    return { ok: true, options };
   });

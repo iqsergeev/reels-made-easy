@@ -7,7 +7,7 @@ import { canAutoScheduleOutput, publicationsFromZernioPost, replacePublications,
 import { splitIntoPosts } from "./social-accounts";
 import { isMissingColumn } from "./reel-batches.functions";
 import { hasActiveSubscription } from "./subscription";
-import { trialParams } from "./instagram-trial";
+import { effectiveMode, instagramPlan, musicSettingFor, planKeyPart } from "./video-mode";
 import { accountCovered } from "./account-addons";
 import type { HookLang } from "./cabinet-content";
 import { loadPublications, upsertPublications, updateOutputPublishStatus } from "./publish-status.server";
@@ -264,14 +264,19 @@ export async function autoScheduleFreshOutputs(p: {
   const { createVideoPost } = await import("./zernio.server");
   // Режим Reels по умолчанию из «Профиля»: пробный ролик или основная лента.
   const { loadReelsSetting } = await import("./instagram-trial.server");
-  const instagramTrial = allAccounts.some((account) => account.platform === "instagram")
-    ? trialParams((await loadReelsSetting(p.admin, p.userId)).setting)
-    : undefined;
+  const hasInstagram = allAccounts.some((account) => account.platform === "instagram");
+  const accountReels = hasInstagram ? (await loadReelsSetting(p.admin, p.userId)).setting : null;
+  // Свой выбор ролика (1.183: режим и музыка в «Цехе») перекрывает общие значения аккаунта.
+  const { loadVideoOptions } = await import("./video-options.server");
+  const videoOptions = await loadVideoOptions(p.admin, autoEligible.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })));
   const { loadAutopilotMusic, resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
   const musicSetting = (await loadAutopilotMusic(p.admin, p.userId)).setting;
   const publishTone = profile?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
   // Разнообразие музыки (0050): помним последние треки человека, не повторяем их подряд.
-  const musicHistory = musicSetting.mode === "trending" ? await loadMusicHistory(p.admin, p.userId) : null;
+  const anyTrending =
+    musicSetting.mode === "trending" ||
+    autoEligible.some((r) => videoOptions.get(r.id)?.music === "trending");
+  const musicHistory = anyTrending ? await loadMusicHistory(p.admin, p.userId) : null;
   let history = musicHistory?.history ?? [];
   const historyBefore = history;
   const musicCatalog: MusicCatalogCache = {};
@@ -309,9 +314,12 @@ export async function autoScheduleFreshOutputs(p: {
     const batchAssets = assetsByBatch.get(row.batch_id);
     const lang: HookLang = batch?.lang === "en" ? "en" : "ru";
     try {
+      const own = videoOptions.get(row.id) ?? null;
+      const rowPlan = accountReels ? instagramPlan(...((c) => [c.mode, c.graduation] as const)(effectiveMode(own, accountReels))) : null;
+      const instagramTrial = rowPlan?.trial;
       const music = await resolveAutopilotPublishMusic({
         key,
-        setting: musicSetting,
+        setting: musicSettingFor(own, musicSetting),
         instagramAccountId: ids.instagram ?? null,
         tiktokAccountId: ids.tiktok ?? null,
         index: musicIndex,
@@ -353,6 +361,9 @@ export async function autoScheduleFreshOutputs(p: {
             caption,
             scheduledFor: when,
             instagramTrial: accounts.some((acc) => acc.platform === "instagram") ? instagramTrial : undefined,
+            ...(rowPlan?.shareToFeed === false && accounts.some((acc) => acc.platform === "instagram")
+              ? { instagramShareToFeed: false as const }
+              : {}),
             ...(music.instagramAudio ? { instagramAudio: music.instagramAudio } : {}),
             ...(music.tiktokAudio ? { tiktokAudio: music.tiktokAudio } : {}),
             idempotencyKey: publishIdempotencyKey(
@@ -362,6 +373,7 @@ export async function autoScheduleFreshOutputs(p: {
               music.instagramAudio?.audioId ?? music.tiktokAudio?.musicSoundId ?? null,
               instagramTrial?.graduationStrategy ?? null,
               group.filter((acc) => !acc.primary).map((acc) => acc.id),
+              Boolean(rowPlan && accounts.some((acc) => acc.platform === "instagram") && planKeyPart(rowPlan)),
             ),
           });
           let incoming = publicationsFromZernioPost({

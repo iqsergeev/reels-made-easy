@@ -30,6 +30,10 @@ import { PublishTargetsDialog } from "./PublishTargetsDialog";
 import { errorLabels } from "./CalendarReelCard";
 import { usePublishAccess } from "./publish-access-context";
 import { useReelsModeDefault } from "./reels-mode-context";
+import { VideoOptionsPicker, useResolvedVideoOptions, useVideoSummary } from "./VideoOptionsPicker";
+import { setReelVideoOptions } from "@/lib/workshop-drafts.functions";
+import { useServerFn } from "@tanstack/react-start";
+import type { VideoOptions } from "@/lib/video-mode";
 
 const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
 
@@ -276,7 +280,13 @@ function ReadyCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState(false);
-  const reelsDefault = useReelsModeDefault();
+  const saveOptions = useServerFn(setReelVideoOptions);
+  const [own, setOwn] = useState<VideoOptions | null>(item.videoOptions ?? null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const [optionsError, setOptionsError] = useState(false);
+  const summary = useVideoSummary(own);
+  const resolved = useResolvedVideoOptions(own);
+  const accountReelsDefault = useReelsModeDefault();
   const publishAccess = usePublishAccess();
   const publications = item.publications ?? EMPTY_PUBLICATIONS;
   const locked = lockedNetworks(connected, publishAccess);
@@ -290,6 +300,24 @@ function ReadyCard({
     ? `${new Date(item.scheduledFor).toLocaleDateString(t.locale, { day: "numeric", month: "short", timeZone: "Europe/Moscow" })}, ${formatSlotTime(item.scheduledFor, t.locale)}`
     : "";
   const hook = item.hook || "";
+  // В окне «Подтвердить» режим уже выбран у самого ролика (иначе - значение аккаунта).
+  const reelsDefault =
+    accountReelsDefault || own?.mode
+      ? { mode: resolved.mode, graduation: resolved.graduation }
+      : undefined;
+
+  async function changeOptions(next: VideoOptions) {
+    const prev = own;
+    setOwn(next);
+    setOptionsError(false);
+    try {
+      const res = await saveOptions({ data: { outputId: item.id, options: next } });
+      if (!res.ok) throw new Error(res.error);
+    } catch {
+      setOwn(prev);
+      setOptionsError(true);
+    }
+  }
 
   async function approve(
     platforms: PublishNetwork[],
@@ -353,6 +381,24 @@ function ReadyCard({
             {hook}
           </p>
         )}
+        <div className="min-w-0" data-testid="workshop-reel-options">
+          <p className="break-words text-xs text-muted-foreground" data-testid="workshop-reel-options-summary">
+            {summary}
+          </p>
+          {stage === "ready" && (
+            <>
+              <button
+                type="button"
+                className="mt-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[13px] font-semibold underline underline-offset-2"
+                aria-expanded={optionsOpen}
+                onClick={() => setOptionsOpen((v) => !v)}
+                data-testid="workshop-reel-options-toggle"
+              >
+                {t.videoOptions.change}
+              </button>
+            </>
+          )}
+        </div>
         {stage === "ready" ? (
           <>
             <Button
@@ -398,6 +444,25 @@ function ReadyCard({
           </p>
         )}
       </div>
+
+      <Dialog open={optionsOpen} onOpenChange={setOptionsOpen}>
+        <DialogContent
+          className="max-h-[88dvh] w-[min(94vw,460px)] max-w-none gap-3 overflow-y-auto p-4 pt-10"
+          aria-describedby={undefined}
+          data-testid="workshop-reel-options-dialog"
+        >
+          <DialogTitle className="text-[18px]">{t.videoOptions.cardTitle}</DialogTitle>
+          <VideoOptionsPicker own={own} onChange={(next) => void changeOptions(next)} idPrefix={`reel-${item.id}`} />
+          {optionsError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t.videoOptions.saveError}
+            </p>
+          )}
+          <Button type="button" variant="hero" className="h-12 w-full rounded-xl" onClick={() => setOptionsOpen(false)}>
+            {t.videoOptions.done}
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={watching} onOpenChange={setWatching}>
         <DialogContent
