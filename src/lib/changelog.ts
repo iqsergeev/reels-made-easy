@@ -16,7 +16,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.202",
+    version: "1.201",
     date: "2026-12-05",
     bullets: {
       ru: ["На главной в примере сборки карточки хуков больше не налезают друг на друга и не вылезают из плитки"],
