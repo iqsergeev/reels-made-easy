@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LandingMedia } from "@/components/landing/LandingMedia";
-import { LANDING_SLIDER_SHOTS } from "@/lib/landing-slider";
+import { LANDING_SLIDER_SHOTS, landingSliderSrc } from "@/lib/landing-slider";
 import { useContent, visibleTourSlides } from "@/lib/landing-content";
 import { cn } from "@/lib/utils";
 
@@ -241,6 +241,8 @@ export function CabinetTour() {
         <div className="grid h-full min-h-0 w-full max-w-full [&>*]:col-start-1 [&>*]:row-start-1">
           {slides.map((s, i) => {
             const on = i === active;
+            const shot = LANDING_SLIDER_SHOTS[i];
+            if (!shot) return null;
             return (
               <div
                 key={s.tab}
@@ -252,7 +254,7 @@ export function CabinetTour() {
                   className="h-full w-auto max-w-full rounded-[1.6rem] border-[5px] border-[#1c1c1e] bg-[#1c1c1e] shadow-soft ring-1 ring-white/15 md:w-full md:rounded-[1.85rem] md:border-[6px]"
                 >
                   <img
-                    src={`/landing-slider/${LANDING_SLIDER_SHOTS[i]}.webp`}
+                    src={landingSliderSrc(shot)}
                     alt={c.tourShotAlt(s.tab)}
                     width={480}
                     height={960}

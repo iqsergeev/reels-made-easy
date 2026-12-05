@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.200",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["На скриншотах кабинета на главной в шапке макета теперь xReels"],
+      en: ["Cabinet screenshots on the homepage now show xReels in the mockup header"],
+    },
+  },
+  {
     version: "1.199",
     date: "2026-12-05",
     bullets: {
