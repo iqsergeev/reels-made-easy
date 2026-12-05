@@ -781,6 +781,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "muzyka-dlya-rils",
     lang: "ru",
+    alternate: "how-to-use-trending-audio-in-reels",
     title: "Музыка для Reels: как выбрать трек для ролика - xReels",
     description:
       "Какая музыка подходит для Reels, как выбрать трек под настроение, чтобы он не перебивал хук, и что учесть с лицензиями для бизнес-аккаунтов.",
@@ -1126,6 +1127,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "scenarii-dlya-rils",
     lang: "ru",
+    alternate: "reels-script-templates",
     title: "Сценарии для Reels: простые структуры на 15-30 секунд - xReels",
     description:
       "Простые сценарии для Reels на 15-30 секунд: структуры «польза», «список из трёх», «мини-история» и «сравнение», как написать текст по секундам.",
@@ -1194,6 +1196,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "idei-dlya-rils",
     lang: "ru",
+    alternate: "reels-ideas-when-you-have-nothing-to-film",
     title: "Идеи для Reels, если нечего снимать: 12 рабочих форматов - xReels",
     description:
       "Идеи для Reels, когда кажется, что снимать нечего: процесс работы, закулисье, советы, ответы на вопросы и другие форматы, которые собираются из кадров в галерее.",
@@ -2786,6 +2789,492 @@ const RU_GUIDES: Guide[] = [
     ],
     related: ["tekst-na-ekrane-v-rils", "montazh-rils-na-telefone", "huki-dlya-rils"],
   },
+  {
+    slug: "formaty-rils",
+    lang: "ru",
+    title: "Форматы Reels, которые проще всего повторять - xReels",
+    description:
+      "Какие форматы Reels проще всего повторять из недели в неделю: список, совет, процесс, ответ, мини-история. Как собрать из них рубрики и держать ритм без выгорания.",
+    h1: "Форматы Reels, которые проще всего повторять",
+    lead: "Регулярность держится на повторяемых форматах: ты один раз придумываешь схему ролика и дальше только подставляешь новую тему и кадры. Ниже - форматы, которые легко повторять без съёмки лица и сложного монтажа, и способ собрать из них недельную сетку.",
+    keywords: ["форматы рилс", "рубрики для рилс", "повторяемые форматы reels", "какие бывают форматы рилс"],
+    sections: [
+      {
+        h: "Зачем нужны повторяемые форматы",
+        p: [
+          "Когда у ролика есть привычная схема, его проще и быстрее собирать, а зрителю проще узнавать твои рубрики. Постоянный формат с новой темой снимает вопрос «что выкладывать сегодня».",
+        ],
+      },
+      {
+        h: "Форматы, которые просто повторять",
+        list: [
+          "Список из трёх: хук с числом, три коротких пункта, итог.",
+          "Совет в одну строку: один кадр и одна полезная мысль.",
+          "Процесс: показываешь, как делаешь что-то, короткими подписями.",
+          "Ответ на вопрос: вопрос в хуке, короткий ответ в тексте.",
+          "Мини-история: завязка, поворот, вывод.",
+          "Подборка: что почитать, куда сходить, чем пользуешься.",
+          "Выбор: два подхода и твой вывод.",
+        ],
+      },
+      {
+        h: "Как собрать рубрики и недельную сетку",
+        list: [
+          "Выбери два-четыре формата, которые подходят твоей теме.",
+          "Дай каждому название и закрепи за днём недели.",
+          "Для каждого формата заведи список тем на несколько недель вперёд.",
+          "Меняй кадры и формулировки, но не саму схему.",
+        ],
+      },
+      {
+        h: "Когда формат пора менять",
+        p: [
+          "Если ролики одного формата стали набирать заметно меньше, не отказывайся от схемы сразу. Сначала поменяй хук и кадры. Если не помогло, добавь рядом новый формат и сравни результаты в статистике.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает ролики по повторяемой схеме: кадр из галереи плюс хук, написанный под твою нишу, текст стоит в безопасной зоне. Автопилот расставляет ролики по календарю, а «Статистика» показывает, какие из них набирают больше просмотров и комментариев за 7, 30 или 90 дней.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Сколько форматов нужно для регулярных публикаций?",
+        a: "Хватит двух-четырёх. Главное, чтобы у каждого была понятная схема и список тем.",
+      },
+      {
+        q: "Не наскучит ли зрителям повторяющийся формат?",
+        a: "Если меняются тема, кадры и хуки, повтор схемы работает как узнаваемая рубрика. Следи за статистикой и добавляй новый формат, когда интерес падает.",
+      },
+      {
+        q: "Нужно ли показывать лицо в этих форматах?",
+        a: "Нет. Все они собираются из кадров и текста на экране.",
+      },
+      {
+        q: "Как выбрать формат под свою нишу?",
+        a: "Начни с тех, которые отвечают на вопросы твоей аудитории: советы, ответы, процесс. Проверь два-три формата и оставь те, что работают лучше.",
+      },
+    ],
+    related: ["scenarii-dlya-rils", "idei-dlya-rils", "kak-chasto-vykladyvat-rils"],
+  },
+  {
+    slug: "primery-hukov-dlya-rils",
+    lang: "ru",
+    alternate: "hook-examples-for-reels",
+    title: "Примеры хуков для Reels: готовые формулировки по типам - xReels",
+    description:
+      "Готовые примеры хуков для Reels и TikTok по типам: вопрос, узнавание, обещание пользы, интрига, список. Как подстроить формулировку под свою нишу и не обмануть зрителя.",
+    h1: "Примеры хуков для Reels",
+    lead: "Хуку проще научиться на примерах. Ниже - готовые формулировки по типам, которые можно взять за основу и подставить свою тему. Главное правило одно: хук должен обещать то, что ролик действительно даёт.",
+    keywords: ["примеры хуков для рилс", "хуки для reels примеры", "готовые хуки для рилс", "фразы для начала рилс"],
+    sections: [
+      {
+        h: "Хуки-вопросы",
+        list: [
+          "«Ты всё ещё делаешь это вручную?»",
+          "«Почему ролики не набирают просмотры, хотя ты стараешься?»",
+          "«Что ты делаешь в первые секунды ролика?»",
+        ],
+      },
+      {
+        h: "Хуки на узнавание",
+        list: [
+          "«Если ты тоже откладываешь съёмку до последнего - это про тебя»",
+          "«Знакомо, когда в галерее сто видео, а выложить нечего?»",
+          "«Для тех, кто никак не начнёт вести блог»",
+        ],
+      },
+      {
+        h: "Хуки с обещанием пользы",
+        list: [
+          "«Три приёма, как сделать ролик за вечер»",
+          "«Как собрать контент на неделю из старых видео»",
+          "«Одна привычка, которая упрощает регулярность»",
+        ],
+      },
+      {
+        h: "Хуки-интрига",
+        list: [
+          "«Почему я перестал снимать лицо и что из этого вышло»",
+          "«Эту ошибку делают почти все новички»",
+          "«Что я меняю в роликах после каждой публикации»",
+        ],
+      },
+      {
+        h: "Как адаптировать пример под себя",
+        p: [
+          "Возьми пример и замени тему и слова на те, которыми говорит твоя аудитория. Проверь, что ролик правда даёт обещанное, и сократи хук до строки, которую можно прочитать за пару секунд.",
+          "Не обещай результат, которого не можешь гарантировать: для ниш про здоровье, право и психологию формулируй хуки как вопрос или тему, а не как обещание.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels пишет хуки под твою нишу по механикам роликов, которые набирают просмотры, и ставит их на кадры в безопасной зоне. Один кадр с разными хуками даёт несколько вариантов, а ты выбираешь, какие оставить.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Можно ли использовать готовые хуки без изменений?",
+        a: "Лучше подстроить: замени тему и слова на те, которыми говорит твоя аудитория, и проверь, что ролик оправдывает обещание.",
+      },
+      {
+        q: "Сколько слов должно быть в хуке?",
+        a: "Столько, чтобы прочитать за пару секунд: одна строка и одна мысль.",
+      },
+      {
+        q: "Какой тип хука работает лучше всего?",
+        a: "Универсального ответа нет. Проверь несколько типов на одном кадре и сравни результаты.",
+      },
+      {
+        q: "Как не обмануть зрителя хуком?",
+        a: "Давай в ролике то, что обещано в начале. Хук, который не оправдан, снижает доверие.",
+      },
+    ],
+    related: ["huki-dlya-rils", "pochemu-huk-ne-srabatyvaet", "scenarii-dlya-rils"],
+  },
+  {
+    slug: "huki-dlya-ekspertov",
+    lang: "ru",
+    title: "Хуки для экспертов и блогов услуг: как писать - xReels",
+    description:
+      "Как писать хуки эксперту и мастеру услуг: говорить о проблеме клиента, а не о себе, показывать пользу и не обещать результат. Формулы и примеры для Reels.",
+    h1: "Хуки для экспертов и блогов услуг",
+    lead: "Хук эксперта работает, когда начинается с проблемы или вопроса клиента, а не с рассказа о себе. Зритель должен за секунду понять, что это про него и что он получит. Ниже - схемы формулировок, которые подходят для блогов услуг, и граница, за которую не стоит заходить.",
+    keywords: ["хуки для экспертов", "хуки для блога услуг", "заголовки для рилс эксперта", "как писать хуки эксперту"],
+    sections: [
+      {
+        h: "Начинай с клиента, а не с себя",
+        p: [
+          "Фраза «Я консультирую по…» не объясняет зрителю, зачем смотреть. Фраза с вопросом или ситуацией клиента сразу показывает, что ролик про него: «Не знаешь, с чего начать?» или «Часто слышу этот вопрос».",
+        ],
+      },
+      {
+        h: "Схемы хуков для экспертов",
+        list: [
+          "Вопрос клиента: «Как понять, что пора…?»",
+          "Частая ошибка: «Что чаще всего упускают, когда…»",
+          "Простое объяснение: «Что на самом деле значит…»",
+          "Выбор: «На что обратить внимание перед тем, как…»",
+          "Закулисье: «Как проходит моя работа над…»",
+        ],
+      },
+      {
+        h: "Как говорить о результате без обещаний",
+        list: [
+          "Говори о том, что объяснишь в ролике, а не о гарантированном итоге.",
+          "Не называй сроки и цифры, если не можешь их подтвердить.",
+          "В нишах про здоровье, право и психологию давай общую информацию и не обещай результат.",
+        ],
+      },
+      {
+        h: "Как проверить хук",
+        p: [
+          "Прочитай его глазами клиента: понятно ли, о чём ролик, и хочется ли досмотреть. Затем проверь, оправдывает ли ролик обещание. Сравни два-три варианта на одном кадре и оставь тот, что набирает больше просмотров.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "Ты один раз указываешь нишу, и xReels пишет хуки под неё: по механикам роликов, которые набирают просмотры. Перед публикацией стоит перечитать хуки и поправить тон под себя, особенно если в твоей нише важна аккуратность формулировок.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "С чего начинать хук эксперту?",
+        a: "С вопроса или ситуации клиента. Так зритель сразу понимает, что ролик про него.",
+      },
+      {
+        q: "Можно ли обещать результат в хуке?",
+        a: "Лучше нет. Говори о том, что объяснишь в ролике. Для ниш про здоровье, право и психологию это особенно важно.",
+      },
+      {
+        q: "Как сделать хук без громких слов?",
+        a: "Используй спокойный вопрос или простое объяснение. Громкие слова нужны не всегда.",
+      },
+      {
+        q: "Как понять, какой хук лучше?",
+        a: "Выпусти несколько вариантов на одном кадре и сравни просмотры и комментарии.",
+      },
+    ],
+    related: ["huki-dlya-rils", "kak-sdelat-rils-dlya-biznesa", "primery-hukov-dlya-rils"],
+  },
+  {
+    slug: "pochemu-huk-ne-srabatyvaet",
+    lang: "ru",
+    title: "Почему хук не срабатывает и как его проверить - xReels",
+    description:
+      "Почему хук не удерживает зрителя: он размытый, длинный, не про аудиторию или не оправдан роликом. Чек-лист, как проверить хук и улучшить его на практике.",
+    h1: "Почему хук не срабатывает",
+    lead: "Если ролик не досматривают, в первую очередь проверь хук. Чаще всего он размыт, слишком длинный, говорит не о том, что волнует аудиторию, или обещает больше, чем даёт ролик. Хорошая новость: хук исправляется быстрее всего остального.",
+    keywords: ["почему хук не работает", "хук не срабатывает", "как проверить хук", "плохой хук рилс"],
+    sections: [
+      {
+        h: "Основные причины",
+        list: [
+          "Хук размытый: непонятно, о чём ролик.",
+          "Слишком длинный: его не успевают прочитать.",
+          "Говорит о тебе, а не о зрителе.",
+          "Обещает больше, чем ролик: зритель уходит разочарованным.",
+          "Не попадает в тему аудитории.",
+          "Плохо читается: мелкий текст или текст у края экрана.",
+        ],
+      },
+      {
+        h: "Как проверить хук",
+        list: [
+          "Прочитай его вслух за пару секунд: если не успел, сократи.",
+          "Спроси себя: понятно ли, о чём ролик и для кого.",
+          "Проверь, что текст крупный и стоит в безопасной зоне.",
+          "Покажи хук человеку из своей аудитории и спроси, что он ожидает увидеть.",
+        ],
+      },
+      {
+        h: "Как исправить",
+        list: [
+          "Сократи хук до одной строки.",
+          "Назови боль или желание аудитории, а не свою услугу.",
+          "Убери обещания, которые ролик не выполняет.",
+          "Выпусти два-три варианта на одном кадре и сравни.",
+        ],
+      },
+      {
+        h: "Как понять, что стало лучше",
+        p: [
+          "Сравни, как досматривают ролики с разными хуками. Один ролик ничего не доказывает: нужна серия. Если после правок ролики стали удерживать лучше, закрепи формулировку и пробуй такие же схемы в новых темах.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels пишет хуки под твою нишу и ставит их в безопасную зону экрана, чтобы текст читался. Один кадр с несколькими хуками - это готовый тест вариантов, результаты которого видны в «Статистике» за 7, 30 или 90 дней.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Как понять, что дело именно в хуке?",
+        a: "Если ролик не досматривают с самого начала, проблема чаще в хуке. Проверь его читаемость и обещание.",
+      },
+      {
+        q: "Сколько вариантов хука пробовать?",
+        a: "Два-три на одном кадре обычно хватает, чтобы увидеть разницу. Оценивай серию, а не один ролик.",
+      },
+      {
+        q: "Нужен ли хук, если я говорю в кадре?",
+        a: "Да: многие смотрят без звука, и хук текстом сразу объясняет, зачем смотреть.",
+      },
+      {
+        q: "Можно ли менять хук у уже выложенного ролика?",
+        a: "Проще выпустить новую версию с другим хуком, чем править опубликованный ролик.",
+      },
+    ],
+    related: ["huki-dlya-rils", "primery-hukov-dlya-rils", "rils-ne-nabiraet-prosmotry"],
+  },
+  {
+    slug: "trendy-v-rils",
+    lang: "ru",
+    title: "Как использовать тренды в Reels, не копируя чужие ролики - xReels",
+    description:
+      "Как использовать тренды в Reels и не превращаться в копию: брать механику, а не содержание, подстраивать под свою тему и вовремя отказываться от устаревших трендов.",
+    h1: "Как использовать тренды в Reels",
+    lead: "Тренд можно использовать, не копируя чужой ролик: возьми механику - структуру, ритм или формат - и наполни её своей темой. Так ролик остаётся твоим и при этом узнаваем. Ниже - как выбрать тренд и когда лучше пропустить.",
+    keywords: ["тренды рилс", "как использовать тренды в рилс", "тренды reels", "как не копировать чужие рилс"],
+    sections: [
+      {
+        h: "Механика тренда, а не копия",
+        p: [
+          "Любой тренд состоит из механики и содержания. Механика - это структура, ритм, формат подачи. Содержание - конкретная тема и кадры. Бери механику и подставляй своё содержание: так получается ролик про твою нишу, а не повторение чужого.",
+        ],
+      },
+      {
+        h: "Как выбрать тренд",
+        list: [
+          "Подходит ли он твоей теме и аудитории без натяжки.",
+          "Можно ли повторить его своими кадрами.",
+          "Не противоречит ли он твоей подаче и ценностям.",
+          "Не слишком ли он устарел: тренды быстро надоедают.",
+        ],
+      },
+      {
+        h: "Как встроить тренд в свой контент",
+        list: [
+          "Сохрани свой хук и тему: тренд - это оболочка.",
+          "Адаптируй формат под свою нишу, а не наоборот.",
+          "Не забывай про пользу: ролик должен давать зрителю что-то кроме узнавания.",
+          "Проверь результат и повторяй, если сработало.",
+        ],
+      },
+      {
+        h: "Когда лучше пропустить тренд",
+        p: [
+          "Если тренд не подходит теме, требует съёмки, которой ты не хочешь, или привязан к чужим правам, лучше пропустить. Регулярный полезный контент работает дольше, чем погоня за каждой волной.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels не отслеживает тренды и не подбирает их за тебя. Он помогает с регулярностью: пишет хуки под твою нишу по механикам роликов, которые набирают просмотры, и собирает ролики из твоих кадров. Если хочешь использовать конкретный тренд, собери ролик и доработай его вручную.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Нужно ли следовать всем трендам?",
+        a: "Нет. Выбирай те, что подходят твоей теме и аудитории. Регулярный полезный контент важнее погони за модой.",
+      },
+      {
+        q: "Как использовать тренд и не копировать чужой ролик?",
+        a: "Возьми механику - формат и ритм - и наполни её своей темой и своими кадрами.",
+      },
+      {
+        q: "Как понять, что тренд устарел?",
+        a: "Если ролики в нём стали однотипными и в ленте их слишком много, пора брать что-то новое или пропустить.",
+      },
+      {
+        q: "Подбирает ли xReels тренды?",
+        a: "Нет. xReels собирает ролики и пишет хуки под нишу, а выбор тренда остаётся за тобой.",
+      },
+    ],
+    related: ["formaty-rils", "kak-nayti-trendy-dlya-rils", "huki-dlya-rils"],
+  },
+  {
+    slug: "trendovye-zvuki-v-tiktok",
+    lang: "ru",
+    title: "Трендовые звуки в TikTok: как использовать их в своих роликах - xReels",
+    description:
+      "Как использовать трендовые звуки в TikTok: где их искать, как выбрать подходящий, как не потерять смысл ролика и что учесть с правами на музыку.",
+    h1: "Трендовые звуки в TikTok",
+    lead: "Трендовый звук в TikTok может помочь ролику вписаться в популярный формат, но не заменяет хук и смысл. Выбирай звук, который подходит теме, а не просто популярен, и проверь, можно ли им пользоваться на твоём аккаунте.",
+    keywords: ["трендовые звуки тикток", "популярная музыка тикток", "как найти тренд звук", "звуки для тикток"],
+    sections: [
+      {
+        h: "Что такое трендовый звук",
+        p: [
+          "Это трек или фрагмент, который в данный момент используют в большом числе роликов. Люди узнают такие звуки, поэтому ролик с ним ощущается знакомым. Но узнаваемость не гарантирует охваты: решает, как зрители смотрят сам ролик.",
+        ],
+      },
+      {
+        h: "Как найти трендовые звуки",
+        list: [
+          "Смотри ленту рекомендаций и обращай внимание на повторяющиеся звуки.",
+          "Открывай страницу звука в приложении, чтобы увидеть ролики с ним.",
+          "Сохраняй подходящие звуки в избранное, чтобы вернуться к ним позже.",
+        ],
+      },
+      {
+        h: "Как выбрать звук под свою тему",
+        list: [
+          "Настроение звука должно подходить кадрам и теме.",
+          "Звук не должен перебивать текст на экране.",
+          "Если тема серьёзная, популярный весёлый трек может выглядеть странно.",
+          "Не используй звук ради звука: ролик должен давать пользу.",
+        ],
+      },
+      {
+        h: "Права и ограничения",
+        p: [
+          "Доступность музыки зависит от типа аккаунта и региона: у бизнес-аккаунтов библиотека может быть ограничена. Проверь в приложении, какие звуки можно использовать. Не загружай чужие треки без прав.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "Автопилот xReels подбирает музыку при публикации и ставит ролики по календарю, в том числе в TikTok. Конкретные трендовые звуки сервис не подбирает: если нужен определённый звук, опубликуй ролик вручную и выбери его в приложении.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Помогают ли трендовые звуки набрать просмотры?",
+        a: "Иногда помогают вписаться в формат, но гарантии нет. Решает то, как зрители смотрят ролик.",
+      },
+      {
+        q: "Где искать трендовые звуки?",
+        a: "В ленте рекомендаций и на страницах звуков в приложении. Сохраняй подходящие в избранное.",
+      },
+      {
+        q: "Почему у бизнес-аккаунта нет некоторых звуков?",
+        a: "Библиотека музыки для бизнес-аккаунтов может быть ограничена. Проверь доступные звуки в приложении.",
+      },
+      {
+        q: "Подбирает ли xReels трендовые звуки?",
+        a: "Автопилот подбирает музыку при публикации, но не конкретные трендовые звуки. Для нужного звука опубликуй ролик вручную.",
+      },
+    ],
+    related: ["muzyka-dlya-rils", "trendy-v-rils", "kak-nabrat-podpischikov-v-tiktok"],
+  },
+  {
+    slug: "kak-nayti-trendy-dlya-rils",
+    lang: "ru",
+    title: "Как находить тренды для Reels и TikTok - xReels",
+    description:
+      "Как находить тренды для Reels и TikTok: смотреть ленту рекомендаций, страницы звуков и форматы в своей нише, вести подборку и вовремя отсеивать лишнее.",
+    h1: "Как находить тренды для Reels и TikTok",
+    lead: "Тренды находят не поиском по одному списку, а регулярным вниманием: смотришь рекомендации, замечаешь повторяющиеся форматы и звуки, ведёшь подборку. Дальше выбираешь те, что подходят твоей теме. Ниже - простой порядок.",
+    keywords: ["как найти тренды для рилс", "как искать тренды тикток", "тренды для reels", "где смотреть тренды"],
+    sections: [
+      {
+        h: "Где смотреть тренды",
+        list: [
+          "Лента рекомендаций: что повторяется в роликах подряд.",
+          "Страницы звуков: какие ролики используют популярный звук.",
+          "Аккаунты в твоей нише: какие форматы они пробуют.",
+          "Комментарии и сохранения: что людям интересно повторять.",
+        ],
+      },
+      {
+        h: "Как вести подборку",
+        p: [
+          "Заведи заметку или папку, куда ты сохраняешь ролики с интересными форматами и звуками. Раз в неделю просматривай подборку и отмечай, что подходит твоей теме.",
+        ],
+      },
+      {
+        h: "Как отсеять лишнее",
+        list: [
+          "Подходит ли тренд твоей теме без натяжки.",
+          "Можно ли повторить его своими кадрами.",
+          "Не слишком ли он избит: если в ленте его слишком много, лучше пропустить.",
+          "Соответствует ли он твоей подаче.",
+        ],
+      },
+      {
+        h: "Как проверить, что тренд работает для тебя",
+        p: [
+          "Выпусти один-два ролика в тренде и сравни со своими обычными. Если разница заметна, добавь тренд в рубрики. Если нет, не гонись за ним и возвращайся к своим форматам.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels не ищет тренды за тебя. Он помогает держать регулярность, пока ты их отбираешь: пишет хуки под твою нишу по механикам роликов, которые набирают просмотры, собирает ролики из кадров галереи и публикует их по календарю в Instagram, TikTok и Facebook.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Как найти тренд в своей нише?",
+        a: "Смотри ленту рекомендаций и аккаунты своей темы, отмечай повторяющиеся форматы и звуки.",
+      },
+      {
+        q: "Как часто смотреть тренды?",
+        a: "Раз в неделю достаточно. Ведёшь подборку, просматриваешь и отбираешь подходящее.",
+      },
+      {
+        q: "Нужно ли использовать каждый найденный тренд?",
+        a: "Нет. Выбирай те, что подходят теме и подаче. Остальные пропускай.",
+      },
+      {
+        q: "Показывает ли xReels тренды?",
+        a: "Нет. Выбор трендов остаётся за тобой, а xReels помогает с регулярностью и хуками.",
+      },
+    ],
+    related: ["trendy-v-rils", "trendovye-zvuki-v-tiktok", "formaty-rils"],
+  },
 ];
 
 const EN_GUIDES: Guide[] = [
@@ -3942,6 +4431,295 @@ const EN_GUIDES: Guide[] = [
       },
     ],
     related: ["reels-hooks", "how-to-edit-reels-on-phone", "how-to-make-reels-without-filming"],
+  },
+  {
+    slug: "reels-script-templates",
+    lang: "en",
+    alternate: "scenarii-dlya-rils",
+    title: "Reels script templates for 15-30 second videos - xReels",
+    description:
+      "Simple script templates for 15 to 30 second Reels: value, list of three, mini story and comparison. How to write on-screen text by the second, with no face or voiceover.",
+    h1: "Reels script templates for 15-30 second videos",
+    lead: "A script for a short video is not a long text but a structure of three parts: a hook, the point and a short ending. Below are a few simple templates for 15 to 30 seconds that work for videos with no face or voiceover too: on-screen text replaces speech.",
+    keywords: ["reels script templates", "reels script ideas", "short video script", "how to write a reels script"],
+    sections: [
+      {
+        h: "The base structure: hook, point, ending",
+        p: [
+          "The hook takes the first seconds and explains why to watch. The point is the main part where you deliver what you promised. The ending is a short takeaway or call to action: save, follow, or leave a keyword.",
+          "Timing is a guide, not a rule: the hook in the first one or two seconds, the point until the last two or three, the ending in what remains.",
+        ],
+      },
+      {
+        h: "Four simple templates",
+        list: [
+          "Value: a hook with a promise, one tip or technique, a prompt to save.",
+          "List of three: a hook with a number, three short items, a one-line takeaway.",
+          "Mini story: the setup in the hook, a turn in the middle, a conclusion at the end.",
+          "Comparison: «what people usually do» and «what works better», a short conclusion.",
+        ],
+      },
+      {
+        h: "How to write on-screen text",
+        list: [
+          "One thought per shot: short and large, readable in a couple of seconds.",
+          "Write the way you speak: no jargon and no long sentences.",
+          "Keep the text in the safe zone, away from the screen edges.",
+          "Change the shot or the text often enough that nothing drags.",
+        ],
+      },
+      {
+        h: "A script with no face and no voice",
+        p: [
+          "A reel can be a good shot and a few lines on screen. The first line is the hook, the second is the point, the third is the ending. You need neither to speak nor to show your face.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels writes hooks for your niche and builds ready 9:16 reels with text in the safe zone. One clip with several hooks gives several reels, and you choose which to keep and put on the calendar.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "How long should a Reels script be?",
+        a: "For 15 to 30 seconds a few short lines are enough: a hook, the point and an ending. The shorter the reel, the easier it is to finish.",
+      },
+      {
+        q: "Do I need a voice for a script to work?",
+        a: "No. The message can be carried by on-screen text and shots, with no face or voiceover.",
+      },
+      {
+        q: "What if I have no ideas?",
+        a: "Pick a template and fill in your topic: value, list of three, mini story or comparison. Take topics from questions your customers ask.",
+      },
+      {
+        q: "How do I know a script works?",
+        a: "Post several versions with different hooks and compare views and comments. A pattern shows up across a series, not in one reel.",
+      },
+    ],
+    related: ["reels-hooks", "how-to-make-reels-without-filming", "faceless-videos-for-social-media"],
+  },
+  {
+    slug: "reels-ideas-when-you-have-nothing-to-film",
+    lang: "en",
+    alternate: "idei-dlya-rils",
+    title: "Reels ideas when you have nothing to film - xReels",
+    description:
+      "Reels ideas for days when you feel there is nothing to film: process, behind the scenes, tips, answers and more. Formats you can build from clips already in your camera roll.",
+    h1: "Reels ideas when you have nothing to film",
+    lead: "When it feels like there is nothing to film, your camera roll usually holds more than you think. Reels can be built from clips you already have: the shot is the background, and the text on screen carries the meaning. Here are formats that work with everyday footage.",
+    keywords: ["reels ideas when you have nothing to film", "what to post on reels", "reels content ideas", "reels ideas for beginners"],
+    sections: [
+      {
+        h: "Ideas you can build from your camera roll",
+        list: [
+          "Process: how you work, cook, make or check something, with no on-camera explanation.",
+          "Behind the scenes: your workspace and preparation, what usually stays off camera.",
+          "One-line tip: a single shot and one useful thought as text.",
+          "List of three: three tips, three mistakes or three questions on a topic.",
+          "Answer to a common question: the question in the hook, a short answer in the text.",
+          "Mini story: the setup in the hook, a turn in the middle, a takeaway at the end.",
+          "A pick: what to read, where to go, what you use yourself.",
+          "A choice: compare two approaches and say which suits you.",
+          "A day at work: several clips in a row with short captions.",
+          "A mistake you made yourself and what you learned.",
+          "A seasonal topic: what matters to your audience right now.",
+          "Plans for the week: what you intend to do and why.",
+        ],
+      },
+      {
+        h: "Where to find topics",
+        p: [
+          "The most reliable source is the questions people ask you in messages and at work. Each frequent question is a topic and a ready hook. Another source is your own notes: what you keep explaining to people.",
+        ],
+      },
+      {
+        h: "Turn an idea into a reel",
+        list: [
+          "Pick a shot from your camera roll that fits the mood.",
+          "Write a hook: one line that says why to watch.",
+          "Add one or two short lines for the point and an ending.",
+          "Check that the text reads in a couple of seconds and sits in the safe zone.",
+        ],
+      },
+      {
+        h: "Never run out of ideas",
+        p: [
+          "Keep a list of topics and add to it weekly. One topic can be presented with several hooks, and each variant becomes its own reel. One idea is enough for a series.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "You upload clips from your camera roll, set your niche once, and xReels writes hooks for it and builds ready 9:16 reels. One clip with different hooks gives several variants, so ideas don't run out after the first one.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "What can I film if I have nothing to show?",
+        a: "Show the process and small things: your workspace, preparation, everyday shots. Text on screen carries the meaning, so no face or voiceover is needed.",
+      },
+      {
+        q: "Where do I get ideas every week?",
+        a: "From customer and follower questions, your notes and things you explain repeatedly. Keep a list and pick from it.",
+      },
+      {
+        q: "Can I use old videos?",
+        a: "Yes. Clips from your camera roll work as backgrounds, and a new hook turns them into a new reel.",
+      },
+      {
+        q: "How many ideas do I need to post regularly?",
+        a: "A list of a few topics and the habit of presenting each in a new way is enough. Consistency comes from repeating formats, not from novelty every time.",
+      },
+    ],
+    related: ["how-to-make-reels-without-filming", "reels-script-templates", "faceless-videos-for-social-media"],
+  },
+  {
+    slug: "hook-examples-for-reels",
+    lang: "en",
+    alternate: "primery-hukov-dlya-rils",
+    title: "Hook examples for Reels and TikTok - xReels",
+    description:
+      "Ready-made hook examples for Reels and TikTok by type: question, recognition, promised value, intrigue and list. How to adapt a line to your niche without misleading viewers.",
+    h1: "Hook examples for Reels and TikTok",
+    lead: "Hooks are easier to learn from examples. Below are lines by type that you can take as a base and swap in your own topic. One rule matters most: the hook must promise only what the reel really delivers.",
+    keywords: ["hook examples for reels", "tiktok hook examples", "reels hook ideas", "video hook templates"],
+    sections: [
+      {
+        h: "Question hooks",
+        list: [
+          "«Are you still doing this by hand?»",
+          "«Why don't your reels get views even though you try?»",
+          "«What do you show in the first seconds of a reel?»",
+        ],
+      },
+      {
+        h: "Recognition hooks",
+        list: [
+          "«If you also put off filming until the last minute, this is for you»",
+          "«Ever had a hundred videos in your camera roll and nothing to post?»",
+          "«For anyone who can't start a blog»",
+        ],
+      },
+      {
+        h: "Promised value hooks",
+        list: [
+          "«Three ways to make a reel in one evening»",
+          "«How to build a week of content from old videos»",
+          "«One habit that makes consistency easier»",
+        ],
+      },
+      {
+        h: "Intrigue hooks",
+        list: [
+          "«Why I stopped filming my face and what happened»",
+          "«Almost every beginner makes this mistake»",
+          "«What I change in my reels after every post»",
+        ],
+      },
+      {
+        h: "Adapt an example to your niche",
+        p: [
+          "Take an example and swap the topic and words for the ones your audience uses. Check that the reel really delivers what the hook says, and cut it down to a line you can read in a couple of seconds.",
+          "Don't promise results you can't guarantee. For health, legal and psychology niches, phrase hooks as a question or a topic, not as a promise.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels writes hooks for your niche based on the mechanics of reels that get views, and places them on your clips in the safe zone. One clip with different hooks gives several variants, and you choose which to keep.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Can I use ready hooks as they are?",
+        a: "Better to adapt them: swap in the topic and the words your audience uses, and check the reel lives up to the promise.",
+      },
+      {
+        q: "How many words should a hook have?",
+        a: "As many as can be read in a couple of seconds: one line, one idea.",
+      },
+      {
+        q: "Which hook type works best?",
+        a: "There is no universal answer. Try several types on the same clip and compare.",
+      },
+      {
+        q: "How do I avoid misleading viewers?",
+        a: "Deliver in the reel what you promised at the start. A hook that isn't earned lowers trust.",
+      },
+    ],
+    related: ["reels-hooks", "reels-script-templates", "how-to-make-reels-without-filming"],
+  },
+  {
+    slug: "how-to-use-trending-audio-in-reels",
+    lang: "en",
+    alternate: "muzyka-dlya-rils",
+    title: "How to use trending audio in Reels - xReels",
+    description:
+      "How to use trending audio in Reels: where to find it, how to pick a sound that fits your topic, how not to lose the point of the reel and what to know about music rights.",
+    h1: "How to use trending audio in Reels",
+    lead: "Trending audio can help a reel fit a popular format, but it doesn't replace a hook or a point. Choose a sound that suits your topic, not just one that is popular, and check whether your account is allowed to use it.",
+    keywords: ["trending audio for reels", "how to use trending audio", "reels music", "popular sounds instagram"],
+    sections: [
+      {
+        h: "What trending audio is",
+        p: [
+          "It is a track or a clip used in a large number of reels right now. People recognise such sounds, so a reel with one feels familiar. But recognition doesn't guarantee reach: what decides is how viewers watch the reel itself.",
+        ],
+      },
+      {
+        h: "How to find it",
+        list: [
+          "Watch your recommendations and notice sounds that keep coming up.",
+          "Open a sound's page in the app to see reels that use it.",
+          "Save fitting sounds so you can return to them later.",
+        ],
+      },
+      {
+        h: "How to pick a sound for your topic",
+        list: [
+          "The mood of the sound should match your shots and topic.",
+          "The sound should not fight with on-screen text.",
+          "If the topic is serious, a popular playful track can feel off.",
+          "Don't use a sound just for the sake of it: the reel should still be useful.",
+        ],
+      },
+      {
+        h: "Rights and limits",
+        p: [
+          "Music availability depends on the account type and region: business accounts may have a limited library. Check in the app which sounds you can use, and never upload tracks you have no rights to.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "Autopilot in xReels picks music when it posts and schedules reels on the calendar. It does not choose specific trending sounds. If you need a particular sound, post the reel manually and pick it in the app.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Does trending audio help get views?",
+        a: "Sometimes it helps a reel fit a format, but there is no guarantee. What decides is how viewers watch the reel.",
+      },
+      {
+        q: "Where do I find trending sounds?",
+        a: "In your recommendations and on sound pages in the app. Save fitting ones.",
+      },
+      {
+        q: "Why does my business account lack some sounds?",
+        a: "The music library for business accounts may be limited. Check available sounds in the app.",
+      },
+      {
+        q: "Does xReels pick trending sounds?",
+        a: "Autopilot picks music when posting, but not specific trending sounds. For a particular sound, post manually.",
+      },
+    ],
+    related: ["reels-hooks", "how-to-edit-reels-on-phone", "how-to-schedule-instagram-reels"],
   },
 ];
 
