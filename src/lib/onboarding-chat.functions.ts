@@ -125,7 +125,7 @@ function today(): string {
 }
 
 /** Тот же дневной лимит 15 вызовов, что у генераций в чате: считает вопрос помощника. */
-export async function consumeOnboardingAiCall(userId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function consumeOnboardingAiCall(userId: string): Promise<{ ok: true } | { ok: false; error: string; transient?: true }> {
   try {
     const loaded = await loadRow(userId);
     if (loaded.missing) return { ok: false, error: "Чат пока недоступен." };
@@ -141,7 +141,7 @@ export async function consumeOnboardingAiCall(userId: string): Promise<{ ok: tru
     return { ok: true };
   } catch (e) {
     console.error("ai quota failed", e instanceof Error ? e.message : "error");
-    return { ok: false, error: "Не получилось проверить лимит. Попробуй ещё раз." };
+    return { ok: false, error: "Не получилось проверить лимит. Попробуй ещё раз.", transient: true };
   }
 }
 

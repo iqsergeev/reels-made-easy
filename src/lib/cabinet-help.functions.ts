@@ -7,7 +7,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, isHelpSection, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, isHelpSection, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, resolveDay } from "./cabinet-help.server";
@@ -80,14 +80,21 @@ export async function answerHelp(
     if (isIdentityQuestion(data.question))
       return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
     const quota = await consumeOnboardingAiCall(context.userId);
+    // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
+    if (!quota.ok && "transient" in quota && quota.transient)
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
     const facts = await loadFacts(context.userId);
     try {
-      classified = await classifyHelp(data.question, data.context as HelpContext, facts ? stateLine(facts) : null);
+      classified = await withTimeout(
+        classifyHelp(data.question, data.context as HelpContext, facts ? stateLine(facts) : null),
+        CLASSIFY_TIMEOUT_MS,
+      );
     } catch (e) {
       console.error("cabinet help classify failed", e instanceof Error ? e.message : "error");
-      return { ok: false, error: "Не получилось ответить. Попробуй ещё раз." };
+      // ИИ не ответил (сбой, лимит, таймаут): отдаём короткие шаги со ссылками, а не голую ошибку.
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
     if (classified.intent === "hooks")
@@ -133,6 +140,16 @@ export async function answerHelp(
       return { ok: false, error: "Не получилось загрузить данные. Попробуй ещё раз." };
     }
   }
+}
+
+const CLASSIFY_TIMEOUT_MS = 25_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** Помощник всегда ведёт сам: к ответу - следующее задание по состоянию аккаунта (подложки, ролик, соцсети, график…). */
