@@ -3211,6 +3211,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "kak-nayti-trendy-dlya-rils",
     lang: "ru",
+    alternate: "how-to-find-tiktok-trends",
     title: "Как находить тренды для Reels и TikTok - xReels",
     description:
       "Как находить тренды для Reels и TikTok: смотреть ленту рекомендаций, страницы звуков и форматы в своей нише, вести подборку и вовремя отсеивать лишнее.",
@@ -3801,6 +3802,356 @@ const RU_GUIDES: Guide[] = [
       },
     ],
     related: ["monetizaciya-rils", "kak-sdelat-rils-dlya-biznesa", "kak-perevesti-prosmotry-v-podpischikov"],
+  },
+  {
+    slug: "krossposting-rils-tiktok-shorts",
+    lang: "ru",
+    alternate: "how-to-crosspost-reels-tiktok-shorts",
+    title: "Как публиковать одно видео в Reels, TikTok и Shorts - xReels",
+    description:
+      "Как выпускать одно вертикальное видео в Reels, TikTok и Shorts: что подготовить, что поменять под каждую площадку и как не запутаться в расписании и подписях.",
+    h1: "Как публиковать одно видео в Reels, TikTok и Shorts",
+    lead: "Одно вертикальное видео можно выпускать в Reels, TikTok и Shorts: формат 9:16, важное в центре кадра и свой текст на экране подходят всем трём. Меняй под площадку подпись, время выхода и при необходимости звук, а расписание веди в одном календаре.",
+    keywords: ["кросспостинг рилс тикток шортс", "одно видео в reels tiktok shorts", "как выкладывать одно видео в разные соцсети", "публикация в несколько соцсетей"],
+    sections: [
+      {
+        h: "Что подготовить",
+        list: [
+          "Вертикальное видео 9:16, в котором главное находится ближе к центру: края могут перекрыть интерфейс приложения.",
+          "Хук в первые секунды и текст на экране, чтобы смысл был понятен без звука.",
+          "Видео без чужих водяных знаков: площадки могут хуже показывать такие ролики.",
+          "Чистый файл с готовым роликом, который можно загружать на каждую площадку.",
+        ],
+      },
+      {
+        h: "Что менять под каждую площадку",
+        list: [
+          "Подпись: у каждой сети свои привычки по длине и хештегам.",
+          "Звук: музыка и права на неё в каждом приложении устроены по-своему.",
+          "Время выхода: аудитория на площадках бывает активна в разное время, проверь по своей статистике.",
+          "Призыв к действию: сохрани, подпишись, напиши слово в комментариях, если площадка это позволяет.",
+        ],
+      },
+      {
+        h: "Как не запутаться",
+        list: [
+          "Веди один календарь с отметкой, что и куда вышло.",
+          "Давай роликам рабочие названия, чтобы не публиковать повторно.",
+          "Смотри статистику по каждой площадке отдельно: цифры в разных приложениях не складываются в одну.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "В xReels готовые ролики лежат в библиотеке, а автопилот ставит их по календарю в подключённые Instagram, TikTok и страницу Facebook. Время выхода можно поменять в «Медиаплане». В YouTube автопилот не публикует: для Shorts сохрани готовый ролик из библиотеки и загрузи его вручную. Подключение идёт через официальное окно соцсети, пароль не нужен.",
+        ],
+      },
+    ],
+    howTo: {
+      name: "Как выпустить одно видео в Reels, TikTok и Shorts",
+      description: "Порядок действий для публикации одного ролика на трёх площадках.",
+      steps: [
+        { name: "Подготовь ролик", text: "Собери вертикальное видео 9:16 с хуком и текстом на экране." },
+        { name: "Подготовь подписи", text: "Напиши подпись под каждую площадку с учётом её привычек." },
+        { name: "Выбери время", text: "Разнеси выходы по времени, чтобы следить за реакцией на каждой площадке." },
+        { name: "Опубликуй", text: "Опубликуй в Reels и TikTok и загрузи в Shorts." },
+        { name: "Сравни статистику", text: "Через несколько дней посмотри, где ролик зашёл лучше." },
+      ],
+    },
+    faq: [
+      {
+        q: "Можно ли выкладывать одно видео на всех площадках?",
+        a: "Да, если оно вертикальное и не содержит чужих водяных знаков. Подпись и время лучше подогнать под каждую площадку.",
+      },
+      {
+        q: "Нужно ли публиковать одновременно?",
+        a: "Необязательно. Разное время помогает понять, где аудитория активнее, и не нарушать календарь.",
+      },
+      {
+        q: "Публикует ли xReels в YouTube Shorts?",
+        a: "Нет. Автопилот работает с Instagram, TikTok и страницей Facebook. Ролик для Shorts можно сохранить из библиотеки и загрузить вручную.",
+      },
+      {
+        q: "Нужен ли пароль от аккаунтов?",
+        a: "Нет. Соцсети подключаются через их официальное окно, пароль сервису не передаётся.",
+      },
+    ],
+    related: ["avtoposting-rils", "kak-sdelat-shorts", "kalendar-publikaciy-rils"],
+  },
+  {
+    slug: "kalendar-publikaciy-rils",
+    lang: "ru",
+    alternate: "short-video-content-calendar",
+    title: "Календарь публикаций для Reels и TikTok - xReels",
+    description:
+      "Как составить календарь публикаций для Reels и TikTok: сколько роликов в неделю, как распределить рубрики, где держать расписание и как менять его по статистике.",
+    h1: "Календарь публикаций для Reels и TikTok",
+    lead: "Календарь публикаций - это таблица или раздел сервиса, где у каждого дня есть ролик, рубрика и время выхода. Начни с частоты, которую реально выдержать, закрепи рубрики за днями недели и раз в неделю подправляй план по статистике.",
+    keywords: ["календарь публикаций рилс", "контент-план для reels", "расписание публикаций tiktok", "как составить контент-план для коротких видео"],
+    sections: [
+      {
+        h: "Из чего состоит календарь",
+        list: [
+          "День и время выхода ролика.",
+          "Рубрика или формат: совет, список, процесс, ответ на вопрос.",
+          "Тема и рабочий хук.",
+          "Статус: идея, собран, запланирован, вышел.",
+        ],
+      },
+      {
+        h: "Как выбрать частоту",
+        p: [
+          "Лучше выбрать частоту, которую ты сможешь держать месяцами, чем начать с ежедневных роликов и бросить через неделю. Для старта подойдёт два-три ролика в неделю, а потом можно добавлять выходы. Универсального числа нет, ориентируйся на свою статистику.",
+        ],
+      },
+      {
+        h: "Как собрать недельную сетку",
+        list: [
+          "Выбери два-четыре рубрики для своей темы.",
+          "Закрепи каждую за днём недели.",
+          "Для каждой рубрики держи список тем на несколько недель.",
+          "Оставь одно свободное место для срочной темы или тренда.",
+        ],
+      },
+      {
+        h: "Как менять календарь",
+        list: [
+          "Раз в неделю смотри, какие рубрики набирают больше просмотров и сохранений.",
+          "Добавляй выходы в удачных рубриках и сокращай слабые.",
+          "Проверяй время выхода: если ролики стабильно лучше уходят в определённые часы, сдвинь слоты.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "В «Медиаплане» есть календарь выходов по дням для Instagram и TikTok: ролики из библиотеки встают на слоты сами, по умолчанию три слота в день, и время слотов можно поменять. Роликов в плане может быть до 90 вперёд. Каждый ролик можно посмотреть, скачать или удалить. Рубрики и темы придумываешь ты, а сервис пишет хуки и расставляет выходы.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Сколько роликов в неделю выкладывать?",
+        a: "Столько, сколько получится держать стабильно. Для старта подойдёт два-три в неделю, потом можно добавить.",
+      },
+      {
+        q: "Нужен ли календарь, если снимаешь всё сам?",
+        a: "Да, он помогает не терять рубрики и держать ритм, особенно когда съёмка идёт пакетами.",
+      },
+      {
+        q: "Можно ли менять время публикации в xReels?",
+        a: "Да. В «Медиаплане» время слотов можно изменить, ролики в будущем переедут на новое время.",
+      },
+      {
+        q: "Составляет ли xReels рубрики за меня?",
+        a: "Нет. Рубрики и темы выбираешь ты. xReels собирает ролики, пишет хуки под нишу и расставляет их по календарю.",
+      },
+    ],
+    related: ["avtoposting-rils", "kak-chasto-vykladyvat-rils", "luchshee-vremya-dlya-publikacii-rils"],
+  },
+  {
+    slug: "instagram-ili-tiktok",
+    lang: "ru",
+    alternate: "instagram-reels-vs-tiktok",
+    title: "Instagram или TikTok: где лучше растить охваты - xReels",
+    description:
+      "Instagram или TikTok для роста охватов: чем отличаются Reels и TikTok, как работает лента, что учесть при выборе и как вести обе площадки без двойной работы.",
+    h1: "Instagram или TikTok: где лучше растить охваты",
+    lead: "Универсального ответа нет: оба приложения показывают короткие ролики незнакомым людям. Выбирай по аудитории и привычкам: в Instagram ролики связаны с профилем, сторис и директом, TikTok сильнее ориентирован на ленту рекомендаций. Проще всего вести обе площадки из одних роликов.",
+    keywords: ["инстаграм или тикток", "что лучше reels или tiktok", "где растить охваты", "tiktok vs instagram reels"],
+    sections: [
+      {
+        h: "В чём они похожи",
+        list: [
+          "Короткие вертикальные ролики и лента рекомендаций.",
+          "Хук в первых секундах и текст на экране работают на обеих площадках.",
+          "Охваты зависят от того, как зрители реагируют на ролик, а не только от числа подписчиков.",
+        ],
+      },
+      {
+        h: "Чем отличаются",
+        list: [
+          "Instagram: ролики связаны с профилем, сторис и личными сообщениями, удобно вести к услуге или записи.",
+          "TikTok: лента рекомендаций заметнее, а подписки часто приходят после нескольких роликов подряд.",
+          "Аудитория и привычки отличаются: проверь, где сидит твоя аудитория.",
+          "Правила, форматы и функции внутри приложений меняются, поэтому смотри актуальные условия в самих приложениях.",
+        ],
+      },
+      {
+        h: "Как выбрать",
+        list: [
+          "Если нужны клиенты и записи, начни с Instagram: там удобно общаться в директе.",
+          "Если хочешь проверить тему на широкой аудитории, добавь TikTok.",
+          "Если есть возможность, веди обе площадки из одних роликов и сравни статистику.",
+        ],
+      },
+      {
+        h: "Как вести обе площадки без двойной работы",
+        p: [
+          "Делай ролик в формате 9:16, меняй только подпись и время выхода. Сравнивай результаты спустя несколько недель и усиливай ту площадку, где лучше отклик.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает ролики из твоих видео и публикует их по календарю в Instagram и TikTok. В «Статистике» просмотры и комментарии видны по обеим площадкам отдельно и вместе за 7, 30 или 90 дней. Какая площадка принесёт больше охватов, сервис не обещает: это показывает твоя статистика.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Что лучше для начинающих: Instagram или TikTok?",
+        a: "Зависит от цели и аудитории. Для клиентов часто удобнее Instagram, для проверки темы на широкой аудитории - TikTok. Можно начать с обеих.",
+      },
+      {
+        q: "Можно ли вести обе площадки одновременно?",
+        a: "Да, если держать один формат ролика и менять подписи и время.",
+      },
+      {
+        q: "Где проще получить охваты?",
+        a: "Заранее сказать нельзя, это зависит от темы, ролика и аудитории. Сравнивай свою статистику.",
+      },
+      {
+        q: "Публикует ли xReels сразу в обе сети?",
+        a: "Да. Автопилот публикует готовые ролики в подключённые Instagram и TikTok по календарю.",
+      },
+    ],
+    related: ["kak-podnyat-ohvaty-v-tiktok", "kak-uvelichit-ohvaty-v-instagram", "krossposting-rils-tiktok-shorts"],
+  },
+  {
+    slug: "rils-ili-shorts",
+    lang: "ru",
+    alternate: "reels-vs-youtube-shorts",
+    title: "Reels или YouTube Shorts: в чём разница - xReels",
+    description:
+      "Reels или YouTube Shorts: чем отличаются площадки, как формируется аудитория, что учесть при выборе и как вести обе из одних вертикальных роликов.",
+    h1: "Reels или YouTube Shorts: в чём разница",
+    lead: "Оба формата - вертикальные короткие видео, поэтому один ролик может работать на обеих площадках. Разница в среде: Reels живут внутри Instagram рядом с профилем и директом, Shorts - внутри YouTube, где короткие ролики можно связать с длинными видео и каналом.",
+    keywords: ["рилс или шортс", "reels или youtube shorts", "в чём разница reels и shorts", "что выбрать reels или shorts"],
+    sections: [
+      {
+        h: "Что общего",
+        list: [
+          "Вертикальный формат 9:16 и короткая длина.",
+          "Хук в начале и текст на экране помогают на обеих площадках.",
+          "Лента рекомендаций показывает ролики незнакомым людям.",
+        ],
+      },
+      {
+        h: "В чём разница",
+        list: [
+          "Reels: связаны с профилем Instagram, сторис и личными сообщениями. Удобно вести людей к услуге через директ.",
+          "Shorts: часть канала YouTube. Ролики могут приводить зрителей к длинным видео и подписке на канал.",
+          "Аудитория и привычки у площадок разные, а правила и функции меняются, поэтому проверяй актуальные условия в приложениях.",
+          "Статистика и инструменты анализа у каждой площадки свои.",
+        ],
+      },
+      {
+        h: "Как выбрать",
+        list: [
+          "Нужны клиенты и переписка: начни с Reels.",
+          "Хочешь строить канал с длинными видео: добавь Shorts.",
+          "Не знаешь, что выбрать: выпускай один ролик на обеих площадках и сравни результаты через месяц.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает вертикальные ролики из твоих видео и автопилотом публикует их в Instagram, TikTok и на страницу Facebook. В YouTube Shorts сервис не публикует: готовый ролик можно сохранить из библиотеки и загрузить в Shorts вручную. Таким образом один ролик работает на обеих площадках.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Можно ли выкладывать один ролик и в Reels, и в Shorts?",
+        a: "Да, если он вертикальный и без чужих водяных знаков. Подпись лучше подогнать под площадку.",
+      },
+      {
+        q: "Что лучше для бизнеса: Reels или Shorts?",
+        a: "Для переписки и записей чаще удобнее Instagram. Shorts подойдут, если ты строишь канал на YouTube. Окончательный ответ даст твоя статистика.",
+      },
+      {
+        q: "Одинаковые ли требования к длине?",
+        a: "Ограничения по длине у площадок разные и меняются. Проверь актуальные в приложении.",
+      },
+      {
+        q: "Публикует ли xReels в YouTube?",
+        a: "Нет. Автопилот работает с Instagram, TikTok и Facebook, а ролик для Shorts можно скачать из библиотеки и загрузить вручную.",
+      },
+    ],
+    related: ["kak-sdelat-shorts", "kak-uvelichit-prosmotry-youtube-shorts", "instagram-ili-tiktok"],
+  },
+  {
+    slug: "govoryashchaya-golova-ili-video-bez-lica",
+    lang: "ru",
+    title: "Говорящая голова или видео без лица: что выбрать - xReels",
+    description:
+      "Говорящая голова или видео без лица: плюсы и минусы каждого подхода, какие темы подходят, сколько времени требует съёмка и как совмещать форматы в одном аккаунте.",
+    h1: "Говорящая голова или видео без лица: что выбрать",
+    lead: "Говорящая голова строит личное доверие, но требует съёмки, звука и уверенности перед камерой. Видео без лица быстрее собирать и легче вести регулярно, но личность автора заметна меньше. Выбирай по теме и времени, а форматы можно сочетать.",
+    keywords: ["говорящая голова или видео без лица", "видео без лица или с лицом", "рилс без лица или с лицом", "формат говорящая голова"],
+    sections: [
+      {
+        h: "Что такое говорящая голова",
+        p: [
+          "Это ролик, где автор говорит в камеру: объясняет, советует, разбирает. Формат строит личное доверие и хорошо подходит экспертам, но требует чистого звука, света и готовности появляться в кадре.",
+        ],
+      },
+      {
+        h: "Что такое видео без лица",
+        p: [
+          "Это ролик, где смысл передают кадры, текст на экране и музыка. Автору не нужно говорить на камеру или записывать озвучку, поэтому такой формат проще выпускать регулярно.",
+        ],
+      },
+      {
+        h: "Плюсы и минусы",
+        list: [
+          "Говорящая голова: больше личного доверия, но больше времени на съёмку и монтаж.",
+          "Без лица: быстрее и проще, подходит тем, кто не хочет показываться, но личный образ строится медленнее.",
+          "Говорящая голова сильнее, когда продаёшь личную экспертизу.",
+          "Без лица хорошо работает на подборках, советах, процессах и мини-историях.",
+        ],
+      },
+      {
+        h: "Как выбрать",
+        list: [
+          "Сколько времени ты готов тратить на ролик в неделю.",
+          "Комфортно ли тебе говорить на камеру.",
+          "Нужно ли, чтобы зрители узнавали именно тебя.",
+          "Можно ли подать тему кадрами и текстом.",
+        ],
+      },
+      {
+        h: "Как совмещать",
+        p: [
+          "Многие ведут аккаунт на роликах без лица, а раз в неделю выпускают говорящую голову для личного контакта. Так регулярность держится на простом формате, а доверие - на личном.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает ролики без лица и без озвучки: подложка из твоей галереи, хук текстом на экране и музыка. Если в кадре есть лицо, текст ставится так, чтобы его не перекрывать. Монтировать речь говорящей головы или записывать озвучку сервис не будет: такие ролики ты снимаешь сам.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Какой формат лучше набирает охваты?",
+        a: "Универсального ответа нет. Оба формата работают, если сильный хук и понятная польза. Сравни статистику.",
+      },
+      {
+        q: "Можно ли вести аккаунт без лица?",
+        a: "Да. Многие аккаунты растут на видео с кадрами, текстом на экране и музыкой.",
+      },
+      {
+        q: "Нужна ли озвучка в видео без лица?",
+        a: "Нет. Смысл передаёт текст на экране, а атмосферу - музыка.",
+      },
+      {
+        q: "Снимает ли xReels говорящую голову?",
+        a: "Нет. Сервис собирает ролики из твоих видео без озвучки, а говорящую голову ты записываешь сам.",
+      },
+    ],
+    related: ["video-dlya-socsetey-bez-lica", "kak-sdelat-rils", "formaty-rils"],
   },
 ];
 
@@ -5553,6 +5904,360 @@ const EN_GUIDES: Guide[] = [
       },
     ],
     related: ["how-to-monetize-instagram-reels", "why-views-dont-turn-into-followers", "reels-ideas-for-local-business"],
+  },
+  {
+    slug: "how-to-crosspost-reels-tiktok-shorts",
+    lang: "en",
+    alternate: "krossposting-rils-tiktok-shorts",
+    title: "How to post one video to Reels, TikTok and Shorts - xReels",
+    description:
+      "How to post one vertical video to Reels, TikTok and Shorts: what to prepare, what to adjust for each platform and how to keep your schedule and captions in order.",
+    h1: "How to post one video to Reels, TikTok and Shorts",
+    lead: "One vertical video can go to Reels, TikTok and Shorts: the 9:16 format, key content near the center and your own on-screen text work on all three. Adjust the caption, the posting time and, if needed, the sound for each platform, and keep the schedule in one calendar.",
+    keywords: ["crosspost reels to tiktok and shorts", "post one video to reels tiktok shorts", "how to post the same video on several platforms", "crossposting short videos"],
+    sections: [
+      {
+        h: "What to prepare",
+        list: [
+          "A vertical 9:16 video with the key content near the center: the app interface can cover the edges.",
+          "A hook in the first seconds and on-screen text, so the meaning works without sound.",
+          "A video without other apps' watermarks: platforms may show such videos less.",
+          "A clean file with the finished video that you can upload to each platform.",
+        ],
+      },
+      {
+        h: "What to adjust for each platform",
+        list: [
+          "Caption: each network has its own habits for length and hashtags.",
+          "Sound: music and its rights work differently in each app.",
+          "Posting time: audiences are active at different hours, so check your own statistics.",
+          "Call to action: save, follow or write a word in comments, where the platform allows it.",
+        ],
+      },
+      {
+        h: "How to stay organized",
+        list: [
+          "Keep one calendar that marks what went where.",
+          "Give videos working names so you do not post one twice.",
+          "Check statistics for each platform separately: numbers from different apps do not add up to one.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "In xReels, ready reels sit in the library and Autopilot places them on the calendar for your connected Instagram, TikTok and Facebook Page. You can change posting times in the Media plan. Autopilot does not post to YouTube: for Shorts, save the ready reel from the library and upload it by hand. Accounts connect through the network's official window and no password is needed.",
+        ],
+      },
+    ],
+    howTo: {
+      name: "How to post one video to Reels, TikTok and Shorts",
+      description: "Steps for publishing one video on three platforms.",
+      steps: [
+        { name: "Prepare the video", text: "Build a vertical 9:16 video with a hook and on-screen text." },
+        { name: "Prepare captions", text: "Write a caption for each platform that fits its habits." },
+        { name: "Choose the time", text: "Space the posts out in time so you can watch the reaction on each platform." },
+        { name: "Publish", text: "Post to Reels and TikTok, and upload to Shorts." },
+        { name: "Compare statistics", text: "After a few days, check where the video performed best." },
+      ],
+    },
+    faq: [
+      {
+        q: "Can I post the same video on every platform?",
+        a: "Yes, if it is vertical and has no other apps' watermarks. It is better to adjust the caption and timing for each platform.",
+      },
+      {
+        q: "Do I need to post at the same time?",
+        a: "Not necessarily. Different times help you see where the audience is more active and keep the calendar tidy.",
+      },
+      {
+        q: "Does xReels post to YouTube Shorts?",
+        a: "No. Autopilot works with Instagram, TikTok and a Facebook Page. For Shorts, save the reel from the library and upload it by hand.",
+      },
+      {
+        q: "Do I need my account passwords?",
+        a: "No. Networks connect through their official window, and no password is passed to the service.",
+      },
+    ],
+    related: ["how-to-schedule-instagram-reels", "how-to-make-youtube-shorts", "short-video-content-calendar"],
+  },
+  {
+    slug: "short-video-content-calendar",
+    lang: "en",
+    alternate: "kalendar-publikaciy-rils",
+    title: "A content calendar for Reels, TikTok and Shorts - xReels",
+    description:
+      "How to build a content calendar for Reels, TikTok and Shorts: how many videos a week, how to spread formats, where to keep the schedule and how to adjust it by your stats.",
+    h1: "A content calendar for Reels, TikTok and Shorts",
+    lead: "A content calendar is a table or a section of a service where every day has a video, a format and a posting time. Start with a frequency you can really keep, tie formats to days of the week, and adjust the plan once a week by your statistics.",
+    keywords: ["content calendar for reels", "short video content plan", "tiktok posting schedule", "how to plan short videos"],
+    sections: [
+      {
+        h: "What a calendar contains",
+        list: [
+          "The day and time of posting.",
+          "A format or series: tip, list, process, answer to a question.",
+          "The topic and a working hook.",
+          "A status: idea, built, scheduled, posted.",
+        ],
+      },
+      {
+        h: "How to choose a frequency",
+        p: [
+          "It is better to pick a frequency you can keep for months than to start with daily videos and quit after a week. Two or three videos a week is a reasonable start, and you can add more later. There is no universal number, so rely on your own statistics.",
+        ],
+      },
+      {
+        h: "How to build a weekly grid",
+        list: [
+          "Pick two to four series that fit your topic.",
+          "Tie each series to a day of the week.",
+          "Keep a list of topics for each series, a few weeks ahead.",
+          "Leave one free slot for an urgent topic or a trend.",
+        ],
+      },
+      {
+        h: "How to adjust the calendar",
+        list: [
+          "Once a week, see which series get more views and saves.",
+          "Add posts to the strong series and cut the weak ones.",
+          "Check posting times: if videos consistently do better at certain hours, move the slots.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "The Media plan is a calendar of posts by day for Instagram and TikTok: reels from the library take slots on their own, three slots a day by default, and you can change the slot times. Up to 90 reels can sit in the plan ahead. You can view, download or delete each reel. You choose the series and the topics, and the service writes the hooks and places the posts.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "How many videos a week should I post?",
+        a: "As many as you can keep up steadily. Two or three a week is a fine start, and you can add more later.",
+      },
+      {
+        q: "Do I need a calendar if I film everything myself?",
+        a: "Yes. It keeps your series from getting lost and keeps a rhythm, especially when you film in batches.",
+      },
+      {
+        q: "Can I change posting times in xReels?",
+        a: "Yes. In the Media plan you can change the slot times, and future reels move to the new time.",
+      },
+      {
+        q: "Does xReels plan the series for me?",
+        a: "No. You choose the series and topics. xReels builds the reels, writes hooks for your niche and places them on the calendar.",
+      },
+    ],
+    related: ["how-to-schedule-instagram-reels", "how-to-increase-instagram-reach", "reels-script-templates"],
+  },
+  {
+    slug: "instagram-reels-vs-tiktok",
+    lang: "en",
+    alternate: "instagram-ili-tiktok",
+    title: "Instagram Reels vs TikTok: where to post first - xReels",
+    description:
+      "Instagram Reels vs TikTok: how the two differ, how each feed works, what to weigh when choosing where to post first and how to run both from the same videos.",
+    h1: "Instagram Reels vs TikTok: where to post first",
+    lead: "There is no universal answer: both apps show short videos to people who do not follow you. Choose by audience and habits: on Instagram videos connect to your profile, stories and direct messages, while TikTok leans harder on its recommendation feed. The easiest path is to run both from the same videos.",
+    keywords: ["instagram reels vs tiktok", "reels or tiktok", "where to grow reach", "tiktok vs reels for beginners"],
+    sections: [
+      {
+        h: "What they have in common",
+        list: [
+          "Short vertical videos and a recommendation feed.",
+          "A hook in the first seconds and on-screen text work on both.",
+          "Reach depends on how viewers react to the video, not only on the follower count.",
+        ],
+      },
+      {
+        h: "How they differ",
+        list: [
+          "Instagram: videos connect to your profile, stories and direct messages, which makes it easy to lead people to a service or a booking.",
+          "TikTok: the recommendation feed is more prominent, and follows often arrive after several videos in a row.",
+          "Audiences and habits differ, so check where your audience spends time.",
+          "Rules, formats and features inside the apps change, so check current conditions in the apps themselves.",
+        ],
+      },
+      {
+        h: "How to choose",
+        list: [
+          "If you need clients and bookings, start with Instagram, where it is easy to talk in direct messages.",
+          "If you want to test a topic on a wide audience, add TikTok.",
+          "If you can, run both from the same videos and compare statistics.",
+        ],
+      },
+      {
+        h: "How to run both without double work",
+        p: [
+          "Make the video in 9:16 and change only the caption and the posting time. Compare the results after a few weeks and put more effort into the platform with the better response.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds reels from your videos and posts them on a calendar to Instagram and TikTok. In Statistics, views and comments show for both platforms, separately and together, over 7, 30 or 90 days. The service does not promise which platform will bring more reach: your own statistics show that.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Which is better for beginners, Instagram or TikTok?",
+        a: "It depends on your goal and audience. For clients Instagram is often handier, while TikTok suits testing a topic on a wide audience. You can start with both.",
+      },
+      {
+        q: "Can I run both platforms at once?",
+        a: "Yes, if you keep one video format and change the captions and timing.",
+      },
+      {
+        q: "Where is reach easier to get?",
+        a: "It cannot be said in advance: it depends on the topic, the video and the audience. Compare your own statistics.",
+      },
+      {
+        q: "Does xReels post to both networks?",
+        a: "Yes. Autopilot posts ready reels to your connected Instagram and TikTok on a calendar.",
+      },
+    ],
+    related: ["how-to-increase-tiktok-views", "how-to-increase-instagram-reach", "how-to-crosspost-reels-tiktok-shorts"],
+  },
+  {
+    slug: "reels-vs-youtube-shorts",
+    lang: "en",
+    alternate: "rils-ili-shorts",
+    title: "Reels vs YouTube Shorts: key differences - xReels",
+    description:
+      "Reels vs YouTube Shorts: how the platforms differ, how an audience builds on each, what to weigh when choosing and how to run both from the same vertical videos.",
+    h1: "Reels vs YouTube Shorts: key differences",
+    lead: "Both are short vertical videos, so one video can work on both platforms. The difference is the environment: Reels live inside Instagram next to your profile and direct messages, Shorts live inside YouTube, where short videos can lead to long videos and a channel.",
+    keywords: ["reels vs youtube shorts", "reels or shorts", "difference between reels and shorts", "which is better reels or shorts"],
+    sections: [
+      {
+        h: "What they share",
+        list: [
+          "The vertical 9:16 format and short length.",
+          "A hook at the start and on-screen text help on both.",
+          "A recommendation feed shows videos to people who do not follow you.",
+        ],
+      },
+      {
+        h: "Where they differ",
+        list: [
+          "Reels: connected to your Instagram profile, stories and direct messages. Handy for leading people to a service through direct messages.",
+          "Shorts: part of a YouTube channel. Videos can lead viewers to long videos and to subscribing.",
+          "Audiences and habits differ, and rules and features change, so check current conditions in the apps.",
+          "Statistics and analysis tools are different on each platform.",
+        ],
+      },
+      {
+        h: "How to choose",
+        list: [
+          "If you need clients and conversation, start with Reels.",
+          "If you want to build a channel with long videos, add Shorts.",
+          "If you are unsure, post one video on both and compare the results after a month.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds vertical videos from your footage and Autopilot posts them to Instagram, TikTok and a Facebook Page. It does not post to YouTube Shorts: you can save the ready video from the library and upload it to Shorts by hand. That way one video works on both platforms.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Can I post one video as both a Reel and a Short?",
+        a: "Yes, if it is vertical and has no other apps' watermarks. Adjust the caption for each platform.",
+      },
+      {
+        q: "Which is better for a business, Reels or Shorts?",
+        a: "For conversation and bookings Instagram is often handier. Shorts fit if you are building a YouTube channel. Your own statistics give the final answer.",
+      },
+      {
+        q: "Are the length requirements the same?",
+        a: "Length limits differ between platforms and change. Check the current ones in the app.",
+      },
+      {
+        q: "Does xReels post to YouTube?",
+        a: "No. Autopilot works with Instagram, TikTok and Facebook, and for Shorts you can download the video from the library and upload it by hand.",
+      },
+    ],
+    related: ["how-to-make-youtube-shorts", "how-to-get-more-youtube-shorts-views", "instagram-reels-vs-tiktok"],
+  },
+  {
+    slug: "how-to-find-tiktok-trends",
+    lang: "en",
+    alternate: "kak-nayti-trendy-dlya-rils",
+    title: "How to find TikTok trends and adapt them - xReels",
+    description:
+      "How to find TikTok trends and adapt them to your topic: watch the recommendation feed, sound pages and your niche, keep a swipe file and drop what does not fit.",
+    h1: "How to find TikTok trends and adapt them",
+    lead: "Trends are found by regular attention, not a single list: you watch recommendations, notice repeating formats and sounds, and keep a swipe file. Then you pick the ones that fit your topic and adapt them with your own footage. Here is a simple order.",
+    keywords: ["how to find tiktok trends", "find trends for reels", "where to look for trends", "how to adapt a trend"],
+    sections: [
+      {
+        h: "Where to look for trends",
+        list: [
+          "The recommendation feed: what repeats in videos back to back.",
+          "Sound pages: which videos use a popular sound.",
+          "Accounts in your niche: which formats they try.",
+          "Comments and saves: what people want to repeat.",
+        ],
+      },
+      {
+        h: "How to keep a swipe file",
+        p: [
+          "Keep a note or a folder where you save videos with interesting formats and sounds. Once a week, go through it and mark what fits your topic.",
+        ],
+      },
+      {
+        h: "How to filter out the rest",
+        list: [
+          "Does the trend fit your topic without a stretch.",
+          "Can you repeat it with your own footage.",
+          "Is it overused: if the feed is full of it, skip it.",
+          "Does it match your style.",
+        ],
+      },
+      {
+        h: "How to adapt a trend",
+        list: [
+          "Keep the structure of the trend, change the topic to yours.",
+          "Write your own hook instead of copying the original line.",
+          "Use your own footage, not someone else's video.",
+          "Check that the sound is available to your account type.",
+        ],
+      },
+      {
+        h: "How to check a trend works for you",
+        p: [
+          "Post one or two videos in the trend and compare them with your usual ones. If the difference is clear, add the trend to your series. If not, do not chase it and go back to your own formats.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels does not find trends for you. It helps you stay consistent while you choose them: it writes hooks for your niche based on mechanics of videos that gain views, builds reels from your gallery footage and posts them on a calendar to Instagram, TikTok and Facebook.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "How do I find a trend in my niche?",
+        a: "Watch the recommendation feed and the accounts in your topic, and note the repeating formats and sounds.",
+      },
+      {
+        q: "How often should I look for trends?",
+        a: "Once a week is enough. Keep a swipe file, review it and pick what fits.",
+      },
+      {
+        q: "Do I need to use every trend I find?",
+        a: "No. Choose the ones that fit your topic and style, and skip the rest.",
+      },
+      {
+        q: "Does xReels show trends?",
+        a: "No. Choosing trends stays with you, and xReels helps with consistency and hooks.",
+      },
+    ],
+    related: ["how-to-use-trending-audio-in-reels", "hook-examples-for-reels", "how-to-increase-tiktok-views"],
   },
 ];
 
