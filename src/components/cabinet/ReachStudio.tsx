@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { mediaPathKey } from "@/lib/saved-video";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, LoaderCircle, Lock, Play, Sparkles, Upload, UserRound } from "lucide-react";
 import { Button, cabinetCtaClass, cabinetStickyBarClass } from "@/components/ui/button";
@@ -108,7 +109,7 @@ export function ReachReadyTile({ item }: { item: CabinetCalendarItem }) {
         onClick={() => setWatching(true)}
         aria-label={`${t.calendar.watch}: ${item.hook}`}
       >
-        <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} className="pointer-events-none" />
+        <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} className="pointer-events-none" />
         <span className={cn("pointer-events-none absolute left-1.5 top-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold", calendarReelChipClass("reach"))}>
           {t.calendar.typeReach}
         </span>

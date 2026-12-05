@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { mediaPathKey } from "@/lib/saved-video";
 import { CheckCircle2, Clock, Film, Library, LoaderCircle, Play, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -454,7 +455,7 @@ function ReadyCard({
         className="relative block aspect-[9/16] w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ReelPosterPreview
-          key={item.url}
+          key={mediaPathKey(item.url)}
           outputId={item.id}
           src={item.url}
           posterUrl={item.posterUrl}
