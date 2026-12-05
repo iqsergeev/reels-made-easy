@@ -6,7 +6,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { HOOK_POSITIONS, SCENARIO_STYLE, buildRenderArgs, buildScenarioBlocksFilter, buildVideoFilter, hookFor, imageExtension, isImageSource, isScenarioAsset, overlayRegions, resolveFontFile, scenarioBlocksPlacement, scenarioParagraphs, scenarioPlacement } from "./overlay.mjs";
+import { HOOK_POSITIONS, SCENARIO_BOX_PADDING, SCENARIO_OVERLAY_ALIGN, SCENARIO_STYLE, buildRenderArgs, buildScenarioBlocksFilter, buildVideoFilter, hookFor, imageExtension, isImageSource, isScenarioAsset, overlayRegions, resolveFontFile, scenarioBlocksPlacement, scenarioLineHeight, scenarioParagraphs, scenarioPlacement, scenarioTextXExpr } from "./overlay.mjs";
 import { mixMusic } from "./music-mix.mjs";
 import { collectReel } from "./scenario-collector.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
@@ -310,7 +310,7 @@ async function processBatch(claimed) {
       const extension = image ? imageExtension(head) ?? ".jpg" : ".mp4";
       await rename(input, `${input}${extension}`);
       input = `${input}${extension}`;
-      // Сценарный ролик: белая плашка по центру, кегль 46/42, без учёта лиц и фона.
+      // Сценарный ролик: белые плашки в левой колонке, без учёта лиц и фона.
       const scenario = isScenarioAsset(asset);
       // Сценарий по образцам (1.168): 3 абзаца - отдельные плашки.
       const paragraphs = scenario ? scenarioParagraphs(asset) : [];
@@ -334,7 +334,7 @@ async function processBatch(claimed) {
           markFile = join(folder, `watermark-${sequence}.txt`);
           await writeFile(markFile, watermark, "utf8");
         }
-        const filter = buildScenarioBlocksFilter({ fontFile, blocks, metrics: fontMetrics, fontsize: placed.fontsize, watermarkTextFile: markFile, styles: { hook: SCENARIO_STYLE } });
+        const filter = buildScenarioBlocksFilter({ fontFile, blocks, metrics: fontMetrics, fontsize: placed.fontsize, watermarkTextFile: markFile, styles: { hook: SCENARIO_STYLE }, align: placed.align });
         await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
         console.log(`Batch ${batch.id} reel ${sequence}: scenario paragraphs ${paragraphs.length}, ${placed.fontsize}px`);
         if (musicFile) {
@@ -386,6 +386,11 @@ async function processBatch(claimed) {
 
       const filter = buildVideoFilter({
         fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile, position, fontsize, styles,
+        ...(scenario ? {
+          textX: scenarioTextXExpr(placement.align ?? SCENARIO_OVERLAY_ALIGN),
+          lineHeight: scenarioLineHeight(fontsize),
+          boxPadding: SCENARIO_BOX_PADDING,
+        } : {}),
       });
       await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
       if (scenario && musicFile) {

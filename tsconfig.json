@@ -2,6 +2,8 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
+    "src/**/*.d.ts",
+    "worker/scenario-layout.d.ts",
     "vite.config.ts",
     "vitest.config.ts",
     "eslint.config.js"

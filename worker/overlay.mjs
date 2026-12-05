@@ -4,6 +4,26 @@ import { textExtent } from "./font-metrics.mjs";
 import { BASE_STYLES, drawtextColors } from "./contrast.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
+import {
+  SCENARIO_OVERLAY_ALIGN,
+  SCENARIO_BOX_PADDING,
+  SCENARIO_BLOCK_GAP,
+  SCENARIO_LINE_HEIGHT_RATIO,
+  scenarioLineHeight,
+  scenarioWrapChars as scenarioColumnWrapChars,
+  scenarioStackTop,
+  scenarioTextXExpr,
+} from "./scenario-layout.mjs";
+
+export {
+  SCENARIO_OVERLAY_ALIGN,
+  SCENARIO_BOX_PADDING,
+  SCENARIO_BLOCK_GAP,
+  SCENARIO_LINE_HEIGHT_RATIO,
+  scenarioLineHeight,
+  scenarioStackTop,
+  scenarioTextXExpr,
+};
 
 /** Раскладка текста на ролике: хук по центру на весь хронометраж, демо-знак снизу. */
 
@@ -124,29 +144,35 @@ export function hookLines(text, maxChars = HOOK_WRAP_CHARS) {
 
 /**
  * «Сценарные ролики»: длинный хук-история (150-220 знаков) на белой плашке, чёрный жирный текст,
- * по центру кадра на весь ролик. Кегль 46 на 1080px - 6-7 строк по ~30 знаков; если строк больше
- * восьми, кегль 42. Лица и анализ фона не учитываем: плашка непрозрачная.
+ * в левой колонке кадра (см. scenario-layout.mjs). Кегль 46, если строк больше восьми - 42.
+ * Лица и анализ фона не учитываем: плашка непрозрачная.
  */
 export const SCENARIO_FONT_SIZES = [46, 42];
 export const SCENARIO_MAX_LINES = 8;
 export const SCENARIO_STYLE = { name: "scenario", text: 0x11, box: 255, boxAlpha: 1, border: 255, borderAlpha: 0, borderw: 0 };
 
 export function scenarioWrapChars(fontsize) {
-  return Math.floor((HOOK_WRAP_CHARS * HOOK_FONT_SIZE) / fontsize);
+  return scenarioColumnWrapChars(fontsize, SCENARIO_BOX_PADDING);
 }
 
-export function scenarioPlacement(hook) {
+export function scenarioPlacement(hook, options = {}) {
+  const align = options.align ?? SCENARIO_OVERLAY_ALIGN;
   const text = sanitizeDashes(String(hook ?? "")).replace(/\s+/g, " ").trim();
+  const finish = (lines, fontsize) => {
+    const height = hookLayout(lines, null, fontsize, scenarioLineHeight(fontsize)).blockHeight + SCENARIO_BOX_PADDING * 2;
+    const center = Math.round(scenarioStackTop(height) + height / 2);
+    return { lines, position: center, fontsize, zone: "scenario", cost: 0, faces: 0, align };
+  };
   for (const fontsize of SCENARIO_FONT_SIZES) {
     const maxChars = scenarioWrapChars(fontsize);
     const lines = wrapHook(text, maxChars).split("\n").filter(Boolean);
     if (lines.length <= SCENARIO_MAX_LINES || fontsize === SCENARIO_FONT_SIZES.at(-1)) {
       const kept = lines.slice(0, SCENARIO_MAX_LINES);
       if (lines.length > SCENARIO_MAX_LINES) kept[SCENARIO_MAX_LINES - 1] = `${kept[SCENARIO_MAX_LINES - 1].slice(0, Math.max(1, maxChars - 1))}…`;
-      return { lines: kept, position: "center", fontsize, zone: "scenario", cost: 0, faces: 0 };
+      return finish(kept, fontsize);
     }
   }
-  return { lines: [text], position: "center", fontsize: SCENARIO_FONT_SIZES[0], zone: "scenario", cost: 0, faces: 0 };
+  return finish([text], SCENARIO_FONT_SIZES[0]);
 }
 
 export function isScenarioAsset(asset) {
@@ -154,11 +180,10 @@ export function isScenarioAsset(asset) {
 }
 
 /**
- * Сценарий по образцам (1.168): 3 абзаца - 3 отдельные белые плашки друг под другом, по центру
- * кадра, между плашками зазор. Кегль 44 → 40 → 36: первый, при котором стопка не выше 75% кадра.
+ * Сценарий по образцам (1.168): 3 абзаца - 3 отдельные белые плашки друг под другом
+ * в левой колонке (scenario-layout.mjs). Кегль 44 → 40 → 36: первый, при котором стопка не выше 75% кадра.
  */
 export const SCENARIO_BLOCK_FONT_SIZES = [44, 40, 36];
-export const SCENARIO_BLOCK_GAP = 28;
 export const SCENARIO_BLOCK_MAX_HEIGHT = Math.round(FRAME_HEIGHT * 0.75);
 export const SCENARIO_BLOCK_MAX_LINES = 7;
 
@@ -170,7 +195,8 @@ export function scenarioParagraphs(asset) {
     .slice(0, 3);
 }
 
-export function scenarioBlocksPlacement(paragraphs, metrics = null) {
+export function scenarioBlocksPlacement(paragraphs, metrics = null, options = {}) {
+  const align = options.align ?? SCENARIO_OVERLAY_ALIGN;
   let best = null;
   for (const fontsize of SCENARIO_BLOCK_FONT_SIZES) {
     const maxChars = scenarioWrapChars(fontsize);
@@ -183,15 +209,15 @@ export function scenarioBlocksPlacement(paragraphs, metrics = null) {
       }
       return lines;
     });
-    const heights = blocks.map((lines) => hookLayout(lines, metrics, fontsize, hookLineHeight(fontsize)).blockHeight + HOOK_BOX_PADDING * 2);
+    const heights = blocks.map((lines) => hookLayout(lines, metrics, fontsize, scenarioLineHeight(fontsize)).blockHeight + SCENARIO_BOX_PADDING * 2);
     const total = heights.reduce((a, b) => a + b, 0) + SCENARIO_BLOCK_GAP * Math.max(0, blocks.length - 1);
-    let top = Math.round((FRAME_HEIGHT - total) / 2);
+    let top = scenarioStackTop(total);
     const centers = heights.map((h) => {
       const center = top + h / 2;
       top += h + SCENARIO_BLOCK_GAP;
       return Math.round(center);
     });
-    best = { fontsize, blocks: blocks.map((lines, i) => ({ lines, center: centers[i] })), total };
+    best = { fontsize, align, blocks: blocks.map((lines, i) => ({ lines, center: centers[i] })), total };
     if (total <= SCENARIO_BLOCK_MAX_HEIGHT) break;
   }
   return best;
@@ -199,25 +225,27 @@ export function scenarioBlocksPlacement(paragraphs, metrics = null) {
 
 /**
  * Фильтр ffmpeg для абзацев-плашек. blocks - [{ textFile, lineFiles, lines, center }]:
- * textFile рисует плашку (текст прозрачный), lineFiles - строки по центру (ffmpeg 5.1 без text_align).
+ * textFile рисует плашку (текст прозрачный), lineFiles - строки с x из scenarioTextXExpr
+ * (ffmpeg 5.1 без text_align).
  */
-export function buildScenarioBlocksFilter({ fontFile, blocks, metrics, fontsize, watermarkTextFile, styles = {} }) {
+export function buildScenarioBlocksFilter({ fontFile, blocks, metrics, fontsize, watermarkTextFile, styles = {}, align = SCENARIO_OVERLAY_ALIGN }) {
   const hook = drawtextColors(styles.hook ?? SCENARIO_STYLE);
   const mark = drawtextColors(styles.watermark ?? { ...BASE_STYLES.dark, boxAlpha: 0.4, borderw: 2 });
+  const textX = scenarioTextXExpr(align, SCENARIO_BOX_PADDING);
   const parts = [
     `scale=${FRAME_WIDTH}:${FRAME_HEIGHT}:force_original_aspect_ratio=increase`,
     `crop=${FRAME_WIDTH}:${FRAME_HEIGHT}`,
     "setsar=1",
   ];
   for (const block of blocks) {
-    const layout = hookLayout(block.lines, metrics, fontsize, hookLineHeight(fontsize), block.center);
+    const layout = hookLayout(block.lines, metrics, fontsize, scenarioLineHeight(fontsize), block.center);
     parts.push(
       drawtext({
-        fontFile, textFile: block.textFile, fontsize, fontcolor: "white@0", lineSpacing: layout.lineSpacing, y: layout.boxY,
-        box: { color: hook.boxcolor, borderw: HOOK_BOX_PADDING },
+        fontFile, textFile: block.textFile, fontsize, fontcolor: "white@0", lineSpacing: layout.lineSpacing, x: textX, y: layout.boxY,
+        box: { color: hook.boxcolor, borderw: SCENARIO_BOX_PADDING },
       }),
       ...block.lineFiles.map((textFile, index) =>
-        drawtext({ fontFile, textFile, fontsize, fontcolor: hook.fontcolor, borderw: hook.borderw, bordercolor: hook.bordercolor, y: layout.lineY[index] }),
+        drawtext({ fontFile, textFile, fontsize, fontcolor: hook.fontcolor, borderw: hook.borderw, bordercolor: hook.bordercolor, x: textX, y: layout.lineY[index] }),
       ),
     );
   }
@@ -317,12 +345,12 @@ export function hookLayout(lines, metrics, fontsize = HOOK_FONT_SIZE, lineHeight
  */
 export function buildVideoFilter({
   fontFile, hookTextFile, hookLineFiles, lines, metrics, watermarkTextFile, position = "center", styles = {},
-  fontsize = HOOK_FONT_SIZE,
+  fontsize = HOOK_FONT_SIZE, textX = "(w-text_w)/2", lineHeight, boxPadding = HOOK_BOX_PADDING,
 }) {
   const lineFiles = hookLineFiles?.length ? hookLineFiles : [hookTextFile];
   const layout = hookLayout(
     lines?.length === lineFiles.length ? lines : lineFiles.map(() => ""),
-    metrics, fontsize, hookLineHeight(fontsize), position,
+    metrics, fontsize, lineHeight ?? hookLineHeight(fontsize), position,
   );
   // Без стилей (анализ выключен/не удался) — нынешний вид: белый текст на тёмной подложке.
   const hook = drawtextColors(styles.hook ?? BASE_STYLES.dark);
@@ -337,8 +365,9 @@ export function buildVideoFilter({
       fontsize,
       fontcolor: "white@0",
       lineSpacing: layout.lineSpacing,
+      x: textX,
       y: layout.boxY,
-      box: { color: hook.boxcolor, borderw: HOOK_BOX_PADDING },
+      box: { color: hook.boxcolor, borderw: boxPadding },
     }),
     ...lineFiles.map((textFile, index) =>
       drawtext({
@@ -348,6 +377,7 @@ export function buildVideoFilter({
         fontcolor: hook.fontcolor,
         borderw: hook.borderw,
         bordercolor: hook.bordercolor,
+        x: textX,
         y: layout.lineY[index],
       }),
     ),
