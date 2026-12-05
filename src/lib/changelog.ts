@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.191",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Подпись «Автопилот публикации» в боковом меню больше не обрезается - переносится на вторую строку"],
+      en: ["The «Publishing autopilot» label in the side menu is no longer cut off - it wraps to a second line"],
+    },
+  },
+  {
     version: "1.190",
     date: "2026-12-05",
     bullets: {
