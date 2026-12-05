@@ -848,6 +848,7 @@ const RU_GUIDES: Guide[] = [
   {
     slug: "montazh-rils-na-telefone",
     lang: "ru",
+    alternate: "how-to-edit-reels-on-phone",
     title: "Монтаж Reels на телефоне: когда он нужен, а когда можно без него - xReels",
     description:
       "Что нужно от монтажа Reels на телефоне: обрезка, текст, ритм. Как не усложнять, когда монтаж нужен, а когда достаточно кадра из галереи и хука.",
@@ -2378,6 +2379,413 @@ const RU_GUIDES: Guide[] = [
     ],
     related: ["rils-ne-nabiraet-prosmotry", "kak-uvelichit-ohvaty-v-instagram", "huki-dlya-rils"],
   },
+  {
+    slug: "kak-sdelat-rils-iz-foto",
+    lang: "ru",
+    title: "Как сделать Reels из фото: простые способы и идеи - xReels",
+    description:
+      "Как сделать Reels из фотографий: слайдшоу, подписи, ритм и музыка. Как оживить статичные кадры и не потерять внимание зрителя в первые секунды.",
+    h1: "Как сделать Reels из фото",
+    lead: "Reels из фотографий - это короткое вертикальное видео, где кадры сменяют друг друга под музыку или с подписями. Такой формат подходит, когда видео нет: подборки, до-и-после без обещаний, идеи, чек-листы. Чтобы ролик досматривали, нужны хук в начале, понятный ритм и читаемый текст.",
+    keywords: ["рилс из фото", "как сделать рилс из фотографий", "reels из фото", "слайдшоу для рилс"],
+    sections: [
+      {
+        h: "Когда подходит ролик из фото",
+        list: [
+          "Подборки: идеи, примеры, варианты в одной теме.",
+          "Пошаговые схемы: несколько кадров, каждый с короткой подписью.",
+          "Чек-листы: один пункт на кадр.",
+          "Атмосферные серии: поездки, места, детали рабочего дня.",
+        ],
+      },
+      {
+        h: "Как собрать ролик из фотографий",
+        list: [
+          "Выбери 5-8 кадров с общей идеей и похожим светом.",
+          "Приведи фото к вертикальному формату 9:16, чтобы ничего важного не обрезалось.",
+          "Поставь первым самый сильный кадр и хук текстом.",
+          "Меняй кадры в ровном ритме, чтобы текст успевали прочитать.",
+          "Добавь музыку, которая подходит по настроению.",
+        ],
+      },
+      {
+        h: "Как оживить статичные кадры",
+        p: [
+          "Лёгкое приближение или смещение кадра делает показ динамичнее. Не перегружай ролик эффектами: они отвлекают от смысла. Достаточно ровного ритма и понятных подписей.",
+        ],
+      },
+      {
+        h: "Ошибки, которых стоит избегать",
+        list: [
+          "Слишком длинный показ каждого кадра: зритель теряет интерес.",
+          "Мелкий текст, который не прочитать на телефоне.",
+          "Текст у самого края экрана, где его закрывает интерфейс.",
+          "Кадры разного качества и разного освещения подряд.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels работает с видео из твоей галереи: разбирает кадры, убирает дубли, тёмное и размытое, пишет хуки под нишу и собирает ролики 9:16 с текстом в безопасной зоне. Если у тебя только фото, сначала собери из них короткое видео-слайдшоу встроенными средствами телефона и загрузи его как подложку.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Можно ли сделать Reels только из фотографий?",
+        a: "Да. Собери фото в короткое вертикальное видео со сменой кадров, подписями и музыкой.",
+      },
+      {
+        q: "Сколько фото брать для ролика?",
+        a: "Столько, чтобы ролик оставался коротким и каждый кадр успевали прочитать. Один пункт или одна мысль на кадр.",
+      },
+      {
+        q: "Нужен ли хук в ролике из фото?",
+        a: "Да. Первые секунды решают, досмотрят ли ролик. Поставь самый сильный кадр и короткий хук текстом.",
+      },
+      {
+        q: "Обрабатывает ли xReels фотографии напрямую?",
+        a: "xReels собирает ролики из видео. Фото сначала превращаются в короткое видео, после этого его можно загрузить как подложку.",
+      },
+    ],
+    related: ["kak-sdelat-rils", "idei-dlya-rils", "huki-dlya-rils"],
+  },
+  {
+    slug: "kakaya-dlina-rils-luchshe",
+    lang: "ru",
+    alternate: "best-reels-length",
+    title: "Какая длина Reels лучше для охватов - xReels",
+    description:
+      "Какой длины делать Reels, чтобы их досматривали: почему универсальной длины нет, как подобрать свою и когда ролик лучше сократить. Простой тест на своих роликах.",
+    h1: "Какая длина Reels лучше для охватов",
+    lead: "Универсальной лучшей длины нет. Ролик должен быть настолько коротким, насколько нужно, чтобы донести мысль и не потерять зрителя. Для охватов важнее, чтобы его досматривали, чем сколько он идёт, поэтому начинай с короткой подачи и проверяй длину на своих роликах.",
+    keywords: ["какая длина рилс лучше", "длина рилс для охватов", "сколько секунд должен идти рилс", "оптимальная длина reels"],
+    sections: [
+      {
+        h: "Почему нет единой длины",
+        p: [
+          "Instagram позволяет делать ролики разной длины, но рекомендации смотрят на то, досматривают ли тебя. Для простого совета хватит нескольких секунд, для разбора или истории может понадобиться больше. Длина зависит от темы и аудитории.",
+        ],
+      },
+      {
+        h: "Как подобрать свою длину",
+        list: [
+          "Начни с короткой подачи: хук, суть, финал, как в ориентире на 15-30 секунд.",
+          "Убери всё, что не работает на идею: вступление, повторы, паузы.",
+          "Сделай несколько роликов разной длины на похожие темы.",
+          "Сравни, какие досматривают лучше и какие дают больше реакций.",
+        ],
+      },
+      {
+        h: "Когда ролик лучше сократить",
+        list: [
+          "Основная мысль прозвучала раньше конца, а дальше повторы.",
+          "Зритель уходит в начале: вступление затянуто.",
+          "Текст на экране не успевают прочитать, поэтому кадры идут слишком быстро или слишком долго.",
+        ],
+      },
+      {
+        h: "Когда можно длиннее",
+        p: [
+          "Если ролик рассказывает историю или разбирает тему по шагам, и ты видишь, что его досматривают, длина оправдана. Главное, чтобы каждая часть была нужна и зритель понимал, зачем смотреть дальше.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels собирает компактные ролики 9:16 с хуком в начале, один кадр с разными хуками даёт несколько вариантов. В «Статистике» видны просмотры и комментарии за 7, 30 или 90 дней, по ним удобно сравнивать, как ведут себя ролики разной длины.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Какая длина Reels считается лучшей?",
+        a: "Универсальной нет. Короткая подача проще для досмотра, но решает не длина, а то, дослушивают ли тебя до конца.",
+      },
+      {
+        q: "Лучше короткие ролики или длинные?",
+        a: "Короткие чаще досматривают, а длинные оправданы, когда в них есть что смотреть. Проверь на своих роликах.",
+      },
+      {
+        q: "Как понять, что ролик слишком длинный?",
+        a: "Если зрители уходят до конца и основная мысль прозвучала раньше. Сократи вступление и повторы.",
+      },
+      {
+        q: "Влияет ли длина на регулярность?",
+        a: "Да: короткие ролики проще готовить, поэтому держать ритм легче.",
+      },
+    ],
+    related: ["scenarii-dlya-rils", "kak-uvelichit-ohvaty-v-instagram", "kak-chasto-vykladyvat-rils"],
+  },
+  {
+    slug: "kak-sdelat-seriyu-rils-iz-odnogo-video",
+    lang: "ru",
+    alternate: "how-to-make-reels-from-existing-videos",
+    title: "Как сделать серию Reels из одного видео: нарезка на ролики - xReels",
+    description:
+      "Как нарезать одно длинное видео на несколько Reels: выбрать удачные моменты, дать каждому свой хук и выпустить серию. Как не получить одинаковые ролики.",
+    h1: "Как сделать серию Reels из одного видео",
+    lead: "Из одного длинного видео можно получить несколько Reels, если разбить его по идеям: каждый ролик берёт один момент, одну мысль и свой хук. Так одна съёмка превращается в серию, а ритм публикаций держать проще.",
+    keywords: ["нарезка видео на рилс", "как нарезать видео на рилс", "серия рилс из одного видео", "рилс из длинного видео"],
+    sections: [
+      {
+        h: "Как найти моменты для нарезки",
+        list: [
+          "Просмотри видео и отметь отдельные мысли и красивые кадры.",
+          "Ищи завершённые фрагменты: идея, совет, наблюдение.",
+          "Выбирай моменты, которые понятны без контекста остального видео.",
+          "Отбрасывай паузы, повторы и неудачные дубли.",
+        ],
+      },
+      {
+        h: "Как сделать из каждого момента отдельный ролик",
+        list: [
+          "Напиши свой хук для каждого ролика: он объясняет, зачем смотреть именно этот фрагмент.",
+          "Обрежь фрагмент до сути и приведи к формату 9:16.",
+          "Добавь текст на экране, если идея не очевидна без звука.",
+          "Проверь, что у ролика есть начало и финал, а не обрыв посередине.",
+        ],
+      },
+      {
+        h: "Как избежать одинаковых роликов",
+        p: [
+          "Если брать один и тот же кадр без изменений, серия получится однообразной. Меняй хуки, акценты и порядок кадров. Выпускай ролики в разные дни, чтобы они не конкурировали друг с другом.",
+        ],
+      },
+      {
+        h: "Как планировать серию",
+        p: [
+          "Разложи ролики по календарю на неделю-две. Одна съёмка даёт материал на много публикаций, а ты экономишь время на каждый выход.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels разбирает загруженные видео по сюжетам, убирает дубли, тёмное и размытое, пишет хуки под твою нишу и собирает несколько роликов из одних и тех же кадров. Автопилот ставит ролики в календарь и публикует их по расписанию в Instagram, TikTok и Facebook.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Как нарезать длинное видео на Reels?",
+        a: "Найди завершённые фрагменты с одной мыслью, обрежь каждый до сути, дай свой хук и приведи к формату 9:16.",
+      },
+      {
+        q: "Можно ли выкладывать нарезку подряд?",
+        a: "Лучше разнести по дням: так ролики не конкурируют друг с другом, а ритм получается регулярным.",
+      },
+      {
+        q: "Нужно ли менять хук в каждой нарезке?",
+        a: "Да. Хук объясняет, зачем смотреть именно этот фрагмент.",
+      },
+      {
+        q: "Как сделать ролики из старых видео?",
+        a: "Тем же способом: выбери удачные моменты, дай им новые хуки и собери серию.",
+      },
+    ],
+    related: ["kak-sdelat-rils", "idei-dlya-rils", "avtoposting-rils"],
+  },
+  {
+    slug: "tekst-na-ekrane-v-rils",
+    lang: "ru",
+    alternate: "captions-and-on-screen-text-for-reels",
+    title: "Как сделать текст на экране в Reels: шрифт, место и ритм - xReels",
+    description:
+      "Как оформить текст на экране в Reels: безопасная зона, размер, длина фраз, контраст и ритм смены. Как сделать, чтобы текст читали и он не терялся за интерфейсом.",
+    h1: "Как сделать текст на экране в Reels",
+    lead: "Текст на экране в Reels несёт хук и смысл, особенно когда ролик смотрят без звука. Он должен читаться за пару секунд, стоять в безопасной зоне и меняться в понятном ритме. Ниже - простые правила оформления.",
+    keywords: ["текст на видео в рилс", "как добавить текст в рилс", "текст на экране reels", "шрифт для рилс"],
+    sections: [
+      {
+        h: "Где ставить текст",
+        p: [
+          "Держи текст в безопасной зоне: подальше от краёв экрана и нижней части, где его закрывают кнопки и подпись. Не ставь текст на лицо или важную деталь кадра.",
+        ],
+      },
+      {
+        h: "Как сделать текст читаемым",
+        list: [
+          "Крупный шрифт, который виден на маленьком экране телефона.",
+          "Контраст с фоном: светлый текст на тёмном кадре или наоборот, либо подложка под текстом.",
+          "Короткие строки: одна мысль на экран.",
+          "Простой шрифт без лишних украшений.",
+        ],
+      },
+      {
+        h: "Ритм и длина",
+        p: [
+          "Текст должен висеть достаточно долго, чтобы его успели прочитать, и не дольше, чем нужно. Если фраза длинная, раздели её на два экрана. Хук в начале читается за пару секунд.",
+        ],
+      },
+      {
+        h: "Типичные ошибки",
+        list: [
+          "Слишком много текста сразу.",
+          "Мелкий шрифт и низкий контраст.",
+          "Текст в нижней части, закрытый подписью.",
+          "Слишком быстрая смена фраз.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels ставит хук на кадр в безопасной зоне экрана и избегает лиц. Тексты пишутся под твою нишу, и ты выбираешь, какие варианты оставить и поставить в календарь.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Нужен ли текст на экране в Reels?",
+        a: "Да, особенно для роликов без озвучки. Многие смотрят без звука, и текст передаёт хук и смысл.",
+      },
+      {
+        q: "Где лучше ставить текст?",
+        a: "В безопасной зоне, подальше от краёв и нижней части экрана, где его закрывает интерфейс.",
+      },
+      {
+        q: "Какой шрифт выбрать?",
+        a: "Простой, крупный и контрастный. Лишние украшения мешают читать.",
+      },
+      {
+        q: "Как долго держать текст на экране?",
+        a: "Достаточно, чтобы его успели прочитать, и без затягивания. Длинные фразы раздели на несколько экранов.",
+      },
+    ],
+    related: ["huki-dlya-rils", "montazh-rils-na-telefone", "kak-sdelat-rils"],
+  },
+  {
+    slug: "kak-bystro-smontirovat-rils",
+    lang: "ru",
+    title: "Как быстро смонтировать Reels без сложного монтажа - xReels",
+    description:
+      "Как быстро смонтировать Reels: готовь материал заранее, используй шаблон ролика, не усложняй эффектами. Простой порядок работы, который экономит время.",
+    h1: "Как быстро смонтировать Reels",
+    lead: "Быстрый монтаж держится на трёх вещах: готовый материал, повторяемый шаблон ролика и отказ от лишних эффектов. Если собирать ролики по одной схеме, каждый следующий получается быстрее, а регулярность перестаёт быть проблемой.",
+    keywords: ["быстрый монтаж рилс", "как быстро смонтировать рилс", "монтаж рилс за короткое время", "простой монтаж reels"],
+    sections: [
+      {
+        h: "Подготовь материал заранее",
+        list: [
+          "Снимай несколько кадров за один раз, в одном свете и месте.",
+          "Складывай удачные кадры в отдельную папку в галерее.",
+          "Удаляй дубли и неудачные кадры сразу, а не перед монтажом.",
+        ],
+      },
+      {
+        h: "Используй шаблон ролика",
+        p: [
+          "Выбери схему и повторяй её: хук, суть, финал. Шрифт, расположение текста и длительность кадров остаются теми же, меняются только слова и кадры. Так монтаж превращается в подстановку.",
+        ],
+      },
+      {
+        h: "Не усложняй",
+        list: [
+          "Минимум переходов и эффектов: они отнимают время и не добавляют смысла.",
+          "Один шрифт и один стиль текста.",
+          "Обрезка и текст - основа, остальное по необходимости.",
+        ],
+      },
+      {
+        h: "Работай пачками",
+        p: [
+          "Собирай ролики сразу на неделю или две. Когда ты уже в потоке, каждый следующий ролик занимает меньше времени, чем если делать их по одному накануне публикации.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels делает базовый монтаж сам: разбирает видео из галереи, убирает дубли, тёмное и размытое, пишет хуки под нишу и собирает вертикальные ролики 9:16 пачкой. Тебе остаётся посмотреть результат и поставить его в календарь автопилота.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Как смонтировать Reels быстрее?",
+        a: "Готовь материал заранее, повторяй одну схему ролика и не добавляй лишние эффекты. Собирай ролики пачкой.",
+      },
+      {
+        q: "Нужны ли переходы и эффекты?",
+        a: "Не обязательно. Для большинства роликов хватает обрезки, текста и ритма.",
+      },
+      {
+        q: "Сколько роликов готовить за раз?",
+        a: "Столько, чтобы хватило на неделю или две. Так проще держать ритм.",
+      },
+      {
+        q: "Можно ли вообще не монтировать вручную?",
+        a: "Да. xReels собирает ролики из видео в галерее сам: ты проверяешь результат и ставишь его в календарь.",
+      },
+    ],
+    related: ["montazh-rils-na-telefone", "kak-sdelat-rils", "avtoposting-rils"],
+  },
+  {
+    slug: "subtitry-dlya-rils",
+    lang: "ru",
+    title: "Субтитры в Reels: зачем они нужны и как их добавить - xReels",
+    description:
+      "Зачем нужны субтитры в Reels, чем они отличаются от хука на экране и как их добавить: вручную или с помощью автоматических субтитров приложения. Советы по читаемости.",
+    h1: "Субтитры в Reels: зачем и как",
+    lead: "Субтитры помогают смотреть ролик без звука и лучше понимать речь. Они нужны, когда в ролике есть голос. Если голоса нет, достаточно текста на экране: хука и коротких строк. Ниже - как добавить субтитры и сделать их читаемыми.",
+    keywords: ["субтитры для рилс", "как добавить субтитры в рилс", "субтитры в reels", "автоматические субтитры"],
+    sections: [
+      {
+        h: "Зачем нужны субтитры",
+        list: [
+          "Многие смотрят ролики без звука, и субтитры сохраняют смысл.",
+          "Они помогают тем, кому трудно воспринимать речь на слух.",
+          "Текст помогает удержать внимание, пока человек листает.",
+        ],
+      },
+      {
+        h: "Субтитры и хук на экране: в чём разница",
+        p: [
+          "Хук - короткая фраза в начале, которая объясняет, зачем смотреть. Субтитры повторяют то, что говорится в ролике. Если речи нет, субтитры не нужны, достаточно хука и пары строк на экране.",
+        ],
+      },
+      {
+        h: "Как добавить субтитры",
+        list: [
+          "Автоматические субтитры в приложении, если они доступны: проверь, что функция есть в твоей версии.",
+          "Ручная расстановка текста по ходу речи.",
+          "Обязательно проверяй результат: автоматические субтитры могут ошибаться в именах и терминах.",
+        ],
+      },
+      {
+        h: "Как сделать субтитры читаемыми",
+        list: [
+          "Крупный контрастный шрифт.",
+          "Короткие строки по одной-две за раз.",
+          "Безопасная зона: подальше от нижнего края, где его закрывает подпись.",
+          "Исправь ошибки перед публикацией.",
+        ],
+      },
+      {
+        h: "Как в этом помогает xReels",
+        p: [
+          "xReels делает ролики без озвучки: смысл несёт хук текстом на экране, который стоит в безопасной зоне. Автоматические субтитры к речи сервис не добавляет, если в ролике есть голос, субтитры можно добавить средствами приложения.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Нужны ли субтитры в каждом Reels?",
+        a: "Если в ролике есть речь - да, они помогают смотреть без звука. Если речи нет, достаточно хука и пары строк на экране.",
+      },
+      {
+        q: "Чем субтитры отличаются от хука?",
+        a: "Хук - фраза в начале, объясняющая, зачем смотреть. Субтитры повторяют то, что говорится.",
+      },
+      {
+        q: "Можно ли доверять автоматическим субтитрам?",
+        a: "Проверяй их: они могут ошибаться. Исправь ошибки перед публикацией.",
+      },
+      {
+        q: "Добавляет ли xReels субтитры?",
+        a: "xReels ставит хук текстом на экран. Субтитры к речи он не добавляет, их можно сделать средствами приложения.",
+      },
+    ],
+    related: ["tekst-na-ekrane-v-rils", "montazh-rils-na-telefone", "huki-dlya-rils"],
+  },
 ];
 
 const EN_GUIDES: Guide[] = [
@@ -3265,6 +3673,275 @@ const EN_GUIDES: Guide[] = [
       },
     ],
     related: ["how-to-get-instagram-followers", "how-to-increase-instagram-reach", "reels-hooks"],
+  },
+  {
+    slug: "how-to-make-reels-from-existing-videos",
+    lang: "en",
+    alternate: "kak-sdelat-seriyu-rils-iz-odnogo-video",
+    title: "How to make Reels from videos you already have - xReels",
+    description:
+      "How to turn one long video into several Reels: pick strong moments, give each its own hook and release a series. How to avoid repeating the same clip.",
+    h1: "How to make Reels from videos you already have",
+    lead: "One longer video can become several Reels if you split it by idea: each reel takes one moment, one thought and its own hook. A single shoot turns into a series, and keeping a posting rhythm gets easier.",
+    keywords: ["how to make reels from existing videos", "turn a long video into reels", "repurpose video into reels", "cut video into reels"],
+    sections: [
+      {
+        h: "Find the moments to cut",
+        list: [
+          "Watch the video and note separate thoughts and good shots.",
+          "Look for complete pieces: an idea, a tip, an observation.",
+          "Pick moments that make sense without the rest of the video.",
+          "Drop pauses, repeats and failed takes.",
+        ],
+      },
+      {
+        h: "Turn each moment into its own reel",
+        list: [
+          "Write a hook for each reel: it explains why to watch this piece.",
+          "Trim to the point and fit it to 9:16.",
+          "Add on-screen text if the idea isn't clear without sound.",
+          "Check that the reel has a start and an ending, not an abrupt cut.",
+        ],
+      },
+      {
+        h: "Avoid identical reels",
+        p: [
+          "If you reuse the same shot unchanged, the series feels repetitive. Change the hooks, accents and order of shots, and release the reels on different days so they don't compete.",
+        ],
+      },
+      {
+        h: "Plan the series",
+        p: [
+          "Lay the reels out on a calendar for a week or two. One shoot gives material for many posts, and you save time on every release.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels sorts uploaded videos by subject, removes duplicates and dark or blurry clips, writes hooks for your niche and builds several reels from the same footage. Autopilot schedules them and posts to Instagram, TikTok and Facebook.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "How do I cut a long video into Reels?",
+        a: "Find complete pieces with one thought, trim each to the point, give it its own hook and fit it to 9:16.",
+      },
+      {
+        q: "Should I post the pieces back to back?",
+        a: "Better to spread them across days so they don't compete and the rhythm stays steady.",
+      },
+      {
+        q: "Do I need a new hook for every piece?",
+        a: "Yes. The hook says why to watch this particular piece.",
+      },
+      {
+        q: "Can I use old videos?",
+        a: "Yes. Pick good moments, give them new hooks and build a series.",
+      },
+    ],
+    related: ["how-to-make-reels-without-filming", "reels-hooks", "how-to-schedule-instagram-reels"],
+  },
+  {
+    slug: "best-reels-length",
+    lang: "en",
+    alternate: "kakaya-dlina-rils-luchshe",
+    title: "What is the best Reels length for reach - xReels",
+    description:
+      "What length to make Reels so people watch them through: why there is no single best length, how to find yours and when to trim a video. A simple test on your own reels.",
+    h1: "What is the best Reels length for reach",
+    lead: "There is no single best length. A reel should be as short as it can be while still making its point and keeping the viewer. For reach, finishing matters more than duration, so start with a tight cut and test length on your own videos.",
+    keywords: ["best reels length", "how long should a reel be", "ideal reel length", "reels length for reach"],
+    sections: [
+      {
+        h: "Why there is no one length",
+        p: [
+          "Instagram allows reels of different lengths, but recommendations look at whether people watch to the end. A simple tip may need only a few seconds, while a walkthrough or a story may need more. Length depends on the topic and the audience.",
+        ],
+      },
+      {
+        h: "How to find your length",
+        list: [
+          "Start tight: hook, point, ending, around 15 to 30 seconds as a rough guide.",
+          "Cut everything that doesn't serve the idea: intros, repeats, pauses.",
+          "Make a few reels of different lengths on similar topics.",
+          "Compare which ones people finish more and react to more.",
+        ],
+      },
+      {
+        h: "When to trim",
+        list: [
+          "The main point comes before the end and the rest repeats it.",
+          "Viewers leave at the start because the intro drags.",
+          "Text on screen can't be read because shots change too fast or stay too long.",
+        ],
+      },
+      {
+        h: "When longer is fine",
+        p: [
+          "If a reel tells a story or walks through a topic step by step and you can see people finish it, the length is justified. Make sure every part earns its place and the viewer knows why to keep watching.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels builds compact 9:16 reels with a hook up front, and one clip with several hooks gives several variants. Statistics shows views and comments for 7, 30 or 90 days, so you can compare how reels of different lengths perform.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "What is the best length for a Reel?",
+        a: "There is no universal one. Short is easier to finish, but what matters is whether people watch to the end.",
+      },
+      {
+        q: "Are short or long reels better?",
+        a: "Short ones are finished more often, and longer ones are fine when they hold attention. Test on your own reels.",
+      },
+      {
+        q: "How do I know a reel is too long?",
+        a: "If viewers leave before the end and the main point came earlier, trim the intro and repeats.",
+      },
+      {
+        q: "Does length affect consistency?",
+        a: "Yes. Short reels are quicker to prepare, so a steady rhythm is easier.",
+      },
+    ],
+    related: ["how-to-increase-instagram-reach", "reels-hooks", "how-to-make-reels-without-filming"],
+  },
+  {
+    slug: "how-to-edit-reels-on-phone",
+    lang: "en",
+    alternate: "montazh-rils-na-telefone",
+    title: "How to edit Reels on your phone: simple steps - xReels",
+    description:
+      "How to edit Reels on your phone without complicated tools: trim, add a hook, keep a steady rhythm and check the safe zone. When you can skip editing almost entirely.",
+    h1: "How to edit Reels on your phone",
+    lead: "Most Reels need only simple editing: trim what's extra, add a text hook and keep a steady rhythm. Complex transitions and effects aren't always needed. If the reel is built on a good shot and a strong hook, you can get by with very little editing.",
+    keywords: ["how to edit reels on phone", "edit reels on iphone", "simple reels editing", "mobile reels editing"],
+    sections: [
+      {
+        h: "What editing really needs to do",
+        list: [
+          "Trim: cut pauses and a weak start so the reel gets to the point.",
+          "On-screen text: a hook in the first seconds and short notes where needed.",
+          "Rhythm: shots change often enough that nothing drags.",
+          "Sound: music doesn't cover speech or the hook.",
+        ],
+      },
+      {
+        h: "A simple order of work",
+        p: [
+          "Pick the shots and remove the extra first. Then add the hook and check it reads in a couple of seconds. Choose the music and watch the whole reel on your phone as a viewer would.",
+          "Before posting, make sure important text isn't covered by the app interface: keep it in the safe zone, away from the edges and the bottom of the screen.",
+        ],
+      },
+      {
+        h: "When you hardly need editing",
+        p: [
+          "If you have a good shot, such as a walk, your work process or a view, build the reel on it: the shot is the background and the hook carries the meaning. Editing comes down to trimming and placing the text.",
+        ],
+      },
+      {
+        h: "Common mistakes",
+        list: [
+          "Too many effects and transitions.",
+          "Small text that is hard to read on a phone.",
+          "Text at the very edge of the screen.",
+          "A long intro with no hook.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels does the basic editing for you: it sorts clips from your camera roll, removes duplicates and dark or blurry footage, builds a vertical 9:16 reel and places the hook in the safe zone, away from faces. You check the result and put it on the calendar.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Can I make Reels without editing?",
+        a: "Yes, if the reel rests on a strong shot and a hook. You only need trimming and on-screen text.",
+      },
+      {
+        q: "How long does it take to edit one reel?",
+        a: "It depends on complexity. A simple reel with one shot and a hook comes together quickly. Fewer effects mean less time.",
+      },
+      {
+        q: "What matters more: fancy editing or a hook?",
+        a: "The hook. It decides whether people keep watching. Clean editing helps but can't replace a clear promise.",
+      },
+      {
+        q: "Where should I put the text?",
+        a: "In the safe zone, away from the edges and the bottom where the interface covers it. xReels places text there.",
+      },
+    ],
+    related: ["how-to-make-reels-without-filming", "reels-hooks", "faceless-videos-for-social-media"],
+  },
+  {
+    slug: "captions-and-on-screen-text-for-reels",
+    lang: "en",
+    alternate: "tekst-na-ekrane-v-rils",
+    title: "Captions and on-screen text for Reels - xReels",
+    description:
+      "How to set up on-screen text and captions in Reels: safe zone, size, contrast, line length and rhythm. How to make text readable and keep it clear of the app interface.",
+    h1: "Captions and on-screen text for Reels",
+    lead: "On-screen text carries the hook and the meaning, especially when a reel is watched without sound. It should read in a couple of seconds, sit in the safe zone and change at a steady pace. Captions repeat speech, while a hook on screen explains why to watch.",
+    keywords: ["captions for reels", "on-screen text for reels", "text on reels", "reels subtitles"],
+    sections: [
+      {
+        h: "Hook text and captions are different",
+        p: [
+          "A hook is a short line at the start that tells people why to watch. Captions follow the speech in the video. If there is no speech, you don't need captions: a hook and a couple of short lines are enough.",
+        ],
+      },
+      {
+        h: "Where to put text",
+        p: [
+          "Keep text in the safe zone, away from the edges and the bottom of the screen where buttons and the caption cover it. Don't place text on a face or an important detail.",
+        ],
+      },
+      {
+        h: "Make it readable",
+        list: [
+          "A large font that is clear on a small phone screen.",
+          "Contrast with the background: light on dark, dark on light or a backing under the text.",
+          "Short lines: one thought per screen.",
+          "A simple font without decoration.",
+        ],
+      },
+      {
+        h: "Rhythm and length",
+        p: [
+          "Text should stay long enough to read and no longer. If a sentence is long, split it across two screens. A hook at the start should read in a couple of seconds.",
+        ],
+      },
+      {
+        h: "How xReels helps",
+        p: [
+          "xReels places the hook on the shot in the safe zone and avoids faces. The hooks are written for your niche, and you choose which variants to keep. It does not add automatic captions to speech: if your video has a voice, use your app's captions for that.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        q: "Do I need on-screen text in Reels?",
+        a: "Yes, especially without a voiceover. Many people watch without sound, and text carries the hook and meaning.",
+      },
+      {
+        q: "Where should text go?",
+        a: "In the safe zone, away from the edges and the bottom of the screen where the interface covers it.",
+      },
+      {
+        q: "What font should I use?",
+        a: "A simple, large and high contrast one. Decoration makes text harder to read.",
+      },
+      {
+        q: "How long should text stay on screen?",
+        a: "Long enough to read, no longer. Split long sentences across several screens.",
+      },
+    ],
+    related: ["reels-hooks", "how-to-edit-reels-on-phone", "how-to-make-reels-without-filming"],
   },
 ];
 
