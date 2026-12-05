@@ -14,7 +14,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import {
   BarChart3,
-  Bot,
   CalendarDays,
   Compass,
   Library,
@@ -30,7 +29,6 @@ import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
-import { clearUserChatClientState } from "@/lib/owner-test";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
@@ -111,7 +109,6 @@ import { ConnectAccountPicker } from "@/components/cabinet/ConnectAccountPicker"
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
-import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
@@ -123,7 +120,6 @@ import { DirectionDialog } from "@/components/cabinet/DirectionDialog";
 import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
 import { VideoCutsStudio } from "@/components/cabinet/VideoCutsStudio";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
-import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
 import {
   NO_FEATURES,
   VIEW_AS_USER_KEY,
@@ -153,8 +149,10 @@ import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
 import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/TelegramConnect";
 import {
+  ADMIN_AGENTS_PATH,
   cabinetSectionSearch,
   parseCabinetSection,
+  isMovedAdminSection,
   isRemovedSection,
   type CabinetSection,
 } from "@/lib/cabinet-section";
@@ -205,9 +203,6 @@ import {
   type KeywordBotWords,
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
-import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
-import { AgentDashboard } from "@/components/cabinet/AgentDashboard";
-import { setJarvisBroadcaster } from "@/lib/jarvis-signal";
 import {
   WorkshopProductGrid,
   WorkshopProductSwitcher,
@@ -460,24 +455,14 @@ function CabinetPage() {
   /** Флаги доступа с сервера (0028): охватные ролики и функции владельца. */
   const [features, setFeatures] = useState<UserFeatures>(NO_FEATURES);
   /** «Смотреть как пользователь» (только админ, только в этом браузере). */
-  const [viewAs, setViewAsState] = useState<ViewAsMode>("off");
-  useEffect(() => {
+  const [viewAs] = useState<ViewAsMode>(() => {
+    if (typeof window === "undefined") return "off";
     try {
-      setViewAsState(parseViewAs(window.localStorage.getItem(VIEW_AS_USER_KEY)));
+      return parseViewAs(window.localStorage.getItem(VIEW_AS_USER_KEY));
     } catch {
-      // localStorage недоступен - режим просто выключен.
+      return "off";
     }
-  }, []);
-  const setViewAs = useCallback((mode: ViewAsMode) => {
-    setViewAsState(mode);
-    try {
-      if (mode === "off") window.localStorage.removeItem(VIEW_AS_USER_KEY);
-      else window.localStorage.setItem(VIEW_AS_USER_KEY, mode);
-    } catch {
-      // Не сохранили - режим живёт до перезагрузки.
-    }
-    window.scrollTo({ top: 0 });
-  }, []);
+  });
   const viewAsActive = features.admin && viewAs !== "off";
   /** Что видит кабинет: в режиме просмотра - как обычный пользователь (данные и права не меняются). */
   const shown = effectiveFeatures(features, viewAsActive ? viewAs : "off");
@@ -1375,8 +1360,12 @@ function CabinetPage() {
             // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
-          } else if (openSectionParam === "agent" && !st.features?.admin) {
-            // «Работа агентов» - только админ: остальным ссылка открывает «Цех», а ?section=agent из адреса уходит.
+          } else if (isMovedAdminSection(openSectionParam)) {
+            // «Работа агентов» переехала в админ-панель: админу - /admin?tab=agents, остальным «Цех».
+            if (st.features?.admin) {
+              window.location.replace(ADMIN_AGENTS_PATH);
+              return;
+            }
             setScreen("start");
             window.history.replaceState(
               window.history.state,
@@ -1549,6 +1538,10 @@ function CabinetPage() {
 
   /** tab - вкладка экрана "calendar": «Медиаплан» (calendar) или «Библиотека»; без неё - текущая. */
   const go = (next: Screen, tab?: LibraryTab) => {
+    if (next === "agent") {
+      if (typeof window !== "undefined") window.location.assign(ADMIN_AGENTS_PATH);
+      return;
+    }
     stopTimer();
     setScreen(next);
     if (typeof window === "undefined") return;
@@ -1558,7 +1551,6 @@ function CabinetPage() {
       next === "stats" ||
       next === "unpack" ||
       next === "chat" ||
-      next === "agent" ||
       next === "niche" ||
       next === "keywords" ||
       next === "socials"
@@ -1925,6 +1917,9 @@ function CabinetPage() {
       } else if (section === "mediaplan" || section === "library") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
         setScreen("calendar");
+      } else if (isMovedAdminSection(section)) {
+        window.location.replace(ADMIN_AGENTS_PATH);
+        return;
       } else if (section) setScreen(section);
       else if (parseCalendarDay(window.location.search)) {
         // Старая ссылка на день календаря без ?section= - это день медиаплана.
@@ -2044,34 +2039,16 @@ function CabinetPage() {
       group: t.nav.settings,
     },
   ];
-  // «Работа агентов» - только админ (и не в режиме «Смотреть как пользователь»):
-  // сразу после «Цеха» в группе «Производство». У остальных пользователей пункта нет.
-  const agentVisible = features.admin && !viewAsActive;
-  if (agentVisible)
-    sidebarItems.splice(2, 0, {
-      id: "agent",
-      label: t.nav.agent,
-      icon: Bot,
-      active: screen === "agent",
-      onSelect: () => {
-        go("agent");
-        window.scrollTo({ top: 0 });
-      },
-      group: t.nav.production,
-    });
   const navItems: SidebarItem[] = sidebarItems;
 
-  // Раздел «Работа агентов» закрыт для не-админа: адрес или старое состояние уводят в «Цех».
+  // Старый раздел «Работа агентов» в кабинете больше не открывается: уводим на админ-панель или в «Цех».
   useEffect(() => {
-    if (loaded && screen === "agent" && !agentVisible) go("start");
+    if (loaded && screen === "agent") {
+      if (features.admin && !viewAsActive) window.location.replace(ADMIN_AGENTS_PATH);
+      else go("start");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, screen, agentVisible]);
-
-  // «Jarvis»: голос из чата уходит на страницу «Работа агентов» только у админа.
-  useEffect(() => {
-    setJarvisBroadcaster(loaded && agentVisible ? userIdRef.current : null);
-    return () => setJarvisBroadcaster(null);
-  }, [loaded, agentVisible]);
+  }, [loaded, screen, features.admin, viewAsActive]);
 
   // «Кодовые слова»: слова включённых ботов - метка «бот» на карточках «Календаря».
   const [botWords, setBotWords] = useState<KeywordBotWords>({ words: new Set(), any: false });
@@ -2128,18 +2105,6 @@ function CabinetPage() {
                             onClick={cabinetClosed ? openExpressUnpack : openReferral}
                           />
                         ) : null}
-                        {viewAsActive ? null : (
-                          <OwnerTestBar
-                            variant="sidebar"
-                            plan={realPlan}
-                            onReset={() => {
-                              clearUserChatClientState(userIdRef.current);
-                              window.location.reload();
-                            }}
-                            onSubscription={() => void refresh(false)}
-                            onViewAsUser={features.admin ? () => setViewAs("user") : undefined}
-                          />
-                        )}
                       </>
                     }
                     account={(collapsed) => (
@@ -2159,7 +2124,6 @@ function CabinetPage() {
                     data-testid="cabinet-column"
                     className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
-                    {viewAsActive && <ViewAsUserBanner mode={viewAs} onMode={setViewAs} />}
                     <main
                       data-testid="cabinet-main"
                       className={cn(
@@ -2495,9 +2459,6 @@ function CabinetPage() {
                         />
                       )}
 
-                      {/* Админка «Сценарных роликов» (1.168): образцы из таблицы и подборка треков - только администратору. */}
-                      {workshopOn && features.admin && !viewAsActive && <ScenarioAdminPanel />}
-
                       {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
 
                       {effectiveStudioKind === "regular" &&
@@ -2789,13 +2750,8 @@ function CabinetPage() {
                         />
                       )}
 
-                      {loaded && screen === "agent" && agentVisible && <AgentDashboard />}
-
                       {loaded && screen === "stats" && (
-                        <StatsScreen
-                          load={loadStats}
-                          adminHints={features.admin && !viewAsActive}
-                        />
+                        <StatsScreen load={loadStats} />
                       )}
 
                       {loaded && screen === "niche" && (

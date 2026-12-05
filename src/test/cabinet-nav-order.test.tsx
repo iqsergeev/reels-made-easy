@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { BarChart3, Bot, CalendarDays, Compass, Library, MessageCircle, MessageSquareText, Share2, Wand2 } from "lucide-react";
+import { BarChart3, CalendarDays, Compass, Library, MessageCircle, MessageSquareText, Share2, Wand2 } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CabinetSidebar, groupSidebarItems, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { LangProvider } from "@/lib/i18n";
@@ -9,14 +9,11 @@ afterEach(cleanup);
 const production = "Производство";
 const settings = "Настройки";
 
-function items(admin: boolean): SidebarItem[] {
+function items(): SidebarItem[] {
   const list: SidebarItem[] = [
     { id: "chat", label: "Чат", icon: MessageCircle, active: false, onSelect: vi.fn(), mark: "бета" },
     { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: vi.fn(), group: production },
   ];
-  if (admin) {
-    list.push({ id: "agent", label: "Работа агентов", icon: Bot, active: false, onSelect: vi.fn(), group: production });
-  }
   list.push(
     { id: "library", label: "Библиотека", icon: Library, active: false, onSelect: vi.fn(), group: production },
     { id: "calendar", label: "Медиаплан", icon: CalendarDays, active: false, onSelect: vi.fn(), group: production },
@@ -38,7 +35,7 @@ function navOrder(root: HTMLElement) {
 
 describe("порядок меню кабинета", () => {
   it("у обычного пользователя «Чат» сверху, «Цех» первый в «Производстве», без «Работы агента»", () => {
-    const groups = groupSidebarItems(items(false));
+    const groups = groupSidebarItems(items());
     expect(groups.map((g) => [g.label ?? null, g.items.map((i) => i.id)])).toEqual([
       [null, ["chat"]],
       [production, ["studio", "library", "calendar", "stats"]],
@@ -46,7 +43,7 @@ describe("порядок меню кабинета", () => {
     ]);
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <CabinetSidebar items={items(false)} />
+        <CabinetSidebar items={items()} />
       </LangProvider>,
     );
     expect(navOrder(screen.getByTestId("cabinet-sidebar"))).toEqual([
@@ -63,23 +60,22 @@ describe("порядок меню кабинета", () => {
     ]);
   });
 
-  it("у админа «Работа агентов» сразу после «Цеха» в той же группе", () => {
-    const groups = groupSidebarItems(items(true));
+  it("у админа то же меню кабинета, без «Работы агентов»", () => {
+    const groups = groupSidebarItems(items());
     expect(groups.map((g) => [g.label ?? null, g.items.map((i) => i.id)])).toEqual([
       [null, ["chat"]],
-      [production, ["studio", "agent", "library", "calendar", "stats"]],
+      [production, ["studio", "library", "calendar", "stats"]],
       [settings, ["direction", "keywords", "socials"]],
     ]);
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <CabinetSidebar items={items(true)} />
+        <CabinetSidebar items={items()} />
       </LangProvider>,
     );
     expect(navOrder(screen.getByTestId("cabinet-sidebar"))).toEqual([
       "chat",
       "heading:Производство",
       "studio",
-      "agent",
       "library",
       "calendar",
       "stats",
@@ -88,12 +84,13 @@ describe("порядок меню кабинета", () => {
       "keywords",
       "socials",
     ]);
+    expect(screen.queryByRole("button", { name: "Работа агентов" })).toBeNull();
   });
 
   it("у «Чата» в меню есть пометка «бета»", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <CabinetSidebar items={items(false)} />
+        <CabinetSidebar items={items()} />
       </LangProvider>,
     );
     const mark = screen.getByTestId("cabinet-sidebar").querySelector("[data-nav-mark=chat]");

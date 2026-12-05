@@ -1,10 +1,10 @@
-/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (только админ) | niche (старый адрес direction тоже открывает «Нишу») | keywords | socials. */
+/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | niche (старый адрес direction тоже открывает «Нишу») | keywords | socials. */
 
 export const CABINET_SECTION_PARAM = "section";
 export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "niche", "keywords", "socials"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
-/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents - «Работа агентов», «Направление» - «Ниша». */
+/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Направление» - «Ниша». */
 const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "niche" };
 
 /**
@@ -39,4 +39,11 @@ export function cabinetSectionSearch(search: string, section: CabinetSection | n
   else q.delete(CABINET_SECTION_PARAM);
   const rest = q.toString();
   return rest ? `?${rest}` : "";
+}
+
+/** Старый раздел «Работа агентов» в кабинете переехал в админ-панель. */
+export const ADMIN_AGENTS_PATH = "/admin?tab=agents";
+
+export function isMovedAdminSection(section: CabinetSection | null): boolean {
+  return section === "agent";
 }
