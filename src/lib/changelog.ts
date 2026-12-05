@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.211",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» появились разборы про монтаж: Reels из фото и из одного видео, длина ролика, текст на экране, субтитры и быстрый монтаж"],
+      en: ["New guides on making and editing reels: from existing videos, best length, on-screen text and phone editing"],
+    },
+  },
+  {
     version: "1.210",
     date: "2026-12-05",
     bullets: {
