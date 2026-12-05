@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.216",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Библиотеке» ролики идут от новых к старым и собраны по дням: Сегодня, Вчера и даты"],
+      en: ["In Library, reels are listed newest first and grouped by day: Today, Yesterday and dates"],
+    },
+  },
+  {
     version: "1.215",
     date: "2026-12-05",
     bullets: {

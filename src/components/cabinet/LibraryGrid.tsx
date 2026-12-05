@@ -19,6 +19,7 @@ import {
   sortLibrary,
   type LibraryFilter,
 } from "@/lib/mediaplan";
+import { groupLibraryByCreatedDay } from "@/lib/library-groups";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
@@ -85,6 +86,17 @@ export function LibraryGrid({
         nowMs,
       ),
     [items, filter, nowMs],
+  );
+  const visible = useMemo(() => list.slice(0, shown), [list, shown]);
+  const groups = useMemo(
+    () =>
+      groupLibraryByCreatedDay(visible, {
+        nowMs,
+        locale: t.locale,
+        todayLabel: l.groupToday,
+        yesterdayLabel: l.groupYesterday,
+      }),
+    [visible, nowMs, t.locale, l.groupToday, l.groupYesterday],
   );
   const selected = items.find((it) => it.id === selectedId) ?? (desktop ? (list[0] ?? null) : null);
 
@@ -292,68 +304,79 @@ export function LibraryGrid({
               {l.filterEmpty}
             </p>
           ) : (
-            <ul
-              className="grid grid-cols-3 gap-2 sm:gap-2.5 xl:grid-cols-4"
-              data-testid="library-grid"
-            >
-              {list.slice(0, shown).map((it) => {
-                const st = statusOf(it);
-                const v = itemViews(it, views);
-                const active = selected?.id === it.id && (desktop || sheetOpen);
-                return (
-                  <li key={it.id} className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => pick(it.id)}
-                      aria-pressed={active}
-                      className={cn(
-                        "flex h-full w-full min-w-0 cursor-pointer flex-col rounded-xl border bg-card p-1 text-left transition-colors sm:rounded-2xl sm:p-1.5",
-                        active
-                          ? "border-foreground ring-1 ring-foreground"
-                          : "border-border hover:border-foreground/40",
-                      )}
-                    >
-                      <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-lg bg-muted sm:rounded-xl">
-                        {it.posterUrl ? (
-                          <img
-                            src={it.posterUrl}
-                            alt=""
-                            loading="lazy"
-                            className="absolute inset-0 size-full object-cover"
-                          />
-                        ) : it.url ? (
-                          <ReelPosterPreview outputId={it.id} src={it.url} controls={false} />
-                        ) : null}
-                        <span
-                          className={cn(
-                            "absolute left-1 top-1 inline-flex max-w-[calc(100%-0.5rem)] truncate rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none sm:left-1.5 sm:top-1.5 sm:px-2 sm:text-[10px]",
-                            calendarReelChipClass(it.kind),
-                          )}
-                        >
-                          {kindLabel(it)}
-                        </span>
-                        <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          <Play className="size-2.5 fill-current" aria-hidden="true" />
-                          {v !== null ? fmt(v) : null}
-                        </span>
-                      </span>
-                      <span className="mt-1.5 line-clamp-2 px-0.5 text-[11px] font-semibold leading-snug sm:text-[12px]">
-                        {it.hook || kindLabel(it)}
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-0.5 px-0.5 pb-0.5 text-[10px] font-semibold leading-snug sm:text-[11px]",
-                          toneClass(st.tone),
-                        )}
-                        title={st.text}
-                      >
-                        {shortStatus(it)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="min-w-0" data-testid="library-grid" role="region" aria-label={l.groupsAria}>
+              {groups.map((group) => (
+                <section
+                  key={group.dayKey}
+                  className="min-w-0 not-first:mt-5"
+                  data-testid="library-day-group"
+                  data-day-key={group.dayKey}
+                >
+                  <h2 className="mb-2 min-w-0 truncate text-[13px] font-semibold leading-tight text-foreground">
+                    {group.label}
+                  </h2>
+                  <ul className="grid grid-cols-3 gap-2 sm:gap-2.5 xl:grid-cols-4">
+                    {group.items.map((it) => {
+                      const st = statusOf(it);
+                      const v = itemViews(it, views);
+                      const active = selected?.id === it.id && (desktop || sheetOpen);
+                      return (
+                        <li key={it.id} className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => pick(it.id)}
+                            aria-pressed={active}
+                            className={cn(
+                              "flex h-full w-full min-w-0 cursor-pointer flex-col rounded-xl border bg-card p-1 text-left transition-colors sm:rounded-2xl sm:p-1.5",
+                              active
+                                ? "border-foreground ring-1 ring-foreground"
+                                : "border-border hover:border-foreground/40",
+                            )}
+                          >
+                            <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-lg bg-muted sm:rounded-xl">
+                              {it.posterUrl ? (
+                                <img
+                                  src={it.posterUrl}
+                                  alt=""
+                                  loading="lazy"
+                                  className="absolute inset-0 size-full object-cover"
+                                />
+                              ) : it.url ? (
+                                <ReelPosterPreview outputId={it.id} src={it.url} controls={false} />
+                              ) : null}
+                              <span
+                                className={cn(
+                                  "absolute left-1 top-1 inline-flex max-w-[calc(100%-0.5rem)] truncate rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none sm:left-1.5 sm:top-1.5 sm:px-2 sm:text-[10px]",
+                                  calendarReelChipClass(it.kind),
+                                )}
+                              >
+                                {kindLabel(it)}
+                              </span>
+                              <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                <Play className="size-2.5 fill-current" aria-hidden="true" />
+                                {v !== null ? fmt(v) : null}
+                              </span>
+                            </span>
+                            <span className="mt-1.5 line-clamp-2 px-0.5 text-[11px] font-semibold leading-snug sm:text-[12px]">
+                              {it.hook || kindLabel(it)}
+                            </span>
+                            <span
+                              className={cn(
+                                "mt-0.5 px-0.5 pb-0.5 text-[10px] font-semibold leading-snug sm:text-[11px]",
+                                toneClass(st.tone),
+                              )}
+                              title={st.text}
+                            >
+                              {shortStatus(it)}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
           )}
           {list.length > shown && (
             <Button
