@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.213",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» новые разборы про статистику, удержание и монетизацию Reels, TikTok и Shorts, а в статьях про музыку точнее описано, как автопилот добавляет треки"],
+      en: ["New guides on stats, retention and monetization for Reels, TikTok and Shorts, and a more accurate description of how Autopilot adds music"],
+    },
+  },
+  {
     version: "1.212",
     date: "2026-12-05",
     bullets: {
