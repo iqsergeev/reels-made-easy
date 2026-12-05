@@ -74,7 +74,7 @@ export function ReadyReelPreview({
   className,
   controls = true,
   autoPlay = false,
-  poster,
+  poster: rawPoster,
   onPoster,
   fallbackTitle,
 }: {
@@ -104,7 +104,20 @@ export function ReadyReelPreview({
       setFailed(false);
     }
   }, [rawSrc, src, failed]);
-  const [posterOk, setPosterOk] = useState(Boolean(poster));
+  // То же для постера: подпись в его ссылке тоже меняется при каждом обновлении списка. Новая ссылка на тот же файл
+  // не должна ни перезагружать картинку, ни сбрасывать «готово» (иначе кадр гаснет и вспыхивает при прокрутке).
+  const [poster, setPoster] = useState(rawPoster);
+  const posterKeyRef = useRef(rawPoster ? mediaPathKey(rawPoster) : "");
+  const blackKeyRef = useRef("");
+  const [posterOk, setPosterOk] = useState(Boolean(rawPoster));
+  useEffect(() => {
+    const key = rawPoster ? mediaPathKey(rawPoster) : "";
+    // Постер не загрузился (ссылка истекла) - берём свежую подпись; чёрный кадр заново не пробуем.
+    if (key !== posterKeyRef.current || (!posterOk && rawPoster !== poster && blackKeyRef.current !== key)) {
+      posterKeyRef.current = key;
+      setPoster(rawPoster);
+    }
+  }, [rawPoster, poster, posterOk]);
   const posterFirst = thumb && Boolean(poster) && posterOk;
   const capture = thumb && !posterFirst && Boolean(onPoster);
   const [ready, setReady] = useState(false);
@@ -152,7 +165,10 @@ export function ReadyReelPreview({
     probe.crossOrigin = "anonymous";
     probe.onload = () => {
       if (!alive) return;
-      if (posterImageLooksBlack(probe)) setPosterOk(false);
+      if (posterImageLooksBlack(probe)) {
+        blackKeyRef.current = posterKeyRef.current;
+        setPosterOk(false);
+      }
       else setReady(true);
     };
     probe.onerror = () => {

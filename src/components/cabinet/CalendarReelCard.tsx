@@ -60,7 +60,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { SaveVideoLink } from "./SaveVideoLink";
-import { readableReelName } from "@/lib/saved-video";
+import { mediaPathKey, readableReelName } from "@/lib/saved-video";
 import { calendarReelChipClass } from "@/lib/calendar-reel-kind";
 import { PlatformIcon, type HandleAccount } from "./AccountHandle";
 
@@ -347,7 +347,7 @@ export function CalendarReelCard({
           className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
         >
           {item.url ? (
-            <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} />
+            <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} />
           ) : null}
           {item.url ? (
             <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/20">
@@ -473,7 +473,7 @@ export function CalendarReelCard({
     >
       {!hideThumb && (
       <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted" onClick={stop}>
-        {item.url ? <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} /> : null}
+        {item.url ? <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} /> : null}
         {item.url ? (
           <button
             type="button"

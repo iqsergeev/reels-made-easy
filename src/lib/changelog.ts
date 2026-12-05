@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.224",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Ролики в галерее больше не мигают и не перерисовываются при прокрутке на телефоне, пока список обновляется в фоне",
+      ],
+      en: [
+        "Reels in the gallery no longer flicker or redraw while you scroll on a phone and the list refreshes in the background",
+      ],
+    },
+  },
+  {
     version: "1.223",
     date: "2026-12-05",
     bullets: {
