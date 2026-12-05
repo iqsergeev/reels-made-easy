@@ -34,6 +34,7 @@ import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './rout
 import { Route as ApiPublicWorkerScenarioSampleCollectRouteImport } from './routes/api/public/worker/scenario-sample-collect'
 import { Route as ApiPublicWorkerScenarioSamplesRouteImport } from './routes/api/public/worker/scenario-samples'
 import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
+import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -168,6 +169,11 @@ const ApiPublicWorkerUploadUrlRoute =
     path: '/api/public/worker/upload-url',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
+  id: '/lovable/email/auth/webhook',
+  path: '/lovable/email/auth/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -194,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -276,6 +285,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/lovable/email/auth/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/lovable/email/auth/webhook'
   id:
     | '__root__'
     | '/'
@@ -329,6 +340,7 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/lovable/email/auth/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -356,6 +368,7 @@ export interface RootRouteChildren {
   ApiPublicWorkerScenarioSampleCollectRoute: typeof ApiPublicWorkerScenarioSampleCollectRoute
   ApiPublicWorkerScenarioSamplesRoute: typeof ApiPublicWorkerScenarioSamplesRoute
   ApiPublicWorkerUploadUrlRoute: typeof ApiPublicWorkerUploadUrlRoute
+  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -535,6 +548,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerUploadUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -577,6 +597,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicWorkerScenarioSampleCollectRoute,
   ApiPublicWorkerScenarioSamplesRoute: ApiPublicWorkerScenarioSamplesRoute,
   ApiPublicWorkerUploadUrlRoute: ApiPublicWorkerUploadUrlRoute,
+  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
