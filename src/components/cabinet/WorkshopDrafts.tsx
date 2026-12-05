@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useServerFn } from "@tanstack/react-start";
 import {
   Bot,
-  Wand2,
+  Check,
+  ChevronDown,
   Film,
   Hammer,
   LoaderCircle,
@@ -13,7 +14,6 @@ import {
 } from "lucide-react";
 import { Button, cabinetCtaLgClass } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
@@ -52,7 +52,12 @@ import {
   visibleDrafts,
   type WorkshopDraft,
 } from "@/lib/workshop-drafts";
+import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions";
+import type { ConnectedNetworks } from "@/lib/publish-targets";
+import type { InstagramMusicApi } from "@/lib/instagram-music";
+import { workshopReels } from "@/lib/workshop-stages";
 import { BackingThumb } from "./BackingThumb";
+import { WorkshopReelsList, type WorkshopPublish } from "./WorkshopReelsList";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 
 /**
@@ -71,6 +76,13 @@ export function WorkshopDrafts({
   backingsSlot,
   selected,
   onMade,
+  batches = [],
+  items = [],
+  connected = NO_NETWORKS,
+  onPublish,
+  onOpenSocials,
+  onOpenLibrary,
+  music,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
@@ -87,9 +99,20 @@ export function WorkshopDrafts({
   selected: readonly ReachBacking[];
   /** Заготовки сделаны - снять отметки с подложек. */
   onMade?: (() => void) | undefined;
+  /** Партии в работе (очередь / монтаж) - для карточек «Производится». */
+  batches?: readonly CabinetBatch[];
+  /** Собранные ролики (календарь кабинета) - для карточек «Готов к подтверждению» / «Подтверждён». */
+  items?: readonly CabinetCalendarItem[];
+  connected?: ConnectedNetworks;
+  /** «Подтвердить» - тот же publishOutputs, что в «Библиотеке», на слот расписания. */
+  onPublish?: WorkshopPublish | undefined;
+  onOpenSocials?: (() => void) | undefined;
+  onOpenLibrary?: (() => void) | undefined;
+  music?: InstagramMusicApi | undefined;
 }) {
   const t = useT();
   const w = t.workshop;
+  const f = t.workshopFlow;
   const { lang } = useLang();
   const list = useServerFn(listWorkshopDrafts);
   const add = useServerFn(addWorkshopDrafts);
@@ -109,6 +132,13 @@ export function WorkshopDrafts({
   const [filling, setFilling] = useState(false);
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState("");
+  /** Что делает «Собрать» прямо сейчас: пишет тексты или отправляет в сборку. */
+  const [phase, setPhase] = useState<"idle" | "writing" | "sending">("idle");
+  /** Подложки, для которых пишутся тексты: сразу видны в списке как «Производится». */
+  const [pendingPicks, setPendingPicks] = useState<ReachBacking[]>([]);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const buildRef = useRef<HTMLButtonElement>(null);
+  const [buildInView, setBuildInView] = useState(true);
   const fillTries = useRef(0);
   // «Сделать сценарные ролики» (1.168): галочка видна, только если образцов хватает (не меньше 5).
   const [scenarioAvailable, setScenarioAvailable] = useState(false);
@@ -209,9 +239,14 @@ export function WorkshopDrafts({
       } catch {
         // берём то, что уже на экране
       }
-      const again = fresh.filter((d) => d.status === "draft" && d.failed && draftReady(d)).map((d) => d.id);
+      const again = fresh
+        .filter((d) => d.status === "draft" && d.failed && draftReady(d))
+        .map((d) => d.id);
       if (again.length) void runBuild(again);
-      else document.querySelector("[data-testid=workshop-step-3]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else
+        document
+          .querySelector("[data-testid=workshop-step-3]")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retrySignal]);
@@ -241,7 +276,7 @@ export function WorkshopDrafts({
     }
   };
 
-  const addDrafts = async (picked: readonly ReachBacking[]) => {
+  const addDrafts = async (picked: readonly ReachBacking[]): Promise<MadeDrafts> => {
     const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
     let hooks: string[] = [];
     try {
@@ -259,7 +294,7 @@ export function WorkshopDrafts({
           count: picked.length,
         },
       });
-      if ("unpackRequired" in res && res.unpackRequired) return res.error;
+      if ("unpackRequired" in res && res.unpackRequired) return { error: res.error, drafts: [] };
       hooks = res.hooks;
     } catch {
       // Без текста заготовка всё равно добавится: текст можно написать самому или нажать «Другой текст».
@@ -279,15 +314,15 @@ export function WorkshopDrafts({
         })),
       },
     });
-    if (!res.ok) return res.error;
+    if (!res.ok) return { error: res.error, drafts: [] };
     setDrafts(res.drafts);
     setState("ok");
     fillTries.current = 0;
     await runFill();
-    return "";
+    return { error: "", drafts: res.drafts };
   };
 
-  const addScenarioDrafts = async (picked: readonly ReachBacking[]) => {
+  const addScenarioDrafts = async (picked: readonly ReachBacking[]): Promise<MadeDrafts> => {
     const res = await makeScenario({
       data: {
         items: picked.map((b) => ({
@@ -299,27 +334,69 @@ export function WorkshopDrafts({
         brief: scenarioBriefInput(brief, lang),
       },
     });
-    if (!res.ok) return res.error;
+    if (!res.ok) return { error: res.error, drafts: [] };
     setDrafts(res.drafts);
     setState("ok");
-    return "";
+    return { error: "", drafts: res.drafts };
   };
 
-  const makeDrafts = async () => {
+  /**
+   * «Собрать» (Цех 2.0): тексты для отмеченных подложек пишутся сами, и новые заготовки сразу
+   * уходят в обычную сборку (buildWorkshopDrafts). Заготовка без текста остаётся в «Текстах без сборки».
+   */
+  const collect = async () => {
+    const picked = selected.slice(0, WORKSHOP_ADD_MAX);
+    if (!picked.length) return;
+    const before = new Set((drafts ?? []).map((d) => d.id));
     setMaking(true);
     setMakeError("");
+    setPhase("writing");
+    setPendingPicks([...picked]);
     try {
-      const picked = selected.slice(0, WORKSHOP_ADD_MAX);
-      const err =
+      const res =
         scenarioOn && scenarioAvailable ? await addScenarioDrafts(picked) : await addDrafts(picked);
-      if (err) setMakeError(err);
-      else onMade?.();
+      if (res.error) {
+        setMakeError(res.error);
+        return;
+      }
+      onMade?.();
+      setPendingPicks([]);
+      const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
+      if (fresh.length) {
+        setPhase("sending");
+        await runBuild(fresh);
+      }
     } catch {
       setMakeError(w.generateError);
     } finally {
       setMaking(false);
+      setPhase("idle");
+      setPendingPicks([]);
     }
   };
+
+  // Главная кнопка ушла за экран на телефоне - показываем её закреплённой снизу.
+  useEffect(() => {
+    const el = buildRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) =>
+      setBuildInView(Boolean(entry?.isIntersecting)),
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const scenarioPicked = scenarioOn && scenarioAvailable;
+  const pickedCount = Math.min(selected.length, WORKSHOP_ADD_MAX);
+  const failedDrafts = pending.some((d) => d.failed);
+  const showDrafts = draftsOpen || failedDrafts;
+  const reels = useMemo(
+    () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now() }),
+    [drafts, batches, items],
+  );
+  const unbuilt = pending.filter((d) => d.status === "draft");
+  const buildLabel =
+    phase === "writing" ? f.buildWriting : phase === "sending" ? f.buildSending : f.build;
 
   return (
     <section
@@ -327,101 +404,80 @@ export function WorkshopDrafts({
       aria-labelledby="workshop-drafts-title"
       data-testid="workshop-drafts"
     >
-      <h2 id="workshop-drafts-title" className="text-[24px] leading-tight sm:text-[28px]">
-        {w.title}
-        {pending.length > 0 && (
-          <span className="ml-2 align-middle text-base text-muted-foreground">
-            {pending.length}
-          </span>
-        )}
+      <h2 id="workshop-drafts-title" className="text-[26px] leading-tight sm:text-[30px]">
+        {f.title}
       </h2>
-      <p className="mt-1 max-w-[640px] text-sm text-muted-foreground">{w.subtitle}</p>
+      <p className="mt-1 max-w-[640px] text-sm text-muted-foreground">{f.subtitle}</p>
 
-      <ol className="mt-4 min-w-0 space-y-4">
-        <li className="min-w-0" data-testid="workshop-step-1">
-          <StepLabel n={1} text={w.step1} />
-          <div className="mt-2 min-w-0">{backingsSlot}</div>
-        </li>
-        <li className="min-w-0" data-testid="workshop-step-2">
-          <StepLabel n={2} text={w.step2} />
-          {scenarioAvailable && selected.length > 0 && (
-            <label
-              className="mt-2 flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border border-border bg-card p-3 text-sm"
-              data-testid="workshop-scenario-toggle"
-            >
-              <Checkbox
-                checked={scenarioOn}
-                disabled={making}
-                onCheckedChange={(v) => toggleScenario(v === true)}
-                className="mt-0.5"
-                aria-describedby="workshop-scenario-hint"
-              />
-              <span className="min-w-0">
-                <span className="block font-semibold">{w.scenarioToggle}</span>
-                <span id="workshop-scenario-hint" className="block text-xs text-muted-foreground">
-                  {w.scenarioHint}
-                </span>
-              </span>
-            </label>
-          )}
+      <ol className="mt-5 min-w-0 space-y-3" aria-label={f.stepsAria}>
+        <StepCard
+          n={1}
+          title={f.step1Title}
+          done={selected.length > 0}
+          testId="workshop-step-1"
+          aside={selected.length > 0 ? f.selected(selected.length) : undefined}
+        >
+          <p className="text-sm text-muted-foreground">{f.step1Hint}</p>
+          <div className="mt-3 min-w-0">{backingsSlot}</div>
+        </StepCard>
+
+        <StepCard n={2} title={f.step2Title} done={selected.length > 0} testId="workshop-step-2">
+          <div
+            role="radiogroup"
+            aria-label={f.typeAria}
+            className="grid min-w-0 gap-2 sm:grid-cols-2"
+          >
+            <TypeOption
+              checked={!scenarioPicked}
+              disabled={making}
+              title={f.typeHooks}
+              hint={f.typeHooksHint}
+              onSelect={() => scenarioOn && toggleScenario(false)}
+              testId="workshop-type-hooks"
+            />
+            <TypeOption
+              checked={scenarioPicked}
+              disabled={making || !scenarioAvailable}
+              title={f.typeScenario}
+              hint={scenarioAvailable ? f.typeScenarioHint : f.typeScenarioSoon}
+              onSelect={() => !scenarioOn && toggleScenario(true)}
+              testId="workshop-scenario-toggle"
+            />
+          </div>
+        </StepCard>
+
+        <StepCard n={3} title={f.step3Title} done={false} testId="workshop-step-build">
           <Button
+            ref={buildRef}
             variant="hero"
-            size="lg"
-            className={cn("mt-2 sm:w-auto", cabinetCtaLgClass)}
+            size="xl"
+            className="h-14 w-full min-w-0 text-base sm:w-auto sm:min-w-[300px]"
             disabled={making || selected.length === 0}
-            onClick={() => void makeDrafts()}
+            onClick={() => void collect()}
             data-testid="workshop-make"
           >
-            {making ? <LoaderCircle className="animate-spin" /> : <Wand2 />}{" "}
-            {scenarioOn && scenarioAvailable
-              ? making
-                ? w.scenarioAdding
-                : w.scenarioMake(Math.min(selected.length, WORKSHOP_ADD_MAX))
-              : making
-                ? w.adding
-                : w.autoMake(Math.min(selected.length, WORKSHOP_ADD_MAX))}
+            {making ? <LoaderCircle className="animate-spin" /> : <Hammer />} {buildLabel}
+            {!making && pickedCount > 0 ? (
+              <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
+            ) : null}
           </Button>
-          {selected.length === 0 && !making && (
-            <p className="mt-1 text-xs text-muted-foreground">{w.pickHint}</p>
-          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            {selected.length === 0 && !making ? w.pickHint : f.buildNote}
+          </p>
           {makeError && (
-            <p role="alert" className="mt-1 text-sm text-destructive">
+            <p role="alert" className="mt-2 text-sm text-destructive">
               {makeError}
             </p>
           )}
-        </li>
-        <li className="min-w-0" data-testid="workshop-step-3">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <StepLabel n={3} text={w.step3} />
-            {ready.length > 1 && (
-              <Button
-                variant="hero"
-                size="sm"
-                className="w-full sm:w-auto"
-                disabled={building !== null}
-                onClick={() => void runBuild(ready.map((d) => d.id))}
-                data-testid="workshop-build-all"
-              >
-                {building && building.length > 1 ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <Sparkles />
-                )}{" "}
-                {w.buildAll(ready.length)}
-              </Button>
-            )}
-          </div>
-
           {error && (
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
               <p role="alert" className="min-w-0 text-sm text-destructive">
                 {error}
               </p>
               {needPlan && onOpenPlan && (
                 <Button
                   variant="hero"
-                  size="sm"
-                  className="w-full shrink-0 sm:w-auto"
+                  className="h-12 w-full shrink-0 sm:w-auto"
                   onClick={onOpenPlan}
                   data-testid="workshop-open-plan"
                 >
@@ -431,62 +487,222 @@ export function WorkshopDrafts({
             </div>
           )}
           {queuedNote > 0 && !error && (
-            <p className="mt-3 text-sm text-muted-foreground" aria-live="polite">
-              {w.queuedLine(queuedNote)}. {w.buildingNote}
+            <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+              {w.queuedLine(queuedNote)}
             </p>
           )}
-
-          {state === "load" && drafts === null && (
-            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
-              <span>{w.loadError}</span>
-              <Button variant="outline" size="sm" onClick={() => void reload()}>
-                <RefreshCw /> {w.retry}
-              </Button>
-            </div>
-          )}
-          {state === "not_ready" && (
-            <p className="mt-4 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
-              {w.notReady}
-            </p>
-          )}
-
-          {drafts === null && state === "ok" && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-              <LoaderCircle className="size-4 animate-spin" /> {t.nav.loading}
-            </div>
-          )}
-
-          {drafts !== null && pending.length === 0 && (
-            <div className="mt-4 flex flex-col items-start gap-3 rounded-lg border border-dashed border-border bg-card p-4 text-sm text-muted-foreground sm:flex-row sm:items-center">
-              <Hammer className="size-5 shrink-0" aria-hidden="true" />
-              <span className="min-w-0">{w.empty}</span>
-            </div>
-          )}
-
-          {pending.length > 0 && (
-            <ul className="mt-4 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {pending.map((d) => (
-                <li key={d.id} className="min-w-0">
-                  <DraftCard
-                    draft={d}
-                    backing={byPath.get(d.path)}
-                    brief={brief}
-                    busy={building !== null && building.includes(d.id)}
-                    filling={filling && d.autofillPending}
-                    buildDisabled={building !== null}
-                    onBuild={() => void runBuild([d.id])}
-                    onChange={(next) =>
-                      setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
-                    }
-                    onRemoved={() => setDrafts((cur) => (cur ?? []).filter((x) => x.id !== d.id))}
-                  />
-                </li>
-              ))}
-            </ul>
-          )}
-        </li>
+        </StepCard>
       </ol>
+
+      {state === "load" && drafts === null && (
+        <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
+          <span>{w.loadError}</span>
+          <Button variant="outline" className="h-12" onClick={() => void reload()}>
+            <RefreshCw /> {w.retry}
+          </Button>
+        </div>
+      )}
+      {state === "not_ready" && (
+        <p className="mt-6 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+          {w.notReady}
+        </p>
+      )}
+      {drafts === null && state === "ok" ? (
+        <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+          <LoaderCircle className="size-4 animate-spin" /> {t.nav.loading}
+        </div>
+      ) : (
+        <WorkshopReelsList
+          reels={reels}
+          pending={pendingPicks}
+          backings={byPath}
+          connected={connected}
+          onPublish={onPublish}
+          onOpenProfile={onOpenSocials}
+          onOpenLibrary={onOpenLibrary}
+          music={music}
+        />
+      )}
+
+      {unbuilt.length > 0 && (
+        <div
+          className="mt-6 min-w-0 rounded-2xl border border-border bg-card"
+          data-testid="workshop-step-3"
+        >
+          <button
+            type="button"
+            className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold"
+            aria-expanded={showDrafts}
+            onClick={() => setDraftsOpen((v) => !v)}
+            data-testid="workshop-drafts-toggle"
+          >
+            <span className="min-w-0">{f.draftsTitle(unbuilt.length)}</span>
+            <ChevronDown
+              className={cn("size-4 shrink-0 transition-transform", showDrafts && "rotate-180")}
+              aria-hidden="true"
+            />
+          </button>
+          {showDrafts && (
+            <div className="min-w-0 border-t border-border p-3 sm:p-4">
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="min-w-0 text-xs text-muted-foreground">{f.draftsHint}</p>
+                {ready.length > 1 && (
+                  <Button
+                    variant="hero"
+                    className="h-12 w-full sm:w-auto"
+                    disabled={building !== null}
+                    onClick={() => void runBuild(ready.map((d) => d.id))}
+                    data-testid="workshop-build-all"
+                  >
+                    {building && building.length > 1 ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <Sparkles />
+                    )}{" "}
+                    {w.buildAll(ready.length)}
+                  </Button>
+                )}
+              </div>
+              <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {unbuilt.map((d) => (
+                  <li key={d.id} className="min-w-0">
+                    <DraftCard
+                      draft={d}
+                      backing={byPath.get(d.path)}
+                      brief={brief}
+                      busy={building !== null && building.includes(d.id)}
+                      filling={filling && d.autofillPending}
+                      buildDisabled={building !== null}
+                      onBuild={() => void runBuild([d.id])}
+                      onChange={(next) =>
+                        setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
+                      }
+                      onRemoved={() => setDrafts((cur) => (cur ?? []).filter((x) => x.id !== d.id))}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Телефон: главная кнопка закреплена снизу, пока она сама за экраном и подложки отмечены. */}
+      {selected.length > 0 && !buildInView && !making && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:hidden"
+          data-testid="workshop-sticky-build"
+        >
+          <Button
+            variant="hero"
+            size="xl"
+            className="h-14 w-full min-w-0 text-base"
+            onClick={() => void collect()}
+          >
+            <Hammer /> {f.build}
+            <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
+          </Button>
+        </div>
+      )}
     </section>
+  );
+}
+
+type MadeDrafts = { error: string; drafts: WorkshopDraft[] };
+
+const NO_NETWORKS: ConnectedNetworks = { instagram: null, tiktok: null };
+
+/** Шаг потока: крупная карточка с номером; пройденный шаг - галочка вместо номера. */
+function StepCard({
+  n,
+  title,
+  done,
+  aside,
+  testId,
+  children,
+}: {
+  n: number;
+  title: string;
+  done: boolean;
+  aside?: string | undefined;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
+      data-testid={testId}
+    >
+      <div className="mb-3 flex min-w-0 items-center gap-3">
+        <span
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+            done
+              ? "bg-emerald-600 text-white"
+              : "bg-peach text-peach-foreground ring-1 ring-border",
+          )}
+          aria-hidden="true"
+        >
+          {done ? <Check className="size-4" /> : n}
+        </span>
+        <h3 className="min-w-0 flex-1 text-base font-semibold leading-tight sm:text-lg">
+          <span className="sr-only">{n}. </span>
+          {title}
+        </h3>
+        {aside ? (
+          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+            {aside}
+          </span>
+        ) : null}
+      </div>
+      {children}
+    </li>
+  );
+}
+
+/** Выбор типа роликов: крупная карточка-переключатель (зона касания не меньше 64px). */
+function TypeOption({
+  checked,
+  disabled,
+  title,
+  hint,
+  onSelect,
+  testId,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  title: string;
+  hint: string;
+  onSelect: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={onSelect}
+      data-testid={testId}
+      className={cn(
+        "flex min-h-16 w-full min-w-0 items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55",
+        checked ? "border-foreground bg-accent" : "border-border bg-background hover:bg-accent/60",
+      )}
+    >
+      <span
+        className={cn(
+          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2",
+          checked ? "border-foreground" : "border-muted-foreground/50",
+        )}
+        aria-hidden="true"
+      >
+        {checked ? <span className="size-2.5 rounded-full bg-foreground" /> : null}
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold leading-tight">{title}</span>
+        <span className="mt-1 block text-xs leading-snug text-muted-foreground">{hint}</span>
+      </span>
+    </button>
   );
 }
 
@@ -502,20 +718,6 @@ function scenarioBriefInput(brief: Brief, lang: "ru" | "en") {
     about: brief.about.slice(0, 600),
     lang,
   };
-}
-
-function StepLabel({ n, text }: { n: number; text: string }) {
-  return (
-    <p className="flex min-w-0 items-center gap-2 text-sm font-semibold">
-      <span
-        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-peach text-xs text-peach-foreground"
-        aria-hidden="true"
-      >
-        {n}
-      </span>
-      <span className="min-w-0">{text}</span>
-    </p>
-  );
 }
 
 function DraftPreview({

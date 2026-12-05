@@ -22,6 +22,7 @@ export function BuildProgressStrip({
   statuses = {},
   onOpenLibrary,
   onRetry,
+  failedOnly = false,
 }: {
   batches: readonly CabinetBatch[];
   /** Статусы последних партий (id → status): ушедшая из работы партия - «ready» или «failed». */
@@ -29,6 +30,8 @@ export function BuildProgressStrip({
   onOpenLibrary: () => void;
   /** «Повторить» у сбоя: снова собрать заготовки, которые не собрались. */
   onRetry?: (() => void) | undefined;
+  /** «Цех» 2.0: ход сборки и готовые ролики видны карточками в самом «Цехе», здесь - только строка сбоя. */
+  failedOnly?: boolean;
 }) {
   const t = useT();
   const s = t.buildStrip;
@@ -52,6 +55,7 @@ export function BuildProgressStrip({
   }, [batches, statuses]);
 
   if (!batches.length && !finished && !failed) return null;
+  if (failedOnly && !failed) return null;
   const rows = batches.slice(0, BUILD_STRIP_ROWS);
   const more = batches.length - rows.length;
   const reels = batches.reduce((n, b) => n + Math.max(1, b.sourceCount), 0);
@@ -63,7 +67,7 @@ export function BuildProgressStrip({
       role="status"
       aria-live="polite"
     >
-      {batches.length > 0 && (
+      {batches.length > 0 && !failedOnly && (
         <>
           <div className="flex min-w-0 items-center gap-2">
             <LoaderCircle className="size-4 shrink-0 animate-spin text-brand" aria-hidden="true" />
@@ -108,7 +112,7 @@ export function BuildProgressStrip({
         <div
           className={cn(
             "flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
-            batches.length > 0 && "mt-3 border-t border-border pt-3",
+            batches.length > 0 && !failedOnly && "mt-3 border-t border-border pt-3",
           )}
           data-testid="build-strip-failed"
           role="alert"
@@ -141,7 +145,7 @@ export function BuildProgressStrip({
           </div>
         </div>
       )}
-      {finished > 0 && (
+      {finished > 0 && !failedOnly && (
         <div
           className={cn(
             "flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",

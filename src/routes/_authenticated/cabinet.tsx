@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { PublishNetwork } from "@/lib/publish-targets";
+import type { MusicChoice } from "@/lib/instagram-music";
 import { useServerFn } from "@tanstack/react-start";
 import {
   getCabinetState,
@@ -1813,6 +1815,44 @@ function CabinetPage() {
     onOpenAddons: (network) => openProfile(network),
   };
 
+  /** Публикация одного ролика: карточка «Библиотеки» («Опубликовать сейчас») и «Подтвердить» в «Цехе» (на слот). */
+  const publishOne = async ({
+    id,
+    batchId,
+    platforms,
+    accountIds,
+    mode,
+    music,
+    reels,
+  }: {
+    id: string;
+    batchId: string;
+    platforms: PublishNetwork[];
+    accountIds?: string[];
+    mode: "now" | "schedule";
+    music?: MusicChoice;
+    reels?: InstagramReelsSetting;
+  }) => {
+    const res = await publishReels({
+      data: {
+        batchId,
+        outputIds: [id],
+        mode,
+        periodDays: 7,
+        platforms,
+        ...(accountIds?.length ? { accountIds } : {}),
+        ...(music ? { music: { audioId: music.audioId, keepVideoSound: music.keepVideoSound } } : {}),
+        ...(reels ? { reels } : {}),
+      },
+    });
+    if (res.ok) {
+      void refresh(false);
+      if (galleryAutopilot) void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
+    }
+    return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
+  };
+  const publishFromWorkshop = publishOne;
+
   const connectedHandles: HandleAccount[] = uniqueHandles([
     ...(instagram?.username
       ? [{ platform: "instagram" as const, username: instagram.username }]
@@ -2272,6 +2312,7 @@ function CabinetPage() {
                         !studioGated &&
                         !productGrid &&
                         (screen === "start" || (screen === "hooks" && clips.length === 0)) &&
+                        !workshopOn &&
                         !locked && (
                           <GalleryHooksStep
                             hideNiche
@@ -2304,6 +2345,7 @@ function CabinetPage() {
                           <BuildProgressStrip
                             batches={activeBatches}
                             statuses={batchStatuses}
+                            failedOnly={workshopOn}
                             onRetry={() => {
                               if (workshopProduct !== "backing") chooseWorkshopProduct("backing");
                               if (screen !== "start" && screen !== "done") go("start");
@@ -2364,6 +2406,21 @@ function CabinetPage() {
                           }
                           brief={brief}
                           activeBatches={activeBatches.length}
+                          batches={activeBatches}
+                          items={calendarItems}
+                          connected={{
+                            instagram,
+                            tiktok,
+                            facebook: facebook ? { username: facebook.pageName } : null,
+                          }}
+                          music={musicApi}
+                          onPublish={publishFromWorkshop}
+                          onOpenSocials={() => openProfile("instagram")}
+                          onOpenLibrary={() => {
+                            setLibraryTab("ready");
+                            go("calendar", "ready");
+                            window.scrollTo({ top: 0 });
+                          }}
                           retrySignal={buildRetry}
                           onQueued={() => {
                             void refresh(false);
@@ -2635,43 +2692,7 @@ function CabinetPage() {
                                 },
                               }
                             : {})}
-                          onPublish={async ({
-                            id,
-                            batchId,
-                            platforms,
-                            accountIds,
-                            mode,
-                            music,
-                            reels,
-                          }) => {
-                            const res = await publishReels({
-                              data: {
-                                batchId,
-                                outputIds: [id],
-                                mode,
-                                periodDays: 7,
-                                platforms,
-                                ...(accountIds?.length ? { accountIds } : {}),
-                                ...(music
-                                  ? {
-                                      music: {
-                                        audioId: music.audioId,
-                                        keepVideoSound: music.keepVideoSound,
-                                      },
-                                    }
-                                  : {}),
-                                ...(reels ? { reels } : {}),
-                              },
-                            });
-                            if (res.ok) {
-                              void refresh(false);
-                              if (galleryAutopilot)
-                                void resumeAutopilot({ data: { lang } }).then(applyAutopilotResult);
-                            }
-                            return res.ok
-                              ? { ok: true as const }
-                              : { ok: false as const, error: res.error };
-                          }}
+                          onPublish={publishOne}
                         />
                       )}
 

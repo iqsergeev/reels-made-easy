@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.182",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "«Цех» стал проще: три шага - загрузи подложки, выбери тип роликов и нажми «Собрать»",
+        "Каждый ролик в «Цехе» с понятным этапом: производится, готов к подтверждению или подтверждён",
+        "Готовый ролик подтверждаешь одной кнопкой - он выйдет по расписанию; на телефоне все кнопки крупные",
+      ],
+      en: [
+        "«Workshop» got simpler: three steps - upload clips, pick the reel type and tap «Build»",
+        "Every reel in the Workshop shows a clear stage: in production, ready to approve or approved",
+        "Approve a finished reel with one tap - it goes out on schedule; all buttons are large on phones",
+      ],
+    },
+  },
+  {
     version: "1.181",
     date: "2026-12-05",
     bullets: {
