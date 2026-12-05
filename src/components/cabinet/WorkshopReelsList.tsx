@@ -54,7 +54,7 @@ export function StageBadge({ stage, className }: { stage: WorkshopStage; classNa
       data-testid="workshop-stage-badge"
       data-stage={stage}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold leading-none",
+        "inline-flex max-w-full items-start gap-1 rounded-xl px-2 py-1 text-left text-[11px] font-semibold leading-tight",
         stage === "producing" && "bg-black/70 text-white",
         stage === "ready" && "bg-peach text-peach-foreground ring-1 ring-black/10",
         stage === "approved" && "bg-emerald-600 text-white",
@@ -62,10 +62,10 @@ export function StageBadge({ stage, className }: { stage: WorkshopStage; classNa
       )}
     >
       <Icon
-        className={cn("size-3 shrink-0", stage === "producing" && "animate-spin")}
+        className={cn("mt-px size-3 shrink-0", stage === "producing" && "animate-spin")}
         aria-hidden="true"
       />
-      <span className="min-w-0 truncate">{s[stage]}</span>
+      <span className="min-w-0 break-words">{s[stage]}</span>
     </span>
   );
 }
