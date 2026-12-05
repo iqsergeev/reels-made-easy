@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { PublishNetwork } from "@/lib/publish-targets";
 import type { MusicChoice } from "@/lib/instagram-music";
 import { useServerFn } from "@tanstack/react-start";
+import { useHeldFlag } from "@/lib/use-held-flag";
 import {
   getCabinetState,
   publishOutputs,
@@ -203,6 +204,7 @@ import {
   type KeywordBotWords,
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
+import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import {
   WorkshopProductGrid,
   WorkshopProductSwitcher,
@@ -560,6 +562,8 @@ function CabinetPage() {
   const [funnel, setFunnel] = useState<FunnelState>(FUNNEL_START);
   const userIdRef = useRef<string | null>(null);
   const backingStore = useBackingLibrary(studioSeen, { lang });
+  /** Заготовки «Цеха» читаются или собираются (сообщает сам экран «Цеха»). */
+  const [workshopWorking, setWorkshopWorking] = useState(false);
   // Подложка, выбранная в ленте под полем чата: на ней соберётся следующее «Создать видео».
   const [chosenBacking, setChosenBacking] = useState<string | null>(null);
   const reloadBackings = backingStore.reload;
@@ -1724,6 +1728,12 @@ function CabinetPage() {
     !cabinetClosed &&
     (screen === "start" || screen === "done") &&
     !productGrid;
+  /** Спиннер у пункта «Цех»: первичная загрузка списка, загрузка файлов, чтение заготовок и сборка. Работает на любой странице кабинета. */
+  const workshopBusy = useHeldFlag(
+    (studioSeen && !backingStore.loaded && !backingStore.failed) ||
+      backingStore.uploading > 0 ||
+      workshopWorking,
+  );
 
   useEffect(() => {
     document.title = cabinetDocumentTitle(t, screen, libraryTab);
@@ -1968,6 +1978,7 @@ function CabinetPage() {
       active: isReelsScreen(screen),
       onSelect: () => openSection("start"),
       badge: inWorkCount || undefined,
+      busy: workshopBusy,
       group: t.nav.production,
     },
     {
@@ -2396,14 +2407,16 @@ function CabinetPage() {
 
 
                       {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
-                      {workshopOn && (
+                      {/* Экран «Цеха» живёт в кабинете после первого показа (скрытый вне «Цеха»): заготовки, отметки и идущая сборка не теряются при переходах. */}
+                      <KeepMounted on={workshopOn} allowed={loaded && !cabinetClosed} testId="workshop-keep">
                         <WorkshopDrafts
+                          active={workshopOn}
+                          onBusyChange={setWorkshopWorking}
+                          demoRemaining={plan === "active" ? undefined : demoRemaining}
                           backings={backingStore.backings}
                           backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}
                           selected={backingStore.selected}
-                          onMade={() =>
-                            backingStore.selectedPaths.forEach((path) => backingStore.toggle(path))
-                          }
+                          onMade={(paths) => paths.forEach((path) => backingStore.toggle(path))}
                           brief={brief}
                           activeBatches={activeBatches.length}
                           batches={activeBatches}
@@ -2457,7 +2470,7 @@ function CabinetPage() {
                           }}
                           onOpenPlan={() => openProfile("plan")}
                         />
-                      )}
+                      </KeepMounted>
 
                       {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
 

@@ -129,4 +129,48 @@ describe("WorkshopReelsList", () => {
     wrap([{ key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "" }) }]);
     expect(screen.queryByTestId("workshop-style-filter")).toBeNull();
   });
+
+  it("several reels waiting for review: one common «Подтвердить все» instead of a button on each card", async () => {
+    const onApprove = vi.fn(async (_id: string) => ({ ok: true as const }));
+    wrap(
+      [
+        { key: "out-o1", stage: "ready", item: item({ id: "o1", approved: false, scheduledFor: "" }) },
+        { key: "out-o2", stage: "ready", item: item({ id: "o2", approved: false, scheduledFor: "" }) },
+        { key: "out-o3", stage: "ready", item: item({ id: "o3", approved: false, scheduledFor: "" }) },
+      ],
+      { onApprove },
+    );
+    expect(screen.queryAllByTestId("workshop-approve")).toHaveLength(0);
+    const all = screen.getByTestId("workshop-approve-all");
+    expect(all.textContent).toContain("Подтвердить все (3)");
+    fireEvent.click(all);
+    await vi.waitFor(() => expect(onApprove).toHaveBeenCalledTimes(3));
+    expect(onApprove.mock.calls.map((c) => c[0])).toEqual(["o1", "o2", "o3"]);
+  });
+
+  it("common approve saves the edited caption of a card before approving it", async () => {
+    const onApprove = vi.fn(async () => ({ ok: true as const }));
+    const onSaveCaption = vi.fn(async (p: { caption: string }) => ({ ok: true as const, caption: p.caption }));
+    wrap(
+      [
+        { key: "out-o1", stage: "ready", item: item({ id: "o1", approved: false, scheduledFor: "", caption: "Старое" }) },
+        { key: "out-o2", stage: "ready", item: item({ id: "o2", approved: false, scheduledFor: "" }) },
+      ],
+      { onApprove, onSaveCaption },
+    );
+    fireEvent.click(screen.getAllByTestId("workshop-caption-edit")[0]!);
+    fireEvent.change(screen.getByTestId("workshop-caption-input"), { target: { value: "Новое" } });
+    fireEvent.click(screen.getByTestId("workshop-approve-all"));
+    await vi.waitFor(() => expect(onApprove).toHaveBeenCalledTimes(2));
+    expect(onSaveCaption).toHaveBeenCalledWith(expect.objectContaining({ id: "o1", caption: "Новое" }));
+  });
+
+  it("a single reel keeps its own «Подтвердить», no common button", () => {
+    wrap([{ key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "" }) }], {
+      onApprove: vi.fn(async () => ({ ok: true as const })),
+    });
+    expect(screen.getByTestId("workshop-approve")).toBeTruthy();
+    expect(screen.queryByTestId("workshop-approve-all")).toBeNull();
+  });
 });
+

@@ -86,6 +86,7 @@ function wrap(
   autoBuild?: { enabled: boolean; locked: boolean; onOpen: () => void },
   selected: (typeof backing)[] = [],
   onMade = vi.fn(),
+  extra: Partial<React.ComponentProps<typeof WorkshopDrafts>> = {},
 ) {
   void onOpenLibrary;
   void autoBuild;
@@ -99,6 +100,7 @@ function wrap(
         selected={selected}
         onMade={onMade}
         backingsSlot={<div data-testid="slot">подложки</div>}
+        {...extra}
       />
     </LangProvider>,
   );
@@ -115,7 +117,7 @@ describe("WorkshopDrafts", () => {
     expect(await screen.findByTestId("workshop-list-empty")).toBeTruthy();
     expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
     expect(screen.getByTestId("workshop-step-2").textContent).toContain("Выбери, какие ролики собрать");
-    expect(screen.getByTestId("workshop-step-build").textContent).toContain("Собрать");
+    expect(screen.getByTestId("workshop-step-build").textContent).toContain("Подтвердить и собрать");
     expect(screen.getByTestId("slot")).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Хуки-заголовки/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
@@ -145,7 +147,7 @@ describe("WorkshopDrafts", () => {
     const onQueued = vi.fn();
     wrap(onQueued, vi.fn(), undefined, [backing], onMade);
     const make = await screen.findByTestId("workshop-make");
-    expect(make.textContent).toContain("Собрать");
+    expect(make.textContent).toContain("Подтвердить и собрать");
     fireEvent.click(make);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
@@ -154,7 +156,7 @@ describe("WorkshopDrafts", () => {
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
-    expect(onMade).toHaveBeenCalled();
+    expect(onMade).toHaveBeenCalledWith(["u/a.mp4"]);
     const card = await screen.findByTestId("workshop-reel");
     expect(card.getAttribute("data-stage")).toBe("producing");
     expect(card.textContent).toContain("Производится");
@@ -171,7 +173,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.getByText("Отметь подложки галочкой в шаге 1")).toBeTruthy();
   });
 
-  it("an unbuilt draft lives in «Тексты без сборки»: editable, «Собрать ролик» queues it", async () => {
+  it("an unbuilt draft lives in «Тексты без сборки»: editable, one common button queues it (no per-card build button)", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d()] });
     api.buildWorkshopDrafts.mockResolvedValue({
       ok: true,
@@ -187,7 +189,8 @@ describe("WorkshopDrafts", () => {
     expect((screen.getByLabelText("Что получит подписчик") as HTMLInputElement).value).toBe("чек-лист");
     expect(screen.getByLabelText("Описание")).toBeTruthy();
     expect(screen.getByRole("img", { name: /Превью заготовки/ })).toBeTruthy();
-    fireEvent.click(screen.getByTestId("workshop-build"));
+    expect(screen.queryByTestId("workshop-build")).toBeNull();
+    fireEvent.click(screen.getByTestId("workshop-build-all"));
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
@@ -263,7 +266,7 @@ describe("WorkshopDrafts", () => {
       </LangProvider>,
     );
     await openDrafts();
-    fireEvent.click(await screen.findByTestId("workshop-build"));
+    fireEvent.click(await screen.findByTestId("workshop-build-all"));
     expect(await screen.findByText("Демо закончилось")).toBeTruthy();
     fireEvent.click(screen.getByTestId("workshop-open-plan"));
     expect(onOpenPlan).toHaveBeenCalled();
@@ -320,5 +323,67 @@ describe("WorkshopDrafts", () => {
     expect(await screen.findByTestId("workshop-scenario-badge")).toBeTruthy();
     expect(screen.getByLabelText("Текст на видео - 3 абзаца")).toBeTruthy();
     expect(screen.queryByLabelText("Кодовое слово")).toBeNull();
+  });
+
+  const three = [0, 1, 2].map((i) => ({ ...backing, path: `u/${i}.mp4`, name: `${i}.mp4` }));
+  const builtFor = (n: number) => ({
+    ok: true,
+    drafts: Array.from({ length: n }, (_, i) =>
+      d({ id: `11111111-1111-4111-8111-11111111111${i}`, path: `u/${i}.mp4`, hookText: `Хук ${i}` }),
+    ),
+  });
+
+  it("count picker: ticked clips set the maximum, the stepper lowers it, one run builds exactly that many", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.generateHookPreview.mockResolvedValue({ hooks: ["Х1", "Х2", "Х3"], codeWord: "ГАЙД", source: "ai" });
+    api.addWorkshopDrafts.mockResolvedValue(builtFor(2));
+    api.fillWorkshopDrafts.mockResolvedValue(builtFor(2));
+    api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 2, drafts: [] });
+    const onMade = vi.fn();
+    wrap(vi.fn(), vi.fn(), undefined, three, onMade);
+    expect((await screen.findByTestId("workshop-count-value")).textContent).toBe("3 из 3");
+    expect((screen.getByTestId("workshop-count-inc") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("workshop-count-dec"));
+    expect(screen.getByTestId("workshop-count-value").textContent).toBe("2 из 3");
+    expect(screen.getByTestId("workshop-make").textContent).toContain("2");
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
+    expect(api.addWorkshopDrafts.mock.calls[0]![0].data.items.map((x: { path: string }) => x.path)).toEqual([
+      "u/0.mp4",
+      "u/1.mp4",
+    ]);
+    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledTimes(1));
+    expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toHaveLength(2);
+    await waitFor(() => expect(onMade).toHaveBeenCalledWith(["u/0.mp4", "u/1.mp4"]));
+  });
+
+  it("count picker: the demo remainder caps the maximum, a single clip shows no picker", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    wrap(vi.fn(), vi.fn(), undefined, three, vi.fn(), { demoRemaining: 2 });
+    expect((await screen.findByTestId("workshop-count-value")).textContent).toBe("2 из 2");
+    expect(screen.getByTestId("workshop-count").textContent).toContain("В демо осталось роликов: 2.");
+    cleanup();
+    wrap(vi.fn(), vi.fn(), undefined, [backing]);
+    await screen.findByTestId("workshop-make");
+    expect(screen.queryByTestId("workshop-count")).toBeNull();
+  });
+
+  it("reports busy while the list loads and while a build runs, and never shows the sticky bar when inactive", async () => {
+    let resolveList: (v: unknown) => void = () => undefined;
+    api.listWorkshopDrafts.mockImplementation(() => new Promise((r) => (resolveList = r)));
+    const onBusyChange = vi.fn();
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onBusyChange, active: false });
+    await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(true));
+    resolveList({ ok: true, drafts: [] });
+    await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(false));
+    expect(screen.queryByTestId("workshop-sticky-build")).toBeNull();
+  });
+
+  it("a building draft keeps the busy flag on (batch build in progress)", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ status: "building", batchId: "b" })] });
+    const onBusyChange = vi.fn();
+    wrap(vi.fn(), vi.fn(), undefined, [], vi.fn(), { onBusyChange });
+    await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(true));
+    expect(onBusyChange).not.toHaveBeenLastCalledWith(false);
   });
 });

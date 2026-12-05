@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
+import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -13,6 +13,8 @@ export type SidebarItem = {
   onSelect: () => void;
   /** Маленький счётчик (например, ролики в работе). */
   badge?: number | undefined;
+  /** Идёт загрузка или сборка: маленький спиннер у пункта (без смещения вёрстки). */
+  busy?: boolean | undefined;
   /** Скрыть пункт в телефонной шторке (на компьютере он остаётся). */
   mobileHidden?: boolean | undefined;
   /** Некликабельный заголовок группы: одинаковая подпись у пунктов одной группы. */
@@ -62,6 +64,8 @@ function NavItem({
   collapsed: boolean;
   onPicked?: (() => void) | undefined;
 }) {
+  const t = useT();
+  const busyLabel = t.nav.workshopBusy;
   const withAccessory = Boolean(it.accessory) && !collapsed;
   const button = (
     <button
@@ -111,6 +115,18 @@ function NavItem({
         >
           {it.mark}
         </span>
+      ) : null}
+      {!it.locked && it.busy ? (
+        // Поверх строки, не в потоке: появление и исчезновение спиннера не двигает подпись и счётчик.
+        <LoaderCircle
+          role="status"
+          aria-label={busyLabel}
+          data-testid={`nav-busy-${it.id}`}
+          className={cn(
+            "pointer-events-none absolute animate-spin text-muted-foreground",
+            collapsed ? "-right-1 -top-1 size-3.5" : cn("top-1/2 -mt-2 size-4", it.badge ? "right-9" : "right-3"),
+          )}
+        />
       ) : null}
       {!it.locked && it.badge ? (
         <span
@@ -295,9 +311,16 @@ export function CabinetSidebar({
           aria-label={t.nav.openMenu}
           aria-expanded={drawer}
           data-testid="drawer-open"
-          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted"
+          className="relative inline-flex size-10 cursor-pointer items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted"
         >
           <Menu className="size-5" aria-hidden="true" />
+          {items.some((it) => it.busy) ? (
+            <LoaderCircle
+              data-testid="drawer-busy"
+              aria-hidden="true"
+              className="pointer-events-none absolute right-0.5 top-0.5 size-3.5 animate-spin text-muted-foreground"
+            />
+          ) : null}
         </button>
         {brand("header")}
       </div>
