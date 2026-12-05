@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.212",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» появились разборы про хуки, тренды и сценарии: примеры хуков, хуки для экспертов, трендовые звуки и форматы, которые легко повторять"],
+      en: ["New guides on hooks, trends and scripts: hook examples, script templates, trending audio and ideas for days with nothing to film"],
+    },
+  },
+  {
     version: "1.211",
     date: "2026-12-05",
     bullets: {
