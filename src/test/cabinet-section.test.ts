@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cabinetSectionSearch, isRemovedSection, parseCabinetSection } from "@/lib/cabinet-section";
+import { ADMIN_AGENTS_PATH, cabinetSectionSearch, isMovedAdminSection, isRemovedSection, parseCabinetSection } from "@/lib/cabinet-section";
 
 describe("parseCabinetSection", () => {
   it("reads ?section=subscription and ignores unknown values", () => {
@@ -19,9 +19,12 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=profile")).toBeNull();
     expect(parseCabinetSection("?section=modes")).toBeNull();
     expect(parseCabinetSection("")).toBeNull();
-    // «Работа агентов»: старый ?section=agent и новый ?section=agents ведут в один раздел.
+    // «Работа агентов» переехала в админ-панель: старый ?section=agent / agents кабинет распознаёт и уводит на /admin.
     expect(parseCabinetSection("?section=agent")).toBe("agent");
     expect(parseCabinetSection("?section=agents")).toBe("agent");
+    expect(isMovedAdminSection("agent")).toBe(true);
+    expect(isMovedAdminSection("chat")).toBe(false);
+    expect(ADMIN_AGENTS_PATH).toBe("/admin?tab=agents");
   });
 });
 

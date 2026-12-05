@@ -40,6 +40,36 @@ describe("StatsScreen", () => {
     expect(screen.getByTestId("stats-admin-hint")).toHaveTextContent("Analytics");
   });
 
+  it("без adminHints подсказок админа нет", async () => {
+    const load = vi.fn().mockResolvedValue({
+      ok: true,
+      ...buildStats({
+        periodDays: 7,
+        now: NOW,
+        posts: [{ zernioPostId: "a", platform: "instagram" as const, publishedAt: "2026-11-24T10:00:00Z" }],
+        rows: [
+          {
+            zernio_post_id: "a",
+            platform: "instagram",
+            published_at: null,
+            code_word: null,
+            views: null,
+            comments: null,
+            completion_rate: null,
+            avg_watch_ms: null,
+            code_word_comments: null,
+            analytics_state: "not_connected",
+            comments_state: "not_connected",
+            fetched_at: NOW.toISOString(),
+          },
+        ],
+      }),
+    });
+    render(<StatsScreen load={load} />);
+    await waitFor(() => expect(screen.getByTestId("stats-views")).toBeInTheDocument());
+    expect(screen.queryByTestId("stats-admin-hint")).toBeNull();
+  });
+
   it("wraps period chips and account tabs so the screen can shrink to a phone width", async () => {
     const load = vi.fn().mockResolvedValue({
       ok: true,
