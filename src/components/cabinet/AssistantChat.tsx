@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowUp, ChevronRight, Wand2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
@@ -9,11 +10,15 @@ import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proac
 import {
   EMPTY_MEMORY,
   dismissHint,
+  followUpChips,
   hintStorageKey,
   parseHintMemory,
   pickProactiveHint,
+  starterQuestions,
+  workshopStatus,
   type HintMemory,
   type ProactiveChip,
+  type ProactiveFacts,
   type ProactiveHint,
 } from "@/lib/chat-proactive";
 import type { HelpAnswer } from "@/lib/cabinet-help";
@@ -62,6 +67,7 @@ export function AssistantChat({
   onReady,
   initialTurns,
   initialProactive,
+  workshopInWork = 0,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -70,8 +76,11 @@ export function AssistantChat({
   initialTurns?: AssistantTurn[];
   /** Тесты: состояние для проактивной подсказки без сервера (null - без подсказки). */
   initialProactive?: ChatProactiveState;
+  /** Сколько роликов собирается в «Цехе» прямо сейчас (кабинет уже знает, новых запросов нет). */
+  workshopInWork?: number;
 }) {
   const t = useT();
+  const { lang } = useLang();
   const A = t.assistantChat;
   const [turns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
   const [text, setText] = useState("");
@@ -81,6 +90,9 @@ export function AssistantChat({
   const readyRef = useRef(false);
   const [hint, setHint] = useState<ProactiveHint | null>(null);
   const hintMemRef = useRef<{ key: string; mem: HintMemory } | null>(null);
+  const [facts, setFacts] = useState<ProactiveFacts | null>(null);
+  // Человек уже написал в этой сессии: вместо проактивной подсказки - шаги, продолжающие разговор.
+  const [talked, setTalked] = useState(false);
 
   // Проактивная подсказка: одна, по состоянию аккаунта, не чаще раза в сутки или смены состояния.
   useEffect(() => {
@@ -94,7 +106,8 @@ export function AssistantChat({
       } catch {
         // Приватный режим без localStorage - память только на эту вкладку.
       }
-      const res = pickProactiveHint(state.facts, stored, Date.now());
+      setFacts(state.facts);
+      const res = pickProactiveHint(state.facts, stored, Date.now(), lang);
       hintMemRef.current = { key, mem: res.memory };
       saveHintMemory(key, res.memory);
       setHint(res.hint);
@@ -200,6 +213,7 @@ export function AssistantChat({
     const v = (value ?? text).trim().slice(0, MAX_LEN);
     if (!v || busy) return;
     setText("");
+    setTalked(true);
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = Date.now();
     setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
@@ -229,9 +243,60 @@ export function AssistantChat({
   };
 
   const empty = turns.length === 0;
+  const starters = useMemo(
+    () => starterQuestions(facts, lang, Date.now()) ?? A.suggestions,
+    [facts, lang, A.suggestions],
+  );
+  const lastTurn = turns[turns.length - 1];
+  const showHint = Boolean(hint) && !talked && !turns.some((x) => x.pending);
+  const showFollowUps = Boolean(lastTurn?.answer) && !busy && !showHint;
+  const followUps = useMemo(
+    () => (showFollowUps ? followUpChips(facts, turns.map((x) => x.user), lang, Date.now()) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showFollowUps, facts, lang, turns.length],
+  );
+  const status = workshopStatus(facts, workshopInWork);
+  const W = A.workshop;
+  const statusText =
+    status.kind === "building"
+      ? W.building(status.n)
+      : status.kind === "awaiting"
+        ? W.awaiting(status.n)
+        : status.kind === "ready"
+          ? W.ready(status.n)
+          : status.kind === "noBackings"
+            ? W.noBackings
+            : status.kind === "noReels"
+              ? W.noReels
+              : W.idle;
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-[680px] flex-1 flex-col" data-testid="assistant-chat">
+      {/* Закреплённый переход в «Цех»: вне прокручиваемой ленты, не уезжает с перепиской и не касается поля ввода. */}
+      <div className="mx-auto w-full max-w-[640px] shrink-0 px-4 pb-1 pt-2" data-testid="assistant-workshop">
+        <button
+          type="button"
+          onClick={() => onOpenSection?.("studio")}
+          aria-label={W.aria}
+          data-testid="assistant-workshop-link"
+          data-status={status.kind}
+          className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card px-3 py-1.5 text-left shadow-sm transition-colors hover:bg-muted"
+        >
+          <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
+            <Wand2 className="size-[18px]" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[14px] font-semibold leading-tight text-foreground">{W.title}</span>
+            <span className="block truncate text-[12.5px] leading-tight text-muted-foreground" data-testid="assistant-workshop-status">
+              {statusText}
+            </span>
+          </span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-medium text-foreground">
+            {W.open}
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </span>
+        </button>
+      </div>
       <div
         ref={feedRef}
         data-testid="assistant-feed"
@@ -245,7 +310,7 @@ export function AssistantChat({
         </BotBubble>
         {empty && (
           <div className="flex flex-wrap gap-2" role="group" aria-label={A.suggestionsLabel} data-testid="assistant-suggestions">
-            {A.suggestions.map((s) => (
+            {starters.map((s) => (
               <button
                 key={s}
                 type="button"
@@ -280,7 +345,28 @@ export function AssistantChat({
             )}
           </div>
         ))}
-        {hint && !turns.some((x) => x.pending) && (
+        {followUps.length > 0 && (
+          <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={A.followUpsLabel} data-testid="assistant-followups">
+            {followUps.map((chip, i) => (
+              <button
+                key={chip.label}
+                type="button"
+                onClick={() => (chip.kind === "section" ? onOpenSection?.(chip.section) : send(chip.question))}
+                disabled={busy}
+                data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
+                className={cn(
+                  "min-h-10 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-3.5 py-1.5 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
+                  i === 0
+                    ? "bg-foreground text-background hover:opacity-90"
+                    : "border border-border bg-background text-foreground hover:bg-muted",
+                )}
+              >
+                {chip.label}
+              </button>
+            ))}
+          </div>
+        )}
+        {hint && showHint && (
           <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
             <div className="flex items-start justify-start gap-1">
               <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{hint.text}</div>

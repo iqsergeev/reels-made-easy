@@ -21,6 +21,9 @@ export const getChatProactiveState = createServerFn({ method: "GET" })
         awaiting: f.toApprove ?? 0,
         socials: f.socials,
         keywordBots: f.keywordBots ?? 0,
+        // Уже посчитано в loadAccountFacts: новых запросов к базе нет.
+        planned: f.planned,
+        published: f.published,
       },
     };
   });

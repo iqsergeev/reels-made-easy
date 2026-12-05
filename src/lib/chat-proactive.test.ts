@@ -5,9 +5,13 @@ import {
   HINT_INTERVAL_MS,
   PROACTIVE_HINTS,
   dismissHint,
+  followUpChips,
   hintCandidates,
   parseHintMemory,
   pickProactiveHint,
+  starterQuestions,
+  variantIndex,
+  workshopStatus,
   type ProactiveFacts,
 } from "./chat-proactive";
 import { CHAT_SECTION_IDS } from "./cabinet-chat-links";
@@ -127,45 +131,155 @@ describe("проактивные подсказки чата: частота и 
 });
 
 describe("проактивные подсказки чата: тексты и чипы", () => {
-  const texts = Object.values(PROACTIVE_HINTS).flatMap((h) => [
-    h.text,
-    ...h.chips.map((c) => c.label),
-    ...h.chips.map((c) => (c.kind === "ask" ? c.question : "")),
-  ]);
+  const langs = ["ru", "en"] as const;
+  const texts = Object.values(PROACTIVE_HINTS).flatMap((h) =>
+    langs.flatMap((l) => [
+      ...h.texts[l],
+      ...h.chips[l].map((c) => c.label),
+      ...h.chips[l].map((c) => (c.kind === "ask" ? c.question : "")),
+    ]),
+  );
+  const extra = [
+    ...langs.flatMap(
+      (l) =>
+        starterQuestions(
+          { ...ok, direction: false, backings: 0, awaiting: 1, socials: 0 },
+          l,
+          T0,
+          8,
+        ) ?? [],
+    ),
+    ...langs.flatMap((l) => followUpChips(ok, [], l, T0).map((c) => c.label)),
+  ];
 
   it("на «ты», короткое тире, «ниша», без чисел роликов и сторонних сервисов", () => {
-    const all = texts.join("\n");
+    const all = [...texts, ...extra].join("\n");
     expect(all).not.toMatch(
-      /[—–]|\bвы\b|\bвам\b|\bваш|\d+\s*ролик|zernio|openai|google|gpt|модел/i,
+      /[—–]|\bвы\b|\bвам\b|\bваш|\d+\s*ролик|zernio|openai|google|gpt|модел|grok|xai/i,
     );
+  });
+
+  it("у каждой подсказки несколько формулировок на обоих языках (ротация)", () => {
+    for (const h of Object.values(PROACTIVE_HINTS)) {
+      expect(h.texts.ru.length).toBeGreaterThanOrEqual(2);
+      expect(h.texts.en.length).toBe(h.texts.ru.length);
+      expect(h.chips.en.length).toBe(h.chips.ru.length);
+      // Подсказка короткая: не больше двух предложений.
+      for (const t of h.texts.ru) expect(t.length).toBeLessThan(190);
+    }
   });
 
   it("каждый чип ведёт в существующий раздел или задаёт вопрос", () => {
     for (const h of Object.values(PROACTIVE_HINTS)) {
-      expect(h.chips.length).toBeGreaterThan(0);
-      for (const c of h.chips) {
-        if (c.kind === "section") expect(CHAT_SECTION_IDS).toContain(c.section);
-        else expect(c.question.length).toBeGreaterThan(3);
+      for (const l of langs) {
+        expect(h.chips[l].length).toBeGreaterThan(0);
+        for (const c of h.chips[l]) {
+          if (c.kind === "section") expect(CHAT_SECTION_IDS).toContain(c.section);
+          else expect(c.question.length).toBeGreaterThan(3);
+        }
       }
     }
   });
 
   it("скрытые разделы (тренды, нарезка) не предлагаем, пока они выключены", () => {
     const features = readFileSync("src/lib/features.ts", "utf8");
-    if (/SHOW_TREND_AND_EXPERT_REELS = false/.test(features))
-      expect(texts.join(" ")).not.toMatch(/тренд/i);
-    if (/YOUTUBE_CUTS_ENABLED = false/.test(features))
-      expect(texts.join(" ")).not.toMatch(/нарезк|youtube/i);
+    const all = [...texts, ...extra].join(" ");
+    if (/SHOW_TREND_AND_EXPERT_REELS = false/.test(features)) expect(all).not.toMatch(/тренд/i);
+    if (/YOUTUBE_CUTS_ENABLED = false/.test(features)) expect(all).not.toMatch(/нарезк|youtube/i);
   });
 });
 
 describe("approve hint follows «Цех» 2.0", () => {
-  it("points to Цех: «Подтвердить» sends reels to the library, not to publishing", async () => {
-    const { PROACTIVE_HINTS } = await import("./chat-proactive");
+  it("points to Цех: «Подтвердить» sends reels to the library, not to publishing", () => {
     const hint = PROACTIVE_HINTS.approve;
-    expect(hint.text).toContain("ждут проверки");
-    expect(hint.text).toContain("«Библиотеку»");
-    expect(hint.text).not.toMatch(/вышли по расписанию/);
-    expect(hint.chips[0]).toMatchObject({ kind: "section", section: "studio" });
+    expect(hint.texts.ru[0]).toContain("ждут проверки");
+    expect(hint.texts.ru[0]).toContain("«Библиотеку»");
+    for (const t of hint.texts.ru) expect(t).not.toMatch(/вышли по расписанию/);
+    expect(hint.chips.ru[0]).toMatchObject({ kind: "section", section: "studio" });
+  });
+});
+
+describe("подсказки живее: контекст, ротация, язык", () => {
+  it("новые подсказки: план пуст при готовых роликах и соцсетях, статистика после выхода", () => {
+    expect(hintCandidates({ ...ok, planned: 0 })).toEqual(["plan"]);
+    // Данных о плане нет - про план молчим.
+    expect(hintCandidates(ok)).toEqual([]);
+    expect(hintCandidates({ ...ok, planned: 2, published: 3 })).toEqual(["stats"]);
+    expect(hintCandidates({ ...ok, planned: 0, awaiting: 1 })).toEqual(["approve"]);
+  });
+
+  it("формулировка видимой подсказки меняется по дням, внутри дня стабильна", () => {
+    const facts = { ...ok, direction: false };
+    const first = pickProactiveHint(facts, EMPTY_MEMORY, T0);
+    const sameDay = pickProactiveHint(facts, first.memory, T0 + 3_600_000);
+    expect(sameDay.hint?.text).toBe(first.hint?.text);
+    const seen = new Set<string>();
+    for (let d = 0; d < 3; d++) {
+      seen.add(
+        pickProactiveHint(facts, first.memory, T0 + d * HINT_INTERVAL_MS + 1000).hint?.text ?? "",
+      );
+    }
+    expect(seen.size).toBe(3);
+    expect(variantIndex("x", T0, T0, 1)).toBe(0);
+  });
+
+  it("английская локаль отдаёт английский текст", () => {
+    const en = pickProactiveHint({ ...ok, socials: 0 }, EMPTY_MEMORY, T0, "en").hint;
+    expect(en?.text).toMatch(/Connect/);
+    expect(en?.chips[0]).toMatchObject({ kind: "section", label: "Connect socials" });
+  });
+
+  it("стартовые вопросы пустого чата идут от состояния и без данных - null", () => {
+    expect(starterQuestions(null, "ru", T0)).toBeNull();
+    const fresh = starterQuestions(
+      { ...ok, direction: false, backings: 0, reels: 0, socials: 0, keywordBots: 0 },
+      "ru",
+      T0,
+    )!;
+    expect(fresh.length).toBe(4);
+    expect(fresh[0]).toBe("Что такое ниша и зачем она?");
+    expect(fresh).toContain("Какие видео подойдут для подложек?");
+    expect(new Set(fresh).size).toBe(fresh.length);
+    const busy = starterQuestions({ ...ok, awaiting: 2, planned: 1 }, "ru", T0)!;
+    expect(busy).toContain("Как подтвердить готовые ролики?");
+    // На следующий день общие вопросы идут в другом порядке.
+    const a = starterQuestions(ok, "ru", T0)!;
+    const b = starterQuestions(ok, "ru", T0 + HINT_INTERVAL_MS)!;
+    expect(a).not.toEqual(b);
+  });
+
+  it("после ответа: 2-3 следующих шага, первый ведёт в раздел, заданные вопросы не повторяются", () => {
+    const chips = followUpChips(ok, [], "ru", T0);
+    expect(chips.length).toBeGreaterThanOrEqual(2);
+    expect(chips.length).toBeLessThanOrEqual(3);
+    expect(chips[0]).toMatchObject({ kind: "section", section: "studio" });
+    expect(chips.slice(1).every((c) => c.kind === "ask")).toBe(true);
+    const asked = chips.slice(1).map((c) => c.label);
+    const again = followUpChips(ok, asked, "ru", T0);
+    for (const c of again.slice(1)) expect(asked).not.toContain(c.label);
+    // Вопрос, заданный иначе по регистру и знакам, тоже считается заданным.
+    const loud = followUpChips(
+      ok,
+      asked.map((a) => a.toUpperCase() + "!!"),
+      "ru",
+      T0,
+    );
+    for (const c of loud.slice(1)) expect(asked).not.toContain(c.label);
+    expect(followUpChips({ ...ok, awaiting: 2 }, [], "ru", T0)[0]).toMatchObject({
+      section: "studio",
+      label: "Проверить ролики в Цехе",
+    });
+    expect(followUpChips({ ...ok, direction: false }, [], "en", T0)[0]).toMatchObject({
+      section: "direction",
+    });
+  });
+
+  it("статус плашки «Цех»: сборка, проверка, готово, подложки", () => {
+    expect(workshopStatus(null)).toEqual({ kind: "idle" });
+    expect(workshopStatus(ok, 2)).toEqual({ kind: "building", n: 2 });
+    expect(workshopStatus({ ...ok, awaiting: 3 })).toEqual({ kind: "awaiting", n: 3 });
+    expect(workshopStatus(ok)).toEqual({ kind: "ready", n: 2 });
+    expect(workshopStatus({ ...ok, reels: 0, backings: 0 })).toEqual({ kind: "noBackings" });
+    expect(workshopStatus({ ...ok, reels: 0 })).toEqual({ kind: "noReels" });
   });
 });

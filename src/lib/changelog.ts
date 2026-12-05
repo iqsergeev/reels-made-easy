@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.197",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "В «Чате» сверху закреплена плашка «Цех»: она не уезжает с перепиской, ведёт в «Цех» и показывает, что там сейчас - сборка, ролики на проверке или готовые",
+        "Подсказки помощника стали живыми: подстраиваются под твой аккаунт, меняют формулировку и не повторяются слово в слово",
+        "После ответа помощника под ним появляются 2-3 следующих шага, а в пустом чате - вопросы под твою ситуацию",
+      ],
+      en: [
+        "A pinned «Workshop» card sits at the top of the Chat: it stays put while you scroll, opens the Workshop and shows what is going on there - building, awaiting review or ready",
+        "The assistant's hints are livelier: they fit your account, change wording and no longer repeat word for word",
+        "After the assistant replies you get 2-3 next steps, and an empty chat suggests questions for your situation",
+      ],
+    },
+  },
+  {
     version: "1.194",
     date: "2026-12-05",
     bullets: {

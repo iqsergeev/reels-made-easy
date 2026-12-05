@@ -2784,6 +2784,7 @@ function CabinetPage() {
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
                           onOpenCalendarDay={openCalendarDay}
+                          workshopInWork={inWorkCount}
                         />
                       )}
 
