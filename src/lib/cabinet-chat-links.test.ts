@@ -7,6 +7,9 @@ describe("resolveChatSectionId", () => {
     expect(resolveChatSectionId("calendar")).toBe("mediaplan");
     expect(resolveChatSectionId("plan")).toBe("subscription");
     expect(resolveChatSectionId("invite")).toBe("referral");
+    expect(resolveChatSectionId("direction")).toBe("direction");
+    expect(resolveChatSectionId("niche")).toBe("direction");
+    expect(resolveChatSectionId("keywords")).toBe("keywords");
     expect(resolveChatSectionId("nope")).toBeNull();
   });
 });

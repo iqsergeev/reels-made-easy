@@ -216,6 +216,12 @@ export type Screen =
   | "memes"
   | "calendar"
   | "profile"
+  /** «Направление»: то же окно, что в «Цехе» (?section=direction). */
+  | "direction"
+  /** «Кодовые слова»: боты по кодовым словам (?section=keywords). */
+  | "keywords"
+  /** «Соцсети»: подключение Instagram, TikTok и Facebook (?section=socials). */
+  | "socials"
   /** «Статистика»: просмотры, кодовые слова, комментарии и воронка. */
   | "stats"
   /** «Настройки аккаунта»: не вкладка, открываются из меню аккаунта и из «Профиля». */

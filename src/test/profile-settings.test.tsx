@@ -114,7 +114,7 @@ describe("ProfileSettings", () => {
   it("holds niche and Instagram; no referral block (it is a separate section now); no plan section", async () => {
     referral.summary = null;
     profile({ part: "socials" });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Соцсети");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Социальные сети");
     const insta = document.getElementById(profileAnchor("instagram"));
     const tiktok = document.getElementById(profileAnchor("tiktok"));
     expect(insta && tiktok).toBeTruthy();

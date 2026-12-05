@@ -14,10 +14,10 @@ type NicheProps = {
 const card = "rounded-lg border border-border bg-card p-4 sm:p-5";
 
 /**
- * Направление в «Профиле»: коротко - текущее направление и продукт, по кнопке - то же окно
+ * Направление: коротко - текущее направление и продукт, по кнопке - то же окно
  * «Направление» (DirectionDialog), что и в «Цеху»: одни поля и одно сохранение везде.
  */
-export function NicheCard({ brief, onChange }: NicheProps & { onSave?: () => void }) {
+export function NicheCard({ brief, onChange, hideTitle }: NicheProps & { onSave?: () => void; hideTitle?: boolean }) {
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const t = useT();
@@ -25,8 +25,8 @@ export function NicheCard({ brief, onChange }: NicheProps & { onSave?: () => voi
 
   return (
     <section aria-label={t.niche.aria} className="mb-6 max-w-[720px]" data-testid="profile-niche-card">
-      <h3 className="text-[17px] font-semibold">{t.niche.title}</h3>
-      <div className={`mt-3 ${card}`}>
+      {!hideTitle && <h3 className="text-[17px] font-semibold">{t.niche.title}</h3>}
+      <div className={hideTitle ? card : `mt-3 ${card}`}>
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 text-sm">
             <div className="break-words text-[15px] font-semibold">{label ?? t.niche.none}</div>

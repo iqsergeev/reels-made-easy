@@ -10,6 +10,10 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=chat")).toBe("chat");
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
+    expect(parseCabinetSection("?section=direction")).toBe("direction");
+    expect(parseCabinetSection("?section=keywords")).toBe("keywords");
+    expect(parseCabinetSection("?section=socials")).toBe("socials");
+    expect(parseCabinetSection("?section=profile")).toBe("profile");
     expect(parseCabinetSection("")).toBeNull();
   });
 });

@@ -49,7 +49,7 @@ export function KeywordBotsScreen({
   onConnectFacebook,
   api = defaultKeywordBotsApi,
 }: {
-  onBack: () => void;
+  onBack?: (() => void) | undefined;
   onConnectInstagram?: (() => void) | undefined;
   onConnectFacebook?: (() => void) | undefined;
   api?: KeywordBotsApi;
@@ -161,17 +161,19 @@ export function KeywordBotsScreen({
     );
   };
 
-  const header = (title: string, back: () => void) => (
+  const header = (title: string, back?: (() => void) | undefined) => (
     <div className="flex min-w-0 items-center gap-2">
-      <button
-        type="button"
-        onClick={back}
-        aria-label={t.back}
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-muted"
-      >
-        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-      </button>
-      <h1 className="min-w-0 truncate text-[28px] leading-tight">{title}</h1>
+      {back ? (
+        <button
+          type="button"
+          onClick={back}
+          aria-label={t.back}
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-muted"
+        >
+          <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+        </button>
+      ) : null}
+      <h1 className="min-w-0 truncate text-[32px] leading-tight">{title}</h1>
     </div>
   );
 
