@@ -2,6 +2,7 @@ import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { humanizeCaption, humanizeHook } from "./humanize-text";
 import { liveStyleRules, styleVariant } from "./humanize-style";
 import { HOOK_MAX, NICHE_HOOKS, nichePrompt, type HookLang } from "./cabinet-content";
+import { nicheForPrompt } from "./niche-profile";
 import { HOOK_MECHANISMS_RU, unpackPromptBlock, type UnpackProfile } from "./unpack";
 
 /** Генерирует хуки для первого кадра под направление через AI gateway.
@@ -63,7 +64,7 @@ export type HookBrief = {
 
 /** Промпт хуков: контекст автора, распаковка, примеры стиля и история (чистая функция для тестов). */
 export function briefHooksInput(brief: HookBrief, count: number): string {
-  const { id, label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
+  const { id, label, personal } = nicheForPrompt(brief.niche, brief.nicheSubtype, brief);
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const context = [
     `Направление автора: ${label}.`,
@@ -138,7 +139,7 @@ export type DraftExtrasRaw = { codeWord: string; reward: string; caption: string
 
 /** Промпт кодового слова, оффера и подписи к заготовкам (чистая функция для тестов). */
 export function draftExtrasInput(brief: HookBrief, items: readonly DraftExtrasRequest[]): string {
-  const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
+  const { label, personal } = nicheForPrompt(brief.niche, brief.nicheSubtype, brief);
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const context = [
     `Направление автора: ${label}.`,

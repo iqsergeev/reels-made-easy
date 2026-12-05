@@ -25,7 +25,7 @@ const base: AccountFacts = {
 describe("следующее задание по состоянию аккаунта", () => {
   it("идёт по порядку: направление, подложки, ролик, соцсети, график, автопилот, неделя, охваты", () => {
     expect(nextStep({ ...base, direction: false }).id).toBe("direction");
-    expect(nextStep({ ...base, direction: false }).text).toMatch(/\(cabinet:studio\)/);
+    expect(nextStep({ ...base, direction: false }).text).toMatch(/\(cabinet:niche\)/);
     expect(nextStep({ ...base, backings: 0 }).id).toBe("backings");
     expect(nextStep({ ...base, reels: 0 }).id).toBe("first_reel");
     expect(nextStep({ ...base, socials: 0 }).id).toBe("socials");

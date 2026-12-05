@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.185",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "«Направление» стало «Нишей»: пункт в «Настройках» открывает страницу, а не окно",
+        "Вместо выбора из списка - свободный профиль: имя, фамилия, сайт, соцсети, что продаёшь, аудитория, пара слов о себе и заметки; хуки и заголовки пишутся по нему",
+        "Вверху «Ниши» кнопка «Распаковать», пока распаковка не пройдена; после неё ответы сами попадают в поля",
+      ],
+      en: [
+        "“Focus” is now “Niche”: the item in Settings opens a page, not a popup",
+        "Instead of picking from a list - a free-form profile: name, website, socials, what you sell, audience, a few words about you and notes; hooks and titles are written from it",
+        "A “Unpack” button sits at the top of Niche until unpacking is done; afterwards your answers fill the fields themselves",
+      ],
+    },
+  },
+  {
     version: "1.184",
     date: "2026-12-05",
     bullets: {

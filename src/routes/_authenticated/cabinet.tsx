@@ -37,7 +37,7 @@ import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
 import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
-import { DirectionSection } from "@/components/cabinet/DirectionSection";
+import { NicheSection } from "@/components/cabinet/NicheSection";
 import { KeywordBotsScreen } from "@/components/cabinet/keyword-bots/KeywordBotsScreen";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
 import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
@@ -1538,7 +1538,7 @@ function CabinetPage() {
       next === "unpack" ||
       next === "chat" ||
       next === "agent" ||
-      next === "direction" ||
+      next === "niche" ||
       next === "keywords" ||
       next === "socials" ||
       next === "profile"
@@ -1590,8 +1590,8 @@ function CabinetPage() {
       return;
     }
     if (section === "niche") {
-      setSettingsFocus("direction");
-      setSettingsOpen(true);
+      go("niche");
+      window.scrollTo({ top: 0 });
       return;
     }
     if (section && SOCIAL_SECTIONS.includes(section)) {
@@ -1666,7 +1666,7 @@ function CabinetPage() {
     } else if (id === "stats") go("stats");
     else if (id === "socials") go("socials");
     else if (id === "profile") go("profile");
-    else if (id === "direction") go("direction");
+    else if (id === "direction") go("niche");
     else if (id === "keywords") go("keywords");
     else if (id === "subscription") openSubscription();
     else if (id === "referral") openReferral();
@@ -1908,7 +1908,7 @@ function CabinetPage() {
           cur === "unpack" ||
           cur === "chat" ||
           cur === "agent" ||
-          cur === "direction" ||
+          cur === "niche" ||
           cur === "keywords" ||
           cur === "socials" ||
           cur === "profile"
@@ -1980,12 +1980,12 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
-      id: "direction",
+      id: "niche",
       label: t.nav.direction,
       icon: Compass,
-      active: screen === "direction",
+      active: screen === "niche",
       onSelect: () => {
-        go("direction");
+        go("niche");
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,
@@ -2720,8 +2720,23 @@ function CabinetPage() {
                         />
                       )}
 
-                      {loaded && screen === "direction" && (
-                        <DirectionSection brief={brief} onChange={patchBrief} />
+                      {loaded && screen === "niche" && (
+                        <NicheSection
+                          unpackPending={Boolean(unpackGate?.available && !unpackGate.done)}
+                          onUnpack={openUnpack}
+                          onSaved={(card) =>
+                            patchBrief({
+                              niche: card.niche,
+                              nicheSubtype: card.nicheSubtype,
+                              product: card.product,
+                              audience: card.audience,
+                              about: card.about,
+                              site: card.site,
+                              tone: card.tone,
+                              notes: card.notes,
+                            })
+                          }
+                        />
                       )}
 
                       {loaded && screen === "keywords" && (

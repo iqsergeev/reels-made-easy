@@ -1,5 +1,8 @@
 /**
- * Окно «Направление»: чтение и сохранение карточки человека.
+ * Страница «Ниша» (и окно с теми же полями в «Цеху»): чтение и сохранение карточки человека.
+ * Ниша - свободный профиль (имя, сайт, соцсети, что продаёшь, аудитория, о себе, заметки);
+ * готового списка направлений больше нет, колонка profiles.niche хранит только общую метку
+ * для старых данных и гейтов («заполнено»).
  * Читаем свою строку profiles (RLS: только своя). Пишем функциями базы от имени человека
  * (set_profile_niche, set_profile_brief, set_profile_identity - меняют только строку auth.uid());
  * разбор распаковки пишет сервер (service_role) только в строку текущего пользователя и только
@@ -12,6 +15,7 @@ import { NICHE_IDS } from "./cabinet-content";
 import { normalizeSiteUrl } from "./brief-infer";
 import { isMissingColumn, isMissingRpc } from "./reel-batches.functions";
 import { parseUnpackProfile } from "./unpack";
+import { hasNicheContent } from "./niche-profile";
 import {
   ABOUT_CARD_MAX,
   AUDIENCE_MAX,
@@ -66,7 +70,7 @@ async function loadCard(db: Db, userId: string): Promise<DirectionCard | null> {
   return cardFromProfileRow(row, parseUnpackProfile(row?.["unpack_profile"]), false);
 }
 
-const LOAD_ERROR = "Не получилось загрузить направление. Попробуй ещё раз.";
+const LOAD_ERROR = "Не получилось загрузить нишу. Попробуй ещё раз.";
 const SAVE_ERROR = "Не получилось сохранить. Попробуй ещё раз.";
 
 export const getDirectionCard = createServerFn({ method: "GET" })
@@ -148,6 +152,17 @@ export const saveDirectionCard = createServerFn({ method: "POST" })
 
     const sb = context.supabase;
     try {
+      // Готового списка нет: старое направление сохраняем как есть, новому человеку ставим общую метку,
+      // чтобы кабинет считал нишу заполненной. Пустую нишу (ни «что продаёшь», ни «о себе», ни аудитории) не сохраняем.
+      if (!data.niche) {
+        const existing = await loadCard(sb as unknown as Db, context.userId);
+        if (!existing?.niche) {
+          if (!hasNicheContent({ product: data.product, about: data.about, audience: data.audience }))
+            return { ok: false, error: "Заполни хотя бы «Что продаёшь» или «Пара слов о себе»" };
+          data.niche = "blog";
+          data.nicheSubtype = "";
+        }
+      }
       if (data.niche) {
         const subtype = subtypeForSave(data.niche, data.nicheSubtype);
         const { error } = await sb.rpc("set_profile_niche", {

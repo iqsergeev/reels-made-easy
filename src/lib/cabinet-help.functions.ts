@@ -68,7 +68,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
   });
 
 const HOOKS_IN_STUDIO =
-  "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, задай там же направление - ссылка «Изменить направление».";
+  "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, заполни свою [Нишу](cabinet:niche): что продаёшь и кому.";
 
 export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema> },
