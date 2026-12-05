@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.218",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "В «Цехе» ролики и заготовки больше не пропадают при переходе между страницами, а сборка и загрузка не обрываются",
+        "Рядом с пунктом «Цех» в меню крутится значок, пока ролики загружаются или собираются",
+        "Можно выбрать, сколько роликов собрать за раз, и одной кнопкой подтвердить и собрать их все",
+      ],
+      en: [
+        "Reels and drafts in the workshop no longer disappear when you move between pages, and builds and uploads keep going",
+        "A small spinner next to «Workshop» in the menu shows while reels are uploading or building",
+        "Pick how many reels to build at once, and approve and build them all with one button",
+      ],
+    },
+  },
+  {
     version: "1.217",
     date: "2026-12-05",
     bullets: {

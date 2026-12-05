@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, Film, Library, LoaderCircle, Play, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -107,6 +107,34 @@ export function WorkshopReelsList({
   counts.producing += pending.length;
   const total = reels.length + pending.length;
 
+  // Общая кнопка «Подтвердить все»: каждая карточка сама знает свою правку описания, поэтому
+  // кнопка просит карточки подтвердить себя по очереди (описание сохраняется перед подтверждением).
+  const approvers = useRef(new Map<string, () => Promise<boolean>>());
+  const register = useCallback((id: string, fn: (() => Promise<boolean>) | null) => {
+    if (fn) approvers.current.set(id, fn);
+    else approvers.current.delete(id);
+  }, []);
+  const readyShown = shownReels.filter((r) => r.stage === "ready").length;
+  const [bulkBusy, setBulkBusy] = useState(false);
+  // Пока идёт общее подтверждение, оформление не прыгает: карточки подтверждаются по очереди, а кнопка остаётся.
+  const bulk = Boolean(onApprove) && (readyShown > 1 || bulkBusy);
+  const [bulkFailed, setBulkFailed] = useState(0);
+  const approveAll = async () => {
+    if (bulkBusy) return;
+    setBulkBusy(true);
+    setBulkFailed(0);
+    let failed = 0;
+    try {
+      for (const fn of [...approvers.current.values()]) {
+        const ok = await fn().catch(() => false);
+        if (!ok) failed += 1;
+      }
+    } finally {
+      setBulkFailed(failed);
+      setBulkBusy(false);
+    }
+  };
+
   return (
     <section
       className="mt-8 min-w-0"
@@ -170,6 +198,32 @@ export function WorkshopReelsList({
         </div>
       )}
 
+      {bulk && (
+        <div className="mt-3 min-w-0" data-testid="workshop-approve-all-row">
+          <Button
+            type="button"
+            variant="hero"
+            className="h-12 w-full min-w-0 rounded-xl text-[14px] sm:w-auto sm:min-w-[260px]"
+            disabled={bulkBusy}
+            onClick={() => void approveAll()}
+            data-testid="workshop-approve-all"
+          >
+            {bulkBusy ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 aria-hidden="true" />
+            )}{" "}
+            {bulkBusy ? f.approvingAll : f.approveAll(readyShown)}
+          </Button>
+          <p className="mt-1.5 min-w-0 text-[12px] leading-snug text-muted-foreground">{f.approveAllHint}</p>
+          {bulkFailed > 0 && (
+            <p role="alert" className="mt-1 min-w-0 text-xs text-destructive">
+              {f.approveAllPartial(bulkFailed)}
+            </p>
+          )}
+        </div>
+      )}
+
       {total === 0 ? (
         <div
           className="mt-3 flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground"
@@ -224,6 +278,8 @@ export function WorkshopReelsList({
                   onSaveCaption={onSaveCaption}
                   captionEditable={captionEditable}
                   onOpenLibrary={onOpenLibrary}
+                  bulk={bulk}
+                  register={register}
                 />
               )}
             </li>
@@ -315,9 +371,14 @@ function ReadyCard({
   onSaveCaption,
   captionEditable,
   onOpenLibrary,
+  bulk = false,
+  register,
 }: {
   item: CabinetCalendarItem;
   stage: "ready" | "approved";
+  /** Роликов на проверке несколько: подтверждение - одной общей кнопкой над списком, своей кнопки у карточки нет. */
+  bulk?: boolean;
+  register?: ((id: string, fn: (() => Promise<boolean>) | null) => void) | undefined;
   onApprove?: WorkshopApprove | undefined;
   onSaveCaption?: WorkshopSaveCaption | undefined;
   captionEditable: boolean;
@@ -337,8 +398,8 @@ function ReadyCard({
   const canEditCaption = Boolean(onSaveCaption) && captionEditable && !locked && stage === "ready";
   const dirty = draft.trim() !== saved.trim();
 
-  async function approve() {
-    if (!onApprove || busy) return;
+  async function approve(): Promise<boolean> {
+    if (!onApprove || busy) return false;
     setBusy(true);
     setError(null);
     try {
@@ -351,20 +412,34 @@ function ReadyCard({
         });
         if (!res.ok) {
           setError(f.captionError);
-          return;
+          return false;
         }
         setSaved(res.caption);
         setDraft(res.caption);
       }
       const res = await onApprove(item.id);
-      if (!res.ok) setError(res.error === "notReady" ? f.approveNotReady : f.approveError);
-      else setEditing(false);
+      if (!res.ok) {
+        setError(res.error === "notReady" ? f.approveNotReady : f.approveError);
+        return false;
+      }
+      setEditing(false);
+      return true;
     } catch {
       setError(f.approveError);
+      return false;
     } finally {
       setBusy(false);
     }
   }
+
+  const approveRef = useRef(approve);
+  approveRef.current = approve;
+  const registered = stage === "ready" && Boolean(onApprove);
+  useEffect(() => {
+    if (!register || !registered) return;
+    register(item.id, () => approveRef.current());
+    return () => register(item.id, null);
+  }, [register, registered, item.id]);
 
   return (
     <div
@@ -451,22 +526,36 @@ function ReadyCard({
         )}
         {stage === "ready" ? (
           <>
-            <Button
-              type="button"
-              variant="hero"
-              className="h-12 w-full min-w-0 rounded-xl text-[14px]"
-              disabled={!onApprove || busy}
-              onClick={() => void approve()}
-              data-testid="workshop-approve"
-            >
-              {busy ? (
-                <LoaderCircle className="animate-spin" aria-hidden="true" />
-              ) : (
-                <CheckCircle2 aria-hidden="true" />
-              )}{" "}
-              {busy ? f.approving : f.approve}
-            </Button>
-            <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">{f.approveHint}</p>
+            {bulk ? (
+              <p className="min-w-0 text-[11px] leading-snug text-muted-foreground" data-testid="workshop-approve-bulk-note">
+                {busy ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> {f.approving}
+                  </span>
+                ) : (
+                  f.approveBulkHint
+                )}
+              </p>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="hero"
+                  className="h-12 w-full min-w-0 rounded-xl text-[14px]"
+                  disabled={!onApprove || busy}
+                  onClick={() => void approve()}
+                  data-testid="workshop-approve"
+                >
+                  {busy ? (
+                    <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  ) : (
+                    <CheckCircle2 aria-hidden="true" />
+                  )}{" "}
+                  {busy ? f.approving : f.approve}
+                </Button>
+                <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">{f.approveHint}</p>
+              </>
+            )}
             {error && (
               <p role="alert" className="min-w-0 text-xs text-destructive">
                 {error}
@@ -506,7 +595,7 @@ function ReadyCard({
               />
             )}
           </div>
-          {stage === "ready" && onApprove && (
+          {stage === "ready" && onApprove && !bulk && (
             <Button
               type="button"
               variant="hero"

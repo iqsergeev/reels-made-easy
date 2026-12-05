@@ -7,12 +7,13 @@ import {
   Film,
   Hammer,
   LoaderCircle,
+  Minus,
   Plus,
   RefreshCw,
   Sparkles,
   Trash2,
 } from "lucide-react";
-import { Button, cabinetCtaLgClass } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -86,6 +87,9 @@ export function WorkshopDrafts({
   captionEditable = true,
   autoApprove,
   onOpenLibrary,
+  demoRemaining,
+  active = true,
+  onBusyChange,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
@@ -100,8 +104,18 @@ export function WorkshopDrafts({
   backingsSlot?: ReactNode;
   /** Отмеченные подложки - из них шаг 2 делает заготовки. */
   selected: readonly ReachBacking[];
-  /** Заготовки сделаны - снять отметки с подложек. */
-  onMade?: (() => void) | undefined;
+  /** Заготовки сделаны - снять отметки с подложек, из которых они собраны (пути подложек). */
+  onMade?: ((paths: string[]) => void) | undefined;
+  /** Сколько роликов ещё доступно в демо; без значения - подписка, лимит только технический. */
+  demoRemaining?: number | undefined;
+  /**
+   * Экран «Цеха» сейчас открыт. Компонент живёт в кабинете всё время после первого входа в «Цех»
+   * (скрытый, когда человек на другой странице), поэтому заготовки, отметки и идущая сборка
+   * не теряются при переходах. Закреплённая кнопка сборки показывается только на открытом экране.
+   */
+  active?: boolean;
+  /** Идёт загрузка списка или сборка: для индикатора у пункта «Цех» в меню. */
+  onBusyChange?: ((busy: boolean) => void) | undefined;
   /** Партии в работе (очередь / монтаж) - для карточек «Производится». */
   batches?: readonly CabinetBatch[];
   /** Собранные ролики кабинета - для карточек «Ждёт проверки» и строки «ушло в Библиотеку». */
@@ -149,6 +163,10 @@ export function WorkshopDrafts({
   const buildRef = useRef<HTMLButtonElement>(null);
   const [buildInView, setBuildInView] = useState(true);
   const fillTries = useRef(0);
+  /** Сколько роликов собрать за один раз: null - все отмеченные (в пределах лимита). */
+  const [wantedCount, setWantedCount] = useState<number | null>(null);
+  /** Сохранение правок открытых карточек перед общей сборкой: id заготовки -> «дописать то, что ещё не ушло». */
+  const flushers = useRef(new Map<string, () => Promise<void>>());
   // «Сделать сценарные ролики» (1.168): галочка видна, только если образцов хватает (не меньше 5).
   const [scenarioAvailable, setScenarioAvailable] = useState(false);
   const [scenarioOn, setScenarioOn] = useState(false);
@@ -291,6 +309,28 @@ export function WorkshopDrafts({
     }
   };
 
+  const registerFlush = useCallback((id: string, fn: (() => Promise<void>) | null) => {
+    if (fn) flushers.current.set(id, fn);
+    else flushers.current.delete(id);
+  }, []);
+
+  /** Общая кнопка в «Текстах без сборки»: сначала дописываем правки открытых карточек, потом собираем все готовые. */
+  const buildAllDrafts = async () => {
+    await Promise.all([...flushers.current.values()].map((flush) => flush().catch(() => undefined)));
+    let fresh = drafts ?? [];
+    try {
+      const res = await list();
+      if (res.ok) {
+        setDrafts(res.drafts);
+        fresh = res.drafts;
+      }
+    } catch {
+      // берём то, что уже на экране
+    }
+    const ids = fresh.filter(draftReady).map((d) => d.id);
+    if (ids.length) await runBuild(ids);
+  };
+
   const addDrafts = async (picked: readonly ReachBacking[]): Promise<MadeDrafts> => {
     const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
     let hooks: string[] = [];
@@ -360,7 +400,7 @@ export function WorkshopDrafts({
    * уходят в обычную сборку (buildWorkshopDrafts). Заготовка без текста остаётся в «Текстах без сборки».
    */
   const collect = async () => {
-    const picked = selected.slice(0, WORKSHOP_ADD_MAX);
+    const picked = selected.slice(0, buildCount);
     if (!picked.length) return;
     const before = new Set((drafts ?? []).map((d) => d.id));
     setMaking(true);
@@ -374,7 +414,8 @@ export function WorkshopDrafts({
         setMakeError(res.error);
         return;
       }
-      onMade?.();
+      onMade?.(picked.map((b) => b.path));
+      setWantedCount(null);
       setPendingPicks([]);
       const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
       if (fresh.length) {
@@ -402,7 +443,13 @@ export function WorkshopDrafts({
   }, []);
 
   const scenarioPicked = scenarioOn && scenarioAvailable;
-  const pickedCount = Math.min(selected.length, WORKSHOP_ADD_MAX);
+  // Сколько роликов можно собрать за раз: отмеченные видео, потолок за один раз и остаток демо (но не меньше одного,
+  // чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
+  const maxCount = selected.length
+    ? Math.max(1, Math.min(selected.length, WORKSHOP_ADD_MAX, demoRemaining ?? WORKSHOP_ADD_MAX))
+    : 0;
+  const buildCount = maxCount ? Math.min(Math.max(1, wantedCount ?? maxCount), maxCount) : 0;
+  const pickedCount = buildCount;
   const failedDrafts = pending.some((d) => d.failed);
   const showDrafts = draftsOpen || failedDrafts;
   const reels = useMemo(
@@ -433,6 +480,18 @@ export function WorkshopDrafts({
       setAutoBusy(false);
     }
   };
+  const workBusy =
+    making ||
+    building !== null ||
+    filling ||
+    (drafts === null && state === "ok") ||
+    Boolean(drafts?.some((d) => d.status === "building"));
+  const busyCb = useRef(onBusyChange);
+  busyCb.current = onBusyChange;
+  useEffect(() => {
+    busyCb.current?.(workBusy);
+  }, [workBusy]);
+  useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
   const buildLabel =
     phase === "writing" ? f.buildWriting : phase === "sending" ? f.buildSending : f.build;
@@ -486,6 +545,52 @@ export function WorkshopDrafts({
         </StepCard>
 
         <StepCard n={3} title={f.step3Title} done={false} testId="workshop-step-build">
+          {maxCount > 1 && (
+            <div className="mb-4 min-w-0" data-testid="workshop-count">
+              <p id="workshop-count-label" className="text-sm font-semibold">
+                {f.countTitle}
+              </p>
+              <div
+                role="group"
+                aria-labelledby="workshop-count-label"
+                className="mt-2 flex min-w-0 flex-wrap items-center gap-3"
+              >
+                <div className="inline-flex items-center overflow-hidden rounded-xl border border-border bg-background">
+                  <button
+                    type="button"
+                    className="flex size-12 items-center justify-center text-xl font-semibold disabled:opacity-40"
+                    aria-label={f.countDec}
+                    disabled={making || buildCount <= 1}
+                    onClick={() => setWantedCount(Math.max(1, buildCount - 1))}
+                    data-testid="workshop-count-dec"
+                  >
+                    <Minus className="size-4" aria-hidden="true" />
+                  </button>
+                  <output
+                    className="min-w-[4.5rem] px-2 text-center text-[15px] font-semibold tabular-nums"
+                    aria-live="polite"
+                    data-testid="workshop-count-value"
+                  >
+                    {f.countOf(buildCount, maxCount)}
+                  </output>
+                  <button
+                    type="button"
+                    className="flex size-12 items-center justify-center text-xl font-semibold disabled:opacity-40"
+                    aria-label={f.countInc}
+                    disabled={making || buildCount >= maxCount}
+                    onClick={() => setWantedCount(Math.min(maxCount, buildCount + 1))}
+                    data-testid="workshop-count-inc"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+                  {f.countHint(maxCount)}
+                  {demoRemaining !== undefined ? ` ${f.countDemo(demoRemaining)}` : ""}
+                </p>
+              </div>
+            </div>
+          )}
           <Button
             ref={buildRef}
             variant="hero"
@@ -612,15 +717,15 @@ export function WorkshopDrafts({
             <div className="min-w-0 border-t border-border p-3 sm:p-4">
               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <p className="min-w-0 text-xs text-muted-foreground">{f.draftsHint}</p>
-                {ready.length > 1 && (
+                {ready.length > 0 && (
                   <Button
                     variant="hero"
                     className="h-12 w-full sm:w-auto"
-                    disabled={building !== null}
-                    onClick={() => void runBuild(ready.map((d) => d.id))}
+                    disabled={building !== null || making}
+                    onClick={() => void buildAllDrafts()}
                     data-testid="workshop-build-all"
                   >
-                    {building && building.length > 1 ? (
+                    {building ? (
                       <LoaderCircle className="animate-spin" />
                     ) : (
                       <Sparkles />
@@ -638,8 +743,7 @@ export function WorkshopDrafts({
                       brief={brief}
                       busy={building !== null && building.includes(d.id)}
                       filling={filling && d.autofillPending}
-                      buildDisabled={building !== null}
-                      onBuild={() => void runBuild([d.id])}
+                      registerFlush={registerFlush}
                       onChange={(next) =>
                         setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
                       }
@@ -654,7 +758,7 @@ export function WorkshopDrafts({
       )}
 
       {/* Телефон: главная кнопка закреплена снизу, пока она сама за экраном и подложки отмечены. */}
-      {selected.length > 0 && !buildInView && !making && (
+      {active && selected.length > 0 && !buildInView && !making && (
         <div
           className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:hidden"
           data-testid="workshop-sticky-build"
@@ -834,8 +938,7 @@ function DraftCard({
   brief,
   busy,
   filling,
-  buildDisabled,
-  onBuild,
+  registerFlush,
   onChange,
   onRemoved,
 }: {
@@ -845,8 +948,8 @@ function DraftCard({
   busy: boolean;
   /** Слово, оффер и описание сейчас подбираются. */
   filling: boolean;
-  buildDisabled: boolean;
-  onBuild: () => void;
+  /** Общая кнопка сборки просит дописать правки этой карточки перед отправкой. */
+  registerFlush: (id: string, fn: (() => Promise<void>) | null) => void;
   onChange: (next: WorkshopDraft) => void;
   onRemoved: () => void;
 }) {
@@ -900,6 +1003,14 @@ function DraftCard({
       setSaving(false);
     }
   };
+
+  const flushRef = useRef<() => Promise<void>>(async () => undefined);
+  flushRef.current = () =>
+    save({ hookText: hook, caption, codeWord: optionalCodeWord(word), reward });
+  useEffect(() => {
+    registerFlush(draft.id, () => flushRef.current());
+    return () => registerFlush(draft.id, null);
+  }, [draft.id, registerFlush]);
 
   const another = async () => {
     setWriting(true);
@@ -1126,20 +1237,6 @@ function DraftCard({
         <p className="text-xs text-muted-foreground">{w.buildingNote}</p>
       ) : (
         <div className="flex min-w-0 flex-wrap gap-2">
-          <Button
-            variant="hero"
-            size="lg"
-            className={cn("flex-1 sm:flex-none", cabinetCtaLgClass, "w-auto")}
-            disabled={buildDisabled || saving || writing || !hook.trim()}
-            onClick={async () => {
-              // Сначала сохраняем то, что ещё не ушло по blur.
-              await save({ hookText: hook, caption, codeWord: optionalCodeWord(word), reward });
-              onBuild();
-            }}
-            data-testid="workshop-build"
-          >
-            {busy ? <LoaderCircle className="animate-spin" /> : <Sparkles />} {w.build}
-          </Button>
           <Button
             variant="ghost"
             size="lg"

@@ -115,6 +115,8 @@ export type BackingLibrary = {
   /** Загрузки, оборванные перезагрузкой страницы (файл не успел дойти): имена файлов. */
   interrupted: string[];
   dismissInterrupted: () => void;
+  /** Сколько файлов сейчас уходит на сервер: для индикатора у пункта «Цех» (не зависит от того, открыт ли «Цех»). */
+  uploading: number;
   /** Подложка ушла в ролик: она становится «Последней» и первой в списке. */
   markUsed: (path: string) => void;
   lastAutopilot: {
@@ -152,6 +154,7 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
   const saving = useRef(false);
   const flushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(0);
+  const [uploading, setUploading] = useState(0);
   const journalChecked = useRef(false);
   const reloadRef = useRef<(() => Promise<void>) | null>(null);
   const [interrupted, setInterrupted] = useState<string[]>([]);
@@ -289,6 +292,7 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
           ? funnelBackingPath(userId.current, crypto.randomUUID(), file.name)
           : `${userId.current}/${crypto.randomUUID()}-${safeFileName(file.name)}`;
       inFlight.current += 1;
+      setUploading((n) => n + 1);
       const item = { path, name: file.name.slice(0, 255), size: file.size, contentType };
       journalSet(userId.current, item, "uploading");
       // Первый кадр - из исходного файла, пока идёт загрузка: превью есть сразу и на сервере.
@@ -329,6 +333,7 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
         throw e;
       } finally {
         inFlight.current = Math.max(0, inFlight.current - 1);
+        setUploading((n) => Math.max(0, n - 1));
         if (inFlight.current === 0 && pendingSave.current.length) {
           if (flushTimer.current) {
             clearTimeout(flushTimer.current);
@@ -386,6 +391,7 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
     lastAutopilot,
     interrupted,
     dismissInterrupted,
+    uploading,
   };
 }
 
