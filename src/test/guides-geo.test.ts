@@ -38,6 +38,16 @@ describe("статьи и FAQ для поиска и ИИ", () => {
     }
   });
 
+  it("slug и заголовки не повторяются, у каждой статьи есть своя пара или её нет вовсе", () => {
+    for (const lang of ["ru", "en"] as const) {
+      const slugs = GUIDES[lang].map((g) => g.slug);
+      expect(new Set(slugs).size).toBe(slugs.length);
+      const titles = GUIDES[lang].map((g) => g.title);
+      expect(new Set(titles).size).toBe(titles.length);
+      for (const g of GUIDES[lang]) expect(g.related).not.toContain(g.slug);
+    }
+  });
+
   it("canonical, hreflang и индексация", () => {
     const g = findGuide("ru", "kak-uvelichit-ohvaty-v-instagram")!;
     const { links, meta } = guideHead(g);

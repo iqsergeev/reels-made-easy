@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.207",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В разделе «Статьи» появились новые разборы: частота и время публикаций, пробные Reels, музыка, монтаж, охваты в TikTok и сценарии"],
+      en: ["New guides: posting frequency and timing, trial reels, music, editing, TikTok reach and scripts"],
+    },
+  },
+  {
     version: "1.206",
     date: "2026-12-05",
     bullets: {
