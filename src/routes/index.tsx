@@ -6,7 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ReelsDemo } from "@/components/landing/ReelsDemo";
+import { AssemblyDemo } from "@/components/landing/AssemblyDemo";
 import { LandingMedia } from "@/components/landing/LandingMedia";
 import { CabinetTour } from "@/components/landing/CabinetTour";
 import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
@@ -115,7 +115,7 @@ function Landing() {
             {c.demoLead}
           </p>
         </div>
-        <ReelsDemo />
+        <AssemblyDemo />
         <div className="mt-8 text-center">
           <Button asChild variant="hero" className={landingCtaClass}>
             <Link to="/register">{c.grabMagic}</Link>

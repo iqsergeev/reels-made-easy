@@ -1,0 +1,566 @@
+import {
+  BACKING_COUNT,
+  DESKTOP_SCENE,
+  FLOW,
+  HOOK_COUNT,
+  MOBILE_SCENE,
+  TOTAL_REELS,
+  clamp,
+  countLabel,
+  ease,
+  mix,
+  processDuration,
+  rand,
+  readyCount,
+  recipeFor,
+  reelStart,
+  type AssemblyCopy,
+} from "@/lib/assembly-demo";
+
+const INK = "#111111";
+const MUTED = "#6b6b6b";
+const LINE = "#e4e4e4";
+const PAPER = "#ffffff";
+const STAGE = "#f5f5f5";
+const TRAY = "#fafafa";
+const MACHINE = "#111111";
+const ON_MACHINE = "#f5f5f5";
+const SOFT = "#d6d6d6";
+const GOOD = "#3d6b45";
+const FONT = 'Inter, "Segoe UI", Arial, sans-serif';
+
+export type SceneMaterials = {
+  hooks: string[];
+  images: (HTMLImageElement | null)[];
+  copy: AssemblyCopy;
+};
+
+function box(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  fill?: string,
+  stroke?: string,
+  width = 1,
+) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+}
+
+function text(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+  color: string,
+  weight = 400,
+  align: CanvasTextAlign = "left",
+) {
+  ctx.fillStyle = color;
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.textAlign = align;
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(value, x, y);
+}
+
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  value: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  size: number,
+  color: string,
+  maxLines = 2,
+  weight = 500,
+) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  const words = value.split(" ");
+  let line = "";
+  let row = 0;
+  const lh = size * 1.22;
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      ctx.fillText(line, x, y + row * lh);
+      line = word;
+      row += 1;
+      if (row >= maxLines) return;
+    } else {
+      line = next;
+    }
+  }
+  if (row < maxLines && line) ctx.fillText(line, x, y + row * lh);
+}
+
+function coverImage(
+  ctx: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const r = Math.max(w / image.width, h / image.height);
+  const dw = image.width * r;
+  const dh = image.height * r;
+  ctx.drawImage(image, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+}
+
+function clipCard(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.clip();
+}
+
+function drawHookCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  label: string,
+  scale = 1,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  box(ctx, -w / 2, -h / 2, w, h, 8, PAPER, LINE);
+  const size = Math.max(9, Math.min(11, h * 0.36));
+  wrapText(ctx, label, -w / 2 + 8, -h / 2 + size + 6, w - 16, size, INK, 2, 500);
+  ctx.restore();
+}
+
+function drawPhotoCard(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  image: HTMLImageElement | null,
+  angle = 0,
+  hook?: string,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.shadowColor = "rgba(0,0,0,0.14)";
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 4;
+  box(ctx, -w / 2, -h / 2, w, h, 8, "#ddd");
+  ctx.shadowColor = "transparent";
+  ctx.save();
+  clipCard(ctx, -w / 2, -h / 2, w, h, 8);
+  if (image && image.complete && image.naturalWidth > 0) {
+    coverImage(ctx, image, -w / 2, -h / 2, w, h);
+  } else {
+    ctx.fillStyle = "#cfcfcf";
+    ctx.fillRect(-w / 2, -h / 2, w, h);
+  }
+  if (hook) {
+    const bw = w * 0.88;
+    const bh = Math.max(16, h * 0.22);
+    box(ctx, -bw / 2, h / 2 - bh - 6, bw, bh, 4, "rgba(255,255,255,0.92)");
+    wrapText(ctx, hook, -bw / 2 + 4, h / 2 - bh + 8, bw - 8, Math.max(6, Math.min(10, bh * 0.38)), INK, 2, 700);
+  }
+  ctx.restore();
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(-w / 2, -h / 2, w, h, 8);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function panelHeader(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  title: string,
+  sub: string,
+  count: number,
+) {
+  text(ctx, title, x + 18, y + 28, 20, INK, 700);
+  text(ctx, String(count), x + w - 18, y + 28, 22, INK, 600, "right");
+  text(ctx, sub, x + 18, y + 46, 10, MUTED, 500);
+}
+
+function chevrons(ctx: CanvasRenderingContext2D, x: number, y: number, color = SOFT) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  for (const dy of [0, 10]) {
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y + dy);
+    ctx.lineTo(x, y + 8 + dy);
+    ctx.lineTo(x + 10, y + dy);
+    ctx.stroke();
+  }
+}
+
+const INTAKE_VISIBLE = 16;
+
+function intakeStep(): number {
+  return FLOW.intakeDuration / INTAKE_VISIBLE;
+}
+
+function intakeRange(t: number, total: number): [number, number] {
+  if (t >= processDuration(total) || t < FLOW.intakeStart) return [1, 0];
+  const step = intakeStep();
+  const first = Math.max(0, Math.floor((t - FLOW.intakeStart - FLOW.intakeDuration) / step) + 1);
+  const last = Math.floor((t - FLOW.intakeStart) / step);
+  return [first, last];
+}
+
+function intakeProgress(t: number, slot: number): number {
+  const start = FLOW.intakeStart + slot * intakeStep();
+  return clamp((t - start) / FLOW.intakeDuration);
+}
+
+function drawDesktopMachine(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  t: number,
+  total: number,
+  copy: AssemblyCopy,
+) {
+  const processEnd = processDuration(total);
+  const finish = t > processEnd + 0.25;
+  const active = t > 0.55 && t < processEnd + 0.2;
+  const w = 400;
+  const h = 318;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.1)";
+  ctx.shadowBlur = 22;
+  ctx.shadowOffsetY = 8;
+  box(ctx, x, y, w, h, 26, PAPER, LINE, 1.2);
+  ctx.shadowColor = "transparent";
+  box(ctx, x + 16, y + 16, w - 32, 44, 12, STAGE);
+  const dot = finish || active ? "#6aa06f" : "#b5b5b5";
+  box(ctx, x + 32, y + 32, 10, 10, 5, dot);
+  const status = finish ? copy.machineDone : active ? copy.machineWork : copy.machineIdle;
+  text(ctx, status, x + 50, y + 42, 13, MUTED, 600);
+  box(ctx, x + 26, y + 72, w - 52, 148, 16, MACHINE);
+  text(ctx, copy.brand, cx, y + 158, 44, ON_MACHINE, 700, "center");
+  const prog = finish ? 1 : clamp((t - 0.6) / (processEnd - 0.6));
+  box(ctx, x + 40, y + 240, w - 120, 10, 5, "#e8e8e8");
+  box(ctx, x + 40, y + 240, (w - 120) * prog, 10, 5, INK);
+  // тихое «дыхание» справа от прогресса
+  for (let i = 0; i < 7; i += 1) {
+    const bar = active ? 8 + rand(i + Math.floor(t * 10)) * 26 : 7;
+    box(ctx, x + w - 66 + i * 6, y + 250 - bar, 4, bar, 2, i % 2 ? INK : "#c8c8c8");
+  }
+  ctx.restore();
+  const caption = finish ? copy.captionDone : active ? copy.captionWork : copy.captionIdle;
+  text(ctx, caption, cx, y + h + 28, 16, MUTED, 600, "center");
+  text(ctx, copy.subline, cx, y + h + 48, 13, MUTED, 400, "center");
+}
+
+function drawMobileMachine(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  t: number,
+  total: number,
+  copy: AssemblyCopy,
+) {
+  const processEnd = processDuration(total);
+  const finish = t > processEnd + 0.25;
+  const active = t > 0.55 && t < processEnd + 0.2;
+  const w = 560;
+  const h = 176;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.12)";
+  ctx.shadowBlur = 16;
+  box(ctx, x, y, w, h, 22, MACHINE);
+  ctx.shadowColor = "transparent";
+  // входы сверху
+  box(ctx, cx - 86, y - 10, 52, 16, 6, "#d8d8d8");
+  box(ctx, cx + 34, y - 10, 52, 16, 6, "#d8d8d8");
+  text(ctx, copy.brand, cx, y + 78, 36, ON_MACHINE, 700, "center");
+  const prog = finish ? 1 : clamp((t - 0.6) / (processEnd - 0.6));
+  box(ctx, x + 48, y + 108, w - 96, 7, 4, "#3a3a3a");
+  box(ctx, x + 48, y + 108, (w - 96) * prog, 7, 4, "#e8e8e8");
+  const status = finish ? copy.finishLine(total) : active ? copy.machineWork : copy.machineIdle;
+  text(ctx, status, cx, y + 152, 16, "#d0d0d0", 500, "center");
+  box(ctx, cx - 28, y + h - 8, 56, 14, 7, "#e8e8e8");
+  ctx.restore();
+}
+
+function hookLabel(hooks: string[], i: number): string {
+  return hooks[i % hooks.length] ?? "";
+}
+
+function imageAt(images: (HTMLImageElement | null)[], i: number): HTMLImageElement | null {
+  if (!images.length) return null;
+  return images[i % images.length] ?? null;
+}
+
+function drawDesktopScene(ctx: CanvasRenderingContext2D, t: number, materials: SceneMaterials) {
+  const { width, height } = DESKTOP_SCENE;
+  const hooks = materials.hooks.slice(0, HOOK_COUNT);
+  const hookN = Math.max(1, hooks.length);
+  const backN = Math.max(1, materials.images.length || BACKING_COUNT);
+  const total = Math.min(TOTAL_REELS, hookN * backN);
+  const arrived = readyCount(t, total);
+  const processEnd = processDuration(total);
+  const finish = t > processEnd + 0.25;
+  const copy = materials.copy;
+
+  ctx.fillStyle = STAGE;
+  ctx.fillRect(0, 0, width, height);
+
+  const leftX = 40;
+  const leftW = 400;
+  box(ctx, leftX, 18, leftW, 318, 18, PAPER, LINE);
+  panelHeader(ctx, leftX, 18, leftW, copy.hooksTitle, copy.hooksSub, hookN);
+  const hookCols = 2;
+  const hookRows = 7;
+  const hookW = 176;
+  const hookH = 32;
+  for (let i = 0; i < hookCols * hookRows; i += 1) {
+    const col = i % hookCols;
+    const row = Math.floor(i / hookCols);
+    const x = leftX + 28 + col * 186 + hookW / 2;
+    const y = 80 + row * 34 + hookH / 2;
+    drawHookCard(ctx, x, y, hookW, hookH, hookLabel(hooks, i), 1);
+  }
+
+  box(ctx, leftX, 350, leftW, 288, 18, PAPER, LINE);
+  panelHeader(ctx, leftX, 350, leftW, copy.backsTitle, copy.backsSub, backN);
+  const pileCols = 5;
+  const pileRows = 3;
+  for (let i = pileCols * pileRows - 1; i >= 0; i -= 1) {
+    const col = i % pileCols;
+    const row = Math.floor(i / pileCols);
+    const x = leftX + 48 + col * 74;
+    const y = 430 + row * 58;
+    const ang = (rand(i + 9) - 0.5) * 0.22;
+    drawPhotoCard(ctx, x, y, 70, 114, imageAt(materials.images, i), ang);
+  }
+
+  const rightX = 1048;
+  const rightW = 512;
+  box(ctx, rightX, 18, rightW, 620, 18, PAPER, LINE);
+  panelHeader(ctx, rightX, 18, rightW, copy.readyTitle, "", arrived);
+
+  const machineX = 744;
+  const machineY = 300;
+
+  // Летящие исходники - под машиной, чтобы она их «проглатывала».
+  const [intakeFirst, intakeLast] = intakeRange(t, total);
+  for (let i = intakeFirst; i <= intakeLast; i += 1) {
+    const q = intakeProgress(t, i);
+    if (q <= 0 || q >= 1) continue;
+    const isHook = i % 2 === 0;
+    const e = ease(q);
+    if (isHook) {
+      const sx = leftX + 28 + (i % 2) * 186 + 88;
+      const sy = 80 + ((i >> 1) % 7) * 34 + 16;
+      const x = mix(sx, machineX - 140, e);
+      const y = mix(sy, machineY - 20, e);
+      const sc = mix(1, 0.18, Math.pow(q, 1.6));
+      drawHookCard(ctx, x, y, 176 * sc, 28 * sc, hookLabel(hooks, i), 1);
+    } else {
+      const col = (i >> 1) % 5;
+      const sx = leftX + 48 + col * 74;
+      const sy = 430 + ((i >> 1) % 3) * 58;
+      const x = mix(sx, machineX - 120, e);
+      const y = mix(sy, machineY + 30, e);
+      const sc = mix(1, 0.2, Math.pow(q, 1.6));
+      drawPhotoCard(ctx, x, y, 70 * sc, 114 * sc, imageAt(materials.images, i), (rand(i) - 0.5) * 0.2 * (1 - e));
+    }
+  }
+
+  drawDesktopMachine(ctx, machineX, machineY, t, total, copy);
+
+  // Готовые рилсы: только видимое окно последних карточек.
+  const cols = 8;
+  const rows = 6;
+  const capacity = cols * rows;
+  const cardW = 50;
+  const cardH = 78;
+  const gridX = rightX + 28;
+  const gridY = 70;
+  const gapX = (rightW - 56 - cols * cardW) / Math.max(1, cols - 1);
+  const gapY = 6;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(rightX + 8, 58, rightW - 16, 530, 12);
+  ctx.clip();
+  const first = Math.max(0, arrived - capacity);
+  for (let i = first; i < arrived; i += 1) {
+    const local = i - first;
+    const start = reelStart(i);
+    const q = clamp((t - start) / FLOW.outputDuration);
+    const settle = ease(q);
+    const col = local % cols;
+    const row = Math.floor(local / cols);
+    const tx = gridX + col * (cardW + gapX) + cardW / 2;
+    const ty = gridY + row * (cardH + gapY) + cardH / 2;
+    const launch = clamp(q / 0.28);
+    const x = q < 0.28 ? mix(machineX + 140, tx, ease(launch)) : mix(machineX + 140, tx, 1);
+    const y = mix(machineY + 40, ty, settle);
+    const w = mix(36, cardW, settle);
+    const h = mix(58, cardH, settle);
+    const rec = recipeFor(i, hookN, backN);
+    const ang = (rand(i + 14) - 0.5) * 0.12 * (1 - settle * 0.7);
+    drawPhotoCard(ctx, x, y, w, h, imageAt(materials.images, rec.back), ang, hookLabel(hooks, rec.hook));
+  }
+
+  ctx.restore();
+  if (arrived === 0) {
+    text(ctx, copy.gridHint, rightX + 24, 616, 12, MUTED, 500);
+  } else if (finish) {
+    box(ctx, rightX + 20, 598, rightW - 40, 26, 10, "#eef3ee");
+    text(ctx, copy.gridDone, rightX + rightW / 2, 616, 12, GOOD, 600, "center");
+  } else {
+    text(ctx, copy.gridHint, rightX + 24, 616, 12, MUTED, 500);
+  }
+
+  const formula = `${countLabel(hookN, copy.hookOne, copy.hookFew, copy.hookMany)}  ×  ${countLabel(
+    backN,
+    copy.backOne,
+    copy.backFew,
+    copy.backMany,
+  )}  =  ${total} ${copy.reelsWord}`;
+  text(ctx, formula, 48, 690, 16, INK, 500);
+  text(ctx, copy.tagline, 1552, 690, 14, MUTED, 400, "right");
+}
+
+function drawMobileScene(ctx: CanvasRenderingContext2D, t: number, materials: SceneMaterials) {
+  const { width, height } = MOBILE_SCENE;
+  const hooks = materials.hooks.slice(0, HOOK_COUNT);
+  const hookN = Math.max(1, hooks.length);
+  const backN = Math.max(1, materials.images.length || BACKING_COUNT);
+  const total = Math.min(TOTAL_REELS, hookN * backN);
+  const arrived = readyCount(t, total);
+  const processEnd = processDuration(total);
+  const finish = t > processEnd + 0.25;
+  const copy = materials.copy;
+
+  ctx.fillStyle = STAGE;
+  ctx.fillRect(0, 0, width, height);
+
+  box(ctx, 16, 12, 340, 188, 18, PAPER, LINE);
+  text(ctx, countLabel(hookN, copy.hookOne, copy.hookFew, copy.hookMany), 186, 42, 20, INK, 700, "center");
+  text(ctx, copy.hooksSub, 186, 60, 9, MUTED, 500, "center");
+  for (let i = 0; i < 6; i += 1) {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    drawHookCard(ctx, 46 + col * 160 + 70, 88 + row * 34, 148, 30, hookLabel(hooks, i));
+  }
+
+  box(ctx, 364, 12, 340, 188, 18, PAPER, LINE);
+  text(ctx, countLabel(backN, copy.backOne, copy.backFew, copy.backMany), 534, 42, 20, INK, 700, "center");
+  text(ctx, copy.backsSub, 534, 60, 9, MUTED, 500, "center");
+  for (let i = 4; i >= 0; i -= 1) {
+    const x = 404 + i * 58;
+    const y = 128;
+    drawPhotoCard(ctx, x, y, 62, 100, imageAt(materials.images, i), (rand(i + 3) - 0.5) * 0.2);
+  }
+
+  chevrons(ctx, 360, 210);
+
+  const machineX = 360;
+  const machineY = 328;
+
+  const [mobFirst, mobLast] = intakeRange(t, total);
+  for (let i = mobFirst; i <= mobLast; i += 1) {
+    const q = intakeProgress(t, i);
+    if (q <= 0 || q >= 1) continue;
+    const isHook = i % 2 === 0;
+    const e = ease(q);
+    if (isHook) {
+      const sx = 46 + (i % 2) * 160 + 70;
+      const sy = 88 + Math.floor((i % 6) / 2) * 34;
+      const x = mix(sx, machineX - 60, e);
+      const y = mix(sy, machineY - 90, e);
+      const sc = mix(1, 0.16, Math.pow(q, 1.7));
+      drawHookCard(ctx, x, y, 148 * sc, 32 * sc, hookLabel(hooks, i));
+    } else {
+      const sx = 404 + ((i >> 1) % 5) * 58;
+      const sy = 128;
+      const x = mix(sx, machineX + 60, e);
+      const y = mix(sy, machineY - 90, e);
+      const sc = mix(1, 0.18, Math.pow(q, 1.7));
+      drawPhotoCard(ctx, x, y, 62 * sc, 100 * sc, imageAt(materials.images, i));
+    }
+  }
+
+  drawMobileMachine(ctx, machineX, machineY, t, total, copy);
+  chevrons(ctx, 360, 424);
+
+  const cols = 6;
+  const rows = 4;
+  const capacity = cols * rows;
+  const cardW = 88;
+  const cardH = 124;
+  const rowStep = cardH * 0.4;
+  const gridLeft = 28;
+  const gridTop = 468;
+  const first = Math.max(0, arrived - capacity);
+  if (arrived === 0) {
+    for (let j = 0; j < cols; j += 1) {
+      box(ctx, gridLeft + j * (cardW + 10), gridTop, cardW, cardH, 10, "#efefef");
+    }
+  }
+  for (let i = first; i < arrived; i += 1) {
+    const local = i - first;
+    const start = reelStart(i);
+    const q = clamp((t - start) / Math.max(FLOW.outputDuration, 0.08));
+    const settle = ease(q);
+    const col = local % cols;
+    const row = Math.floor(local / cols);
+    const tx = gridLeft + col * (cardW + 10) + cardW / 2;
+    const ty = gridTop + row * rowStep + cardH / 2;
+    const x = mix(machineX, tx, settle);
+    const y = mix(machineY + 80, ty, settle);
+    const rec = recipeFor(i, hookN, backN);
+    const ang = (rand(i + 21) - 0.5) * 0.1 * (1 - settle * 0.75);
+    drawPhotoCard(
+      ctx,
+      x,
+      y,
+      mix(40, cardW, settle),
+      mix(64, cardH, settle),
+      imageAt(materials.images, rec.back),
+      ang,
+      hookLabel(hooks, rec.hook),
+    );
+  }
+  void height;
+}
+
+export function drawAssemblyScene(
+  ctx: CanvasRenderingContext2D,
+  t: number,
+  materials: SceneMaterials,
+  mobile: boolean,
+) {
+  if (mobile) drawMobileScene(ctx, t, materials);
+  else drawDesktopScene(ctx, t, materials);
+}

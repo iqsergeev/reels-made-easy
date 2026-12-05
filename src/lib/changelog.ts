@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.194",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "На главной сборка рилс показывается живой схемой: 30 хуков и 30 подложек складываются в 900 готовых роликов",
+      ],
+      en: [
+        "The homepage now shows assembly as a live diagram: 30 hooks and 30 clips come together into 900 ready Reels",
+      ],
+    },
+  },
+  {
     version: "1.193",
     date: "2026-12-05",
     bullets: {
