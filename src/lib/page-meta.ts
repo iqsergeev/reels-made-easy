@@ -151,6 +151,33 @@ export function homeOgDescription(lang: Lang): string {
   return (YOUTUBE_CUTS_ENABLED ? HOME_OG_DESCRIPTION_WITH_CUTS : HOME_OG_DESCRIPTION)[lang];
 }
 
+/** Реальные возможности для разметки SoftwareApplication (без нарезки YouTube, пока она скрыта). */
+const HOME_FEATURES: Record<Lang, string[]> = {
+  ru: [
+    "Ролики из видео в галерее, без съёмки и монтажа",
+    "Хуки под нишу по механикам роликов-миллионников",
+    "Сортировка подложек: дубли, тёмные и размытые кадры убираются",
+    "Текст в безопасной зоне, не перекрывает лицо",
+    "Автопубликация по календарю в Instagram, TikTok и Facebook",
+    "Пробные Reels с переносом в ленту",
+    "Статистика просмотров и комментариев",
+  ],
+  en: [
+    "Reels from videos in your camera roll, no filming or editing",
+    "Hooks for your niche based on viral reels mechanics",
+    "Clip sorting: duplicates, dark and blurry clips removed",
+    "Text in the safe zone, away from faces",
+    "Scheduled autoposting to Instagram, TikTok and Facebook",
+    "Trial reels that move to your grid",
+    "Views and comments statistics",
+  ],
+};
+
+const HOME_OFFER: Record<Lang, string> = {
+  ru: "Первые три ролика бесплатно, дальше подписка в месяц",
+  en: "First three reels free, then a monthly subscription",
+};
+
 export function homeJsonLd(lang: Lang) {
   const description = META[lang].home.description;
   const inLanguage = lang === "en" ? "en" : "ru";
@@ -184,6 +211,13 @@ export function homeJsonLd(lang: Lang) {
         operatingSystem: "Web",
         description,
         inLanguage,
+        featureList: HOME_FEATURES[lang],
+        offers: {
+          "@type": "Offer",
+          price: "1590",
+          priceCurrency: "RUB",
+          description: HOME_OFFER[lang],
+        },
         publisher: { "@id": `${SITE_ORIGIN}/#organization` },
       },
     ],
