@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.209",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» появились идеи Reels для бизнеса и для разных профессий: психолог, нутрициолог, риелтор, мастер маникюра, тренер, косметолог, юрист и кафе"],
+      en: ["New guides with Reels ideas for coaches and local businesses, plus ideas for people with nothing to film"],
+    },
+  },
+  {
     version: "1.208",
     date: "2026-12-05",
     bullets: {
