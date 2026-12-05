@@ -15,7 +15,7 @@ function items(admin: boolean): SidebarItem[] {
     { id: "studio", label: "Цех", icon: Wand2, active: false, onSelect: vi.fn(), group: production },
   ];
   if (admin) {
-    list.push({ id: "agent", label: "Работа агента", icon: Bot, active: false, onSelect: vi.fn(), group: production });
+    list.push({ id: "agent", label: "Работа агентов", icon: Bot, active: false, onSelect: vi.fn(), group: production });
   }
   list.push(
     { id: "library", label: "Библиотека", icon: Library, active: false, onSelect: vi.fn(), group: production },
@@ -65,7 +65,7 @@ describe("порядок меню кабинета", () => {
     ]);
   });
 
-  it("у админа «Работа агента» сразу после «Цеха» в той же группе", () => {
+  it("у админа «Работа агентов» сразу после «Цеха» в той же группе", () => {
     const groups = groupSidebarItems(items(true));
     expect(groups.map((g) => [g.label ?? null, g.items.map((i) => i.id)])).toEqual([
       [null, ["chat"]],

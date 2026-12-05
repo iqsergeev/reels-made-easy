@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  groupAgentsByProduct,
+  splitKinds,
   countTasks,
   formatMsk,
   groupTasks,
@@ -82,5 +84,31 @@ describe("migration 0058", () => {
     expect(sql).toMatch(/USING \(EXISTS \([\s\S]*user_features[\s\S]*is_admin/);
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS/);
     expect(sql).toMatch(/DROP POLICY IF EXISTS/);
+  });
+});
+
+describe("agents", () => {
+  it("reads kind, product, role and tester flag; old rows stay tasks", () => {
+    const t = taskFromRow(row())!;
+    expect(t.kind).toBe("task");
+    expect(t.isTester).toBe(false);
+    const a = taskFromRow(row({ key: "agent-p1-tester", kind: "agent", product: "xReels", role: "Тестирование", is_tester: true }))!;
+    expect(a).toMatchObject({ kind: "agent", product: "xReels", role: "Тестирование", isTester: true });
+    const { tasks, agents } = splitKinds([t, a]);
+    expect(tasks.map((x) => x.key)).toEqual(["demo"]);
+    expect(agents.map((x) => x.key)).toEqual(["agent-p1-tester"]);
+  });
+
+  it("groups agents by product in sort order, tester last in its group", () => {
+    const mk = (key: string, product: string, sort: number, tester = false) =>
+      taskFromRow(row({ key, kind: "agent", product, sort, is_tester: tester }))!;
+    const groups = groupAgentsByProduct([
+      mk("p2a", "Продукт 2", 201),
+      mk("p1t", "xReels", 100, true),
+      mk("p1a", "xReels", 105),
+      mk("coord", "", 1),
+    ]);
+    expect(groups.map((g) => g.product)).toEqual(["", "xReels", "Продукт 2"]);
+    expect(groups[1]!.agents.map((a) => a.key)).toEqual(["p1a", "p1t"]);
   });
 });

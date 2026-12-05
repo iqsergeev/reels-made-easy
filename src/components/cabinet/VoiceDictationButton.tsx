@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, MicOff } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
+import { emitJarvis, isJarvisBroadcasting, JARVIS_PROCESSING_MS } from "@/lib/jarvis-signal";
 
 type Recog = {
   lang: string;
@@ -17,6 +18,77 @@ function SpeechCtor(): (new () => Recog) | null {
   if (typeof window === "undefined") return null;
   const w = window as Window & { SpeechRecognition?: new () => Recog; webkitSpeechRecognition?: new () => Recog };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+/**
+ * «Jarvis» (только админ): пока идёт диктовка, шлём фазу, громкость и хвост текста на страницу
+ * «Работа агентов». У обычных пользователей isJarvisBroadcasting() = false - хук ничего не делает.
+ * Громкость берём с микрофона через AnalyserNode только на компьютере; на телефоне второй доступ к
+ * микрофону может мешать распознаванию, поэтому там громкость - всплески на каждом новом слове.
+ */
+function useJarvisVoice(listening: boolean, textRef: React.MutableRefObject<string>, bumpRef: React.MutableRefObject<number>) {
+  const wasListening = useRef(false);
+  useEffect(() => {
+    if (!isJarvisBroadcasting()) return;
+    if (!listening) {
+      if (!wasListening.current) return;
+      wasListening.current = false;
+      emitJarvis({ phase: "processing", level: 0, text: textRef.current, source: "chat" });
+      const t = setTimeout(() => emitJarvis({ phase: "idle", source: "chat" }), JARVIS_PROCESSING_MS);
+      return () => clearTimeout(t);
+    }
+    wasListening.current = true;
+    let stopped = false;
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    let analyser: AnalyserNode | null = null;
+    let buf: Uint8Array<ArrayBuffer> | null = null;
+    let level = 0;
+    const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    if (!coarse && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((st) => {
+          if (stopped) {
+            st.getTracks().forEach((tr) => tr.stop());
+            return;
+          }
+          stream = st;
+          const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (!Ctx) return;
+          ctx = new Ctx();
+          analyser = ctx.createAnalyser();
+          analyser.fftSize = 512;
+          buf = new Uint8Array(new ArrayBuffer(analyser.fftSize));
+          ctx.createMediaStreamSource(st).connect(analyser);
+        })
+        .catch(() => {});
+    }
+    emitJarvis({ phase: "listening", level: 0, text: textRef.current, source: "chat" });
+    const tick = setInterval(() => {
+      let raw = 0;
+      if (analyser && buf) {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) {
+          const v = ((buf[i] ?? 128) - 128) / 128;
+          sum += v * v;
+        }
+        raw = Math.min(1, Math.sqrt(sum / buf.length) * 4);
+      } else {
+        raw = bumpRef.current;
+        bumpRef.current *= 0.82;
+      }
+      level = level * 0.55 + raw * 0.45;
+      emitJarvis({ phase: "listening", level, text: textRef.current, source: "chat" });
+    }, 90);
+    return () => {
+      stopped = true;
+      clearInterval(tick);
+      stream?.getTracks().forEach((tr) => tr.stop());
+      void ctx?.close().catch(() => {});
+    };
+  }, [listening, textRef, bumpRef]);
 }
 
 /** Кнопка диктовки ru-RU: живой текст в поле, без платных сервисов. Если браузер не умеет - не показываем. */
@@ -43,6 +115,9 @@ export function VoiceDictationButton({
   const baseRef = useRef(value);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const jarvisTextRef = useRef("");
+  const jarvisBumpRef = useRef(0);
+  useJarvisVoice(listening, jarvisTextRef, jarvisBumpRef);
 
   useEffect(() => {
     setSupported(Boolean(SpeechCtor()));
@@ -95,6 +170,8 @@ export function VoiceDictationButton({
       }
       const spoken = parts.join(" ").replace(/\s+/g, " ").trim();
       const base = baseRef.current.trim();
+      jarvisTextRef.current = spoken;
+      jarvisBumpRef.current = 0.55 + Math.random() * 0.4;
       onChangeRef.current(base ? `${base} ${spoken}` : spoken);
     };
     rec.onerror = (ev) => {
@@ -103,6 +180,7 @@ export function VoiceDictationButton({
     };
     rec.onend = () => setListening(false);
     recRef.current = rec;
+    jarvisTextRef.current = "";
     setDenied(false);
     try {
       rec.start();

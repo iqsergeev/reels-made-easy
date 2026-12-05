@@ -414,6 +414,13 @@
       "when": 1795031000058,
       "tag": "0058_agent_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1795032000059,
+      "tag": "0059_agent_roster",
+      "breakpoints": true
     }
   ]
 }

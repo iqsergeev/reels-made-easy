@@ -4,8 +4,8 @@ export const CABINET_SECTION_PARAM = "section";
 export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "direction", "keywords", "socials", "profile"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
-/** Старые названия разделов: «Календарь» стал «Медиапланом» (1.83). */
-const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan" };
+/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents - «Работа агентов». */
+const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent" };
 
 export function isCabinetSection(value: unknown): value is CabinetSection {
   return typeof value === "string" && (CABINET_SECTION_VALUES as readonly string[]).includes(value);

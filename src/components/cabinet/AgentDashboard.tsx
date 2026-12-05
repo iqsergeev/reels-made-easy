@@ -1,19 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { Bot, ExternalLink, FlaskConical, ListChecks, RefreshCw, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   AGENT_POLL_MS,
+  AGENT_STATUS_LABEL,
   AGENT_TASK_COLUMNS,
   countTasks,
   formatMsk,
+  groupAgentsByProduct,
   groupTasks,
   latestUpdate,
   prLabel,
+  splitKinds,
   tasksFromRows,
+  type AgentProductGroup,
+  type AgentStatus,
   type AgentTask,
 } from "@/lib/agent-tasks";
+import type { JarvisPhase } from "@/lib/jarvis-signal";
+import { JARVIS_PRODUCT_COLORS, JarvisPanel } from "./JarvisPanel";
 
 const DONE_SHOWN = 8;
 
@@ -143,9 +150,139 @@ function PrLink({ url }: { url: string }) {
   );
 }
 
+const STATUS_TONE: Record<AgentStatus, string> = {
+  in_progress: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  remaining: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  queued: "bg-muted text-muted-foreground",
+  waiting_owner: "bg-brand/15 text-brand",
+  done: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+};
+
+const JARVIS_CARD_CSS = `
+@keyframes jarvis-card-listen { 0%, 100% { box-shadow: 0 0 0 1px rgba(94,231,255,0.25); } 50% { box-shadow: 0 0 0 2px rgba(94,231,255,0.75), 0 0 22px rgba(94,231,255,0.35); } }
+@keyframes jarvis-card-sweep { 0%, 30%, 100% { box-shadow: 0 0 0 1px rgba(255,159,110,0.15); } 12% { box-shadow: 0 0 0 2px rgba(255,159,110,0.9), 0 0 24px rgba(255,159,110,0.4); } }
+.jarvis-card-listen { animation: jarvis-card-listen 1.4s ease-in-out infinite; }
+.jarvis-card-sweep { animation: jarvis-card-sweep 2.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .jarvis-card-listen, .jarvis-card-sweep { animation: none; box-shadow: 0 0 0 2px rgba(94,231,255,0.6); }
+}`;
+
+function productTitle(product: string): string {
+  return product || "Команда";
+}
+
+function AgentCard({
+  agent,
+  color,
+  index,
+  phase,
+}: {
+  agent: AgentTask;
+  color: string;
+  index: number;
+  phase: JarvisPhase;
+}) {
+  const showProgress = agent.status === "in_progress" || (agent.progress > 0 && agent.status !== "done");
+  return (
+    <li
+      className={cn(
+        "relative min-w-0 overflow-hidden rounded-2xl border bg-card p-4 transition-shadow",
+        agent.isTester ? "border-dashed border-foreground/35" : "border-border",
+        phase === "listening" && "jarvis-card-listen",
+        phase === "processing" && "jarvis-card-sweep",
+      )}
+      style={phase !== "idle" ? { animationDelay: `${(index % 26) * (phase === "processing" ? 85 : 55)}ms` } : undefined}
+      data-testid={`agent-card-${agent.key}`}
+      data-tester={agent.isTester ? "1" : undefined}
+    >
+      <span className="absolute inset-y-0 left-0 w-1" style={{ background: color }} aria-hidden />
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <h3 className="flex min-w-0 items-center gap-1.5 break-words text-[16px] font-semibold leading-snug">
+          {agent.isTester ? (
+            <FlaskConical className="size-4 shrink-0" aria-hidden />
+          ) : (
+            <Bot className="size-4 shrink-0" aria-hidden />
+          )}
+          <span className="min-w-0 break-words">{agent.title}</span>
+        </h3>
+        <span
+          className={cn("shrink-0 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", STATUS_TONE[agent.status])}
+          data-testid="agent-card-status"
+        >
+          {AGENT_STATUS_LABEL[agent.status]}
+        </span>
+      </div>
+      <p className="mt-1 break-words text-[13px] text-muted-foreground">
+        {productTitle(agent.product)} · {agent.role || "Без закреплённой зоны"}
+      </p>
+      {agent.isTester && (
+        <span className="mt-2 inline-flex items-center rounded-full border border-dashed border-foreground/40 px-2 py-0.5 text-[12px] font-medium">
+          Тестировщик
+        </span>
+      )}
+      {showProgress && <ProgressBar value={agent.progress} />}
+      {agent.currentStep && (
+        <p className="mt-2.5 break-words text-[14px] leading-relaxed">
+          <span className="text-muted-foreground">Сейчас: </span>
+          {agent.currentStep}
+        </p>
+      )}
+    </li>
+  );
+}
+
+function AgentsBoard({ groups, phase }: { groups: AgentProductGroup[]; phase: JarvisPhase }) {
+  const total = groups.reduce((s, g) => s + g.agents.length, 0);
+  const products = groups.filter((g) => g.product).length;
+  const busy = groups.reduce((s, g) => s + g.agents.filter((a) => a.status === "in_progress").length, 0);
+  let colorIdx = 0;
+  let cardIdx = 0;
+  return (
+    <section className="mt-6 min-w-0" data-testid="agent-agents" aria-label="Агенты">
+      <style>{JARVIS_CARD_CSS}</style>
+      <p className="text-[14px] text-muted-foreground" data-testid="agent-agents-summary">
+        {total} агентов · {products} продуктов · в работе {busy}
+      </p>
+      {total === 0 && <Empty>Агентов пока нет.</Empty>}
+      {groups.map((g) => {
+        const color = g.product
+          ? (JARVIS_PRODUCT_COLORS[colorIdx++ % JARVIS_PRODUCT_COLORS.length] ?? "#5EE7FF")
+          : "hsl(var(--muted-foreground))";
+        return (
+          <div key={g.product || "_team"} className="mt-5 min-w-0" data-testid={`agent-product-${g.product || "team"}`}>
+            <h2 className="flex min-w-0 items-center gap-2 text-[20px] leading-tight">
+              <span className="inline-block size-3 shrink-0 rounded-full" style={{ background: color }} aria-hidden />
+              <span className="min-w-0 break-words">{productTitle(g.product)}</span>
+              <span className="text-[14px] font-normal text-muted-foreground">{g.agents.length}</span>
+            </h2>
+            <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {g.agents.map((a) => (
+                <AgentCard key={a.key} agent={a} color={color} index={cardIdx++} phase={phase} />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+type DashTab = "agents" | "tasks";
+const TAB_KEY = "xreels-agent-dash-tab";
+
+/** Сохранённый выбор вкладки или null: тогда «Агенты», если они есть, иначе «Задачи». */
+function readTab(): DashTab | null {
+  try {
+    const v = typeof window !== "undefined" ? window.localStorage.getItem(TAB_KEY) : null;
+    return v === "tasks" || v === "agents" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Раздел «Работа агента» (1.175, только админ): задачи ассистента, остаток по каждой, очередь,
- * что ждёт владельца и что сделано. Таблицу agent_tasks читает сам браузер: RLS отдаёт строки
+ * Раздел «Работа агентов» (1.175, только админ): команда агентов по продуктам с «Jarvis» и задачи
+ * ассистента - остаток по каждой, очередь, что ждёт владельца и что сделано. Таблицу agent_tasks читает сам браузер: RLS отдаёт строки
  * только админу, остальные получают пустой ответ. Живёт без перезагрузки: Realtime + опрос раз в 15 с.
  */
 export function AgentDashboard() {
@@ -154,7 +291,37 @@ export function AgentDashboard() {
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [live, setLive] = useState(false);
   const [showAllDone, setShowAllDone] = useState(false);
+  const [savedTab, setSavedTab] = useState<DashTab | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [phase, setPhase] = useState<JarvisPhase>("idle");
   const req = useRef(0);
+
+  useEffect(() => {
+    setSavedTab(readTab());
+    let alive = true;
+    try {
+      void supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (alive) setUserId(data.session?.user.id ?? null);
+        })
+        .catch(() => {});
+    } catch {
+      /* без сессии Jarvis слушает только этот браузер */
+    }
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const pickTab = (next: DashTab) => {
+    setSavedTab(next);
+    try {
+      window.localStorage.setItem(TAB_KEY, next);
+    } catch {
+      /* приватный режим */
+    }
+  };
 
   const load = useCallback(async () => {
     const id = ++req.current;
@@ -189,8 +356,11 @@ export function AgentDashboard() {
     };
   }, [load]);
 
-  const groups = groupTasks(tasks ?? []);
-  const counts = countTasks(tasks ?? []);
+  const { tasks: taskRows, agents } = splitKinds(tasks ?? []);
+  const agentGroups = groupAgentsByProduct(agents);
+  const groups = groupTasks(taskRows);
+  const tab: DashTab = savedTab ?? (agents.length ? "agents" : "tasks");
+  const counts = countTasks(taskRows);
   const updated = latestUpdate(tasks ?? []);
   const doneShown = showAllDone ? groups.done : groups.done.slice(0, DONE_SHOWN);
 
@@ -198,9 +368,9 @@ export function AgentDashboard() {
     <div className="w-full min-w-0 max-w-[960px]" data-testid="agent-dashboard">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[32px] leading-tight">Работа агента</h1>
+          <h1 className="text-[32px] leading-tight">Работа агентов</h1>
           <p className="mt-1 text-[15px] text-muted-foreground">
-            Что делается сейчас, что осталось и что ждёт тебя. Страница обновляется сама.
+            Кто из агентов чем занят, что осталось и что ждёт тебя. Страница обновляется сама.
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()} aria-label="Обновить сейчас">
@@ -237,6 +407,45 @@ export function AgentDashboard() {
       {!tasks && !error && <p className="mt-6 text-muted-foreground">Загружаем…</p>}
 
       {tasks && (
+        <div
+          className="mt-5 grid h-12 min-w-0 grid-cols-2 gap-1 rounded-full bg-muted p-1"
+          role="tablist"
+          aria-label="Вид"
+          data-testid="agent-tabs"
+        >
+          {(
+            [
+              ["agents", `Агенты · ${agents.length}`, Users],
+              ["tasks", `Задачи · ${taskRows.length}`, ListChecks],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => pickTab(id)}
+              className={cn(
+                "inline-flex min-w-0 items-center justify-center gap-2 rounded-full px-3 text-[15px] font-medium transition-colors",
+                tab === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+              data-testid={`agent-tab-${id}`}
+            >
+              <Icon className="size-4 shrink-0" aria-hidden />
+              <span className="truncate">{label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tasks && tab === "agents" && (
+        <>
+          <JarvisPanel groups={agentGroups} userId={userId} onPhaseChange={setPhase} />
+          <AgentsBoard groups={agentGroups} phase={phase} />
+        </>
+      )}
+
+      {tasks && tab === "tasks" && (
         <>
           <div className="mt-5 grid grid-cols-6 gap-2.5 sm:grid-cols-5" data-testid="agent-counters">
             <Counter wide testId="agent-count-in_progress" label="В работе" value={counts.in_progress} />
