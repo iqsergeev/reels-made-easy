@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.216",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» последние разборы форматов Reels: структура роликов, сценарий по секундам, частые ошибки и форматы «до и после», «миф и факт», «вопрос-ответ» и «день из жизни»"],
+      en: ["The last guides on Reels formats: video structures, a second-by-second script, common mistakes and ready-to-repeat formats"],
+    },
+  },
+  {
     version: "1.215",
     date: "2026-12-05",
     bullets: {
