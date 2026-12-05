@@ -1,5 +1,5 @@
 import type { Lang } from "./lang-detect";
-import { LANDING_SLIDER_SHOTS } from "./landing-slider";
+import { LANDING_SLIDER_SHOTS, landingSliderSrc } from "./landing-slider";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 export const SITE_ORIGIN = "https://trygrowig.com";
@@ -245,7 +245,7 @@ export function pageHead(
       ...LANDING_SLIDER_SHOTS.slice(1).map((name) => ({
         rel: "preload",
         as: "image",
-        href: `/landing-slider/${name}.webp`,
+        href: landingSliderSrc(name),
         type: "image/webp",
       })),
     );

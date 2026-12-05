@@ -11,3 +11,10 @@ export const LANDING_SLIDER_SHOTS = [
 ] as const;
 
 export type LandingSliderShot = (typeof LANDING_SLIDER_SHOTS)[number];
+
+/** Query, чтобы браузер не держал старые скрины с «Хитрые Reels.» в шапке макета. */
+export const LANDING_SLIDER_VERSION = "200";
+
+export function landingSliderSrc(name: LandingSliderShot | (typeof LANDING_SLIDER_SHOTS)[number] | string): string {
+  return `/landing-slider/${name}.webp?v=${LANDING_SLIDER_VERSION}`;
+}
