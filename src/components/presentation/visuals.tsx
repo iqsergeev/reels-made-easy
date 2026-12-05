@@ -1,7 +1,9 @@
 import { type MouseEvent, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import {
+  BarChart3,
   Bot,
+  Calendar,
   Camera,
   CircleHelp,
   Clapperboard,
@@ -15,7 +17,6 @@ import {
   Megaphone,
   Mic,
   Play,
-  RefreshCw,
   ScanSearch,
   Scissors,
   Search,
@@ -27,7 +28,6 @@ import {
   Users,
   VideoOff,
   Link as LinkIcon,
-  Flame,
 } from "lucide-react";
 import type { SlideId } from "@/lib/presentation-content";
 
@@ -397,7 +397,7 @@ function CodewordsVisual() {
         <rect key={i} x={34 + i * 28} y={290 - h} width={16} height={h} rx={5} fill={i === 5 ? ACC : "#333"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
       ))}
       <Txt x={214} y={256} size={12}>
-        Статистика по каждому слову
+        Аналитика и контакты
       </Txt>
       <Users x={214} y={266} size={18} stroke={ACC} />
       <Bar x={238} y={272} w={110} />
@@ -405,36 +405,41 @@ function CodewordsVisual() {
   );
 }
 
-/* 9. Неделя: столбцы охвата, лучшие уходят в новый формат */
+/* 9. Разбор профиля: бриф слева, хуки и сценарии справа */
 function WeeklyVisual() {
-  const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-  const reach = [70, 112, 58, 146, 84, 132, 64];
+  const hooks = ["Заголовок", "Хук", "Сценарий"];
   return (
-    <Svg label="Охват роликов по дням недели, лучшие отправляются в новый формат">
-      <Box x={14} y={20} w={262} h={280} />
-      {reach.map((h, i) => {
-        const top = i === 3 || i === 5;
-        return (
-          <g key={i}>
-            <rect x={30 + i * 34} y={250 - h} width={24} height={h} rx={8} fill={top ? ACC : "#2f2f2f"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
-            <Txt x={42 + i * 34} y={276} anchor="middle" size={11} fill={MUTED} weight={500}>
-              {days[i]}
-            </Txt>
-          </g>
-        );
-      })}
-      <Flame x={130} y={34} size={22} stroke={ACC} />
-      <Flame x={198} y={34} size={22} stroke={ACC} />
-      <path d="M232 110 C256 110 262 150 292 150" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
-      <path d="M200 140 C230 140 250 164 292 164" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
-      <Phone x={292} y={74} w={94} h={160} className="xp-float xp-anim">
-        <rect x={302} y={96} width={74} height={84} rx={10} fill={`color-mix(in srgb, ${ACC} 14%, #141414)`} />
-        <g className="xp-spin xp-anim" style={{ animationDuration: "6s" }}>
-          <RefreshCw x={324} y={126} size={30} stroke={ACC} />
+    <Svg label="Бриф профиля превращается в хуки, заголовки и сценарии">
+      <Box x={14} y={22} w={200} h={276} />
+      <circle cx={50} cy={64} r={22} fill="#262626" />
+      <UserRound x={38} y={52} size={24} stroke={ACC} />
+      <Bar x={80} y={52} w={110} />
+      <Bar x={80} y={68} w={72} />
+      <Txt x={28} y={118} size={11} fill={MUTED} weight={500}>
+        продукт
+      </Txt>
+      <Bar x={28} y={126} w={160} fill={ACC} />
+      <Txt x={28} y={162} size={11} fill={MUTED} weight={500}>
+        аудитория
+      </Txt>
+      <Bar x={28} y={170} w={132} />
+      <Txt x={28} y={206} size={11} fill={MUTED} weight={500}>
+        заметки от профиля
+      </Txt>
+      <Bar x={28} y={214} w={148} />
+      <Bar x={28} y={228} w={96} />
+      <FileText x={166} y={248} size={22} stroke={ACC} />
+      <path d="M214 160 C236 160 244 160 258 160" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      {hooks.map((label, i) => (
+        <g key={label} className="xp-float xp-anim" style={{ ["--i" as string]: i }}>
+          <Box x={258} y={36 + i * 86} w={128} h={70} r={16} stroke={i === 0 ? ACC : LINE} />
+          <Lightbulb x={270} y={50 + i * 86} size={18} stroke={ACC} />
+          <Txt x={294} y={64 + i * 86} size={11}>
+            {label}
+          </Txt>
+          <Bar x={270} y={78 + i * 86} w={96} />
         </g>
-        <Bar x={304} y={194} w={60} />
-        <Bar x={304} y={208} w={38} />
-      </Phone>
+      ))}
     </Svg>
   );
 }
@@ -479,7 +484,149 @@ function NeuralVisual() {
   );
 }
 
-/* 11. Цель: земной шар, орбита клиентов и цена.
+/* 11. Jarvis: микрофон, волна голоса и команда агентов */
+function JarvisVisual() {
+  const nodes = [
+    { x: 86, y: 54 },
+    { x: 300, y: 54 },
+    { x: 42, y: 168 },
+    { x: 344, y: 168 },
+    { x: 108, y: 250 },
+    { x: 278, y: 250 },
+  ];
+  const wave = [18, 36, 24, 52, 28, 44, 20];
+  return (
+    <Svg label="Микрофон в центре, волна голоса и команда агентов вокруг">
+      <circle cx={200} cy={150} r={118} fill="none" stroke="#2f2f2f" strokeWidth={1.5} strokeDasharray="6 8" className="xp-spin xp-anim" />
+      {nodes.map((n, i) => (
+        <g key={i} className="xp-pulse xp-anim" style={{ ["--i" as string]: i }}>
+          <circle cx={n.x} cy={n.y} r={22} fill="#141414" stroke={ACC} strokeWidth={1.5} />
+          <Bot x={n.x - 11} y={n.y - 11} size={22} stroke={ACC} />
+        </g>
+      ))}
+      <g className="xp-float xp-anim">
+        <circle cx={200} cy={150} r={44} fill="#141414" stroke={ACC} strokeWidth={2} />
+        <Mic x={182} y={132} size={36} stroke={ACC} />
+        <g className="xp-ping xp-anim">
+          <circle cx={200} cy={150} r={54} fill="none" stroke={ACC} strokeWidth={1.5} />
+        </g>
+      </g>
+      {wave.map((h, i) => (
+        <rect
+          key={i}
+          x={116 + i * 24}
+          y={300 - h}
+          width={12}
+          height={h}
+          rx={4}
+          fill={i === 3 ? ACC : "#333"}
+          className="xp-bar xp-anim"
+          style={{ ["--i" as string]: i }}
+        />
+      ))}
+    </Svg>
+  );
+}
+
+/* 12. Статистика: карточки метрик и воронка */
+function StatsVisual() {
+  const cards = [
+    { y: 20, label: "просмотры", w: 150 },
+    { y: 108, label: "комментарии", w: 110 },
+    { y: 196, label: "кодовые слова", w: 128 },
+  ];
+  const funnel = [
+    { label: "посмотрели", w: 150 },
+    { label: "досмотрели", w: 118 },
+    { label: "написали слово", w: 86 },
+    { label: "открыли ссылку", w: 64 },
+  ];
+  return (
+    <Svg label="Карточки просмотров, комментариев и кодовых слов рядом с воронкой">
+      {cards.map((c, i) => (
+        <g key={c.label} className="xp-float xp-anim" style={{ ["--i" as string]: i }}>
+          <Box x={14} y={c.y} w={196} h={76} stroke={i === 0 ? ACC : LINE} />
+          <BarChart3 x={28} y={c.y + 14} size={18} stroke={ACC} />
+          <Txt x={54} y={c.y + 28} size={12} fill={MUTED} weight={500}>
+            {c.label}
+          </Txt>
+          <Bar x={28} y={c.y + 46} w={c.w} h={8} fill={ACC} />
+        </g>
+      ))}
+      <path d="M210 150 C230 150 236 150 248 150" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      {funnel.map((f, i) => (
+        <g key={f.label} className="xp-bar xp-anim" style={{ ["--i" as string]: i }}>
+          <rect
+            x={248 + i * 6}
+            y={28 + i * 68}
+            width={138 - i * 10}
+            height={52}
+            rx={14}
+            fill="#141414"
+            stroke={i === 0 ? ACC : LINE}
+            strokeWidth={1.5}
+          />
+          <Txt x={264 + i * 6} y={58 + i * 68} size={11}>
+            {f.label}
+          </Txt>
+        </g>
+      ))}
+    </Svg>
+  );
+}
+
+/* 13. Выкладка: календарь слотов и публикация в соцсети */
+function PublishVisual() {
+  const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  return (
+    <Svg label="Календарь выходов и телефоны публикации в соцсети">
+      <Box x={14} y={20} w={230} h={280} />
+      <Calendar x={28} y={34} size={22} stroke={ACC} />
+      <Txt x={58} y={50} size={13}>
+        медиаплан
+      </Txt>
+      {days.map((d, i) => (
+        <g key={d}>
+          <Txt x={36 + i * 30} y={86} anchor="middle" size={11} fill={MUTED} weight={500}>
+            {d}
+          </Txt>
+          <rect
+            x={24 + i * 30}
+            y={98}
+            width={24}
+            height={24}
+            rx={7}
+            fill={i === 2 || i === 4 ? ACC : "#2a2a2a"}
+            className="xp-bar xp-anim"
+            style={{ ["--i" as string]: i }}
+          />
+        </g>
+      ))}
+      <Bar x={28} y={140} w={196} />
+      <Bar x={28} y={156} w={140} />
+      <rect x={28} y={178} width={196} height={44} rx={12} fill={`color-mix(in srgb, ${ACC} 16%, #141414)`} stroke={ACC} strokeWidth={1.5} />
+      <Txt x={44} y={206} size={13}>
+        автопилот публикации
+      </Txt>
+      <rect x={28} y={234} width={196} height={44} rx={12} fill="#1a1a1a" stroke="#3a3a3a" strokeWidth={1.5} />
+      <Txt x={44} y={262} size={13} fill={MUTED}>
+        выбрать день и время
+      </Txt>
+      <path d="M244 150 C260 150 268 150 278 150" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <Phone x={286} y={70} w={100} h={176} className="xp-float xp-anim">
+        <rect x={296} y={92} width={80} height={90} rx={10} fill={`color-mix(in srgb, ${ACC} 14%, #141414)`} />
+        <Send x={318} y={124} size={28} stroke={ACC} />
+        <Bar x={302} y={196} w={64} />
+        <Bar x={302} y={210} w={40} />
+      </Phone>
+      <Txt x={336} y={268} anchor="middle" size={11} fill={MUTED} weight={500}>
+        в соцсети
+      </Txt>
+    </Svg>
+  );
+}
+
+/* 14. Цель: земной шар, орбита клиентов и цена.
    Плашка - настоящая ссылка на /login, как «Войти» на главной: если сессия уже есть,
    форма входа сама отправит в кабинет. Переход по click: после свайпа/прокрутки
    браузер click не шлёт, поэтому жест листания слайдов на вход не уводит. */
@@ -491,6 +638,7 @@ function GoalVisual() {
     e.preventDefault();
     void navigate({ to: "/login" });
   };
+
 
   return (
     <svg viewBox="0 0 400 320" preserveAspectRatio="xMidYMid meet">
@@ -544,6 +692,9 @@ export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
   trends: TrendsVisual,
   codewords: CodewordsVisual,
   weekly: WeeklyVisual,
+  jarvis: JarvisVisual,
+  stats: StatsVisual,
+  publish: PublishVisual,
   neural: NeuralVisual,
   goal: GoalVisual,
 };

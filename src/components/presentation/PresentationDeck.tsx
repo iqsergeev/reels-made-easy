@@ -71,14 +71,14 @@ function Slide({
         <div className="xp-copy">
           {slide.kind === "addon" ? (
             <div className="xp-kicker xp-r" style={{ ["--i" as string]: 0 }}>
-              До-продукты
+              Функционал
             </div>
           ) : null}
           <div
             className={`xp-label${slide.kind === "product" ? " xp-badge" : slide.kind === "addon" ? " xp-badge xp-badge--addon" : ""} xp-r`}
             style={{ ["--i" as string]: slide.kind === "addon" ? 1 : 0 }}
           >
-            {hero ? "Презентация платформы" : slide.kind === "addon" ? "До-продукт" : slide.label}
+            {hero ? "Презентация платформы" : slide.kind === "addon" ? "Функционал" : slide.label}
           </div>
           {goal ? (
             <h2
@@ -105,6 +105,11 @@ function Slide({
           ) : (
             <h2 className="xp-title xp-r" style={{ ["--i" as string]: 1 }}>
               {slide.title}
+              {slide.soon ? (
+                <span className="xp-soon" data-testid="slide-soon">
+                  скоро
+                </span>
+              ) : null}
             </h2>
           )}
           <p className="xp-lead xp-r" style={{ ["--i" as string]: 2 }}>
@@ -288,7 +293,7 @@ export function PresentationDeck() {
         {PRESENTATION_SLIDES.map((slide, i) => {
           const prev = i > 0 ? PRESENTATION_SLIDES[i - 1] : null;
           const gap = prev && prev.kind !== slide.kind;
-          const name = slide.kind === "addon" ? `До-продукт: ${slide.label}` : slide.label;
+          const name = slide.kind === "addon" ? `Функционал: ${slide.label}` : slide.label;
           return (
             <button
               key={slide.id}

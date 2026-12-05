@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 describe("страница /presentation", () => {
-  it("содержит 11 слайдов в заданном порядке", () => {
+  it("содержит 14 слайдов в заданном порядке", () => {
     expect(PRESENTATION_SLIDES.map((s) => s.id)).toEqual([
       "title",
       "context",
@@ -35,6 +35,9 @@ describe("страница /presentation", () => {
       "neural",
       "codewords",
       "weekly",
+      "jarvis",
+      "stats",
+      "publish",
       "goal",
     ]);
     expect(PRESENTATION_SLIDES.filter((s) => s.kind === "product").map((s) => s.label)).toEqual([
@@ -47,6 +50,9 @@ describe("страница /presentation", () => {
     expect(PRESENTATION_SLIDES.filter((s) => s.kind === "addon").map((s) => s.id)).toEqual([
       "codewords",
       "weekly",
+      "jarvis",
+      "stats",
+      "publish",
     ]);
   });
 
@@ -63,7 +69,7 @@ describe("страница /presentation", () => {
     expect(head.meta.find((m) => m["title"])?.["title"]).toBeTruthy();
   });
 
-  it("рисует все слайды, бейджи продуктов и метку до-продуктов", () => {
+  it("рисует все слайды, бейджи продуктов и метку функционала", () => {
     render(<PresentationDeck />);
     expect(document.querySelectorAll("section.xp-slide")).toHaveLength(PRESENTATION_SLIDES.length);
     expect(screen.getAllByRole("button", { name: /^Слайд \d+:/ })).toHaveLength(
@@ -73,12 +79,17 @@ describe("страница /presentation", () => {
     expect(screen.getByRole("heading", { name: "100 000 платящих клиентов" })).toBeInTheDocument();
     expect(screen.getByText("Продукт 1")).toBeInTheDocument();
     expect(screen.getByText("Продукт 5")).toBeInTheDocument();
-    expect(screen.getAllByText("До-продукты")).toHaveLength(2);
-    expect(screen.getAllByText("До-продукт")).toHaveLength(2);
-    expect(document.querySelectorAll(".xp-dot--addon")).toHaveLength(2);
+    expect(screen.getAllByText("Функционал")).toHaveLength(10);
+    expect(document.querySelectorAll(".xp-dot--addon")).toHaveLength(5);
     expect(document.querySelectorAll(".xp-dot--gap")).toHaveLength(3);
     expect(document.getElementById("slide-8")?.getAttribute("data-slide")).toBe("neural");
     expect(document.getElementById("slide-9")?.getAttribute("data-slide")).toBe("codewords");
+    expect(document.getElementById("slide-11")?.getAttribute("data-slide")).toBe("jarvis");
+    expect(screen.getAllByTestId("slide-soon")).toHaveLength(1);
+    expect(document.getElementById("slide-11")).toHaveTextContent(/скоро/i);
+    expect(document.getElementById("slide-12")?.getAttribute("data-slide")).toBe("stats");
+    expect(document.getElementById("slide-13")?.getAttribute("data-slide")).toBe("publish");
+    expect(document.getElementById("slide-14")?.getAttribute("data-slide")).toBe("goal");
   });
 
   it("точка и стрелки прокручивают к нужному слайду", () => {
@@ -92,9 +103,9 @@ describe("страница /presentation", () => {
     fireEvent.keyDown(window, { key: " " });
     expect(scrollIntoView.mock.contexts[2]).toBe(document.getElementById("slide-2"));
     fireEvent.keyDown(window, { key: "End" });
-    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-11"));
+    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-14"));
 
-    fireEvent.click(screen.getByRole("button", { name: /^Слайд 9: До-продукт/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Слайд 9: Функционал/ }));
     expect(scrollIntoView.mock.contexts[4]).toBe(document.getElementById("slide-9"));
   });
 

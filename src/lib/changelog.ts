@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.198",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "На странице «Презентация» кодовые слова и разбор профиля собраны в блок «Функционал»",
+        "Слайд «Разбор профиля» рассказывает про бриф, заметки от профиля и распаковку",
+        "В блок «Функционал» добавлены слайды «Статистика», «Выкладка в соцсети» и «Jarvis» с пометкой «скоро»",
+      ],
+      en: [
+        "On the Presentation page, code words and the profile review now sit in the «Functionality» block",
+        "The «Profile review» slide now covers the brief, profile notes and the unpack questionnaire",
+        "The «Functionality» block now also has slides for Stats, posting to social networks, and Jarvis marked «soon»",
+      ],
+    },
+  },
+  {
     version: "1.197",
     date: "2026-12-05",
     bullets: {
@@ -49,6 +65,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
+
   {
     version: "1.194",
     date: "2026-12-05",
@@ -106,12 +123,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: [
-        "На странице «Презентация» инструменты отмечены как «Продукт 1-5», а кодовые слова и разбор профиля - как «До-продукты»",
-        "Порядок слайдов обновлён: генерация видео стала пятым продуктом, до-продукты стоят перед целью",
+        "На странице «Презентация» инструменты отмечены как «Продукт 1-5», а кодовые слова и разбор профиля - как «Функционал»",
+        "Порядок слайдов обновлён: генерация видео стала пятым продуктом, функционал стоит перед целью",
       ],
       en: [
-        "On the Presentation page the tools are marked as “Product 1-5”, and code words and the weekly profile review as “Add-ons”",
-        "Slide order updated: video generation is the fifth product, and the add-ons come before the goal",
+        "On the Presentation page the tools are marked as “Product 1-5”, and code words and the profile review as “Functionality”",
+        "Slide order updated: video generation is the fifth product, and the functionality block comes before the goal",
       ],
     },
   },
