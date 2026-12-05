@@ -38,6 +38,7 @@ import {
   setWorkshopScenario,
 } from "@/lib/scenario-samples.functions";
 import { generateHookPreview } from "@/lib/hook-preview.functions";
+import { HookStatText } from "./HookStatText";
 import type { ReachBacking } from "@/lib/reach-section.functions";
 import {
   addWorkshopDrafts,
@@ -916,8 +917,8 @@ function DraftPreview({
       {text && draft.style === "scenario" ? (
         <ScenarioTextOverlay paragraphs={splitScenarioText(text)} />
       ) : text ? (
-        <div className="absolute inset-x-1 top-1/2 -translate-y-1/2 rounded bg-black/55 p-1 text-center text-[9px] font-semibold leading-tight text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)] sm:text-[10px]">
-          {hookForVideo(text)}
+        <div className="absolute inset-x-1 top-1/2 -translate-y-1/2 overflow-hidden rounded bg-black/55 p-1 text-center text-[9px] font-semibold leading-tight text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)] sm:text-[10px]">
+          <HookStatText text={hookForVideo(text)} />
         </div>
       ) : null}
     </div>
