@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.214",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В «Статьях» новые разборы про кросспостинг, календарь публикаций, сравнение Instagram, TikTok и Shorts, говорящую голову и видео без лица"],
+      en: ["New guides on crossposting, content calendars, Reels vs TikTok vs Shorts, and talking-head vs faceless videos"],
+    },
+  },
+  {
     version: "1.213",
     date: "2026-12-05",
     bullets: {
