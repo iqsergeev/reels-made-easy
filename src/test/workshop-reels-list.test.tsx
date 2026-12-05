@@ -32,10 +32,18 @@ const item = (p: Partial<CabinetCalendarItem> = {}): CabinetCalendarItem => ({
   ...p,
 });
 
-function wrap(reels: Parameters<typeof WorkshopReelsList>[0]["reels"], extra: Partial<Parameters<typeof WorkshopReelsList>[0]> = {}) {
+function wrap(
+  reels: Parameters<typeof WorkshopReelsList>[0]["reels"],
+  extra: Partial<Parameters<typeof WorkshopReelsList>[0]> = {},
+) {
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <WorkshopReelsList reels={reels} backings={new Map()} connected={{ instagram: null, tiktok: null }} {...extra} />
+      <WorkshopReelsList
+        reels={reels}
+        backings={new Map()}
+        connected={{ instagram: null, tiktok: null }}
+        {...extra}
+      />
     </LangProvider>,
   );
 }
@@ -75,7 +83,9 @@ describe("WorkshopReelsList", () => {
     const confirm = screen.getAllByRole("button", { name: /^Подтвердить$/ }).at(-1)!;
     fireEvent.click(confirm);
     await vi.waitFor(() => expect(onPublish).toHaveBeenCalled());
-    expect((onPublish.mock.calls[0] as unknown as [{ mode: string; id: string }])[0]).toMatchObject({ id: "o1", mode: "schedule" });
+    expect((onPublish.mock.calls[0] as unknown as [{ mode: string; id: string }])[0]).toMatchObject(
+      { id: "o1", mode: "schedule" },
+    );
   });
 
   it("empty list explains the three stages", () => {

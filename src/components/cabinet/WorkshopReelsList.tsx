@@ -10,11 +10,20 @@ import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { lockedNetworks, withoutLocked } from "@/lib/account-addons";
-import { publishButtonState, publishErrorMessage, type PlatformPublication } from "@/lib/publish-status";
+import {
+  publishButtonState,
+  publishErrorMessage,
+  type PlatformPublication,
+} from "@/lib/publish-status";
 import { isPublishedReel } from "@/lib/ready-archive";
 import { formatSlotTime } from "@/lib/calendar-slots";
 import { hookForVideo } from "@/lib/hook-text";
-import { stageCounts, type ProducingStep, type WorkshopReel, type WorkshopStage } from "@/lib/workshop-stages";
+import {
+  stageCounts,
+  type ProducingStep,
+  type WorkshopReel,
+  type WorkshopStage,
+} from "@/lib/workshop-stages";
 import { BackingThumb } from "./BackingThumb";
 import { ReelPosterPreview } from "./ReelPosterPreview";
 import { PublishTargetsDialog } from "./PublishTargetsDialog";
@@ -52,7 +61,10 @@ export function StageBadge({ stage, className }: { stage: WorkshopStage; classNa
         className,
       )}
     >
-      <Icon className={cn("size-3 shrink-0", stage === "producing" && "animate-spin")} aria-hidden="true" />
+      <Icon
+        className={cn("size-3 shrink-0", stage === "producing" && "animate-spin")}
+        aria-hidden="true"
+      />
       <span className="min-w-0 truncate">{s[stage]}</span>
     </span>
   );
@@ -90,17 +102,29 @@ export function WorkshopReelsList({
   const total = reels.length + pending.length;
 
   return (
-    <section className="mt-8 min-w-0" aria-labelledby="workshop-list-title" data-testid="workshop-list">
+    <section
+      className="mt-8 min-w-0"
+      aria-labelledby="workshop-list-title"
+      data-testid="workshop-list"
+    >
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
         <h3 id="workshop-list-title" className="text-[22px] leading-tight sm:text-[24px]">
           {f.listTitle}
         </h3>
         {total > 0 && (
-          <ul className="flex min-w-0 flex-wrap gap-1.5 text-xs text-muted-foreground" aria-label={f.countsAria}>
+          <ul
+            className="flex min-w-0 flex-wrap gap-1.5 text-xs text-muted-foreground"
+            aria-label={f.countsAria}
+          >
             {(["producing", "ready", "approved"] as const).map((stage) =>
               counts[stage] ? (
-                <li key={stage} className="rounded-full border border-border bg-card px-2.5 py-1" data-testid={`workshop-count-${stage}`}>
-                  {f.stage[stage]}: <span className="font-semibold text-foreground">{counts[stage]}</span>
+                <li
+                  key={stage}
+                  className="rounded-full border border-border bg-card px-2.5 py-1"
+                  data-testid={`workshop-count-${stage}`}
+                >
+                  {f.stage[stage]}:{" "}
+                  <span className="font-semibold text-foreground">{counts[stage]}</span>
                 </li>
               ) : null,
             )}
@@ -116,17 +140,28 @@ export function WorkshopReelsList({
           <Sparkles className="size-5 shrink-0" aria-hidden="true" />
           <p className="min-w-0">{f.listEmpty}</p>
           <ol className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs" aria-hidden="true">
-            <li><StageBadge stage="producing" /></li>
+            <li>
+              <StageBadge stage="producing" />
+            </li>
             <li>→</li>
-            <li><StageBadge stage="ready" /></li>
+            <li>
+              <StageBadge stage="ready" />
+            </li>
             <li>→</li>
-            <li><StageBadge stage="approved" /></li>
+            <li>
+              <StageBadge stage="approved" />
+            </li>
           </ol>
         </div>
       ) : (
         <ul className="mt-3 grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {pending.map((b) => (
-            <li key={`pending-${b.path}`} className="min-w-0" data-testid="workshop-reel" data-stage="producing">
+            <li
+              key={`pending-${b.path}`}
+              className="min-w-0"
+              data-testid="workshop-reel"
+              data-stage="producing"
+            >
               <ProducingCard backing={b} hook="" step="writing" />
             </li>
           ))}
@@ -170,9 +205,12 @@ function ProducingCard({
   scenario?: boolean;
 }) {
   const f = useT().workshopFlow;
-  const text = scenario ? hook.split(/\n\s*\n/)[0] ?? "" : hookForVideo(hook);
+  const text = scenario ? (hook.split(/\n\s*\n/)[0] ?? "") : hookForVideo(hook);
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card" aria-busy="true">
+    <div
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card"
+      aria-busy="true"
+    >
       <div className="relative aspect-[9/16] w-full overflow-hidden bg-muted">
         {backing ? (
           <BackingThumb backing={backing} className="opacity-70" />
@@ -181,7 +219,10 @@ function ProducingCard({
             <Film className="size-8" aria-hidden="true" />
           </span>
         )}
-        <span className="workshop-shimmer pointer-events-none absolute inset-0" aria-hidden="true" />
+        <span
+          className="workshop-shimmer pointer-events-none absolute inset-0"
+          aria-hidden="true"
+        />
         <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)]">
           <StageBadge stage="producing" />
         </span>
@@ -192,7 +233,10 @@ function ProducingCard({
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-end gap-2 p-3">
-        <p className="min-w-0 text-[13px] font-medium leading-snug" data-testid="workshop-step-text">
+        <p
+          className="min-w-0 text-[13px] font-medium leading-snug"
+          data-testid="workshop-step-text"
+        >
           {f.step[step]}
         </p>
         <div
@@ -237,7 +281,9 @@ function ReadyCard({
   const publications = item.publications ?? EMPTY_PUBLICATIONS;
   const locked = lockedNetworks(connected, publishAccess);
   const open = withoutLocked(connected, locked) as ConnectedNetworks;
-  const canApprove = Boolean(onPublish && item.batchId && publishButtonState(open, publications) === "publish");
+  const canApprove = Boolean(
+    onPublish && item.batchId && publishButtonState(open, publications) === "publish",
+  );
   const noNetworks = !Object.values(connected).some(Boolean);
   const published = isPublishedReel(item);
   const when = item.scheduledFor
@@ -245,7 +291,12 @@ function ReadyCard({
     : "";
   const hook = item.hook || "";
 
-  async function approve(platforms: PublishNetwork[], track?: MusicChoice, reels?: InstagramReelsSetting, accountIds?: string[]) {
+  async function approve(
+    platforms: PublishNetwork[],
+    track?: MusicChoice,
+    reels?: InstagramReelsSetting,
+    accountIds?: string[],
+  ) {
     if (!onPublish || !item.batchId) return;
     if (!platforms.length) {
       setError(t.calendar.publishEmpty);
@@ -280,7 +331,13 @@ function ReadyCard({
         aria-label={hook ? f.watchAria(hook) : t.calendar.watch}
         className="relative block aspect-[9/16] w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <ReelPosterPreview key={item.url} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} />
+        <ReelPosterPreview
+          key={item.url}
+          outputId={item.id}
+          src={item.url}
+          posterUrl={item.posterUrl}
+          controls={false}
+        />
         <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/15">
           <span className="flex size-12 items-center justify-center rounded-full bg-black/70 text-white">
             <Play className="size-5 fill-current" aria-hidden="true" />
@@ -291,7 +348,11 @@ function ReadyCard({
         </span>
       </button>
       <div className="flex min-w-0 flex-1 flex-col justify-end gap-2 p-3">
-        {hook && <p className="line-clamp-2 min-w-0 break-words text-[13px] font-medium leading-snug">{hook}</p>}
+        {hook && (
+          <p className="line-clamp-2 min-w-0 break-words text-[13px] font-medium leading-snug">
+            {hook}
+          </p>
+        )}
         {stage === "ready" ? (
           <>
             <Button
@@ -310,11 +371,21 @@ function ReadyCard({
               <div className="min-w-0 space-y-2 text-xs text-muted-foreground" role="status">
                 <p>{noNetworks ? f.connectFirst : f.lockedNote}</p>
                 {noNetworks && onOpenProfile ? (
-                  <Button type="button" variant="outline" className="h-12 w-full whitespace-normal text-[13px]" onClick={onOpenProfile}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 w-full whitespace-normal text-[13px]"
+                    onClick={onOpenProfile}
+                  >
                     {f.connect}
                   </Button>
                 ) : onOpenLibrary ? (
-                  <Button type="button" variant="outline" className="h-12 w-full whitespace-normal text-[13px]" onClick={onOpenLibrary}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 w-full whitespace-normal text-[13px]"
+                    onClick={onOpenLibrary}
+                  >
                     {f.openLibrary}
                   </Button>
                 ) : null}
@@ -329,10 +400,20 @@ function ReadyCard({
       </div>
 
       <Dialog open={watching} onOpenChange={setWatching}>
-        <DialogContent className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10" aria-describedby={undefined}>
+        <DialogContent
+          className="w-[min(92vw,380px)] max-w-none gap-3 p-3 pt-10"
+          aria-describedby={undefined}
+        >
           <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
           <div className="aspect-[9/16] max-h-[70vh] w-full overflow-hidden rounded-md bg-black">
-            {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl} autoPlay />}
+            {watching && (
+              <ReelPosterPreview
+                outputId={item.id}
+                src={item.url}
+                posterUrl={item.posterUrl}
+                autoPlay
+              />
+            )}
           </div>
           {stage === "ready" && canApprove && (
             <Button
@@ -365,7 +446,9 @@ function ReadyCard({
           error={error}
           title={f.approveTitle}
           confirmLabel={f.approveConfirm}
-          onConfirm={(platforms, track, reels, accountIds) => void approve(platforms, track, reels, accountIds)}
+          onConfirm={(platforms, track, reels, accountIds) =>
+            void approve(platforms, track, reels, accountIds)
+          }
           {...(reelsDefault ? { reelsDefault } : {})}
           {...(music ? { music } : {})}
         >

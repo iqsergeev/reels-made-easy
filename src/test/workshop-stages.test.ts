@@ -30,7 +30,16 @@ const draft = (p: Partial<WorkshopDraft> = {}): WorkshopDraft => ({
   ...p,
 });
 
-const item = (p: Partial<{ id: string; kind: "regular" | "reach" | "expert" | "cuts"; publishStatus: string; url: string; createdAt: string; publications: { status: string }[] }> = {}) => ({
+const item = (
+  p: Partial<{
+    id: string;
+    kind: "regular" | "reach" | "expert" | "cuts";
+    publishStatus: string;
+    url: string;
+    createdAt: string;
+    publications: { status: string }[];
+  }> = {},
+) => ({
   id: "o1",
   kind: "regular" as const,
   publishStatus: "none",
@@ -48,8 +57,15 @@ describe("workshop stages", () => {
     expect(outputStage({ publishStatus: "publishing" })).toBe("approved");
     expect(outputStage({ publishStatus: "published" })).toBe("approved");
     // Хотя бы одна сеть в очереди или уже вышла - подтверждён.
-    expect(outputStage({ publishStatus: "none", publications: [{ status: "none" }, { status: "scheduled" }] })).toBe("approved");
-    expect(outputStage({ publishStatus: "none", publications: [{ status: "failed" }] })).toBe("ready");
+    expect(
+      outputStage({
+        publishStatus: "none",
+        publications: [{ status: "none" }, { status: "scheduled" }],
+      }),
+    ).toBe("approved");
+    expect(outputStage({ publishStatus: "none", publications: [{ status: "failed" }] })).toBe(
+      "ready",
+    );
   });
 
   it("maps batch status to an honest step without numbers", () => {
@@ -95,7 +111,10 @@ describe("workshop stages", () => {
 
   it("a batch already shown by its building draft is not duplicated", () => {
     const reels = workshopReels({
-      drafts: [draft({ id: "a", status: "building", batchId: "b1" }), draft({ id: "b", path: "u/b.mp4", status: "building", batchId: "b1" })],
+      drafts: [
+        draft({ id: "a", status: "building", batchId: "b1" }),
+        draft({ id: "b", path: "u/b.mp4", status: "building", batchId: "b1" }),
+      ],
       batches: [{ id: "b1", status: "queued", kind: "regular", createdAt: ago(0.1) }],
       items: [],
       nowMs: NOW,

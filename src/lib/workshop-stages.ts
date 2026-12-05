@@ -48,7 +48,13 @@ type ItemView = PublishView & {
 };
 
 export type WorkshopReel<I extends ItemView = ItemView> =
-  | { key: string; stage: "producing"; step: ProducingStep; draft: WorkshopDraft; batchId: string | null }
+  | {
+      key: string;
+      stage: "producing";
+      step: ProducingStep;
+      draft: WorkshopDraft;
+      batchId: string | null;
+    }
   | { key: string; stage: "producing"; step: ProducingStep; draft: null; batchId: string }
   | { key: string; stage: "ready" | "approved"; item: I };
 
@@ -113,7 +119,9 @@ export function workshopReels<I extends ItemView>({
 }
 
 /** Сколько карточек в каждом этапе - для счётчиков над списком. */
-export function stageCounts(reels: readonly { stage: WorkshopStage }[]): Record<WorkshopStage, number> {
+export function stageCounts(
+  reels: readonly { stage: WorkshopStage }[],
+): Record<WorkshopStage, number> {
   const out: Record<WorkshopStage, number> = { producing: 0, ready: 0, approved: 0 };
   for (const r of reels) out[r.stage] += 1;
   return out;

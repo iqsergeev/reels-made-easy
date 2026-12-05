@@ -239,9 +239,14 @@ export function WorkshopDrafts({
       } catch {
         // берём то, что уже на экране
       }
-      const again = fresh.filter((d) => d.status === "draft" && d.failed && draftReady(d)).map((d) => d.id);
+      const again = fresh
+        .filter((d) => d.status === "draft" && d.failed && draftReady(d))
+        .map((d) => d.id);
       if (again.length) void runBuild(again);
-      else document.querySelector("[data-testid=workshop-step-3]")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else
+        document
+          .querySelector("[data-testid=workshop-step-3]")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retrySignal]);
@@ -374,7 +379,9 @@ export function WorkshopDrafts({
   useEffect(() => {
     const el = buildRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setBuildInView(Boolean(entry?.isIntersecting)));
+    const io = new IntersectionObserver(([entry]) =>
+      setBuildInView(Boolean(entry?.isIntersecting)),
+    );
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -403,7 +410,11 @@ export function WorkshopDrafts({
       <p className="mt-1 max-w-[640px] text-sm text-muted-foreground">{f.subtitle}</p>
 
       <ol className="mt-5 min-w-0 space-y-3" aria-label={f.stepsAria}>
-        <StepCard n={1} title={f.step1Title} done={selected.length > 0} testId="workshop-step-1"
+        <StepCard
+          n={1}
+          title={f.step1Title}
+          done={selected.length > 0}
+          testId="workshop-step-1"
           aside={selected.length > 0 ? f.selected(selected.length) : undefined}
         >
           <p className="text-sm text-muted-foreground">{f.step1Hint}</p>
@@ -411,7 +422,11 @@ export function WorkshopDrafts({
         </StepCard>
 
         <StepCard n={2} title={f.step2Title} done={selected.length > 0} testId="workshop-step-2">
-          <div role="radiogroup" aria-label={f.typeAria} className="grid min-w-0 gap-2 sm:grid-cols-2">
+          <div
+            role="radiogroup"
+            aria-label={f.typeAria}
+            className="grid min-w-0 gap-2 sm:grid-cols-2"
+          >
             <TypeOption
               checked={!scenarioPicked}
               disabled={making}
@@ -510,7 +525,10 @@ export function WorkshopDrafts({
       )}
 
       {unbuilt.length > 0 && (
-        <div className="mt-6 min-w-0 rounded-2xl border border-border bg-card" data-testid="workshop-step-3">
+        <div
+          className="mt-6 min-w-0 rounded-2xl border border-border bg-card"
+          data-testid="workshop-step-3"
+        >
           <button
             type="button"
             className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold"
@@ -519,7 +537,10 @@ export function WorkshopDrafts({
             data-testid="workshop-drafts-toggle"
           >
             <span className="min-w-0">{f.draftsTitle(unbuilt.length)}</span>
-            <ChevronDown className={cn("size-4 shrink-0 transition-transform", showDrafts && "rotate-180")} aria-hidden="true" />
+            <ChevronDown
+              className={cn("size-4 shrink-0 transition-transform", showDrafts && "rotate-180")}
+              aria-hidden="true"
+            />
           </button>
           {showDrafts && (
             <div className="min-w-0 border-t border-border p-3 sm:p-4">
@@ -533,7 +554,11 @@ export function WorkshopDrafts({
                     onClick={() => void runBuild(ready.map((d) => d.id))}
                     data-testid="workshop-build-all"
                   >
-                    {building && building.length > 1 ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
+                    {building && building.length > 1 ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <Sparkles />
+                    )}{" "}
                     {w.buildAll(ready.length)}
                   </Button>
                 )}
@@ -604,12 +629,17 @@ function StepCard({
   children: ReactNode;
 }) {
   return (
-    <li className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5" data-testid={testId}>
+    <li
+      className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5"
+      data-testid={testId}
+    >
       <div className="mb-3 flex min-w-0 items-center gap-3">
         <span
           className={cn(
             "flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold",
-            done ? "bg-emerald-600 text-white" : "bg-peach text-peach-foreground ring-1 ring-border",
+            done
+              ? "bg-emerald-600 text-white"
+              : "bg-peach text-peach-foreground ring-1 ring-border",
           )}
           aria-hidden="true"
         >
@@ -620,7 +650,9 @@ function StepCard({
           {title}
         </h3>
         {aside ? (
-          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">{aside}</span>
+          <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+            {aside}
+          </span>
         ) : null}
       </div>
       {children}
