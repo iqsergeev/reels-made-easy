@@ -1,6 +1,6 @@
 /* Презентация /presentation: свой тёмный «экран», не зависит от выбранной темы сайта.
    Палитра - из бренда xReels: чёрный #0a0a0a, белый #f5f5f5, акценты типов роликов из кабинета. */
-.xp-deck {
+.xp-root {
   --xp-bg: #0a0a0a;
   --xp-card: #141414;
   --xp-line: #2a2a2a;
@@ -9,18 +9,23 @@
   --xp-accent: #f5f5f5;
   position: fixed;
   inset: 0;
+  overflow: hidden;
+  background: var(--xp-bg);
+  color: var(--xp-fg);
+  font-family: var(--font-sans, Inter, ui-sans-serif, system-ui, sans-serif);
+  -webkit-text-size-adjust: 100%;
+}
+.xp-deck {
+  position: absolute;
+  inset: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: none;
   scroll-snap-type: y proximity;
   scroll-behavior: auto;
-  background: var(--xp-bg);
-  color: var(--xp-fg);
-  font-family: var(--font-sans, Inter, ui-sans-serif, system-ui, sans-serif);
-  -webkit-text-size-adjust: 100%;
   touch-action: pan-y;
 }
-.xp-deck *, .xp-deck *::before, .xp-deck *::after { box-sizing: border-box; }
+.xp-root *, .xp-root *::before, .xp-root *::after { box-sizing: border-box; }
 
 .xp-slide {
   position: relative;
@@ -29,7 +34,7 @@
   scroll-snap-align: start;
   display: flex;
   align-items: center;
-  padding: 4.5rem 1.25rem 4rem;
+  padding: 4.5rem 2rem 4rem 1.25rem;
   overflow: hidden;
   border-bottom: 1px solid var(--xp-line);
 }
@@ -104,7 +109,7 @@
 }
 @media (min-width: 900px) { .xp-title { font-size: clamp(3rem, 5.2vw, 5.4rem); } }
 .xp-title--hero { font-size: clamp(3.4rem, 19vw, 6rem); letter-spacing: -0.05em; line-height: 0.95; }
-@media (min-width: 900px) { .xp-title--hero { font-size: clamp(6rem, 13vw, 11rem); } }
+@media (min-width: 900px) { .xp-title--hero { font-size: clamp(6rem, 13vw, 11rem); } .xp-title--goal { font-size: clamp(4.5rem, 9vw, 8.5rem); } }
 .xp-lead {
   margin: 1rem 0 0;
   max-width: 34rem;
@@ -303,5 +308,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .xp-deck .xp-r, .xp-deck .xp-v { transition: none !important; opacity: 1 !important; transform: none !important; filter: none !important; }
-  .xp-deck .xp-anim, .xp-deck .xp-next svg { animation: none !important; }
+  .xp-deck .xp-anim, .xp-root .xp-next svg { animation: none !important; }
 }

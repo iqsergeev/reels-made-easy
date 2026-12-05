@@ -241,8 +241,8 @@ function BackingVisual() {
       <path d="M164 226 C204 226 204 190 226 170" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
       <Phone x={226} y={36} w={160} h={248} className="xp-float xp-anim">
         <rect x={238} y={58} width={136} height={166} rx={12} fill={`color-mix(in srgb, ${ACC} 12%, #141414)`} />
-        <rect x={250} y={140} width={112} height={44} rx={10} fill="rgba(10,10,10,0.78)" stroke={ACC} strokeWidth={1.5} />
-        <Txt x={306} y={160} anchor="middle" size={12}>
+        <rect x={244} y={140} width={124} height={44} rx={10} fill="rgba(10,10,10,0.78)" stroke={ACC} strokeWidth={1.5} />
+        <Txt x={306} y={160} anchor="middle" size={11}>
           Хук под направление
         </Txt>
         <rect x={262} y={168} width={88} height={5} rx={2.5} fill={ACC} className="xp-type xp-anim" />
@@ -351,13 +351,14 @@ function TrendsVisual() {
       <circle cx={200} cy={160} r={104} fill="none" stroke={ACC} strokeOpacity={0.6} strokeWidth={2} className="xp-dash xp-anim" />
       <circle cx={200} cy={160} r={44} fill="#161616" stroke="#3a3a3a" strokeWidth={2} className="xp-pulse xp-anim" />
       <TrendingUp x={182} y={142} size={36} stroke={ACC} />
+      <g className="xp-spin xp-anim" style={{ animationDuration: "9s" }}>
+        <circle cx={200} cy={160} r={104} fill="none" />
+        <circle cx={200} cy={56} r={6} fill={FG} />
+      </g>
       {node(200, 52, "Анализ", <Search x={188} y={32} size={22} stroke={ACC} />)}
       {node(316, 160, "Монтаж", <Film x={304} y={140} size={22} stroke={ACC} />)}
       {node(200, 268, "Вёрстка", <LayoutTemplate x={188} y={248} size={22} stroke={ACC} />)}
       {node(84, 160, "Перезалив", <Upload x={72} y={140} size={22} stroke={ACC} />)}
-      <g className="xp-spin xp-anim" style={{ animationDuration: "9s" }}>
-        <circle cx={200} cy={56} r={6} fill={FG} />
-      </g>
     </Svg>
   );
 }
@@ -394,7 +395,7 @@ function CodewordsVisual() {
       {[24, 40, 30, 52, 44, 60].map((h, i) => (
         <rect key={i} x={34 + i * 28} y={290 - h} width={16} height={h} rx={5} fill={i === 5 ? ACC : "#333"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
       ))}
-      <Txt x={214} y={256} size={13}>
+      <Txt x={214} y={256} size={12}>
         Статистика по каждому слову
       </Txt>
       <Users x={214} y={266} size={18} stroke={ACC} />
@@ -490,8 +491,8 @@ function GoalVisual() {
       <g className="xp-spin xp-anim" style={{ animationDuration: "20s" }}>
         {[0, 1, 2, 3, 4, 5].map((i) => {
           const a = (i / 6) * Math.PI * 2;
-          const cx = 200 + Math.cos(a) * 118;
-          const cy = 146 + Math.sin(a) * 118;
+          const cx = Math.round((200 + Math.cos(a) * 118) * 100) / 100;
+          const cy = Math.round((146 + Math.sin(a) * 118) * 100) / 100;
           return (
             <g key={i}>
               <circle cx={cx} cy={cy} r={13} fill="#1a1a1a" stroke={ACC} strokeWidth={1.5} />
@@ -501,9 +502,9 @@ function GoalVisual() {
         })}
       </g>
       <g className="xp-float xp-anim">
-        <rect x={110} y={266} width={180} height={44} rx={22} fill={ACC} />
-        <Coins x={124} y={278} size={20} stroke="#0a0a0a" />
-        <Txt x={206} y={294} anchor="middle" size={17} fill="#0a0a0a" weight={700}>
+        <rect x={92} y={266} width={216} height={44} rx={22} fill={ACC} />
+        <Coins x={110} y={278} size={20} stroke="#0a0a0a" />
+        <Txt x={140} y={294} size={17} fill="#0a0a0a" weight={700}>
           подписка от $20
         </Txt>
       </g>

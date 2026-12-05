@@ -36,7 +36,11 @@ function GoalCounter({ running }: { running: boolean }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [running]);
-  return <span style={{ fontVariantNumeric: "tabular-nums" }}>{formatThousands(value)}</span>;
+  return (
+    <span style={{ fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+      {formatThousands(value)}
+    </span>
+  );
 }
 
 function Slide({
@@ -68,9 +72,20 @@ function Slide({
             {hero ? "Презентация платформы" : slide.label}
           </div>
           {goal ? (
-            <h2 className="xp-title xp-title--hero xp-r" style={{ ["--i" as string]: 1 }} aria-label={slide.title}>
+            <h2
+              className="xp-title xp-title--hero xp-title--goal xp-r"
+              style={{ ["--i" as string]: 1 }}
+              aria-label={slide.title}
+            >
               <GoalCounter running={isIn} />
-              <span style={{ display: "block", fontSize: "0.34em", letterSpacing: "-0.02em", marginTop: "0.25em" }}>
+              <span
+                style={{
+                  display: "block",
+                  fontSize: "0.34em",
+                  letterSpacing: "-0.02em",
+                  marginTop: "0.25em",
+                }}
+              >
                 платящих клиентов
               </span>
             </h2>
@@ -114,13 +129,16 @@ export function PresentationDeck() {
   const [shown, setShown] = useState<ReadonlySet<number>>(() => new Set([0]));
   const total = PRESENTATION_SLIDES.length;
 
-  const goTo = useCallback((next: number, instant = false) => {
-    const i = Math.max(0, Math.min(total - 1, next));
-    slideEls.current[i]?.scrollIntoView({
-      behavior: instant || prefersReducedMotion() ? "auto" : "smooth",
-      block: "start",
-    });
-  }, [total]);
+  const goTo = useCallback(
+    (next: number, instant = false) => {
+      const i = Math.max(0, Math.min(total - 1, next));
+      slideEls.current[i]?.scrollIntoView({
+        behavior: instant || prefersReducedMotion() ? "auto" : "smooth",
+        block: "start",
+      });
+    },
+    [total],
+  );
 
   // Наблюдатели: какой слайд по центру (точки) и какие уже на экране (появление текста).
   useEffect(() => {
@@ -165,20 +183,33 @@ export function PresentationDeck() {
     const m = /^#(\d+)$/.exec(window.location.hash);
     if (m) goTo(Number(m[1]) - 1, true);
   }, [goTo]);
+  // Адрес меняем только когда прокрутка успокоилась: replaceState посреди плавной прокрутки её обрывает.
   useEffect(() => {
     if (!ready) return;
-    const hash = active === 0 ? "" : `#${active + 1}`;
-    if (window.location.hash !== hash) {
-      window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search + hash);
-    }
+    const timer = window.setTimeout(() => {
+      const hash = active === 0 ? "" : `#${active + 1}`;
+      if (window.location.hash !== hash) {
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + window.location.search + hash,
+        );
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
   }, [active, ready]);
 
   // Клавиатура для показа: стрелки, пробел, PageUp/PageDown, Home/End.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if ((e.key === " " || e.key === "Enter") && target?.closest("button, a, input, textarea, select, [contenteditable]")) return;
+      const target = e.target;
+      if (
+        (e.key === " " || e.key === "Enter") &&
+        target instanceof Element &&
+        target.closest("button, a, input, textarea, select, [contenteditable]")
+      )
+        return;
       let next: number | null = null;
       switch (e.key) {
         case "ArrowDown":
@@ -213,12 +244,25 @@ export function PresentationDeck() {
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <div
-      ref={deckRef}
-      className={`xp-deck${ready ? " xp-js" : ""}`}
-      data-testid="presentation-deck"
-      tabIndex={-1}
-    >
+    <div className="xp-root">
+      <div
+        ref={deckRef}
+        className={`xp-deck${ready ? " xp-js" : ""}`}
+        data-testid="presentation-deck"
+        tabIndex={-1}
+      >
+        {PRESENTATION_SLIDES.map((slide, i) => (
+          <Slide
+            key={slide.id}
+            slide={slide}
+            index={i}
+            isIn={shown.has(i)}
+            setRef={(el) => {
+              slideEls.current[i] = el;
+            }}
+          />
+        ))}
+      </div>
       <div className="xp-progress" aria-hidden="true" style={accentStyle(current.accent)}>
         <span style={{ transform: `scaleX(${(active + 1) / total})` }} />
       </div>
@@ -230,18 +274,6 @@ export function PresentationDeck() {
           {pad(active + 1)} / {pad(total)}
         </span>
       </div>
-
-      {PRESENTATION_SLIDES.map((slide, i) => (
-        <Slide
-          key={slide.id}
-          slide={slide}
-          index={i}
-          isIn={shown.has(i)}
-          setRef={(el) => {
-            slideEls.current[i] = el;
-          }}
-        />
-      ))}
 
       <nav className="xp-dots" aria-label="Слайды" style={accentStyle(current.accent)}>
         {PRESENTATION_SLIDES.map((slide, i) => (

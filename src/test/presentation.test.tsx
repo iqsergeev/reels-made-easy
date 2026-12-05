@@ -1,0 +1,60 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { PresentationDeck } from "@/components/presentation/PresentationDeck";
+import { formatThousands, PRESENTATION_SLIDES } from "@/lib/presentation-content";
+import { Route } from "@/routes/presentation";
+
+const scrollIntoView = vi.fn();
+
+beforeEach(() => {
+  scrollIntoView.mockReset();
+  Element.prototype.scrollIntoView = scrollIntoView;
+  window.history.replaceState(null, "", "/presentation");
+});
+
+describe("страница /presentation", () => {
+  it("содержит 11 слайдов в заданном порядке", () => {
+    expect(PRESENTATION_SLIDES.map((s) => s.id)).toEqual([
+      "title", "context", "problem", "backing", "avatar", "cuts", "trends", "codewords", "weekly", "neural", "goal",
+    ]);
+  });
+
+  it("текст без длинных тире и без названий вендоров", () => {
+    const all = JSON.stringify(PRESENTATION_SLIDES);
+    expect(all).not.toMatch(/[—–]/);
+    expect(all).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
+    expect(all).not.toMatch(/ниш/i);
+  });
+
+  it("закрыта от индексации", () => {
+    const head = (Route.options.head as () => { meta: Array<Record<string, string>> })();
+    expect(head.meta.find((m) => m["name"] === "robots")?.["content"]).toMatch(/noindex/);
+    expect(head.meta.find((m) => m["title"])?.["title"]).toBeTruthy();
+  });
+
+  it("рисует все слайды и точки навигации", () => {
+    render(<PresentationDeck />);
+    expect(document.querySelectorAll("section.xp-slide")).toHaveLength(PRESENTATION_SLIDES.length);
+    expect(screen.getAllByRole("button", { name: /^Слайд \d+:/ })).toHaveLength(PRESENTATION_SLIDES.length);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("xReels");
+    expect(screen.getByRole("heading", { name: "100 000 платящих клиентов" })).toBeInTheDocument();
+  });
+
+  it("точка и стрелки прокручивают к нужному слайду", () => {
+    render(<PresentationDeck />);
+    fireEvent.click(screen.getByRole("button", { name: /^Слайд 4:/ }));
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(document.getElementById("slide-4"));
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(scrollIntoView.mock.contexts[1]).toBe(document.getElementById("slide-2"));
+    fireEvent.keyDown(window, { key: " " });
+    expect(scrollIntoView.mock.contexts[2]).toBe(document.getElementById("slide-2"));
+    fireEvent.keyDown(window, { key: "End" });
+    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-11"));
+  });
+
+  it("форматирует число с неразрывным пробелом", () => {
+    expect(formatThousands(100000)).toBe("100\u00a0000");
+  });
+});

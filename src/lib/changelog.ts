@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.185",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Открытая страница «Презентация» на /presentation: инструменты платформы слайдами для показа"],
+      en: ["Public «Presentation» page at /presentation: the platform tools as slides for showing"],
+    },
+  },
+  {
     version: "1.184",
     date: "2026-12-05",
     bullets: {
