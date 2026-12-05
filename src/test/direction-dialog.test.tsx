@@ -88,9 +88,9 @@ describe("DirectionDialog", () => {
       "Социальные сети",
       "Что продаёшь",
       "Целевая аудитория",
-      "О себе",
+      "Пара слов о себе",
       "Как обращаться к зрителям",
-      "Заметки о профиле",
+      "Заметки от профиля",
       "Как я тебя понял",
       "Позиционирование",
       "Идеальный клиент",
@@ -108,7 +108,9 @@ describe("DirectionDialog", () => {
     }
     expect(screen.getByDisplayValue("Петров")).toBeTruthy();
     expect(screen.getByDisplayValue("Агентство X - не ведут после сделки")).toBeTruthy();
-    expect(dialog.textContent).not.toMatch(/ниш/i);
+    // Готового списка направлений в окне больше нет.
+    for (const name of ["Недвижимость", "МЛМ / сетевой бизнес", "Личный блог / эксперт"])
+      expect(screen.queryByRole("button", { name })).toBeNull();
     expect(dialog.textContent).not.toMatch(/zernio|openai/i);
     expect(dialog.textContent).not.toContain("—");
   });

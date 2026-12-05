@@ -14,7 +14,6 @@ import {
 import { cabinetDict } from "@/lib/cabinet-i18n";
 import { nicheDisplayLabel } from "@/lib/niche-label";
 import { LangProvider } from "@/lib/i18n";
-import { DirectionPicker } from "@/components/cabinet/DirectionPicker";
 
 describe("направления", () => {
   it("ровно три: недвижимость, МЛМ, личный блог / эксперт", () => {
@@ -73,53 +72,5 @@ describe("направления", () => {
     });
     expect(text).not.toMatch(/ниш/i);
     expect(text).not.toContain("—");
-  });
-});
-
-function Harness({ onChange }: { onChange: (b: Brief) => void }) {
-  const [brief, setBrief] = useState<Brief>(EMPTY_BRIEF);
-  return (
-    <DirectionPicker
-      brief={brief}
-      onChange={(patch) => {
-        const next = { ...brief, ...patch };
-        setBrief(next);
-        onChange(next);
-      }}
-    />
-  );
-}
-
-describe("DirectionPicker", () => {
-  it("подтипы появляются после выбора направления, «Другое» открывает поле", () => {
-    const onChange = vi.fn();
-    render(
-      <LangProvider initialLang="ru" initialSource="saved">
-        <Harness onChange={onChange} />
-      </LangProvider>,
-    );
-    expect(screen.getAllByRole("button")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: "Недвижимость" }));
-    expect(screen.getByRole("button", { name: "Риелтор" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Брокер" }));
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ niche: "realty", nicheSubtype: "broker" }),
-    );
-    expect(screen.queryByRole("button", { name: "Другое" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "МЛМ / сетевой бизнес" }));
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ niche: "mlm", nicheSubtype: "" }),
-    );
-    expect(screen.queryByRole("button", { name: "Риелтор" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Личный блог / эксперт" }));
-    expect(screen.getByRole("button", { name: "Психолог" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Таролог" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Другое" }));
-    fireEvent.change(screen.getByPlaceholderText(/коуч/), { target: { value: "Нутрициолог" } });
-    expect(onChange).toHaveBeenLastCalledWith(
-      expect.objectContaining({ niche: "blog", nicheSubtype: "Нутрициолог" }),
-    );
   });
 });

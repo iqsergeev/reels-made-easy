@@ -1,11 +1,11 @@
-/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (только админ) | direction | keywords | socials. */
+/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (только админ) | niche (старый адрес direction тоже открывает «Нишу») | keywords | socials. */
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "direction", "keywords", "socials"] as const;
+export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "niche", "keywords", "socials"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
-/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents - «Работа агентов». */
-const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent" };
+/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents - «Работа агентов», «Направление» - «Ниша». */
+const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "niche" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -

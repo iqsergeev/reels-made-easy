@@ -1,10 +1,10 @@
 /**
- * Окно «Направление»: всё, что кабинет знает о человеке и его направлении, в одном месте.
+ * Страница и окно «Ниша»: всё, что кабинет знает о человеке и его нише, в одном месте (свободный профиль, без готового списка).
  * Чистые функции и типы - сервер в direction-card.functions.ts, окно - components/cabinet/DirectionDialog.tsx.
  *
  * Где лежит:
  * - имя, фамилия, соцсети - profiles.first_name / last_name / social_links (0056);
- * - направление и подтип - profiles.niche / niche_subtype (0044);
+ * - старое готовое направление - profiles.niche / niche_subtype (0044): новым людям ставится общая метка, выбрать из списка нельзя;
  * - бриф онбординга - profiles.about / site_url / brief_product / brief_audience / brief_tone / brief_notes (0013);
  * - разбор полной распаковки - profiles.unpack_profile (0050, формат src/lib/unpack.ts).
  * Хуки, сценарии и автопилот читают те же колонки, поэтому после «Сохранить» новые хуки берут новые данные.
@@ -91,6 +91,21 @@ export function linesToList(raw: string, max: number, itemMax: number): string[]
     seen.add(key);
     out.push(t);
     if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Соцсети из textarea: ссылки и @ники можно вставить пачкой - через перенос строки, пробел, запятую или точку с запятой. */
+export function socialsToList(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[\s,;]+/)) {
+    const t = cleanLine(part, SOCIAL_ITEM_MAX);
+    const key = t.toLowerCase();
+    if (!t || seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+    if (out.length >= SOCIAL_MAX) break;
   }
   return out;
 }

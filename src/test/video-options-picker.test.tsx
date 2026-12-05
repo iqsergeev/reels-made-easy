@@ -50,7 +50,7 @@ describe("раздела «Режимы» больше нет", () => {
   it("в меню кабинета нет пункта «Режимы», в группе «Настройки» остальные пункты на месте", () => {
     expect(cabinet).not.toMatch(/id:\s*"profile"/);
     expect(cabinet).not.toContain("CabinetProfile");
-    expect(cabinet).toMatch(/id:\s*"direction"/);
+    expect(cabinet).toMatch(/id:\s*"niche"/);
     expect(cabinet).toMatch(/id:\s*"keywords"/);
     expect(cabinet).toMatch(/id:\s*"socials"/);
     expect(JSON.stringify(ru.nav)).not.toContain("Режимы");

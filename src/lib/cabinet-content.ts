@@ -215,8 +215,8 @@ export type Screen =
   | "done"
   | "memes"
   | "calendar"
-  /** «Направление»: то же окно, что в «Цехе» (?section=direction). */
-  | "direction"
+  /** «Ниша»: страница свободного профиля (?section=niche, старый ?section=direction тоже работает). */
+  | "niche"
   /** «Кодовые слова»: боты по кодовым словам (?section=keywords). */
   | "keywords"
   /** «Соцсети»: подключение Instagram, TikTok и Facebook (?section=socials). */

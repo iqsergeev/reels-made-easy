@@ -6,7 +6,8 @@
 import { findStockPhrases, liveStyleRules, styleVariant, type StyleVariant } from "./humanize-style";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
-import { nichePrompt, type HookLang } from "./cabinet-content";
+import type { HookLang } from "./cabinet-content";
+import { nicheForPrompt } from "./niche-profile";
 import { unpackPromptBlock, type UnpackProfile } from "./unpack";
 import {
   SCENARIO_COLLECT_ATTEMPTS,
@@ -126,7 +127,7 @@ export function sampleScenarioPrompt(
   samples: readonly ScenarioSample[],
   variant?: StyleVariant,
 ): string {
-  const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
+  const { label, personal } = nicheForPrompt(brief.niche, brief.nicheSubtype, brief);
   const handle = (brief.handle ?? "").replace(/^@+/, "").trim();
   const [p1, p2, p3] = SCENARIO_PARAGRAPH_LIMITS;
   const unpack = [
@@ -285,7 +286,7 @@ export async function generateSampleScenario(
 
 /** Контекст клиента для подбора близких образцов. */
 export function briefContext(brief: SampleScenarioBrief): string {
-  const { label } = nichePrompt(brief.niche, brief.nicheSubtype);
+  const { label } = nicheForPrompt(brief.niche, brief.nicheSubtype, brief);
   return [
     label,
     brief.about ?? "",

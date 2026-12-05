@@ -10,7 +10,9 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=chat")).toBe("chat");
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
-    expect(parseCabinetSection("?section=direction")).toBe("direction");
+    // «Направление» стало «Нишей»: старый адрес остаётся рабочим.
+    expect(parseCabinetSection("?section=direction")).toBe("niche");
+    expect(parseCabinetSection("?section=niche")).toBe("niche");
     expect(parseCabinetSection("?section=keywords")).toBe("keywords");
     expect(parseCabinetSection("?section=socials")).toBe("socials");
     // «Режимы» убраны (1.186): такого раздела нет, ссылка открывает «Цех».

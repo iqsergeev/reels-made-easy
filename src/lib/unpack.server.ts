@@ -21,6 +21,7 @@ import {
   type UnpackGate,
   type UnpackProfile,
 } from "./unpack";
+import { nicheFieldsFromUnpack } from "./niche-profile";
 
 type Db = SupabaseClient;
 
@@ -210,6 +211,57 @@ export async function saveUnpackRow(
     return false;
   }
   return true;
+}
+
+/**
+ * Распаковка пройдена - ответы анкеты ложатся в поля «Ниши» (profiles: about, brief_audience,
+ * brief_product, brief_tone, brief_notes), и генерация хуков читает уже их. Сами ответы и разбор
+ * остаются в unpack_answers / unpack_profile и показываются на странице «Ниша».
+ * Только строка этого человека, сбой не мешает завершить распаковку.
+ */
+export async function syncUnpackToNiche(userId: string): Promise<boolean> {
+  try {
+    const db = await admin();
+    const row = await loadUnpackRow(userId, db);
+    if (!row.answers) return false;
+    const { data, error } = await db
+      .from("profiles")
+      .select("niche, about, brief_product, brief_audience, brief_notes")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    const cur = (data ?? {}) as {
+      niche?: string | null;
+      about?: string | null;
+      brief_product?: string | null;
+      brief_audience?: string | null;
+      brief_notes?: string[] | null;
+    };
+    const next = nicheFieldsFromUnpack(row.answers, row.profile, {
+      niche: cur.niche ?? null,
+      about: cur.about ?? null,
+      product: cur.brief_product ?? null,
+      audience: cur.brief_audience ?? null,
+      notes: cur.brief_notes ?? null,
+    });
+    const update: Record<string, unknown> = {
+      about: next.about || null,
+      brief_audience: next.audience || null,
+      brief_product: next.product || null,
+      brief_tone: next.tone,
+      brief_notes: next.notes.length ? next.notes : null,
+    };
+    if (next.needsNiche) update["niche"] = "blog";
+    const res = await db
+      .from("profiles")
+      .update(update as never)
+      .eq("user_id", userId);
+    if (res.error) throw new Error(res.error.message);
+    return true;
+  } catch (e) {
+    console.error("unpack to niche sync failed", e instanceof Error ? e.message : "error");
+    return false;
+  }
 }
 
 /**

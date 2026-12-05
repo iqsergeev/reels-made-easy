@@ -1,6 +1,7 @@
 import type { ResponsesModels } from "@lovable.dev/ai-gateway";
 import { liveStyleRules, styleVariant, type StyleVariant } from "./humanize-style";
-import { nichePrompt, type HookLang } from "./cabinet-content";
+import type { HookLang } from "./cabinet-content";
+import { nicheForPrompt } from "./niche-profile";
 import {
   SCENARIO_CAPTION_TARGET,
   SCENARIO_HOOK_TARGET_MAX,
@@ -94,7 +95,7 @@ export function scenarioPrompt(brief: ScenarioBrief, archetype: string, avoid: s
 }
 
 function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], variant?: StyleVariant): string {
-  const { label, personal } = nichePrompt(brief.niche, brief.nicheSubtype);
+  const { label, personal } = nicheForPrompt(brief.niche, brief.nicheSubtype, brief);
   const ru = brief.lang !== "en";
   const address = brief.tone === "vy" ? "на «вы»" : "на «ты»";
   const handle = (brief.handle ?? "").replace(/^@+/, "").trim();
@@ -163,7 +164,7 @@ async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[], 
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
-    instructions: instructions(brief.lang, nichePrompt(brief.niche, brief.nicheSubtype).personal, Boolean(brief.honest)),
+    instructions: instructions(brief.lang, nicheForPrompt(brief.niche, brief.nicheSubtype, brief).personal, Boolean(brief.honest)),
     input: prompt(brief, archetype, avoid, styleVariant(brief.lang)),
     text: {
       format: {
@@ -198,7 +199,7 @@ export async function generateScenarioItem(
   offset = 0,
   options?: ScenarioGenerateOptions,
 ): Promise<ScenarioItem> {
-  const archetype = nichePrompt(brief.niche, brief.nicheSubtype).personal
+  const archetype = nicheForPrompt(brief.niche, brief.nicheSubtype, brief).personal
     ? scenarioPersonalArchetype(index, brief.lang, offset)
     : scenarioArchetype(index, brief.lang, offset);
   const attempts = Math.max(1, options?.attempts ?? 2);

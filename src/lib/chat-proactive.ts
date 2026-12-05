@@ -41,10 +41,10 @@ export type ProactiveHint = {
 /** Тексты подсказок: на «ты», короткое тире, без обещаний числа роликов. */
 export const PROACTIVE_HINTS: Record<ProactiveHintId, Omit<ProactiveHint, "id">> = {
   direction: {
-    text: "Давай начнём с направления - по нему я подбираю хуки и заголовки для твоих роликов. Выберешь?",
+    text: "Давай начнём с ниши - расскажи, что продаёшь и кому, и по этому я подберу хуки и заголовки для твоих роликов. Заполним?",
     chips: [
-      { kind: "section", label: "Выбрать направление", section: "direction" },
-      { kind: "ask", label: "Зачем нужно направление?", question: "Зачем нужно направление?" },
+      { kind: "section", label: "Заполнить нишу", section: "direction" },
+      { kind: "ask", label: "Зачем нужна ниша?", question: "Зачем нужна ниша?" },
     ],
   },
   backings: {
@@ -204,7 +204,7 @@ export function describeStateRu(
   f: ProactiveFacts & { planned?: number; published?: number },
 ): string {
   return [
-    `направление ${f.direction ? "задано" : "не задано"}`,
+    `ниша ${f.direction ? "заполнена" : "не заполнена"}`,
     `подложек: ${f.backings}`,
     `готовых роликов: ${f.reels}`,
     `ждут, пока их поставят в план: ${f.awaiting}`,

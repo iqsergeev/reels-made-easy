@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { nichePrompt } from "./cabinet-content";
+import { nicheForPrompt } from "./niche-profile";
 import {
   EMPTY_UNPACK_ANSWERS,
   UNPACK_ANSWER_MAX,
@@ -80,7 +80,12 @@ async function prefill(
       brief_tone?: string | null;
       brief_notes?: string[] | null;
     } | null;
-    if (p?.niche) direction = nichePrompt(p.niche, p.niche_subtype).label;
+    if (p?.niche || p?.brief_product || p?.about)
+      direction = nicheForPrompt(p?.niche, p?.niche_subtype, {
+        product: p?.brief_product ?? null,
+        audience: p?.brief_audience ?? null,
+        about: p?.about ?? null,
+      }).label;
     const about = [p?.about, p?.brief_product && `Продаю: ${p.brief_product}`]
       .filter(Boolean)
       .join(". ");
@@ -242,9 +247,15 @@ export const confirmUnpack = createServerFn({ method: "POST" })
     if (!row.available || !row.profile) {
       return { ok: false, code: "incomplete", error: "Сначала пройди анкету и посмотри разбор." };
     }
+    const firstTime = !row.completedAt;
     const at = row.completedAt ?? new Date().toISOString();
     const saved = await saveUnpackRow(context.userId, { completedAt: at });
     if (!saved)
       return { ok: false, code: "failed", error: "Не получилось сохранить. Попробуй ещё раз." };
+    // Первое подтверждение: ответы анкеты ложатся в поля «Ниши» (повторное не затирает правки).
+    if (firstTime) {
+      const { syncUnpackToNiche } = await import("./unpack.server");
+      await syncUnpackToNiche(context.userId);
+    }
     return state(context.userId);
   });
