@@ -105,6 +105,11 @@ function Slide({
           ) : (
             <h2 className="xp-title xp-r" style={{ ["--i" as string]: 1 }}>
               {slide.title}
+              {slide.soon ? (
+                <span className="xp-soon" data-testid="slide-soon">
+                  скоро
+                </span>
+              ) : null}
             </h2>
           )}
           <p className="xp-lead xp-r" style={{ ["--i" as string]: 2 }}>

@@ -22,12 +22,12 @@ export const CHANGELOG: ChangelogEntry[] = [
       ru: [
         "На странице «Презентация» кодовые слова и разбор профиля собраны в блок «Функционал»",
         "Слайд «Разбор профиля» рассказывает про бриф, заметки от профиля и распаковку",
-        "В блок «Функционал» добавлены слайды «Jarvis», «Статистика» и «Выкладка в соцсети»",
+        "В блок «Функционал» добавлены слайды «Статистика», «Выкладка в соцсети» и «Jarvis» с пометкой «скоро»",
       ],
       en: [
         "On the Presentation page, code words and the profile review now sit in the «Functionality» block",
         "The «Profile review» slide now covers the brief, profile notes and the unpack questionnaire",
-        "The «Functionality» block now also has slides for Jarvis, Stats and posting to social networks",
+        "The «Functionality» block now also has slides for Stats, posting to social networks, and Jarvis marked «soon»",
       ],
     },
   },

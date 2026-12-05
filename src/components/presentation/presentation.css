@@ -136,6 +136,23 @@
 @media (min-width: 900px) { .xp-title { font-size: clamp(3rem, 5.2vw, 5.4rem); } }
 .xp-title--hero { font-size: clamp(3.4rem, 19vw, 6rem); letter-spacing: -0.05em; line-height: 0.95; }
 @media (min-width: 900px) { .xp-title--hero { font-size: clamp(6rem, 13vw, 11rem); } .xp-title--goal { font-size: clamp(4.5rem, 9vw, 8.5rem); } }
+.xp-soon {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 0.42em;
+  margin-left: 0.4em;
+  padding: 0.28em 0.72em;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--xp-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--xp-accent) 14%, transparent);
+  color: var(--xp-accent);
+  font-size: 0.34em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .xp-lead {
   margin: 1rem 0 0;
   max-width: 34rem;

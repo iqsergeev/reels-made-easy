@@ -85,6 +85,8 @@ describe("страница /presentation", () => {
     expect(document.getElementById("slide-8")?.getAttribute("data-slide")).toBe("neural");
     expect(document.getElementById("slide-9")?.getAttribute("data-slide")).toBe("codewords");
     expect(document.getElementById("slide-11")?.getAttribute("data-slide")).toBe("jarvis");
+    expect(screen.getAllByTestId("slide-soon")).toHaveLength(1);
+    expect(document.getElementById("slide-11")).toHaveTextContent(/скоро/i);
     expect(document.getElementById("slide-12")?.getAttribute("data-slide")).toBe("stats");
     expect(document.getElementById("slide-13")?.getAttribute("data-slide")).toBe("publish");
     expect(document.getElementById("slide-14")?.getAttribute("data-slide")).toBe("goal");
