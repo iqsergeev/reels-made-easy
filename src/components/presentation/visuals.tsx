@@ -1,0 +1,527 @@
+import type { ReactNode } from "react";
+import {
+  Bot,
+  Camera,
+  CircleHelp,
+  Clapperboard,
+  Coins,
+  FileText,
+  Film,
+  Globe,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Lightbulb,
+  Megaphone,
+  Mic,
+  Play,
+  RefreshCw,
+  ScanSearch,
+  Scissors,
+  Search,
+  Send,
+  Sparkles,
+  TrendingUp,
+  Upload,
+  UserRound,
+  Users,
+  VideoOff,
+  Link as LinkIcon,
+  Flame,
+} from "lucide-react";
+import type { SlideId } from "@/lib/presentation-content";
+
+/**
+ * Иллюстрации слайдов: inline SVG + lucide, без внешних картинок.
+ * Все рисуются в поле 400x320 и масштабируются под ширину экрана.
+ * Цвет акцента берётся из переменной слайда (--xp-accent).
+ */
+
+const LINE = "#2a2a2a";
+const CARD = "#141414";
+const FG = "#f5f5f5";
+const MUTED = "#a3a3a3";
+const ACC = "var(--xp-accent)";
+
+function Box({
+  x,
+  y,
+  w,
+  h,
+  r = 16,
+  stroke = LINE,
+  fill = CARD,
+  className,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r?: number;
+  stroke?: string;
+  fill?: string;
+  className?: string;
+}) {
+  return <rect x={x} y={y} width={w} height={h} rx={r} fill={fill} stroke={stroke} strokeWidth={1.5} className={className} />;
+}
+
+function Txt({
+  x,
+  y,
+  children,
+  size = 13,
+  weight = 600,
+  fill = FG,
+  anchor = "start",
+}: {
+  x: number;
+  y: number;
+  children: ReactNode;
+  size?: number;
+  weight?: number;
+  fill?: string;
+  anchor?: "start" | "middle" | "end";
+}) {
+  return (
+    <text x={x} y={y} fontSize={size} fontWeight={weight} fill={fill} textAnchor={anchor} style={{ fontFamily: "inherit" }}>
+      {children}
+    </text>
+  );
+}
+
+/** Строка-«текст»: серая полоска. */
+function Bar({ x, y, w, h = 6, fill = "#3a3a3a" }: { x: number; y: number; w: number; h?: number; fill?: string }) {
+  return <rect x={x} y={y} width={w} height={h} rx={h / 2} fill={fill} />;
+}
+
+function Phone({ x, y, w = 96, h = 168, children, className }: { x: number; y: number; w?: number; h?: number; children?: ReactNode; className?: string }) {
+  return (
+    <g className={className}>
+      <rect x={x} y={y} width={w} height={h} rx={18} fill="#0e0e0e" stroke="#3a3a3a" strokeWidth={2} />
+      <rect x={x + w / 2 - 12} y={y + 7} width={24} height={4} rx={2} fill="#2a2a2a" />
+      {children}
+    </g>
+  );
+}
+
+function Svg({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <svg viewBox="0 0 400 320" role="img" aria-label={label} preserveAspectRatio="xMidYMid meet">
+      {children}
+    </svg>
+  );
+}
+
+/* 1. Титул: веер из экранов-роликов и орбиты */
+function TitleVisual() {
+  const phone = (x: number, y: number, rot: number, cls: string, delay: string) => (
+    <g transform={`rotate(${rot} ${x + 48} ${y + 84})`}>
+      <g className={cls} style={{ animationDelay: delay }}>
+      <Phone x={x} y={y}>
+        <rect x={x + 10} y={y + 20} width={76} height={92} rx={10} fill={`color-mix(in srgb, ${ACC} 14%, #141414)`} />
+        <circle cx={x + 48} cy={y + 66} r={14} fill={ACC} />
+        <Play x={x + 41} y={y + 59} size={14} fill="#0a0a0a" stroke="#0a0a0a" />
+        <Bar x={x + 12} y={y + 124} w={60} />
+        <Bar x={x + 12} y={y + 138} w={38} />
+      </Phone>
+      </g>
+    </g>
+  );
+  return (
+    <Svg label="Три экрана с роликами и орбиты вокруг них">
+      <circle cx={200} cy={165} r={140} fill="none" stroke="#2f2f2f" strokeWidth={1.5} strokeDasharray="6 8" className="xp-spin xp-anim" />
+      <circle cx={200} cy={165} r={100} fill="none" stroke="#262626" strokeWidth={1.5} />
+      <g className="xp-spin" style={{ animationDuration: "26s" }}>
+        <circle cx={340} cy={165} r={7} fill={ACC} />
+        <circle cx={60} cy={165} r={4} fill={MUTED} />
+      </g>
+      {phone(70, 90, -14, "xp-float2 xp-anim", "0s")}
+      {phone(256, 90, 14, "xp-float2 xp-anim", "-1.4s")}
+      {phone(152, 62, 0, "xp-float xp-anim", "0s")}
+    </Svg>
+  );
+}
+
+/* 2. Контекст: реклама выключена, контент растёт */
+function ContextVisual() {
+  const bars = [46, 62, 78, 98, 126, 156, 190];
+  return (
+    <Svg label="Столбцы растут вверх, рядом перечёркнутая реклама">
+      <Box x={20} y={20} w={150} h={64} />
+      <Megaphone x={36} y={38} size={26} stroke={MUTED} />
+      <Txt x={74} y={46} fill={MUTED} size={14}>
+        Реклама
+      </Txt>
+      <Txt x={74} y={66} fill="#6b6b6b" size={12} weight={500}>
+        отключена
+      </Txt>
+      <line x1={30} y1={74} x2={160} y2={30} stroke="#ff6b6b" strokeWidth={2.5} strokeLinecap="round" />
+      <Box x={20} y={110} w={360} h={190} stroke="#333" />
+      {bars.map((h, i) => (
+        <rect
+          key={i}
+          x={42 + i * 46}
+          y={280 - h}
+          width={28}
+          height={h}
+          rx={8}
+          fill={i === bars.length - 1 ? ACC : `color-mix(in srgb, ${ACC} ${28 + i * 6}%, #1f1f1f)`}
+          className="xp-bar xp-anim"
+          style={{ ["--i" as string]: i }}
+        />
+      ))}
+      <polyline points="56,236 102,214 148,190 194,160 240,142 286,112 332,92" fill="none" stroke={FG} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="4 7" />
+      <circle cx={332} cy={92} r={7} fill={FG} className="xp-pulse xp-anim" />
+      <TrendingUp x={330} y={20} size={30} stroke={ACC} />
+      <Txt x={300} y={42} anchor="end" size={13}>
+        Контент
+      </Txt>
+    </Svg>
+  );
+}
+
+/* 3. Проблема: камера и человек, которому страшно в кадр */
+function ProblemVisual() {
+  return (
+    <Svg label="Человек перед камерой, вокруг сомнения">
+      <circle cx={130} cy={118} r={34} fill="#1d1d1d" stroke="#3a3a3a" strokeWidth={2} />
+      <path d="M60 270 C60 200 100 172 130 172 C160 172 200 200 200 270 Z" fill="#1d1d1d" stroke="#3a3a3a" strokeWidth={2} />
+      <path d="M118 126 q12 8 24 0" fill="none" stroke={MUTED} strokeWidth={2.5} strokeLinecap="round" />
+      <circle cx={118} cy={110} r={3} fill={MUTED} />
+      <circle cx={142} cy={110} r={3} fill={MUTED} />
+      <g className="xp-float xp-anim">
+        <Box x={206} y={44} w={92} h={48} r={14} />
+        <CircleHelp x={222} y={56} size={24} stroke={ACC} />
+        <Txt x={254} y={74} size={12}>
+          как?
+        </Txt>
+      </g>
+      <g className="xp-float2 xp-anim">
+        <Box x={236} y={118} w={130} h={48} r={14} />
+        <Lightbulb x={250} y={130} size={24} stroke={ACC} />
+        <Txt x={282} y={147} size={12}>
+          нет идей
+        </Txt>
+        <line x1={250} y1={158} x2={274} y2={134} stroke="#ff6b6b" strokeWidth={2.2} strokeLinecap="round" />
+      </g>
+      <g className="xp-pulse xp-anim">
+        <Box x={236} y={196} w={140} h={92} r={16} fill="#101010" stroke="#444" />
+        <Camera x={290} y={208} size={34} stroke={FG} />
+        <VideoOff x={300} y={252} size={20} stroke={ACC} />
+        <circle cx={348} cy={214} r={5} fill="#ff6b6b" />
+      </g>
+      <path d="M200 232 C214 232 220 238 234 240" fill="none" stroke="#555" strokeWidth={2} strokeDasharray="4 6" className="xp-dash xp-anim" />
+    </Svg>
+  );
+}
+
+/* 4. Подложка: загрузка -> анализ аккаунта -> ролик с хуком */
+function BackingVisual() {
+  return (
+    <Svg label="Подложка загружается, система анализирует аккаунт и подставляет хук">
+      <Box x={14} y={28} w={150} h={96} />
+      <Upload x={30} y={44} size={26} stroke={ACC} />
+      <Txt x={64} y={63} size={13}>
+        Подложка
+      </Txt>
+      <rect x={30} y={86} width={118} height={22} rx={6} fill="#1f1f1f" />
+      <rect x={30} y={86} width={78} height={22} rx={6} fill={`color-mix(in srgb, ${ACC} 38%, #1f1f1f)`} />
+      <Box x={14} y={168} w={150} h={116} />
+      <circle cx={44} cy={196} r={13} fill="#262626" />
+      <UserRound x={34} y={186} size={20} stroke={MUTED} />
+      <Bar x={66} y={188} w={70} />
+      <Bar x={66} y={202} w={44} />
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <rect key={i} x={28 + (i % 3) * 44} y={226 + Math.floor(i / 3) * 28} width={38} height={22} rx={5} fill="#222" />
+      ))}
+      <g className="xp-float2 xp-anim">
+        <circle cx={142} cy={248} r={20} fill="none" stroke={ACC} strokeWidth={2.5} />
+        <ScanSearch x={130} y={236} size={24} stroke={ACC} />
+      </g>
+      <path d="M164 76 C204 76 204 120 226 130" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <path d="M164 226 C204 226 204 190 226 170" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <Phone x={226} y={36} w={160} h={248} className="xp-float xp-anim">
+        <rect x={238} y={58} width={136} height={166} rx={12} fill={`color-mix(in srgb, ${ACC} 12%, #141414)`} />
+        <rect x={244} y={140} width={124} height={44} rx={10} fill="rgba(10,10,10,0.78)" stroke={ACC} strokeWidth={1.5} />
+        <Txt x={306} y={160} anchor="middle" size={11}>
+          Хук под направление
+        </Txt>
+        <rect x={262} y={168} width={88} height={5} rx={2.5} fill={ACC} className="xp-type xp-anim" />
+        <Bar x={246} y={238} w={96} />
+        <Bar x={246} y={252} w={64} />
+      </Phone>
+    </Svg>
+  );
+}
+
+/* 5. Аватар: говорящий эксперт и эквалайзер */
+function AvatarVisual() {
+  const eq = [18, 34, 52, 30, 62, 40, 24, 56, 36, 22, 44, 28];
+  return (
+    <Svg label="Аватар эксперта говорит, внизу звуковые волны">
+      <circle cx={200} cy={132} r={104} fill="none" stroke={ACC} strokeOpacity={0.35} strokeWidth={1.5} className="xp-ping xp-anim" />
+      <circle cx={200} cy={132} r={104} fill="none" stroke={ACC} strokeOpacity={0.35} strokeWidth={1.5} className="xp-ping xp-anim" style={{ ["--i" as string]: 1 }} />
+      <circle cx={200} cy={132} r={86} fill="#161616" stroke="#3a3a3a" strokeWidth={2} />
+      <circle cx={200} cy={112} r={34} fill="#262626" stroke="#444" strokeWidth={2} />
+      <path d="M130 200 C134 160 166 148 200 148 C234 148 266 160 270 200" fill="#262626" stroke="#444" strokeWidth={2} />
+      <circle cx={187} cy={106} r={4} fill={FG} />
+      <circle cx={213} cy={106} r={4} fill={FG} />
+      <rect x={190} y={122} width={20} height={9} rx={4.5} fill={ACC} className="xp-wave xp-anim" />
+      <Box x={20} y={86} w={86} h={52} r={14} />
+      <Mic x={32} y={98} size={22} stroke={ACC} />
+      <Txt x={62} y={116} size={12}>
+        голос
+      </Txt>
+      <Box x={294} y={72} w={88} h={52} r={14} />
+      <FileText x={306} y={84} size={22} stroke={ACC} />
+      <Txt x={336} y={102} size={12}>
+        текст
+      </Txt>
+      <Box x={294} y={142} w={88} h={52} r={14} />
+      <Bot x={306} y={154} size={22} stroke={ACC} />
+      <Txt x={336} y={172} size={12}>
+        аватар
+      </Txt>
+      {eq.map((h, i) => (
+        <rect
+          key={i}
+          x={74 + i * 21}
+          y={296 - h}
+          width={11}
+          height={h}
+          rx={5.5}
+          fill={i % 3 === 0 ? ACC : `color-mix(in srgb, ${ACC} 45%, #1f1f1f)`}
+          className="xp-wave xp-anim"
+          style={{ ["--i" as string]: i }}
+        />
+      ))}
+    </Svg>
+  );
+}
+
+/* 6. Нарезка: длинная лента режется на короткие вертикальные ролики */
+function CutsVisual() {
+  const clips = [0, 1, 2, 3, 4];
+  return (
+    <Svg label="Длинное видео режется на короткие ролики для Shorts, YouTube и TikTok">
+      <Box x={14} y={26} w={372} h={56} r={14} />
+      <Clapperboard x={26} y={42} size={24} stroke={ACC} />
+      {clips.map((i) => (
+        <rect key={i} x={64 + i * 64} y={38} width={56} height={32} rx={8} fill={`color-mix(in srgb, ${ACC} ${18 + i * 7}%, #1f1f1f)`} />
+      ))}
+      {clips.slice(1).map((i) => (
+        <line key={i} x1={60 + i * 64} y1={28} x2={60 + i * 64} y2={96} stroke={FG} strokeWidth={2} strokeDasharray="3 4" />
+      ))}
+      <g className="xp-float xp-anim">
+        <Scissors x={176} y={90} size={26} stroke={FG} />
+      </g>
+      {clips.map((i) => (
+        <g key={i} className="xp-slice xp-anim" style={{ ["--i" as string]: i, ["--dy" as string]: i % 2 ? "-16px" : "-6px" }}>
+          <rect x={26 + i * 72} y={146} width={56} height={98} rx={12} fill="#101010" stroke="#3a3a3a" strokeWidth={2} />
+          <rect x={32 + i * 72} y={154} width={44} height={60} rx={8} fill={`color-mix(in srgb, ${ACC} ${16 + i * 8}%, #181818)`} />
+          <Play x={46 + i * 72} y={174} size={16} fill={FG} stroke={FG} />
+          <Bar x={32 + i * 72} y={224} w={32} h={5} />
+        </g>
+      ))}
+      {["Shorts", "YouTube", "TikTok"].map((name, i) => (
+        <g key={name}>
+          <rect x={30 + i * 118} y={266} width={104} height={32} rx={16} fill="#1a1a1a" stroke={ACC} strokeOpacity={0.7} strokeWidth={1.5} />
+          <Coins x={42 + i * 118} y={274} size={16} stroke={ACC} />
+          <Txt x={64 + i * 118} y={287} size={12.5}>
+            {name}
+          </Txt>
+        </g>
+      ))}
+    </Svg>
+  );
+}
+
+/* 7. Тренды: замкнутый конвейер из четырёх шагов */
+function TrendsVisual() {
+  const node = (cx: number, cy: number, label: string, icon: ReactNode) => (
+    <g>
+      <Box x={cx - 50} y={cy - 32} w={100} h={64} r={16} stroke="#3a3a3a" />
+      {icon}
+      <Txt x={cx} y={cy + 24} anchor="middle" size={12}>
+        {label}
+      </Txt>
+    </g>
+  );
+  return (
+    <Svg label="Замкнутый цикл: анализ, монтаж, вёрстка, перезалив">
+      <circle cx={200} cy={160} r={104} fill="none" stroke={ACC} strokeOpacity={0.6} strokeWidth={2} className="xp-dash xp-anim" />
+      <circle cx={200} cy={160} r={44} fill="#161616" stroke="#3a3a3a" strokeWidth={2} className="xp-pulse xp-anim" />
+      <TrendingUp x={182} y={142} size={36} stroke={ACC} />
+      <g className="xp-spin xp-anim" style={{ animationDuration: "9s" }}>
+        <circle cx={200} cy={160} r={104} fill="none" />
+        <circle cx={200} cy={56} r={6} fill={FG} />
+      </g>
+      {node(200, 52, "Анализ", <Search x={188} y={32} size={22} stroke={ACC} />)}
+      {node(316, 160, "Монтаж", <Film x={304} y={140} size={22} stroke={ACC} />)}
+      {node(200, 268, "Вёрстка", <LayoutTemplate x={188} y={248} size={22} stroke={ACC} />)}
+      {node(84, 160, "Перезалив", <Upload x={72} y={140} size={22} stroke={ACC} />)}
+    </Svg>
+  );
+}
+
+/* 8. Кодовые слова: комментарий -> директ со ссылкой -> статистика */
+function CodewordsVisual() {
+  return (
+    <Svg label="Комментарий с кодовым словом, ответ в директ со ссылкой и статистика">
+      <Box x={14} y={16} w={236} h={72} />
+      <circle cx={42} cy={44} r={14} fill="#262626" />
+      <UserRound x={32} y={34} size={20} stroke={MUTED} />
+      <Bar x={64} y={34} w={70} />
+      <rect x={64} y={50} width={96} height={26} rx={13} fill={`color-mix(in srgb, ${ACC} 25%, #1c1c1c)`} stroke={ACC} strokeWidth={1.5} />
+      <Txt x={112} y={68} anchor="middle" size={13}>
+        ХОЧУ
+      </Txt>
+      <g className="xp-ping xp-anim" style={{ ["--i" as string]: 0 }}>
+        <circle cx={200} cy={52} r={8} fill="none" stroke={ACC} strokeWidth={2} />
+      </g>
+      <path d="M130 92 C130 112 170 108 190 124" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <g className="xp-float xp-anim">
+        <Box x={150} y={120} w={236} h={88} r={18} stroke={ACC} />
+        <Send x={166} y={134} size={20} stroke={ACC} />
+        <Txt x={194} y={150} size={12} fill={MUTED}>
+          личные сообщения
+        </Txt>
+        <rect x={166} y={162} width={204} height={34} rx={10} fill="#1e1e1e" />
+        <LinkIcon x={176} y={170} size={18} stroke={FG} />
+        <Txt x={202} y={184} size={12.5}>
+          Ссылка на продукт
+        </Txt>
+      </g>
+      <Box x={14} y={230} w={372} h={74} />
+      {[24, 40, 30, 52, 44, 60].map((h, i) => (
+        <rect key={i} x={34 + i * 28} y={290 - h} width={16} height={h} rx={5} fill={i === 5 ? ACC : "#333"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
+      ))}
+      <Txt x={214} y={256} size={12}>
+        Статистика по каждому слову
+      </Txt>
+      <Users x={214} y={266} size={18} stroke={ACC} />
+      <Bar x={238} y={272} w={110} />
+    </Svg>
+  );
+}
+
+/* 9. Неделя: столбцы охвата, лучшие уходят в новый формат */
+function WeeklyVisual() {
+  const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  const reach = [70, 112, 58, 146, 84, 132, 64];
+  return (
+    <Svg label="Охват роликов по дням недели, лучшие отправляются в новый формат">
+      <Box x={14} y={20} w={262} h={280} />
+      {reach.map((h, i) => {
+        const top = i === 3 || i === 5;
+        return (
+          <g key={i}>
+            <rect x={30 + i * 34} y={250 - h} width={24} height={h} rx={8} fill={top ? ACC : "#2f2f2f"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
+            <Txt x={42 + i * 34} y={276} anchor="middle" size={11} fill={MUTED} weight={500}>
+              {days[i]}
+            </Txt>
+          </g>
+        );
+      })}
+      <Flame x={130} y={34} size={22} stroke={ACC} />
+      <Flame x={198} y={34} size={22} stroke={ACC} />
+      <path d="M232 110 C256 110 262 150 292 150" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <path d="M200 140 C230 140 250 164 292 164" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <Phone x={292} y={74} w={94} h={160} className="xp-float xp-anim">
+        <rect x={302} y={96} width={74} height={84} rx={10} fill={`color-mix(in srgb, ${ACC} 14%, #141414)`} />
+        <g className="xp-spin xp-anim" style={{ animationDuration: "6s" }}>
+          <RefreshCw x={324} y={126} size={30} stroke={ACC} />
+        </g>
+        <Bar x={304} y={194} w={60} />
+        <Bar x={304} y={208} w={38} />
+      </Phone>
+    </Svg>
+  );
+}
+
+/* 10. Нейросети: запрос, фото и описание сходятся в видеокадр */
+function NeuralVisual() {
+  return (
+    <Svg label="Запрос, фото и описание превращаются в видео">
+      <Box x={14} y={22} w={122} h={74} />
+      <Bar x={26} y={38} w={86} />
+      <Bar x={26} y={52} w={62} />
+      <rect x={26} y={68} width={4} height={14} rx={2} fill={ACC} className="xp-type xp-anim" />
+      <Txt x={36} y={80} size={11} fill={MUTED} weight={500}>
+        запрос
+      </Txt>
+      <Box x={14} y={123} w={122} h={74} />
+      <ImageIcon x={26} y={136} size={30} stroke={ACC} />
+      <Txt x={64} y={158} size={12}>
+        фото
+      </Txt>
+      <rect x={26} y={172} width={98} height={14} rx={7} fill="#222" />
+      <Box x={14} y={224} w={122} h={74} />
+      <FileText x={26} y={238} size={26} stroke={ACC} />
+      <Txt x={58} y={256} size={12}>
+        описание
+      </Txt>
+      <Bar x={26} y={274} w={90} />
+      <path d="M136 59 C190 59 190 150 232 156" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <path d="M136 160 C180 160 200 160 232 160" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <path d="M136 261 C190 261 190 170 232 164" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      <g className="xp-float xp-anim">
+        <rect x={232} y={52} width={154} height={216} rx={22} fill="#0e0e0e" stroke="#3a3a3a" strokeWidth={2} />
+        <rect x={244} y={66} width={130} height={150} rx={14} fill={`color-mix(in srgb, ${ACC} 14%, #141414)`} />
+        <circle cx={309} cy={141} r={26} fill={ACC} />
+        <Play x={298} y={130} size={22} fill="#0a0a0a" stroke="#0a0a0a" />
+        <Bar x={246} y={232} w={90} />
+        <Bar x={246} y={246} w={56} />
+        <Sparkles x={348} y={46} size={30} stroke={FG} className="xp-pulse xp-anim" />
+        <Sparkles x={226} y={236} size={20} stroke={ACC} className="xp-pulse xp-anim" />
+      </g>
+    </Svg>
+  );
+}
+
+/* 11. Цель: земной шар, орбита клиентов и цена */
+function GoalVisual() {
+  return (
+    <Svg label="Земной шар, вокруг клиенты, подписка от 20 долларов">
+      <circle cx={200} cy={146} r={118} fill="none" stroke="#2f2f2f" strokeWidth={1.5} strokeDasharray="6 8" className="xp-spin xp-anim" />
+      <circle cx={200} cy={146} r={86} fill="#121212" stroke="#3a3a3a" strokeWidth={2} />
+      <ellipse cx={200} cy={146} rx={86} ry={32} fill="none" stroke="#2c2c2c" strokeWidth={1.5} />
+      <ellipse cx={200} cy={146} rx={34} ry={86} fill="none" stroke="#2c2c2c" strokeWidth={1.5} />
+      <line x1={114} y1={146} x2={286} y2={146} stroke="#2c2c2c" strokeWidth={1.5} />
+      <Globe x={176} y={122} size={48} stroke={ACC} />
+      <g className="xp-spin xp-anim" style={{ animationDuration: "20s" }}>
+        {[0, 1, 2, 3, 4, 5].map((i) => {
+          const a = (i / 6) * Math.PI * 2;
+          const cx = Math.round((200 + Math.cos(a) * 118) * 100) / 100;
+          const cy = Math.round((146 + Math.sin(a) * 118) * 100) / 100;
+          return (
+            <g key={i}>
+              <circle cx={cx} cy={cy} r={13} fill="#1a1a1a" stroke={ACC} strokeWidth={1.5} />
+              <circle cx={cx} cy={cy} r={4} fill={ACC} />
+            </g>
+          );
+        })}
+      </g>
+      <g className="xp-float xp-anim">
+        <rect x={92} y={266} width={216} height={44} rx={22} fill={ACC} />
+        <Coins x={110} y={278} size={20} stroke="#0a0a0a" />
+        <Txt x={140} y={294} size={17} fill="#0a0a0a" weight={700}>
+          подписка от $20
+        </Txt>
+      </g>
+    </Svg>
+  );
+}
+
+export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
+  title: TitleVisual,
+  context: ContextVisual,
+  problem: ProblemVisual,
+  backing: BackingVisual,
+  avatar: AvatarVisual,
+  cuts: CutsVisual,
+  trends: TrendsVisual,
+  codewords: CodewordsVisual,
+  weekly: WeeklyVisual,
+  neural: NeuralVisual,
+  goal: GoalVisual,
+};
