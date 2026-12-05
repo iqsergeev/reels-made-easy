@@ -30,6 +30,7 @@ import {
 } from "@/lib/hook-text";
 import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
 import { SCENARIO_TEXT_MAX, splitScenarioText } from "@/lib/scenario-samples";
+import { ScenarioTextOverlay } from "@/components/cabinet/ScenarioTextOverlay";
 import {
   getWorkshopScenario,
   makeScenarioDrafts,
@@ -913,16 +914,7 @@ function DraftPreview({
         </span>
       )}
       {text && draft.style === "scenario" ? (
-        <div className="absolute inset-x-1 top-1/2 flex -translate-y-1/2 flex-col gap-0.5">
-          {splitScenarioText(text).map((p, i) => (
-            <div
-              key={i}
-              className="line-clamp-3 rounded-sm bg-white px-0.5 py-px text-center text-[6px] font-semibold leading-tight text-black sm:text-[7px]"
-            >
-              {p}
-            </div>
-          ))}
-        </div>
+        <ScenarioTextOverlay paragraphs={splitScenarioText(text)} />
       ) : text ? (
         <div className="absolute inset-x-1 top-1/2 -translate-y-1/2 rounded bg-black/55 p-1 text-center text-[9px] font-semibold leading-tight text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)] sm:text-[10px]">
           {hookForVideo(text)}

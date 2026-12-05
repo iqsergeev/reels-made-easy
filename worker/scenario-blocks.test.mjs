@@ -6,12 +6,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   FRAME_HEIGHT,
+  SCENARIO_BLOCK_GAP,
   SCENARIO_BLOCK_MAX_HEIGHT,
+  SCENARIO_OVERLAY_ALIGN,
   buildRenderArgs,
   buildScenarioBlocksFilter,
   scenarioBlocksPlacement,
   scenarioParagraphs,
+  scenarioTextXExpr,
 } from "./overlay.mjs";
+import { layoutScenarioPreview, SCENARIO_STACK_Y_SHIFT_RATIO } from "./scenario-layout.mjs";
 import { musicMixArgs, parseMediaProbe, mixMusic, probeMedia } from "./music-mix.mjs";
 import { embedCaption, embedVideoUrl, frameArgs } from "./scenario-collector.mjs";
 
@@ -27,17 +31,49 @@ describe("scenario paragraphs on the video", () => {
     expect(scenarioParagraphs({ hook_text: "x" })).toEqual([]);
   });
 
-  it("stacks three separate plates in the middle of the frame, top to bottom", () => {
+  it("stacks three separate plates in the left column, a little below center", () => {
     const placed = scenarioBlocksPlacement(P);
     expect(placed.blocks).toHaveLength(3);
-    expect(placed.fontsize).toBe(44);
+    expect(placed.align).toBe("right");
+    expect(placed.align).toBe(SCENARIO_OVERLAY_ALIGN);
     expect(placed.total).toBeLessThanOrEqual(SCENARIO_BLOCK_MAX_HEIGHT);
     const centers = placed.blocks.map((b) => b.center);
     expect(centers[0]).toBeLessThan(centers[1]);
     expect(centers[1]).toBeLessThan(centers[2]);
     expect(centers[0]).toBeGreaterThan(0);
     expect(centers[2]).toBeLessThan(FRAME_HEIGHT);
+    const mid = (centers[0] + centers[2]) / 2;
+    expect(mid).toBeGreaterThan(FRAME_HEIGHT / 2);
+    expect(SCENARIO_BLOCK_GAP).toBe(14);
+    expect(SCENARIO_STACK_Y_SHIFT_RATIO).toBe(0.05);
     expect(placed.blocks.map((b) => b.lines.join(" "))).toEqual(P);
+  });
+
+  it("switches A (right) and B (left) with one align option", () => {
+    const right = scenarioTextXExpr("right");
+    const left = scenarioTextXExpr("left");
+    expect(right).toMatch(/-text_w$/);
+    expect(left).toMatch(/^\d+$/);
+    expect(Number(left)).toBeLessThan(200);
+    const a = layoutScenarioPreview(P, { align: "right" });
+    const b = layoutScenarioPreview(P, { align: "left" });
+    expect(a.align).toBe("right");
+    expect(b.align).toBe("left");
+    expect(a.blocks[0].x).toBeGreaterThan(b.blocks[0].x);
+    expect(a.blocks.map((x) => x.lines)).toEqual(b.blocks.map((x) => x.lines));
+    // Правые края A совпадают, левые края B совпадают.
+    const aRights = a.blocks.map((x) => x.x + x.w);
+    const bLefts = b.blocks.map((x) => x.x);
+    expect(new Set(aRights).size).toBe(1);
+    expect(new Set(bLefts).size).toBe(1);
+  });
+
+  it("preview layout matches worker placement without font metrics", () => {
+    const preview = layoutScenarioPreview(P);
+    const placed = scenarioBlocksPlacement(P);
+    expect(preview.fontsize).toBe(placed.fontsize);
+    expect(preview.blocks.map((b) => b.lines)).toEqual(placed.blocks.map((b) => b.lines));
+    expect(preview.blocks.map((b) => b.center)).toEqual(placed.blocks.map((b) => b.center));
   });
 
   it("one plate per paragraph in the ffmpeg filter (ffmpeg 5.1 options only)", () => {
@@ -47,6 +83,10 @@ describe("scenario paragraphs on the video", () => {
     expect(filter.match(/box=1/g)).toHaveLength(3);
     expect(filter).not.toMatch(/text_align|y_align|boxw=/);
     expect(filter).toContain("boxcolor=white@1");
+    expect(filter).toContain(`x=${scenarioTextXExpr("right")}`);
+    expect(filter).not.toContain("x=(w-text_w)/2");
+    const leftFilter = buildScenarioBlocksFilter({ fontFile: "/f.ttf", blocks, fontsize: placed.fontsize, align: "left" });
+    expect(leftFilter).toContain(`x=${scenarioTextXExpr("left")}`);
   });
 });
 
