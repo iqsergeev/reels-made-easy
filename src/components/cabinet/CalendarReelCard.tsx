@@ -53,6 +53,7 @@ import { AddonPostPrompt } from "./AddonPostPrompt";
 import { usePublishAccess } from "./publish-access-context";
 import { lockedNetworks, withoutLocked } from "@/lib/account-addons";
 import { useReelsModeDefault } from "./reels-mode-context";
+import { useResolvedVideoOptions } from "./VideoOptionsPicker";
 import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
 import type { InstagramReelsSetting } from "@/lib/instagram-trial";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -161,7 +162,14 @@ export function CalendarReelCard({
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [musicNeedFacebook, setMusicNeedFacebook] = useState(false);
-  const reelsDefault = useReelsModeDefault();
+  const accountReelsDefault = useReelsModeDefault();
+  const ownVideo = useResolvedVideoOptions(item.videoOptions);
+  // Режим выхода: свой выбор ролика («Цех»), иначе значение аккаунта.
+  const reelsDefault = accountReelsDefault
+    ? item.videoOptions?.mode
+      ? { mode: ownVideo.mode, graduation: ownVideo.graduation }
+      : accountReelsDefault
+    : undefined;
   const deleteBlocked = calendarDeleteBlock(item.publishStatus);
   const networks = connected ?? { instagram: null, tiktok: null };
   const visibleCaption = stripLeadingHook(item.caption, item.hook);

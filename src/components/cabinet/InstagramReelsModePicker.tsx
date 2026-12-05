@@ -24,6 +24,7 @@ export function InstagramReelsModePicker({
 }) {
   const t = useT();
   const options: { mode: InstagramReelsMode; title: string; hint: string }[] = [
+    { mode: "reels", title: t.reelsMode.reels, hint: t.reelsMode.reelsHint },
     { mode: "feed", title: t.reelsMode.feed, hint: t.reelsMode.feedHint },
     { mode: "trial", title: t.reelsMode.trial, hint: t.reelsMode.trialHint },
   ];

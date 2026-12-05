@@ -215,7 +215,6 @@ export type Screen =
   | "done"
   | "memes"
   | "calendar"
-  | "profile"
   /** «Ниша»: страница свободного профиля (?section=niche, старый ?section=direction тоже работает). */
   | "niche"
   /** «Кодовые слова»: боты по кодовым словам (?section=keywords). */

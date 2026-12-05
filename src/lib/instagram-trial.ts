@@ -5,8 +5,13 @@
  * Graph API: trial_params.graduation_strategy у контейнера REELS. Чистые помощники без сети.
  */
 
+/** Режимы, которые можно сохранить на аккаунте (общее значение по умолчанию). */
 export const INSTAGRAM_REELS_MODES = ["feed", "trial"] as const;
-export type InstagramReelsMode = (typeof INSTAGRAM_REELS_MODES)[number];
+/**
+ * Режим выхода ролика: «Основная лента», «Пробный» и «Reels» (только вкладка Reels, shareToFeed: false).
+ * «Reels» выбирают только у конкретного ролика (1.183), на аккаунте он не хранится.
+ */
+export type InstagramReelsMode = (typeof INSTAGRAM_REELS_MODES)[number] | "reels";
 
 /** MANUAL - переносишь в основную ленту сам в приложении; SS_PERFORMANCE - Instagram переносит сам, если ролик зашёл. */
 export const TRIAL_GRADUATIONS = ["SS_PERFORMANCE", "MANUAL"] as const;

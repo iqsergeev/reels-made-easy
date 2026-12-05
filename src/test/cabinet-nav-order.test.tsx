@@ -1,5 +1,5 @@
 import { cleanup, render, screen } from "@testing-library/react";
-import { BarChart3, Bot, CalendarDays, Compass, Library, MessageCircle, MessageSquareText, Share2, UserCog, Wand2 } from "lucide-react";
+import { BarChart3, Bot, CalendarDays, Compass, Library, MessageCircle, MessageSquareText, Share2, Wand2 } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CabinetSidebar, groupSidebarItems, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { LangProvider } from "@/lib/i18n";
@@ -24,7 +24,6 @@ function items(admin: boolean): SidebarItem[] {
     { id: "direction", label: "Направление", icon: Compass, active: false, onSelect: vi.fn(), group: settings },
     { id: "keywords", label: "Кодовые слова", icon: MessageSquareText, active: false, onSelect: vi.fn(), group: settings },
     { id: "socials", label: "Социальные сети", icon: Share2, active: false, onSelect: vi.fn(), group: settings },
-    { id: "profile", label: "Режимы", icon: UserCog, active: false, onSelect: vi.fn(), group: settings },
   );
   return list;
 }
@@ -43,7 +42,7 @@ describe("порядок меню кабинета", () => {
     expect(groups.map((g) => [g.label ?? null, g.items.map((i) => i.id)])).toEqual([
       [null, ["chat"]],
       [production, ["studio", "library", "calendar", "stats"]],
-      [settings, ["direction", "keywords", "socials", "profile"]],
+      [settings, ["direction", "keywords", "socials"]],
     ]);
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -61,7 +60,6 @@ describe("порядок меню кабинета", () => {
       "direction",
       "keywords",
       "socials",
-      "profile",
     ]);
   });
 
@@ -70,7 +68,7 @@ describe("порядок меню кабинета", () => {
     expect(groups.map((g) => [g.label ?? null, g.items.map((i) => i.id)])).toEqual([
       [null, ["chat"]],
       [production, ["studio", "agent", "library", "calendar", "stats"]],
-      [settings, ["direction", "keywords", "socials", "profile"]],
+      [settings, ["direction", "keywords", "socials"]],
     ]);
     render(
       <LangProvider initialLang="ru" initialSource="saved">
@@ -89,7 +87,6 @@ describe("порядок меню кабинета", () => {
       "direction",
       "keywords",
       "socials",
-      "profile",
     ]);
   });
 });

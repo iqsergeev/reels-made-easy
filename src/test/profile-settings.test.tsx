@@ -98,13 +98,13 @@ afterEach(() => {
 });
 
 describe("cabinet navigation", () => {
-  it("has five tabs: Chat, Studio, Library, Statistics and Profile", () => {
-    expect(SECTIONS.map((s) => s.id)).toEqual(["chat", "start", "calendar", "stats", "profile"]);
+  it("has four tabs: Chat, Studio, Library and Statistics (no «Режимы»)", () => {
+    expect(SECTIONS.map((s) => s.id)).toEqual(["chat", "start", "calendar", "stats"]);
     const onGo = vi.fn();
-    wrap(<CabinetTabBar screen="profile" onGo={onGo} queue={null} />);
+    wrap(<CabinetTabBar screen="stats" onGo={onGo} queue={null} />);
     const buttons = screen.getAllByRole("button");
-    expect(buttons.map((b) => b.textContent)).toEqual(["Чат", "Цех", "Библиотека", "Статистика", "Режимы"]);
-    expect(buttons[4]).toHaveAttribute("aria-current", "page");
+    expect(buttons.map((b) => b.textContent)).toEqual(["Чат", "Цех", "Библиотека", "Статистика"]);
+    expect(buttons[3]).toHaveAttribute("aria-current", "page");
     fireEvent.click(buttons[2]!);
     expect(onGo).toHaveBeenCalledWith("calendar");
   });
@@ -346,7 +346,6 @@ describe("profile sections helpers", () => {
     };
     for (const d of [ru, en]) {
       walk(d.profile);
-      walk(d.nav.profile);
       walk(d.settings.title);
       walk(d.settings.lead);
       walk(d.settings.back);

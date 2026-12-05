@@ -1,4 +1,4 @@
-import { BarChart3, Library, MessageCircle, UserCog, Wand2, type LucideIcon } from "lucide-react";
+import { BarChart3, Library, MessageCircle, Wand2, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Screen } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
@@ -28,20 +28,18 @@ export function isReelsScreen(screen: Screen) {
  *  Подписи — в словаре (t.nav[key]): одна и та же для меню и нижней панели. */
 export const SECTIONS: {
   id: Screen;
-  key: "chat" | "reels" | "library" | "stats" | "profile";
+  key: "chat" | "reels" | "library" | "stats";
   icon: LucideIcon;
 }[] = [
   { id: "chat", key: "chat", icon: MessageCircle },
   { id: REELS_TAB, key: "reels", icon: Wand2 },
   { id: "calendar", key: "library", icon: Library },
   { id: "stats", key: "stats", icon: BarChart3 },
-  { id: "profile", key: "profile", icon: UserCog },
 ];
 
 /** «Студия» подсвечена и пока идёт монтаж, и когда ролики готовы. */
 function isActive(section: Screen, screen: Screen) {
   if (section === screen) return true;
-  if (section === "profile" && (screen === "settings" || screen === "subscription")) return true;
   return section === REELS_TAB && isReelsScreen(screen);
 }
 
