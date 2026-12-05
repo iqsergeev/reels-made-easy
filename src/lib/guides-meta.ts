@@ -99,14 +99,14 @@ export const FAQ_COPY: Record<GuideLang, { title: string; h1: string; descriptio
     h1: "Вопросы и ответы про xReels",
     description:
       "Что такое xReels, как он собирает Reels из видео в галерее, в какие соцсети публикует, безопасно ли это и сколько стоит.",
-    lead: "xReels (X Reels, икс рилс) - онлайн-сервис, который собирает готовые Reels из видео в твоей галерее: пишет хуки под твою нишу и публикует ролики по календарю. Ниже - ответы на частые вопросы.",
+    lead: "xReels - онлайн-сервис, который собирает готовые Reels из видео в твоей галерее: пишет хуки под твою нишу и публикует ролики по календарю. Ниже - ответы на частые вопросы.",
   },
   en: {
     title: "xReels FAQ - a service for Reels and short videos",
     h1: "xReels: questions and answers",
     description:
       "What xReels is, how it builds Reels from your camera roll, which networks it posts to, whether it is safe and how much it costs.",
-    lead: "xReels (X Reels) is an online service that builds ready Reels from videos in your camera roll: it writes hooks for your niche and posts reels on a schedule. Answers to common questions below.",
+    lead: "xReels is an online service that builds ready Reels from videos in your camera roll: it writes hooks for your niche and posts reels on a schedule. Answers to common questions below.",
   },
 };
 

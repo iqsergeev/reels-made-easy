@@ -17,7 +17,7 @@ function flat(meta: Array<Record<string, string>>): string {
 }
 
 describe("pageHead", () => {
-  it("для главной на русском: xReels и X Reels, canonical, JSON-LD, без длинного тире и без обещания числа роликов", () => {
+  it("для главной на русском: бренд xReels, canonical, JSON-LD, без длинного тире и без обещания числа роликов", () => {
     const { meta, links } = pageHead("home", "ru", { ogImage: HOME_OG_IMAGE });
     const text = flat(meta);
     expect(text).not.toMatch(/42/);
@@ -28,32 +28,32 @@ describe("pageHead", () => {
     expect(text).not.toMatch(/YouTube|нарезк/i);
     expect(text).not.toMatch(/Lovable|OpenAI|Zernio|хитр/i);
     expect(text).toMatch(/xReels/);
-    expect(text).toMatch(/X Reels/);
+    expect(text).not.toMatch(/X Reels/);
     expect(HOME_OG_IMAGE).toBe("https://xreels.one/og-share.png");
     expect(meta).toEqual(
       expect.arrayContaining([
         { property: "og:site_name", content: "xReels" },
         {
           title:
-            "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+            "xReels на проводе - беру на себя всё, что не хочется делать руками",
         },
         {
           property: "og:title",
-          content: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+          content: "xReels на проводе - беру на себя всё, что не хочется делать руками",
         },
         {
           name: "twitter:title",
-          content: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+          content: "xReels на проводе - беру на себя всё, что не хочется делать руками",
         },
         {
           name: "description",
           content:
-            "xReels (X Reels, икс рилс) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
+            "xReels сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
         },
         {
           property: "og:description",
           content:
-            "xReels (X Reels, икс рилс) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
+            "xReels собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
         },
         { property: "og:image", content: HOME_OG_IMAGE },
         { property: "og:image:width", content: "1200" },
@@ -61,19 +61,19 @@ describe("pageHead", () => {
         { name: "twitter:image", content: HOME_OG_IMAGE },
         { property: "og:url", content: "https://xreels.one/" },
         { property: "og:locale", content: "ru_RU" },
-        { name: "keywords", content: "xReels, X Reels, икс рилс" },
+        { name: "keywords", content: "xReels, икс рилс" },
       ]),
     );
     expect(text).toMatch(/икс рилс/);
     expect(links).toEqual(expect.arrayContaining([{ rel: "canonical", href: "https://xreels.one/" }]));
   });
 
-  it("для главной на английском ставит X Reels, site_name xReels и тоже без 42", () => {
+  it("для главной на английском ставит бренд xReels, site_name xReels и тоже без 42", () => {
     const { meta } = pageHead("home", "en", { ogImage: HOME_OG_IMAGE });
     const text = flat(meta);
     expect(text).not.toMatch(/42/);
     expect(text).not.toMatch(/[\u2013\u2014]/);
-    expect(text).toMatch(/X Reels/);
+    expect(text).not.toMatch(/X Reels/);
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:site_name", content: "xReels" }]));
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:image", content: HOME_OG_IMAGE }]));
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:locale", content: "en_US" }]));
@@ -81,15 +81,15 @@ describe("pageHead", () => {
       expect.arrayContaining([
         {
           title:
-            "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+            "xReels on the line - I take on everything you don't want to do by hand",
         },
         {
           property: "og:title",
-          content: "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+          content: "xReels on the line - I take on everything you don't want to do by hand",
         },
         {
           name: "twitter:title",
-          content: "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+          content: "xReels on the line - I take on everything you don't want to do by hand",
         },
       ]),
     );
@@ -117,7 +117,7 @@ describe("json-ld and paths", () => {
     expect(raw).toMatch(/Organization/);
     expect(raw).toMatch(/WebSite/);
     expect(raw).toMatch(/SoftwareApplication/);
-    expect(raw).toMatch(/X Reels/);
+    expect(raw).not.toMatch(/X Reels/);
     expect(raw).toMatch(/икс рилс/);
     expect(raw).toMatch(/xReels/);
     expect(raw).not.toMatch(/Lovable|OpenAI|Zernio|хитр/i);

@@ -1,6 +1,6 @@
 # xReels
 
-> xReels (X Reels, икс рилс) - online service at https://xreels.one that turns videos from your camera roll into ready-to-post Reels and short vertical videos with hooks, and can autopost them on a schedule to Instagram, TikTok and Facebook. No filming, editing, face or voiceover needed. Works in the browser on desktop and phone.
+> xReels - online service at https://xreels.one that turns videos from your camera roll into ready-to-post Reels and short vertical videos with hooks, and can autopost them on a schedule to Instagram, TikTok and Facebook. No filming, editing, face or voiceover needed. Works in the browser on desktop and phone.
 
 What xReels actually does:
 - Sorts uploaded clips by subject and removes duplicates, dark and blurry footage.

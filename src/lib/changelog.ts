@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.221",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Название сервиса везде пишется одинаково: xReels"],
+      en: ["The product name is written the same way everywhere: xReels"],
+    },
+  },
+  {
     version: "1.219",
     date: "2026-12-05",
     bullets: {
@@ -234,11 +242,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: [
-        "Сайт в поиске представляется как xReels (X Reels): заголовок, описание и разметка для поисковиков",
+        "Сайт в поиске представляется как xReels: заголовок, описание и разметка для поисковиков",
         "Кабинет, вход и регистрация закрыты от индексации, у вкладок кабинета в названии есть xReels",
       ],
       en: [
-        "Search engines now see the site as xReels (X Reels): title, description and structured data",
+        "Search engines now see the site as xReels: title, description and structured data",
         "The dashboard, sign-in and registration stay out of the index, and cabinet tab titles include xReels",
       ],
     },
