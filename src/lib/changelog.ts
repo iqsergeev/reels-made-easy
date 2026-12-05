@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.196",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В английской версии кабинета везде xReels - старого названия Hitrye Reels больше нет"],
+      en: ["The English dashboard now says xReels everywhere - the old name Hitrye Reels is gone"],
+    },
+  },
+  {
     version: "1.195",
     date: "2026-12-05",
     bullets: {
