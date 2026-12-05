@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.202",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Меню кабинета больше не прыгает, когда открываешь «Чат» и листаешь пункты вниз"],
+      en: ["The cabinet menu no longer jumps when you open Chat and scroll the list down"],
+    },
+  },
+  {
     version: "1.201",
     date: "2026-12-05",
     bullets: {

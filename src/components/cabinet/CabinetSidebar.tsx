@@ -236,7 +236,7 @@ export function CabinetSidebar({
   // возвращается на кнопку меню.
   useEffect(() => {
     if (!drawer) return;
-    dialogRef.current?.focus();
+    dialogRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setDrawer(false);
     };
@@ -246,18 +246,20 @@ export function CabinetSidebar({
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
-      openRef.current?.focus();
+      openRef.current?.focus({ preventScroll: true });
     };
   }, [drawer]);
 
   return (
     <>
-      {/* Компьютер: панель во всю высоту экрана, прилипает при прокрутке. */}
+      {/* Компьютер: панель во всю высоту оболочки кабинета. */}
+      {/* Высота - как у оболочки кабинета (flex h-[var(--vvh)]), без sticky и 100dvh:
+          иначе на iOS панель съезжает, когда после «Чата» меняется визуальная высота окна. */}
       <aside
         data-testid="cabinet-sidebar"
         data-collapsed={collapsed ? "true" : "false"}
         className={cn(
-          "sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-border bg-background py-3 transition-[width] duration-200 lg:flex",
+          "z-40 hidden h-full min-h-0 shrink-0 flex-col border-r border-border bg-background py-3 transition-[width] duration-200 lg:flex",
           collapsed ? "w-[64px] items-center px-3" : "w-[264px] px-3",
         )}
       >
@@ -275,7 +277,7 @@ export function CabinetSidebar({
             {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden="true" /> : <PanelLeftClose className="size-[18px]" aria-hidden="true" />}
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]">
           <NavList items={items} collapsed={collapsed} />
         </div>
         <div className={cn("mt-3 flex flex-col gap-3 border-t border-border pt-3", collapsed && "items-center")}>
@@ -300,7 +302,9 @@ export function CabinetSidebar({
         {brand("header")}
       </div>
       {drawer && (
-        <div className="fixed inset-0 z-[90] lg:hidden" data-testid="cabinet-drawer">
+        <div className="absolute inset-0 z-[90] lg:hidden" data-testid="cabinet-drawer">
+          {/* absolute, не fixed: иначе на iOS шторка привязана к visualViewport и прыгает,
+              когда после «Чата» листаешь пункты и прячется адресная строка. */}
           <button
             type="button"
             aria-label={t.nav.closeMenu}
@@ -314,7 +318,7 @@ export function CabinetSidebar({
             aria-modal="true"
             aria-label={t.nav.sections}
             tabIndex={-1}
-            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
+            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col overflow-hidden border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
           >
             <div className="mb-4 flex items-center justify-between pl-2">
               {brand("drawer", () => setDrawer(false))}
@@ -331,7 +335,7 @@ export function CabinetSidebar({
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]">
               <NavList items={items.filter((it) => !it.mobileHidden)} collapsed={false} onPicked={() => setDrawer(false)} />
             </div>
             <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
