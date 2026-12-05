@@ -626,10 +626,10 @@ function drawMobileScene(ctx: CanvasRenderingContext2D, t: number, materials: Sc
   text(ctx, countLabel(backN, copy.backOne, copy.backFew, copy.backMany), 534, 42, 20, INK, 700, "center");
   text(ctx, copy.backsSub, 534, 60, 9, MUTED, 500, "center");
 
-  chevrons(ctx, 360, 210);
+  chevrons(ctx, 360, 230);
 
   const machineX = 360;
-  const machineY = 328;
+  const machineY = 430;
 
   const intake: IntakeSprite[] = [];
   const [mobFirst, mobLast] = intakeRange(t, total);
@@ -689,20 +689,20 @@ function drawMobileScene(ctx: CanvasRenderingContext2D, t: number, materials: Sc
   ctx.restore();
 
   drawMobileMachine(ctx, machineX, machineY, t, total, copy);
-  chevrons(ctx, 360, 424);
+  chevrons(ctx, 360, 560);
 
   const cols = 6;
   const rows = 4;
   const capacity = cols * rows;
-  const cardW = 88;
-  const cardH = 124;
-  const rowStep = cardH * 0.4;
-  const gridLeft = 28;
-  const gridTop = 468;
+  const cardW = 96;
+  const cardH = 152;
+  const rowStep = 136;
+  const gridLeft = 42;
+  const gridTop = 600;
   const first = Math.max(0, arrived - capacity);
   if (arrived === 0) {
     for (let j = 0; j < cols; j += 1) {
-      box(ctx, gridLeft + j * (cardW + 10), gridTop, cardW, cardH, 10, "#efefef");
+      box(ctx, gridLeft + j * (cardW + 12), gridTop, cardW, cardH, 10, "#efefef");
     }
   }
   for (let i = first; i < arrived; i += 1) {
@@ -712,7 +712,7 @@ function drawMobileScene(ctx: CanvasRenderingContext2D, t: number, materials: Sc
     const settle = ease(q);
     const col = local % cols;
     const row = Math.floor(local / cols);
-    const tx = gridLeft + col * (cardW + 10) + cardW / 2;
+    const tx = gridLeft + col * (cardW + 12) + cardW / 2;
     const ty = gridTop + row * rowStep + cardH / 2;
     const x = mix(machineX, tx, settle);
     const y = mix(machineY + 80, ty, settle);
