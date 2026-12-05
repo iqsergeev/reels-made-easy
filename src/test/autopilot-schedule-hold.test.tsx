@@ -90,7 +90,7 @@ describe("медиаплан: метка у даты, пока автопило�
     expect(notes.length).toBeGreaterThan(0);
     for (const n of notes) expect(n).toHaveTextContent(ru.mediaplan.holdLabel);
     expect(screen.queryByTestId("mediaplan-hold-locked")).toBeNull();
-    expect(ru.mediaplan.holdLabel).toBe("Опубликуется после включения автопилота");
+    expect(ru.mediaplan.holdLabel).toBe("Опубликуется после включения автопилота публикации");
   });
 
   it("закрыт: рядом подсказка про условия", () => {

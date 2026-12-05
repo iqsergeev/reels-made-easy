@@ -22,6 +22,8 @@ export function calendarEditBlock(
 ): CalendarEditBlock | null {
   if (item.publishStatus === "published") return "published";
   if ((LOCKED_PUBLISH_STATUSES as readonly string[]).includes(item.publishStatus)) return "scheduled";
+  // Ролик без слота (ждёт проверки в «Цехе» или «Ещё не в плане») править можно.
+  if (!item.scheduledFor) return null;
   const when = Date.parse(item.scheduledFor);
   const nowMs = typeof now === "number" ? now : now.getTime();
   if (!Number.isFinite(when) || when <= nowMs) return "past";

@@ -48,6 +48,9 @@ import { StartStep, type UploadedClip } from "@/components/cabinet/StartStep";
 import { HookPreview } from "@/components/cabinet/HookPreview";
 import { saveCodeWord } from "@/lib/hook-preview.functions";
 import { deleteCalendarReel } from "@/lib/calendar-reel.functions";
+import { approveReel, setAutoApprove } from "@/lib/reel-approval.functions";
+import { setReelVideoOptions } from "@/lib/workshop-drafts.functions";
+import { saveCalendarReelCaption } from "@/lib/calendar-caption.functions";
 import { getReelViews } from "@/lib/reel-views.functions";
 import { saveBrief } from "@/lib/brief.functions";
 import {
@@ -340,6 +343,9 @@ function CabinetPage() {
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
   const [calendarCaptionEditable, setCalendarCaptionEditable] = useState(false);
+  /** Подтверждение в «Цехе» (0061): false - миграции нет, всё как раньше. */
+  const [approvalPersistable, setApprovalPersistable] = useState(false);
+  const [autoApproveOn, setAutoApproveOn] = useState(false);
   const [calendarRewardEditable, setCalendarRewardEditable] = useState(false);
   /** Вернулись с OAuth Instagram: из онбординга или «Настроек профиля». */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
@@ -506,6 +512,10 @@ function CabinetPage() {
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
   const removeCalendarReel = useServerFn(deleteCalendarReel);
+  const approveOutput = useServerFn(approveReel);
+  const storeAutoApprove = useServerFn(setAutoApprove);
+  const storeReelCaption = useServerFn(saveCalendarReelCaption);
+  const saveVideoOptions = useServerFn(setReelVideoOptions);
   const loadReelViews = useServerFn(getReelViews);
   const publishReels = useServerFn(publishOutputs);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -1277,6 +1287,8 @@ function CabinetPage() {
         setPostingSlots(st.postingSlots);
         setPostingSlotsEditable(st.postingSlotsEditable);
         setCalendarCaptionEditable(st.calendarCaptionEditable);
+        setApprovalPersistable(Boolean(st.approvalPersistable));
+        setAutoApproveOn(Boolean(st.autoApprove));
         setCalendarRewardEditable(st.calendarRewardEditable);
         setGalleryAutopilotOn(Boolean(st.galleryAutopilot));
         setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
@@ -1821,7 +1833,7 @@ function CabinetPage() {
     onOpenAddons: (network) => openProfile(network),
   };
 
-  /** Публикация одного ролика: карточка «Библиотеки» («Опубликовать сейчас») и «Подтвердить» в «Цехе» (на слот). */
+  /** Публикация одного ролика: карточка «Медиаплана» («Опубликовать сейчас»). «Подтвердить» в «Цехе» не публикует. */
   const publishOne = async ({
     id,
     batchId,
@@ -1857,7 +1869,12 @@ function CabinetPage() {
     }
     return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
   };
-  const publishFromWorkshop = publishOne;
+
+  /** «Библиотека» и «Медиаплан» видят только подтверждённые в «Цехе» ролики (0061). */
+  const approvedItems = useMemo(
+    () => calendarItems.filter((it) => it.approved !== false),
+    [calendarItems],
+  );
 
   const connectedHandles: HandleAccount[] = uniqueHandles([
     ...(instagram?.username
@@ -2415,14 +2432,43 @@ function CabinetPage() {
                           activeBatches={activeBatches.length}
                           batches={activeBatches}
                           items={calendarItems}
-                          connected={{
-                            instagram,
-                            tiktok,
-                            facebook: facebook ? { username: facebook.pageName } : null,
+                          onApprove={async (id) => {
+                            const res = await approveOutput({ data: { outputId: id } });
+                            if (res.ok) {
+                              setCalendarItems((list) =>
+                                list.map((it) => (it.id === id ? { ...it, approved: true } : it)),
+                              );
+                              void refresh(false);
+                            }
+                            return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
                           }}
-                          music={musicApi}
-                          onPublish={publishFromWorkshop}
-                          onOpenSocials={() => openProfile("instagram")}
+                          onSaveCaption={async ({ id, caption, codeWord, reward }) => {
+                            const res = await storeReelCaption({
+                              data: { outputId: id, caption, codeWord, reward },
+                            });
+                            if (!res.ok) return { ok: false as const, error: res.error };
+                            setCalendarItems((list) =>
+                              list.map((it) =>
+                                it.id === id
+                                  ? { ...it, caption: res.caption, codeWord: res.codeWord, reward: res.reward }
+                                  : it,
+                              ),
+                            );
+                            return { ok: true as const, caption: res.caption };
+                          }}
+                          captionEditable={calendarCaptionEditable}
+                          {...(approvalPersistable
+                            ? {
+                                autoApprove: {
+                                  enabled: autoApproveOn,
+                                  onChange: async (on: boolean) => {
+                                    const res = await storeAutoApprove({ data: { enabled: on } });
+                                    if (res.ok) setAutoApproveOn(res.enabled);
+                                    return res.ok;
+                                  },
+                                },
+                              }
+                            : {})}
                           onOpenLibrary={() => {
                             setLibraryTab("ready");
                             go("calendar", "ready");
@@ -2644,8 +2690,18 @@ function CabinetPage() {
                               window.history.replaceState(window.history.state, "", url);
                             }
                           }}
-                          items={calendarItems}
+                          items={approvedItems}
                           autopostActive={autopostActive}
+                          saveVideoOptions={saveVideoOptions}
+                          onVideoOptionsSaved={(id, options) =>
+                            setCalendarItems((list) =>
+                              list.map((it) => {
+                                if (it.id !== id) return it;
+                                const { videoOptions: _old, ...rest } = it;
+                                return options ? { ...rest, videoOptions: options } : rest;
+                              }),
+                            )
+                          }
                           subscriptionExpiresAt={subscriptionExpiresAt}
                           username={instagram?.username ?? ""}
                           accounts={connectedHandles}

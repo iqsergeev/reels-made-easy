@@ -162,6 +162,12 @@ export async function autoScheduleFreshOutputs(p: {
   if (!key) return { scheduled, skipped: p.outputIds.length };
   // Автопилот выключен или закрыт (autopilot_unlocked): ролики остаются в календаре, в Zernio не уходят.
   if (!(await autopilotAllowsPublishing(p.admin, p.userId))) return { scheduled, skipped: p.outputIds.length };
+  // Автопилот публикации берёт только подтверждённые в «Цехе» ролики (0061).
+  const { filterApprovedOutputIds } = await import("./reel-approval");
+  const approvedIds = await filterApprovedOutputIds(p.admin, p.outputIds);
+  skipped += p.outputIds.length - approvedIds.length;
+  if (!approvedIds.length) return { scheduled, skipped };
+  p = { ...p, outputIds: approvedIds };
 
   const { data: profile } = await p.admin
     .from("profiles")

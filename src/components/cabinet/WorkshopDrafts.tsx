@@ -53,13 +53,14 @@ import {
   type WorkshopDraft,
 } from "@/lib/workshop-drafts";
 import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions";
-import type { ConnectedNetworks } from "@/lib/publish-targets";
-import type { InstagramMusicApi } from "@/lib/instagram-music";
-import { workshopReels } from "@/lib/workshop-stages";
+import { recentApprovedCount, workshopReels } from "@/lib/workshop-stages";
+import { Switch } from "@/components/ui/switch";
 import { BackingThumb } from "./BackingThumb";
-import { WorkshopReelsList, type WorkshopPublish } from "./WorkshopReelsList";
-import { VideoOptionsPicker, useVideoSummary } from "./VideoOptionsPicker";
-import type { VideoOptions } from "@/lib/video-mode";
+import {
+  WorkshopReelsList,
+  type WorkshopApprove,
+  type WorkshopSaveCaption,
+} from "./WorkshopReelsList";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 
 /**
@@ -80,11 +81,11 @@ export function WorkshopDrafts({
   onMade,
   batches = [],
   items = [],
-  connected = NO_NETWORKS,
-  onPublish,
-  onOpenSocials,
+  onApprove,
+  onSaveCaption,
+  captionEditable = true,
+  autoApprove,
   onOpenLibrary,
-  music,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
@@ -103,14 +104,16 @@ export function WorkshopDrafts({
   onMade?: (() => void) | undefined;
   /** Партии в работе (очередь / монтаж) - для карточек «Производится». */
   batches?: readonly CabinetBatch[];
-  /** Собранные ролики (календарь кабинета) - для карточек «Готов к подтверждению» / «Подтверждён». */
+  /** Собранные ролики кабинета - для карточек «Ждёт проверки» и строки «ушло в Библиотеку». */
   items?: readonly CabinetCalendarItem[];
-  connected?: ConnectedNetworks;
-  /** «Подтвердить» - тот же publishOutputs, что в «Библиотеке», на слот расписания. */
-  onPublish?: WorkshopPublish | undefined;
-  onOpenSocials?: (() => void) | undefined;
+  /** «Подтвердить»: ролик уходит в «Библиотеку» без публикации (approveReel). */
+  onApprove?: WorkshopApprove | undefined;
+  /** Правка описания готового ролика. */
+  onSaveCaption?: WorkshopSaveCaption | undefined;
+  captionEditable?: boolean;
+  /** Переключатель «Автоподтверждение». Без него (до миграции 0061) не показываем. */
+  autoApprove?: { enabled: boolean; onChange: (on: boolean) => Promise<boolean> } | undefined;
   onOpenLibrary?: (() => void) | undefined;
-  music?: InstagramMusicApi | undefined;
 }) {
   const t = useT();
   const w = t.workshop;
@@ -125,10 +128,10 @@ export function WorkshopDrafts({
   const saveScenario = useServerFn(setWorkshopScenario);
   const makeScenario = useServerFn(makeScenarioDrafts);
 
-  /** Режим выхода и музыка для роликов этой сборки: только то, что человек менял (остальное - значения аккаунта). */
-  const [buildOptions, setBuildOptions] = useState<VideoOptions | null>(null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const optionsSummary = useVideoSummary(buildOptions);
+  /** Подтверждённые в этой сессии: карточка остаётся с пометкой «В библиотеке» и ссылкой. */
+  const [justApproved, setJustApproved] = useState<ReadonlySet<string>>(() => new Set());
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoError, setAutoError] = useState(false);
   const [drafts, setDrafts] = useState<WorkshopDraft[] | null>(null);
   const [state, setState] = useState<"ok" | "load" | "not_ready">("ok");
   const [building, setBuilding] = useState<string[] | null>(null);
@@ -267,7 +270,6 @@ export function WorkshopDrafts({
           ids,
           niche: brief.niche || null,
           lang,
-          ...(buildOptions ? { videoOptions: buildOptions } : {}),
         },
       });
       if (res.drafts) setDrafts(res.drafts);
@@ -404,9 +406,33 @@ export function WorkshopDrafts({
   const failedDrafts = pending.some((d) => d.failed);
   const showDrafts = draftsOpen || failedDrafts;
   const reels = useMemo(
-    () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now() }),
-    [drafts, batches, items],
+    () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }),
+    [drafts, batches, items, justApproved],
   );
+  const recentApproved = useMemo(
+    () => recentApprovedCount(items, Date.now()) - justApproved.size,
+    [items, justApproved],
+  );
+  const approveOne: WorkshopApprove | undefined = onApprove
+    ? async (id) => {
+        const res = await onApprove(id);
+        if (res.ok) setJustApproved((prev) => new Set([...prev, id]));
+        return res;
+      }
+    : undefined;
+  const toggleAutoApprove = async (on: boolean) => {
+    if (!autoApprove || autoBusy) return;
+    setAutoBusy(true);
+    setAutoError(false);
+    try {
+      const ok = await autoApprove.onChange(on);
+      if (!ok) setAutoError(true);
+    } catch {
+      setAutoError(true);
+    } finally {
+      setAutoBusy(false);
+    }
+  };
   const unbuilt = pending.filter((d) => d.status === "draft");
   const buildLabel =
     phase === "writing" ? f.buildWriting : phase === "sending" ? f.buildSending : f.build;
@@ -460,35 +486,6 @@ export function WorkshopDrafts({
         </StepCard>
 
         <StepCard n={3} title={f.step3Title} done={false} testId="workshop-step-build">
-          <div
-            className="mb-3 min-w-0 rounded-xl border border-border bg-background p-3"
-            data-testid="workshop-build-options"
-          >
-            <div className="flex min-w-0 items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[14px] font-semibold leading-tight">{t.videoOptions.buildTitle}</p>
-                <p className="mt-0.5 break-words text-[13px] text-muted-foreground" data-testid="workshop-build-options-summary">
-                  {optionsSummary}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 shrink-0 px-4"
-                aria-expanded={optionsOpen}
-                onClick={() => setOptionsOpen((v) => !v)}
-                data-testid="workshop-build-options-toggle"
-              >
-                {optionsOpen ? t.videoOptions.done : t.videoOptions.change}
-              </Button>
-            </div>
-            {optionsOpen && (
-              <div className="mt-3 border-t border-border pt-3">
-                <VideoOptionsPicker own={buildOptions} onChange={setBuildOptions} disabled={making} idPrefix="build" />
-                <p className="mt-3 text-xs text-muted-foreground">{t.videoOptions.buildHint}</p>
-              </div>
-            )}
-          </div>
           <Button
             ref={buildRef}
             variant="hero"
@@ -554,16 +551,43 @@ export function WorkshopDrafts({
           <LoaderCircle className="size-4 animate-spin" /> {t.nav.loading}
         </div>
       ) : (
-        <WorkshopReelsList
-          reels={reels}
-          pending={pendingPicks}
-          backings={byPath}
-          connected={connected}
-          onPublish={onPublish}
-          onOpenProfile={onOpenSocials}
-          onOpenLibrary={onOpenLibrary}
-          music={music}
-        />
+        <>
+          {autoApprove && (
+            <div
+              className="mt-6 flex min-w-0 items-start justify-between gap-3 rounded-2xl border border-border bg-card p-4"
+              data-testid="workshop-auto-approve"
+            >
+              <label htmlFor="workshop-auto-approve-switch" className="min-w-0 cursor-pointer">
+                <span className="block text-[15px] font-semibold leading-tight">{f.autoApprove}</span>
+                <span className="mt-1 block text-[13px] text-muted-foreground">{f.autoApproveHint}</span>
+                {autoError && (
+                  <span role="alert" className="mt-1 block text-[13px] text-destructive">
+                    {f.autoApproveError}
+                  </span>
+                )}
+              </label>
+              <span className="flex min-h-11 shrink-0 items-center">
+                <Switch
+                  id="workshop-auto-approve-switch"
+                  checked={autoApprove.enabled}
+                  disabled={autoBusy}
+                  onCheckedChange={(on) => void toggleAutoApprove(on)}
+                  data-testid="workshop-auto-approve-switch"
+                />
+              </span>
+            </div>
+          )}
+          <WorkshopReelsList
+            reels={reels}
+            pending={pendingPicks}
+            backings={byPath}
+            onApprove={approveOne}
+            onSaveCaption={onSaveCaption}
+            captionEditable={captionEditable}
+            onOpenLibrary={onOpenLibrary}
+            recentApproved={Math.max(0, recentApproved)}
+          />
+        </>
       )}
 
       {unbuilt.length > 0 && (
@@ -652,7 +676,6 @@ export function WorkshopDrafts({
 
 type MadeDrafts = { error: string; drafts: WorkshopDraft[] };
 
-const NO_NETWORKS: ConnectedNetworks = { instagram: null, tiktok: null };
 
 /** Шаг потока: крупная карточка с номером; пройденный шаг - галочка вместо номера. */
 function StepCard({

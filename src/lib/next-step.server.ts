@@ -1,5 +1,6 @@
 /** Состояние аккаунта для следующего задания помощника. Только сервер; ошибки - null (без задания). */
 import { WORKSHOP_RECENT_MS, outputStage } from "./workshop-stages";
+import { parseCalendarReelKind } from "./calendar-reel-kind";
 import { hasActiveSubscription } from "./subscription";
 import type { AccountFacts } from "./next-step";
 
@@ -60,25 +61,37 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
       const kindById = new Map(
         ((batches.data ?? []) as { id: string; kind?: string | null }[]).map((b) => [b.id, b.kind ?? "regular"]),
       );
-      const out = await db
+      // approved_at (0061): ролик ждёт «Подтвердить» в «Цехе». До миграции - прежний признак.
+      let out = await db
         .from("reel_batch_outputs")
-        .select("batch_id, scheduled_for, publish_status, created_at")
+        .select("batch_id, scheduled_for, publish_status, created_at, approved_at")
         .in("batch_id", ids.slice(0, 200));
+      const approvalColumn = !out.error;
+      if (out.error) {
+        out = await db
+          .from("reel_batch_outputs")
+          .select("batch_id, scheduled_for, publish_status, created_at")
+          .in("batch_id", ids.slice(0, 200));
+      }
       const now = Date.now();
       for (const o of (out.data ?? []) as {
         batch_id: string;
         scheduled_for: string | null;
         publish_status: string | null;
         created_at: string | null;
+        approved_at?: string | null;
       }[]) {
         reels += 1;
-        // Тот же этап, что на карточке «Цеха» (workshop-stages): regular, собран за 72 часа, ещё не в публикации.
+        // Тот же этап, что на карточке «Цеха» (workshop-stages): обычный ролик, ещё не подтверждён.
         const born = Date.parse(o.created_at ?? "");
+        const regular = parseCalendarReelKind(kindById.get(o.batch_id)) === "regular";
         if (
-          kindById.get(o.batch_id) === "regular" &&
-          Number.isFinite(born) &&
-          now - born < WORKSHOP_RECENT_MS &&
-          outputStage({ publishStatus: o.publish_status ?? "none" }) === "ready"
+          regular &&
+          (approvalColumn
+            ? !o.approved_at && !o.scheduled_for
+            : Number.isFinite(born) &&
+              now - born < WORKSHOP_RECENT_MS &&
+              outputStage({ publishStatus: o.publish_status ?? "none" }) === "ready")
         )
           toApprove += 1;
         if (o.publish_status === "published") published += 1;

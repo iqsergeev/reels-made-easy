@@ -114,6 +114,8 @@ export type CalendarReelCardProps = {
   hideThumb?: boolean;
   /** Сразу открыть редактор описания (панель ролика в «Библиотеке»). */
   defaultOpen?: boolean;
+  /** Строка под описанием (в «Медиаплане» - режим выхода и музыка ролика). */
+  footer?: ReactNode;
 };
 
 export function CalendarReelCard({
@@ -133,6 +135,7 @@ export function CalendarReelCard({
   layout = "row",
   hideThumb = false,
   defaultOpen = false,
+  footer,
 }: CalendarReelCardProps) {
   const t = useT();
   const past = Date.parse(item.scheduledFor) <= nowMs;
@@ -749,6 +752,11 @@ export function CalendarReelCard({
             {deleteError}
           </p>
         )}
+        {footer ? (
+          <div className="mt-1.5 min-w-0" onClick={stop}>
+            {footer}
+          </div>
+        ) : null}
       </div>
 
       {item.url && (

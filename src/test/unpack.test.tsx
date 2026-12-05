@@ -343,7 +343,7 @@ describe("unpacking screen", () => {
       </>,
     );
     expect(screen.getByTestId("unpack-banner")).toHaveTextContent("Сделай распаковку");
-    expect(screen.getByTestId("unpack-banner")).toHaveTextContent(/Автопилот продолжает работать/);
+    expect(screen.getByTestId("unpack-banner")).toHaveTextContent(/Автопилот публикации продолжает работать/);
     expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала экспресс-распаковка");
     fireEvent.click(screen.getByTestId("unpack-banner-cta"));
     fireEvent.click(screen.getByTestId("unpack-gate-cta"));

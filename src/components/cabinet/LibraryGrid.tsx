@@ -93,6 +93,8 @@ export function LibraryGrid({
       ? l.filterAll
       : f === "planned"
         ? l.filterPlanned
+        : f === "unplanned"
+          ? l.filterUnplanned
         : f === "published"
           ? l.filterPublished
           : f === "failed"
@@ -138,6 +140,7 @@ export function LibraryGrid({
         ),
         tone: "plan",
       };
+    if (s === "unplanned") return { text: l.unplanned, tone: "plan" };
     if (s === "failed") return { text: l.statusFailed, tone: "bad" };
     return { text: l.statusMissed, tone: "bad" };
   };
@@ -150,6 +153,7 @@ export function LibraryGrid({
       return Number.isFinite(at) ? l.statusPublished(day(new Date(at).toISOString())) : l.statusPublishedNoDate;
     }
     if (s === "queued" || s === "planned") return l.statusPlanned(day(it.scheduledFor));
+    if (s === "unplanned") return l.unplanned;
     return s === "failed" ? l.filterFailed : l.statusMissedShort;
   };
   const toneClass = (tone: "ok" | "plan" | "bad") =>

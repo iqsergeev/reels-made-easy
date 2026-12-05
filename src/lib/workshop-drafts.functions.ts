@@ -543,7 +543,7 @@ export const setReelVideoOptions = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!batch) return { ok: false, error: "Ролик не найден." };
     if (out.publish_status === "scheduled" || out.publish_status === "publishing" || out.publish_status === "published")
-      return { ok: false, error: "Ролик уже подтверждён, настройки не изменить." };
+      return { ok: false, error: "Ролик уже в очереди публикации, настройки не изменить." };
     const options = serializeVideoOptions(parseVideoOptions(data.options));
     const { error } = await db
       .from("reel_batch_outputs")
