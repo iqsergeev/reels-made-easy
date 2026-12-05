@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { GUIDES, PRODUCT_FAQ, findGuide, guidePath } from "@/lib/guides-content";
 import {
@@ -77,5 +77,12 @@ describe("статьи и FAQ для поиска и ИИ", () => {
     expect(xml).toContain("<loc>https://xreels.one/faq</loc>");
     expect(llms).not.toMatch(/[\u2013\u2014]/);
     expect(llms).not.toMatch(/Zernio|Lovable|Supabase|lava/i);
+  });
+
+  it("файл ключа IndexNow лежит в public и совпадает с именем", () => {
+    const dir = resolve(process.cwd(), "public");
+    const keys = readdirSync(dir).filter((f) => /^[0-9a-f]{32}\.txt$/.test(f));
+    expect(keys.length).toBe(1);
+    expect(readFileSync(resolve(dir, keys[0]!), "utf8").trim()).toBe(keys[0]!.replace(".txt", ""));
   });
 });
