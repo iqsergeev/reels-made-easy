@@ -9,6 +9,7 @@
  */
 import { fallbackHooks, type HookLang } from "./cabinet-content";
 import { humanizeHook } from "./humanize-text";
+import { wordsToDigits } from "./hook-stat";
 
 /** Длина хука на видео. Воркер переносит строки сам. */
 export const HOOK_TEXT_MAX = 140;
@@ -152,6 +153,6 @@ export function finalizeHooks(
   return Array.from({ length: opts.count }, (_, i) => {
     const h =
       typeof raw[i] === "string" ? (raw[i] as string).trim().replace(/^["«]|["»]$/g, "") : "";
-    return h ? hookForVideo(h) : fallback[i]!;
+    return h ? hookForVideo(wordsToDigits(h)) : fallback[i]!;
   });
 }
