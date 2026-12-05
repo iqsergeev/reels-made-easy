@@ -7060,7 +7060,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
   ru: [
     {
       q: "Что такое xReels?",
-      a: "xReels (X Reels, икс рилс) - онлайн-сервис, который собирает готовые Reels и короткие видео из видео в твоей галерее. Он сам разбирает кадры, пишет хуки под твою нишу и собирает ролики, а автопилот может публиковать их по календарю в Instagram, TikTok и Facebook.",
+      a: "xReels - онлайн-сервис, который собирает готовые Reels и короткие видео из видео в твоей галерее. Он сам разбирает кадры, пишет хуки под твою нишу и собирает ролики, а автопилот может публиковать их по календарю в Instagram, TikTok и Facebook.",
     },
     {
       q: "Как работает xReels?",
@@ -7110,7 +7110,7 @@ export const PRODUCT_FAQ: Record<GuideLang, GuideFaq[]> = {
   en: [
     {
       q: "What is xReels?",
-      a: "xReels (X Reels) is an online service that builds ready Reels and short videos from clips in your camera roll. It sorts your footage, writes hooks for your niche and assembles the reels, and Autopilot can post them on a schedule to Instagram, TikTok and Facebook.",
+      a: "xReels is an online service that builds ready Reels and short videos from clips in your camera roll. It sorts your footage, writes hooks for your niche and assembles the reels, and Autopilot can post them on a schedule to Instagram, TikTok and Facebook.",
     },
     {
       q: "How does xReels work?",

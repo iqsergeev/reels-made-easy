@@ -60,10 +60,10 @@ const META: Record<
 > = {
   ru: {
     home: {
-      title: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+      title: "xReels на проводе - беру на себя всё, что не хочется делать руками",
       description:
-        "xReels (X Reels, икс рилс) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
-      ogTitle: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+        "xReels сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
+      ogTitle: "xReels на проводе - беру на себя всё, что не хочется делать руками",
     },
     login: {
       title: "Вход - xReels",
@@ -98,10 +98,10 @@ const META: Record<
   },
   en: {
     home: {
-      title: "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+      title: "xReels on the line - I take on everything you don't want to do by hand",
       description:
-        "xReels (X Reels) sorts your videos, writes hooks and assembles ready Reels. No filming or editing needed.",
-      ogTitle: "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+        "xReels sorts your videos, writes hooks and assembles ready Reels. No filming or editing needed.",
+      ogTitle: "xReels on the line - I take on everything you don't want to do by hand",
     },
     login: {
       title: "Sign in - xReels",
@@ -137,14 +137,14 @@ const META: Record<
 };
 
 const HOME_OG_DESCRIPTION: Record<Lang, string> = {
-  ru: "xReels (X Reels, икс рилс) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
-  en: "xReels (X Reels) builds Reels with hooks from your clips. Autopilot posts to Instagram and TikTok.",
+  ru: "xReels собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
+  en: "xReels builds Reels with hooks from your clips. Autopilot posts to Instagram and TikTok.",
 };
 
 /** Описание с нарезкой - оставляем, чтобы можно было вернуть флаг. */
 const HOME_OG_DESCRIPTION_WITH_CUTS: Record<Lang, string> = {
-  ru: "xReels (X Reels) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok, есть охватные ролики и нарезка с YouTube.",
-  en: "xReels (X Reels) builds Reels with hooks from your clips. Autopilot posts to Instagram and TikTok, plus reach reels and YouTube cuts.",
+  ru: "xReels собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok, есть охватные ролики и нарезка с YouTube.",
+  en: "xReels builds Reels with hooks from your clips. Autopilot posts to Instagram and TikTok, plus reach reels and YouTube cuts.",
 };
 
 export function homeOgDescription(lang: Lang): string {
@@ -188,7 +188,7 @@ export function homeJsonLd(lang: Lang) {
         "@type": "Organization",
         "@id": `${SITE_ORIGIN}/#organization`,
         name: "xReels",
-        alternateName: ["X Reels", "икс рилс"],
+        alternateName: ["икс рилс"],
         url: SITE_ORIGIN,
         logo: `${SITE_ORIGIN}/favicon-512.png`,
       },
@@ -196,7 +196,7 @@ export function homeJsonLd(lang: Lang) {
         "@type": "WebSite",
         "@id": `${SITE_ORIGIN}/#website`,
         name: "xReels",
-        alternateName: ["X Reels", "икс рилс"],
+        alternateName: ["икс рилс"],
         url: SITE_ORIGIN,
         inLanguage,
         publisher: { "@id": `${SITE_ORIGIN}/#organization` },
@@ -205,7 +205,7 @@ export function homeJsonLd(lang: Lang) {
         "@type": "SoftwareApplication",
         "@id": `${SITE_ORIGIN}/#app`,
         name: "xReels",
-        alternateName: ["X Reels", "икс рилс"],
+        alternateName: ["икс рилс"],
         url: SITE_ORIGIN,
         applicationCategory: "MultimediaApplication",
         operatingSystem: "Web",
@@ -253,7 +253,7 @@ export function pageHead(
   const tags: Array<Record<string, string>> = [
     { title: meta.title },
     { name: "description", content: meta.description },
-    ...(page === "home" ? [{ name: "keywords", content: "xReels, X Reels, икс рилс" }] : []),
+    ...(page === "home" ? [{ name: "keywords", content: "xReels, икс рилс" }] : []),
     { property: "og:title", content: meta.ogTitle },
     { property: "og:description", content: ogDescription },
     { property: "og:site_name", content: "xReels" },
