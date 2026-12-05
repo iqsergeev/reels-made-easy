@@ -1,22 +1,13 @@
 import { useState } from "react";
-import { CheckCircle2, Clock, Film, LoaderCircle, Play, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, Film, Library, LoaderCircle, Play, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { ReachBacking } from "@/lib/reach-section.functions";
-import type { ConnectedNetworks, PublishNetwork } from "@/lib/publish-targets";
-import type { InstagramMusicApi, MusicChoice } from "@/lib/instagram-music";
-import type { InstagramReelsSetting } from "@/lib/instagram-trial";
-import { lockedNetworks, withoutLocked } from "@/lib/account-addons";
-import {
-  publishButtonState,
-  publishErrorMessage,
-  type PlatformPublication,
-} from "@/lib/publish-status";
-import { isPublishedReel } from "@/lib/ready-archive";
-import { formatSlotTime } from "@/lib/calendar-slots";
+import { CAPTION_MAX, calendarEditBlock } from "@/lib/calendar-caption";
 import { hookForVideo } from "@/lib/hook-text";
 import {
   stageCounts,
@@ -26,26 +17,19 @@ import {
 } from "@/lib/workshop-stages";
 import { BackingThumb } from "./BackingThumb";
 import { ReelPosterPreview } from "./ReelPosterPreview";
-import { PublishTargetsDialog } from "./PublishTargetsDialog";
-import { errorLabels } from "./CalendarReelCard";
-import { usePublishAccess } from "./publish-access-context";
-import { useReelsModeDefault } from "./reels-mode-context";
-import { VideoOptionsPicker, useResolvedVideoOptions, useVideoSummary } from "./VideoOptionsPicker";
-import { setReelVideoOptions } from "@/lib/workshop-drafts.functions";
-import { useServerFn } from "@tanstack/react-start";
-import type { VideoOptions } from "@/lib/video-mode";
 
-const EMPTY_PUBLICATIONS: PlatformPublication[] = [];
+/** «Подтвердить» в «Цехе»: ролик уходит в «Библиотеку», без публикации. */
+export type WorkshopApprove = (
+  id: string,
+) => Promise<{ ok: true } | { ok: false; error: "notFound" | "notReady" | "save" }>;
 
-export type WorkshopPublish = (p: {
+/** Сохранение описания (тот же saveCalendarReelCaption, что в «Медиаплане»). */
+export type WorkshopSaveCaption = (p: {
   id: string;
-  batchId: string;
-  platforms: PublishNetwork[];
-  accountIds?: string[];
-  mode: "now" | "schedule";
-  music?: MusicChoice;
-  reels?: InstagramReelsSetting;
-}) => Promise<{ ok: true } | { ok: false; error: string }>;
+  caption: string;
+  codeWord: string;
+  reward: string;
+}) => Promise<{ ok: true; caption: string } | { ok: false; error: string }>;
 
 type Reel = WorkshopReel<CabinetCalendarItem>;
 
@@ -75,29 +59,32 @@ export function StageBadge({ stage, className }: { stage: WorkshopStage; classNa
 }
 
 /**
- * Список «Цеха»: каждый ролик в производстве с меткой этапа. Производится - живая анимация и
- * реальная стадия (очередь / монтаж), без выдуманных процентов. Готовый ролик подтверждают
- * крупной кнопкой: он встаёт в очередь публикации на свой слот расписания (тот же publishOutputs, что в «Библиотеке»).
+ * Список «Цеха» - редактор: каждый ролик в производстве с меткой этапа. Производится - живая анимация и
+ * реальная стадия (очередь / монтаж), без выдуманных процентов. Готовый ролик проверяют: смотрят видео,
+ * правят описание и жмут «Подтвердить» - ролик уходит в «Библиотеку». Публикации здесь нет:
+ * окна «Куда опубликовать» и поста не будет, это отдельный шаг в «Медиаплане».
  */
 export function WorkshopReelsList({
   reels,
   pending = [],
   backings,
-  connected,
-  onPublish,
-  onOpenProfile,
+  onApprove,
+  onSaveCaption,
+  captionEditable = true,
   onOpenLibrary,
-  music,
+  recentApproved = 0,
 }: {
   reels: readonly Reel[];
   /** Подложки, для которых прямо сейчас пишутся тексты (ещё до сборки). */
   pending?: readonly ReachBacking[];
   backings: ReadonlyMap<string, ReachBacking>;
-  connected: ConnectedNetworks;
-  onPublish?: WorkshopPublish | undefined;
-  onOpenProfile?: (() => void) | undefined;
+  onApprove?: WorkshopApprove | undefined;
+  onSaveCaption?: WorkshopSaveCaption | undefined;
+  /** false - колонки caption ещё нет: описание не сохранить. */
+  captionEditable?: boolean;
   onOpenLibrary?: (() => void) | undefined;
-  music?: InstagramMusicApi | undefined;
+  /** Сколько роликов «Цеха» за трое суток уже ушло в «Библиотеку» - строка со ссылкой под списком. */
+  recentApproved?: number;
 }) {
   const t = useT();
   const f = t.workshopFlow;
@@ -182,16 +169,30 @@ export function WorkshopReelsList({
                 <ReadyCard
                   item={r.item}
                   stage={r.stage}
-                  connected={connected}
-                  onPublish={onPublish}
-                  onOpenProfile={onOpenProfile}
+                  onApprove={onApprove}
+                  onSaveCaption={onSaveCaption}
+                  captionEditable={captionEditable}
                   onOpenLibrary={onOpenLibrary}
-                  music={music}
                 />
               )}
             </li>
           ))}
         </ul>
+      )}
+      {recentApproved > 0 && onOpenLibrary && (
+        <div
+          className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground"
+          data-testid="workshop-recent-approved"
+        >
+          <span className="min-w-0">{f.approvedRecent(recentApproved)}</span>
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 font-semibold text-foreground underline underline-offset-2"
+            onClick={onOpenLibrary}
+          >
+            <Library className="size-4" aria-hidden="true" /> {f.openLibrary}
+          </button>
+        </div>
       )}
     </section>
   );
@@ -259,100 +260,65 @@ function ProducingCard({
 function ReadyCard({
   item,
   stage,
-  connected,
-  onPublish,
-  onOpenProfile,
+  onApprove,
+  onSaveCaption,
+  captionEditable,
   onOpenLibrary,
-  music,
 }: {
   item: CabinetCalendarItem;
   stage: "ready" | "approved";
-  connected: ConnectedNetworks;
-  onPublish?: WorkshopPublish | undefined;
-  onOpenProfile?: (() => void) | undefined;
+  onApprove?: WorkshopApprove | undefined;
+  onSaveCaption?: WorkshopSaveCaption | undefined;
+  captionEditable: boolean;
   onOpenLibrary?: (() => void) | undefined;
-  music?: InstagramMusicApi | undefined;
 }) {
   const t = useT();
   const f = t.workshopFlow;
   const [watching, setWatching] = useState(false);
-  const [approving, setApproving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [note, setNote] = useState(false);
-  const saveOptions = useServerFn(setReelVideoOptions);
-  const [own, setOwn] = useState<VideoOptions | null>(item.videoOptions ?? null);
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const [optionsError, setOptionsError] = useState(false);
-  const summary = useVideoSummary(own);
-  const resolved = useResolvedVideoOptions(own);
-  const accountReelsDefault = useReelsModeDefault();
-  const publishAccess = usePublishAccess();
-  const publications = item.publications ?? EMPTY_PUBLICATIONS;
-  const locked = lockedNetworks(connected, publishAccess);
-  const open = withoutLocked(connected, locked) as ConnectedNetworks;
-  const canApprove = Boolean(
-    onPublish && item.batchId && publishButtonState(open, publications) === "publish",
-  );
-  const noNetworks = !Object.values(connected).some(Boolean);
-  const published = isPublishedReel(item);
-  const when = item.scheduledFor
-    ? `${new Date(item.scheduledFor).toLocaleDateString(t.locale, { day: "numeric", month: "short", timeZone: "Europe/Moscow" })}, ${formatSlotTime(item.scheduledFor, t.locale)}`
-    : "";
+  const [saved, setSaved] = useState(item.caption);
+  const [draft, setDraft] = useState(item.caption);
+  const [editing, setEditing] = useState(false);
   const hook = item.hook || "";
-  // В окне «Подтвердить» режим уже выбран у самого ролика (иначе - значение аккаунта).
-  const reelsDefault =
-    accountReelsDefault || own?.mode
-      ? { mode: resolved.mode, graduation: resolved.graduation }
-      : undefined;
+  const locked = calendarEditBlock(item) !== null;
+  const canEditCaption = Boolean(onSaveCaption) && captionEditable && !locked && stage === "ready";
+  const dirty = draft.trim() !== saved.trim();
 
-  async function changeOptions(next: VideoOptions) {
-    const prev = own;
-    setOwn(next);
-    setOptionsError(false);
-    try {
-      const res = await saveOptions({ data: { outputId: item.id, options: next } });
-      if (!res.ok) throw new Error(res.error);
-    } catch {
-      setOwn(prev);
-      setOptionsError(true);
-    }
-  }
-
-  async function approve(
-    platforms: PublishNetwork[],
-    track?: MusicChoice,
-    reels?: InstagramReelsSetting,
-    accountIds?: string[],
-  ) {
-    if (!onPublish || !item.batchId) return;
-    if (!platforms.length) {
-      setError(t.calendar.publishEmpty);
-      return;
-    }
+  async function approve() {
+    if (!onApprove || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const res = await onPublish({
-        id: item.id,
-        batchId: item.batchId,
-        platforms,
-        ...(accountIds?.length ? { accountIds } : {}),
-        mode: "schedule",
-        ...(track ? { music: track } : {}),
-        ...(reels ? { reels } : {}),
-      });
-      if (res.ok) setApproving(false);
-      else setError(publishErrorMessage(res.error, errorLabels(t)));
+      if (dirty && canEditCaption && onSaveCaption) {
+        const res = await onSaveCaption({
+          id: item.id,
+          caption: draft,
+          codeWord: item.codeWord,
+          reward: item.reward,
+        });
+        if (!res.ok) {
+          setError(f.captionError);
+          return;
+        }
+        setSaved(res.caption);
+        setDraft(res.caption);
+      }
+      const res = await onApprove(item.id);
+      if (!res.ok) setError(res.error === "notReady" ? f.approveNotReady : f.approveError);
+      else setEditing(false);
     } catch {
-      setError(t.calendar.publishError);
+      setError(f.approveError);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card">
+    <div
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card"
+      data-testid="workshop-ready-card"
+    >
       <button
         type="button"
         onClick={() => setWatching(true)}
@@ -377,92 +343,97 @@ function ReadyCard({
       </button>
       <div className="flex min-w-0 flex-1 flex-col justify-end gap-2 p-3">
         {hook && (
-          <p className="line-clamp-2 min-w-0 break-words text-[13px] font-medium leading-snug">
-            {hook}
-          </p>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {f.hookLabel}
+            </p>
+            <p
+              className="line-clamp-3 min-w-0 break-words text-[13px] font-medium leading-snug"
+              data-testid="workshop-reel-hook"
+            >
+              {hook}
+            </p>
+          </div>
         )}
-        <div className="min-w-0" data-testid="workshop-reel-options">
-          <p className="break-words text-xs text-muted-foreground" data-testid="workshop-reel-options-summary">
-            {summary}
+        <div className="min-w-0" data-testid="workshop-reel-caption">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {f.captionLabel}
           </p>
-          {stage === "ready" && (
-            <>
-              <button
-                type="button"
-                className="mt-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[13px] font-semibold underline underline-offset-2"
-                aria-expanded={optionsOpen}
-                onClick={() => setOptionsOpen((v) => !v)}
-                data-testid="workshop-reel-options-toggle"
-              >
-                {t.videoOptions.change}
-              </button>
-            </>
+          {editing && canEditCaption ? (
+            <Textarea
+              value={draft}
+              maxLength={CAPTION_MAX}
+              rows={5}
+              placeholder={f.captionPlaceholder}
+              onChange={(e) => setDraft(e.target.value)}
+              aria-label={f.captionLabel}
+              className="mt-1 min-h-28 w-full min-w-0 resize-y text-[13px]"
+              data-testid="workshop-caption-input"
+            />
+          ) : (
+            <p className="line-clamp-4 min-w-0 whitespace-pre-line break-words text-[13px] text-muted-foreground">
+              {saved || "-"}
+            </p>
+          )}
+          {stage === "ready" && canEditCaption && !editing && (
+            <button
+              type="button"
+              className="mt-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[13px] font-semibold underline underline-offset-2"
+              onClick={() => setEditing(true)}
+              data-testid="workshop-caption-edit"
+            >
+              {f.editCaption}
+            </button>
+          )}
+          {stage === "ready" && locked && (
+            <p className="mt-1 text-xs text-muted-foreground">{f.captionLocked}</p>
           )}
         </div>
+        {stage === "ready" && editing && hook && (
+          <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-hook-note">
+            {f.hookNote}
+          </p>
+        )}
         {stage === "ready" ? (
           <>
             <Button
               type="button"
               variant="hero"
               className="h-12 w-full min-w-0 rounded-xl text-[14px]"
-              onClick={() => {
-                if (canApprove) setApproving(true);
-                else setNote((v) => !v);
-              }}
+              disabled={!onApprove || busy}
+              onClick={() => void approve()}
               data-testid="workshop-approve"
             >
-              <CheckCircle2 aria-hidden="true" /> {f.approve}
+              {busy ? (
+                <LoaderCircle className="animate-spin" aria-hidden="true" />
+              ) : (
+                <CheckCircle2 aria-hidden="true" />
+              )}{" "}
+              {busy ? f.approving : f.approve}
             </Button>
-            {note && !canApprove && (
-              <div className="min-w-0 space-y-2 text-xs text-muted-foreground" role="status">
-                <p>{noNetworks ? f.connectFirst : f.lockedNote}</p>
-                {noNetworks && onOpenProfile ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-12 w-full whitespace-normal text-[13px]"
-                    onClick={onOpenProfile}
-                  >
-                    {f.connect}
-                  </Button>
-                ) : onOpenLibrary ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-12 w-full whitespace-normal text-[13px]"
-                    onClick={onOpenLibrary}
-                  >
-                    {f.openLibrary}
-                  </Button>
-                ) : null}
-              </div>
+            <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">{f.approveHint}</p>
+            {error && (
+              <p role="alert" className="min-w-0 text-xs text-destructive">
+                {error}
+              </p>
             )}
           </>
         ) : (
-          <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-approved-note">
-            {published ? f.published : when ? f.approvedAt(when) : f.approvedQueued}
-          </p>
+          <div className="min-w-0 space-y-2" data-testid="workshop-approved-note">
+            <p className="text-xs text-muted-foreground">{f.approvedNote}</p>
+            {onOpenLibrary && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-12 w-full whitespace-normal text-[13px]"
+                onClick={onOpenLibrary}
+              >
+                {f.openLibrary}
+              </Button>
+            )}
+          </div>
         )}
       </div>
-
-      <Dialog open={optionsOpen} onOpenChange={setOptionsOpen}>
-        <DialogContent
-          className="max-h-[88dvh] w-[min(94vw,460px)] max-w-none gap-3 overflow-y-auto p-4 pt-10"
-          aria-describedby={undefined}
-          data-testid="workshop-reel-options-dialog"
-        >
-          <DialogTitle className="text-[18px]">{t.videoOptions.cardTitle}</DialogTitle>
-          <VideoOptionsPicker own={own} onChange={(next) => void changeOptions(next)} idPrefix={`reel-${item.id}`} />
-          {optionsError && (
-            <p role="alert" className="text-sm text-destructive">
-              {t.videoOptions.saveError}
-            </p>
-          )}
-          <Button type="button" variant="hero" className="h-12 w-full rounded-xl" onClick={() => setOptionsOpen(false)}>
-            {t.videoOptions.done}
-          </Button>
-        </DialogContent>
-      </Dialog>
 
       <Dialog open={watching} onOpenChange={setWatching}>
         <DialogContent
@@ -480,14 +451,15 @@ function ReadyCard({
               />
             )}
           </div>
-          {stage === "ready" && canApprove && (
+          {stage === "ready" && onApprove && (
             <Button
               type="button"
               variant="hero"
               className="h-12 w-full rounded-xl"
+              disabled={busy}
               onClick={() => {
                 setWatching(false);
-                setApproving(true);
+                void approve();
               }}
             >
               <CheckCircle2 aria-hidden="true" /> {f.approve}
@@ -495,31 +467,6 @@ function ReadyCard({
           )}
         </DialogContent>
       </Dialog>
-
-      {canApprove && (
-        <PublishTargetsDialog
-          open={approving}
-          onOpenChange={(next) => {
-            setApproving(next);
-            if (!next) setError(null);
-          }}
-          connected={open}
-          locked={locked}
-          publications={publications}
-          mode="schedule"
-          busy={busy}
-          error={error}
-          title={f.approveTitle}
-          confirmLabel={f.approveConfirm}
-          onConfirm={(platforms, track, reels, accountIds) =>
-            void approve(platforms, track, reels, accountIds)
-          }
-          {...(reelsDefault ? { reelsDefault } : {})}
-          {...(music ? { music } : {})}
-        >
-          {when ? <p className="text-sm text-muted-foreground">{f.approveHint(when)}</p> : null}
-        </PublishTargetsDialog>
-      )}
     </div>
   );
 }

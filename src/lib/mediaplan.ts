@@ -8,10 +8,15 @@ export const PLAN_PLATFORMS = ["instagram", "tiktok"] as const;
 export type PlanPlatform = (typeof PLAN_PLATFORMS)[number];
 export type PlanTab = "all" | PlanPlatform;
 
-/** Состояние ролика для бейджа: вышел, стоит в очереди сети, ждёт слота, ошибка, время прошло. */
-export type PlanStatus = "published" | "queued" | "planned" | "failed" | "missed";
+/**
+ * Состояние ролика для бейджа: вышел, стоит в очереди сети, ждёт слота, ошибка, время прошло,
+ * или подтверждён, но слота ещё нет («Ещё не в плане»).
+ */
+export type PlanStatus = "published" | "queued" | "planned" | "failed" | "missed" | "unplanned";
 
-type Item = Pick<CabinetCalendarItem, "scheduledFor" | "publishStatus" | "publications" | "kind">;
+type Item = Pick<CabinetCalendarItem, "scheduledFor" | "publishStatus" | "publications" | "kind"> & {
+  createdAt?: string;
+};
 
 function ms(iso: string | null | undefined): number {
   const v = iso ? Date.parse(iso) : NaN;
@@ -28,6 +33,7 @@ export function planStatus(item: Item, nowMs: number): PlanStatus {
     return "queued";
   }
   if (item.publishStatus === "failed" || pubs.some((p) => p.status === "failed")) return "failed";
+  if (!item.scheduledFor) return "unplanned";
   const at = ms(item.scheduledFor);
   if (Number.isFinite(at) && at <= nowMs) return "missed";
   return "planned";
@@ -215,10 +221,10 @@ export function countdownParts(deltaMs: number): { days: number; hours: number; 
 }
 
 /** Фильтры «Библиотеки». */
-export const LIBRARY_FILTERS = ["all", "planned", "published", "failed", "reach", "cuts"] as const;
+export const LIBRARY_FILTERS = ["all", "planned", "unplanned", "published", "failed", "reach", "cuts"] as const;
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number];
 /** Эти фильтры показываем только когда в них что-то есть. */
-export const OPTIONAL_LIBRARY_FILTERS: readonly LibraryFilter[] = ["failed", "reach", "cuts"];
+export const OPTIONAL_LIBRARY_FILTERS: readonly LibraryFilter[] = ["unplanned", "failed", "reach", "cuts"];
 
 export function matchesLibraryFilter(item: Item, filter: LibraryFilter, nowMs: number): boolean {
   switch (filter) {
@@ -226,6 +232,8 @@ export function matchesLibraryFilter(item: Item, filter: LibraryFilter, nowMs: n
       return true;
     case "planned":
       return isInPlan(item, nowMs);
+    case "unplanned":
+      return planStatus(item, nowMs) === "unplanned";
     case "published":
       return planStatus(item, nowMs) === "published";
     case "failed": {
@@ -256,7 +264,7 @@ export function libraryCounts(
 export function sortLibrary<T extends Item>(items: readonly T[], nowMs: number): T[] {
   const rank = (it: T) => {
     const s = planStatus(it, nowMs);
-    return s === "planned" || s === "queued" ? 0 : s === "published" ? 2 : 1;
+    return s === "planned" || s === "queued" ? 0 : s === "unplanned" ? 0.5 : s === "published" ? 2 : 1;
   };
   return [...items].sort((a, b) => {
     const ra = rank(a);
@@ -264,6 +272,7 @@ export function sortLibrary<T extends Item>(items: readonly T[], nowMs: number):
     if (ra !== rb) return ra - rb;
     if (ra === 0) return ms(a.scheduledFor) - ms(b.scheduledFor);
     if (ra === 2) return publishedAtMs(b) - publishedAtMs(a);
+    if (ra === 0.5) return (ms(b.createdAt) || 0) - (ms(a.createdAt) || 0);
     return ms(b.scheduledFor) - ms(a.scheduledFor);
   });
 }

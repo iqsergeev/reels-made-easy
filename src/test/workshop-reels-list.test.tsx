@@ -41,7 +41,6 @@ function wrap(
       <WorkshopReelsList
         reels={reels}
         backings={new Map()}
-        connected={{ instagram: null, tiktok: null }}
         {...extra}
       />
     </LangProvider>,
@@ -52,40 +51,53 @@ describe("WorkshopReelsList", () => {
   it("shows a stage badge on each reel and counts per stage", () => {
     wrap([
       { key: "batch-b2", stage: "producing", step: "montage", draft: null, batchId: "b2" },
-      { key: "out-o1", stage: "ready", item: item() },
-      { key: "out-o2", stage: "approved", item: item({ id: "o2", publishStatus: "scheduled" }) },
+      { key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "" }) },
+      { key: "out-o2", stage: "approved", item: item({ id: "o2", approved: true }) },
     ]);
     const badges = screen.getAllByTestId("workshop-stage-badge").map((b) => b.textContent);
-    expect(badges).toEqual(["Производится", "Готов к подтверждению", "Подтверждён"]);
+    expect(badges).toEqual(["Производится", "Ждёт проверки", "В библиотеке"]);
     expect(screen.getByTestId("workshop-count-producing").textContent).toContain("1");
     expect(screen.getByText("Монтаж видео")).toBeTruthy();
-    expect(screen.getByTestId("workshop-approved-note").textContent).toMatch(/^Выйдет /);
+    expect(screen.getByTestId("workshop-approved-note").textContent).toContain("Ролик в «Библиотеке»");
   });
 
-  it("«Подтвердить» without a connected network asks to connect one", () => {
-    const onOpenProfile = vi.fn();
-    wrap([{ key: "out-o1", stage: "ready", item: item() }], { onPublish: vi.fn(), onOpenProfile });
+  it("«Подтвердить» saves the edited caption and approves without publishing", async () => {
+    const onApprove = vi.fn(async () => ({ ok: true as const }));
+    const onSaveCaption = vi.fn(async (p: { caption: string }) => ({ ok: true as const, caption: p.caption }));
+    wrap([{ key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "", caption: "Старое" }) }], {
+      onApprove,
+      onSaveCaption,
+    });
+    fireEvent.click(screen.getByTestId("workshop-caption-edit"));
+    expect(screen.getByTestId("workshop-hook-note").textContent).toContain("вшит");
+    fireEvent.change(screen.getByTestId("workshop-caption-input"), { target: { value: "Новое описание" } });
     fireEvent.click(screen.getByTestId("workshop-approve"));
-    expect(screen.getByText(/Подключи соцсеть/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Подключить соцсеть" }));
-    expect(onOpenProfile).toHaveBeenCalled();
+    await vi.waitFor(() => expect(onApprove).toHaveBeenCalledWith("o1"));
+    expect(onSaveCaption).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "o1", caption: "Новое описание" }),
+    );
+    // Никакого окна «Куда опубликовать».
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("«Подтвердить» with Instagram connected opens the confirm dialog and schedules on the slot", async () => {
-    const onPublish = vi.fn(async () => ({ ok: true as const }));
-    wrap([{ key: "out-o1", stage: "ready", item: item() }], {
-      onPublish,
-      connected: { instagram: { username: "me" }, tiktok: null },
+  it("«Подтвердить» without caption changes does not save the caption", async () => {
+    const onApprove = vi.fn(async () => ({ ok: true as const }));
+    const onSaveCaption = vi.fn();
+    wrap([{ key: "out-o1", stage: "ready", item: item({ approved: false, scheduledFor: "" }) }], {
+      onApprove,
+      onSaveCaption,
     });
     fireEvent.click(screen.getByTestId("workshop-approve"));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(screen.getByText(/Ролик выйдет по расписанию/)).toBeTruthy();
-    const confirm = screen.getAllByRole("button", { name: /^Подтвердить$/ }).at(-1)!;
-    fireEvent.click(confirm);
-    await vi.waitFor(() => expect(onPublish).toHaveBeenCalled());
-    expect((onPublish.mock.calls[0] as unknown as [{ mode: string; id: string }])[0]).toMatchObject(
-      { id: "o1", mode: "schedule" },
-    );
+    await vi.waitFor(() => expect(onApprove).toHaveBeenCalled());
+    expect(onSaveCaption).not.toHaveBeenCalled();
+  });
+
+  it("shows how many reels already went to the library", () => {
+    const onOpenLibrary = vi.fn();
+    wrap([], { recentApproved: 3, onOpenLibrary });
+    expect(screen.getByTestId("workshop-recent-approved").textContent).toContain("3");
+    fireEvent.click(screen.getByRole("button", { name: /Открыть «Библиотеку»/ }));
+    expect(onOpenLibrary).toHaveBeenCalled();
   });
 
   it("empty list explains the three stages", () => {

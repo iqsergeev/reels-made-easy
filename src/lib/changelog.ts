@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.190",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "«Цех» - редактор: у готового ролика правишь описание и жмёшь «Подтвердить» - ролик уходит в «Библиотеку» без публикации. Есть «Автоподтверждение»",
+        "«Библиотека» - витрина подтверждённых роликов с датой выхода, а без слота - «Ещё не в плане». Аккаунтов и автопилота там больше нет",
+        "Публикация - в «Медиаплане»: аккаунты, «Автопилот публикации», режим выхода и музыка у каждого ролика",
+      ],
+      en: [
+        "The Workshop is an editor: edit a finished reel's caption and press «Approve» - the reel moves to the Library without publishing. There is also «Auto-approve»",
+        "The Library shows approved reels with their post date, or «Not in the plan yet». No accounts or autopilot there anymore",
+        "Publishing lives in the Media plan: accounts, «Publishing autopilot», and each reel's post mode and music",
+      ],
+    },
+  },
+  {
     version: "1.189",
     date: "2026-12-05",
     bullets: {

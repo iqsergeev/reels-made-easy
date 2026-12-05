@@ -160,10 +160,12 @@ describe("проактивные подсказки чата: тексты и ч
 });
 
 describe("approve hint follows «Цех» 2.0", () => {
-  it("points to Цех and speaks about «Готов к подтверждению»", async () => {
+  it("points to Цех: «Подтвердить» sends reels to the library, not to publishing", async () => {
     const { PROACTIVE_HINTS } = await import("./chat-proactive");
     const hint = PROACTIVE_HINTS.approve;
-    expect(hint.text).toContain("Готов к подтверждению");
+    expect(hint.text).toContain("ждут проверки");
+    expect(hint.text).toContain("«Библиотеку»");
+    expect(hint.text).not.toMatch(/вышли по расписанию/);
     expect(hint.chips[0]).toMatchObject({ kind: "section", section: "studio" });
   });
 });

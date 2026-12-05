@@ -21,6 +21,7 @@ import { isMissingColumn } from "./reel-batches.functions";
 import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-kind";
 import { parseSkippedSources } from "./skipped-sources";
 import { loadUserFeatures } from "./user-features";
+import { PENDING_MAX, UNPLANNED_MAX, loadOutputApproval } from "./reel-approval";
 
 const READY_BUCKET = "reel-ready-videos";
 const POSTER_BUCKET = "reel-posters";
@@ -97,6 +98,11 @@ export type CabinetCalendarItem = {
   createdAt?: string;
   /** Свой выбор ролика: режим выхода и музыка («Цех», 0060). Нет - действуют значения аккаунта. */
   videoOptions?: VideoOptions;
+  /**
+   * Ролик подтверждён в «Цехе» (0061): только такие видны в «Библиотеке», медиаплане и берутся автопилотом.
+   * false - ждёт проверки в «Цехе», слота нет (scheduledFor пустой). Без поля (до миграции) - как раньше.
+   */
+  approved?: boolean;
 };
 
 export type CabinetBatch = {
@@ -278,6 +284,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
     let calendar: CabinetCalendarItem[] = [];
     /** false — миграции 0017 ещё нет, свою подпись сохранить нельзя. */
     let calendarCaptionEditable = false;
+    /** false - миграции 0061 нет: «Подтвердить» и автоподтверждение недоступны, всё как раньше. */
+    let approvalPersistable = false;
     let calendarRewardEditable = rewardPersistable;
     const tone = saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const);
     const readyBatches = (batches ?? []).filter((b) => b.status === "ready");
@@ -297,6 +305,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         zernio_post_id?: string | null;
         caption?: string | null;
         created_at?: string;
+        approved_at?: string | null;
       };
       const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, caption, created_at";
       let allRows: OutputRow[] | null = null;
@@ -317,6 +326,11 @@ export const getCabinetState = createServerFn({ method: "GET" })
         allRows = firstRows;
       }
       if (allRowsError) console.error("cabinet all outputs failed", allRowsError);
+      // Подтверждение в «Цехе» (0061): до миграции колонки нет - все ролики считаются подтверждёнными.
+      const approval = await loadOutputApproval(db, (allRows ?? []).map((r) => r.id));
+      approvalPersistable = approval.persistable;
+      for (const r of allRows ?? []) r.approved_at = approval.approvedAt.get(r.id) ?? null;
+      const isApproved = (r: OutputRow) => !approval.persistable || Boolean(r.approved_at) || Boolean(r.scheduled_for);
       const cutsIds = new Set(
         (readyChrono as { id: string; kind?: string | null }[]).filter((b) => b.kind === "cuts").map((b) => b.id),
       );
@@ -391,7 +405,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       // свободные слоты пользователя (profiles.posting_slots, по умолчанию 09:00/13:00/18:00).
       // Ролик без файла в хранилище (сборка оборвалась, файл удалён) не ставим в календарь: карточка без видео
       // в расписании бесполезна. Проверяем только тех, кому слот ещё не назначен.
-      const unslotted = ordered.filter((r) => !r.scheduled_for);
+      const unslotted = ordered.filter((r) => !r.scheduled_for && isApproved(r));
       const noFile = new Set<string>();
       if (unslotted.length) {
         const probe = await supabaseAdmin.storage
@@ -403,8 +417,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
           for (const r of unslotted) if (gone.has(r.object_path)) noFile.add(r.id);
         }
       }
+      // Неподтверждённые ролики ждут в «Цехе»: слот им не нужен, автопилот их не берёт.
       const assigned = assignCalendarSlots(
-        ordered.filter((r) => !noFile.has(r.id)).map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
+        ordered.filter((r) => !noFile.has(r.id) && isApproved(r)).map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
         new Date(),
         CALENDAR_MAX_REELS,
         postingSlots,
@@ -465,7 +480,21 @@ export const getCabinetState = createServerFn({ method: "GET" })
       const studioRows = ready ? withSlots.filter((r) => r.batch_id === ready.id) : [];
       totalOutputs = studioRows.length;
       const visible = studioRows.slice(0, active ? undefined : DEMO_REELS);
-      const calendarRows = withSlots.filter((r) => r.scheduled_for);
+      // «Цех» видит неподтверждённые, «Библиотека» - подтверждённые без слота («Ещё не в плане»).
+      const pendingRows = approval.persistable
+        ? withSlots.filter((r) => !isApproved(r) && !noFile.has(r.id) && !cutsIds.has(r.batch_id))
+        : [];
+      const unplannedRows = approval.persistable
+        ? withSlots
+            .filter((r) => !r.scheduled_for && isApproved(r) && !noFile.has(r.id))
+            .sort((a, b) => Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? ""))
+            .slice(0, UNPLANNED_MAX)
+        : [];
+      const calendarRows = [
+        ...withSlots.filter((r) => r.scheduled_for),
+        ...unplannedRows,
+        ...pendingRows.slice(-PENDING_MAX),
+      ];
       const signPaths = [...new Set([...visible, ...calendarRows].map((r) => r.object_path))];
       const bucket = supabaseAdmin.storage.from(READY_BUCKET);
       const view = signPaths.length ? await bucket.createSignedUrls(signPaths, SIGNED_URL_TTL) : { data: [], error: null };
@@ -573,7 +602,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           lang: (langByBatch.get(r.batch_id) ?? "ru") as HookLang,
           kind: kindByBatch.get(r.batch_id) ?? "regular",
           ...(styleByBatch.get(r.batch_id) ? { style: styleByBatch.get(r.batch_id)! } : {}),
-          scheduledFor: r.scheduled_for!,
+          scheduledFor: r.scheduled_for ?? "",
           publishStatus: r.publish_status,
           url: viewUrl.get(r.object_path) ?? "",
           downloadUrl: downloadUrl.get(r.object_path) ?? viewUrl.get(r.object_path) ?? "",
@@ -581,6 +610,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           publications: publicationsByOutput.get(r.id) ?? [],
           ...(r.created_at ? { createdAt: r.created_at } : {}),
           ...(own ? { videoOptions: own } : {}),
+          ...(approval.persistable ? { approved: isApproved(r) } : {}),
         };
       });
     }
@@ -635,6 +665,23 @@ export const getCabinetState = createServerFn({ method: "GET" })
       }
     }
 
+    // «Автоподтверждение» в «Цехе» (0061). До миграции колонки нет - переключатель не показываем.
+    let autoApprove = false;
+    if (approvalPersistable || !readyChrono.length) {
+      const { data: approveRow, error: approveError } = await db
+        .from("profiles")
+        .select("auto_approve")
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (approveError) {
+        approvalPersistable = false;
+        if (!isMissingColumn(approveError)) console.error("cabinet auto approve failed", approveError);
+      } else {
+        approvalPersistable = true;
+        autoApprove = (approveRow as { auto_approve?: boolean } | null)?.auto_approve === true;
+      }
+    }
+
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
     for (const b of studioBatches) {
       if (b.status in queue) queue[b.status as keyof CabinetQueue] += 1;
@@ -671,6 +718,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
       postingSlotsEditable: !slotError,
       /** false — миграции 0017 ещё нет, свою подпись сохранить нельзя. */
       calendarCaptionEditable,
+      approvalPersistable,
+      autoApprove,
       /** Бриф из онбординга (миграция 0013): уходит в генерацию хуков. */
       brief: {
         about: saved?.about ?? "",

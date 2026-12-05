@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   WORKSHOP_RECENT_MS,
   batchStep,
+  recentApprovedCount,
   outputStage,
   stageCounts,
   workshopReels,
@@ -38,6 +39,8 @@ const item = (
     url: string;
     createdAt: string;
     publications: { status: string }[];
+    approved: boolean;
+    scheduledFor: string;
   }> = {},
 ) => ({
   id: "o1",
@@ -120,5 +123,42 @@ describe("workshop stages", () => {
       nowMs: NOW,
     });
     expect(reels.map((r) => r.key)).toEqual(["draft-a", "draft-b"]);
+  });
+
+  it("approval (0061) beats publish status: «Ждёт проверки» until «Подтвердить»", () => {
+    expect(outputStage({ publishStatus: "none", approved: false })).toBe("ready");
+    expect(outputStage({ publishStatus: "none", approved: true })).toBe("approved");
+  });
+
+  it("unapproved reels stay in Цех without the 72h limit, approved ones leave unless just approved", () => {
+    const old = new Date(NOW - WORKSHOP_RECENT_MS * 3).toISOString();
+    const reels = workshopReels({
+      drafts: [],
+      batches: [],
+      items: [
+        item({ id: "wait-old", approved: false, scheduledFor: "", createdAt: old }),
+        item({ id: "wait", approved: false, scheduledFor: "", createdAt: ago(1) }),
+        item({ id: "lib", approved: true, createdAt: ago(1) }),
+        item({ id: "just", approved: true, createdAt: ago(2) }),
+      ],
+      nowMs: NOW,
+      justApproved: new Set(["just"]),
+    });
+    expect(reels.map((r) => [r.key, r.stage])).toEqual([
+      ["out-wait", "ready"],
+      ["out-wait-old", "ready"],
+      ["out-just", "approved"],
+    ]);
+    expect(
+      recentApprovedCount(
+        [
+          item({ id: "a", approved: true, createdAt: ago(1) }),
+          item({ id: "b", approved: true, createdAt: old }),
+          item({ id: "c", approved: false, createdAt: ago(1) }),
+          item({ id: "d", approved: true, kind: "reach", createdAt: ago(1) }),
+        ],
+        NOW,
+      ),
+    ).toBe(1);
   });
 });

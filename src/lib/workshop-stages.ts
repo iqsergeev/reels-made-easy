@@ -2,8 +2,9 @@
  * Этапы роликов в «Цехе» (2.0): одна понятная метка на карточку.
  * Своих статусов у этапов нет - всё выводится из того, что уже лежит в базе:
  * - «Производится»: заготовка в сборке (workshop_drafts.status = building) или партия в очереди / в монтаже;
- * - «Готов к подтверждению»: ролик собран, но ещё не отправлен в публикацию (publish_status none / failed);
- * - «Подтверждён»: ролик стоит в очереди публикации или уже вышел (scheduled / publishing / published).
+ * - «Ждёт проверки»: ролик собран, но человек ещё не нажал «Подтвердить» (reel_batch_outputs.approved_at пустой, 0061);
+ * - «В библиотеке»: ролик подтверждён и ушёл в «Библиотеку». Публикация - отдельный шаг в «Медиаплане».
+ * До миграции 0061 (поля approved нет) - как раньше: подтверждён, если ушёл в очередь публикации.
  * Процента сборки воркер не отдаёт, поэтому у «Производится» только реальная стадия (очередь / монтаж), без чисел.
  */
 import type { CalendarReelKind } from "./calendar-reel-kind";
@@ -16,18 +17,21 @@ export type ProducingStep = "writing" | "queued" | "montage";
 
 /** Готовые ролики показываем в «Цехе» трое суток, дальше они живут в «Библиотеке». */
 export const WORKSHOP_RECENT_MS = 72 * 60 * 60 * 1000;
-/** Больше карточек готовых роликов в «Цехе» не держим: остальное - в «Библиотеке». */
-export const WORKSHOP_READY_MAX = 24;
+/** Больше карточек готовых роликов в «Цехе» не держим. */
+export const WORKSHOP_READY_MAX = 48;
 
 const APPROVED_STATES = new Set(["scheduled", "publishing", "published"]);
 
 type PublishView = {
   publishStatus: string;
   publications?: readonly { status: string }[] | undefined;
+  /** Подтверждён в «Цехе» (0061). Нет поля - миграции ещё нет. */
+  approved?: boolean | undefined;
 };
 
-/** Собранный ролик: подтверждён, если ушёл в очередь публикации хотя бы в одну сеть или уже вышел. */
+/** Собранный ролик: подтверждён кнопкой (или автоподтверждением). До 0061 - ушёл в очередь публикации или вышел. */
 export function outputStage(item: PublishView): Exclude<WorkshopStage, "producing"> {
+  if (typeof item.approved === "boolean") return item.approved ? "approved" : "ready";
   if (APPROVED_STATES.has(item.publishStatus)) return "approved";
   if ((item.publications ?? []).some((row) => APPROVED_STATES.has(row.status))) return "approved";
   return "ready";
@@ -63,8 +67,15 @@ function isWorkshopKind(kind: CalendarReelKind): boolean {
   return kind === "regular";
 }
 
+function isRecent(createdAt: string | undefined, nowMs: number): boolean {
+  const born = Date.parse(createdAt ?? "");
+  return Number.isFinite(born) && nowMs - born < WORKSHOP_RECENT_MS;
+}
+
 /**
- * Список «Цеха»: сначала то, что производится, затем готовые к подтверждению, затем подтверждённые.
+ * Список «Цеха»: сначала то, что производится, затем ждущие проверки.
+ * Ждущие проверки висят, пока человек их не подтвердит (без срока). Подтверждённые уходят в «Библиотеку»:
+ * в «Цехе» остаются только что подтверждённые в этой сессии (justApproved), с пометкой и ссылкой.
  * Партия без заготовки (например, автопилот) - одна карточка «Производится» на партию.
  */
 export function workshopReels<I extends ItemView>({
@@ -72,11 +83,13 @@ export function workshopReels<I extends ItemView>({
   batches,
   items,
   nowMs,
+  justApproved,
 }: {
   drafts: readonly WorkshopDraft[];
   batches: readonly BatchView[];
   items: readonly I[];
   nowMs: number;
+  justApproved?: ReadonlySet<string>;
 }): WorkshopReel<I>[] {
   const batchById = new Map(batches.map((b) => [b.id, b]));
   const building = drafts.filter((d) => d.status === "building");
@@ -101,21 +114,34 @@ export function workshopReels<I extends ItemView>({
       })),
   ];
 
-  const recent = items
+  const built = items
     .filter((it) => isWorkshopKind(it.kind) && it.url)
-    .filter((it) => {
-      const born = Date.parse(it.createdAt ?? "");
-      return Number.isFinite(born) && nowMs - born < WORKSHOP_RECENT_MS;
-    })
-    .sort((a, b) => Date.parse(b.createdAt ?? "") - Date.parse(a.createdAt ?? ""))
-    .slice(0, WORKSHOP_READY_MAX)
-    .map((item) => ({ key: `out-${item.id}`, stage: outputStage(item), item }));
+    .map((item) => ({ key: `out-${item.id}`, stage: outputStage(item), item }))
+    .filter((r) =>
+      r.item.approved === false
+        ? true
+        : r.item.approved === true
+          ? Boolean(justApproved?.has(r.item.id))
+          : isRecent(r.item.createdAt, nowMs),
+    )
+    .sort((a, b) => Date.parse(b.item.createdAt ?? "") - Date.parse(a.item.createdAt ?? ""))
+    .slice(0, WORKSHOP_READY_MAX);
 
   return [
     ...producing,
-    ...recent.filter((r) => r.stage === "ready"),
-    ...recent.filter((r) => r.stage === "approved"),
+    ...built.filter((r) => r.stage === "ready"),
+    ...built.filter((r) => r.stage === "approved"),
   ];
+}
+
+/** Сколько роликов «Цеха» за трое суток ушло в «Библиотеку» (подтверждены кнопкой или сами). */
+export function recentApprovedCount(
+  items: readonly Pick<ItemView, "kind" | "url" | "createdAt" | "approved">[],
+  nowMs: number,
+): number {
+  return items.filter(
+    (it) => it.approved === true && isWorkshopKind(it.kind) && it.url && isRecent(it.createdAt, nowMs),
+  ).length;
 }
 
 /** Сколько карточек в каждом этапе - для счётчиков над списком. */

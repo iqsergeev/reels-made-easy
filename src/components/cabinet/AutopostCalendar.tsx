@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { CalendarDays, ChevronLeft } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
   DEFAULT_SLOT_TIMES,
@@ -29,6 +29,8 @@ import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 import { MediaPlan } from "./MediaPlan";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
 import { LibraryGrid } from "./LibraryGrid";
+import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
+import type { VideoOptions } from "@/lib/video-mode";
 import type { ReelViewsResult } from "@/lib/reel-views.functions";
 import { planStatus, publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
 
@@ -83,7 +85,13 @@ export function AutopostCalendar({
   music,
   autopilot,
   loadViews,
+  onVideoOptionsSaved,
+  saveVideoOptions,
 }: {
+  /** setReelVideoOptions: «Как выложить» у ролика в медиаплане. */
+  saveVideoOptions?: SaveReelVideoOptions;
+  /** Режим и музыка ролика сохранены в «Медиаплане» - родитель обновляет ролик в списке. */
+  onVideoOptionsSaved?: (id: string, options: VideoOptions | null) => void;
   /** Просмотры вышедших роликов из кэша «Статистики». Без него цифр просмотров нет. */
   loadViews?: (p: { data: { postIds: string[] } }) => Promise<ReelViewsResult>;
   items: CabinetCalendarItem[];
@@ -152,11 +160,14 @@ export function AutopostCalendar({
         ? null
         : "off";
 
+  /** Медиаплан - только ролики со слотом. В «Библиотеке» видны и подтверждённые без слота («Ещё не в плане»). */
+  const planItems = useMemo(() => items.filter((it) => Boolean(it.scheduledFor)), [items]);
+
   const byDate = useMemo(() => {
     const map = new Map<string, CabinetCalendarItem[]>();
-    for (const day of groupSlotsByDay(items)) map.set(day.date, day.items);
+    for (const day of groupSlotsByDay(planItems)) map.set(day.date, day.items);
     return map;
-  }, [items]);
+  }, [planItems]);
 
   const [openDay, setOpenDay] = useState<string | null>(() =>
     typeof window === "undefined" ? null : parseCalendarDay(window.location.search),
@@ -277,11 +288,16 @@ export function AutopostCalendar({
 
   const reelCard = (item: CabinetCalendarItem, mode: "day" | "plan" | "library" = "day") => {
         const withDay = mode === "library";
-        const past = Date.parse(item.scheduledFor) <= nowMs;
+        const unplanned = !item.scheduledFor;
+        const past = !unplanned && Date.parse(item.scheduledFor) <= nowMs;
         const published = item.publishStatus === "published";
         const scheduled = item.publishStatus === "scheduled";
         const time = formatSlotTime(item.scheduledFor, t.locale);
-        const timeLabel = withDay ? `${formatSlotDay(item.scheduledFor, t.locale)} · ${time}` : time;
+        const timeLabel = unplanned
+          ? t.library.unplanned
+          : withDay
+            ? `${formatSlotDay(item.scheduledFor, t.locale)} · ${time}`
+            : time;
         const timeControl =
           mode === "plan" ? (
             <button
@@ -319,9 +335,22 @@ export function AutopostCalendar({
             tone={captionTone}
             {...(onCaptionSaved ? { onSaved: onCaptionSaved } : {})}
             {...(onDeleteReel ? { onDelete: onDeleteReel } : {})}
-            {...(connected ? { connected } : {})}
-            {...(onPublish ? { onPublish } : {})}
-            {...(music ? { music } : {})}
+            {...(connected && mode !== "library" ? { connected } : {})}
+            {...(onPublish && mode !== "library" ? { onPublish } : {})}
+            {...(music && mode !== "library" ? { music } : {})}
+            {...(mode !== "library"
+              ? {
+                  footer: (
+                    <ReelVideoOptionsRow
+                      outputId={item.id}
+                      options={item.videoOptions ?? null}
+                      editable={!published && !scheduled && !(item.publications ?? []).some((p) => p.status === "scheduled" || p.status === "publishing" || p.status === "published")}
+                      save={saveVideoOptions}
+                      onSaved={onVideoOptionsSaved}
+                    />
+                  ),
+                }
+              : {})}
             onOpenProfile={onOpenProfile}
             hideThumb={mode === "library"}
             onSave={async ({ id, caption, codeWord, reward }) => {
@@ -378,9 +407,22 @@ export function AutopostCalendar({
           ) : items.length > 0 ? (
             <p className="mt-0.5 text-[14px] text-muted-foreground">{t.library.lead(items.length)}</p>
           ) : null}
-          {(accounts.length ? <AccountHandleList accounts={accounts} /> : username ? <AccountHandleList accounts={[{ platform: "instagram", username }]} /> : null)}
+          {/* Аккаунты и автопилот публикации - только в «Медиаплане»: «Библиотека» - витрина роликов. */}
+          {tab === "calendar" &&
+            (accounts.length ? <AccountHandleList accounts={accounts} /> : username ? <AccountHandleList accounts={[{ platform: "instagram", username }]} /> : null)}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {tab !== "calendar" && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-full px-4"
+              onClick={() => pickTab("calendar")}
+              data-testid="library-open-mediaplan"
+            >
+              <CalendarDays className="size-4" aria-hidden="true" /> {t.library.openMediaplan}
+            </Button>
+          )}
           {tab === "calendar" && !autopilot && autopostActive && username && (
             <span className="inline-flex min-h-9 items-center rounded-full bg-peach px-4 text-[13px] font-bold text-peach-foreground">
               {t.calendar.autopilot}
@@ -389,7 +431,7 @@ export function AutopostCalendar({
         </div>
       </div>
 
-      {autopilot && (
+      {tab === "calendar" && autopilot && (
         <AutopilotStatusIndicator className="mt-4" state={autopilot} onOpen={autopilot.onOpen} />
       )}
 
@@ -397,7 +439,7 @@ export function AutopostCalendar({
 
       {/* Тариф и Instagram — во вкладке «Настройки профиля»; здесь строка и кнопка к разделу.
           Карточку «Автопубликация входит в подписку… / Выбрать тариф» без подписки здесь не показываем. */}
-      {autopostActive && subscriptionExpiresAt && subscriptionRenewSoon(subscriptionExpiresAt, nowMs) && (
+      {tab === "calendar" && autopostActive && subscriptionExpiresAt && subscriptionRenewSoon(subscriptionExpiresAt, nowMs) && (
         <ProfileGate
           className="mt-4"
           tone="accent"
@@ -407,7 +449,7 @@ export function AutopostCalendar({
         />
       )}
 
-      {autopostActive && !username && (
+      {tab === "calendar" && autopostActive && !username && (
         <ProfileGate
           className="mt-4"
           text={t.autopost.connectNeeded}
@@ -453,7 +495,7 @@ export function AutopostCalendar({
         </div>
       ) : (
         <MediaPlan
-          items={items}
+          items={planItems}
           nowMs={nowMs}
           today={today}
           connected={connectedPlatforms}

@@ -52,7 +52,7 @@ describe("«Библиотека»", () => {
       </LangProvider>,
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Библиотека");
-    expect(screen.getByText("всё, что ты сделал · 2")).toBeInTheDocument();
+    expect(screen.getByText("подтверждённые ролики · 2")).toBeInTheDocument();
     const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
     expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);
@@ -72,6 +72,33 @@ describe("«Библиотека»", () => {
     expect(screen.getByTestId("mediaplan-next")).toHaveTextContent("через 22 ч");
     expect(screen.getByTestId("mediaplan-week")).toHaveTextContent("Всего");
     expect(screen.queryByRole("button", { name: /Архив/ })).toBeNull();
+  });
+
+  it("«Библиотека» - витрина: без аккаунтов и автопилота, ролик без слота - «Ещё не в плане»", () => {
+    const items = [item("a", "2026-11-17T10:00:00+03:00", "С датой"), item("b", "", "Без слота")];
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar
+          items={items}
+          autopostActive
+          username="me"
+          accounts={[{ platform: "instagram", username: "me" }]}
+          onOpenProfile={() => {}}
+          onCreate={() => {}}
+          now={now}
+        />
+      </LangProvider>,
+    );
+    expect(screen.queryByText("@me")).toBeNull();
+    expect(screen.queryByText(/Автопилот/)).toBeNull();
+    const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
+    expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане1", "Ещё не в плане1", "Вышли0"]);
+    expect(screen.getAllByText("Ещё не в плане").length).toBeGreaterThan(1);
+    fireEvent.click(screen.getByTestId("library-open-mediaplan"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Медиаплан");
+    // В медиаплане - только ролики со слотом.
+    const tabs = within(screen.getByTestId("mediaplan-tabs")).getAllByRole("tab");
+    expect(tabs[0]?.textContent).toBe("Все1 в плане");
   });
 
   it("пустые «Готовые ролики» зовут собрать ролики", () => {

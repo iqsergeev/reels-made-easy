@@ -104,6 +104,9 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
     console.error("autopilot refill outputs failed", outError.message);
     return { ...empty, enabled: true };
   }
+  // Слоты только подтверждённым в «Цехе» роликам (0061): неподтверждённые ждут человека.
+  const { filterApprovedOutputIds } = await import("./reel-approval");
+  const approvedSet = new Set(await filterApprovedOutputIds(supabaseAdmin, (outputs ?? []).map((row) => row.id)));
   const batchOrder = new Map(ids.map((id, i) => [id, i]));
   const ordered = [...(outputs ?? [])].sort((a, b) => {
     const da = batchOrder.get(a.batch_id) ?? 0;
@@ -112,7 +115,7 @@ export async function placeAutopilotReadyOutputs(userId: string): Promise<Autopi
   });
 
   const assigned = assignCalendarSlots(
-    ordered.map((row) => ({ id: row.id, scheduledFor: row.scheduled_for, publishStatus: row.publish_status })),
+    ordered.filter((row) => approvedSet.has(row.id)).map((row) => ({ id: row.id, scheduledFor: row.scheduled_for, publishStatus: row.publish_status })),
     new Date(),
     CALENDAR_MAX_REELS,
     postingSlots,
