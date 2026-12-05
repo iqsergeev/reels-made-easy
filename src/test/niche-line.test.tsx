@@ -6,16 +6,15 @@ import { LangProvider } from "@/lib/i18n";
 afterEach(() => cleanup());
 
 describe("NicheLine", () => {
-  it("shows only the «Изменить направление» link, no text before it", () => {
+  it("shows only the «Изменить нишу» link, no text before it", () => {
     const onOpen = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <NicheLine nicheLabel="Недвижимость · Риелтор" hasNiche onOpenNiche={onOpen} />
       </LangProvider>,
     );
-    expect(screen.getByTestId("niche-line").textContent?.trim()).toBe("Изменить направление");
-    expect(screen.getByTestId("niche-line").textContent).not.toMatch(/ниш/i);
-    fireEvent.click(screen.getByRole("button", { name: "Изменить направление" }));
+    expect(screen.getByTestId("niche-line").textContent?.trim()).toBe("Изменить нишу");
+        fireEvent.click(screen.getByRole("button", { name: "Изменить нишу" }));
     expect(onOpen).toHaveBeenCalled();
   });
 

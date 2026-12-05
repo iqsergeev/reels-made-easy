@@ -2299,7 +2299,7 @@ function CabinetPage() {
                           <NicheLine
                             nicheLabel={nicheLabel}
                             hasNiche={Boolean(brief.niche)}
-                            onOpenNiche={() => setDirectionOpen(true)}
+                            onOpenNiche={() => go("niche")}
                           />
                         )}
                       {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
@@ -2327,7 +2327,7 @@ function CabinetPage() {
                             hasNiche={Boolean(brief.niche)}
                             selected={backingStore.selected}
                             demoRemaining={plan === "active" ? undefined : demoRemaining}
-                            onOpenNiche={() => setDirectionOpen(true)}
+                            onOpenNiche={() => go("niche")}
                             onApply={(next) => {
                               setClips(next);
                               go("hooks");
