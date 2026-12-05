@@ -223,4 +223,78 @@ describe("«Библиотека»", () => {
     fireEvent.click(card);
     expect(onOpenStats).toHaveBeenCalledTimes(1);
   });
+
+  it("ролики идут от новых к старым и собраны по дням: Сегодня, Вчера, дата и дата с годом", () => {
+    const nowLocal = new Date("2026-12-05T12:00:00+03:00");
+    const items: CabinetCalendarItem[] = [
+      { ...item("t-new", "2026-12-10T10:00:00+03:00", "Сегодня новый"), createdAt: "2026-12-05T15:00:00+03:00" },
+      { ...item("t-old", "2026-12-11T10:00:00+03:00", "Сегодня старый"), createdAt: "2026-12-05T09:00:00+03:00" },
+      { ...item("y", "2026-12-09T10:00:00+03:00", "Вчерашний"), createdAt: "2026-12-04T15:00:00+03:00" },
+      { ...item("d", "2026-12-08T10:00:00+03:00", "Третье декабря"), createdAt: "2026-12-03T15:00:00+03:00" },
+      { ...item("old-year", "2025-12-20T10:00:00+03:00", "Прошлый год"), createdAt: "2025-12-04T15:00:00+03:00" },
+    ];
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={nowLocal} />
+      </LangProvider>,
+    );
+    const grid = screen.getByTestId("library-grid");
+    const headings = within(grid).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(headings).toEqual(["Сегодня", "Вчера", "3 декабря", "4 декабря 2025"]);
+    const hooks = within(grid)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent ?? "");
+    expect(hooks[0]).toContain("Сегодня новый");
+    expect(hooks[1]).toContain("Сегодня старый");
+    expect(hooks[2]).toContain("Вчерашний");
+    const groups = screen.getAllByTestId("library-day-group");
+    expect(groups).toHaveLength(4);
+    expect(groups.map((g) => g.getAttribute("data-day-key"))).toEqual([
+      "2026-12-05",
+      "2026-12-04",
+      "2026-12-03",
+      "2025-12-04",
+    ]);
+    cleanup();
+    render(
+      <LangProvider initialLang="en" initialSource="saved">
+        <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={nowLocal} />
+      </LangProvider>,
+    );
+    expect(
+      within(screen.getByTestId("library-grid"))
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(["Today", "Yesterday", "December 3", "December 4, 2025"]);
+  });
+
+  it("«Показать ещё» догружает ролики того же дня без второго заголовка", () => {
+    const nowLocal = new Date("2026-12-05T12:00:00+03:00");
+    const items: CabinetCalendarItem[] = [
+      ...Array.from({ length: 25 }, (_, i) => {
+        const hour = 15 - Math.floor(i / 2);
+        const minute = i % 2 === 0 ? "00" : "30";
+        return {
+          ...item(`t${i}`, "2026-12-10T10:00:00+03:00", `Сегодня ${i}`),
+          createdAt: `2026-12-05T${String(hour).padStart(2, "0")}:${minute}:00+03:00`,
+        };
+      }),
+      { ...item("y", "2026-12-09T10:00:00+03:00", "Вчерашний"), createdAt: "2026-12-04T15:00:00+03:00" },
+    ];
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={nowLocal} />
+      </LangProvider>,
+    );
+    const before = screen.getAllByTestId("library-day-group");
+    expect(before.map((g) => within(g).getByRole("heading", { level: 2 }).textContent)).toEqual(["Сегодня"]);
+    expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(24);
+    fireEvent.click(screen.getByRole("button", { name: "Показать ещё" }));
+    const after = screen.getAllByTestId("library-day-group");
+    expect(after.map((g) => within(g).getByRole("heading", { level: 2 }).textContent)).toEqual(["Сегодня", "Вчера"]);
+    expect(after.filter((g) => within(g).getByRole("heading", { level: 2 }).textContent === "Сегодня")).toHaveLength(1);
+    expect(within(after[0]!).getAllByRole("listitem")).toHaveLength(25);
+    expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(26);
+  });
+
 });

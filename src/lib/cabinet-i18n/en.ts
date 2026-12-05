@@ -1307,6 +1307,9 @@ export const en: CabinetDict = {
     outLabel: "Post",
     close: "Close",
     actionsLabel: "Caption and actions",
+    groupToday: "Today",
+    groupYesterday: "Yesterday",
+    groupsAria: "Reels by day",
   },
 
   mediaplan: {
