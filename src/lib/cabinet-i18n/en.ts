@@ -176,7 +176,6 @@ export const en: CabinetDict = {
     reels: "Workshop",
     agent: "Agents at work",
     library: "Library",
-    profile: "Modes",
     stats: "Statistics",
     inWorkTitle: "In progress",
     loading: "Loading…",

@@ -137,7 +137,6 @@ export const ru = {
     reels: "Цех",
     agent: "Работа агентов",
     library: "Библиотека",
-    profile: "Режимы",
     stats: "Статистика",
     inWorkTitle: "Сейчас в работе",
     loading: "Загружаем…",

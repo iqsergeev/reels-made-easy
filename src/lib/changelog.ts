@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.186",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Режим и музыка теперь выбираются у каждого ролика в «Цехе»: «Reels», «Основная лента» или «Пробный», трендовая музыка или без неё",
+        "Выбор можно поменять у готового ролика, пока он не подтверждён",
+        "Раздела «Режимы» в меню больше нет - старые ссылки откроют «Цех»",
+      ],
+      en: [
+        "Mode and music are now chosen for each reel in the Workshop: Reels, Main feed or Trial, trending music or none",
+        "You can change the choice on a finished reel until it is approved",
+        "The «Modes» section is gone from the menu - old links open the Workshop",
+      ],
+    },
+  },
+  {
     version: "1.185",
     date: "2026-12-05",
     bullets: {

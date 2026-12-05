@@ -20,7 +20,10 @@ export async function loadVideoOptions(
   const ids = rows.map((r) => r.id);
   const batchIds = [...new Set(rows.map((r) => r.batch_id))];
   const [outs, assets] = await Promise.all([
-    db.from("reel_batch_outputs").select("id, video_options" as never).in("id", ids),
+    db
+      .from("reel_batch_outputs")
+      .select("id, video_options" as never)
+      .in("id", ids),
     db
       .from("reel_batch_assets")
       .select("batch_id, video_options" as never)
@@ -28,13 +31,21 @@ export async function loadVideoOptions(
       .order("created_at")
       .order("id"),
   ]);
-  if (outs.error && !isMissingColumn(outs.error)) console.error("video options load failed", outs.error.message);
-  if (assets.error && !isMissingColumn(assets.error)) console.error("video options assets load failed", assets.error.message);
+  if (outs.error && !isMissingColumn(outs.error))
+    console.error("video options load failed", outs.error.message);
+  if (assets.error && !isMissingColumn(assets.error))
+    console.error("video options assets load failed", assets.error.message);
   const own = new Map(
-    ((outs.data ?? []) as unknown as { id: string; video_options: unknown }[]).map((o) => [o.id, parseVideoOptions(o.video_options)]),
+    ((outs.data ?? []) as unknown as { id: string; video_options: unknown }[]).map((o) => [
+      o.id,
+      parseVideoOptions(o.video_options),
+    ]),
   );
   const byBatch = new Map<string, (VideoOptions | null)[]>();
-  for (const a of (assets.data ?? []) as unknown as { batch_id: string; video_options: unknown }[]) {
+  for (const a of (assets.data ?? []) as unknown as {
+    batch_id: string;
+    video_options: unknown;
+  }[]) {
     const list = byBatch.get(a.batch_id) ?? [];
     list.push(parseVideoOptions(a.video_options));
     byBatch.set(a.batch_id, list);

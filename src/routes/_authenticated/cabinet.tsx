@@ -23,7 +23,6 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  UserCog,
   Wand2,
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
@@ -36,7 +35,6 @@ import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
 import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
-import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
 import { DirectionSection } from "@/components/cabinet/DirectionSection";
 import { KeywordBotsScreen } from "@/components/cabinet/keyword-bots/KeywordBotsScreen";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
@@ -154,6 +152,7 @@ import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/Tele
 import {
   cabinetSectionSearch,
   parseCabinetSection,
+  isRemovedSection,
   type CabinetSection,
 } from "@/lib/cabinet-section";
 import {
@@ -1370,6 +1369,14 @@ function CabinetPage() {
               "",
               window.location.pathname + cabinetSectionSearch(window.location.search, null),
             );
+          } else if (isRemovedSection(window.location.search)) {
+            // Старая ссылка на «Режимы»: раздела нет, открываем «Цех» и убираем параметр из адреса.
+            setScreen("start");
+            window.history.replaceState(
+              window.history.state,
+              "",
+              window.location.pathname + cabinetSectionSearch(window.location.search, null),
+            );
           } else if (openSectionParam) {
             // ?section=chat, ?section=subscription, ?section=referral - отдельный раздел кабинета.
             setScreen(openSectionParam);
@@ -1430,7 +1437,7 @@ function CabinetPage() {
 
   /** Открыли «Настройки профиля» на разделе (Instagram, тариф, аккаунт) — прокручиваем к нему. */
   useEffect(() => {
-    if (!loaded || screen !== "profile" || !profileFocus) return;
+    if (!loaded || screen !== "socials" || !profileFocus) return;
     const id = profileAnchor(profileFocus);
     setProfileFocus(null);
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
@@ -1540,8 +1547,7 @@ function CabinetPage() {
       next === "agent" ||
       next === "direction" ||
       next === "keywords" ||
-      next === "socials" ||
-      next === "profile"
+      next === "socials"
         ? next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
@@ -1665,7 +1671,6 @@ function CabinetPage() {
       go("calendar", "calendar");
     } else if (id === "stats") go("stats");
     else if (id === "socials") go("socials");
-    else if (id === "profile") go("profile");
     else if (id === "direction") go("direction");
     else if (id === "keywords") go("keywords");
     else if (id === "subscription") openSubscription();
@@ -1891,7 +1896,14 @@ function CabinetPage() {
   useEffect(() => {
     const onPop = () => {
       const section = parseCabinetSection(window.location.search);
-      if (section === "mediaplan" || section === "library") {
+      if (isRemovedSection(window.location.search)) {
+        setScreen("start");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + cabinetSectionSearch(window.location.search, null),
+        );
+      } else if (section === "mediaplan" || section === "library") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
         setScreen("calendar");
       } else if (section) setScreen(section);
@@ -1910,8 +1922,7 @@ function CabinetPage() {
           cur === "agent" ||
           cur === "direction" ||
           cur === "keywords" ||
-          cur === "socials" ||
-          cur === "profile"
+          cur === "socials"
             ? "start"
             : cur,
         );
@@ -2008,17 +2019,6 @@ function CabinetPage() {
       active: screen === "socials",
       onSelect: () => {
         go("socials");
-        window.scrollTo({ top: 0 });
-      },
-      group: t.nav.settings,
-    },
-    {
-      id: "profile",
-      label: t.nav.profile,
-      icon: UserCog,
-      active: screen === "profile",
-      onSelect: () => {
-        go("profile");
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,
@@ -2732,8 +2732,6 @@ function CabinetPage() {
                           />
                         </div>
                       )}
-
-                      {loaded && screen === "profile" && <CabinetProfile />}
 
                       {loaded && screen === "socials" && (
                         <ProfileSettings

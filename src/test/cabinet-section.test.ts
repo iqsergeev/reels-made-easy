@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cabinetSectionSearch, parseCabinetSection } from "@/lib/cabinet-section";
+import { cabinetSectionSearch, isRemovedSection, parseCabinetSection } from "@/lib/cabinet-section";
 
 describe("parseCabinetSection", () => {
   it("reads ?section=subscription and ignores unknown values", () => {
@@ -13,7 +13,9 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=direction")).toBe("direction");
     expect(parseCabinetSection("?section=keywords")).toBe("keywords");
     expect(parseCabinetSection("?section=socials")).toBe("socials");
-    expect(parseCabinetSection("?section=profile")).toBe("profile");
+    // «Режимы» убраны (1.186): такого раздела нет, ссылка открывает «Цех».
+    expect(parseCabinetSection("?section=profile")).toBeNull();
+    expect(parseCabinetSection("?section=modes")).toBeNull();
     expect(parseCabinetSection("")).toBeNull();
     // «Работа агентов»: старый ?section=agent и новый ?section=agents ведут в один раздел.
     expect(parseCabinetSection("?section=agent")).toBe("agent");
@@ -31,5 +33,16 @@ describe("cabinetSectionSearch", () => {
     expect(cabinetSectionSearch("?section=subscription", null)).toBe("");
     expect(cabinetSectionSearch("?section=subscription", "referral")).toBe("?section=referral");
     expect(cabinetSectionSearch("?section=mediaplan", "stats")).toBe("?section=stats");
+  });
+});
+
+describe("убранный раздел «Режимы»", () => {
+  it("старые ссылки ?section=profile и ?section=modes распознаются и уводят в «Цех»", () => {
+    expect(isRemovedSection("?section=profile")).toBe(true);
+    expect(isRemovedSection("?section=modes&payment=success")).toBe(true);
+    expect(isRemovedSection("?section=direction")).toBe(false);
+    expect(isRemovedSection("")).toBe(false);
+    // Параметр убирается из адреса, остальные остаются.
+    expect(cabinetSectionSearch("?section=profile&payment=success", null)).toBe("?payment=success");
   });
 });

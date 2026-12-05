@@ -16,18 +16,30 @@ import { useAutopilotMusicApi } from "./autopilot-music-context";
 import { useReelsModeApi } from "./reels-mode-context";
 
 /** Выбор ролика с учётом значений аккаунта (они остаются скрытыми значениями по умолчанию). */
-export function useResolvedVideoOptions(own: VideoOptions | null | undefined): ResolvedVideoOptions {
+export function useResolvedVideoOptions(
+  own: VideoOptions | null | undefined,
+): ResolvedVideoOptions {
   const reels = useReelsModeApi();
   const music = useAutopilotMusicApi();
-  return resolveVideoOptions(own, reels?.value ?? DEFAULT_REELS_SETTING, music?.value ?? DEFAULT_AUTOPILOT_MUSIC);
+  return resolveVideoOptions(
+    own,
+    reels?.value ?? DEFAULT_REELS_SETTING,
+    music?.value ?? DEFAULT_AUTOPILOT_MUSIC,
+  );
 }
 
 export function useVideoSummary(own: VideoOptions | null | undefined): string {
   const t = useT();
   const r = useResolvedVideoOptions(own);
   const v = t.videoOptions;
-  const mode = r.mode === "reels" ? t.reelsMode.reels : r.mode === "trial" ? t.reelsMode.trial : t.reelsMode.feed;
-  const music = r.music === "none" ? v.musicNone : r.music === "custom" ? v.musicCustom : v.musicTrending;
+  const mode =
+    r.mode === "reels"
+      ? t.reelsMode.reels
+      : r.mode === "trial"
+        ? t.reelsMode.trial
+        : t.reelsMode.feed;
+  const music =
+    r.music === "none" ? v.musicNone : r.music === "custom" ? v.musicCustom : v.musicTrending;
   return v.summary(mode, music);
 }
 
@@ -99,7 +111,9 @@ export function VideoOptionsPicker({
               onClick={() => setMusic(o.id)}
             >
               <span className="block text-[14px]">{o.title}</span>
-              <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">{o.hint}</span>
+              <span className="mt-0.5 block text-[12px] font-normal leading-snug text-muted-foreground">
+                {o.hint}
+              </span>
             </ChoiceChip>
           ))}
         </div>
@@ -107,7 +121,12 @@ export function VideoOptionsPicker({
           <p className="text-[12px] leading-snug text-muted-foreground">{v.musicCustom}</p>
         )}
         {resolved.music === "trending" && (
-          <label htmlFor={keepId} className={cn("flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] leading-snug")}>
+          <label
+            htmlFor={keepId}
+            className={cn(
+              "flex min-h-11 cursor-pointer items-center gap-2.5 text-[13px] leading-snug",
+            )}
+          >
             <Checkbox
               id={keepId}
               checked={resolved.keepVideoSound}

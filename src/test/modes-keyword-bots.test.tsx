@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { CabinetProfile } from "@/components/cabinet/CabinetProfile";
+import { existsSync } from "node:fs";
 import { ProfileSettings, type ProfileSettingsProps } from "@/components/cabinet/ProfileSettings";
 import { KeywordBotsScreen } from "@/components/cabinet/keyword-bots/KeywordBotsScreen";
 import { LangProvider } from "@/lib/i18n";
@@ -33,15 +33,10 @@ const base = {
 } as unknown as ProfileSettingsProps;
 
 describe("«Кодовые слова» - отдельный раздел", () => {
-  it("the keywords screen is its own section, not a card in Modes", () => {
-    render(
-      <LangProvider initialLang="ru" initialSource="saved">
-        <CabinetProfile />
-      </LangProvider>,
-    );
+  it("the keywords screen is its own section, and the «Режимы» section no longer exists", () => {
+    expect(existsSync("src/components/cabinet/CabinetProfile.tsx")).toBe(false);
     expect(screen.queryByTestId("modes-keyword-bots")).toBeNull();
     expect(screen.queryByTestId("kw-card")).toBeNull();
-    expect(screen.queryByTestId("keyword-bots-screen")).toBeNull();
   });
   it("renders KeywordBotsScreen in the keywords section", () => {
     render(

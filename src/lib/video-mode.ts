@@ -50,7 +50,8 @@ export function parseVideoOptions(raw: unknown): VideoOptions | null {
   }
   if (r["music"] === "trending" || r["music"] === "none") {
     out.music = r["music"];
-    if (r["music"] === "trending" && typeof r["keepVideoSound"] === "boolean") out.keepVideoSound = r["keepVideoSound"];
+    if (r["music"] === "trending" && typeof r["keepVideoSound"] === "boolean")
+      out.keepVideoSound = r["keepVideoSound"];
   }
   return out.mode || out.music ? out : null;
 }
@@ -61,7 +62,10 @@ export function serializeVideoOptions(o: VideoOptions | null | undefined): Video
 }
 
 /** Режим аккаунта (feed | trial) как режим ролика. */
-export function accountDefaultMode(setting: InstagramReelsSetting): { mode: VideoMode; graduation: TrialGraduation } {
+export function accountDefaultMode(setting: InstagramReelsSetting): {
+  mode: VideoMode;
+  graduation: TrialGraduation;
+} {
   return { mode: setting.mode === "trial" ? "trial" : "feed", graduation: setting.graduation };
 }
 
@@ -72,7 +76,10 @@ export function effectiveMode(
 ): { mode: VideoMode; graduation: TrialGraduation } {
   const base = accountDefaultMode(account);
   if (!own?.mode) return base;
-  return { mode: own.mode, graduation: own.mode === "trial" ? (own.graduation ?? base.graduation) : base.graduation };
+  return {
+    mode: own.mode,
+    graduation: own.mode === "trial" ? (own.graduation ?? base.graduation) : base.graduation,
+  };
 }
 
 /** Что менять в запросе Instagram для режима. */
@@ -84,7 +91,8 @@ export type InstagramModePlan = {
 };
 
 export function instagramPlan(mode: VideoMode, graduation: TrialGraduation): InstagramModePlan {
-  if (mode === "trial") return { trial: { graduationStrategy: graduation }, shareToFeed: undefined };
+  if (mode === "trial")
+    return { trial: { graduationStrategy: graduation }, shareToFeed: undefined };
   if (mode === "reels") return { trial: undefined, shareToFeed: false };
   return { trial: undefined, shareToFeed: undefined };
 }
@@ -103,7 +111,11 @@ export function musicSettingFor(
 ): AutopilotMusicSetting {
   if (own?.music === "none") return { ...account, mode: "none" };
   if (own?.music === "trending")
-    return { ...account, mode: "trending", keepVideoSound: own.keepVideoSound ?? account.keepVideoSound };
+    return {
+      ...account,
+      mode: "trending",
+      keepVideoSound: own.keepVideoSound ?? account.keepVideoSound,
+    };
   return account;
 }
 
@@ -127,11 +139,15 @@ export function resolveVideoOptions(
   accountMusic: AutopilotMusicSetting,
 ): ResolvedVideoOptions {
   const m = effectiveMode(own, accountReels);
-  const music: ResolvedVideoOptions["music"] = own?.music ?? (accountMusic.mode === "custom" ? "custom" : accountMusic.mode);
+  const music: ResolvedVideoOptions["music"] =
+    own?.music ?? (accountMusic.mode === "custom" ? "custom" : accountMusic.mode);
   return {
     mode: m.mode,
     graduation: m.graduation,
     music,
-    keepVideoSound: own?.music === "trending" && own.keepVideoSound !== undefined ? own.keepVideoSound : accountMusic.keepVideoSound,
+    keepVideoSound:
+      own?.music === "trending" && own.keepVideoSound !== undefined
+        ? own.keepVideoSound
+        : accountMusic.keepVideoSound,
   };
 }
