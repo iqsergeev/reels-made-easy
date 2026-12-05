@@ -15,7 +15,6 @@ import {
   Megaphone,
   Mic,
   Play,
-  RefreshCw,
   ScanSearch,
   Scissors,
   Search,
@@ -27,7 +26,6 @@ import {
   Users,
   VideoOff,
   Link as LinkIcon,
-  Flame,
 } from "lucide-react";
 import type { SlideId } from "@/lib/presentation-content";
 
@@ -397,7 +395,7 @@ function CodewordsVisual() {
         <rect key={i} x={34 + i * 28} y={290 - h} width={16} height={h} rx={5} fill={i === 5 ? ACC : "#333"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
       ))}
       <Txt x={214} y={256} size={12}>
-        Статистика по каждому слову
+        Аналитика и контакты
       </Txt>
       <Users x={214} y={266} size={18} stroke={ACC} />
       <Bar x={238} y={272} w={110} />
@@ -405,36 +403,41 @@ function CodewordsVisual() {
   );
 }
 
-/* 9. Неделя: столбцы охвата, лучшие уходят в новый формат */
+/* 9. Разбор профиля: бриф слева, хуки и сценарии справа */
 function WeeklyVisual() {
-  const days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-  const reach = [70, 112, 58, 146, 84, 132, 64];
+  const hooks = ["Заголовок", "Хук", "Сценарий"];
   return (
-    <Svg label="Охват роликов по дням недели, лучшие отправляются в новый формат">
-      <Box x={14} y={20} w={262} h={280} />
-      {reach.map((h, i) => {
-        const top = i === 3 || i === 5;
-        return (
-          <g key={i}>
-            <rect x={30 + i * 34} y={250 - h} width={24} height={h} rx={8} fill={top ? ACC : "#2f2f2f"} className="xp-bar xp-anim" style={{ ["--i" as string]: i }} />
-            <Txt x={42 + i * 34} y={276} anchor="middle" size={11} fill={MUTED} weight={500}>
-              {days[i]}
-            </Txt>
-          </g>
-        );
-      })}
-      <Flame x={130} y={34} size={22} stroke={ACC} />
-      <Flame x={198} y={34} size={22} stroke={ACC} />
-      <path d="M232 110 C256 110 262 150 292 150" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
-      <path d="M200 140 C230 140 250 164 292 164" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
-      <Phone x={292} y={74} w={94} h={160} className="xp-float xp-anim">
-        <rect x={302} y={96} width={74} height={84} rx={10} fill={`color-mix(in srgb, ${ACC} 14%, #141414)`} />
-        <g className="xp-spin xp-anim" style={{ animationDuration: "6s" }}>
-          <RefreshCw x={324} y={126} size={30} stroke={ACC} />
+    <Svg label="Бриф профиля превращается в хуки, заголовки и сценарии">
+      <Box x={14} y={22} w={200} h={276} />
+      <circle cx={50} cy={64} r={22} fill="#262626" />
+      <UserRound x={38} y={52} size={24} stroke={ACC} />
+      <Bar x={80} y={52} w={110} />
+      <Bar x={80} y={68} w={72} />
+      <Txt x={28} y={118} size={11} fill={MUTED} weight={500}>
+        продукт
+      </Txt>
+      <Bar x={28} y={126} w={160} fill={ACC} />
+      <Txt x={28} y={162} size={11} fill={MUTED} weight={500}>
+        аудитория
+      </Txt>
+      <Bar x={28} y={170} w={132} />
+      <Txt x={28} y={206} size={11} fill={MUTED} weight={500}>
+        заметки от профиля
+      </Txt>
+      <Bar x={28} y={214} w={148} />
+      <Bar x={28} y={228} w={96} />
+      <FileText x={166} y={248} size={22} stroke={ACC} />
+      <path d="M214 160 C236 160 244 160 258 160" fill="none" stroke={ACC} strokeWidth={2} className="xp-dash xp-anim" />
+      {hooks.map((label, i) => (
+        <g key={label} className="xp-float xp-anim" style={{ ["--i" as string]: i }}>
+          <Box x={258} y={36 + i * 86} w={128} h={70} r={16} stroke={i === 0 ? ACC : LINE} />
+          <Lightbulb x={270} y={50 + i * 86} size={18} stroke={ACC} />
+          <Txt x={294} y={64 + i * 86} size={11}>
+            {label}
+          </Txt>
+          <Bar x={270} y={78 + i * 86} w={96} />
         </g>
-        <Bar x={304} y={194} w={60} />
-        <Bar x={304} y={208} w={38} />
-      </Phone>
+      ))}
     </Svg>
   );
 }
