@@ -215,7 +215,6 @@ export type Screen =
   | "done"
   | "memes"
   | "calendar"
-  | "profile"
   /** «Направление»: то же окно, что в «Цехе» (?section=direction). */
   | "direction"
   /** «Кодовые слова»: боты по кодовым словам (?section=keywords). */

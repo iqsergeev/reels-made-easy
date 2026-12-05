@@ -58,6 +58,8 @@ import type { InstagramMusicApi } from "@/lib/instagram-music";
 import { workshopReels } from "@/lib/workshop-stages";
 import { BackingThumb } from "./BackingThumb";
 import { WorkshopReelsList, type WorkshopPublish } from "./WorkshopReelsList";
+import { VideoOptionsPicker, useVideoSummary } from "./VideoOptionsPicker";
+import type { VideoOptions } from "@/lib/video-mode";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 
 /**
@@ -123,6 +125,10 @@ export function WorkshopDrafts({
   const saveScenario = useServerFn(setWorkshopScenario);
   const makeScenario = useServerFn(makeScenarioDrafts);
 
+  /** Режим выхода и музыка для роликов этой сборки: только то, что человек менял (остальное - значения аккаунта). */
+  const [buildOptions, setBuildOptions] = useState<VideoOptions | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsSummary = useVideoSummary(buildOptions);
   const [drafts, setDrafts] = useState<WorkshopDraft[] | null>(null);
   const [state, setState] = useState<"ok" | "load" | "not_ready">("ok");
   const [building, setBuilding] = useState<string[] | null>(null);
@@ -256,7 +262,14 @@ export function WorkshopDrafts({
     setError("");
     setNeedPlan(false);
     try {
-      const res = await build({ data: { ids, niche: brief.niche || null, lang } });
+      const res = await build({
+        data: {
+          ids,
+          niche: brief.niche || null,
+          lang,
+          ...(buildOptions ? { videoOptions: buildOptions } : {}),
+        },
+      });
       if (res.drafts) setDrafts(res.drafts);
       if (res.ok) {
         setQueuedNote(res.built);
@@ -447,6 +460,35 @@ export function WorkshopDrafts({
         </StepCard>
 
         <StepCard n={3} title={f.step3Title} done={false} testId="workshop-step-build">
+          <div
+            className="mb-3 min-w-0 rounded-xl border border-border bg-background p-3"
+            data-testid="workshop-build-options"
+          >
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold leading-tight">{t.videoOptions.buildTitle}</p>
+                <p className="mt-0.5 break-words text-[13px] text-muted-foreground" data-testid="workshop-build-options-summary">
+                  {optionsSummary}
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 shrink-0 px-4"
+                aria-expanded={optionsOpen}
+                onClick={() => setOptionsOpen((v) => !v)}
+                data-testid="workshop-build-options-toggle"
+              >
+                {optionsOpen ? t.videoOptions.done : t.videoOptions.change}
+              </Button>
+            </div>
+            {optionsOpen && (
+              <div className="mt-3 border-t border-border pt-3">
+                <VideoOptionsPicker own={buildOptions} onChange={setBuildOptions} disabled={making} idPrefix="build" />
+                <p className="mt-3 text-xs text-muted-foreground">{t.videoOptions.buildHint}</p>
+              </div>
+            )}
+          </div>
           <Button
             ref={buildRef}
             variant="hero"

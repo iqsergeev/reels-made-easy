@@ -137,7 +137,6 @@ export const ru = {
     reels: "Цех",
     agent: "Работа агентов",
     library: "Библиотека",
-    profile: "Режимы",
     stats: "Статистика",
     inWorkTitle: "Сейчас в работе",
     loading: "Загружаем…",
@@ -749,11 +748,33 @@ export const ru = {
     connectedNote: "Этот аккаунт виден в «Соцсетях». Автопубликация в TikTok пока не работает.",
   },
 
+  /** Режим выхода и музыка у каждого ролика в «Цехе» (1.183). */
+  videoOptions: {
+    modeTitle: "Как выложить",
+    musicTitle: "Музыка",
+    musicNone: "Без музыки",
+    musicNoneHint: "Ролик выйдет со своим звуком",
+    musicTrending: "Трендовая музыка",
+    musicTrendingHint: "Подберём трек из трендов Instagram",
+    musicCustom: "Свой трек из настроек",
+    keepSound: "Оставить звук ролика",
+    buildTitle: "Как выложить эти ролики",
+    buildHint: "Для каждого ролика можно поменять отдельно, пока ты его не подтвердил.",
+    cardTitle: "Как выложить",
+    change: "Изменить",
+    done: "Готово",
+    saved: "Сохранено",
+    saveError: "Не получилось сохранить. Попробуй ещё раз.",
+    summary: (mode: string, music: string): string => `${mode} · ${music}`,
+  },
+
   reelsMode: {
     title: "Как выкладывать Reels в Instagram",
     dialogTitle: "Как выложить в Instagram",
+    reels: "Reels",
+    reelsHint: "Ролик только во вкладке Reels, на сетке профиля его нет",
     feed: "Основная лента",
-    feedHint: "Ролик сразу видят подписчики, он есть в профиле",
+    feedHint: "Ролик сразу видят подписчики, он есть и в Reels, и в профиле",
     trial: "Пробный",
     trialHint:
       "Сначала ролик видят только те, кто на тебя не подписан. В профиле и ленте подписчиков его нет",

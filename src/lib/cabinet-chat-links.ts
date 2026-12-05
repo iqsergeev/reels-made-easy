@@ -6,7 +6,6 @@ export const CHAT_SECTION_IDS = [
   "mediaplan",
   "stats",
   "socials",
-  "profile",
   "direction",
   "keywords",
   "subscription",
@@ -34,6 +33,9 @@ const SECTION_ALIASES: Record<string, ChatSectionId> = {
   invite: "referral",
   unpacking: "unpack",
   onboarding: "unpack",
+  // «Режимы» убраны (1.186): режим и музыка выбираются у каждого ролика в «Цехе».
+  profile: "studio",
+  modes: "studio",
 };
 
 export function isChatSectionId(value: unknown): value is ChatSectionId {

@@ -1,11 +1,23 @@
-/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (только админ) | direction | keywords | socials | profile. */
+/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (только админ) | direction | keywords | socials. */
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "direction", "keywords", "socials", "profile"] as const;
+export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "direction", "keywords", "socials"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents - «Работа агентов». */
 const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent" };
+
+/**
+ * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -
+ * режим выхода и музыка выбираются у каждого ролика в «Цехе». Ссылка открывает «Цех».
+ */
+export const REMOVED_SECTIONS = ["profile", "modes"] as const;
+
+export function isRemovedSection(search: string): boolean {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  const value = new URLSearchParams(raw).get(CABINET_SECTION_PARAM);
+  return value !== null && (REMOVED_SECTIONS as readonly string[]).includes(value);
+}
 
 export function isCabinetSection(value: unknown): value is CabinetSection {
   return typeof value === "string" && (CABINET_SECTION_VALUES as readonly string[]).includes(value);

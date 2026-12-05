@@ -38,7 +38,7 @@ export function hasUploadedBatch(args: {
  * В «Чате» плашка закрывала поле ввода - подписка там кнопкой в самих итогах.
  * (на «Подписке» своя карточка оплаты - плашка её только перекрывает).
  */
-export const SUBSCRIBE_BAR_HIDDEN_ON: readonly Screen[] = ["chat", "profile", "settings", "subscription"];
+export const SUBSCRIBE_BAR_HIDDEN_ON: readonly Screen[] = ["chat", "settings", "subscription"];
 
 export function subscribeBarAllowedOn(screen: Screen): boolean {
   return !SUBSCRIBE_BAR_HIDDEN_ON.includes(screen);

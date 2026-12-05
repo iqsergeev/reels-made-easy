@@ -13,7 +13,8 @@ import { HOOK_SCENARIO_MAX, captionWord, hookForVideo } from "./hook-text";
 import { parseReelStyle, type ReelStyle } from "./scenario-reels";
 import { PUBLISH_NETWORKS, publishIdempotencyKey, type PublishNetwork } from "./publish-targets";
 import { AUDIO_ID_RE, audioConfiguration } from "./instagram-music";
-import { INSTAGRAM_REELS_MODES, TRIAL_GRADUATIONS, trialParams } from "./instagram-trial";
+import { TRIAL_GRADUATIONS } from "./instagram-trial";
+import { type VideoOptions, VIDEO_MODES, effectiveMode, instagramPlan, musicSettingFor, planKeyPart } from "./video-mode";
 import { aggregatePublishStatus, availableAccountTargets, publicationsFromZernioPost, publishErrorCode, replacePublications, scheduledZernioPostIds, type PlatformPublication } from "./publish-status";
 import { NICHE_IDS, cleanSubtype, normalizeNicheId, type HookLang } from "./cabinet-content";
 import { isMissingColumn } from "./reel-batches.functions";
@@ -94,6 +95,8 @@ export type CabinetCalendarItem = {
   publications?: PlatformPublication[];
   /** Когда ролик собрали (created_at выхода). */
   createdAt?: string;
+  /** Свой выбор ролика: режим выхода и музыка («Цех», 0060). Нет - действуют значения аккаунта. */
+  videoOptions?: VideoOptions;
 };
 
 export type CabinetBatch = {
@@ -545,8 +548,21 @@ export const getCabinetState = createServerFn({ method: "GET" })
           };
         });
       }
+      let videoOptionsById = new Map<string, VideoOptions | null>();
+      if (calendarRows.length) {
+        try {
+          const { loadVideoOptions } = await import("./video-options.server");
+          videoOptionsById = await loadVideoOptions(
+            supabaseAdmin as unknown as SupabaseClient,
+            calendarRows.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
+          );
+        } catch (err) {
+          console.error("cabinet video options failed", err instanceof Error ? err.message : "error");
+        }
+      }
       calendar = calendarRows.map((r) => {
         const row = r as typeof r & { caption?: string | null };
+        const own = videoOptionsById.get(r.id);
         return {
           id: r.id,
           batchId: r.batch_id,
@@ -564,6 +580,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
           posterUrl: posterUrl.get(r.id) ?? "",
           publications: publicationsByOutput.get(r.id) ?? [],
           ...(r.created_at ? { createdAt: r.created_at } : {}),
+          ...(own ? { videoOptions: own } : {}),
         };
       });
     }
@@ -709,8 +726,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
         music: z
           .object({ audioId: z.string().regex(AUDIO_ID_RE), keepVideoSound: z.boolean().default(true) })
           .optional(),
-        /** Режим Reels для этой публикации; без него - режим по умолчанию из «Профиля». */
-        reels: z.object({ mode: z.enum(INSTAGRAM_REELS_MODES), graduation: z.enum(TRIAL_GRADUATIONS) }).optional(),
+        /** Режим выхода для этой публикации («Reels», «Основная лента», «Пробный»); без него - выбор самого ролика, иначе значение аккаунта. */
+        reels: z.object({ mode: z.enum(VIDEO_MODES), graduation: z.enum(TRIAL_GRADUATIONS) }).optional(),
       })
       .parse(d),
   )
@@ -833,12 +850,23 @@ export const publishOutputs = createServerFn({ method: "POST" })
       instagramAudio = audioConfiguration(data.music);
     }
 
-    // Пробный ролик Instagram (Trial Reels): выбор в окне или режим по умолчанию из «Профиля».
-    let instagramTrial: ReturnType<typeof trialParams>;
+    // Режим выхода Instagram (1.183): выбор в окне, иначе свой выбор ролика, иначе значение аккаунта.
+    const { loadVideoOptions } = await import("./video-options.server");
+    const videoOptions = await loadVideoOptions(adminDb, rows.map((r) => ({ id: r.id, batch_id: data.batchId, sequence: r.sequence })));
+    let accountReels: Awaited<ReturnType<typeof import("./instagram-trial.server").loadReelsSetting>>["setting"] | null = null;
     if (requested.includes("instagram")) {
       const { loadReelsSetting } = await import("./instagram-trial.server");
-      instagramTrial = trialParams(data.reels ?? (await loadReelsSetting(db, context.userId)).setting);
+      accountReels = (await loadReelsSetting(db, context.userId)).setting;
     }
+    // Музыка ролика: «Трендовая» без трека из окна подбирается так же, как у автопилота.
+    const needsAutoMusic =
+      !data.music && rows.some((r) => videoOptions.get(r.id)?.music === "trending") && (ids.instagram || ids.tiktok);
+    let accountMusic: Awaited<ReturnType<typeof import("./autopilot-music.server").loadAutopilotMusic>>["setting"] | null = null;
+    if (needsAutoMusic) {
+      const { loadAutopilotMusic } = await import("./autopilot-music.server");
+      accountMusic = (await loadAutopilotMusic(adminDb, context.userId)).setting;
+    }
+    let autoMusicIndex = 0;
 
     const { byOutput } = await loadPublications(db, rows.map((r) => r.id));
     let published = 0;
@@ -892,6 +920,28 @@ export const publishOutputs = createServerFn({ method: "POST" })
       );
       let rowPubs = currentPubs;
       let anyOk = false;
+      const own = videoOptions.get(row.id) ?? null;
+      const plan = accountReels
+        ? instagramPlan(...((c) => [c.mode, c.graduation] as const)(data.reels ?? effectiveMode(own, accountReels)))
+        : null;
+      const instagramTrial = plan?.trial;
+      let rowMusic: Awaited<ReturnType<typeof import("./autopilot-music.server").resolveAutopilotPublishMusic>> = {};
+      if (accountMusic && own?.music === "trending") {
+        const { resolveAutopilotPublishMusic } = await import("./autopilot-music.server");
+        try {
+          rowMusic = await resolveAutopilotPublishMusic({
+            key,
+            setting: musicSettingFor(own, accountMusic),
+            instagramAccountId: ids.instagram ?? null,
+            tiktokAccountId: ids.tiktok ?? null,
+            index: autoMusicIndex,
+          });
+        } catch (e) {
+          console.error("publish music resolve failed", e instanceof Error ? e.message : "error");
+        }
+        autoMusicIndex += 1;
+      }
+      const rowInstagramAudio = instagramAudio ?? rowMusic.instagramAudio;
       // В одном посте Zernio - не больше одного аккаунта каждой сети (статистика по аккаунтам).
       const groups = splitIntoPosts(open);
       for (const [index, group] of groups.entries()) {
@@ -903,15 +953,20 @@ export const publishOutputs = createServerFn({ method: "POST" })
             videoUrl: signed.signedUrl,
             caption,
             scheduledFor: when,
-            instagramAudio,
-            instagramTrial,
+            instagramAudio: rowInstagramAudio,
+            instagramTrial: accounts.some((a) => a.platform === "instagram") ? instagramTrial : undefined,
+            ...(plan?.shareToFeed === false && accounts.some((a) => a.platform === "instagram") ? { instagramShareToFeed: false as const } : {}),
+            ...(rowMusic.tiktokAudio ? { tiktokAudio: rowMusic.tiktokAudio } : {}),
             idempotencyKey: publishIdempotencyKey(
               row.id,
               when,
               accounts.map((a) => a.platform),
-              instagramAudio && accounts.some((a) => a.platform === "instagram") ? instagramAudio.audioId : null,
+              (rowInstagramAudio && accounts.some((a) => a.platform === "instagram") ? rowInstagramAudio.audioId : null) ??
+                rowMusic.tiktokAudio?.musicSoundId ??
+                null,
               instagramTrial && accounts.some((a) => a.platform === "instagram") ? instagramTrial.graduationStrategy : null,
               group.filter((acc) => !acc.primary).map((acc) => acc.id),
+              Boolean(plan && accounts.some((a) => a.platform === "instagram") && planKeyPart(plan)),
             ),
           });
           let incoming = publicationsFromZernioPost({

@@ -131,6 +131,8 @@ export async function createVideoPost(
     tiktokAudio?: TiktokAudioConfiguration | undefined;
     /** Пробный ролик Instagram (Trial Reels): только запись instagram, без него - основная лента. */
     instagramTrial?: { graduationStrategy: "MANUAL" | "SS_PERFORMANCE" } | undefined;
+    /** «Reels» (1.183): false - ролик только во вкладке Reels, не на основной сетке профиля (shareToFeed). */
+    instagramShareToFeed?: false | undefined;
   },
 ): Promise<ZernioCreatedPost> {
   if (!p.accounts.length) throw new Error("Zernio: no accounts");
@@ -149,10 +151,11 @@ export async function createVideoPost(
       platforms: p.accounts.map((account) => ({
         platform: account.platform,
         accountId: account.id,
-        ...(account.platform === "instagram" && (p.instagramAudio || p.instagramTrial)
+        ...(account.platform === "instagram" && (p.instagramAudio || p.instagramTrial || p.instagramShareToFeed === false)
           ? {
               platformSpecificData: {
                 ...(p.instagramAudio ? { audioConfiguration: p.instagramAudio } : {}),
+                ...(p.instagramShareToFeed === false ? { shareToFeed: false } : {}),
                 ...(p.instagramTrial ? { trialParams: { graduationStrategy: p.instagramTrial.graduationStrategy } } : {}),
               },
             }

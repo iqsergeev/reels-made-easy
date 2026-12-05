@@ -36,7 +36,7 @@ afterEach(() => {
 
 describe("«Библиотека»", () => {
   it("называется «Библиотека» в меню (ru и en)", () => {
-    expect(SECTIONS.map((s) => s.key)).toEqual(["chat", "reels", "library", "stats", "profile"]);
+    expect(SECTIONS.map((s) => s.key)).toEqual(["chat", "reels", "library", "stats"]);
     expect(ru.nav.library).toBe("Библиотека");
     expect(en.nav.library).toBe("Library");
   });
