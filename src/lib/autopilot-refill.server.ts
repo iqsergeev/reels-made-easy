@@ -268,7 +268,19 @@ export async function handleAutopilotRefillRequest(request: Request, token: stri
     } catch (error) {
       console.error("keyword bot followups failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     }
-    return json({ ...report, keywordBots });
+    // «Статистика»: фоновый сбор просмотров и комментариев (строки старше часа), тем же расписанием воркера.
+    let stats: unknown = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { collectAllStats } = await import("./stats.server");
+      stats = await collectAllStats({
+        admin: supabaseAdmin as unknown as Parameters<typeof collectAllStats>[0]["admin"],
+        key: process.env["ZERNIO_API_KEY"],
+      });
+    } catch (error) {
+      console.error("stats collect failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
+    }
+    return json({ ...report, keywordBots, stats });
   } catch (error) {
     console.error("autopilot refill failed", error instanceof Error ? error.message : error);
     return json({ error: "Worker operation failed" }, 500);

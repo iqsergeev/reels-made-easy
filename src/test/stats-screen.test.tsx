@@ -34,8 +34,12 @@ describe("StatsScreen", () => {
     await waitFor(() => expect(screen.getByTestId("stats-views")).toBeInTheDocument());
     expect(load).toHaveBeenCalledWith(7);
     expect(screen.getByRole("heading", { level: 1, name: "Статистика" })).toBeInTheDocument();
-    expect(screen.getByTestId("stats-note")).toHaveTextContent("скоро подключим");
-    expect(screen.getByTestId("stats-codewords")).toHaveTextContent("Скоро");
+    expect(screen.getByTestId("stats-note")).toHaveTextContent("пока не подключены");
+    expect(screen.getByTestId("stats-note")).not.toHaveTextContent("скоро подключим");
+    expect(screen.getByTestId("stats-codewords")).toHaveTextContent("Пока не подключено");
+    // Прошлый период пустой: вместо «не с чем сравнить» прямо пишем, сколько было.
+    expect(screen.getByText("за прошлые 7 дней было 0")).toBeInTheDocument();
+    expect(screen.queryByText("не с чем сравнить")).toBeNull();
     expect(screen.getAllByText("Нет данных").length).toBeGreaterThan(3);
     expect(screen.getByTestId("stats-admin-hint")).toHaveTextContent("Analytics");
   });
