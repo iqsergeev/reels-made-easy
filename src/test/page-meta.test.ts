@@ -48,12 +48,12 @@ describe("pageHead", () => {
         {
           name: "description",
           content:
-            "xReels (X Reels) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
+            "xReels (X Reels, икс рилс) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
         },
         {
           property: "og:description",
           content:
-            "xReels (X Reels) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
+            "xReels (X Reels, икс рилс) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
         },
         { property: "og:image", content: HOME_OG_IMAGE },
         { property: "og:image:width", content: "1200" },
@@ -61,8 +61,10 @@ describe("pageHead", () => {
         { name: "twitter:image", content: HOME_OG_IMAGE },
         { property: "og:url", content: "https://trygrowig.com/" },
         { property: "og:locale", content: "ru_RU" },
+        { name: "keywords", content: "xReels, X Reels, икс рилс" },
       ]),
     );
+    expect(text).toMatch(/икс рилс/);
     expect(links).toEqual(expect.arrayContaining([{ rel: "canonical", href: "https://trygrowig.com/" }]));
   });
 

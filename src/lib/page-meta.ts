@@ -62,7 +62,7 @@ const META: Record<
     home: {
       title: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
       description:
-        "xReels (X Reels) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
+        "xReels (X Reels, икс рилс) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
       ogTitle: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
     },
     login: {
@@ -137,7 +137,7 @@ const META: Record<
 };
 
 const HOME_OG_DESCRIPTION: Record<Lang, string> = {
-  ru: "xReels (X Reels) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
+  ru: "xReels (X Reels, икс рилс) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
   en: "xReels (X Reels) builds Reels with hooks from your clips. Autopilot posts to Instagram and TikTok.",
 };
 
@@ -219,6 +219,7 @@ export function pageHead(
   const tags: Array<Record<string, string>> = [
     { title: meta.title },
     { name: "description", content: meta.description },
+    ...(page === "home" ? [{ name: "keywords", content: "xReels, X Reels, икс рилс" }] : []),
     { property: "og:title", content: meta.ogTitle },
     { property: "og:description", content: ogDescription },
     { property: "og:site_name", content: "xReels" },
