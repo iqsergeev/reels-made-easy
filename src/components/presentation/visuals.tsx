@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { type MouseEvent, type ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import {
   Bot,
   Camera,
@@ -478,37 +479,58 @@ function NeuralVisual() {
   );
 }
 
-/* 11. Цель: земной шар, орбита клиентов и цена */
+/* 11. Цель: земной шар, орбита клиентов и цена.
+   Плашка - настоящая ссылка на /login, как «Войти» на главной: если сессия уже есть,
+   форма входа сама отправит в кабинет. Переход по click: после свайпа/прокрутки
+   браузер click не шлёт, поэтому жест листания слайдов на вход не уводит. */
 function GoalVisual() {
+  const navigate = useNavigate();
+
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    void navigate({ to: "/login" });
+  };
+
   return (
-    <Svg label="Земной шар, вокруг клиенты, подписка от 20 долларов">
-      <circle cx={200} cy={146} r={118} fill="none" stroke="#2f2f2f" strokeWidth={1.5} strokeDasharray="6 8" className="xp-spin xp-anim" />
-      <circle cx={200} cy={146} r={86} fill="#121212" stroke="#3a3a3a" strokeWidth={2} />
-      <ellipse cx={200} cy={146} rx={86} ry={32} fill="none" stroke="#2c2c2c" strokeWidth={1.5} />
-      <ellipse cx={200} cy={146} rx={34} ry={86} fill="none" stroke="#2c2c2c" strokeWidth={1.5} />
-      <line x1={114} y1={146} x2={286} y2={146} stroke="#2c2c2c" strokeWidth={1.5} />
-      <Globe x={176} y={122} size={48} stroke={ACC} />
-      <g className="xp-spin xp-anim" style={{ animationDuration: "20s" }}>
-        {[0, 1, 2, 3, 4, 5].map((i) => {
-          const a = (i / 6) * Math.PI * 2;
-          const cx = Math.round((200 + Math.cos(a) * 118) * 100) / 100;
-          const cy = Math.round((146 + Math.sin(a) * 118) * 100) / 100;
-          return (
-            <g key={i}>
-              <circle cx={cx} cy={cy} r={13} fill="#1a1a1a" stroke={ACC} strokeWidth={1.5} />
-              <circle cx={cx} cy={cy} r={4} fill={ACC} />
-            </g>
-          );
-        })}
+    <svg viewBox="0 0 400 320" preserveAspectRatio="xMidYMid meet">
+      <g aria-hidden="true">
+        <circle cx={200} cy={146} r={118} fill="none" stroke="#2f2f2f" strokeWidth={1.5} strokeDasharray="6 8" className="xp-spin xp-anim" />
+        <circle cx={200} cy={146} r={86} fill="#121212" stroke="#3a3a3a" strokeWidth={2} />
+        <ellipse cx={200} cy={146} rx={86} ry={32} fill="none" stroke="#2c2c2c" strokeWidth={1.5} />
+        <ellipse cx={200} cy={146} rx={34} ry={86} fill="none" stroke="#2c2c2c" strokeWidth={1.5} />
+        <line x1={114} y1={146} x2={286} y2={146} stroke="#2c2c2c" strokeWidth={1.5} />
+        <Globe x={176} y={122} size={48} stroke={ACC} />
+        <g className="xp-spin xp-anim" style={{ animationDuration: "20s" }}>
+          {[0, 1, 2, 3, 4, 5].map((i) => {
+            const a = (i / 6) * Math.PI * 2;
+            const cx = Math.round((200 + Math.cos(a) * 118) * 100) / 100;
+            const cy = Math.round((146 + Math.sin(a) * 118) * 100) / 100;
+            return (
+              <g key={i}>
+                <circle cx={cx} cy={cy} r={13} fill="#1a1a1a" stroke={ACC} strokeWidth={1.5} />
+                <circle cx={cx} cy={cy} r={4} fill={ACC} />
+              </g>
+            );
+          })}
+        </g>
       </g>
       <g className="xp-float xp-anim">
-        <rect x={92} y={266} width={216} height={44} rx={22} fill={ACC} />
-        <Coins x={110} y={278} size={20} stroke="#0a0a0a" />
-        <Txt x={140} y={294} size={17} fill="#0a0a0a" weight={700}>
-          подписка от $20
-        </Txt>
+        <a
+          href="/login"
+          className="xp-sub-pill"
+          data-testid="goal-sub-pill"
+          aria-label="Подписка от $20 - перейти ко входу"
+          onClick={onClick}
+        >
+          <rect x={92} y={266} width={216} height={44} rx={22} fill={ACC} />
+          <Coins x={110} y={278} size={20} stroke="#0a0a0a" />
+          <Txt x={140} y={294} size={17} fill="#0a0a0a" weight={700}>
+            подписка от $20
+          </Txt>
+        </a>
       </g>
-    </Svg>
+    </svg>
   );
 }
 
