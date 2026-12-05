@@ -18,7 +18,7 @@ export type ProactiveFacts = {
   direction: boolean;
   backings: number;
   reels: number;
-  /** Готовые ролики, которые ещё не в плане и не вышли - ждут, пока ты их посмотришь. */
+  /** Ролики «Цеха» с этапом «Готов к подтверждению» (src/lib/workshop-stages.ts) - ждут кнопки «Подтвердить». */
   awaiting: number;
   socials: number;
   /** Сколько ботов «Кодовые слова» уже настроено. */
@@ -70,13 +70,13 @@ export const PROACTIVE_HINTS: Record<ProactiveHintId, Omit<ProactiveHint, "id">>
     ],
   },
   approve: {
-    text: "Готовые ролики ждут тебя в «Библиотеке» - посмотри их и поставь в план, чтобы они вышли.",
+    text: "В «Цехе» есть ролики «Готов к подтверждению» - посмотри их и нажми «Подтвердить», чтобы они вышли по расписанию.",
     chips: [
-      { kind: "section", label: "Посмотреть ролики", section: "library" },
+      { kind: "section", label: "Подтвердить в Цехе", section: "studio" },
       {
         kind: "ask",
-        label: "Как поставить ролик в план?",
-        question: "Как поставить готовый ролик в план?",
+        label: "Как подтвердить ролик?",
+        question: "Как подтвердить готовый ролик в Цехе?",
       },
     ],
   },
