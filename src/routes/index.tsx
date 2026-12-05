@@ -542,6 +542,9 @@ function Landing() {
           <Link to="/privacy" className="underline underline-offset-2">
             Политика конфиденциальности
           </Link>
+          <a href={lang === "en" ? "/en/guides" : "/guides"} className="underline underline-offset-2">
+            {lang === "en" ? "Guides" : "Статьи"}
+          </a>
         </p>
         <p className="mt-4">
           © {new Date().getFullYear()} by Sergeev · {c.brand}

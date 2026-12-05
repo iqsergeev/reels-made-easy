@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.206",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["В подвале главной появилась ссылка «Статьи»"],
+      en: ["The homepage footer now has a «Guides» link"],
+    },
+  },
+  {
     version: "1.205",
     date: "2026-12-05",
     bullets: {
