@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const ask = vi.fn();
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: (a: unknown) => ask(a) }));
+const proactive = vi.fn(async () => null as unknown);
+vi.mock("@/lib/chat-proactive.functions", () => ({ getChatProactiveState: () => proactive() }));
 vi.mock("@/lib/onboarding-chat.functions", () => ({
   getChatHelpTurns: vi.fn(async () => ({ ok: true, helpTurns: [] })),
 }));
@@ -15,6 +17,7 @@ import { ru } from "@/lib/cabinet-i18n/ru";
 afterEach(() => {
   cleanup();
   ask.mockReset();
+  window.localStorage.clear();
 });
 
 function wrap(props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) {
@@ -72,5 +75,50 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(chat).toBeLessThan(studio);
     expect(studio).toBeLessThan(library);
     expect(cab).toContain("group: t.nav.production");
+  });
+});
+
+describe("«Чат» - проактивные подсказки", () => {
+  const facts = { direction: true, backings: 0, reels: 0, awaiting: 0, socials: 1, keywordBots: 0 };
+
+  it("по состоянию показывает подсказку с чипами, чип раздела открывает раздел и прячет подсказку", async () => {
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], initialProactive: { userId: "u1", facts }, onOpenSection });
+    const card = await screen.findByTestId("assistant-proactive");
+    expect(card.getAttribute("data-hint")).toBe("backings");
+    expect(card.textContent).toContain("подложки");
+    fireEvent.click(screen.getByText("Загрузить подложки"));
+    expect(onOpenSection).toHaveBeenCalledWith("studio");
+    expect(screen.queryByTestId("assistant-proactive")).toBeNull();
+    const saved = JSON.parse(window.localStorage.getItem("xreels:chat-hints:u1") ?? "{}");
+    expect(saved.dismissed).toContain("backings");
+  });
+
+  it("скрытая подсказка не возвращается при следующем открытии чата", async () => {
+    wrap({ initialTurns: [], initialProactive: { userId: "u2", facts } });
+    await screen.findByTestId("assistant-proactive");
+    fireEvent.click(screen.getByText("Не сейчас"));
+    expect(screen.queryByTestId("assistant-proactive")).toBeNull();
+    cleanup();
+    wrap({ initialTurns: [], initialProactive: { userId: "u2", facts } });
+    await waitFor(() => expect(screen.getByTestId("assistant-greeting")).toBeTruthy());
+    expect(screen.queryByTestId("assistant-proactive")).toBeNull();
+  });
+
+  it("чип-вопрос уходит помощнику как обычное сообщение", async () => {
+    ask.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Подойдут видео, где ты в кадре." } });
+    wrap({ initialTurns: [], initialProactive: { userId: "u3", facts } });
+    await screen.findByTestId("assistant-proactive");
+    fireEvent.click(screen.getByText("Какие видео подойдут?"));
+    await screen.findByText("Подойдут видео, где ты в кадре.");
+    expect((ask.mock.calls[0]?.[0] as { data: { question: string } }).data.question).toBe("Какие видео подойдут для подложек?");
+  });
+
+  it("сервер не ответил - чат работает без подсказки", async () => {
+    proactive.mockRejectedValueOnce(new Error("down"));
+    const { onReady } = wrap();
+    await waitFor(() => expect(onReady).toHaveBeenCalled());
+    expect(screen.queryByTestId("assistant-proactive")).toBeNull();
+    expect(screen.getByTestId("assistant-input")).toBeTruthy();
   });
 });

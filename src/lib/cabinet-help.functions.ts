@@ -8,6 +8,8 @@ import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
 import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, isHelpSection, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import type { AccountFacts } from "./next-step";
+import { describeStateRu } from "./chat-proactive";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, resolveDay } from "./cabinet-help.server";
 
 const POSTER_BUCKET = "reel-posters";
@@ -80,8 +82,9 @@ export async function answerHelp(
     const quota = await consumeOnboardingAiCall(context.userId);
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
+    const facts = await loadFacts(context.userId);
     try {
-      classified = await classifyHelp(data.question, data.context as HelpContext);
+      classified = await classifyHelp(data.question, data.context as HelpContext, facts ? stateLine(facts) : null);
     } catch (e) {
       console.error("cabinet help classify failed", e instanceof Error ? e.message : "error");
       return { ok: false, error: "Не получилось ответить. Попробуй ещё раз." };
@@ -126,12 +129,32 @@ export async function answerHelp(
 
 /** Помощник всегда ведёт сам: к ответу - следующее задание по состоянию аккаунта (подложки, ролик, соцсети, график…). */
 async function withTask(userId: string, text: string): Promise<string> {
-  const [{ loadAccountFacts }, { nextStep, withNextTask }] = await Promise.all([
-    import("./next-step.server"),
-    import("./next-step"),
-  ]);
-  const facts = await loadAccountFacts(userId);
+  const [facts, { nextStep, withNextTask }] = await Promise.all([loadFacts(userId), import("./next-step")]);
   return withNextTask(text, facts ? nextStep(facts) : null);
+}
+
+/** Состояние аккаунта читаем один раз на вопрос: и для промпта, и для следующего задания. */
+const factsCache = new Map<string, { at: number; facts: Promise<AccountFacts | null> }>();
+function loadFacts(userId: string): Promise<AccountFacts | null> {
+  const hit = factsCache.get(userId);
+  if (hit && Date.now() - hit.at < 10_000) return hit.facts;
+  const facts = import("./next-step.server").then((m) => m.loadAccountFacts(userId)).catch(() => null);
+  factsCache.set(userId, { at: Date.now(), facts });
+  if (factsCache.size > 500) factsCache.delete(factsCache.keys().next().value as string);
+  return facts;
+}
+
+function stateLine(f: AccountFacts): string {
+  return describeStateRu({
+    direction: f.direction,
+    backings: f.backings,
+    reels: f.reels,
+    awaiting: f.awaiting ?? 0,
+    socials: f.socials,
+    keywordBots: f.keywordBots ?? 0,
+    planned: f.planned,
+    published: f.published,
+  });
 }
 
 type Row = {

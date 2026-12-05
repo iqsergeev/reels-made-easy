@@ -40,12 +40,13 @@ async function askJson(instructions: string, input: string): Promise<{ intent: H
   };
 }
 
-export async function classifyHelp(question: string, ctx: HelpContext): Promise<{ intent: HelpIntent; day: string | null; period: "today" | "tomorrow" | "week" | null; answer: string | null }> {
+export async function classifyHelp(question: string, ctx: HelpContext, accountState?: string | null): Promise<{ intent: HelpIntent; day: string | null; period: "today" | "tomorrow" | "week" | null; answer: string | null }> {
   const today = moscowDateKey(new Date());
   const instructions = [
     appGuideRu(),
     `Сегодня по Москве: ${today}. Завтра: ${shiftMoscowDateKey(today, 1)}.`,
     `Человек пишет из раздела «${ctx.section}». Контекст раздела: ${JSON.stringify(ctx)}.`,
+    ...(accountState ? [`Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`] : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
   ].join("\n");

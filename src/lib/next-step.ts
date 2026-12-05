@@ -17,6 +17,10 @@ export type AccountFacts = {
   /** Ролики в графике (ещё не вышли). */
   planned: number;
   published: number;
+  /** Готовые ролики не в плане и не вышли (для проактивных подсказок чата). */
+  awaiting?: number;
+  /** Боты «Кодовые слова» (для проактивных подсказок чата). */
+  keywordBots?: number;
 };
 
 export type NextStepId =

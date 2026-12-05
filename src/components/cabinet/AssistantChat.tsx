@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
+import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
+import {
+  EMPTY_MEMORY,
+  dismissHint,
+  hintStorageKey,
+  parseHintMemory,
+  pickProactiveHint,
+  type HintMemory,
+  type ProactiveChip,
+  type ProactiveHint,
+} from "@/lib/chat-proactive";
 import type { HelpAnswer } from "@/lib/cabinet-help";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
@@ -50,12 +61,15 @@ export function AssistantChat({
   onOpenCalendarDay,
   onReady,
   initialTurns,
+  initialProactive,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
   onReady?: (() => void) | undefined;
   /** Тесты: лента без сервера. */
   initialTurns?: AssistantTurn[];
+  /** Тесты: состояние для проактивной подсказки без сервера (null - без подсказки). */
+  initialProactive?: ChatProactiveState;
 }) {
   const t = useT();
   const A = t.assistantChat;
@@ -65,6 +79,53 @@ export function AssistantChat({
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const readyRef = useRef(false);
+  const [hint, setHint] = useState<ProactiveHint | null>(null);
+  const hintMemRef = useRef<{ key: string; mem: HintMemory } | null>(null);
+
+  // Проактивная подсказка: одна, по состоянию аккаунта, не чаще раза в сутки или смены состояния.
+  useEffect(() => {
+    let alive = true;
+    const apply = (state: ChatProactiveState) => {
+      if (!alive || !state) return;
+      const key = hintStorageKey(state.userId);
+      let stored: HintMemory = EMPTY_MEMORY;
+      try {
+        stored = parseHintMemory(window.localStorage.getItem(key));
+      } catch {
+        // Приватный режим без localStorage - память только на эту вкладку.
+      }
+      const res = pickProactiveHint(state.facts, stored, Date.now());
+      hintMemRef.current = { key, mem: res.memory };
+      saveHintMemory(key, res.memory);
+      setHint(res.hint);
+    };
+    if (initialProactive !== undefined) apply(initialProactive);
+    else
+      void Promise.resolve()
+        .then(() => getChatProactiveState())
+        .then(apply)
+        .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const closeHint = () => {
+    const cur = hintMemRef.current;
+    if (hint && cur) {
+      const mem = dismissHint(cur.mem, hint.id);
+      hintMemRef.current = { key: cur.key, mem };
+      saveHintMemory(cur.key, mem);
+    }
+    setHint(null);
+  };
+
+  const onChip = (chip: ProactiveChip) => {
+    closeHint();
+    if (chip.kind === "section") onOpenSection?.(chip.section);
+    else send(chip.question);
+  };
 
   const ready = useCallback(() => {
     if (readyRef.current) return;
@@ -219,6 +280,49 @@ export function AssistantChat({
             )}
           </div>
         ))}
+        {hint && !turns.some((x) => x.pending) && (
+          <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
+            <div className="flex items-start justify-start gap-1">
+              <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{hint.text}</div>
+              <button
+                type="button"
+                onClick={closeHint}
+                aria-label={A.hintDismiss}
+                title={A.hintDismiss}
+                data-testid="assistant-proactive-dismiss"
+                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={A.hintChipsLabel} data-testid="assistant-proactive-chips">
+              {hint.chips.map((chip, i) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={() => onChip(chip)}
+                  disabled={busy}
+                  data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
+                  className={cn(
+                    "min-h-11 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
+                    i === 0
+                      ? "bg-foreground text-background hover:opacity-90"
+                      : "border border-border bg-background text-foreground hover:bg-muted",
+                  )}
+                >
+                  {chip.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={closeHint}
+                className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {A.hintLater}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <div
         data-testid="assistant-composer"
@@ -257,4 +361,12 @@ export function AssistantChat({
       </div>
     </div>
   );
+}
+
+function saveHintMemory(key: string, mem: HintMemory) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(mem));
+  } catch {
+    // Нет localStorage - не страшно, подсказка просто не запомнится.
+  }
 }
