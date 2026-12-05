@@ -139,3 +139,37 @@ export function appGuideRu(): string {
     "Если спрашивают, как что-то сделать - направь в нужный раздел и опиши шаг. Когда направляешь в раздел меню, вставь в ответ кликабельную ссылку в формате [Название](cabinet:id). Допустимые id: studio (Цех), chat (Чат), library (Библиотека), mediaplan (Медиаплан), stats (Статистика), direction (Направление), keywords (Кодовые слова), socials (Социальные сети), subscription (Подписка), referral (Пригласи друга), unpack (Полная распаковка). Ссылку ставь только если это уместно по запросу: спросил про подписку - ссылка на «Подписку», про расписание - на «Медиаплан». Не перечисляй все разделы и не вставляй ссылки просто так. Если не уверен в фактах про ролики пользователя - не выдумывай список: для этого есть данные с сервера.",
   ].join("\n");
 }
+
+
+/**
+ * Запасной ответ помощника, когда ИИ или связь с сервером подвели: короткие шаги и ссылки на разделы.
+ * Чистая функция без сети - работает и на сервере, и в браузере.
+ */
+export function fallbackHelpText(question: string): string {
+  const q = question.toLowerCase();
+  const ru = /[а-яё]/i.test(question) || !/[a-z]/i.test(question);
+  const hit = (re: RegExp) => re.test(q);
+  if (hit(/instagram|инстаграм|tiktok|тикток|соцсет|подключ|аккаунт/))
+    return ru
+      ? "Соцсети подключаются в разделе [Соцсети](cabinet:socials): выбери Instagram или TikTok и пройди вход. После этого ролики можно ставить в план в [Медиаплане](cabinet:mediaplan)."
+      : "Connect Instagram or TikTok in [Socials](cabinet:socials), then you can put reels into the plan in [Media plan](cabinet:mediaplan).";
+  if (hit(/когда|расписан|календар|публикац|выйд|выход|в план/))
+    return ru
+      ? "Даты выхода роликов видны в [Медиаплане](cabinet:mediaplan): там календарь, а кнопка «В план» ставит ролик на свободное время. Подтверждённые ролики лежат в [Библиотеке](cabinet:library)."
+      : "Release dates are in [Media plan](cabinet:mediaplan). Approved reels are in [Library](cabinet:library).";
+  if (hit(/подписк|оплат|тариф|цен/))
+    return ru
+      ? "Подписку оформляют и продлевают в разделе [Подписка](cabinet:subscription)."
+      : "You can subscribe or renew in [Subscription](cabinet:subscription).";
+  if (hit(/ниш|направлен/))
+    return ru
+      ? "Нишу меняешь в разделе [Ниша](cabinet:direction): напиши, что продаёшь и кому - так хуки получаются точнее."
+      : "Change your niche in [Niche](cabinet:direction): say what you sell and to whom, so hooks get sharper.";
+  if (hit(/кодов|слов[оа]? в коммент/))
+    return ru
+      ? "Кодовые слова настраиваются в разделе [Кодовые слова](cabinet:keywords)."
+      : "Code words are set up in [Code words](cabinet:keywords).";
+  return ru
+    ? "Начни с [Цеха](cabinet:studio): загрузи видео, где ты в кадре, отметь их, выбери «Хуки-заголовки» или «Сценарные» и нажми «Собрать». Готовые ролики подтверждай - они попадут в [Библиотеку](cabinet:library), а выход настроишь в [Медиаплане](cabinet:mediaplan). Если что-то не получится, спроси ещё раз - я отвечу подробнее."
+    : "Start in [Studio](cabinet:studio): upload videos where you are on camera, mark them, pick a product and press Build. Approved reels go to [Library](cabinet:library), and you schedule them in [Media plan](cabinet:mediaplan).";
+}

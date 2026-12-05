@@ -16,7 +16,7 @@ import {
   type ProactiveChip,
   type ProactiveHint,
 } from "@/lib/chat-proactive";
-import type { HelpAnswer } from "@/lib/cabinet-help";
+import { fallbackHelpText, type HelpAnswer } from "@/lib/cabinet-help";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
@@ -213,7 +213,8 @@ export function AssistantChat({
         });
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {
-        finish({ kind: "text", text: A.error });
+        // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
+        finish({ kind: "text", text: fallbackHelpText(v) });
       } finally {
         setBusy(false);
         requestAnimationFrame(() => inputRef.current?.focus());

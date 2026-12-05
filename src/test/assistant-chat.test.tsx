@@ -13,6 +13,8 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
+import { fallbackHelpText, mentionsProvider } from "@/lib/cabinet-help";
+import { isChatSectionId } from "@/lib/cabinet-chat-links";
 
 afterEach(() => {
   cleanup();
@@ -53,6 +55,28 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(arg.data.turn.keep).toBe(true);
     // После первого вопроса подсказки-чипы больше не мешают.
     expect(screen.queryByTestId("assistant-suggestions")).toBeNull();
+  });
+
+  it("запрос не дошёл до сервера: вместо голой ошибки - первые шаги со ссылкой на «Цех»", async () => {
+    ask.mockRejectedValue(new Error("network"));
+    wrap({ initialTurns: [] });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Не понимаю, что делать" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("Начни с"));
+    const feed = screen.getByTestId("assistant-feed").textContent ?? "";
+    expect(feed).not.toContain(ru.assistantChat.error);
+  });
+
+  it("запасной ответ: на «ты», короткое тире, ссылки только на существующие разделы, без сторонних сервисов", () => {
+    const qs = ["Не понимаю, что делать", "Как подключить Instagram?", "Когда выйдут мои ролики?", "Сколько стоит подписка?", "Как сменить нишу?", "Кодовые слова", "How do I start?", "абракадабра"];
+    for (const q of qs) {
+      const t = fallbackHelpText(q);
+      expect(t.length).toBeGreaterThan(20);
+      expect(t).not.toMatch(/[—–]|\bвы\b|\bвам\b|\bваш/i);
+      expect(mentionsProvider(t)).toBe(false);
+      for (const m of t.matchAll(/\(cabinet:([a-z]+)\)/g)) expect(isChatSectionId(m[1])).toBe(true);
+    }
+    expect(fallbackHelpText("Не понимаю, что делать")).toContain("(cabinet:studio)");
   });
 
   it("тексты помощника: на «ты», короткое тире, «направление», без обещаний числа роликов", () => {
