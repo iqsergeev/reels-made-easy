@@ -2,6 +2,7 @@
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { isPublishedReel } from "@/lib/ready-archive";
 import { moscowDateKey, shiftMoscowDateKey } from "@/lib/calendar-slots";
+import { sortLibraryByCreatedAt } from "@/lib/library-groups";
 
 /** Площадки во вкладках медиаплана: только те, куда кабинет реально публикует. */
 export const PLAN_PLATFORMS = ["instagram", "tiktok"] as const;
@@ -260,21 +261,9 @@ export function libraryCounts(
   return out;
 }
 
-/** Библиотека: сначала ближайшие в плане, потом вышедшие от новых к старым, потом остальные. */
-export function sortLibrary<T extends Item>(items: readonly T[], nowMs: number): T[] {
-  const rank = (it: T) => {
-    const s = planStatus(it, nowMs);
-    return s === "planned" || s === "queued" ? 0 : s === "unplanned" ? 0.5 : s === "published" ? 2 : 1;
-  };
-  return [...items].sort((a, b) => {
-    const ra = rank(a);
-    const rb = rank(b);
-    if (ra !== rb) return ra - rb;
-    if (ra === 0) return ms(a.scheduledFor) - ms(b.scheduledFor);
-    if (ra === 2) return publishedAtMs(b) - publishedAtMs(a);
-    if (ra === 0.5) return (ms(b.createdAt) || 0) - (ms(a.createdAt) || 0);
-    return ms(b.scheduledFor) - ms(a.scheduledFor);
-  });
+/** Библиотека: от новых к старым по дате сборки (локальные дни считает UI). */
+export function sortLibrary<T extends Item & { id?: string }>(items: readonly T[], _nowMs?: number): T[] {
+  return sortLibraryByCreatedAt(items);
 }
 
 /** Ключ кэша просмотров: пост Zernio и сеть. */
