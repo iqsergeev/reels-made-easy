@@ -70,7 +70,7 @@ export type Database = {
           is_tester: boolean
           key: string
           kind: string
-          next_steps: Json
+          next_steps: NonNullable<Json>
           owner_action: string | null
           pr_url: string | null
           product: string | null
@@ -90,7 +90,7 @@ export type Database = {
           is_tester?: boolean
           key: string
           kind?: string
-          next_steps?: Json
+          next_steps?: NonNullable<Json>
           owner_action?: string | null
           pr_url?: string | null
           product?: string | null
@@ -109,7 +109,7 @@ export type Database = {
           is_tester?: boolean
           key?: string
           kind?: string
-          next_steps?: Json
+          next_steps?: NonNullable<Json>
           owner_action?: string | null
           pr_url?: string | null
           product?: string | null
@@ -411,6 +411,7 @@ export type Database = {
       profiles: {
         Row: {
           about: string | null
+          auto_approve: boolean
           autopilot_music_artist: string | null
           autopilot_music_audio_id: string | null
           autopilot_music_keep_video_sound: boolean
@@ -462,6 +463,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           about?: string | null
+          auto_approve?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
           autopilot_music_keep_video_sound?: boolean
@@ -512,6 +514,7 @@ export type Database = {
         }
         Update: {
           about?: string | null
+          auto_approve?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
           autopilot_music_keep_video_sound?: boolean
@@ -743,6 +746,7 @@ export type Database = {
           kind: string | null
           object_path: string
           scenario_caption: string | null
+          video_options: Json | null
         }
         ComputedFields: never
         Insert: {
@@ -759,6 +763,7 @@ export type Database = {
           kind?: never
           object_path: string
           scenario_caption?: string | null
+          video_options?: Json | null
         }
         Update: {
           backing_kind?: string | null
@@ -774,6 +779,7 @@ export type Database = {
           kind?: never
           object_path?: string
           scenario_caption?: string | null
+          video_options?: Json | null
         }
         Relationships: [
           {
@@ -787,6 +793,7 @@ export type Database = {
       }
       reel_batch_outputs: {
         Row: {
+          approved_at: string | null
           batch_id: string
           caption: string | null
           created_at: string
@@ -797,10 +804,12 @@ export type Database = {
           publish_status: string
           scheduled_for: string | null
           sequence: number
+          video_options: Json | null
           zernio_post_id: string | null
         }
         ComputedFields: never
         Insert: {
+          approved_at?: string | null
           batch_id: string
           caption?: string | null
           created_at?: string
@@ -811,9 +820,11 @@ export type Database = {
           publish_status?: string
           scheduled_for?: string | null
           sequence: number
+          video_options?: Json | null
           zernio_post_id?: string | null
         }
         Update: {
+          approved_at?: string | null
           batch_id?: string
           caption?: string | null
           created_at?: string
@@ -824,6 +835,7 @@ export type Database = {
           publish_status?: string
           scheduled_for?: string | null
           sequence?: number
+          video_options?: Json | null
           zernio_post_id?: string | null
         }
         Relationships: [
