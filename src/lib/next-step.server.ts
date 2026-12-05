@@ -1,4 +1,5 @@
 /** Состояние аккаунта для следующего задания помощника. Только сервер; ошибки - null (без задания). */
+import { WORKSHOP_RECENT_MS, outputStage } from "./workshop-stages";
 import { hasActiveSubscription } from "./subscription";
 import type { AccountFacts } from "./next-step";
 
@@ -54,17 +55,32 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
     let planned = 0;
     let published = 0;
     let awaiting = 0;
+    let toApprove = 0;
     if (ids.length) {
+      const kindById = new Map(
+        ((batches.data ?? []) as { id: string; kind?: string | null }[]).map((b) => [b.id, b.kind ?? "regular"]),
+      );
       const out = await db
         .from("reel_batch_outputs")
-        .select("scheduled_for, publish_status")
+        .select("batch_id, scheduled_for, publish_status, created_at")
         .in("batch_id", ids.slice(0, 200));
       const now = Date.now();
       for (const o of (out.data ?? []) as {
+        batch_id: string;
         scheduled_for: string | null;
         publish_status: string | null;
+        created_at: string | null;
       }[]) {
         reels += 1;
+        // Тот же этап, что на карточке «Цеха» (workshop-stages): regular, собран за 72 часа, ещё не в публикации.
+        const born = Date.parse(o.created_at ?? "");
+        if (
+          kindById.get(o.batch_id) === "regular" &&
+          Number.isFinite(born) &&
+          now - born < WORKSHOP_RECENT_MS &&
+          outputStage({ publishStatus: o.publish_status ?? "none" }) === "ready"
+        )
+          toApprove += 1;
         if (o.publish_status === "published") published += 1;
         else if (
           o.publish_status === "scheduled" ||
@@ -89,6 +105,7 @@ export async function loadAccountFacts(userId: string): Promise<AccountFacts | n
       planned,
       published,
       awaiting,
+      toApprove,
       keywordBots: bots.error ? 0 : (bots.count ?? 0),
     };
   } catch (e) {

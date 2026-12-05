@@ -17,7 +17,8 @@ export const getChatProactiveState = createServerFn({ method: "GET" })
         direction: f.direction,
         backings: f.backings,
         reels: f.reels,
-        awaiting: f.awaiting ?? 0,
+        // «Готов к подтверждению» в «Цехе» - тот же расчёт этапа, что на карточках (workshop-stages).
+        awaiting: f.toApprove ?? 0,
         socials: f.socials,
         keywordBots: f.keywordBots ?? 0,
       },

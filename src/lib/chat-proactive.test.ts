@@ -158,3 +158,12 @@ describe("проактивные подсказки чата: тексты и ч
       expect(texts.join(" ")).not.toMatch(/нарезк|youtube/i);
   });
 });
+
+describe("approve hint follows «Цех» 2.0", () => {
+  it("points to Цех and speaks about «Готов к подтверждению»", async () => {
+    const { PROACTIVE_HINTS } = await import("./chat-proactive");
+    const hint = PROACTIVE_HINTS.approve;
+    expect(hint.text).toContain("Готов к подтверждению");
+    expect(hint.chips[0]).toMatchObject({ kind: "section", section: "studio" });
+  });
+});

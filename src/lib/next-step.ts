@@ -19,6 +19,8 @@ export type AccountFacts = {
   published: number;
   /** Готовые ролики не в плане и не вышли (для проактивных подсказок чата). */
   awaiting?: number;
+  /** Ролики «Цеха» с этапом «Готов к подтверждению» (workshop-stages: regular, за 72 часа, ещё не в публикации). */
+  toApprove?: number;
   /** Боты «Кодовые слова» (для проактивных подсказок чата). */
   keywordBots?: number;
 };

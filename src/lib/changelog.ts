@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.183",
+    date: "2026-12-05",
+    bullets: {
+      ru: ["Подсказка в «Чате» про готовые ролики теперь ведёт в «Цех» - к кнопке «Подтвердить»"],
+      en: ["The Chat hint about finished reels now leads to the Workshop - to the «Approve» button"],
+    },
+  },
+  {
     version: "1.182",
     date: "2026-12-05",
     bullets: {
