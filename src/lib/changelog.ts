@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.195",
+    date: "2026-12-05",
+    bullets: {
+      ru: [
+        "Сайт в поиске представляется как xReels (X Reels): заголовок, описание и разметка для поисковиков",
+        "Кабинет, вход и регистрация закрыты от индексации, у вкладок кабинета в названии есть xReels",
+      ],
+      en: [
+        "Search engines now see the site as xReels (X Reels): title, description and structured data",
+        "The dashboard, sign-in and registration stay out of the index, and cabinet tab titles include xReels",
+      ],
+    },
+  },
+  {
     version: "1.194",
     date: "2026-12-05",
     bullets: {

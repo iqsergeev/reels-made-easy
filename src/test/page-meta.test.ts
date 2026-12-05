@@ -1,52 +1,191 @@
 import { describe, expect, it } from "vitest";
-import { HOME_OG_IMAGE, pageHead } from "@/lib/page-meta";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  HOME_OG_IMAGE,
+  homeJsonLd,
+  homeJsonLdScript,
+  isNoIndexPath,
+  needsShellNoIndex,
+  pageHead,
+  SITE_ORIGIN,
+  siteUrl,
+} from "@/lib/page-meta";
 
 function flat(meta: Array<Record<string, string>>): string {
   return JSON.stringify(meta);
 }
 
 describe("pageHead", () => {
-  it("для главной на русском: site_name xReels, новая картинка, без 42, «партии» и длинного тире", () => {
-    const { meta } = pageHead("home", "ru", { ogImage: HOME_OG_IMAGE });
+  it("для главной на русском: xReels и X Reels, canonical, JSON-LD, без длинного тире и без обещания числа роликов", () => {
+    const { meta, links } = pageHead("home", "ru", { ogImage: HOME_OG_IMAGE });
     const text = flat(meta);
     expect(text).not.toMatch(/42/);
     expect(text).not.toMatch(/парти/i);
     expect(text).not.toMatch(/[\u2013\u2014]/);
-    expect(text).not.toMatch(/5 видео|25 готов|рилс пачками/);
+    expect(text).not.toMatch(/5 видео|25 готов|рилс пачками|900/);
     expect(text).not.toMatch(/рилс из твоих подложек без говорящей головы/);
     expect(text).not.toMatch(/YouTube|нарезк/i);
-    expect(text).not.toMatch(/xReels - ролики из твоих подложек"/);
+    expect(text).not.toMatch(/Lovable|OpenAI|Zernio|хитр/i);
+    expect(text).toMatch(/xReels/);
+    expect(text).toMatch(/X Reels/);
     expect(HOME_OG_IMAGE).toBe("https://trygrowig.com/og-share.png");
     expect(meta).toEqual(
       expect.arrayContaining([
         { property: "og:site_name", content: "xReels" },
-        { title: "xReels на проводе, беру на себя всё, что не хочется делать руками" },
-        { property: "og:title", content: "xReels на проводе, беру на себя всё, что не хочется делать руками" },
-        { name: "twitter:title", content: "xReels на проводе, беру на себя всё, что не хочется делать руками" },
+        {
+          title:
+            "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+        },
+        {
+          property: "og:title",
+          content: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+        },
+        {
+          name: "twitter:title",
+          content: "xReels (X Reels) на проводе - беру на себя всё, что не хочется делать руками",
+        },
+        {
+          name: "description",
+          content:
+            "xReels (X Reels, икс рилс) сам разбирает твои видео, пишет хуки и собирает готовые Reels. Снимать и монтировать не нужно.",
+        },
         {
           property: "og:description",
           content:
-            "Из твоих подложек собираем Reels с хуками под твоё направление. Автопилот публикует в Instagram и TikTok.",
+            "xReels (X Reels, икс рилс) собирает Reels с хуками из твоих подложек. Автопилот публикует в Instagram и TikTok.",
         },
         { property: "og:image", content: HOME_OG_IMAGE },
+        { property: "og:image:width", content: "1200" },
+        { property: "og:image:height", content: "630" },
         { name: "twitter:image", content: HOME_OG_IMAGE },
+        { property: "og:url", content: "https://trygrowig.com/" },
+        { property: "og:locale", content: "ru_RU" },
+        { name: "keywords", content: "xReels, X Reels, икс рилс" },
       ]),
     );
+    expect(text).toMatch(/икс рилс/);
+    expect(links).toEqual(expect.arrayContaining([{ rel: "canonical", href: "https://trygrowig.com/" }]));
   });
 
-  it("для главной на английском ставит site_name xReels и тоже без 42", () => {
+  it("для главной на английском ставит X Reels, site_name xReels и тоже без 42", () => {
     const { meta } = pageHead("home", "en", { ogImage: HOME_OG_IMAGE });
     const text = flat(meta);
     expect(text).not.toMatch(/42/);
     expect(text).not.toMatch(/[\u2013\u2014]/);
+    expect(text).toMatch(/X Reels/);
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:site_name", content: "xReels" }]));
     expect(meta).toEqual(expect.arrayContaining([{ property: "og:image", content: HOME_OG_IMAGE }]));
+    expect(meta).toEqual(expect.arrayContaining([{ property: "og:locale", content: "en_US" }]));
     expect(meta).toEqual(
       expect.arrayContaining([
-        { title: "xReels on the line, I take on everything you don't want to do by hand" },
-        { property: "og:title", content: "xReels on the line, I take on everything you don't want to do by hand" },
-        { name: "twitter:title", content: "xReels on the line, I take on everything you don't want to do by hand" },
+        {
+          title:
+            "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+        },
+        {
+          property: "og:title",
+          content: "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+        },
+        {
+          name: "twitter:title",
+          content: "xReels (X Reels) on the line - I take on everything you don't want to do by hand",
+        },
       ]),
     );
+  });
+
+  it("на входе, регистрации и восстановлении пароля ставит noindex, xReels и og-картинку сайта", () => {
+    for (const page of ["login", "register", "forgot-password", "reset-password"] as const) {
+      const { meta, links } = pageHead(page, "ru", { noIndex: true });
+      expect(meta).toEqual(expect.arrayContaining([{ name: "robots", content: "noindex" }]));
+      expect(flat(meta)).toMatch(/xReels/);
+      expect(meta).toEqual(expect.arrayContaining([{ property: "og:image", content: HOME_OG_IMAGE }]));
+      expect(links).toEqual(
+        expect.arrayContaining([
+          { rel: "canonical", href: `${SITE_ORIGIN}/${page === "login" ? "login" : page}` },
+        ]),
+      );
+    }
+  });
+});
+
+describe("json-ld and paths", () => {
+  it("JSON-LD содержит Organization, WebSite, SoftwareApplication и альтернативные имена", () => {
+    const data = homeJsonLd("ru");
+    const raw = JSON.stringify(data);
+    expect(raw).toMatch(/Organization/);
+    expect(raw).toMatch(/WebSite/);
+    expect(raw).toMatch(/SoftwareApplication/);
+    expect(raw).toMatch(/X Reels/);
+    expect(raw).toMatch(/икс рилс/);
+    expect(raw).toMatch(/xReels/);
+    expect(raw).not.toMatch(/Lovable|OpenAI|Zernio|хитр/i);
+    expect(homeJsonLdScript("ru")).toContain("SoftwareApplication");
+  });
+
+  it("закрывает кабинет, вход и API от индекса и считает канонический адрес", () => {
+    expect(isNoIndexPath("/cabinet")).toBe(true);
+    expect(isNoIndexPath("/cabinet/")).toBe(true);
+    expect(isNoIndexPath("/login")).toBe(true);
+    expect(isNoIndexPath("/register")).toBe(true);
+    expect(isNoIndexPath("/presentation")).toBe(true);
+    expect(isNoIndexPath("/api/public/worker/claim")).toBe(true);
+    expect(isNoIndexPath("/")).toBe(false);
+    expect(isNoIndexPath("/privacy")).toBe(false);
+    expect(isNoIndexPath("/oferta")).toBe(false);
+    expect(needsShellNoIndex("/cabinet")).toBe(true);
+    expect(needsShellNoIndex("/login")).toBe(false);
+    expect(needsShellNoIndex("/")).toBe(false);
+    expect(siteUrl("/")).toBe("https://trygrowig.com/");
+    expect(siteUrl("/privacy")).toBe("https://trygrowig.com/privacy");
+  });
+});
+
+describe("robots.txt and sitemap.xml", () => {
+  it("robots.txt закрывает кабинет и служебные пути и указывает sitemap", () => {
+    const robots = readFileSync(resolve(process.cwd(), "public/robots.txt"), "utf8");
+    expect(robots).toMatch(/User-agent: \*/);
+    expect(robots).toMatch(/Disallow: \/cabinet/);
+    expect(robots).toMatch(/Disallow: \/login/);
+    expect(robots).toMatch(/Disallow: \/register/);
+    expect(robots).toMatch(/Disallow: \/forgot-password/);
+    expect(robots).toMatch(/Disallow: \/reset-password/);
+    expect(robots).toMatch(/Disallow: \/presentation/);
+    expect(robots).toMatch(/Disallow: \/api\//);
+    expect(robots).toMatch(/Sitemap: https:\/\/trygrowig\.com\/sitemap\.xml/);
+    expect(robots).not.toMatch(/Disallow: \/privacy/);
+    expect(robots).not.toMatch(/Disallow: \/$/);
+  });
+
+  it("sitemap.xml содержит только публичные страницы", () => {
+    const xml = readFileSync(resolve(process.cwd(), "public/sitemap.xml"), "utf8");
+    expect(xml).toMatch(/https:\/\/trygrowig\.com\//);
+    expect(xml).toMatch(/https:\/\/trygrowig\.com\/privacy/);
+    expect(xml).toMatch(/https:\/\/trygrowig\.com\/oferta/);
+    expect(xml).not.toMatch(/\/cabinet/);
+    expect(xml).not.toMatch(/\/login/);
+    expect(xml).not.toMatch(/\/register/);
+    expect(xml).not.toMatch(/\/presentation/);
+  });
+});
+
+describe("old brand titles must not return", () => {
+  it("не возвращает «Хитрый рилс на проводе…» и «Хитрые Reels - личный кабинет»", () => {
+    const { meta } = pageHead("home", "ru", { ogImage: HOME_OG_IMAGE });
+    const text = flat(meta);
+    expect(text).not.toMatch(/Хитрый рилс/i);
+    expect(text).not.toMatch(/Хитрые Reels/i);
+    const paths = [
+      "src/lib/page-meta.ts",
+      "src/lib/landing-content.ts",
+      "src/lib/cabinet-i18n/ru.ts",
+      "src/lib/cabinet-i18n/en.ts",
+      "public/site.webmanifest",
+    ];
+    const blob = paths.map((f) => readFileSync(resolve(process.cwd(), f), "utf8")).join("\n");
+    expect(blob).not.toMatch(/Хитрый рилс на проводе/i);
+    expect(blob).not.toMatch(/Хитрые Reels - личный кабинет/i);
+    expect(blob).not.toMatch(/Hitrye Reels/);
   });
 });

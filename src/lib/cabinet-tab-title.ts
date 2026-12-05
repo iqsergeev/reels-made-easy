@@ -1,0 +1,73 @@
+import type { Screen } from "./cabinet-content";
+
+type TitleDict = {
+  meta: { title: string };
+  nav: {
+    reels: string;
+    library: string;
+    calendar: string;
+    chat: string;
+    direction: string;
+    keywords: string;
+    socials: string;
+    stats: string;
+    settings: string;
+    subscription: string;
+    invite: string;
+    agent: string;
+  };
+  unpack: { title: string };
+  memes: { title: string };
+};
+
+export function cabinetSectionLabel(
+  t: TitleDict,
+  screen: Screen,
+  libraryTab?: string,
+): string | null {
+  switch (screen) {
+    case "start":
+    case "hooks":
+    case "queued":
+    case "magic":
+    case "done":
+      return t.nav.reels;
+    case "calendar":
+      return libraryTab === "calendar" ? t.nav.calendar : t.nav.library;
+    case "chat":
+    case "onboard":
+      return t.nav.chat;
+    case "niche":
+      return t.nav.direction;
+    case "keywords":
+      return t.nav.keywords;
+    case "socials":
+      return t.nav.socials;
+    case "stats":
+      return t.nav.stats;
+    case "settings":
+      return t.nav.settings;
+    case "subscription":
+      return t.nav.subscription;
+    case "referral":
+      return t.nav.invite;
+    case "unpack":
+      return t.unpack.title;
+    case "agent":
+      return t.nav.agent;
+    case "memes":
+      return t.memes.title;
+    default:
+      return null;
+  }
+}
+
+/** Заголовок вкладки кабинета: «Цех - xReels», «Библиотека - xReels». */
+export function cabinetDocumentTitle(
+  t: TitleDict,
+  screen: Screen,
+  libraryTab?: string,
+): string {
+  const section = cabinetSectionLabel(t, screen, libraryTab);
+  return section ? `${section} - xReels` : t.meta.title;
+}
