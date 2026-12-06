@@ -1,11 +1,13 @@
-/** Открытый раздел кабинета в адресе: ?section=subscription | referral | mediaplan | library | stats | unpack | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | niche (старый адрес direction тоже открывает «Нишу») | keywords | socials. */
+/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | library | stats | unpack | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | niche (старый адрес direction тоже открывает «Нишу») | keywords | socials. Старый ?section=subscription открывает «Социальные сети» и блок тарифа. */
+
+import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["subscription", "referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "niche", "keywords", "socials"] as const;
+export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "niche", "keywords", "socials"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
-/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Направление» - «Ниша». */
-const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "niche" };
+/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Направление» - «Ниша», «Подписка» - блок в «Социальных сетях». */
+const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "niche", subscription: "socials" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -
@@ -46,4 +48,24 @@ export const ADMIN_AGENTS_PATH = "/admin?tab=agents";
 
 export function isMovedAdminSection(section: CabinetSection | null): boolean {
   return section === "agent";
+}
+
+/** Старый адрес «Подписка»: ?section=subscription. */
+export function isSubscriptionSectionParam(search: string): boolean {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  return new URLSearchParams(raw).get(CABINET_SECTION_PARAM) === "subscription";
+}
+
+/**
+ * Нужно открыть блок тарифа и оплаты в «Социальных сетях»:
+ * старый ?section=subscription или якорь #subscription-plan.
+ */
+export function wantsSubscriptionBlock(search: string, hash = ""): boolean {
+  const id = hash.startsWith("#") ? hash.slice(1) : hash;
+  return isSubscriptionSectionParam(search) || id === SUBSCRIPTION_ANCHOR;
+}
+
+/** Канонический адрес блока: ?section=socials#subscription-plan, остальные параметры сохраняем. */
+export function subscriptionBlockUrl(pathname: string, search: string): string {
+  return `${pathname}${cabinetSectionSearch(search, "socials")}#${SUBSCRIPTION_ANCHOR}`;
 }

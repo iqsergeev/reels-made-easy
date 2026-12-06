@@ -138,13 +138,37 @@ describe("ProfileSettings", () => {
     expect(screen.queryByText(/Скоро здесь появится/)).toBeNull();
     expect(document.getElementById(profileAnchor("referral"))).toBeNull();
     expect(PROFILE_SECTIONS).toEqual(["autopilot", "niche", "instagram", "tiktok", "facebook", "referral"]);
-    // Тариф и оплата переехали в «Подписку» (меню аккаунта).
+    // Тариф и оплата живут в «Социальных сетях», на вкладке «Режимы» их нет.
     expect(screen.queryByText("Тариф")).toBeNull();
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
     // Язык, почта, пароль и документы переехали в «Настройки аккаунта».
     expect(screen.queryByLabelText("account-settings")).toBeNull();
     expect(screen.queryByText("Язык / Language")).toBeNull();
     expect(screen.queryByText("Документы")).toBeNull();
+  });
+
+
+  it("puts the subscription and payment block below the social networks card", () => {
+    const onRenew = vi.fn();
+    profile({
+      part: "socials",
+      subscription: {
+        plan: "demo",
+        onRenew,
+        email: "a@b.c",
+        total: 42,
+        now,
+      },
+    });
+    const socials = screen.getByTestId("socials-screen");
+    const billing = screen.getByTestId("subscription-screen");
+    expect(socials.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.getElementById(SUBSCRIPTION_ANCHOR)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Социальные сети");
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Подписка");
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(socials).toHaveTextContent("Instagram");
+    expect(billing).not.toHaveTextContent("Instagram");
   });
 
   it("puts the autopilot settings card at the very top, before the niche", () => {
@@ -247,6 +271,15 @@ describe("«Подписка»", () => {
       "en",
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Subscription");
+  });
+
+
+  it("uses a section heading when embedded under social networks", () => {
+    subscription({ plan: "demo", embedded: true });
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Подписка");
+    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
+    expect(document.getElementById(SUBSCRIPTION_ANCHOR)).toBeTruthy();
   });
 
   it("is in the account menu next to «Аккаунт» and «Выйти»", async () => {

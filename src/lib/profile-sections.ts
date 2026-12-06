@@ -1,6 +1,6 @@
 /**
  * Вкладка «Профиль»: разделы и их якоря. Из «Студии» и «Библиотеки»
- * ведём сюда кнопками сразу к нужному разделу (автопилот, Instagram). Тариф и оплата - отдельный экран «Подписка».
+ * ведём сюда кнопками сразу к нужному разделу (автопилот, Instagram). Тариф и оплата - блок в «Социальных сетях».
  * Язык, почта, пароль и документы живут отдельно, в «Настройках аккаунта» (экран "settings").
  */
 export const PROFILE_SECTIONS = ["autopilot", "niche", "instagram", "tiktok", "facebook", "referral"] as const;
@@ -8,11 +8,11 @@ export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
 
 /**
  * Куда ведут кнопки-плашки из «Студии» и «Библиотеки»: раздел «Профиля»
- * или "plan" - экран «Подписка» (меню аккаунта), там тариф и оплата.
+ * или "plan" - блок тарифа и оплаты в «Социальных сетях».
  */
 export type ProfileTarget = ProfileSection | "plan";
 
-/** id блока тарифа на экране «Подписка». */
+/** id блока тарифа в «Социальных сетях». Старые ссылки ?section=subscription ведут сюда. */
 export const SUBSCRIPTION_ANCHOR = "subscription-plan";
 
 /** id блока на странице: profile-niche, profile-plan и т.д. */

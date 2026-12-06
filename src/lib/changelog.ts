@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.225",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "Тариф и оплата теперь в «Социальных сетях»: блок стоит под подключением сетей",
+        "Старые ссылки на «Подписку» открывают этот же блок",
+      ],
+      en: [
+        "Plan and payment now live in Social networks: the block sits under the connected accounts",
+        "Old Subscription links still open this same block",
+      ],
+    },
+  },
+  {
     version: "1.224",
     date: "2026-12-05",
     bullets: {

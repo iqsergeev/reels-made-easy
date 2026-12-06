@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_AGENTS_PATH, cabinetSectionSearch, isMovedAdminSection, isRemovedSection, parseCabinetSection } from "@/lib/cabinet-section";
+import { ADMIN_AGENTS_PATH, cabinetSectionSearch, isMovedAdminSection, isRemovedSection, isSubscriptionSectionParam, parseCabinetSection, subscriptionBlockUrl, wantsSubscriptionBlock } from "@/lib/cabinet-section";
+import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 describe("parseCabinetSection", () => {
-  it("reads ?section=subscription and ignores unknown values", () => {
-    expect(parseCabinetSection("?section=subscription")).toBe("subscription");
-    expect(parseCabinetSection("section=subscription&payment=success")).toBe("subscription");
+  it("reads cabinet sections and ignores unknown values", () => {
+    // Старый ?section=subscription открывает «Социальные сети».
+    expect(parseCabinetSection("?section=subscription")).toBe("socials");
+    expect(parseCabinetSection("section=subscription&payment=success")).toBe("socials");
     expect(parseCabinetSection("?studio=reach")).toBeNull();
     // С 1.169 главный экран - «Цех», а «Чат» - отдельный раздел со своим адресом.
     expect(parseCabinetSection("?section=chat")).toBe("chat");
@@ -30,14 +32,32 @@ describe("parseCabinetSection", () => {
 
 describe("cabinetSectionSearch", () => {
   it("adds, keeps and removes the section without dropping other params", () => {
-    expect(cabinetSectionSearch("", "subscription")).toBe("?section=subscription");
-    expect(cabinetSectionSearch("?payment=success", "subscription")).toBe(
-      "?payment=success&section=subscription",
+    expect(cabinetSectionSearch("", "socials")).toBe("?section=socials");
+    expect(cabinetSectionSearch("?payment=success", "socials")).toBe(
+      "?payment=success&section=socials",
     );
     expect(cabinetSectionSearch("?section=subscription&studio=reach", null)).toBe("?studio=reach");
     expect(cabinetSectionSearch("?section=subscription", null)).toBe("");
     expect(cabinetSectionSearch("?section=subscription", "referral")).toBe("?section=referral");
     expect(cabinetSectionSearch("?section=mediaplan", "stats")).toBe("?section=stats");
+  });
+});
+
+describe("старый адрес «Подписка»", () => {
+  it("распознаёт ?section=subscription и якорь и собирает канонический адрес", () => {
+    expect(isSubscriptionSectionParam("?section=subscription")).toBe(true);
+    expect(isSubscriptionSectionParam("?section=subscription&payment=success")).toBe(true);
+    expect(isSubscriptionSectionParam("?section=socials")).toBe(false);
+    expect(wantsSubscriptionBlock("?section=subscription")).toBe(true);
+    expect(wantsSubscriptionBlock("?payment=success&section=subscription")).toBe(true);
+    expect(wantsSubscriptionBlock("?section=socials", `#${SUBSCRIPTION_ANCHOR}`)).toBe(true);
+    expect(wantsSubscriptionBlock("", `#${SUBSCRIPTION_ANCHOR}`)).toBe(true);
+    expect(wantsSubscriptionBlock("?section=socials")).toBe(false);
+    expect(wantsSubscriptionBlock("?section=chat", "#other")).toBe(false);
+    expect(subscriptionBlockUrl("/cabinet", "?section=subscription&payment=success")).toBe(
+      `/cabinet?section=socials&payment=success#${SUBSCRIPTION_ANCHOR}`,
+    );
+    expect(subscriptionBlockUrl("/cabinet", "")).toBe(`/cabinet?section=socials#${SUBSCRIPTION_ANCHOR}`);
   });
 });
 
