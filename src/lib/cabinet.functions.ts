@@ -22,6 +22,7 @@ import { parseCalendarReelKind, type CalendarReelKind } from "./calendar-reel-ki
 import { parseSkippedSources } from "./skipped-sources";
 import { loadUserFeatures } from "./user-features";
 import { PENDING_MAX, UNPLANNED_MAX, loadOutputApproval } from "./reel-approval";
+import { claimPublicationSync } from "./publication-sync-throttle";
 
 const READY_BUCKET = "reel-ready-videos";
 const POSTER_BUCKET = "reel-posters";
@@ -123,6 +124,91 @@ const BATCH_WINDOW = 50;
 /** Срок жизни ссылок на готовые ролики: короткий, кабинет обновляет их при каждой загрузке. */
 const SIGNED_URL_TTL = 3600;
 
+type ProfilePartError = { code?: string; message?: string };
+type ProfilePart<T> = { data: T | null; error: ProfilePartError | null };
+type PickRow<K extends string, V = unknown> = { [P in K]?: V | null };
+
+/**
+ * Строка профиля одним запросом вместо десяти (раньше каждая группа колонок читалась отдельно и по очереди).
+ * Колонки добавлялись миграциями: если какой-то в базе нет, единый запрос падает, и мы возвращаемся к чтению
+ * по группам (теперь параллельному), чтобы ошибка «нет колонки» касалась только своей группы, как и раньше.
+ */
+const PROFILE_ALL_COLUMNS =
+  "niche, niche_subtype, subscription_status, subscription_expires_at, code_word, code_word_reward, code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes, instagram_username, zernio_account_id, tiktok_username, zernio_tiktok_account_id, facebook_page_name, zernio_facebook_account_id, posting_slots, gallery_autopilot, auto_approve";
+
+type ProfileParts = {
+  core: ProfilePart<{
+    niche: string | null;
+    niche_subtype: string | null;
+    subscription_status: string;
+    subscription_expires_at: string | null;
+  }>;
+  word: ProfilePart<PickRow<"code_word", string>>;
+  reward: ProfilePart<PickRow<"code_word_reward", string>>;
+  saved: ProfilePart<{
+    code_word_mode?: string | null;
+    about?: string | null;
+    site_url?: string | null;
+    brief_product?: string | null;
+    brief_audience?: string | null;
+    brief_tone?: string | null;
+    brief_notes?: string[] | null;
+  }>;
+  insta: ProfilePart<{ instagram_username?: string | null; zernio_account_id?: string | null }>;
+  tiktok: ProfilePart<{ tiktok_username?: string | null; zernio_tiktok_account_id?: string | null }>;
+  facebook: ProfilePart<{ facebook_page_name?: string | null; zernio_facebook_account_id?: string | null }>;
+  slots: ProfilePart<{ posting_slots?: unknown }>;
+  autopilot: ProfilePart<{ gallery_autopilot?: boolean | null }>;
+  approve: ProfilePart<{ auto_approve?: boolean | null }>;
+};
+
+const PROFILE_GROUP_COLUMNS: Record<keyof ProfileParts, string> = {
+  core: "niche, niche_subtype, subscription_status, subscription_expires_at",
+  word: "code_word",
+  reward: "code_word_reward",
+  saved: "code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes",
+  insta: "instagram_username, zernio_account_id",
+  tiktok: "tiktok_username, zernio_tiktok_account_id",
+  facebook: "facebook_page_name, zernio_facebook_account_id",
+  slots: "posting_slots",
+  autopilot: "gallery_autopilot",
+  approve: "auto_approve",
+};
+
+export async function loadProfileParts(
+  db: Pick<SupabaseClient, "from">,
+  userId: string,
+): Promise<ProfileParts> {
+  const all = await db.from("profiles").select(PROFILE_ALL_COLUMNS).eq("user_id", userId).maybeSingle();
+  if (!all.error) {
+    const row = (all.data ?? null) as Record<string, unknown> | null;
+    const part = <T>(): ProfilePart<T> => ({ data: row as T | null, error: null });
+    return {
+      core: part(),
+      word: part(),
+      reward: part(),
+      saved: part(),
+      insta: part(),
+      tiktok: part(),
+      facebook: part(),
+      slots: part(),
+      autopilot: part(),
+      approve: part(),
+    };
+  }
+  const keys = Object.keys(PROFILE_GROUP_COLUMNS) as (keyof ProfileParts)[];
+  const results = await Promise.all(
+    keys.map((key) =>
+      db.from("profiles").select(PROFILE_GROUP_COLUMNS[key]).eq("user_id", userId).maybeSingle(),
+    ),
+  );
+  const out: Record<string, ProfilePart<unknown>> = {};
+  keys.forEach((key, i) => {
+    out[key] = { data: (results[i]!.data ?? null) as unknown, error: results[i]!.error };
+  });
+  return out as unknown as ProfileParts;
+}
+
 /**
  * Направление, тариф, последняя партия и ролики последней ГОТОВОЙ партии.
  * Готовые ролики берутся отдельно от последней партии: если человек уже загрузил
@@ -132,11 +218,8 @@ export const getCabinetState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase;
-    const { data: profile, error: profileError } = await db
-      .from("profiles")
-      .select("niche, niche_subtype, subscription_status, subscription_expires_at")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const parts = await loadProfileParts(db, context.userId);
+    const { data: profile, error: profileError } = parts.core;
     if (profileError) {
       console.error("cabinet profile failed", profileError);
       throw new Error("Не удалось загрузить профиль.");
@@ -144,15 +227,11 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const active = hasActiveSubscription(profile);
     // Автопубликация входит в ту же подписку 1 590 ₽, что и остальной платный доступ.
     const autopostActive = active;
-    // Кодовое слово и бриф читаем отдельно: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
-    const { data: brief } = await db.from("profiles").select("code_word").eq("user_id", context.userId).maybeSingle();
+    // Кодовое слово и бриф: до миграций 0008/0013 колонок нет, и кабинет не должен ломаться.
+    const brief = parts.word.data;
     let codeWordReward = "";
     let rewardPersistable = true;
-    const { data: rewardRow, error: rewardError } = await db
-      .from("profiles")
-      .select("code_word_reward")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const { data: rewardRow, error: rewardError } = parts.reward;
     if (rewardError && isMissingColumn(rewardError)) {
       rewardPersistable = false;
     } else if (rewardError) {
@@ -160,66 +239,71 @@ export const getCabinetState = createServerFn({ method: "GET" })
     } else {
       codeWordReward = rewardRow?.code_word_reward ?? "";
     }
-    const { data: saved } = await db
-      .from("profiles")
-      .select("code_word_mode, about, site_url, brief_product, brief_audience, brief_tone, brief_notes")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const saved = parts.saved.data;
     // Instagram через Zernio (0013): до миграции колонки нет — считаем, что не подключён.
-    const { data: insta } = await db
-      .from("profiles")
-      .select("instagram_username, zernio_account_id")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const insta = parts.insta.data;
     // TikTok в профиле (0027): до миграции колонок нет - считаем, что не подключён.
-    const { data: tt, error: ttError } = await db
-      .from("profiles")
-      .select("tiktok_username, zernio_tiktok_account_id")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const { data: tt, error: ttError } = parts.tiktok;
     const tiktokRow = ttError && isMissingColumn(ttError) ? null : tt;
     if (ttError && !isMissingColumn(ttError)) console.error("cabinet tiktok failed", ttError);
     // Страница Facebook (0031): до миграции колонок нет - считаем, что не подключена.
-    const { data: fb, error: fbError } = await db
-      .from("profiles")
-      .select("facebook_page_name, zernio_facebook_account_id")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const { data: fb, error: fbError } = parts.facebook;
     const facebookRow = fbError && isMissingColumn(fbError) ? null : fb;
     if (fbError && !isMissingColumn(fbError)) console.error("cabinet facebook failed", fbError);
-    // Доплата за аккаунт автопубликации (0039): что оплачено по каждой подключённой сети.
-    let addons: PublishAccess = { enforced: false, accounts: {}, byAccount: {} };
-    // Все аккаунты Instagram и TikTok (0046). До миграции - только основной из profiles.
-    let socialAccounts: SocialAccountItem[] = [];
-    let socialAccountsPersistable = false;
-    try {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { loadSocialAccounts } = await import("./social-accounts.server");
-      const loadedAccounts = await loadSocialAccounts(supabaseAdmin as unknown as SupabaseClient, context.userId);
-      socialAccounts = loadedAccounts.items;
-      socialAccountsPersistable = loadedAccounts.persistable;
-      const { loadPublishAccess } = await import("./account-addons.server");
-      const loaded = await loadPublishAccess(
-        supabaseAdmin,
-        context.userId,
-        {
-          instagram: insta?.zernio_account_id ?? null,
-          tiktok: tiktokRow?.zernio_tiktok_account_id ?? null,
-          facebook: facebookRow?.zernio_facebook_account_id ?? null,
-        },
-        undefined,
-        socialAccounts.map((acc) => acc.id),
-      );
-      addons = { enforced: loaded.enforced, accounts: loaded.accounts, byAccount: loaded.byAccount ?? {} };
-    } catch (e) {
-      console.error("cabinet addons failed", e instanceof Error ? e.message : "error");
-    }
+    // Аккаунты соцсетей и доплаты, права и автопилот не зависят от роликов: считаем параллельно с ними.
+    // Каждый промис ловит свои ошибки сам, поэтому «висячих» отказов нет.
+    const accountsPromise = (async () => {
+      // Доплата за аккаунт автопубликации (0039): что оплачено по каждой подключённой сети.
+      let addons: PublishAccess = { enforced: false, accounts: {}, byAccount: {} };
+      // Все аккаунты Instagram и TikTok (0046). До миграции - только основной из profiles.
+      let socialAccounts: SocialAccountItem[] = [];
+      let socialAccountsPersistable = false;
+      try {
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { loadSocialAccounts } = await import("./social-accounts.server");
+        const loadedAccounts = await loadSocialAccounts(supabaseAdmin as unknown as SupabaseClient, context.userId);
+        socialAccounts = loadedAccounts.items;
+        socialAccountsPersistable = loadedAccounts.persistable;
+        const { loadPublishAccess } = await import("./account-addons.server");
+        const loaded = await loadPublishAccess(
+          supabaseAdmin,
+          context.userId,
+          {
+            instagram: insta?.zernio_account_id ?? null,
+            tiktok: tiktokRow?.zernio_tiktok_account_id ?? null,
+            facebook: facebookRow?.zernio_facebook_account_id ?? null,
+          },
+          undefined,
+          socialAccounts.map((acc) => acc.id),
+        );
+        addons = { enforced: loaded.enforced, accounts: loaded.accounts, byAccount: loaded.byAccount ?? {} };
+      } catch (e) {
+        console.error("cabinet addons failed", e instanceof Error ? e.message : "error");
+      }
+      return { addons, socialAccounts, socialAccountsPersistable };
+    })();
+    const featuresPromise = loadUserFeatures(db, context.userId);
+    // Автопилот: условия открытия и библиотека подложек не зависят от слотов календаря.
+    const autopilotColumn = !parts.autopilot.error;
+    const unlockedPromise: Promise<boolean> = autopilotColumn
+      ? (async () => {
+          const { loadAutopilotUnlocked } = await import("./gallery-autopilot.server");
+          return loadAutopilotUnlocked(db, context.userId);
+        })()
+      : Promise.resolve(false);
+    const libraryPromise = autopilotColumn
+      ? (async () => {
+          const { loadAutopilotLibrary } = await import("./gallery-autopilot.server");
+          return loadAutopilotLibrary(db, context.userId);
+        })()
+      : null;
+    // Ошибку библиотеки покажет await ниже; пока он не дошёл, отказ не должен стать необработанным.
+    libraryPromise?.catch(() => undefined);
+    unlockedPromise.catch(() => undefined);
+    /** Автопилот включён: флаг в профиле и условия открытия (то же, что loadAutopilotFlag, без повторных запросов). */
+    const autopilotEnabled = async () => parts.autopilot.data?.gallery_autopilot === true && (await unlockedPromise);
     // Своё время слотов (0015): до миграции колонки нет — слоты по умолчанию, сохранять нельзя.
-    const { data: slotRow, error: slotError } = await db
-      .from("profiles")
-      .select("posting_slots")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const { data: slotRow, error: slotError } = parts.slots;
     const customSlots = !slotError && Array.isArray(slotRow?.posting_slots);
     const postingSlots = parsePostingSlots(slotError ? null : slotRow?.posting_slots);
     type BatchRow = { id: string; status: string; created_at: string; source_count: number; lang?: string | null; kind?: string | null };
@@ -246,9 +330,17 @@ export const getCabinetState = createServerFn({ method: "GET" })
     const kindByBatch = new Map(
       ((batches ?? []) as BatchRow[]).map((b) => [b.id, parseCalendarReelKind(b.kind)]),
     );
+    // Служебные партии «Нарезки видео» (0042) нужны только календарю: в «Студии»,
+    // очереди и демо-лимите их нет.
+    const studioBatches = (batches ?? []).filter((b) => b.kind !== "cuts");
+    const latest = studioBatches[0] ?? null;
+    const ready = studioBatches.find((b) => b.status === "ready") ?? null;
+
+    // Три независимых чтения запускаем сразу и забираем, когда понадобятся: они идут параллельно с роликами.
     // Вид роликов партии (0036): до миграции колонки нет - все простые.
-    const styleByBatch = new Map<string, ReelStyle>();
-    if (batches?.length) {
+    const stylesPromise = (async () => {
+      const styleByBatch = new Map<string, ReelStyle>();
+      if (!batches?.length) return styleByBatch;
       const { data: styleRows, error: styleError } = await db
         .from("reel_batches")
         .select("id, reel_style")
@@ -258,25 +350,33 @@ export const getCabinetState = createServerFn({ method: "GET" })
           if (parseReelStyle(row.reel_style) === "scenario") styleByBatch.set(row.id, "scenario");
         }
       }
-    }
-    // Служебные партии «Нарезки видео» (0042) нужны только календарю: в «Студии»,
-    // очереди и демо-лимите их нет.
-    const studioBatches = (batches ?? []).filter((b) => b.kind !== "cuts");
-    const latest = studioBatches[0] ?? null;
-    const ready = studioBatches.find((b) => b.status === "ready") ?? null;
-
+      return styleByBatch;
+    })();
     // Сколько подложек уже ушло в демо: после трёх без подписки показываем оплату.
-    let usedDemoVideos = 0;
-    if (!active) {
+    const demoPromise = (async () => {
+      if (active) return 0;
       const { data: counted, error: usedError } = await db
         .from("reel_batches")
         .select("source_count, status, kind")
         .eq("user_id", context.userId)
         .in("status", [...COUNTED_BATCH_STATUSES]);
       if (usedError) console.error("cabinet demo usage failed", usedError);
-      usedDemoVideos = usedVideosFromBatches(counted);
-    }
-    const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
+      return usedVideosFromBatches(counted);
+    })();
+    // Пропущенные битые видео в последней готовой сборке (0022). До миграции колонки нет - 0.
+    const skippedPromise = (async () => {
+      if (!ready) return 0;
+      const { data: skippedRow, error: skippedError } = await db
+        .from("reel_batches")
+        .select("skipped_sources")
+        .eq("id", ready.id)
+        .maybeSingle();
+      if (skippedError && !isMissingColumn(skippedError)) console.error("cabinet skipped sources failed", skippedError);
+      return parseSkippedSources(skippedError ? null : skippedRow?.skipped_sources);
+    })();
+    stylesPromise.catch(() => undefined);
+    demoPromise.catch(() => undefined);
+    skippedPromise.catch(() => undefined);
     let outputs: CabinetOutput[] = [];
     let totalOutputs = 0;
     /** Сколько готовых роликов (без нарезки) у человека: после трёх бесплатному один раз предлагаем подписку. */
@@ -308,6 +408,33 @@ export const getCabinetState = createServerFn({ method: "GET" })
         approved_at?: string | null;
       };
       const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, caption, created_at";
+      type AssetWordRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
+      // Слова и офферы партий не зависят от списка роликов: читаем их параллельно с ним.
+      const assetsPromise = (async () => {
+        let rewardMissing = false;
+        let { data: firstAssets, error: assetError } = await db
+          .from("reel_batch_assets")
+          .select("batch_id, code_word, code_word_reward")
+          .in("batch_id", readyIds)
+          .order("created_at")
+          .order("id");
+        let rows: AssetWordRow[] | null = null;
+        if (assetError && isMissingColumn(assetError)) {
+          rewardMissing = true;
+          const retry = await db
+            .from("reel_batch_assets")
+            .select("batch_id, code_word")
+            .in("batch_id", readyIds)
+            .order("created_at")
+            .order("id");
+          rows = retry.data;
+          assetError = retry.error;
+        } else {
+          rows = firstAssets;
+        }
+        return { rows, assetError, rewardMissing };
+      })();
+      assetsPromise.catch(() => undefined);
       let allRows: OutputRow[] | null = null;
       let { data: firstRows, error: allRowsError } = await db
         .from("reel_batch_outputs")
@@ -337,27 +464,10 @@ export const getCabinetState = createServerFn({ method: "GET" })
       readyReels = (allRows ?? []).filter((r) => !cutsIds.has(r.batch_id)).length;
       calendarCaptionEditable = captionColumn && !allRowsError;
       const langByBatch = new Map((readyChrono as { id: string; lang?: string }[]).map((b) => [b.id, b.lang === "en" ? "en" : "ru"]));
-      type AssetWordRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
-      let assetRows: AssetWordRow[] | null = null;
-      let { data: firstAssets, error: assetError } = await db
-        .from("reel_batch_assets")
-        .select("batch_id, code_word, code_word_reward")
-        .in("batch_id", readyIds)
-        .order("created_at")
-        .order("id");
-      if (assetError && isMissingColumn(assetError)) {
-        calendarRewardEditable = false;
-        const retry = await db
-          .from("reel_batch_assets")
-          .select("batch_id, code_word")
-          .in("batch_id", readyIds)
-          .order("created_at")
-          .order("id");
-        assetRows = retry.data;
-        assetError = retry.error;
-      } else {
-        assetRows = firstAssets;
-      }
+      const assetsLoaded = await assetsPromise;
+      const assetRows = assetsLoaded.rows;
+      const assetError = assetsLoaded.assetError;
+      if (assetsLoaded.rewardMissing) calendarRewardEditable = false;
       if (assetError) {
         console.error("cabinet assets failed", assetError);
         calendarRewardEditable = false;
@@ -411,8 +521,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       let autoPlan = !approval.persistable;
       if (!autoPlan) {
         try {
-          const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
-          autoPlan = (await loadAutopilotFlag(db, context.userId)).enabled;
+          autoPlan = await autopilotEnabled();
         } catch (err) {
           console.error("cabinet autopilot flag failed", err instanceof Error ? err.message : "error");
         }
@@ -469,9 +578,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       const toSchedule = [...new Set([...wroteFresh, ...[...movedMissed].filter((id) => !cutOutputs.has(id))])];
       if (active) {
         try {
-          const { loadAutopilotFlag } = await import("./gallery-autopilot.server");
-          const flag = await loadAutopilotFlag(db, context.userId);
-          if (flag.enabled) {
+          if (await autopilotEnabled()) {
             const { autoScheduleFreshOutputs, scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
             if (toSchedule.length) {
               await autoScheduleFreshOutputs({
@@ -508,66 +615,64 @@ export const getCabinetState = createServerFn({ method: "GET" })
         ...pendingRows.slice(-PENDING_MAX),
       ];
       const signPaths = [...new Set([...visible, ...calendarRows].map((r) => r.object_path))];
+      const shownIds = [...new Set([...visible, ...calendarRows].map((r) => r.id))];
       const bucket = supabaseAdmin.storage.from(READY_BUCKET);
-      const view = signPaths.length ? await bucket.createSignedUrls(signPaths, SIGNED_URL_TTL) : { data: [], error: null };
+      const styleByBatch = await stylesPromise;
+      // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
+      const [view, download, posterUrl, publicationsByOutput, videoOptionsById] = await Promise.all([
+        signPaths.length ? bucket.createSignedUrls(signPaths, SIGNED_URL_TTL) : Promise.resolve({ data: [], error: null }),
+        // Ссылки «Скачать» (Content-Disposition: attachment) — и для «Готовых роликов», и для дня в «Календаре».
+        signPaths.length
+          ? bucket.createSignedUrls(signPaths, SIGNED_URL_TTL, { download: true })
+          : Promise.resolve({ data: [], error: null }),
+        // Превью (0026): маленькие JPEG первого кадра, одним запросом на подпись.
+        // До миграции колонки нет - превью просто пустые, карточки грузят видео как раньше.
+        (async () => {
+          const posters = new Map<string, string>();
+          if (!shownIds.length) return posters;
+          const { data: posterRows, error: posterError } = await db
+            .from("reel_batch_outputs")
+            .select("id, poster_path")
+            .in("id", shownIds);
+          if (posterError && !isMissingColumn(posterError)) console.error("cabinet posters failed", posterError);
+          const posterPaths = (posterRows ?? []).filter((r) => r.poster_path).map((r) => [r.id, r.poster_path!] as const);
+          if (posterPaths.length) {
+            const signedPosters = await supabaseAdmin.storage
+              .from(POSTER_BUCKET)
+              .createSignedUrls(posterPaths.map(([, p]) => p), SIGNED_URL_TTL);
+            if (signedPosters.error) console.error("cabinet poster sign failed", signedPosters.error);
+            const byPath = new Map((signedPosters.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
+            for (const [id, path] of posterPaths) {
+              const url = byPath.get(path);
+              if (url) posters.set(id, url);
+            }
+          }
+          return posters;
+        })(),
+        // Статусы публикаций читаем из базы. Сверка с внешним сервисом вынесена в syncCabinetPublications (в фоне).
+        (async () => {
+          const { loadPublications } = await import("./publish-status.server");
+          return (await loadPublications(db, shownIds)).byOutput;
+        })(),
+        (async () => {
+          let byId = new Map<string, VideoOptions | null>();
+          if (!calendarRows.length) return byId;
+          try {
+            const { loadVideoOptions } = await import("./video-options.server");
+            byId = await loadVideoOptions(
+              supabaseAdmin as unknown as SupabaseClient,
+              calendarRows.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
+            );
+          } catch (err) {
+            console.error("cabinet video options failed", err instanceof Error ? err.message : "error");
+          }
+          return byId;
+        })(),
+      ]);
       if (view.error) console.error("cabinet sign failed", view.error);
       const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
-
-      // Ссылки «Скачать» (Content-Disposition: attachment) — и для «Готовых роликов», и для дня в «Календаре».
-      const download = signPaths.length
-        ? await bucket.createSignedUrls(signPaths, SIGNED_URL_TTL, { download: true })
-        : { data: [], error: null };
       if (download.error) console.error("cabinet sign failed", download.error);
       const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
-
-      // Превью (0026): маленькие JPEG первого кадра, одним запросом на подпись.
-      // До миграции колонки нет - превью просто пустые, карточки грузят видео как раньше.
-      const posterUrl = new Map<string, string>();
-      const shownIds = [...new Set([...visible, ...calendarRows].map((r) => r.id))];
-      if (shownIds.length) {
-        const { data: posterRows, error: posterError } = await db
-          .from("reel_batch_outputs")
-          .select("id, poster_path")
-          .in("id", shownIds);
-        if (posterError && !isMissingColumn(posterError)) console.error("cabinet posters failed", posterError);
-        const posterPaths = (posterRows ?? []).filter((r) => r.poster_path).map((r) => [r.id, r.poster_path!] as const);
-        if (posterPaths.length) {
-          const signedPosters = await supabaseAdmin.storage
-            .from(POSTER_BUCKET)
-            .createSignedUrls(posterPaths.map(([, p]) => p), SIGNED_URL_TTL);
-          if (signedPosters.error) console.error("cabinet poster sign failed", signedPosters.error);
-          const byPath = new Map((signedPosters.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
-          for (const [id, path] of posterPaths) {
-            const url = byPath.get(path);
-            if (url) posterUrl.set(id, url);
-          }
-        }
-      }
-      const shownForStatus = [...new Set([...visible, ...calendarRows].map((r) => r.id))];
-      const { loadPublications, syncPendingPublications } = await import("./publish-status.server");
-      let publicationsByOutput = (await loadPublications(db, shownForStatus)).byOutput;
-      const zernioKey = process.env["ZERNIO_API_KEY"];
-      if (zernioKey) {
-        const synced = await syncPendingPublications({
-          admin: supabaseAdmin,
-          key: zernioKey,
-          byOutput: publicationsByOutput,
-          legacy: withSlots
-            .filter((r) => r.zernio_post_id)
-            .map((r) => ({
-              outputId: r.id,
-              zernioPostId: r.zernio_post_id!,
-              publishStatus: r.publish_status,
-            })),
-        });
-        publicationsByOutput = synced.byOutput;
-        if (synced.changed) {
-          for (const row of withSlots) {
-            const pubs = publicationsByOutput.get(row.id);
-            if (pubs?.length) row.publish_status = aggregatePublishStatus(pubs);
-          }
-        }
-      }
 
       if (visible.length) {
         outputs = visible.map((r) => {
@@ -588,18 +693,6 @@ export const getCabinetState = createServerFn({ method: "GET" })
             ...(r.created_at ? { createdAt: r.created_at } : {}),
           };
         });
-      }
-      let videoOptionsById = new Map<string, VideoOptions | null>();
-      if (calendarRows.length) {
-        try {
-          const { loadVideoOptions } = await import("./video-options.server");
-          videoOptionsById = await loadVideoOptions(
-            supabaseAdmin as unknown as SupabaseClient,
-            calendarRows.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
-          );
-        } catch (err) {
-          console.error("cabinet video options failed", err instanceof Error ? err.message : "error");
-        }
       }
       calendar = calendarRows.map((r) => {
         const row = r as typeof r & { caption?: string | null };
@@ -633,17 +726,6 @@ export const getCabinetState = createServerFn({ method: "GET" })
       sourceCount: b.source_count,
       kind: parseCalendarReelKind(b.kind),
     });
-    // Пропущенные битые видео в последней готовой сборке (0022). До миграции колонки нет - 0.
-    let readySkipped = 0;
-    if (ready) {
-      const { data: skippedRow, error: skippedError } = await db
-        .from("reel_batches")
-        .select("skipped_sources")
-        .eq("id", ready.id)
-        .maybeSingle();
-      if (skippedError && !isMissingColumn(skippedError)) console.error("cabinet skipped sources failed", skippedError);
-      readySkipped = parseSkippedSources(skippedError ? null : skippedRow?.skipped_sources);
-    }
     let galleryAutopilot = false;
     let galleryAutopilotPersistable = false;
     /** Условия открытия автопилота выполнены (распаковка, первые ролики, этап оплаты). */
@@ -654,22 +736,21 @@ export const getCabinetState = createServerFn({ method: "GET" })
     let autopilotShortage = 0;
     /** Подложек для автопилота нет, но есть подложки из воронки: они уже собраны, автопилоту нужны новые. */
     let autopilotFunnelOnly = false;
-    const { data: autopilotRow, error: autopilotError } = await db
-      .from("profiles")
-      .select("gallery_autopilot")
-      .eq("user_id", context.userId)
-      .maybeSingle();
+    const { data: autopilotRow, error: autopilotError } = parts.autopilot;
     if (autopilotError && !isMissingColumn(autopilotError)) {
       console.error("cabinet gallery autopilot failed", autopilotError);
     } else if (!autopilotError) {
       galleryAutopilotPersistable = true;
-      const { loadTomorrowBuffer, loadAutopilotLibrary, loadAutopilotUnlocked } = await import("./gallery-autopilot.server");
-      autopilotUnlocked = await loadAutopilotUnlocked(db, context.userId);
+      const { loadTomorrowBuffer } = await import("./gallery-autopilot.server");
+      autopilotUnlocked = await unlockedPromise;
       galleryAutopilot = autopilotRow?.gallery_autopilot === true && autopilotUnlocked;
-      const buffer = await loadTomorrowBuffer(db, context.userId);
+      // Буфер на завтра считаем после назначения слотов (он смотрит на scheduled_for), библиотека уже готова.
+      const [buffer, { library, usable, funnelCount }] = await Promise.all([
+        loadTomorrowBuffer(db, context.userId, postingSlots),
+        libraryPromise!,
+      ]);
       tomorrowReady = buffer.tomorrowReady;
       tomorrowNeeded = buffer.slotsPerDay;
-      const { library, usable, funnelCount } = await loadAutopilotLibrary(db, context.userId);
       autopilotShortage = galleryAutopilot && library.length === 0 ? 1 : 0;
       autopilotFunnelOnly = library.length === 0 && funnelCount > 0;
       if (galleryAutopilot) {
@@ -680,11 +761,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
     // «Автоподтверждение» в «Цехе» (0061). До миграции колонки нет - переключатель не показываем.
     let autoApprove = false;
     if (approvalPersistable || !readyChrono.length) {
-      const { data: approveRow, error: approveError } = await db
-        .from("profiles")
-        .select("auto_approve")
-        .eq("user_id", context.userId)
-        .maybeSingle();
+      const { data: approveRow, error: approveError } = parts.approve;
       if (approveError) {
         approvalPersistable = false;
         if (!isMissingColumn(approveError)) console.error("cabinet auto approve failed", approveError);
@@ -693,6 +770,12 @@ export const getCabinetState = createServerFn({ method: "GET" })
         autoApprove = (approveRow as { auto_approve?: boolean } | null)?.auto_approve === true;
       }
     }
+    const readySkipped = await skippedPromise;
+    const usedDemoVideos = await demoPromise;
+    const remainingDemo = active ? 0 : remainingDemoVideos(usedDemoVideos);
+    const accountsLoaded = await accountsPromise;
+    const { addons, socialAccounts, socialAccountsPersistable } = accountsLoaded;
+    const userFeatures = await featuresPromise;
 
     const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
     for (const b of studioBatches) {
@@ -743,7 +826,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       },
       plan: active ? ("active" as const) : ("demo" as const),
       /** Флаги доступа (0028): охватные ролики и функции владельца. Без строки - всё закрыто. */
-      features: await loadUserFeatures(db, context.userId),
+      features: userFeatures,
       galleryAutopilot,
       galleryAutopilotPersistable,
       autopilotUnlocked,
@@ -768,6 +851,70 @@ export const getCabinetState = createServerFn({ method: "GET" })
       /** Статусы последних партий: полоса сборки отличает «готово» от сбоя, когда партия уходит из работы. */
       batchStatuses: Object.fromEntries(studioBatches.map((b) => [b.id, b.status])) as Record<string, string>,
     };
+  });
+
+const lastPublicationSync = new Map<string, number>();
+
+/**
+ * Сверка статусов публикаций с внешним сервисом. Раньше она шла внутри getCabinetState и тормозила каждую загрузку
+ * кабинета (по запросу на каждый запланированный пост). Теперь браузер просит её сам, в фоне и не чаще раза
+ * в минуту; если статус поменялся, кабинет перечитывает состояние.
+ */
+export const syncCabinetPublications = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ran: boolean; changed: boolean }> => {
+    const key = process.env["ZERNIO_API_KEY"];
+    if (!key) return { ran: false, changed: false };
+    if (!claimPublicationSync(lastPublicationSync, context.userId, Date.now())) return { ran: false, changed: false };
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { syncUserPendingPublications } = await import("./publish-status.server");
+      const changed = await syncUserPendingPublications({
+        db: context.supabase as unknown as SupabaseClient,
+        admin: supabaseAdmin as unknown as SupabaseClient,
+        key,
+      });
+      return { ran: true, changed };
+    } catch (e) {
+      console.error("cabinet publication sync failed", e instanceof Error ? e.message : "error");
+      return { ran: true, changed: false };
+    }
+  });
+
+/**
+ * Лёгкий опрос статусов последних партий: одна выборка вместо полного getCabinetState.
+ * Кабинет зовёт его, пока есть партии в работе, и перечитывает всё состояние, только если статусы изменились.
+ */
+export const getBatchStatuses = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: boolean; statuses: Record<string, string> }> => {
+    const db = context.supabase;
+    let { data, error } = await db
+      .from("reel_batches")
+      .select("id, status, kind")
+      .eq("user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(BATCH_WINDOW);
+    if (error && isMissingColumn(error)) {
+      const retry = await db
+        .from("reel_batches")
+        .select("id, status")
+        .eq("user_id", context.userId)
+        .order("created_at", { ascending: false })
+        .limit(BATCH_WINDOW);
+      data = retry.data as typeof data;
+      error = retry.error;
+    }
+    if (error) {
+      console.error("cabinet batch statuses failed", error);
+      return { ok: false, statuses: {} };
+    }
+    const statuses: Record<string, string> = {};
+    // Как в getCabinetState: служебные партии «Нарезки видео» в «Студию» и очередь не входят.
+    for (const b of (data ?? []) as { id: string; status: string; kind?: string | null }[]) {
+      if (b.kind !== "cuts") statuses[b.id] = b.status;
+    }
+    return { ok: true, statuses };
   });
 
 /** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своими подключёнными аккаунтами. */

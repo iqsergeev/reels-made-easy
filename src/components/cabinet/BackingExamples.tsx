@@ -14,49 +14,30 @@ export function exampleVideoSrc(name: string): string {
 }
 
 /**
- * Сразу при монтировании блока начинаем качать все 5 роликов и постеров,
- * даже те, что ещё за краем ленты: иначе браузер откладывает off-screen video
- * с preload="auto", и при прокрутке ролик вспыхивает пустым кадром.
+ * Ролик начинает грузиться, только когда карточка подъехала к экрану (запас 200 пикселей), и играет, пока виден.
+ * Раньше все пять роликов (около 900 КБ) качались сразу при открытии «Цеха»; до загрузки видно постер.
  */
-export function preloadBackingExampleAssets(): () => void {
-  const links: HTMLLinkElement[] = [];
-  const addLink = (href: string, as: "video" | "image", type?: string) => {
-    if (document.head.querySelector(`link[rel="preload"][href="${href}"]`)) return;
-    const link = document.createElement("link");
-    link.rel = "preload";
-    link.href = href;
-    link.setAttribute("as", as);
-    if (type) link.type = type;
-    document.head.appendChild(link);
-    links.push(link);
-  };
-
-  const ac = new AbortController();
-  for (const name of BACKING_EXAMPLES) {
-    const poster = examplePosterSrc(name);
-    const video = exampleVideoSrc(name);
-    addLink(poster, "image");
-    addLink(video, "video", "video/mp4");
-    if (typeof fetch === "function") {
-      void fetch(poster, { signal: ac.signal, cache: "force-cache" }).catch(() => undefined);
-      void fetch(video, { signal: ac.signal, cache: "force-cache" }).catch(() => undefined);
-    }
-  }
-
-  return () => {
-    ac.abort();
-    for (const link of links) link.remove();
-  };
-}
-
-/** Ролик играет, только пока виден: экономим батарею на телефоне. Загрузка от видимости не зависит. */
 function ExampleVideo({ name, caption }: { name: string; caption: string }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const video = ref.current;
-    if (!video) return;
+    if (!video || near || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) setNear(true);
+      },
+      { rootMargin: "200px" },
+    );
+    io.observe(video);
+    return () => io.disconnect();
+  }, [near]);
+
+  useEffect(() => {
+    const video = ref.current;
+    if (!video || !near) return;
 
     const markReady = () => setReady(true);
     if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) markReady();
@@ -83,7 +64,7 @@ function ExampleVideo({ name, caption }: { name: string; caption: string }) {
       video.removeEventListener("canplay", markReady);
       io?.disconnect();
     };
-  }, []);
+  }, [near]);
 
   return (
     <figure className="w-[132px] shrink-0 snap-start sm:w-[150px]">
@@ -92,15 +73,17 @@ function ExampleVideo({ name, caption }: { name: string; caption: string }) {
           src={examplePosterSrc(name)}
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
         />
         <video
           ref={ref}
-          src={exampleVideoSrc(name)}
+          {...(near ? { src: exampleVideoSrc(name) } : {})}
           muted
           loop
           playsInline
-          preload="auto"
+          preload={near ? "auto" : "none"}
           aria-label={caption}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${
             ready ? "opacity-100" : "opacity-0"
@@ -120,7 +103,6 @@ function ExampleVideo({ name, caption }: { name: string; caption: string }) {
  */
 export function BackingExamples({ className = "" }: { className?: string }) {
   const t = useT();
-  useEffect(() => preloadBackingExampleAssets(), []);
   return (
     <section aria-label={t.upload.examplesTitle} className={`max-w-[820px] ${className}`}>
       <h2 className="text-[17px] font-semibold">{t.upload.examplesTitle}</h2>

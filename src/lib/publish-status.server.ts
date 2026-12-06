@@ -207,3 +207,50 @@ export function failedPublicationsForAccounts(
     accountId: account.id,
   }));
 }
+
+/**
+ * Сверка с внешним сервисом для одного человека, вне загрузки кабинета: берём только его ещё не завершённые
+ * публикации (запланированные и в процессе) и старые одиночные записи без строк по сетям.
+ * Возвращает true, если хоть один статус поменялся.
+ */
+export async function syncUserPendingPublications(p: {
+  db: SupabaseClient;
+  admin: SupabaseClient;
+  key: string;
+}): Promise<boolean> {
+  const { data: pendingRows, error: pendingError } = await p.db
+    .from("reel_output_publications")
+    .select("output_id")
+    .in("status", ["scheduled", "publishing"])
+    .limit(SYNC_LIMIT * 4);
+  if (pendingError && !isMissingPublications(pendingError)) {
+    console.error("publication sync pending failed", pendingError);
+    return false;
+  }
+  const { data: legacyRows, error: legacyError } = await p.db
+    .from("reel_batch_outputs")
+    .select("id, publish_status, zernio_post_id")
+    .not("zernio_post_id", "is", null)
+    .limit(SYNC_LIMIT * 4);
+  if (legacyError) {
+    if (!isMissingColumn(legacyError)) console.error("publication sync legacy failed", legacyError);
+  }
+  const legacyList = (legacyRows ?? []) as { id: string; publish_status: string; zernio_post_id: string | null }[];
+  const ids = [
+    ...new Set([
+      ...((pendingRows ?? []) as { output_id: string }[]).map((r) => r.output_id),
+      ...legacyList.map((r) => r.id),
+    ]),
+  ];
+  if (!ids.length) return false;
+  const { byOutput } = await loadPublications(p.db, ids);
+  const synced = await syncPendingPublications({
+    admin: p.admin,
+    key: p.key,
+    byOutput,
+    legacy: legacyList
+      .filter((r) => r.zernio_post_id)
+      .map((r) => ({ outputId: r.id, zernioPostId: r.zernio_post_id!, publishStatus: r.publish_status })),
+  });
+  return synced.changed;
+}

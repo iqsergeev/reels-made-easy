@@ -11,13 +11,7 @@ import {
   type GuideLang,
 } from "./guides-content";
 
-/** Язык статей и FAQ задан адресом, а не настройкой посетителя: /en/... - английский, остальное - русский. */
-export function fixedLangForPath(pathname: string): GuideLang | null {
-  const p = normalizePathname(pathname);
-  if (p === "/en/guides" || p.startsWith("/en/guides/") || p === "/en/faq") return "en";
-  if (p === "/guides" || p.startsWith("/guides/") || p === "/faq") return "ru";
-  return null;
-}
+export { fixedLangForPath } from "./guides-lang";
 
 type HeadInput = {
   lang: GuideLang;

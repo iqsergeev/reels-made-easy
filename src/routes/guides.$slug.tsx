@@ -1,16 +1,16 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { GuideArticle } from "@/components/guides/GuidePage";
-import { guideFor, guideHead } from "@/lib/guides-meta";
+import { guideFor } from "@/lib/guides-meta";
 
+// Тексты статей (около 100 КБ gzip) подгружаем только на страницах статей и FAQ, а не в общий бандл сайта.
 export const Route = createFileRoute("/guides/$slug")({
-  loader: ({ params }) => {
-    if (!guideFor("ru", params.slug)) throw notFound();
-    return { slug: params.slug };
+  loader: async ({ params }) => {
+    const meta = await import("@/lib/guides-meta");
+    const guide = meta.guideFor("ru", params.slug);
+    if (!guide) throw notFound();
+    return { slug: params.slug, head: meta.guideHead(guide) };
   },
-  head: ({ params }) => {
-    const guide = guideFor("ru", params.slug);
-    return guide ? guideHead(guide) : {};
-  },
+  head: ({ loaderData }) => loaderData?.head ?? {},
   component: GuidePageRoute,
 });
 
