@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.231",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "На странице «Презентация» добавлены рынок, монетизация, каналы продвижения и дорожная карта",
+        "В начале перечислены все пять продуктов, статус проекта - «разрабатывается и тестируется»",
+        "В цели к подписке добавлены реклама и оплата за метраж",
+      ],
+      en: [
+        "The Presentation page now includes market, monetization, promotion channels and a roadmap",
+        "The opening slide lists all five products, and the project status is “being built and tested”",
+        "The goal slide now also mentions ads and payment by video length, on top of the subscription",
+      ],
+    },
+  },
+  {
     version: "1.230",
     date: "2026-12-06",
     bullets: {

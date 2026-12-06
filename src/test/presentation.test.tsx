@@ -3,9 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", async () => {
-  const actual = await vi.importActual<typeof import("@tanstack/react-router")>(
-    "@tanstack/react-router",
-  );
+  const actual =
+    await vi.importActual<typeof import("@tanstack/react-router")>("@tanstack/react-router");
   return { ...actual, useNavigate: () => navigate };
 });
 
@@ -23,7 +22,7 @@ beforeEach(() => {
 });
 
 describe("страница /presentation", () => {
-  it("содержит 14 слайдов в заданном порядке", () => {
+  it("содержит 19 слайдов в заданном порядке", () => {
     expect(PRESENTATION_SLIDES.map((s) => s.id)).toEqual([
       "title",
       "context",
@@ -38,6 +37,11 @@ describe("страница /presentation", () => {
       "jarvis",
       "stats",
       "publish",
+      "roadmap",
+      "monetization",
+      "market",
+      "competitors",
+      "channels",
       "goal",
     ]);
     expect(PRESENTATION_SLIDES.filter((s) => s.kind === "product").map((s) => s.label)).toEqual([
@@ -63,13 +67,31 @@ describe("страница /presentation", () => {
     expect(all).not.toMatch(/ниш/i);
   });
 
+  it("на обзоре все пять продуктов, статус честный, планы не выданы за готовое", () => {
+    const title = PRESENTATION_SLIDES.find((s) => s.id === "title")!;
+    expect(title.points.join(" ")).toMatch(/подложка/i);
+    expect(title.points.join(" ")).toMatch(/аватар/i);
+    expect(title.points.join(" ")).toMatch(/нарезк/i);
+    expect(title.points.join(" ")).toMatch(/тренд/i);
+    expect(title.points.join(" ")).toMatch(/генерац/i);
+    const context = PRESENTATION_SLIDES.find((s) => s.id === "context")!;
+    expect(context.title).toMatch(/разрабатывается и тестируется/);
+    expect(JSON.stringify(context)).not.toMatch(/развива/i);
+    const roadmap = PRESENTATION_SLIDES.find((s) => s.id === "roadmap")!;
+    expect(roadmap.lead).toMatch(/в планах/i);
+    expect(roadmap.points.join(" ")).toMatch(/Уникализация при заливе/);
+    expect(roadmap.points.join(" ")).toMatch(/определения ИИ/);
+    expect(roadmap.points.join(" ")).toMatch(/живым человеком/);
+    expect(roadmap.points.join(" ")).toMatch(/Threads/);
+  });
+
   it("закрыта от индексации", () => {
     const head = (Route.options.head as () => { meta: Array<Record<string, string>> })();
     expect(head.meta.find((m) => m["name"] === "robots")?.["content"]).toMatch(/noindex/);
     expect(head.meta.find((m) => m["title"])?.["title"]).toBeTruthy();
   });
 
-  it("рисует все слайды, бейджи продуктов и метку функционала", () => {
+  it("рисует все слайды, бейджи продуктов и метки секций", () => {
     render(<PresentationDeck />);
     expect(document.querySelectorAll("section.xp-slide")).toHaveLength(PRESENTATION_SLIDES.length);
     expect(screen.getAllByRole("button", { name: /^Слайд \d+:/ })).toHaveLength(
@@ -80,16 +102,19 @@ describe("страница /presentation", () => {
     expect(screen.getByText("Продукт 1")).toBeInTheDocument();
     expect(screen.getByText("Продукт 5")).toBeInTheDocument();
     expect(screen.getAllByText("Функционал")).toHaveLength(10);
+    expect(screen.getAllByText("Дорожная карта").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("В планах").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("Рынок").length).toBeGreaterThanOrEqual(2);
     expect(document.querySelectorAll(".xp-dot--addon")).toHaveLength(5);
-    expect(document.querySelectorAll(".xp-dot--gap")).toHaveLength(3);
+    expect(document.querySelectorAll(".xp-dot--plan")).toHaveLength(1);
+    expect(document.querySelectorAll(".xp-dot--market")).toHaveLength(2);
+    expect(document.querySelectorAll(".xp-dot--business")).toHaveLength(2);
     expect(document.getElementById("slide-8")?.getAttribute("data-slide")).toBe("neural");
     expect(document.getElementById("slide-9")?.getAttribute("data-slide")).toBe("codewords");
-    expect(document.getElementById("slide-11")?.getAttribute("data-slide")).toBe("jarvis");
+    expect(document.getElementById("slide-14")?.getAttribute("data-slide")).toBe("roadmap");
+    expect(document.getElementById("slide-16")?.getAttribute("data-slide")).toBe("market");
+    expect(document.getElementById("slide-19")?.getAttribute("data-slide")).toBe("goal");
     expect(screen.getAllByTestId("slide-soon")).toHaveLength(1);
-    expect(document.getElementById("slide-11")).toHaveTextContent(/скоро/i);
-    expect(document.getElementById("slide-12")?.getAttribute("data-slide")).toBe("stats");
-    expect(document.getElementById("slide-13")?.getAttribute("data-slide")).toBe("publish");
-    expect(document.getElementById("slide-14")?.getAttribute("data-slide")).toBe("goal");
   });
 
   it("точка и стрелки прокручивают к нужному слайду", () => {
@@ -103,7 +128,7 @@ describe("страница /presentation", () => {
     fireEvent.keyDown(window, { key: " " });
     expect(scrollIntoView.mock.contexts[2]).toBe(document.getElementById("slide-2"));
     fireEvent.keyDown(window, { key: "End" });
-    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-14"));
+    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-19"));
 
     fireEvent.click(screen.getByRole("button", { name: /^Слайд 9: Функционал/ }));
     expect(scrollIntoView.mock.contexts[4]).toBe(document.getElementById("slide-9"));
@@ -122,5 +147,4 @@ describe("страница /presentation", () => {
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(navigate).toHaveBeenCalledWith({ to: "/login" });
   });
-
 });

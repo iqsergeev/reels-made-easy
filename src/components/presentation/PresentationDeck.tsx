@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown } from "lucide-react";
-import { formatThousands, PRESENTATION_SLIDES, type SlideCopy } from "@/lib/presentation-content";
+import {
+  formatThousands,
+  PRESENTATION_SLIDES,
+  SLIDE_SECTION,
+  type SlideCopy,
+} from "@/lib/presentation-content";
 import { SLIDE_VISUALS } from "./visuals";
 import "./presentation.css";
 
@@ -69,16 +74,16 @@ function Slide({
     >
       <div className="xp-inner">
         <div className="xp-copy">
-          {slide.kind === "addon" ? (
+          {SLIDE_SECTION[slide.kind] ? (
             <div className="xp-kicker xp-r" style={{ ["--i" as string]: 0 }}>
-              Функционал
+              {SLIDE_SECTION[slide.kind]!.kicker}
             </div>
           ) : null}
           <div
-            className={`xp-label${slide.kind === "product" ? " xp-badge" : slide.kind === "addon" ? " xp-badge xp-badge--addon" : ""} xp-r`}
-            style={{ ["--i" as string]: slide.kind === "addon" ? 1 : 0 }}
+            className={`xp-label${slide.kind === "product" || SLIDE_SECTION[slide.kind] ? " xp-badge" : ""}${slide.kind !== "product" && SLIDE_SECTION[slide.kind] ? " xp-badge--addon" : ""} xp-r`}
+            style={{ ["--i" as string]: SLIDE_SECTION[slide.kind] ? 1 : 0 }}
           >
-            {hero ? "Презентация платформы" : slide.kind === "addon" ? "Функционал" : slide.label}
+            {hero ? "Презентация платформы" : (SLIDE_SECTION[slide.kind]?.badge ?? slide.label)}
           </div>
           {goal ? (
             <h2
@@ -292,8 +297,9 @@ export function PresentationDeck() {
       <nav className="xp-dots" aria-label="Слайды" style={accentStyle(current.accent)}>
         {PRESENTATION_SLIDES.map((slide, i) => {
           const prev = i > 0 ? PRESENTATION_SLIDES[i - 1] : null;
-          const gap = prev && prev.kind !== slide.kind;
-          const name = slide.kind === "addon" ? `Функционал: ${slide.label}` : slide.label;
+          const gap = Boolean(prev && prev.kind !== slide.kind);
+          const section = SLIDE_SECTION[slide.kind];
+          const name = section ? `${section.kicker}: ${slide.label}` : slide.label;
           return (
             <button
               key={slide.id}
