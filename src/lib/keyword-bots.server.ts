@@ -338,7 +338,7 @@ export async function accountPosts(
   return out;
 }
 
-/** Кодовые слова цеха: общее слово профиля и слова роликов за 60 дней. */
+/** Кодовые слова цеха: общее слово профиля, слова заготовок и слова собранных роликов за 60 дней. */
 export async function loadWorkshopWords(
   admin: SupabaseClient,
   userId: string,
@@ -353,6 +353,17 @@ export async function loadWorkshopWords(
   const p = profile as { code_word?: string | null; code_word_mode?: string | null } | null;
   if (p?.code_word && p.code_word_mode !== "none") words.push(p.code_word);
   const since = new Date(now.getTime() - 60 * 86400_000).toISOString();
+  // Заготовки «Цеха»: слово появляется здесь сразу, как его вписали (и до сборки ролика).
+  const { data: drafts } = await admin
+    .from("workshop_drafts")
+    .select("code_word, created_at")
+    .eq("user_id", userId)
+    .neq("code_word", "")
+    .gte("created_at", since)
+    .order("created_at", { ascending: false })
+    .limit(100);
+  for (const d of (drafts ?? []) as Array<{ code_word: string | null }>)
+    if (d.code_word) words.push(d.code_word);
   const { data: batches } = await admin
     .from("reel_batches")
     .select("id")
@@ -465,6 +476,47 @@ export type FollowupReport = {
  * по активным ботам всех людей. Одна отправка на запись журнала и вид (keyword_bot_followups).
  * Заодно подтягивает новые кодовые слова цеха в Zernio (use_workshop_words).
  */
+/**
+ * Слова «Цеха» изменились (заготовку добавили, поправили, удалили): боты с галкой «слова из цеха»
+ * сразу получают новый список. Не бросает ошибок - правка заготовки от этого не должна ломаться.
+ */
+export async function resyncWorkshopBots(admin: SupabaseClient, userId: string): Promise<number> {
+  try {
+    const key = process.env["ZERNIO_API_KEY"];
+    if (!key) return 0;
+    const { data } = await admin
+      .from("keyword_bots")
+      .select(BOT_COLUMNS)
+      .eq("user_id", userId)
+      .eq("is_active", true)
+      .eq("use_workshop_words", true)
+      .eq("match_any", false)
+      .limit(20);
+    const rows = (data ?? []) as unknown as KeywordBotRow[];
+    if (!rows.length) return 0;
+    const words = await loadWorkshopWords(admin, userId);
+    const { ensureUserProfile } = await import("./zernio.server");
+    let n = 0;
+    for (const row of rows) {
+      const next = effectiveKeywords(rowToDraft(row), words);
+      if (sameWords(next, row.synced_keywords ?? [])) continue;
+      await saveAndSync({
+        admin,
+        key,
+        userId,
+        row,
+        workshopWords: words,
+        profileId: () => ensureUserProfile(key, userId),
+      });
+      n += 1;
+    }
+    return n;
+  } catch (e) {
+    console.error("workshop bots resync failed", e instanceof Error ? e.message.slice(0, 120) : "unknown");
+    return 0;
+  }
+}
+
 export async function runKeywordBotFollowups(
   admin: SupabaseClient,
   key: string | undefined,
