@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.230",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "«Цех» открывается быстрее: кабинет собирает данные за один заход, а не по очереди",
+        "Статусы публикаций обновляются в фоне и больше не задерживают загрузку",
+        "Примеры подложек качаются, только когда до них доскроллил, - экономим трафик",
+      ],
+      en: [
+        "The workshop opens faster: the cabinet gathers its data in one pass instead of one by one",
+        "Publication statuses refresh in the background and no longer delay loading",
+        "Backing examples download only when you scroll to them, saving data",
+      ],
+    },
+  },
+  {
     version: "1.229",
     date: "2026-12-06",
     bullets: {

@@ -113,13 +113,21 @@ async function loadAutopilotFlag(
   return { available: true, enabled: data?.gallery_autopilot === true && unlocked, unlocked };
 }
 
-export async function loadTomorrowBuffer(db: Db, userId: string): Promise<TomorrowBuffer> {
-  const { data: profile } = await db
-    .from("profiles")
-    .select("posting_slots")
-    .eq("user_id", userId)
-    .maybeSingle();
-  const slots = parsePostingSlots(profile?.posting_slots);
+export async function loadTomorrowBuffer(
+  db: Db,
+  userId: string,
+  /** Слоты, которые вызывающий уже прочитал из профиля: тогда лишний запрос не делаем. */
+  knownSlots?: ReturnType<typeof parsePostingSlots>,
+): Promise<TomorrowBuffer> {
+  let slots = knownSlots;
+  if (!slots) {
+    const { data: profile } = await db
+      .from("profiles")
+      .select("posting_slots")
+      .eq("user_id", userId)
+      .maybeSingle();
+    slots = parsePostingSlots(profile?.posting_slots);
+  }
   const { data: batches, error: batchError } = await db
     .from("reel_batches")
     .select("id, source_count, status")

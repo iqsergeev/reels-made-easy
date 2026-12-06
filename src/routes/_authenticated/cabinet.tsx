@@ -5,7 +5,9 @@ import type { MusicChoice } from "@/lib/instagram-music";
 import { useServerFn } from "@tanstack/react-start";
 import { useHeldFlag } from "@/lib/use-held-flag";
 import {
+  getBatchStatuses,
   getCabinetState,
+  syncCabinetPublications,
   publishOutputs,
   type CabinetBatch,
   type CabinetCalendarItem,
@@ -13,6 +15,9 @@ import {
   type CabinetQueue,
 } from "@/lib/cabinet.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { batchStatusesChanged } from "@/lib/batch-status-diff";
+import { isPendingPublishState } from "@/lib/publish-status";
+import { usePublicationSync } from "@/lib/use-publication-sync";
 import {
   BarChart3,
   CalendarDays,
@@ -499,6 +504,8 @@ function CabinetPage() {
   /** Сколько подложек ещё можно добавить в демо. */
   const [demoRemaining, setDemoRemaining] = useState(DEMO_REELS);
   const loadState = useServerFn(getCabinetState);
+  const loadBatchStatuses = useServerFn(getBatchStatuses);
+  const syncPublications = useServerFn(syncCabinetPublications);
   const saveAutopilot = useServerFn(setGalleryAutopilot);
   const resumeAutopilot = useServerFn(resumeGalleryAutopilot);
   const storeCodeWord = useServerFn(saveCodeWord);
@@ -1477,16 +1484,47 @@ function CabinetPage() {
   /** На экране очереди обновление само переключает на готовые ролики. */
   const refreshAuto = useCallback(() => void refresh(false), [refresh]);
 
-  /** Пока есть партии в работе, раз в 15 секунд сверяемся с базой (запасной путь к realtime). */
+  /**
+   * Пока есть партии в работе, раз в 15 секунд спрашиваем только их статусы (запасной путь к realtime).
+   * Полное состояние кабинета тяжёлое, поэтому перечитываем его, лишь когда статус какой-то партии поменялся.
+   */
   const hasActive = activeBatches.length > 0;
+  const batchStatusesRef = useRef(batchStatuses);
+  batchStatusesRef.current = batchStatuses;
   const reachActive = activeBatches.filter((b) => b.kind === "reach");
   const reachInWork = Math.max(reachActive.length, optimisticReach);
   const reachProcessing = reachActive.filter((b) => b.status === "processing").length;
   useEffect(() => {
     if (!hasActive) return;
-    const id = setInterval(refreshAuto, 15000);
+    let running = false;
+    const id = setInterval(() => {
+      if (running) return;
+      running = true;
+      void loadBatchStatuses()
+        .then((res) => {
+          if (!res.ok || batchStatusesChanged(batchStatusesRef.current, res.statuses)) refreshAuto();
+        })
+        .catch(() => refreshAuto())
+        .finally(() => {
+          running = false;
+        });
+    }, 15000);
     return () => clearInterval(id);
-  }, [hasActive, refreshAuto]);
+  }, [hasActive, refreshAuto, loadBatchStatuses]);
+
+  /** Есть ролики, чьи публикации ещё не завершены: их статусы сверяются в фоне, не мешая загрузке кабинета. */
+  const hasPendingPublications = useMemo(() => {
+    const pending = (item: { publishStatus: string; publications?: { status: string }[] }) =>
+      isPendingPublishState(item.publishStatus) ||
+      Boolean(item.publications?.some((p) => isPendingPublishState(p.status)));
+    return calendarItems.some(pending) || outputs.some(pending);
+  }, [calendarItems, outputs]);
+  usePublicationSync({
+    enabled: loaded,
+    hasPending: hasPendingPublications,
+    sync: () => syncPublications(),
+    onChanged: () => void refreshRef.current?.(false),
+  });
 
   /** Очередь опустела, а готовая партия есть: ролик собрался - показываем его сам, без нажатий (раньше обновление уводило в чат). */
   useEffect(() => {

@@ -38,6 +38,7 @@ describe("BackingExamples", () => {
       expect(v.muted).toBe(true);
       expect(v.loop).toBe(true);
       expect(v.hasAttribute("playsinline")).toBe(true);
+      // В jsdom нет IntersectionObserver: карточки считаются «рядом» и грузятся сразу.
       expect(v.getAttribute("preload")).toBe("auto");
       expect(v.getAttribute("src")).toBe(`/examples/podlozhka/ex${i + 1}.mp4`);
       expect(v.getAttribute("poster")).toBeNull();
@@ -65,34 +66,43 @@ describe("BackingExamples", () => {
     });
   });
 
-  it("preloads every example video and poster as soon as the block mounts", async () => {
+  it("does not download any example video until its card is near the screen", () => {
+    const observers: { cb: IntersectionObserverCallback; el: Element }[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private cb: IntersectionObserverCallback) {}
+        observe(el: Element) {
+          observers.push({ cb: this.cb, el });
+        }
+        disconnect() {}
+        unobserve() {}
+        takeRecords() {
+          return [];
+        }
+      },
+    );
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <BackingExamples />
       </LangProvider>,
     );
-    await waitFor(() => {
-      expect(document.head.querySelectorAll('link[rel="preload"][as="video"]')).toHaveLength(5);
-      expect(document.head.querySelectorAll('link[rel="preload"][as="image"]')).toHaveLength(5);
+    expect(document.head.querySelectorAll('link[rel="preload"]')).toHaveLength(0);
+    const videos = document.querySelectorAll("video");
+    expect(videos).toHaveLength(5);
+    videos.forEach((v) => {
+      expect(v.hasAttribute("src")).toBe(false);
+      expect(v.getAttribute("preload")).toBe("none");
     });
-    for (const name of BACKING_EXAMPLES) {
-      expect(
-        document.head.querySelector(`link[rel="preload"][as="video"][href="/examples/podlozhka/${name}.mp4"]`),
-      ).not.toBeNull();
-      expect(
-        document.head.querySelector(`link[rel="preload"][as="image"][href="/examples/podlozhka/${name}.jpg"]`),
-      ).not.toBeNull();
-    }
-    expect(fetch).toHaveBeenCalled();
-    const fetched = vi.mocked(fetch).mock.calls.map((c) => String(c[0]));
-    expect(fetched).toEqual(
-      expect.arrayContaining(
-        BACKING_EXAMPLES.flatMap((name) => [
-          `/examples/podlozhka/${name}.jpg`,
-          `/examples/podlozhka/${name}.mp4`,
-        ]),
-      ),
-    );
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+    // Первая карточка подъехала к экрану: качается только она.
+    const first = observers.find((o) => o.el === videos[0])!;
+    act(() => {
+      first.cb([{ isIntersecting: true, target: videos[0]! } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    });
+    expect(videos[0]!.getAttribute("src")).toBe("/examples/podlozhka/ex1.mp4");
+    expect(videos[0]!.getAttribute("preload")).toBe("auto");
+    expect(videos[1]!.hasAttribute("src")).toBe(false);
   });
 
   it("fades the video in once and does not reset currentTime afterwards", () => {

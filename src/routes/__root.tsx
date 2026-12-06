@@ -24,7 +24,7 @@ import { BOOT_LOADER_CSS, bootLoaderShellScript, releaseBoot } from "@/lib/boot-
 import { FAVICON_LINKS } from "@/lib/favicon";
 import { HOME_OG_IMAGE, needsShellNoIndex } from "@/lib/page-meta";
 import { resolveRequestPathname } from "@/lib/request-path";
-import { fixedLangForPath } from "@/lib/guides-meta";
+import { fixedLangForPath } from "@/lib/guides-lang";
 import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
 
 function NotFoundComponent() {
