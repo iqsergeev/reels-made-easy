@@ -27,7 +27,6 @@ import {
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
-import { SubscriptionScreen } from "@/components/cabinet/SubscriptionScreen";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
@@ -143,6 +142,7 @@ import {
   profileAnchor,
   settingsAnchor,
   settingsLinkSection,
+  SUBSCRIPTION_ANCHOR,
   type ProfileSection,
   type ProfileTarget,
 } from "@/lib/profile-sections";
@@ -155,6 +155,8 @@ import {
   parseCabinetSection,
   isMovedAdminSection,
   isRemovedSection,
+  subscriptionBlockUrl,
+  wantsSubscriptionBlock,
   type CabinetSection,
 } from "@/lib/cabinet-section";
 import {
@@ -334,8 +336,10 @@ function CabinetPage() {
   const [accountBusy, setAccountBusy] = useState<string | null>(null);
   /** Конец оплаченного тарифа (только у платных) — «Тариф действует до …». */
   const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState<string | null>(null);
-  /** «Продлить»: платный открыл оплату в разделе «Тариф» — показываем карточку оплаты. */
+  /** «Продлить»: платный открыл оплату в блоке тарифа - показываем карточку оплаты. */
   const [renewing, setRenewing] = useState(false);
+  /** Прокрутить к блоку тарифа в «Социальных сетях» (старый ?section=subscription или кнопка оплаты). */
+  const [subscriptionFocus, setSubscriptionFocus] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
@@ -1349,7 +1353,7 @@ function CabinetPage() {
             st.niche || st.batch || st.readyBatch || st.calendar.length || st.activeBatches.length,
           );
           // Начатая старая воронка (подложки, хуки, сборка) - продолжаем её. Новый пользователь - сразу в чат:
-          // знакомство, хуки, ролики живут там. Подписка - отдельный раздел по ?section=subscription.
+          // знакомство, хуки, ролики живут там. Старый ?section=subscription открывает блок в «Социальных сетях».
           const funnelStarted = Boolean(
             savedFunnel &&
             (savedFunnel.paths.length > 0 ||
@@ -1384,8 +1388,17 @@ function CabinetPage() {
               "",
               window.location.pathname + cabinetSectionSearch(window.location.search, null),
             );
+          } else if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
+            // Старый ?section=subscription или якорь #subscription-plan: блок тарифа в «Социальных сетях».
+            setScreen("socials");
+            setSubscriptionFocus(true);
+            window.history.replaceState(
+              window.history.state,
+              "",
+              subscriptionBlockUrl(window.location.pathname, window.location.search),
+            );
           } else if (openSectionParam) {
-            // ?section=chat, ?section=subscription, ?section=referral - отдельный раздел кабинета.
+            // ?section=chat, ?section=referral - отдельный раздел кабинета.
             setScreen(openSectionParam);
           }
           // Главный экран кабинета - «Цех»: и для новых, и для тех, кто уже собирал ролики.
@@ -1449,6 +1462,15 @@ function CabinetPage() {
     setProfileFocus(null);
     requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
   }, [loaded, screen, profileFocus]);
+
+  /** Старый адрес «Подписка» или кнопка оплаты: прокручиваем к блоку тарифа в «Социальных сетях». */
+  useEffect(() => {
+    if (!loaded || screen !== "socials" || !subscriptionFocus) return;
+    setSubscriptionFocus(false);
+    requestAnimationFrame(() =>
+      document.getElementById(SUBSCRIPTION_ANCHOR)?.scrollIntoView({ block: "start" }),
+    );
+  }, [loaded, screen, subscriptionFocus]);
 
   /** Прокрутка к разделу настроек теперь внутри листа CabinetSettingsSheet. */
 
@@ -1550,7 +1572,6 @@ function CabinetPage() {
     setScreen(next);
     if (typeof window === "undefined") return;
     const section: CabinetSection | null =
-      next === "subscription" ||
       next === "referral" ||
       next === "stats" ||
       next === "unpack" ||
@@ -1592,10 +1613,17 @@ function CabinetPage() {
     window.scrollTo({ top: 0 });
   };
 
-  /** «Подписка» (тариф и оплата): отдельный раздел со своим адресом ?section=subscription. */
+  /** «Подписка» (тариф и оплата): блок в «Социальных сетях», старый ?section=subscription ведёт сюда. */
   const openSubscription = () => {
-    go("subscription");
-    window.scrollTo({ top: 0 });
+    setSubscriptionFocus(true);
+    go("socials");
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        subscriptionBlockUrl(window.location.pathname, window.location.search),
+      );
+    }
   };
 
   /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
@@ -1683,7 +1711,10 @@ function CabinetPage() {
     else if (id === "socials") go("socials");
     else if (id === "direction") go("niche");
     else if (id === "keywords") go("keywords");
-    else if (id === "subscription") openSubscription();
+    else if (id === "subscription") {
+      openSubscription();
+      return;
+    }
     else if (id === "referral") openReferral();
     else if (id === "unpack") openUnpack();
     else go("chat");
@@ -1739,12 +1770,12 @@ function CabinetPage() {
     document.title = cabinetDocumentTitle(t, screen, libraryTab);
   }, [t, screen, libraryTab]);
 
-  /** Ушли с экрана «Подписка» - карточку продления больше не держим открытой. */
+  /** Ушли из «Социальных сетей» - карточку продления больше не держим открытой. */
   useEffect(() => {
-    if (screen !== "subscription" && renewing) setRenewing(false);
+    if (screen !== "socials" && renewing) setRenewing(false);
   }, [screen, renewing]);
 
-  /** «Продлить» у даты окончания тарифа — та же оплата подписки, на экране «Подписка». */
+  /** «Продлить» у даты окончания тарифа - та же оплата подписки, в блоке в «Социальных сетях». */
   const renewSubscription = () => {
     setRenewing(true);
     openSubscription();
@@ -1913,11 +1944,19 @@ function CabinetPage() {
     }
   }, [screen]);
 
-  /** Назад/вперёд по адресу: ?section=subscription открывает раздел, без него уходим с него. */
+  /** Назад/вперёд по адресу: раздел из ?section=, старый ?section=subscription открывает блок в «Социальных сетях». */
   useEffect(() => {
     const onPop = () => {
       const section = parseCabinetSection(window.location.search);
-      if (isRemovedSection(window.location.search)) {
+      if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
+        setScreen("socials");
+        setSubscriptionFocus(true);
+        window.history.replaceState(
+          window.history.state,
+          "",
+          subscriptionBlockUrl(window.location.pathname, window.location.search),
+        );
+      } else if (isRemovedSection(window.location.search)) {
         setScreen("start");
         window.history.replaceState(
           window.history.state,
@@ -2846,6 +2885,14 @@ function CabinetPage() {
                             connectEnabled: autopostActive,
                             ...(addonState("facebook") ? { addon: addonState("facebook")! } : {}),
                           }}
+                          subscription={{
+                            plan: plan === "active" ? "active" : "demo",
+                            subscriptionExpiresAt,
+                            onRenew: () => setRenewing(true),
+                            renewing,
+                            email,
+                            total,
+                          }}
                         />
                       )}
 
@@ -2864,17 +2911,6 @@ function CabinetPage() {
                           }
                           onStudio={() => openSection("start")}
                           onSubscribe={openSubscription}
-                        />
-                      )}
-
-                      {loaded && screen === "subscription" && (
-                        <SubscriptionScreen
-                          plan={plan === "active" ? "active" : "demo"}
-                          subscriptionExpiresAt={subscriptionExpiresAt}
-                          onRenew={() => setRenewing(true)}
-                          renewing={renewing}
-                          email={email}
-                          total={total}
                         />
                       )}
 

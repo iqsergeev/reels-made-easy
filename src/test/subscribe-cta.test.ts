@@ -40,8 +40,9 @@ describe("hasUploadedBatch", () => {
 });
 
 describe("subscribeBarAllowedOn", () => {
-  it("hides the sticky bar on «Подписка», «Профиль» and «Аккаунт» only", () => {
+  it("hides the sticky bar on «Подписка», «Социальные сети», chat and account settings", () => {
     expect(subscribeBarAllowedOn("subscription")).toBe(false);
+    expect(subscribeBarAllowedOn("socials")).toBe(false);
     expect(subscribeBarAllowedOn("chat")).toBe(false);
     expect(subscribeBarAllowedOn("settings")).toBe(false);
     for (const screen of ["start", "hooks", "queued", "magic", "done", "memes", "calendar"] as Screen[]) {

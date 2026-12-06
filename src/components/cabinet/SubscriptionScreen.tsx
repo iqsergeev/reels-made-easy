@@ -18,20 +18,23 @@ export type SubscriptionScreenProps = {
   total: number;
   /** Для скриншотов и тестов. */
   now?: Date;
+  /** Встроен в «Социальные сети»: заголовок - h2, без отдельной страницы. */
+  embedded?: boolean;
 };
 
 /**
- * «Подписка»: отдельный раздел кабинета (?section=subscription).
- * Открывается из меню, кнопки «Оформить подписку» в чате и других мест оплаты.
- * Срок тарифа с «Продлить» (у платных) и оплата (PaywallCard, lava.top).
+ * Блок тарифа и оплаты. Живёт в «Социальных сетях» под подключением сетей.
+ * Старый адрес ?section=subscription открывает этот же блок.
+ * Срок тарифа с «Продлить» (у платных) и оплата (PaywallCard).
  */
 export function SubscriptionScreen(p: SubscriptionScreenProps) {
   const t = useT();
   const active = p.plan === "active";
+  const Title = p.embedded ? "h2" : "h1";
 
   return (
     <div data-testid="subscription-screen">
-      <h1 className="text-[32px] leading-tight">{t.subscriptionPage.title}</h1>
+      <Title className="text-[32px] leading-tight">{t.subscriptionPage.title}</Title>
 
       {/* Без заголовка «Тариф», подзаголовка и карточки «Демо, осталось N роликов»: у демо сразу оплата. */}
       <section

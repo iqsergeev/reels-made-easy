@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
+import { SubscriptionScreen, type SubscriptionScreenProps } from "./SubscriptionScreen";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
 import { profileAnchor } from "@/lib/profile-sections";
@@ -44,15 +45,17 @@ export type ProfileSettingsProps = {
   /** «Уточнить»: открыть шаг уточнения пройденного чата. */
   onRefineOnboarding?: (() => void) | undefined;
   /** Карточка автопилота, режима Reels и музыки - в самом верху «Профиля». */
-  /** "socials" - отдельный экран «Соцсети» (только подключение сетей), "profile" - всё остальное. */
+  /** "socials" - экран «Социальные сети» (подключение сетей и блок тарифа), "profile" - всё остальное. */
   part?: "profile" | "socials";
+  /** Тариф и оплата под карточкой сетей на экране «Социальные сети». */
+  subscription?: SubscriptionScreenProps;
   autopilot?:
     | (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void })
     | undefined;
 };
 
 /**
- * Вкладка «Профиль»: сначала автопилот (режим Reels и музыка), затем ниша, соцсети и реферальная ссылка. Тариф и оплата - экран «Подписка» (меню аккаунта).
+ * Вкладка «Профиль»: сначала автопилот (режим Reels и музыка), затем ниша. Тариф и оплата - в «Социальных сетях», под подключением сетей.
  * Язык, почта, пароль и документы - в «Аккаунте» (CabinetSettings), вход из меню кружка в шапке.
  * «Студия» - сборка роликов, «Календарь» - готовые ролики.
  */
@@ -84,7 +87,7 @@ export function ProfileSettings(p: ProfileSettingsProps) {
     />
   );
 
-  // «Соцсети» - отдельный пункт боковой панели (v1.63): здесь только подключение сетей.
+  // «Социальные сети» - отдельный пункт боковой панели: подключение сетей, ниже - тариф и оплата.
   if (part === "socials") {
     return (
       <>
@@ -92,6 +95,11 @@ export function ProfileSettings(p: ProfileSettingsProps) {
         <div className="mt-6" data-testid="socials-screen">
           {socials}
         </div>
+        {p.subscription && (
+          <div className="mt-10">
+            <SubscriptionScreen {...p.subscription} embedded />
+          </div>
+        )}
       </>
     );
   }
