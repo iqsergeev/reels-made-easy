@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.229",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "С главной убрал ссылку на Telegram-канал из шапки - в подвале она осталась",
+      ],
+      en: [
+        "Removed the Telegram channel link from the home page header - it stays in the footer",
+      ],
+    },
+  },
+  {
     version: "1.228",
     date: "2026-12-06",
     bullets: {
