@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.227",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "Меню на телефоне открывается целиком в видимой части экрана и больше не оставляет чёрную пустоту, даже если страница была прокручена",
+      ],
+      en: [
+        "On a phone the menu opens fully in the visible area and no longer leaves a black gap, even if the page was scrolled",
+      ],
+    },
+  },
+  {
     version: "1.226",
     date: "2026-12-06",
     bullets: {

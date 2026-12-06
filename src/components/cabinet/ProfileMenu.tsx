@@ -169,7 +169,7 @@ export function ProfileMenu({
   const subItemClass = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-4";
 
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         data-testid="profile-menu-trigger"
         aria-label={t.profileMenu.trigger}
@@ -194,6 +194,9 @@ export function ProfileMenu({
         collisionPadding={12}
         data-testid="profile-menu"
         className="w-[min(280px,calc(100vw-24px))] rounded-2xl p-2 shadow-xl"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+        }}
       >
         <div className="flex items-center gap-3 px-3 py-2" data-testid="profile-menu-header">
           <Avatar email={email} className="size-9 text-[14px]" />
