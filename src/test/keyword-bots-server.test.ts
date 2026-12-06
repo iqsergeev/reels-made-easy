@@ -211,3 +211,34 @@ describe("runKeywordBotFollowups (mock Zernio)", () => {
     });
   });
 });
+
+describe("loadWorkshopWords: слова «Цеха» идут в «Кодовые слова» одним источником", () => {
+  function fakeDb(tables: Record<string, unknown[]>) {
+    const asked: string[] = [];
+    const db = {
+      from(table: string) {
+        asked.push(table);
+        const rows = tables[table] ?? [];
+        const q: Record<string, unknown> = {};
+        for (const m of ["select", "eq", "neq", "gte", "in", "order", "limit"]) q[m] = () => q;
+        q["maybeSingle"] = async () => ({ data: rows[0] ?? null });
+        q["then"] = (res: (v: unknown) => unknown) => res({ data: rows });
+        return q;
+      },
+    };
+    return { db: db as never, asked };
+  }
+
+  it("берёт слово из заготовки цеха, ещё не собранной в ролик", async () => {
+    const { loadWorkshopWords } = await import("@/lib/keyword-bots.server");
+    const { db, asked } = fakeDb({
+      profiles: [{ code_word: "ОБЩЕЕ", code_word_mode: "single" }],
+      workshop_drafts: [{ code_word: "гайд" }, { code_word: "ЧЕКЛИСТ" }],
+      reel_batches: [{ id: "b1" }],
+      reel_batch_assets: [{ code_word: "ГАЙД" }, { code_word: "СТАРОЕ" }],
+    });
+    const words = await loadWorkshopWords(db, "u1");
+    expect(asked).toContain("workshop_drafts");
+    expect(words).toEqual(["ОБЩЕЕ", "ГАЙД", "ЧЕКЛИСТ", "СТАРОЕ"]);
+  });
+});

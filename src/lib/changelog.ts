@@ -20,6 +20,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-06",
     bullets: {
       ru: [
+        "«Кодовые слова»: слова из заготовок «Цеха» подхватываются сразу, ещё до сборки ролика, и показываются в подсказке «Сейчас в цехе»",
+        "Поправил слово в заготовке - бот с галкой «Добавлять кодовые слова роликов из цеха» обновляется сам",
+      ],
+      en: [
+        "«Keywords»: keywords from «Workshop» drafts are picked up right away, before the reel is built, and show in the «In the workshop now» hint",
+        "Edit a draft keyword and any bot with «Add keywords from your workshop reels» updates by itself",
         "Тариф и оплата теперь в «Социальных сетях»: блок стоит под подключением сетей",
         "Старые ссылки на «Подписку» открывают этот же блок",
       ],

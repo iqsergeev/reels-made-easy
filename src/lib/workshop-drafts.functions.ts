@@ -44,6 +44,12 @@ function missingTable(
   );
 }
 
+/** Слова «Цеха» поменялись - боты «Кодовых слов» подхватывают их сразу (общий источник: loadWorkshopWords). */
+async function syncCodeWordBots(db: SupabaseClient, userId: string): Promise<void> {
+  const { resyncWorkshopBots } = await import("./keyword-bots.server");
+  await resyncWorkshopBots(db, userId);
+}
+
 async function admin(): Promise<SupabaseClient> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin as unknown as SupabaseClient;
@@ -198,6 +204,7 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       console.error("workshop drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
     }
+    if (data.items.some((it) => it.codeWord.trim())) await syncCodeWordBots(db, userId);
     const list = await loadDrafts(db, userId);
     return list.ok ? list : { ok: false, error: "Не удалось обновить цех. Обнови страницу." };
   });
@@ -245,6 +252,7 @@ export const updateWorkshopDraft = createServerFn({ method: "POST" })
           ok: false,
           error: "Не удалось сохранить. Ролик уже собирается или заготовки нет.",
         };
+      if (data.codeWord !== undefined) await syncCodeWordBots(db, context.userId);
       return { ok: true, draft: draftFromRow(row as WorkshopDraftRow) };
     },
   );
@@ -263,6 +271,7 @@ export const deleteWorkshopDraft = createServerFn({ method: "POST" })
       .neq("status", "building")
       .select("id");
     if (error || !rows?.length) return { ok: false, error: "Не удалось удалить заготовку." };
+    await syncCodeWordBots(db, context.userId);
     return { ok: true };
   });
 
@@ -513,6 +522,7 @@ export const fillWorkshopDrafts = createServerFn({ method: "POST" })
           "id",
           rows.map((r) => r.id),
         );
+      await syncCodeWordBots(db, userId);
     }
     return loadDrafts(db, userId);
   });
