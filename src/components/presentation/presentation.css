@@ -34,7 +34,7 @@
   scroll-snap-align: start;
   display: flex;
   align-items: center;
-  padding: 4.5rem 2rem 4rem 1.25rem;
+  padding: 4.5rem 2rem 5.25rem 1.25rem;
   overflow: hidden;
   border-bottom: 1px solid var(--xp-line);
 }
@@ -119,7 +119,10 @@
   text-transform: uppercase;
   color: var(--xp-muted);
 }
-.xp-slide--addon {
+.xp-slide--addon,
+.xp-slide--plan,
+.xp-slide--market,
+.xp-slide--business {
   border-bottom-color: color-mix(in srgb, var(--xp-accent) 35%, var(--xp-line));
 }
 .xp-title {
@@ -252,20 +255,21 @@
   transform: translateY(-50%);
   display: flex;
   flex-direction: column;
+  max-height: 74svh;
 }
 .xp-dot {
   appearance: none;
   border: 0;
   background: transparent;
-  width: 1.75rem;
-  height: 1.55rem;
+  width: 1.6rem;
+  height: 1.28rem;
   padding: 0;
   display: grid;
   place-items: center;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-@media (min-width: 900px) { .xp-dots { right: 0.9rem; } .xp-dot { width: 2rem; height: 1.9rem; } }
+@media (min-width: 900px) { .xp-dots { right: 0.9rem; } .xp-dot { width: 2rem; height: 1.55rem; } }
 .xp-dot > i {
   display: block;
   width: 0.4rem;
@@ -291,8 +295,40 @@
   background: var(--xp-accent);
   border-color: var(--xp-accent);
 }
+.xp-dot--plan > i {
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 1px;
+  background: #5a5a5a;
+  transform: rotate(45deg);
+}
+.xp-dot--plan:hover > i { background: #d4d4d4; }
+.xp-dot--plan[aria-current="true"] > i {
+  height: 0.55rem;
+  width: 0.55rem;
+  background: var(--xp-accent);
+}
+.xp-dot--market > i,
+.xp-dot--business > i {
+  width: 0.36rem;
+  height: 0.36rem;
+  border-radius: 999px;
+  background: transparent;
+  border: 1.5px solid #6a6a6a;
+  box-sizing: border-box;
+}
+.xp-dot--business > i { border-radius: 1px; }
+.xp-dot--market:hover > i,
+.xp-dot--business:hover > i { background: #d4d4d4; border-color: #d4d4d4; }
+.xp-dot--market[aria-current="true"] > i,
+.xp-dot--business[aria-current="true"] > i {
+  height: 1.05rem;
+  width: 0.34rem;
+  background: var(--xp-accent);
+  border-color: var(--xp-accent);
+}
 .xp-dot--gap {
-  margin-top: 0.55rem;
+  margin-top: 0.4rem;
   position: relative;
 }
 .xp-dot--gap::before {
