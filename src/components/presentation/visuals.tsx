@@ -1240,4 +1240,7 @@ export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
   competitors: CompetitorsVisual,
   channels: ChannelsVisual,
   goal: GoalVisual,
+  consult: function ConsultVisual() {
+    return null;
+  },
 };

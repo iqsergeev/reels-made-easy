@@ -7,6 +7,7 @@ import {
   type SlideCopy,
 } from "@/lib/presentation-content";
 import { SLIDE_VISUALS } from "./visuals";
+import { PresentationConsult } from "./PresentationConsult";
 import "./presentation.css";
 
 const GOAL_CLIENTS = 100000;
@@ -72,7 +73,7 @@ function Slide({
       data-kind={slide.kind}
       style={accentStyle(slide.accent)}
     >
-      <div className="xp-inner">
+      <div className={`xp-inner${slide.id === "consult" ? " xp-inner--consult" : ""}`}>
         <div className="xp-copy">
           {SLIDE_SECTION[slide.kind] ? (
             <div className="xp-kicker xp-r" style={{ ["--i" as string]: 0 }}>
@@ -120,17 +121,23 @@ function Slide({
           <p className="xp-lead xp-r" style={{ ["--i" as string]: 2 }}>
             {slide.lead}
           </p>
-          <ul className="xp-points">
-            {slide.points.map((point, i) => (
-              <li key={point} className="xp-point xp-r" style={{ ["--i" as string]: 3 + i }}>
-                {point}
-              </li>
-            ))}
-          </ul>
+          {slide.id === "consult" ? (
+            <PresentationConsult active={isIn} />
+          ) : (
+            <ul className="xp-points">
+              {slide.points.map((point, i) => (
+                <li key={point} className="xp-point xp-r" style={{ ["--i" as string]: 3 + i }}>
+                  {point}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div className="xp-visual xp-v" style={{ ["--i" as string]: 2 }}>
-          <Visual />
-        </div>
+        {slide.id === "consult" ? null : (
+          <div className="xp-visual xp-v" style={{ ["--i" as string]: 2 }}>
+            <Visual />
+          </div>
+        )}
       </div>
     </section>
   );

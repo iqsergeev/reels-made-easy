@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.232",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "На странице «Презентация» появился слайд «Вопросы к консультации» - с вкладками по темам",
+        "Собраны вопросы по юрисдикции, налогам, оценке, инвестициям и масштабированию xReels",
+      ],
+      en: [
+        "The Presentation page now has a “Questions for the consultation” slide with topic tabs",
+        "It gathers questions on jurisdiction, tax, valuation, fundraising and scaling xReels",
+      ],
+    },
+  },
+  {
     version: "1.231",
     date: "2026-12-06",
     bullets: {
@@ -51,24 +65,16 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.229",
     date: "2026-12-06",
     bullets: {
-      ru: [
-        "С главной убрал ссылку на Telegram-канал из шапки - в подвале она осталась",
-      ],
-      en: [
-        "Removed the Telegram channel link from the home page header - it stays in the footer",
-      ],
+      ru: ["С главной убрал ссылку на Telegram-канал из шапки - в подвале она осталась"],
+      en: ["Removed the Telegram channel link from the home page header - it stays in the footer"],
     },
   },
   {
     version: "1.228",
     date: "2026-12-06",
     bullets: {
-      ru: [
-        "На главной в шапке и подвале появилась ссылка на Telegram-канал xReels",
-      ],
-      en: [
-        "The home page header and footer now link to the xReels Telegram channel",
-      ],
+      ru: ["На главной в шапке и подвале появилась ссылка на Telegram-канал xReels"],
+      en: ["The home page header and footer now link to the xReels Telegram channel"],
     },
   },
   {
@@ -139,8 +145,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.222",
     date: "2026-12-05",
     bullets: {
-      ru: ["В карточках хуков в «Цехе» числа вроде 7 лет, 90% и 10 минут показываются цифрами: цифра крупная и жирная, единица обычным шрифтом рядом"],
-      en: ["In Workshop hook cards, numbers like 7 years, 90% and 10 minutes show as digits: the number is large and bold, the unit sits next to it in regular type"],
+      ru: [
+        "В карточках хуков в «Цехе» числа вроде 7 лет, 90% и 10 минут показываются цифрами: цифра крупная и жирная, единица обычным шрифтом рядом",
+      ],
+      en: [
+        "In Workshop hook cards, numbers like 7 years, 90% and 10 minutes show as digits: the number is large and bold, the unit sits next to it in regular type",
+      ],
     },
   },
   {
@@ -199,8 +209,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.217",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» последние разборы форматов Reels: структура роликов, сценарий по секундам, частые ошибки и форматы «до и после», «миф и факт», «вопрос-ответ» и «день из жизни»"],
-      en: ["The last guides on Reels formats: video structures, a second-by-second script, common mistakes and ready-to-repeat formats"],
+      ru: [
+        "В «Статьях» последние разборы форматов Reels: структура роликов, сценарий по секундам, частые ошибки и форматы «до и после», «миф и факт», «вопрос-ответ» и «день из жизни»",
+      ],
+      en: [
+        "The last guides on Reels formats: video structures, a second-by-second script, common mistakes and ready-to-repeat formats",
+      ],
     },
   },
   {
@@ -208,79 +222,117 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: ["В «Библиотеке» ролики идут от новых к старым и собраны по дням: Сегодня, Вчера и даты"],
-      en: ["In Library, reels are listed newest first and grouped by day: Today, Yesterday and dates"],
+      en: [
+        "In Library, reels are listed newest first and grouped by day: Today, Yesterday and dates",
+      ],
     },
   },
   {
     version: "1.215",
     date: "2026-12-05",
     bullets: {
-      ru: ["Помощник в чате на приветствие здоровается и подсказывает первый шаг, а нишу предлагает только по желанию - без обязательной распаковки"],
-      en: ["The chat assistant now greets you and suggests a first step; filling in your niche is optional, not a requirement"],
+      ru: [
+        "Помощник в чате на приветствие здоровается и подсказывает первый шаг, а нишу предлагает только по желанию - без обязательной распаковки",
+      ],
+      en: [
+        "The chat assistant now greets you and suggests a first step; filling in your niche is optional, not a requirement",
+      ],
     },
   },
   {
     version: "1.214",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» новые разборы про кросспостинг, календарь публикаций, сравнение Instagram, TikTok и Shorts, говорящую голову и видео без лица"],
-      en: ["New guides on crossposting, content calendars, Reels vs TikTok vs Shorts, and talking-head vs faceless videos"],
+      ru: [
+        "В «Статьях» новые разборы про кросспостинг, календарь публикаций, сравнение Instagram, TikTok и Shorts, говорящую голову и видео без лица",
+      ],
+      en: [
+        "New guides on crossposting, content calendars, Reels vs TikTok vs Shorts, and talking-head vs faceless videos",
+      ],
     },
   },
   {
     version: "1.213",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» новые разборы про статистику, удержание и монетизацию Reels, TikTok и Shorts, а в статьях про музыку точнее описано, как автопилот добавляет треки"],
-      en: ["New guides on stats, retention and monetization for Reels, TikTok and Shorts, and a more accurate description of how Autopilot adds music"],
+      ru: [
+        "В «Статьях» новые разборы про статистику, удержание и монетизацию Reels, TikTok и Shorts, а в статьях про музыку точнее описано, как автопилот добавляет треки",
+      ],
+      en: [
+        "New guides on stats, retention and monetization for Reels, TikTok and Shorts, and a more accurate description of how Autopilot adds music",
+      ],
     },
   },
   {
     version: "1.212",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» появились разборы про хуки, тренды и сценарии: примеры хуков, хуки для экспертов, трендовые звуки и форматы, которые легко повторять"],
-      en: ["New guides on hooks, trends and scripts: hook examples, script templates, trending audio and ideas for days with nothing to film"],
+      ru: [
+        "В «Статьях» появились разборы про хуки, тренды и сценарии: примеры хуков, хуки для экспертов, трендовые звуки и форматы, которые легко повторять",
+      ],
+      en: [
+        "New guides on hooks, trends and scripts: hook examples, script templates, trending audio and ideas for days with nothing to film",
+      ],
     },
   },
   {
     version: "1.211",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» появились разборы про монтаж: Reels из фото и из одного видео, длина ролика, текст на экране, субтитры и быстрый монтаж"],
-      en: ["New guides on making and editing reels: from existing videos, best length, on-screen text and phone editing"],
+      ru: [
+        "В «Статьях» появились разборы про монтаж: Reels из фото и из одного видео, длина ролика, текст на экране, субтитры и быстрый монтаж",
+      ],
+      en: [
+        "New guides on making and editing reels: from existing videos, best length, on-screen text and phone editing",
+      ],
     },
   },
   {
     version: "1.210",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» появились разборы про просмотры и подписчиков: почему упали просмотры, как удержать подписчиков и что делать, если смотрят, но не подписываются"],
-      en: ["New guides on views and followers: why views drop, how to keep followers and what to do when people watch but don't follow"],
+      ru: [
+        "В «Статьях» появились разборы про просмотры и подписчиков: почему упали просмотры, как удержать подписчиков и что делать, если смотрят, но не подписываются",
+      ],
+      en: [
+        "New guides on views and followers: why views drop, how to keep followers and what to do when people watch but don't follow",
+      ],
     },
   },
   {
     version: "1.209",
     date: "2026-12-05",
     bullets: {
-      ru: ["В «Статьях» появились идеи Reels для бизнеса и для разных профессий: психолог, нутрициолог, риелтор, мастер маникюра, тренер, косметолог, юрист и кафе"],
-      en: ["New guides with Reels ideas for coaches and local businesses, plus ideas for people with nothing to film"],
+      ru: [
+        "В «Статьях» появились идеи Reels для бизнеса и для разных профессий: психолог, нутрициолог, риелтор, мастер маникюра, тренер, косметолог, юрист и кафе",
+      ],
+      en: [
+        "New guides with Reels ideas for coaches and local businesses, plus ideas for people with nothing to film",
+      ],
     },
   },
   {
     version: "1.208",
     date: "2026-12-05",
     bullets: {
-      ru: ["Помощник в чате теперь всегда отвечает: если что-то пошло не так, подсказывает первые шаги и даёт ссылку на нужный раздел"],
-      en: ["The chat assistant now always replies: if something goes wrong it suggests first steps and links to the right section"],
+      ru: [
+        "Помощник в чате теперь всегда отвечает: если что-то пошло не так, подсказывает первые шаги и даёт ссылку на нужный раздел",
+      ],
+      en: [
+        "The chat assistant now always replies: if something goes wrong it suggests first steps and links to the right section",
+      ],
     },
   },
   {
     version: "1.207",
     date: "2026-12-05",
     bullets: {
-      ru: ["В разделе «Статьи» появились новые разборы: частота и время публикаций, пробные Reels, музыка, монтаж, охваты в TikTok и сценарии"],
-      en: ["New guides: posting frequency and timing, trial reels, music, editing, TikTok reach and scripts"],
+      ru: [
+        "В разделе «Статьи» появились новые разборы: частота и время публикаций, пробные Reels, музыка, монтаж, охваты в TikTok и сценарии",
+      ],
+      en: [
+        "New guides: posting frequency and timing, trial reels, music, editing, TikTok reach and scripts",
+      ],
     },
   },
   {
@@ -308,7 +360,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: ["Основной адрес сайта теперь xreels.one: ссылки, оферта и политика обновлены"],
-      en: ["The main site address is now xreels.one: links, the offer and the privacy policy are updated"],
+      en: [
+        "The main site address is now xreels.one: links, the offer and the privacy policy are updated",
+      ],
     },
   },
   {
@@ -323,8 +377,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.201",
     date: "2026-12-05",
     bullets: {
-      ru: ["На главной в примере сборки карточки хуков больше не налезают друг на друга и не вылезают из плитки"],
-      en: ["On the homepage assembly demo, hook cards no longer overlap each other or spill out of their tile"],
+      ru: [
+        "На главной в примере сборки карточки хуков больше не налезают друг на друга и не вылезают из плитки",
+      ],
+      en: [
+        "On the homepage assembly demo, hook cards no longer overlap each other or spill out of their tile",
+      ],
     },
   },
   {
@@ -425,8 +483,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.191",
     date: "2026-12-05",
     bullets: {
-      ru: ["Подпись «Автопилот публикации» в боковом меню больше не обрезается - переносится на вторую строку"],
-      en: ["The «Publishing autopilot» label in the side menu is no longer cut off - it wraps to a second line"],
+      ru: [
+        "Подпись «Автопилот публикации» в боковом меню больше не обрезается - переносится на вторую строку",
+      ],
+      en: [
+        "The «Publishing autopilot» label in the side menu is no longer cut off - it wraps to a second line",
+      ],
     },
   },
   {
@@ -503,7 +565,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.185",
     date: "2026-12-05",
     bullets: {
-      ru: ["Открытая страница «Презентация» на /presentation: инструменты платформы слайдами для показа"],
+      ru: [
+        "Открытая страница «Презентация» на /presentation: инструменты платформы слайдами для показа",
+      ],
       en: ["Public «Presentation» page at /presentation: the platform tools as slides for showing"],
     },
   },
@@ -520,7 +584,9 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-05",
     bullets: {
       ru: ["Подсказка в «Чате» про готовые ролики теперь ведёт в «Цех» - к кнопке «Подтвердить»"],
-      en: ["The Chat hint about finished reels now leads to the Workshop - to the «Approve» button"],
+      en: [
+        "The Chat hint about finished reels now leads to the Workshop - to the «Approve» button",
+      ],
     },
   },
   {
