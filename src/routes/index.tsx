@@ -12,7 +12,6 @@ import { CabinetTour } from "@/components/landing/CabinetTour";
 import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
 import {
   ThemeToggle,
-  TelegramChannelLink,
   TELEGRAM_CHANNEL_URL,
   StickyPaymentButton,
   landingCtaClass,
@@ -93,7 +92,6 @@ function Landing() {
             <Button asChild variant="outline" size="sm" className="px-2 sm:px-3">
               <Link to="/register">{c.signUp}</Link>
             </Button>
-            <TelegramChannelLink />
             <LangToggle />
             <ThemeToggle />
           </div>
