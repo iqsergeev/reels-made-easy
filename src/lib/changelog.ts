@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.228",
+    date: "2026-12-06",
+    bullets: {
+      ru: [
+        "На главной в шапке и подвале появилась ссылка на Telegram-канал xReels",
+      ],
+      en: [
+        "The home page header and footer now link to the xReels Telegram channel",
+      ],
+    },
+  },
+  {
     version: "1.227",
     date: "2026-12-06",
     bullets: {

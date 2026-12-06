@@ -12,6 +12,8 @@ import { CabinetTour } from "@/components/landing/CabinetTour";
 import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
 import {
   ThemeToggle,
+  TelegramChannelLink,
+  TELEGRAM_CHANNEL_URL,
   StickyPaymentButton,
   landingCtaClass,
 } from "@/components/landing/PageControls";
@@ -91,6 +93,7 @@ function Landing() {
             <Button asChild variant="outline" size="sm" className="px-2 sm:px-3">
               <Link to="/register">{c.signUp}</Link>
             </Button>
+            <TelegramChannelLink />
             <LangToggle />
             <ThemeToggle />
           </div>
@@ -540,6 +543,14 @@ function Landing() {
           </a>
         </p>
         <p className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1">
+          <a
+            href={TELEGRAM_CHANNEL_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2"
+          >
+            {c.telegramChannel}
+          </a>
           <Link to="/oferta" className="underline underline-offset-2">
             Публичная оферта
           </Link>
