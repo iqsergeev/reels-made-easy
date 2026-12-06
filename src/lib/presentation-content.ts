@@ -24,9 +24,11 @@ export type SlideId =
   | "market"
   | "competitors"
   | "channels"
-  | "goal";
+  | "goal"
+  | "consult";
 
-export type SlideKind = "intro" | "product" | "addon" | "plan" | "market" | "business" | "goal";
+export type SlideKind =
+  "intro" | "product" | "addon" | "plan" | "market" | "business" | "goal" | "consult";
 
 export type SlideCopy = {
   id: SlideId;
@@ -51,6 +53,7 @@ export const SLIDE_SECTION: Partial<Record<SlideKind, { kicker: string; badge: s
   plan: { kicker: "Дорожная карта", badge: "В планах" },
   market: { kicker: "Рынок", badge: "Рынок" },
   business: { kicker: "Модель", badge: "Модель" },
+  consult: { kicker: "Консультация", badge: "Вопросы" },
 };
 
 export const PRESENTATION_SLIDES: SlideCopy[] = [
@@ -297,6 +300,15 @@ export const PRESENTATION_SLIDES: SlideCopy[] = [
       "Плюс реклама и оплата за метраж",
     ],
     accent: "#f5f5f5",
+  },
+  {
+    id: "consult",
+    kind: "consult",
+    label: "Вопросы к консультации",
+    title: "Вопросы к консультации",
+    lead: "Часовая встреча с командой Оскара Хартманна - по структуре, капиталу, инвестициям и масштабированию xReels",
+    points: [],
+    accent: "#d4c4a0",
   },
 ];
 

@@ -10,6 +10,7 @@ vi.mock("@tanstack/react-router", async () => {
 
 import { PresentationDeck } from "@/components/presentation/PresentationDeck";
 import { formatThousands, PRESENTATION_SLIDES } from "@/lib/presentation-content";
+import { CONSULT_QUESTION_COUNT, CONSULT_TOPICS } from "@/lib/presentation-consult";
 import { Route } from "@/routes/presentation";
 
 const scrollIntoView = vi.fn();
@@ -22,7 +23,7 @@ beforeEach(() => {
 });
 
 describe("страница /presentation", () => {
-  it("содержит 19 слайдов в заданном порядке", () => {
+  it("содержит 20 слайдов в заданном порядке", () => {
     expect(PRESENTATION_SLIDES.map((s) => s.id)).toEqual([
       "title",
       "context",
@@ -43,6 +44,7 @@ describe("страница /presentation", () => {
       "competitors",
       "channels",
       "goal",
+      "consult",
     ]);
     expect(PRESENTATION_SLIDES.filter((s) => s.kind === "product").map((s) => s.label)).toEqual([
       "Продукт 1",
@@ -65,6 +67,18 @@ describe("страница /presentation", () => {
     expect(all).not.toMatch(/[—–]/);
     expect(all).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
     expect(all).not.toMatch(/ниш/i);
+    const consult = JSON.stringify(CONSULT_TOPICS);
+    expect(consult).not.toMatch(/[—–]/);
+    expect(consult).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
+    expect(consult).not.toMatch(/ниш/i);
+    expect(CONSULT_QUESTION_COUNT).toBeGreaterThanOrEqual(14);
+    expect(CONSULT_TOPICS.map((x) => x.id)).toEqual([
+      "structure",
+      "valuation",
+      "funding",
+      "scale",
+      "team",
+    ]);
   });
 
   it("на обзоре все пять продуктов, статус честный, планы не выданы за готовое", () => {
@@ -114,7 +128,10 @@ describe("страница /presentation", () => {
     expect(document.getElementById("slide-14")?.getAttribute("data-slide")).toBe("roadmap");
     expect(document.getElementById("slide-16")?.getAttribute("data-slide")).toBe("market");
     expect(document.getElementById("slide-19")?.getAttribute("data-slide")).toBe("goal");
+    expect(document.getElementById("slide-20")?.getAttribute("data-slide")).toBe("consult");
     expect(screen.getAllByTestId("slide-soon")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Вопросы к консультации" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab")).toHaveLength(CONSULT_TOPICS.length);
   });
 
   it("точка и стрелки прокручивают к нужному слайду", () => {
@@ -128,7 +145,7 @@ describe("страница /presentation", () => {
     fireEvent.keyDown(window, { key: " " });
     expect(scrollIntoView.mock.contexts[2]).toBe(document.getElementById("slide-2"));
     fireEvent.keyDown(window, { key: "End" });
-    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-19"));
+    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-20"));
 
     fireEvent.click(screen.getByRole("button", { name: /^Слайд 9: Функционал/ }));
     expect(scrollIntoView.mock.contexts[4]).toBe(document.getElementById("slide-9"));
@@ -136,6 +153,16 @@ describe("страница /presentation", () => {
 
   it("форматирует число с неразрывным пробелом", () => {
     expect(formatThousands(100000)).toBe("100\u00a0000");
+  });
+
+  it("вкладки переключают блоки вопросов консультации", () => {
+    render(<PresentationDeck />);
+    expect(screen.getByTestId("consult-list")).toHaveTextContent(/юрисдикцию/);
+    fireEvent.click(screen.getByRole("tab", { name: "Привлечение инвестиций" }));
+    expect(screen.getByTestId("consult-list")).toHaveTextContent(/SAFE/);
+    expect(screen.getByTestId("consult-list")).not.toHaveTextContent(/юрисдикцию/);
+    fireEvent.click(screen.getByRole("tab", { name: "Экспертиза команды" }));
+    expect(screen.getByTestId("consult-list")).toHaveTextContent(/нетворк инвесторов/);
   });
 
   it("плашка «подписка от $20» на слайде цели ведёт на вход", () => {
