@@ -9,6 +9,7 @@ vi.mock("@/lib/auth", () => ({
   saveLocale: (l: string) => saveLocale(l),
 }));
 
+import { readFileSync } from "node:fs";
 import { ProfileMenu, profileInitial, profileName } from "@/components/cabinet/ProfileMenu";
 import { LangProvider } from "@/lib/i18n";
 
@@ -109,5 +110,15 @@ describe("ProfileMenu", () => {
     expect(screen.getByTestId("profile-menu-privacy").getAttribute("href")).toBe("/privacy");
     fireEvent.click(screen.getByTestId("profile-menu-about"));
     expect(onChangelog).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("ProfileMenu does not lock page scroll", () => {
+  const src = readFileSync("src/components/cabinet/ProfileMenu.tsx", "utf8");
+
+  it("opens without a modal scroll lock and focuses without shifting the page", () => {
+    expect(src).toContain("<DropdownMenu modal={false}>");
+    expect(src).toContain("onCloseAutoFocus");
+    expect(src).toContain("event.preventDefault()");
   });
 });

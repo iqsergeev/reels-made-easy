@@ -3,7 +3,21 @@ import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type Lucide
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
+import { isChatDoc } from "@/lib/visual-viewport";
 import { sheetCloseFocusClass } from "@/components/cabinet/sheet-close";
+
+/**
+ * Куда вернуть прокрутку окна, пока открыта телефонная шторка.
+ * В «Чате» страница длинная - оставляем место, где человек был.
+ * На остальных экранах оболочка должна стоять в нуле, иначе iOS уводит её вверх.
+ */
+export function drawerScrollTarget(
+  chatDoc: boolean,
+  savedX: number,
+  savedY: number,
+): { x: number; y: number } {
+  return chatDoc ? { x: savedX, y: savedY } : { x: 0, y: 0 };
+}
 
 export type SidebarItem = {
   id: string;
@@ -249,7 +263,8 @@ export function CabinetSidebar({
 
   // Шторка на телефоне: Esc закрывает. Фокус - на саму шторку, не на крестик:
   // иначе Safari в тёмной теме рисует синюю круглую обводку. При закрытии фокус
-  // возвращается на кнопку меню.
+  // возвращается на кнопку меню. Прокрутку окна прижимаем: iOS часто игнорирует
+  // preventScroll и уводит visualViewport, из-за этого в кадре остаётся только низ меню.
   useEffect(() => {
     if (!drawer) return;
     dialogRef.current?.focus({ preventScroll: true });
@@ -257,11 +272,24 @@ export function CabinetSidebar({
       if (e.key === "Escape") setDrawer(false);
     };
     window.addEventListener("keydown", onKey);
+    const chatDoc = isChatDoc();
+    const savedX = window.scrollX;
+    const savedY = window.scrollY;
+    const pin = () => {
+      const { x, y } = drawerScrollTarget(chatDoc, savedX, savedY);
+      if (window.scrollX !== x || window.scrollY !== y) window.scrollTo(x, y);
+    };
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    pin();
+    window.addEventListener("scroll", pin);
+    const later = [50, 200].map((ms) => window.setTimeout(pin, ms));
     return () => {
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", pin);
+      later.forEach((id) => window.clearTimeout(id));
       document.body.style.overflow = prev;
+      pin();
       openRef.current?.focus({ preventScroll: true });
     };
   }, [drawer]);
@@ -325,9 +353,15 @@ export function CabinetSidebar({
         {brand("header")}
       </div>
       {drawer && (
-        <div className="absolute inset-0 z-[90] lg:hidden" data-testid="cabinet-drawer">
-          {/* absolute, не fixed: иначе на iOS шторка привязана к visualViewport и прыгает,
-              когда после «Чата» листаешь пункты и прячется адресная строка. */}
+        <div
+          className="fixed left-0 top-0 z-[90] h-[100svh] w-full lg:hidden"
+          data-testid="cabinet-drawer"
+        >
+          {/* fixed + 100svh, не absolute inset-0: шторка всегда в видимом окне.
+              absolute привязан к оболочке, и если оболочка длиннее экрана (чат на телефоне)
+              или iOS сдвинул visualViewport, в кадре остаётся только низ меню, а под ним
+              чёрная пустота. 100svh не растёт, когда прячется адресная строка, поэтому
+              шторка не прыгает, как это было в 1.202, когда высота бралась от динамического окна. */}
           <button
             type="button"
             aria-label={t.nav.closeMenu}
