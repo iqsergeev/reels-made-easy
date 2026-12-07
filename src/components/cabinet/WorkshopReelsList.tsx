@@ -35,7 +35,7 @@ export type WorkshopSaveCaption = (p: {
 
 type Reel = WorkshopReel<CabinetCalendarItem>;
 
-/** Хуки-заголовки и сценарные ролики собирает один продукт «Видео с подложкой» - фильтр внутри списка. */
+/** Хуки-заголовки и сценарные ролики собирает один продукт «С подложкой» - фильтр внутри списка. */
 export type WorkshopStyleFilter = "all" | "hooks" | "scenario";
 
 export function reelIsScenario(r: Reel): boolean {

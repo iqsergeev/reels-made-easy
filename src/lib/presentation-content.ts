@@ -1,12 +1,11 @@
 /**
  * Публичная презентация платформы xReels (/presentation).
  * Текст для показа специалистам: короткие фразы, только короткое тире «-».
- * Слайды 5-9 - основные продукты, далее функционал, концепция, дорожная карта, рынок и модель.
+ * Слайды 4-9 - основные продукты (включая «Карусели» в планах), далее функционал, концепция, дорожная карта, рынок и модель.
  * Цифры ёмкости рынка - оценка партнёра, помечены как «оценка» / «приблизительно».
  */
 
 export type SlideId =
-  | "title"
   | "context"
   | "problem"
   | "uniqueness"
@@ -15,6 +14,7 @@ export type SlideId =
   | "cuts"
   | "trends"
   | "neural"
+  | "carousels"
   | "codewords"
   | "weekly"
   | "oki"
@@ -60,18 +60,6 @@ export const SLIDE_SECTION: Partial<Record<SlideKind, { kicker: string; badge: s
 };
 
 export const PRESENTATION_SLIDES: SlideCopy[] = [
-  {
-    id: "title",
-    kind: "intro",
-    label: "xReels",
-    title: "xReels",
-    lead: "Платформа, которая делает контент для соцсетей за человека",
-    points: [
-      "Пять продуктов: подложка, аватар, нарезка, тренды и генерация видео",
-      "Функционал: кодовые слова, разбор профиля, статистика и выкладка",
-    ],
-    accent: "#f5f5f5",
-  },
   {
     id: "context",
     kind: "intro",
@@ -157,7 +145,7 @@ export const PRESENTATION_SLIDES: SlideCopy[] = [
     id: "trends",
     kind: "product",
     label: "Продукт 4",
-    title: "Трендовые видео",
+    title: "Тренды",
     lead: "Система разбирает все ролики направления и пускает лучшее в дело",
     points: [
       "Анализ всех видео в направлении",
@@ -174,6 +162,20 @@ export const PRESENTATION_SLIDES: SlideCopy[] = [
     lead: "Ролик создаётся с нуля - по запросу, фото или описанию",
     points: ["Генерация видео по запросу", "Оживление фото", "Ролик по текстовому описанию"],
     accent: "#f5f5f5",
+  },
+  {
+    id: "carousels",
+    kind: "product",
+    label: "Продукт 6",
+    title: "Карусели",
+    lead: "Карусели из изображений и текста для соцсетей",
+    points: [
+      "Набор кадров и подписей собирается в карусель",
+      "Формат для ленты соцсетей",
+      "В планах",
+    ],
+    accent: "#8fd3c4",
+    soon: true,
   },
   {
     id: "codewords",
@@ -350,7 +352,7 @@ export const PRESENTATION_SLIDES: SlideCopy[] = [
 export const PRESENTATION_PATH = "/presentation";
 export const PRESENTATION_TITLE = "Презентация платформы - xReels";
 export const PRESENTATION_DESCRIPTION =
-  "Инструменты платформы xReels: пять продуктов, функционал, рынок и цель проекта.";
+  "Инструменты платформы xReels: шесть продуктов, функционал, рынок и цель проекта.";
 
 /** 100000 -> «100 000» (неразрывные пробелы). */
 export function formatThousands(n: number): string {

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.286",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Цехе» снова заголовок «Цех», под ним название раздела - «С подложкой»",
+        "Вкладки короче: «С подложкой», «Тренды» и «Видео». Новый формат «Карусели» пока под замком «Скоро»",
+      ],
+      en: [
+        "The Workshop heading is «Workshop» again, with the section name «On your clip» underneath",
+        "Shorter tabs: «On your clip», «Trends» and «Video». The new «Carousels» format stays locked as «Soon»",
+      ],
+    },
+  },
+  {
     version: "1.285",
     date: "2026-12-07",
     bullets: {

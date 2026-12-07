@@ -1901,25 +1901,27 @@ export const ru = {
   },
 
   workshopProducts: {
-    title: "Возможности xReels",
+    title: "Цех",
     waiting: (n: number) => `Ждут проверки: ${n}`,
     aria: "Продукты цеха",
     soon: "Скоро",
     lockedToast: "Этот формат скоро откроется",
     lockedAria: (name: string) => `${name} - скоро`,
     names: {
-      backing: "Видео с подложкой",
-      expert: "Экспертное видео",
-      cuts: "Нарезка длинного видео",
-      trend: "Трендовое видео",
-      neural: "Генерация видео нейросетями",
-    },
-    short: {
-      backing: "Видео с подложкой",
+      backing: "С подложкой",
       expert: "Экспертное",
       cuts: "Нарезка",
-      trend: "Трендовое",
-      neural: "Нейросети",
+      trend: "Тренды",
+      neural: "Видео",
+      carousels: "Карусели",
+    },
+    short: {
+      backing: "С подложкой",
+      expert: "Экспертное",
+      cuts: "Нарезка",
+      trend: "Тренды",
+      neural: "Видео",
+      carousels: "Карусели",
     },
   },
 

@@ -61,8 +61,8 @@ function Slide({
   setRef: (el: HTMLElement | null) => void;
 }) {
   const Visual = SLIDE_VISUALS[slide.id];
-  const hero = slide.id === "title";
   const goal = slide.id === "goal";
+  const TitleTag = index === 0 && !goal ? "h1" : "h2";
   return (
     <section
       ref={setRef}
@@ -84,7 +84,7 @@ function Slide({
             className={`xp-label${slide.kind === "product" || SLIDE_SECTION[slide.kind] ? " xp-badge" : ""}${slide.kind !== "product" && SLIDE_SECTION[slide.kind] ? " xp-badge--addon" : ""} xp-r`}
             style={{ ["--i" as string]: SLIDE_SECTION[slide.kind] ? 1 : 0 }}
           >
-            {hero ? "Презентация платформы" : (SLIDE_SECTION[slide.kind]?.badge ?? slide.label)}
+            {SLIDE_SECTION[slide.kind]?.badge ?? slide.label}
           </div>
           {goal ? (
             <h2
@@ -104,19 +104,15 @@ function Slide({
                 платящих клиентов
               </span>
             </h2>
-          ) : hero ? (
-            <h1 className="xp-title xp-title--hero xp-r" style={{ ["--i" as string]: 1 }}>
-              xReels<span style={{ color: "var(--xp-accent)" }}>.</span>
-            </h1>
           ) : (
-            <h2 className="xp-title xp-r" style={{ ["--i" as string]: 1 }}>
+            <TitleTag className="xp-title xp-r" style={{ ["--i" as string]: 1 }}>
               {slide.title}
               {slide.soon ? (
                 <span className="xp-soon" data-testid="slide-soon">
                   скоро
                 </span>
               ) : null}
-            </h2>
+            </TitleTag>
           )}
           <p className="xp-lead xp-r" style={{ ["--i" as string]: 2 }}>
             {slide.lead}

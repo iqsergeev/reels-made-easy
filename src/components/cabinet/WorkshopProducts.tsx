@@ -1,4 +1,4 @@
-import { Film, Lock, Scissors, Sparkles, TrendingUp, UserRound, type LucideIcon } from "lucide-react";
+import { Film, GalleryHorizontal, Lock, Scissors, Sparkles, TrendingUp, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -10,12 +10,13 @@ const ICONS: Record<WorkshopProduct, LucideIcon> = {
   cuts: Scissors,
   trend: TrendingUp,
   neural: Sparkles,
+  carousels: GalleryHorizontal,
 };
 
 /**
- * Верх «Цеха»: заголовок «Возможности xReels» по центру и под ним строка вкладок-чипов с иконками.
+ * Верх «Цеха»: заголовок «Цех», под ним название активного раздела и строка вкладок-чипов с иконками.
  * Активная - серая пилюля, закрытые - приглушённые с замком, не открываются, по нажатию - подсказка «Скоро».
- * На телефоне строка прокручивается по горизонтали внутри себя, страница не уезжает.
+ * На компьютере ряд помещается целиком, на телефоне прокручивается внутри себя, страница не уезжает.
  */
 export function WorkshopProductSwitcher({
   value,
@@ -33,6 +34,9 @@ export function WorkshopProductSwitcher({
       <h2 id="workshop-products-title" className="text-center text-[22px] font-bold leading-tight sm:text-[26px]">
         {p.title}
       </h2>
+      <p className="mt-1 text-center text-[15px] font-medium leading-tight text-muted-foreground sm:text-[16px]" data-testid="workshop-section-name">
+        {p.names[value]}
+      </p>
       <nav
         aria-label={p.aria}
         className="mt-3 flex min-w-0 max-w-full justify-start overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:justify-center [&::-webkit-scrollbar]:hidden"

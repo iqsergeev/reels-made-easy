@@ -1920,25 +1920,27 @@ export const en: CabinetDict = {
   },
 
   workshopProducts: {
-    title: "xReels features",
+    title: "Workshop",
     waiting: (n: number) => `Waiting for review: ${n}`,
     aria: "Workshop products",
     soon: "Soon",
     lockedToast: "This format opens soon",
     lockedAria: (name: string) => `${name} - soon`,
     names: {
-      backing: "Video on your clip",
-      expert: "Expert video",
-      cuts: "Long video cuts",
-      trend: "Trend video",
-      neural: "AI-generated video",
-    },
-    short: {
-      backing: "Video on your clip",
+      backing: "On your clip",
       expert: "Expert",
       cuts: "Cuts",
-      trend: "Trend",
-      neural: "AI video",
+      trend: "Trends",
+      neural: "Video",
+      carousels: "Carousels",
+    },
+    short: {
+      backing: "On your clip",
+      expert: "Expert",
+      cuts: "Cuts",
+      trend: "Trends",
+      neural: "Video",
+      carousels: "Carousels",
     },
   },
 
