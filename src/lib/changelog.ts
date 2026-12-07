@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.305",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Ролик из «Цеха» подтверждается один раз - на черновике: после «Подтвердить и собрать» он собирается и сам уходит в «Библиотеку», без второго «Подтвердить» и без карточки в «Цехе»",
+        "Текст на видео в сценарных роликах переносится только по словам и меряется по ширине букв: кегль сам уменьшается, если слово не влезает, ничего не обрезается и не выходит за край кадра. У букв появилась белая обводка",
+      ],
+      en: [
+        "A Workshop reel is approved once - on the draft: after «Approve and build» it is built and goes straight to «Library», with no second approval and no card in the Workshop",
+        "Scenario on-video text now wraps by words using real glyph widths: the size steps down when a word doesn't fit, nothing is cut or pushed past the frame edge. Letters got a white outline",
+      ],
+    },
+  },
+  {
     version: "1.304",
     date: "2026-12-07",
     bullets: {

@@ -352,7 +352,7 @@ async function processBatch(claimed) {
       // Лица на кадрах ролика → место и кегль хука. Ошибка или лиц нет — прежнее место.
       const detection = !scenario && faceAware ? await detectFaces(input, { image }) : null;
       const placement = scenario
-        ? scenarioPlacement(hook)
+        ? scenarioPlacement(hook, { metrics: fontMetrics })
         : chooseHookPlacement({ hook, detection, preferred: hookPosition, metrics: fontMetrics });
       if (placement.faces) {
         console.log(`Batch ${batch.id} reel ${sequence}: face-aware hook ${placement.zone} at ${placement.position}, ${placement.fontsize}px, overlap ${placement.cost}`);

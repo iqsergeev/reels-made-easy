@@ -32,16 +32,19 @@ export function ScenarioTextOverlay({
       {placed.blocks.map((block, i) => (
         <div
           key={i}
-          className="absolute box-border overflow-hidden bg-white font-semibold text-black"
+          className="absolute box-border bg-white font-semibold text-black"
           style={{
             top: `${(block.y / FRAME_HEIGHT) * 100}%`,
             left: `${(block.x / FRAME_WIDTH) * 100}%`,
             width: `${(block.w / FRAME_WIDTH) * 100}%`,
-            height: `${(block.h / FRAME_HEIGHT) * 100}%`,
+            // Высота - не меньше расчётной, но текст не обрезаем (1.305): строки переносятся по словам.
+            minHeight: `${(block.h / FRAME_HEIGHT) * 100}%`,
             padding: `${(SCENARIO_BOX_PADDING / FRAME_WIDTH) * 100}cqw`,
             fontSize: `${(placed.fontsize / FRAME_WIDTH) * 100}cqw`,
             lineHeight: SCENARIO_LINE_HEIGHT_RATIO,
             textAlign: placed.align,
+            // Белая обводка букв, как в рендере (borderw 3 на 1080 px).
+            textShadow: "0 0 0.12em #fff, 0 0 0.06em #fff",
           }}
         >
           {block.lines.map((line, j) => (

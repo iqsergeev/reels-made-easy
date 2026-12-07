@@ -148,40 +148,138 @@ export function wrapText(text, maxChars) {
 }
 
 /**
+ * Подбор кегля и перенос сценарного текста по реальной ширине (1.305).
+ * Раньше строки резались по числу знаков (0.55 кегля на знак): широкие буквы, кавычки «» и заглавные
+ * выходили за плашку, а лишние строки обрезались многоточием. Теперь:
+ *  - перенос только по словам, ширина строки меряется (метрики шрифта у воркера, оценка 0.6 кегля в превью);
+ *  - кегль уменьшается, пока каждое слово и вся стопка не уместятся в колонку и по высоте;
+ *  - слово режется по буквам только если не влезает даже при самом мелком кегле (очень длинное слово).
+ */
+export const SCENARIO_FIT_FONT_SIZES = [44, 40, 36, 33, 30, 28];
+export const SCENARIO_ESTIMATE_CHAR_RATIO = 0.6;
+
+/** Ширина текста под строки внутри плашки: колонка минус внутренние отступы. */
+export function scenarioTextWidthLimit(boxPadding = SCENARIO_BOX_PADDING) {
+  const { left, right } = scenarioColumn();
+  return Math.max(1, right - left - boxPadding * 2);
+}
+
+/** Оценка ширины строки без метрик: 0.6 кегля на знак (с запасом для жирной кириллицы и «»). */
+export function estimateTextWidth(text, fontsize) {
+  return Math.ceil([...String(text)].length * fontsize * SCENARIO_ESTIMATE_CHAR_RATIO);
+}
+
+/**
+ * Самая широкая строка, которой можно выйти за колонку: одно длинное слово на своей строке может
+ * расширить плашку до симметричного отступа от правого края кадра, но не дальше.
+ */
+export function scenarioHardWidthLimit(boxPadding = SCENARIO_BOX_PADDING) {
+  const { left } = scenarioColumn();
+  return Math.max(1, FRAME_WIDTH - left * 2 - boxPadding * 2);
+}
+
+/**
+ * Перенос по словам по ширине maxWidth. Слово шире maxWidth стоит на своей строке, если влезает в hardWidth;
+ * шире hardWidth - overflow (такое слово режем по буквам, а подбор кегля сначала пробует кегль меньше).
+ */
+export function wrapByWidth(text, maxWidth, measure, hardWidth = maxWidth) {
+  const words = String(text).replaceAll("\n", " ").trim().split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  let overflow = false;
+  const pieces = (word) => {
+    if (measure(word) <= hardWidth) return [word];
+    overflow = true;
+    const out = [];
+    let cur = "";
+    for (const ch of word) {
+      if (cur && measure(cur + ch) > hardWidth) {
+        out.push(cur);
+        cur = ch;
+      } else cur += ch;
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  for (const word of words) {
+    for (const piece of pieces(word)) {
+      const next = line ? `${line} ${piece}` : piece;
+      if (!line || measure(next) <= maxWidth) line = next;
+      else {
+        lines.push(line);
+        line = piece;
+      }
+    }
+  }
+  if (line) lines.push(line);
+  return { lines, overflow };
+}
+
+/**
+ * Общий подбор для превью и воркера: первый кегль, при котором слова не режутся, в абзаце не больше
+ * maxLines строк и стопка не выше maxHeight. Не нашли - самый мелкий кегль, все строки, пока стопка
+ * влезает в кадр; многоточие только если текст не влезает в кадр совсем.
+ */
+export function fitScenarioParagraphs(paragraphs, { measure, plateHeight, fontSizes = SCENARIO_FIT_FONT_SIZES, maxLines = 7, maxHeight = Math.round(FRAME_HEIGHT * 0.75), boxPadding = SCENARIO_BOX_PADDING } = {}) {
+  const limit = scenarioTextWidthLimit(boxPadding);
+  const hard = scenarioHardWidthLimit(boxPadding);
+  const frameRoom = FRAME_HEIGHT - SCENARIO_EDGE_MARGIN * 2;
+  const stack = (blocks, fontsize) => {
+    const heights = blocks.map((lines) => plateHeight(lines, fontsize));
+    const total = heights.reduce((a, b) => a + b, 0) + SCENARIO_BLOCK_GAP * Math.max(0, blocks.length - 1);
+    return { heights, total };
+  };
+  let last = null;
+  for (const fontsize of fontSizes) {
+    const m = (t) => measure(t, fontsize);
+    const wrapped = paragraphs.map((p) => wrapByWidth(p, limit, m, hard));
+    const blocks = wrapped.map((w) => w.lines);
+    const { heights, total } = stack(blocks, fontsize);
+    last = { fontsize, blocks, heights, total, measure: m };
+    const ok = wrapped.every((w) => !w.overflow) && blocks.every((b) => b.length <= maxLines) && total <= maxHeight;
+    if (ok) return last;
+  }
+  if (last.total <= frameRoom) return last;
+  // Текст не влезает в кадр даже мелким кеглем: срезаем хвост длинных абзацев по строкам, с многоточием.
+  const blocks = last.blocks.map((lines) => lines.slice());
+  for (let guard = 0; guard < 200 && stack(blocks, last.fontsize).total > frameRoom; guard += 1) {
+    const longest = blocks.reduce((best, b, i) => (b.length > blocks[best].length ? i : best), 0);
+    if (blocks[longest].length <= 1) break;
+    blocks[longest].pop();
+    const tail = blocks[longest].length - 1;
+    let lineText = `${blocks[longest][tail]}…`;
+    while (lineText.length > 1 && last.measure(lineText) > hard) lineText = `${lineText.slice(0, -2)}…`;
+    blocks[longest][tail] = lineText;
+  }
+  const { heights, total } = stack(blocks, last.fontsize);
+  return { ...last, blocks, heights, total };
+}
+
+/**
  * Раскладка плашек для превью (без метрик шрифта).
  * Те же кегли, перенос, зазоры и колонка, что у воркера без metrics.
  */
 export function layoutScenarioPreview(paragraphs, options = {}) {
   const align = options.align ?? SCENARIO_OVERLAY_ALIGN;
-  const fontSizes = options.fontSizes ?? [44, 40, 36];
-  const maxLines = options.maxLines ?? 7;
-  const maxHeight = options.maxHeight ?? Math.round(FRAME_HEIGHT * 0.75);
-  let best = null;
-  for (const fontsize of fontSizes) {
-    const maxChars = scenarioWrapChars(fontsize);
-    const blocks = paragraphs.map((p) => {
-      let lines = wrapText(p, maxChars).split("\n").filter(Boolean);
-      if (lines.length > maxLines) {
-        const kept = lines.slice(0, maxLines);
-        kept[kept.length - 1] = `${kept[kept.length - 1].slice(0, Math.max(1, maxChars - 1))}…`;
-        return kept;
-      }
-      return lines;
-    });
-    const heights = blocks.map((lines) => estimateScenarioPlateHeight(lines.length, fontsize));
-    const total = heights.reduce((a, b) => a + b, 0) + SCENARIO_BLOCK_GAP * Math.max(0, blocks.length - 1);
-    let top = scenarioStackTop(total);
-    const laid = blocks.map((lines, i) => {
-      const h = heights[i];
-      const w = estimateScenarioPlateWidth(lines, fontsize);
-      const x = scenarioPlateX(w, align);
-      const y = top;
-      const center = Math.round(top + h / 2);
-      top += h + SCENARIO_BLOCK_GAP;
-      return { lines, x, y, w, h, center };
-    });
-    best = { fontsize, align, blocks: laid, total };
-    if (total <= maxHeight) break;
-  }
-  return best;
+  const fit = fitScenarioParagraphs(paragraphs, {
+    measure: estimateTextWidth,
+    plateHeight: (lines, fontsize) => estimateScenarioPlateHeight(lines.length, fontsize),
+    fontSizes: options.fontSizes,
+    maxLines: options.maxLines,
+    maxHeight: options.maxHeight,
+  });
+  if (!fit) return null;
+  const { left, right } = scenarioColumn();
+  let top = scenarioStackTop(fit.total);
+  const laid = fit.blocks.map((lines, i) => {
+    const h = fit.heights[i];
+    const textW = Math.max(fit.fontsize, ...lines.map((line) => estimateTextWidth(line, fit.fontsize)));
+    const w = Math.min(FRAME_WIDTH - left * 2, textW + SCENARIO_BOX_PADDING * 2);
+    const x = scenarioPlateX(w, align);
+    const y = top;
+    const center = Math.round(top + h / 2);
+    top += h + SCENARIO_BLOCK_GAP;
+    return { lines, x, y, w, h, center };
+  });
+  return { fontsize: fit.fontsize, align, blocks: laid, total: fit.total };
 }

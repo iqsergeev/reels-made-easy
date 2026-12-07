@@ -77,7 +77,18 @@ export function parseFontMetrics(buffer) {
     const at = glyf + offset;
     return { yMin: data.getInt16(at + 4), yMax: data.getInt16(at + 8) };
   }
-  return { unitsPerEm, bounds };
+  // Ширина глифов (hhea + hmtx): по ней сценарный текст переносится по словам и подбирается кегль,
+  // чтобы строка не выходила за плашку и край кадра. Нет таблиц - ширины нет, работает оценка по знакам.
+  const hhea = tables.get("hhea");
+  const hmtx = tables.get("hmtx");
+  const numberOfHMetrics = hhea !== undefined && hmtx !== undefined ? data.getUint16(hhea + 34) : 0;
+  function advance(cp) {
+    if (!numberOfHMetrics) return null;
+    const id = glyphId(cp);
+    const index = Math.min(id, numberOfHMetrics - 1);
+    return data.getUint16(hmtx + index * 4);
+  }
+  return { unitsPerEm, bounds, advance: numberOfHMetrics ? advance : null };
 }
 
 export async function readFontMetrics(fontFile) {
@@ -98,4 +109,16 @@ export function textExtent(metrics, text, fontsize) {
   }
   if (top === -Infinity) return null;
   return { ascent: top, descent: bottom, height: top - bottom };
+}
+
+/** Ширина строки в пикселях при кегле fontsize (сумма advance глифов); null - в шрифте нет hmtx. */
+export function textWidth(metrics, text, fontsize) {
+  if (!metrics?.advance) return null;
+  const scale = fontsize / metrics.unitsPerEm;
+  let units = 0;
+  for (const char of String(text)) {
+    if (char === "\n") continue;
+    units += metrics.advance(char.codePointAt(0)) ?? metrics.unitsPerEm * 0.6;
+  }
+  return Math.ceil(units * scale);
 }

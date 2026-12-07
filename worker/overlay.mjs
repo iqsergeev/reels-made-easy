@@ -1,6 +1,6 @@
 import { access } from "node:fs/promises";
 import { constants as fsConstants } from "node:fs";
-import { textExtent } from "./font-metrics.mjs";
+import { textExtent, textWidth } from "./font-metrics.mjs";
 import { BASE_STYLES, drawtextColors } from "./contrast.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { CLEAN_METADATA_ARGS } from "./clean-metadata.mjs";
@@ -13,6 +13,8 @@ import {
   scenarioWrapChars as scenarioColumnWrapChars,
   scenarioStackTop,
   scenarioTextXExpr,
+  estimateTextWidth,
+  fitScenarioParagraphs,
 } from "./scenario-layout.mjs";
 
 export {
@@ -149,7 +151,14 @@ export function hookLines(text, maxChars = HOOK_WRAP_CHARS) {
  */
 export const SCENARIO_FONT_SIZES = [46, 42];
 export const SCENARIO_MAX_LINES = 8;
-export const SCENARIO_STYLE = { name: "scenario", text: 0x11, box: 255, boxAlpha: 1, border: 255, borderAlpha: 0, borderw: 0 };
+// Белая обводка букв (1.305): текст читается на любом фоне, даже там, где плашка тоньше строки.
+export const SCENARIO_STROKE = 3;
+export const SCENARIO_STYLE = { name: "scenario", text: 0x11, box: 255, boxAlpha: 1, border: 255, borderAlpha: 1, borderw: SCENARIO_STROKE };
+
+/** Ширина строки: по метрикам шрифта, если есть, иначе оценка 0.6 кегля на знак. */
+export function scenarioMeasure(metrics) {
+  return (text, fontsize) => textWidth(metrics, text, fontsize) ?? estimateTextWidth(text, fontsize);
+}
 
 export function scenarioWrapChars(fontsize) {
   return scenarioColumnWrapChars(fontsize, SCENARIO_BOX_PADDING);
@@ -157,22 +166,20 @@ export function scenarioWrapChars(fontsize) {
 
 export function scenarioPlacement(hook, options = {}) {
   const align = options.align ?? SCENARIO_OVERLAY_ALIGN;
+  const measure = scenarioMeasure(options.metrics ?? null);
   const text = sanitizeDashes(String(hook ?? "")).replace(/\s+/g, " ").trim();
   const finish = (lines, fontsize) => {
     const height = hookLayout(lines, null, fontsize, scenarioLineHeight(fontsize)).blockHeight + SCENARIO_BOX_PADDING * 2;
     const center = Math.round(scenarioStackTop(height) + height / 2);
     return { lines, position: center, fontsize, zone: "scenario", cost: 0, faces: 0, align };
   };
-  for (const fontsize of SCENARIO_FONT_SIZES) {
-    const maxChars = scenarioWrapChars(fontsize);
-    const lines = wrapHook(text, maxChars).split("\n").filter(Boolean);
-    if (lines.length <= SCENARIO_MAX_LINES || fontsize === SCENARIO_FONT_SIZES.at(-1)) {
-      const kept = lines.slice(0, SCENARIO_MAX_LINES);
-      if (lines.length > SCENARIO_MAX_LINES) kept[SCENARIO_MAX_LINES - 1] = `${kept[SCENARIO_MAX_LINES - 1].slice(0, Math.max(1, maxChars - 1))}…`;
-      return finish(kept, fontsize);
-    }
-  }
-  return finish([text], SCENARIO_FONT_SIZES[0]);
+  const fit = fitScenarioParagraphs([text], {
+    measure,
+    plateHeight: (lines, fontsize) => hookLayout(lines, null, fontsize, scenarioLineHeight(fontsize)).blockHeight + SCENARIO_BOX_PADDING * 2,
+    fontSizes: [...SCENARIO_FONT_SIZES, 38, 34, 30],
+    maxLines: SCENARIO_MAX_LINES,
+  });
+  return finish(fit.blocks[0] ?? [text], fit.fontsize);
 }
 
 export function isScenarioAsset(asset) {
@@ -197,30 +204,20 @@ export function scenarioParagraphs(asset) {
 
 export function scenarioBlocksPlacement(paragraphs, metrics = null, options = {}) {
   const align = options.align ?? SCENARIO_OVERLAY_ALIGN;
-  let best = null;
-  for (const fontsize of SCENARIO_BLOCK_FONT_SIZES) {
-    const maxChars = scenarioWrapChars(fontsize);
-    const blocks = paragraphs.map((p) => {
-      const lines = wrapHook(p, maxChars).split("\n").filter(Boolean);
-      if (lines.length > SCENARIO_BLOCK_MAX_LINES) {
-        const kept = lines.slice(0, SCENARIO_BLOCK_MAX_LINES);
-        kept[kept.length - 1] = `${kept[kept.length - 1].slice(0, Math.max(1, maxChars - 1))}…`;
-        return kept;
-      }
-      return lines;
-    });
-    const heights = blocks.map((lines) => hookLayout(lines, metrics, fontsize, scenarioLineHeight(fontsize)).blockHeight + SCENARIO_BOX_PADDING * 2);
-    const total = heights.reduce((a, b) => a + b, 0) + SCENARIO_BLOCK_GAP * Math.max(0, blocks.length - 1);
-    let top = scenarioStackTop(total);
-    const centers = heights.map((h) => {
-      const center = top + h / 2;
-      top += h + SCENARIO_BLOCK_GAP;
-      return Math.round(center);
-    });
-    best = { fontsize, align, blocks: blocks.map((lines, i) => ({ lines, center: centers[i] })), total };
-    if (total <= SCENARIO_BLOCK_MAX_HEIGHT) break;
-  }
-  return best;
+  const fit = fitScenarioParagraphs(paragraphs, {
+    measure: scenarioMeasure(metrics),
+    plateHeight: (lines, fontsize) => hookLayout(lines, metrics, fontsize, scenarioLineHeight(fontsize)).blockHeight + SCENARIO_BOX_PADDING * 2,
+    fontSizes: [...SCENARIO_BLOCK_FONT_SIZES, 33, 30, 28],
+    maxLines: SCENARIO_BLOCK_MAX_LINES,
+    maxHeight: SCENARIO_BLOCK_MAX_HEIGHT,
+  });
+  let top = scenarioStackTop(fit.total);
+  const centers = fit.heights.map((h) => {
+    const center = top + h / 2;
+    top += h + SCENARIO_BLOCK_GAP;
+    return Math.round(center);
+  });
+  return { fontsize: fit.fontsize, align, blocks: fit.blocks.map((lines, i) => ({ lines, center: centers[i] })), total: fit.total };
 }
 
 /**

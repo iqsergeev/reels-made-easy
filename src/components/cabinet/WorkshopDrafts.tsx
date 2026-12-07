@@ -561,8 +561,13 @@ export function WorkshopDrafts({
     setHookChoices(null);
   }, [pickedKey, scenarioPicked]);
   const failedDrafts = pending.some((d) => d.failed);
+  // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): дальше ролик собирается и сам уходит
+  // в «Библиотеку» (0072 ставит approved_at), поэтому в «Цехе» сборку подтверждённых не показываем.
   const reels = useMemo(
-    () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }),
+    () =>
+      workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }).filter(
+        (r) => r.stage !== "producing",
+      ),
     [drafts, batches, items, justApproved],
   );
   const approveOne: WorkshopApprove | undefined = onApprove
