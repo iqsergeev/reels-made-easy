@@ -213,6 +213,7 @@ import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
 import { WorkshopProductSwitcher } from "@/components/cabinet/WorkshopProducts";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
+import { StatsStub } from "@/components/cabinet/StatsStub";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
 
@@ -3041,7 +3042,7 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "stats" && (
-                        <Suspense fallback={<SectionLoading />}><StatsScreen load={loadStats} /></Suspense>
+                        <Suspense fallback={<SectionLoading />}><StatsStub><StatsScreen load={loadStats} /></StatsStub></Suspense>
                       )}
 
                       {loaded && screen === "mcp" && (

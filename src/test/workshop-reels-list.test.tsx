@@ -95,7 +95,8 @@ describe("WorkshopReelsList", () => {
   it("empty list hides the explanation card and has no «ушло в Библиотеку» line", () => {
     wrap([], { onOpenLibrary: vi.fn() });
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
+    expect(screen.getByTestId("workshop-list")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Ролики в цехе" })).toBeNull();
     expect(screen.queryByTestId("workshop-recent-approved")).toBeNull();
     expect(screen.queryByText(/ушло роликов/)).toBeNull();
   });

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.296",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Статистика» открывается как раньше, но поверх - полупрозрачная плашка «Раздел в разработке. Скоро откроем»",
+        "В «Цехе» убрали заголовок «Ролики в цехе», а кнопка «Сделать черновики» теперь называется «Собрать предварительно ролики»",
+      ],
+      en: [
+        "Statistics opens as before, with a translucent «This section is in development. Opening soon» note on top",
+        "The Workshop no longer shows the «Reels in the workshop» heading",
+      ],
+    },
+  },
+  {
     version: "1.295",
     date: "2026-12-07",
     bullets: {
