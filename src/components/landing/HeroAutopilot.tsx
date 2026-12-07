@@ -31,8 +31,8 @@ export function HeroAutopilot() {
         to="/login"
         aria-label={c.heroToggleGo}
         className={cn(
-          "inline-flex max-w-full min-h-11 cursor-pointer items-center gap-3 rounded-full border border-border bg-background/80 px-4 py-2 shadow-soft backdrop-blur-sm transition-colors",
-          "hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "inline-flex max-w-full min-h-11 cursor-pointer items-center gap-3 rounded-full border border-white/20 bg-black/45 px-4 py-2 shadow-soft backdrop-blur-sm transition-colors",
+          "hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
         )}
         onClick={(e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -55,19 +55,19 @@ export function HeroAutopilot() {
           }, 280);
         }}
       >
-        <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-foreground sm:text-lg">
+        <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-white sm:text-lg">
           {c.heroToggleOffLabel}
         </span>
         <span
           aria-hidden="true"
           className={cn(
             "relative inline-flex h-11 w-[4.75rem] shrink-0 items-center rounded-full p-1 transition-colors duration-300",
-            on ? "bg-foreground" : "bg-muted",
+            on ? "bg-neutral-950" : "bg-white/20",
           )}
         >
           <span
             className={cn(
-              "hero-autopilot-knob block size-9 rounded-full bg-background shadow-md ease-out",
+              "hero-autopilot-knob block size-9 rounded-full bg-white shadow-md ease-out",
               intro && on
                 ? "hero-autopilot-knob-intro"
                 : on
@@ -76,7 +76,7 @@ export function HeroAutopilot() {
             )}
           />
         </span>
-        <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-foreground sm:text-lg">
+        <span className="shrink-0 whitespace-nowrap text-base font-semibold tracking-tight text-white sm:text-lg">
           {c.heroToggleOnLabel}
         </span>
       </Link>

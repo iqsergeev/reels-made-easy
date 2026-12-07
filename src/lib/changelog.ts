@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.252",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "На главном экране лендинга появился OKI: он сидит справа на серебристом фоне, а текст и кнопка «Начать бесплатно» остаются слева",
+      ],
+      en: [
+        "The landing home screen now features OKI sitting on the right against a silver scene, with the text and the Start free button still on the left",
+      ],
+    },
+  },
+  {
     version: "1.251",
     date: "2026-12-07",
     bullets: {

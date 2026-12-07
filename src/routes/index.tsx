@@ -99,16 +99,34 @@ function Landing() {
         </div>
       </header>
 
-      {/* Hero занимает первый экран по стабильной svh, не по динамической
-          высоте: панель Safari не должна менять высоту блока и сдвигать всё ниже.
-          Отступы оставляют место под закреплённое меню и нижнюю кнопку
-          «Начать бесплатно», чтобы контент блока целиком влазил в видимую
-          область, а следующий блок не выглядывал. */}
-      <section className="cinematic-hero px-5 text-center">
+      {/* На компьютере герой на всю стабильную svh. На телефоне высота по
+          содержимому: картинка OKI не грузится (только source от 640px).
+          Отступы оставляют место под закреплённое меню; нижняя кнопка
+          «Начать бесплатно» на широком экране учитывается padding-bottom. */}
+      <section className="cinematic-hero px-5">
+        <picture className="cinematic-hero-picture">
+          <source media="(min-width: 640px)" srcSet="/oki-hero.webp" type="image/webp" />
+          <img
+            alt={c.heroAlt}
+            width={1672}
+            height={941}
+            fetchPriority="high"
+            decoding="async"
+            className="cinematic-hero-scene"
+          />
+        </picture>
+        <div aria-hidden="true" className="cinematic-hero-shade" />
         <div className="hero-inner mx-auto max-w-6xl">
-          <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="mx-auto max-w-4xl font-display font-bold tracking-tight">{c.subtitle}</h1>
-          <HeroAutopilot />
+          <div className="hero-copy">
+            <p className="eyebrow">{c.eyebrow}</p>
+            <h1 className="font-display font-bold tracking-tight">{c.subtitle}</h1>
+            <HeroAutopilot />
+            <div className="hero-cta">
+              <Button asChild className="hero-start-btn">
+                <Link to="/register">{c.grabMagic}</Link>
+              </Button>
+            </div>
+          </div>
         </div>
       </section>
 
