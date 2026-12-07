@@ -741,7 +741,7 @@ export function AuthorUnpack({
               {t.profileTitle}
               {state.draft && (
                 <span
-                  className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-medium text-amber-700 dark:text-amber-300"
+                  className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground"
                   data-testid="unpack-draft-badge"
                 >
                   {t.draftBadge}
@@ -764,7 +764,7 @@ export function AuthorUnpack({
           </div>
           {state.draft && state.status === "confirmed" && (
             <div
-              className="mt-3 min-w-0 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[14px]"
+              className="mt-3 min-w-0 rounded-xl border border-border bg-muted px-4 py-3 text-[14px]"
               data-testid="unpack-draft-note"
             >
               <p className="font-medium">{t.draftNote}</p>
