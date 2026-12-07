@@ -455,16 +455,16 @@ export function AssistantChat({
         className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
         aria-live="polite"
       >
-        <div className={cn("w-full min-w-0 space-y-4", empty && "my-auto")}>
+        <div className={cn("w-full min-w-0", empty ? "grid flex-1 grid-rows-[1fr_auto_1fr]" : "space-y-4")}>
         {empty && (
           <section
             data-testid="assistant-start"
-            className="relative isolate mx-auto flex w-full min-w-0 flex-col items-center gap-5 py-4 text-center"
+            className="relative isolate row-start-2 mx-auto flex w-full min-w-0 flex-col items-center gap-5 py-4 text-center"
           >
             <div
               aria-hidden="true"
               data-testid="assistant-glow"
-              className="pointer-events-none absolute left-1/2 top-[44%] -z-10 h-[340px] w-full max-w-[820px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-90 blur-[60px]"
+              className="pointer-events-none absolute left-1/2 top-[44%] -z-10 h-[300px] w-[88%] max-w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-90 blur-[56px]"
               style={{
                 background:
                   "radial-gradient(ellipse at center, var(--reel-regular) 0%, var(--reel-expert) 42%, transparent 70%)",
@@ -526,7 +526,7 @@ export function AssistantChat({
             )}
           </section>
         )}
-        <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
+        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "row-start-3 self-start pt-6")}>
         {oki && oki.welcome && (
           <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
         )}
