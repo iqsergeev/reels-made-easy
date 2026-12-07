@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.317",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Между абзацами сценарного текста на видео зазор стал больше: 40 px кадра вместо 14 - белые плашки соседних абзацев больше не сливаются. Превью и рендер берут один и тот же отступ"
+      ],
+      en: [
+        "The gap between paragraphs of scenario on-video text is larger: 40 frame px instead of 14 - neighbouring white plates no longer merge. Preview and render use the same spacing"
+      ],
+    },
+  },
+  {
     version: "1.316",
     date: "2026-12-07",
     bullets: {

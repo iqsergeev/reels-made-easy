@@ -19,8 +19,8 @@ export const SCENARIO_BOX_PADDING = 24;
 /** Межстрочный шаг в долях кегля. Было 1.3. */
 export const SCENARIO_LINE_HEIGHT_RATIO = 1.15;
 
-/** Зазор между плашками-абзацами в пикселях кадра. Было 28. */
-export const SCENARIO_BLOCK_GAP = 14;
+/** Зазор между плашками-абзацами в пикселях кадра. Было 28, потом 14 - плашки сливались; теперь 40. */
+export const SCENARIO_BLOCK_GAP = 40;
 
 /** Сдвиг стопки вниз от вертикального центра, в долях высоты кадра. Было 0. */
 export const SCENARIO_STACK_Y_SHIFT_RATIO = 0.05;

@@ -44,7 +44,7 @@ describe("scenario paragraphs on the video", () => {
     expect(centers[2]).toBeLessThan(FRAME_HEIGHT);
     const mid = (centers[0] + centers[2]) / 2;
     expect(mid).toBeGreaterThan(FRAME_HEIGHT / 2);
-    expect(SCENARIO_BLOCK_GAP).toBe(14);
+    expect(SCENARIO_BLOCK_GAP).toBe(40);
     expect(SCENARIO_STACK_Y_SHIFT_RATIO).toBe(0.05);
     expect(placed.blocks.map((b) => b.lines.join(" "))).toEqual(P);
   });
