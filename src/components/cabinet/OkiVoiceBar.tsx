@@ -677,8 +677,10 @@ function CallBarInner({ docked }: { docked: boolean }) {
       return;
     }
     const update = () => {
+      // Отсчёт от верха чата (над лентой с 1.326 есть строка аккаунта, её панель тоже не должна закрывать).
+      const chat = document.querySelector<HTMLElement>("[data-testid=assistant-chat]");
       const slot = document.getElementById("oki-voice-bar-slot");
-      const base = slot ? slot.getBoundingClientRect().top : 0;
+      const base = chat ? chat.getBoundingClientRect().top : slot ? slot.getBoundingClientRect().top : 0;
       const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - base + 12));
       root.style.setProperty("--oki-voice-panel-space", `${space}px`);
     };

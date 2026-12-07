@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.329",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["OKI: на стартовом экране «Чата» панель звонка больше не закрывает строку аккаунта - весь стартовый экран сдвигается под панель"],
+      en: ["OKI: on the Chat start screen the call panel no longer covers the account row - the whole start screen moves below the panel"],
+    },
+  },
+  {
     version: "1.328",
     date: "2026-12-08",
     bullets: {
