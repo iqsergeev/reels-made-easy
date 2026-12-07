@@ -62,9 +62,10 @@ describe("landing snap scrolling and sticky CTA", () => {
     expect(styles).toContain("transform: translateY(100%)");
   });
 
-  it("adds 1.253 to the cabinet history without mentioning the presentation page", () => {
-    expect(CHANGELOG[0]?.version).toBe("1.253");
-    const texts = CHANGELOG[0]!.bullets.ru.concat(CHANGELOG[0]!.bullets.en);
+  it("adds 1.263 to the cabinet history without mentioning the presentation page", () => {
+    const entry = CHANGELOG.find((e) => e.version === "1.263");
+    expect(entry).toBeTruthy();
+    const texts = entry!.bullets.ru.concat(entry!.bullets.en);
     expect(texts.some((line) => /презентац|\/presentation/i.test(line))).toBe(false);
     expect(texts.join(" ")).toMatch(/один экран|one screen/i);
   });

@@ -5,18 +5,25 @@
 import { createClient } from "@supabase/supabase-js";
 import { moscowDateKey } from "./calendar-slots";
 import {
+  allowDailyVoiceUse,
   OKI_STT_AUDIO_MAX_BYTES,
   OKI_STT_DAILY_CALL_CAP,
   OKI_STT_MODEL,
   OKI_TTS_DAILY_CHAR_CAP,
   OKI_TTS_LANGUAGE,
   OKI_TTS_MODEL,
+  OKI_TTS_STREAM_LATENCY,
   OKI_TTS_TEXT_MAX,
   OKI_VOICE_ID,
   spokenText,
 } from "./oki-voice";
+import { resolveOkiVoiceId } from "./oki-voices";
+import { loadUserFeatures } from "./user-features";
 
-const TTS_URL = `https://api.elevenlabs.io/v1/text-to-speech/${OKI_VOICE_ID}/stream`;
+function ttsUrl(voiceId?: string): string {
+  const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
+  return `https://api.elevenlabs.io/v1/text-to-speech/${id}/stream`;
+}
 const STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 
 /**
@@ -152,15 +159,55 @@ function todayRow(userId: string, prev: UsageRow | null): UsageRow {
   return { user_id: userId, day, tts_chars: 0, stt_calls: 0 };
 }
 
+
+async function isVoiceAdmin(userId: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return (await loadUserFeatures(supabaseAdmin, userId)).admin;
+  } catch (e) {
+    console.error("oki voice admin check failed", e);
+    return false;
+  }
+}
+
+/** Лучшая попытка не списывать повтор той же реплики в этом изоляте. */
+const chargedTtsKeys = new Set<string>();
+const CHARGED_TTS_MAX = 400;
+
+function ttsChargeKey(userId: string, day: string, text: string): string {
+  return `${userId}:${day}:${text}`;
+}
+
+function rememberChargedTts(key: string) {
+  chargedTtsKeys.add(key);
+  if (chargedTtsKeys.size > CHARGED_TTS_MAX) {
+    const first = chargedTtsKeys.values().next().value;
+    if (first !== undefined) chargedTtsKeys.delete(first);
+  }
+}
+
 export async function consumeTtsChars(
   userId: string,
   chars: number,
+  text?: string,
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
   const prev = await loadUsage(userId);
   const row = todayRow(userId, prev);
-  if (row.tts_chars + chars > OKI_TTS_DAILY_CHAR_CAP) return { ok: false, reason: "limit" };
+  const key = text ? ttsChargeKey(userId, row.day, text) : "";
+  const alreadyCharged = Boolean(key && chargedTtsKeys.has(key));
+  const admin = await isVoiceAdmin(userId);
+  const decision = allowDailyVoiceUse({
+    admin,
+    used: row.tts_chars,
+    add: chars,
+    cap: OKI_TTS_DAILY_CHAR_CAP,
+    alreadyCharged,
+  });
+  if (decision === "limit") return { ok: false, reason: "limit" };
+  if (decision === "replay") return { ok: true };
   row.tts_chars += chars;
   await saveUsage(row);
+  if (key) rememberChargedTts(key);
   return { ok: true };
 }
 
@@ -169,13 +216,24 @@ export async function consumeSttCall(
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
   const prev = await loadUsage(userId);
   const row = todayRow(userId, prev);
-  if (row.stt_calls + 1 > OKI_STT_DAILY_CALL_CAP) return { ok: false, reason: "limit" };
+  const admin = await isVoiceAdmin(userId);
+  const decision = allowDailyVoiceUse({
+    admin,
+    used: row.stt_calls,
+    add: 1,
+    cap: OKI_STT_DAILY_CALL_CAP,
+  });
+  if (decision === "limit") return { ok: false, reason: "limit" };
   row.stt_calls += 1;
   await saveUsage(row);
   return { ok: true };
 }
 
-async function globalCharsLeft(): Promise<number | null> {
+type QuotaCache = { at: number; left: number | null; inflight: Promise<number | null> | null };
+const quotaCache: QuotaCache = { at: 0, left: null, inflight: null };
+const QUOTA_TTL_MS = 60_000;
+
+async function fetchCharsLeft(): Promise<number | null> {
   const key = apiKey();
   if (!key) return null;
   try {
@@ -193,17 +251,77 @@ async function globalCharsLeft(): Promise<number | null> {
   }
 }
 
-export async function streamOkiSpeech(text: string): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
+/** Не блокирует озвучку: свежий кэш или последнее известное значение, обновление в фоне. */
+function peekCharsLeft(): number | null {
+  if (quotaCache.at && Date.now() - quotaCache.at < QUOTA_TTL_MS) return quotaCache.left;
+  if (!quotaCache.inflight) {
+    quotaCache.inflight = fetchCharsLeft()
+      .then((left) => {
+        quotaCache.at = Date.now();
+        quotaCache.left = left;
+        quotaCache.inflight = null;
+        return left;
+      })
+      .catch(() => {
+        quotaCache.inflight = null;
+        return quotaCache.left;
+      });
+  }
+  return quotaCache.left;
+}
+
+type TtsCacheEntry = { at: number; bytes: Uint8Array; type: string };
+const ttsCache = new Map<string, TtsCacheEntry>();
+const TTS_CACHE_MAX = 6;
+const TTS_CACHE_TTL_MS = 10 * 60_000;
+
+function ttsCacheGet(text: string): TtsCacheEntry | null {
+  const hit = ttsCache.get(text);
+  if (!hit) return null;
+  if (Date.now() - hit.at > TTS_CACHE_TTL_MS) {
+    ttsCache.delete(text);
+    return null;
+  }
+  return hit;
+}
+
+function ttsCacheSet(text: string, entry: TtsCacheEntry) {
+  ttsCache.set(text, entry);
+  while (ttsCache.size > TTS_CACHE_MAX) {
+    const oldest = ttsCache.keys().next().value;
+    if (oldest === undefined) break;
+    ttsCache.delete(oldest);
+  }
+}
+
+export async function streamOkiSpeech(text: string, voiceId?: string): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
+  const started = Date.now();
   const key = apiKey();
   if (!key) return { ok: false, status: 503, error: "unavailable" };
   const spoken = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
   if (!spoken) return { ok: false, status: 400, error: "empty" };
-  const left = await globalCharsLeft();
+
+  const left = peekCharsLeft();
   if (left !== null && left < spoken.length) return { ok: false, status: 503, error: "unavailable" };
+
+  const cacheKey = `${voiceId ?? ""}:${spoken}`;
+  const cached = ttsCacheGet(cacheKey);
+  if (cached) {
+    const copy = new Uint8Array(cached.bytes.byteLength);
+    copy.set(cached.bytes);
+    console.info("[oki-voice]", JSON.stringify({ stage: "tts", cache: true, chars: spoken.length, ms: Date.now() - started }));
+    return {
+      ok: true,
+      response: new Response(copy, {
+        status: 200,
+        headers: { "Content-Type": cached.type, "Cache-Control": "no-store" },
+      }),
+    };
+  }
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${TTS_URL}?optimize_streaming_latency=3`, {
+    upstream = await fetch(`${ttsUrl(voiceId)}?optimize_streaming_latency=${OKI_TTS_STREAM_LATENCY}`, {
       method: "POST",
       headers: {
         "xi-api-key": key,
@@ -225,12 +343,24 @@ export async function streamOkiSpeech(text: string): Promise<{ ok: true; respons
     return { ok: false, status: upstream.status === 401 || upstream.status === 403 ? 503 : 502, error: "upstream" };
   }
   const contentType = upstream.headers.get("Content-Type") || "audio/mpeg";
+  const type = contentType.includes("audio") ? contentType : "audio/mpeg";
+  const ttfb = Date.now() - started;
+  const [toClient, toCache] = upstream.body.tee();
+  void (async () => {
+    try {
+      const buf = new Uint8Array(await new Response(toCache).arrayBuffer());
+      if (buf.byteLength > 0) ttsCacheSet(cacheKey, { at: Date.now(), bytes: buf, type });
+    } catch {
+      /* кэш необязателен */
+    }
+  })();
+  console.info("[oki-voice]", JSON.stringify({ stage: "tts", cache: false, chars: spoken.length, ttfb_ms: ttfb }));
   return {
     ok: true,
-    response: new Response(upstream.body, {
+    response: new Response(toClient, {
       status: 200,
       headers: {
-        "Content-Type": contentType.includes("audio") ? contentType : "audio/mpeg",
+        "Content-Type": type,
         "Cache-Control": "no-store",
       },
     }),
@@ -271,4 +401,46 @@ export async function transcribeOkiSpeech(
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
   if (!text) return { ok: false, status: 400, error: "empty" };
   return { ok: true, text };
+}
+
+
+export async function readProfileOkiVoiceId(userId: string): Promise<string> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as {
+      from: (table: string) => {
+        select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: { code?: string } | null }> } };
+      };
+    };
+    const { data, error } = await admin.from("profiles").select("settings").eq("user_id", userId).maybeSingle();
+    if (error) return resolveOkiVoiceId(OKI_VOICE_ID);
+    const { parseSettingsVoiceId } = await import("./oki-voices");
+    return parseSettingsVoiceId(data?.settings);
+  } catch {
+    return resolveOkiVoiceId(OKI_VOICE_ID);
+  }
+}
+
+export async function writeProfileOkiVoiceId(userId: string, voiceId: string): Promise<boolean> {
+  const id = resolveOkiVoiceId(voiceId);
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as {
+      from: (table: string) => {
+        select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: unknown }> } };
+        update: (row: Record<string, unknown>) => { eq: (col: string, value: string) => PromiseLike<{ error: { code?: string } | null }> };
+      };
+    };
+    const { data } = await admin.from("profiles").select("settings").eq("user_id", userId).maybeSingle();
+    const { mergeSettingsVoiceId } = await import("./oki-voices");
+    const settings = mergeSettingsVoiceId(data?.settings, id);
+    const { error } = await admin.from("profiles").update({ settings }).eq("user_id", userId);
+    if (error) {
+      console.error("oki voice prefs write failed", error.code ?? "error");
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

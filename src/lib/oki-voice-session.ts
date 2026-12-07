@@ -1,0 +1,200 @@
+/**
+ * Состояние голосового режима OKI: общий стор, чтобы панель, аватар и волна
+ * на любом экране кабинета показывали одно и то же.
+ * Предпросмотр (?okiState=) только для черновых скриншотов, на поведение сайта не влияет,
+ * пока панель не открыта через startOkiVoiceSession или явный preview-маршрут.
+ */
+import { OKI_STT_MAX_SECONDS } from "./oki-voice";
+
+export type OkiCallState = "idle" | "listening" | "thinking" | "speaking";
+
+export type OkiVoiceTurn = {
+  id: string;
+  role: "user" | "oki";
+  text: string;
+  recording?: boolean;
+};
+
+export type OkiVoiceSession = {
+  open: boolean;
+  state: OkiCallState;
+  muted: boolean;
+  transcriptOpen: boolean;
+  settingsOpen: boolean;
+  level: number;
+  turns: OkiVoiceTurn[];
+};
+
+const INITIAL: OkiVoiceSession = {
+  open: false,
+  state: "idle",
+  muted: false,
+  transcriptOpen: false,
+  settingsOpen: false,
+  level: 0,
+  turns: [],
+};
+
+let session: OkiVoiceSession = { ...INITIAL, turns: [] };
+let onTranscript: ((text: string) => void) | null = null;
+const listeners = new Set<() => void>();
+
+/** Принудительное состояние только для страницы предпросмотра. */
+let preview: OkiVoiceSession | null = null;
+
+function emit() {
+  for (const fn of listeners) fn();
+}
+
+export function getOkiVoiceSession(): OkiVoiceSession {
+  return preview ?? session;
+}
+
+export function isOkiVoicePreview(): boolean {
+  return preview !== null;
+}
+
+export function subscribeOkiVoiceSession(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
+export function setOkiTranscriptHandler(fn: ((text: string) => void) | null) {
+  onTranscript = fn;
+}
+
+export function deliverOkiTranscript(text: string) {
+  const trimmed = text.replace(/\s+/g, " ").trim();
+  if (!trimmed) return;
+  onTranscript?.(trimmed);
+}
+
+function patch(partial: Partial<OkiVoiceSession>) {
+  if (preview) {
+    preview = { ...preview, ...partial, turns: partial.turns ?? preview.turns };
+  } else {
+    session = { ...session, ...partial, turns: partial.turns ?? session.turns };
+  }
+  emit();
+}
+
+export function startOkiVoiceSession(handler: (text: string) => void) {
+  onTranscript = handler;
+  preview = null;
+  session = {
+    open: true,
+    state: "idle",
+    muted: false,
+    transcriptOpen: false,
+    settingsOpen: false,
+    level: 0,
+    turns: [],
+  };
+  emit();
+}
+
+export function endOkiVoiceSession() {
+  onTranscript = null;
+  preview = null;
+  session = { ...INITIAL, turns: [] };
+  emit();
+}
+
+export function setOkiCallState(state: OkiCallState) {
+  if (!getOkiVoiceSession().open && !preview) return;
+  patch({ state, level: state === "idle" || state === "thinking" ? 0 : getOkiVoiceSession().level });
+}
+
+export function setOkiMuted(muted: boolean) {
+  patch({ muted, ...(muted && getOkiVoiceSession().state === "listening" ? { state: "idle" as const, level: 0 } : {}) });
+}
+
+export function toggleOkiTranscript() {
+  const cur = getOkiVoiceSession();
+  patch({ transcriptOpen: !cur.transcriptOpen, settingsOpen: !cur.transcriptOpen ? false : cur.settingsOpen });
+}
+
+export function toggleOkiVoiceSettings() {
+  const cur = getOkiVoiceSession();
+  patch({ settingsOpen: !cur.settingsOpen, transcriptOpen: !cur.settingsOpen ? false : cur.transcriptOpen });
+}
+
+export function setOkiVoiceSettingsOpen(open: boolean) {
+  patch({ settingsOpen: open, ...(open ? { transcriptOpen: false } : {}) });
+}
+
+export function setOkiTranscriptOpen(open: boolean) {
+  patch({ transcriptOpen: open, ...(open ? { settingsOpen: false } : {}) });
+}
+
+export function setOkiVoiceLevel(level: number) {
+  const n = Math.max(0, Math.min(1, level));
+  if (Math.abs(n - getOkiVoiceSession().level) < 0.02 && n !== 0 && n !== 1) return;
+  patch({ level: n });
+}
+
+function nextId(): string {
+  return `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function upsertRecordingTurn() {
+  const cur = getOkiVoiceSession();
+  const existing = cur.turns.find((t) => t.recording);
+  if (existing) return;
+  patch({ turns: [...cur.turns, { id: nextId(), role: "user", text: "", recording: true }] });
+}
+
+export function clearRecordingTurn() {
+  const cur = getOkiVoiceSession();
+  if (!cur.turns.some((t) => t.recording)) return;
+  patch({ turns: cur.turns.filter((t) => !t.recording) });
+}
+
+export function finalizeRecordingTurn(text: string) {
+  const trimmed = text.replace(/\s+/g, " ").trim();
+  const cur = getOkiVoiceSession();
+  const idx = cur.turns.findIndex((t) => t.recording);
+  if (!trimmed) {
+    if (idx >= 0) patch({ turns: cur.turns.filter((_, i) => i !== idx) });
+    return;
+  }
+  if (idx >= 0) {
+    const next = cur.turns.slice();
+    next[idx] = { id: next[idx]!.id, role: "user", text: trimmed };
+    patch({ turns: next });
+    return;
+  }
+  patch({ turns: [...cur.turns, { id: nextId(), role: "user", text: trimmed }] });
+}
+
+export function appendOkiTurn(text: string) {
+  const trimmed = text.replace(/\s+/g, " ").trim();
+  if (!trimmed) return;
+  const cur = getOkiVoiceSession();
+  const last = cur.turns[cur.turns.length - 1];
+  if (last && last.role === "oki" && last.text === trimmed) return;
+  patch({ turns: [...cur.turns, { id: nextId(), role: "oki", text: trimmed }] });
+}
+
+export function resetOkiVoiceSession() {
+  onTranscript = null;
+  preview = null;
+  session = { ...INITIAL, turns: [] };
+  emit();
+}
+
+/** Только для страницы предпросмотра и тестов: показать панель без микрофона. */
+export function applyOkiVoicePreview(next: Partial<OkiVoiceSession> & { open?: boolean }) {
+  const base = preview ?? { ...INITIAL, open: true, turns: [] };
+  preview = {
+    ...base,
+    ...next,
+    open: next.open ?? true,
+    turns: next.turns ?? base.turns,
+  };
+  emit();
+}
+
+export const OKI_VOICE_RECORD_MAX_MS = OKI_STT_MAX_SECONDS * 1000;
