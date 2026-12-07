@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowUpRight, Check, Clock3, Copy, KeyRound, LoaderCircle } from "lucide-react";
+import { ArrowUpRight, Check, Clock3, Copy, KeyRound, LoaderCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { MCP_SERVER_URL, type ApiKeyItem } from "@/lib/api-keys";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
 import { cn } from "@/lib/utils";
+import { ago } from "@/lib/mcp-ago";
 import { ChatGptIcon, ClaudeCodeIcon, ClaudeIcon, GrokIcon } from "./mcp-client-icons";
 
 /**
@@ -111,6 +112,17 @@ const COPY = {
         ],
       },
     } as Record<ClientId, ClientText>,
+    status: {
+      title: "Статус подключения",
+      connected: "Подключено - последний запрос",
+      none: "Ещё не было запросов",
+      check: "Проверить подключение",
+      justNow: "только что",
+      min: "мин назад",
+      hours: "ч назад",
+      tryIn: "Проверь в",
+      tryText: "напиши «Покажи мой профиль xReels». Если ответ с твоей нишей - всё работает, а статус выше обновится.",
+    },
     grokForm: { name: "Название", url: "URL сервера", headers: "Заголовки", key: "Ключ", value: "Значение" },
     anyClient: "Другой клиент с поддержкой MCP тоже подойдёт: тот же адрес и заголовок Authorization: Bearer с ключом.",
     createKey: "Создать ключ",
@@ -203,6 +215,17 @@ const COPY = {
         ],
       },
     } as Record<ClientId, ClientText>,
+    status: {
+      title: "Connection status",
+      connected: "Connected - last request",
+      none: "No requests yet",
+      check: "Check connection",
+      justNow: "just now",
+      min: "min ago",
+      hours: "h ago",
+      tryIn: "Check in",
+      tryText: "write «Show my xReels profile». If the answer mentions your niche, everything works and the status above updates.",
+    },
     grokForm: { name: "Name", url: "Server URL", headers: "Headers", key: "Key", value: "Value" },
     anyClient: "Any other MCP client works too: same URL and an Authorization: Bearer header with your key.",
     createKey: "Create key",
@@ -316,6 +339,8 @@ export function McpConnect() {
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     let alive = true;
@@ -330,6 +355,26 @@ export function McpConnect() {
       alive = false;
     };
   }, []);
+
+  /** «Проверить подключение»: заново читаем ключи - сервер пишет last_used_at на каждый запрос (и по ключу, и по OAuth-токену). */
+  async function checkConnection() {
+    if (checking) return;
+    setChecking(true);
+    try {
+      const res = await listApiKeys();
+      if (res.ok) setKeys(res.keys);
+      setNow(Date.now());
+    } catch {
+      /* статус останется прежним */
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const lastUsed = (keys ?? []).reduce<string | null>(
+    (acc, k) => (k.lastUsedAt && (!acc || k.lastUsedAt > acc) ? k.lastUsedAt : acc),
+    null,
+  );
 
   async function create() {
     if (busy) return;
@@ -549,7 +594,34 @@ export function McpConnect() {
             })}
           </ol>
 
-          <p className="mt-5 border-t border-border pt-4 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-any-client">
+          <div className="mt-5 min-w-0 rounded-xl border border-border p-3" data-testid="mcp-status">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <p className="flex min-w-0 items-center gap-2 text-[14px] font-medium" data-testid="mcp-status-text">
+                <span
+                  className={cn("inline-block size-2 shrink-0 rounded-full", lastUsed ? "bg-emerald-500" : "bg-muted-foreground/50")}
+                  aria-hidden="true"
+                />
+                <span className="min-w-0">{lastUsed ? `${c.status.connected} ${ago(lastUsed, now, c.status)}` : c.status.none}</span>
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                onClick={() => void checkConnection()}
+                disabled={checking}
+                data-testid="mcp-check"
+              >
+                <RefreshCw className={cn("size-3.5", checking && "animate-spin")} aria-hidden="true" />
+                {c.status.check}
+              </Button>
+            </div>
+            <p className="mt-2 text-[13px] leading-snug text-muted-foreground" data-testid="mcp-try">
+              {`${c.status.tryIn} ${active.name}: ${c.status.tryText}`}
+            </p>
+          </div>
+
+          <p className="mt-4 border-t border-border pt-4 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-any-client">
             {c.anyClient}
           </p>
         </div>
@@ -662,3 +734,4 @@ function FormField({
     </label>
   );
 }
+

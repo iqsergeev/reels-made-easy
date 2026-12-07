@@ -101,6 +101,18 @@ describe("«Подключить MCP»", () => {
     expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer ТВОЙ_КЛЮЧ");
   });
 
+  it("connection status: none, then connected after «Проверить подключение»", async () => {
+    list.mockResolvedValueOnce({ ok: true, keys: [item] });
+    list.mockResolvedValueOnce({ ok: true, keys: [{ ...item, lastUsedAt: new Date(Date.now() - 5 * 60000).toISOString() }] });
+    wrap();
+    await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
+    expect(screen.getByTestId("mcp-status-text").textContent).toBe("Ещё не было запросов");
+    fireEvent.click(screen.getByTestId("mcp-tab-grok"));
+    expect(screen.getByTestId("mcp-try").textContent).toContain("Проверь в Grok: напиши «Покажи мой профиль xReels»");
+    fireEvent.click(screen.getByTestId("mcp-check"));
+    await waitFor(() => expect(screen.getByTestId("mcp-status-text").textContent).toBe("Подключено - последний запрос 5 мин назад"));
+  });
+
   it("Claude Code command uses the server URL and the key", () => {
     expect(mcpSnippet("K")).toBe('claude mcp add --transport http xreels https://xreels.one/mcp --header "Authorization: Bearer K"');
   });
