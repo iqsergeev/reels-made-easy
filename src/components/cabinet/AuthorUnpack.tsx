@@ -375,10 +375,6 @@ export function AuthorUnpack({
 
       {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
 
-      {state?.available && !state.started && (
-        <UnpackExtraSettings mode="invite" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
-      )}
-
       {/* 1. Интервью (над готовым профилем свёрнуто) */}
       {state?.available && collapsed && (
         <section className={cn(card, "mt-5 flex min-w-0 items-center justify-between gap-3")} data-testid="unpack-interview-collapsed">
@@ -522,6 +518,10 @@ export function AuthorUnpack({
             </button>
           )}
         </section>
+      )}
+
+      {state?.available && !state.started && (
+        <UnpackExtraSettings mode="invite" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
       )}
 
       {/* 2. Профиль */}

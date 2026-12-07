@@ -117,7 +117,7 @@ export function UnpackExtraSettings({
   const t = lang === "en" ? EN : RU;
   const { form, identityAvailable, loadFailed, saving, patch, patchUnpack, retry, submit } =
     useNicheCard(true, onSaved);
-  const [open, setOpen] = useState(mode === "invite");
+  const [open, setOpen] = useState(false);
 
   const hasManual = useMemo(
     () => Boolean(form && (hasNicheContent(form) || form.firstName.trim() || form.site.trim() || form.tone === "vy")),
