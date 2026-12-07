@@ -90,6 +90,8 @@ export function capVoiceReply(raw: string, cap = OKI_VOICE_REPLY_MAX): string {
   const cut = text.slice(0, cap + 1);
   const m = cut.match(/^[\s\S]{3,}[.!?…]/);
   return (m ? m[0].trim() : text.slice(0, cap).trim());
+}
+
 /** Решение по суточному лимиту: админ не упирается в персональную квоту; повтор той же реплики не списывается. */
 export type DailyVoiceDecision = "ok" | "limit" | "replay";
 
