@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, Copy, ExternalLink, KeyRound, LoaderCircle } from "lucide-react";
+import { ArrowUpRight, Check, Clock3, Copy, KeyRound, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { MCP_SERVER_URL, type ApiKeyItem } from "@/lib/api-keys";
@@ -8,11 +8,11 @@ import { cn } from "@/lib/utils";
 import { ChatGptIcon, ClaudeCodeIcon, ClaudeIcon, GrokIcon } from "./mcp-client-icons";
 
 /**
- * «Подключить MCP»: xReels как MCP-сервер в твоём ИИ-клиенте. Сверху hero с иконками клиентов,
- * ниже вкладки клиентов и карточки шагов (действие прибито к низу карточки), под ними - API-ключи.
- * Claude, ChatGPT и Grok подключаются по URL через OAuth (страница /oauth/authorize, вставка ключа),
- * Claude Code - командой с заголовком. Ключ показываем один раз сразу после создания.
- * Тёмная тема - карточки #2a2a2a на #1f1f1f, светлая - серые карточки кабинета; без фиолетового.
+ * «Подключить MCP» в языке кабинета: шапка с адресом сервера (копия в один клик),
+ * слева список сервисов строками (иконка, способ подключения), справа одна карточка
+ * с вертикальной лентой шагов. Claude, ChatGPT и Grok входят через окно xReels (OAuth,
+ * /oauth/authorize), Claude Code - командой, куда сразу подставляется новый ключ.
+ * Ниже - блок «API-ключи». Без фиолетового, «ты», только короткое тире.
  */
 type ClientId = "claude" | "chatgpt" | "claudecode" | "grok";
 const CLIENTS: ClientId[] = ["claude", "chatgpt", "claudecode", "grok"];
@@ -31,67 +31,89 @@ const CLIENT_LINK: Partial<Record<ClientId, string>> = {
 
 type StepAction = "url" | "link" | "key" | "command";
 type StepText = { title: string; text: string; action: StepAction; link?: string };
+type ClientText = { name: string; how: string; time: string; steps: StepText[] };
 
 const COPY = {
   ru: {
-    title: "xReels MCP для любого ИИ",
-    lead: "Управляй роликами, подложками и медиапланом прямо из любимого ИИ-инструмента.",
-    tabsLabel: "ИИ-клиент",
-    tabs: { claude: "Claude", chatgpt: "ChatGPT", claudecode: "Claude Code", grok: "Grok" } as Record<ClientId, string>,
-    steps: {
-      claude: [
-        { title: "Скопируй URL коннектора xReels", text: "Этот URL ты вставишь в Claude на следующем шаге", action: "url" },
-        {
-          title: "Открой Claude - Настройки - Коннекторы - Добавить свой коннектор",
-          text: "Кнопка ниже откроет claude.ai: добавь свой коннектор, назови его xReels и вставь URL",
-          action: "link",
-          link: "Добавить коннектор",
-        },
-        {
-          title: "Нажми Add и следуй инструкции",
-          text: "Claude покажет окно xReels: вставь API-ключ, созданный здесь, и запускай задачи прямо в чате Claude",
-          action: "key",
-        },
-      ],
-      chatgpt: [
-        { title: "Скопируй URL коннектора xReels", text: "Этот URL ты вставишь в ChatGPT на следующем шаге", action: "url" },
-        {
-          title: "Добавь xReels в разделе коннекторов",
-          text: "Нажми «Добавить» - «Свой MCP-сервер». Имя - xReels, URL - из шага 1, аутентификация - OAuth",
-          action: "link",
-          link: "Добавить плагин",
-        },
-        { title: "Подключи и вставь API-ключ", text: "Дальше вызывай xReels прямо в чате", action: "key" },
-      ],
-      claudecode: [
-        {
-          title: "Выполни команду в терминале",
-          text: "Команда ниже уже содержит URL коннектора и добавит xReels в Claude Code",
-          action: "command",
-        },
-        {
-          title: "Создай API-ключ и начни",
-          text: "Замени ТВОЙ_КЛЮЧ на созданный ключ и попроси Claude Code поработать с xReels",
-          action: "key",
-        },
-      ],
-      grok: [
-        { title: "Скопируй URL коннектора xReels", text: "Этот URL ты вставишь в Grok на следующем шаге", action: "url" },
-        {
-          title: "Открой Grok - Коннекторы - New Connector - Custom",
-          text: "Кнопка ниже откроет grok.com: создай свой коннектор, назови его xReels и вставь URL",
-          action: "link",
-          link: "Добавить коннектор",
-        },
-        {
-          title: "Войди и вставь API-ключ",
-          text: "Grok покажет окно xReels: вставь API-ключ, созданный здесь, и запускай задачи прямо в чате Grok",
-          action: "key",
-        },
-      ],
-    } as Record<ClientId, StepText[]>,
-    anyClient: "Подойдёт и любой другой MCP-совместимый клиент",
-    createKey: "Создать API-ключ",
+    title: "Подключи xReels к своему ассистенту",
+    lead: "Ролики, подложки и медиаплан - прямо из чата. Выбери сервис, и мы покажем, что нажать.",
+    urlLabel: "Адрес сервера",
+    listLabel: "Сервисы",
+    clients: {
+      claude: {
+        name: "Claude",
+        how: "Коннектор, вход через xReels",
+        time: "около минуты",
+        steps: [
+          { title: "Возьми адрес сервера", text: "Он понадобится в Claude. Копируй кнопкой в поле.", action: "url" },
+          {
+            title: "Добавь коннектор в Claude",
+            text: "В claude.ai: Настройки - Коннекторы - свой коннектор. Имя - xReels, адрес - из прошлого шага.",
+            action: "link",
+            link: "Открыть настройки Claude",
+          },
+          {
+            title: "Разреши доступ в окне xReels",
+            text: "После Add откроется наше окно: вставь ключ из этого раздела или подтверди вход. Дальше пиши задачи прямо в чат Claude.",
+            action: "key",
+          },
+        ],
+      },
+      chatgpt: {
+        name: "ChatGPT",
+        how: "Свой MCP-сервер, вход OAuth",
+        time: "около минуты",
+        steps: [
+          { title: "Возьми адрес сервера", text: "Он понадобится в ChatGPT. Копируй кнопкой в поле.", action: "url" },
+          {
+            title: "Заведи свой MCP-сервер в ChatGPT",
+            text: "В настройках коннекторов добавь свой MCP-сервер: имя xReels, адрес из прошлого шага, вход - OAuth.",
+            action: "link",
+            link: "Открыть настройки ChatGPT",
+          },
+          {
+            title: "Подтверди вход ключом",
+            text: "ChatGPT откроет окно xReels - вставь туда ключ. После этого xReels доступен прямо в чате.",
+            action: "key",
+          },
+        ],
+      },
+      claudecode: {
+        name: "Claude Code",
+        how: "Одна команда в терминале",
+        time: "полминуты",
+        steps: [
+          { title: "Создай ключ", text: "Он сразу встанет в команду ниже - ничего не нужно править руками.", action: "key" },
+          {
+            title: "Запусти команду в терминале",
+            text: "Она добавит xReels в Claude Code. Потом просто попроси Claude Code поработать с xReels.",
+            action: "command",
+          },
+        ],
+      },
+      grok: {
+        name: "Grok",
+        how: "Коннектор, вход через xReels",
+        time: "около минуты",
+        steps: [
+          { title: "Возьми адрес сервера", text: "Он понадобится в Grok. Копируй кнопкой в поле.", action: "url" },
+          {
+            title: "Добавь свой коннектор в Grok",
+            text: "На grok.com: Коннекторы - New Connector - Custom. Имя - xReels, адрес - из прошлого шага.",
+            action: "link",
+            link: "Открыть коннекторы Grok",
+          },
+          {
+            title: "Разреши доступ в окне xReels",
+            text: "Grok покажет наше окно: вставь ключ или подтверди вход - и управляй xReels из чата Grok.",
+            action: "key",
+          },
+        ],
+      },
+    } as Record<ClientId, ClientText>,
+    anyClient: "Другой клиент с поддержкой MCP тоже подойдёт: тот же адрес и заголовок Authorization: Bearer с ключом.",
+    createKey: "Создать ключ",
+    createKeyFor: "Создать ключ для",
     copy: "Скопировать",
     copied: "Скопировано",
     keysTitle: "API-ключи",
@@ -112,56 +134,77 @@ const COPY = {
     loading: "Загружаем…",
   },
   en: {
-    title: "xReels MCP for any AI",
-    lead: "Manage your reels, clips and media plan right from your favorite AI tool.",
-    tabsLabel: "AI client",
-    tabs: { claude: "Claude", chatgpt: "ChatGPT", claudecode: "Claude Code", grok: "Grok" } as Record<ClientId, string>,
-    steps: {
-      claude: [
-        { title: "Copy the xReels connector URL", text: "You will paste this URL into Claude in the next step", action: "url" },
-        {
-          title: "Open Claude - Settings - Connectors - Add custom connector",
-          text: "The button below opens claude.ai: add a custom connector, name it xReels and paste the URL",
-          action: "link",
-          link: "Add connector",
-        },
-        {
-          title: "Click Add and follow the instructions",
-          text: "Claude will show the xReels window: paste the API key created here and run tasks right in the Claude chat",
-          action: "key",
-        },
-      ],
-      chatgpt: [
-        { title: "Copy the xReels connector URL", text: "You will paste this URL into ChatGPT in the next step", action: "url" },
-        {
-          title: "Add xReels in the connectors section",
-          text: "Click «Add» - «Custom MCP server». Name - xReels, URL - from step 1, authentication - OAuth",
-          action: "link",
-          link: "Add plugin",
-        },
-        { title: "Connect and paste the API key", text: "Then call xReels right in the chat", action: "key" },
-      ],
-      claudecode: [
-        { title: "Run the command in your terminal", text: "The command below already contains the connector URL and adds xReels to Claude Code", action: "command" },
-        { title: "Create an API key and start", text: "Replace YOUR_KEY with the created key and ask Claude Code to work with xReels", action: "key" },
-      ],
-      grok: [
-        { title: "Copy the xReels connector URL", text: "You will paste this URL into Grok in the next step", action: "url" },
-        {
-          title: "Open Grok - Connectors - New Connector - Custom",
-          text: "The button below opens grok.com: create a custom connector, name it xReels and paste the URL",
-          action: "link",
-          link: "Add connector",
-        },
-        {
-          title: "Sign in and paste the API key",
-          text: "Grok will show the xReels window: paste the API key created here and run tasks right in the Grok chat",
-          action: "key",
-        },
-      ],
-    } as Record<ClientId, StepText[]>,
-    anyClient: "Any other MCP-compatible client works too",
-    createKey: "Create API key",
+    title: "Connect xReels to your assistant",
+    lead: "Reels, clips and media plan - right from the chat. Pick a service and we will show what to click.",
+    urlLabel: "Server URL",
+    listLabel: "Services",
+    clients: {
+      claude: {
+        name: "Claude",
+        how: "Connector, sign in via xReels",
+        time: "about a minute",
+        steps: [
+          { title: "Grab the server URL", text: "You will need it in Claude. Copy it with the button in the field.", action: "url" },
+          {
+            title: "Add a connector in Claude",
+            text: "In claude.ai: Settings - Connectors - custom connector. Name - xReels, URL - from the previous step.",
+            action: "link",
+            link: "Open Claude settings",
+          },
+          {
+            title: "Allow access in the xReels window",
+            text: "After Add our window opens: paste a key from this section or confirm sign-in. Then write tasks right in the Claude chat.",
+            action: "key",
+          },
+        ],
+      },
+      chatgpt: {
+        name: "ChatGPT",
+        how: "Custom MCP server, OAuth sign-in",
+        time: "about a minute",
+        steps: [
+          { title: "Grab the server URL", text: "You will need it in ChatGPT. Copy it with the button in the field.", action: "url" },
+          {
+            title: "Add a custom MCP server in ChatGPT",
+            text: "In connector settings add your own MCP server: name xReels, URL from the previous step, sign-in - OAuth.",
+            action: "link",
+            link: "Open ChatGPT settings",
+          },
+          { title: "Confirm with your key", text: "ChatGPT opens the xReels window - paste your key. Then xReels works right in the chat.", action: "key" },
+        ],
+      },
+      claudecode: {
+        name: "Claude Code",
+        how: "One terminal command",
+        time: "half a minute",
+        steps: [
+          { title: "Create a key", text: "It goes straight into the command below - no manual edits.", action: "key" },
+          { title: "Run the command in your terminal", text: "It adds xReels to Claude Code. Then just ask Claude Code to work with xReels.", action: "command" },
+        ],
+      },
+      grok: {
+        name: "Grok",
+        how: "Connector, sign in via xReels",
+        time: "about a minute",
+        steps: [
+          { title: "Grab the server URL", text: "You will need it in Grok. Copy it with the button in the field.", action: "url" },
+          {
+            title: "Add a custom connector in Grok",
+            text: "On grok.com: Connectors - New Connector - Custom. Name - xReels, URL - from the previous step.",
+            action: "link",
+            link: "Open Grok connectors",
+          },
+          {
+            title: "Allow access in the xReels window",
+            text: "Grok shows our window: paste a key or confirm sign-in - and manage xReels from the Grok chat.",
+            action: "key",
+          },
+        ],
+      },
+    } as Record<ClientId, ClientText>,
+    anyClient: "Any other MCP client works too: same URL and an Authorization: Bearer header with your key.",
+    createKey: "Create key",
+    createKeyFor: "Create key for",
     copy: "Copy",
     copied: "Copied",
     keysTitle: "API keys",
@@ -319,7 +362,8 @@ export function McpConnect() {
   }
 
   const snippet = mcpSnippet(fresh ?? KEY_PLACEHOLDER[lang]);
-  const steps = c.steps[client];
+  const active = c.clients[client];
+  const ActiveIcon = CLIENT_ICON[client];
 
   function action(step: StepText) {
     if (step.action === "url") {
@@ -334,8 +378,8 @@ export function McpConnect() {
     }
     if (step.action === "command") {
       return (
-        <div className={field}>
-          <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-1 font-mono text-[12.5px] leading-relaxed" data-testid="mcp-snippet">
+        <div className={cn(field, "h-auto items-start py-1")}>
+          <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-2 font-mono text-[12.5px] leading-relaxed" data-testid="mcp-snippet">
             {snippet}
           </pre>
           <CopyIcon text={snippet} label={c.copy} done={c.copied} testId="mcp-copy-snippet" />
@@ -348,100 +392,133 @@ export function McpConnect() {
           href={CLIENT_LINK[client]}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-foreground/25 text-[14px] font-semibold text-foreground transition-colors hover:bg-foreground/5"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg px-1 text-[14px] font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 transition-colors hover:decoration-foreground"
           data-testid="mcp-open-client"
         >
           {step.link}
-          <ExternalLink className="size-4" aria-hidden="true" />
+          <ArrowUpRight className="size-4" aria-hidden="true" />
         </a>
       );
     }
     return (
-      <button
+      <Button
         type="button"
+        variant="hero"
         onClick={() => void create()}
         disabled={busy}
-        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#FFF04D] text-[14px] font-semibold text-[#111111] transition-colors hover:bg-[#f5e53f] disabled:opacity-70"
+        className="h-11 rounded-xl px-5"
         data-testid="mcp-create-key"
       >
         {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <KeyRound className="size-4" aria-hidden="true" />}
-        {c.createKey}
-      </button>
+        {`${c.createKeyFor} ${active.name}`}
+      </Button>
     );
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1040px] space-y-4 overflow-x-hidden" data-testid="mcp-section">
-      <header className="px-2 pb-2 pt-4 text-center" data-testid="mcp-hero">
-        <ClientFan />
-        <h2 id="mcp-title" className="mx-auto mt-6 max-w-[640px] text-[26px] font-bold leading-tight tracking-tight sm:text-[34px]">
-          {c.title}
-        </h2>
-        <p className="mx-auto mt-2 max-w-[440px] text-[15px] leading-snug text-muted-foreground">{c.lead}</p>
+    <div className="mx-auto w-full min-w-0 max-w-[1000px] space-y-4 overflow-x-hidden" data-testid="mcp-section">
+      <header className={cn(card, "flex min-w-0 flex-col gap-4 md:flex-row md:items-end md:justify-between")} data-testid="mcp-hero">
+        <div className="min-w-0">
+          <h2 id="mcp-title" className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]">
+            {c.title}
+          </h2>
+          <p className="mt-1.5 max-w-[460px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
+        </div>
+        <div className="min-w-0 md:w-[300px] md:shrink-0">
+          <p className="mb-1 text-[12px] font-medium uppercase tracking-wide text-muted-foreground">{c.urlLabel}</p>
+          <div className={field}>
+            <code className="min-w-0 flex-1 truncate font-mono text-[13px]">{MCP_SERVER_URL}</code>
+            <CopyIcon text={MCP_SERVER_URL} label={c.copy} done={c.copied} testId="mcp-copy-url-top" />
+          </div>
+        </div>
       </header>
 
-      <section className="min-w-0 rounded-3xl border border-border bg-card p-3 sm:p-4 dark:bg-muted" aria-labelledby="mcp-title" data-testid="mcp-card">
-        <div role="tablist" aria-label={c.tabsLabel} className="flex min-w-0 flex-wrap gap-2">
+      <section className="grid min-w-0 gap-4 md:grid-cols-[260px_minmax(0,1fr)]" aria-labelledby="mcp-title" data-testid="mcp-card">
+        <div role="tablist" aria-label={c.listLabel} aria-orientation="vertical" className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-1 md:content-start">
           {CLIENTS.map((id) => {
             const Icon = CLIENT_ICON[id];
+            const on = client === id;
             return (
               <button
                 key={id}
                 type="button"
                 role="tab"
-                aria-selected={client === id}
+                aria-selected={on}
                 data-testid={`mcp-tab-${id}`}
                 onClick={() => setClient(id)}
                 className={cn(
-                  "inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-[13.5px] font-medium transition-colors",
-                  client === id
-                    ? "bg-background text-foreground shadow-sm dark:bg-[#3a3a3a]"
-                    : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
+                  "flex min-w-0 items-center gap-3 rounded-xl border p-2.5 text-left transition-colors",
+                  on
+                    ? "border-foreground/70 bg-card dark:bg-muted"
+                    : "border-border bg-transparent hover:bg-muted/60",
                 )}
               >
-                <Icon className="size-4" />
-                {c.tabs[id]}
+                <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted dark:bg-[#2a2a2a]">
+                  <Icon className="size-5 text-foreground" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-semibold">{c.clients[id].name}</span>
+                  <span className="hidden truncate text-[12px] text-muted-foreground sm:block">{c.clients[id].how}</span>
+                </span>
+                {on && <Check className="hidden size-4 shrink-0 md:block" aria-hidden="true" />}
               </button>
             );
           })}
         </div>
 
-        <ol
-          role="tabpanel"
-          data-testid="mcp-steps"
-          className={cn("mt-3 grid min-w-0 gap-3", steps.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2")}
-        >
-          {steps.map((step, i) => (
-            <li key={`${client}-${i}`} className="flex min-w-0 flex-col rounded-2xl bg-muted p-4 dark:bg-[#2a2a2a]" data-testid="mcp-step">
-              <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full border border-foreground/30 text-[13px] font-semibold">
-                {i + 1}
-              </span>
-              <p className="mt-3 text-[15px] font-semibold leading-snug text-foreground">{step.title}</p>
-              <p className="mt-1.5 text-[13.5px] leading-snug text-muted-foreground">{step.text}</p>
-              <div className="mt-auto min-w-0 pt-4">{action(step)}</div>
-            </li>
-          ))}
-        </ol>
-
-        {fresh && (
-          <div id="mcp-fresh" className="mt-3 min-w-0 scroll-mt-20 rounded-2xl bg-muted p-4 dark:bg-[#2a2a2a]" data-testid="api-key-fresh">
-            <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">{c.newKeyHint}</p>
-            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
-              <code className={cn(code, "flex-1 bg-background")} data-testid="api-key-value">
-                {fresh}
-              </code>
-              <CopyButton text={fresh} label={c.copy} done={c.copied} testId="api-key-copy" />
+        <div role="tabpanel" className={cn(card, "min-w-0")} data-testid="mcp-panel">
+          <div className="flex min-w-0 items-center gap-3 border-b border-border pb-4">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted dark:bg-[#2a2a2a]">
+              <ActiveIcon className="size-5 text-foreground" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[16px] font-semibold">{active.name}</p>
+              <p className="truncate text-[13px] text-muted-foreground">{active.how}</p>
             </div>
-            <Button type="button" variant="ghost" size="sm" className="mt-2 rounded-full" onClick={() => setFresh(null)}>
-              {c.hide}
-            </Button>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] text-muted-foreground dark:bg-[#2a2a2a]">
+              <Clock3 className="size-3.5" aria-hidden="true" />
+              {active.time}
+            </span>
           </div>
-        )}
 
-        <p className="mt-3 pb-1 text-center text-[13px] text-muted-foreground" data-testid="mcp-any-client">
-          {c.anyClient}
-        </p>
+          <ol className="relative mt-4 min-w-0" data-testid="mcp-steps">
+            {active.steps.map((step, i) => {
+              const last = i === active.steps.length - 1;
+              return (
+                <li key={`${client}-${i}`} className="relative flex min-w-0 gap-3.5 pb-6 last:pb-0" data-testid="mcp-step">
+                  {!last && <span className="absolute bottom-0 left-[13px] top-8 w-px bg-border" aria-hidden="true" />}
+                  <span className="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground text-[13px] font-semibold text-background">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <p className="text-[15px] font-semibold leading-snug">{step.title}</p>
+                    <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">{step.text}</p>
+                    <div className="mt-2.5 min-w-0">{action(step)}</div>
+                    {step.action === "key" && fresh && (
+                      <div id="mcp-fresh" className="mt-3 min-w-0 scroll-mt-20 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]" data-testid="api-key-fresh">
+                        <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>
+                        <p className="mt-0.5 text-[13px] text-muted-foreground">{c.newKeyHint}</p>
+                        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+                          <code className={cn(code, "flex-1 bg-background")} data-testid="api-key-value">
+                            {fresh}
+                          </code>
+                          <CopyButton text={fresh} label={c.copy} done={c.copied} testId="api-key-copy" />
+                        </div>
+                        <Button type="button" variant="ghost" size="sm" className="mt-2 rounded-full" onClick={() => setFresh(null)}>
+                          {c.hide}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <p className="mt-5 border-t border-border pt-4 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-any-client">
+            {c.anyClient}
+          </p>
+        </div>
       </section>
 
       <section id="mcp-keys" className={cn(card, "scroll-mt-20")} aria-labelledby="mcp-keys-title" data-testid="api-keys">
@@ -514,30 +591,3 @@ export function McpConnect() {
 
 const field =
   "flex h-11 min-w-0 items-center gap-1 rounded-xl border border-border bg-background pl-3 pr-1 text-foreground dark:border-white/10 dark:bg-[#1f1f1f]";
-
-/** Веер плиток с иконками ИИ-клиентов, в центре - xReels. */
-function ClientFan() {
-  const tiles: { key: string; node: ReactNode; rot: number; y: number }[] = [
-    { key: "chatgpt", node: <ChatGptIcon className="size-7 text-foreground" />, rot: -14, y: 14 },
-    { key: "claude", node: <ClaudeIcon className="size-7" />, rot: -7, y: 4 },
-    { key: "xreels", node: <img src="/favicon.svg" alt="xReels" className="size-full rounded-[18px]" />, rot: 0, y: 0 },
-    { key: "grok", node: <GrokIcon className="size-7 text-foreground" />, rot: 7, y: 4 },
-    { key: "claudecode", node: <ClaudeCodeIcon className="size-7" />, rot: 14, y: 14 },
-  ];
-  return (
-    <div className="flex items-end justify-center" aria-hidden="true">
-      {tiles.map((t) => (
-        <span
-          key={t.key}
-          style={{ transform: `translateY(${t.y}px) rotate(${t.rot}deg)` }}
-          className={cn(
-            "-mx-1 inline-flex shrink-0 items-center justify-center border border-border bg-background shadow-sm dark:border-white/10 dark:bg-[#2a2a2a]",
-            t.key === "xreels" ? "relative z-10 size-[76px] overflow-hidden rounded-[20px] p-0" : "size-14 rounded-2xl sm:size-16",
-          )}
-        >
-          {t.node}
-        </span>
-      ))}
-    </div>
-  );
-}

@@ -25,40 +25,40 @@ const item = { id: "11111111-1111-4111-8111-111111111111", name: "Ноутбук
 const stepTitles = () => screen.getAllByTestId("mcp-step").map((li) => li.querySelector("p")?.textContent);
 
 describe("«Подключить MCP»", () => {
-  it("hero, 4 client tabs and the template steps", async () => {
+  it("header, 4 services and the step timeline", async () => {
     list.mockResolvedValue({ ok: true, keys: [item] });
     wrap();
-    expect(screen.getByRole("heading", { name: "xReels MCP для любого ИИ" })).toBeTruthy();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Claude", "ChatGPT", "Claude Code", "Grok"]);
+    expect(screen.getByRole("heading", { name: "Подключи xReels к своему ассистенту" })).toBeTruthy();
+    expect(screen.getAllByRole("tab").map((t) => t.querySelector("span span")?.textContent)).toEqual(["Claude", "ChatGPT", "Claude Code", "Grok"]);
     // Claude: 3 карточки, URL, ссылка на коннекторы, жёлтая кнопка.
     expect(stepTitles()).toEqual([
-      "Скопируй URL коннектора xReels",
-      "Открой Claude - Настройки - Коннекторы - Добавить свой коннектор",
-      "Нажми Add и следуй инструкции",
+      "Возьми адрес сервера",
+      "Добавь коннектор в Claude",
+      "Разреши доступ в окне xReels",
     ]);
     expect(screen.getByTestId("mcp-url").textContent).toBe("https://xreels.one/mcp");
     expect(screen.getByTestId("mcp-open-client").getAttribute("href")).toBe("https://claude.ai/settings/connectors");
-    expect(screen.getByTestId("mcp-open-client").textContent).toBe("Добавить коннектор");
-    expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать API-ключ");
+    expect(screen.getByTestId("mcp-open-client").textContent).toBe("Открыть настройки Claude");
+    expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать ключ для Claude");
     // ChatGPT
     fireEvent.click(screen.getByTestId("mcp-tab-chatgpt"));
-    expect(stepTitles()).toEqual(["Скопируй URL коннектора xReels", "Добавь xReels в разделе коннекторов", "Подключи и вставь API-ключ"]);
-    expect(screen.getByTestId("mcp-open-client").textContent).toBe("Добавить плагин");
+    expect(stepTitles()).toEqual(["Возьми адрес сервера", "Заведи свой MCP-сервер в ChatGPT", "Подтверди вход ключом"]);
+    expect(screen.getByTestId("mcp-open-client").textContent).toBe("Открыть настройки ChatGPT");
     // Claude Code: 2 карточки и команда
     fireEvent.click(screen.getByTestId("mcp-tab-claudecode"));
-    expect(stepTitles()).toEqual(["Выполни команду в терминале", "Создай API-ключ и начни"]);
+    expect(stepTitles()).toEqual(["Создай ключ", "Запусти команду в терминале"]);
     expect(screen.getByTestId("mcp-snippet").textContent).toBe(mcpSnippet("ТВОЙ_КЛЮЧ"));
     // Grok
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
     expect(screen.getAllByTestId("mcp-step")).toHaveLength(3);
     expect(screen.getByTestId("mcp-open-client").getAttribute("href")).toBe("https://grok.com/connectors");
-    expect(screen.getByTestId("mcp-any-client").textContent).toBe("Подойдёт и любой другой MCP-совместимый клиент");
+    expect(screen.getByTestId("mcp-any-client").textContent).toContain("Другой клиент с поддержкой MCP тоже подойдёт");
     await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
     expect(document.body.textContent).not.toContain("—");
     expect(document.body.textContent).not.toMatch(/(^|[^а-яё])вы([^а-яё]|$)/i);
   });
 
-  it("yellow button creates a key, shows it once, revokes from the list", async () => {
+  it("main button creates a key, shows it once, revokes from the list", async () => {
     list.mockResolvedValue({ ok: true, keys: [] });
     create.mockResolvedValue({ ok: true, key: "xr_" + "a".repeat(43), item });
     revoke.mockResolvedValue({ ok: true });
