@@ -18,7 +18,7 @@ import {
   type WorkshopDraftRow,
 } from "./workshop-drafts";
 import { joinScenarioText, SCENARIO_SAMPLES_MIN } from "./scenario-samples";
-import { scenarioNoNicheNote } from "./author-unpack";
+import { kitCaption, kitComplete } from "./author-unpack";
 
 const briefSchema = z.object({
   niche: z.enum(NICHE_IDS).nullable(),
@@ -47,6 +47,8 @@ export type WorkshopScenarioState = {
   samplesOk: boolean;
   /** Профиль собран экспресс-распаковкой: сценарии идут с припиской про нишу. */
   draft?: boolean;
+  /** У профиля-черновика есть набор экспресса: тексты на подложку берутся из него. */
+  kit?: boolean;
 };
 
 /** Сценарные открываются после подтверждённого профиля в «Распаковке»; образцы нужны, чтобы тексты можно было написать. */
@@ -69,7 +71,7 @@ export const getWorkshopScenario = createServerFn({ method: "POST" })
       const enabled = Boolean(
         (profile.data as { workshop_scenario?: boolean } | null)?.workshop_scenario,
       );
-      return { available, enabled: available && enabled, unpacked, samplesOk, draft: Boolean(author?.draft) };
+      return { available, enabled: available && enabled, unpacked, samplesOk, draft: Boolean(author?.draft), kit: Boolean(author?.draft && kitComplete(author.kit)) };
     } catch {
       return { available: false, enabled: false, unpacked: false, samplesOk: false };
     }
@@ -172,7 +174,8 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       return { ok: false, error: "Не удалось подтвердить владельца подложки." };
     }
     const unbound = data.allowUnbound === true;
-    let authorDraft = false;
+    /** Результат экспресса: тексты на подложку, хуки и призыв - подставляем в заготовки «Цеха». */
+    let kit: import("./author-unpack").ExpressKit | null = null;
     if (!unbound) {
       const { requireUnpack } = await import("./unpack.server");
       const blocked = await requireUnpack(userId, data.brief.lang);
@@ -183,7 +186,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       if (!author) {
         return { ok: false, error: unpackScenarioError(data.brief.lang), unpackRequired: true };
       }
-      authorDraft = Boolean(author.draft);
+      if (author.draft && kitComplete(author.kit)) kit = author.kit;
     }
     const db = await admin();
     const { count } = await db
@@ -198,12 +201,24 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       };
     }
     const { generateSampleScenarios } = await import("./scenario-samples.server");
-    let items: { paragraphs: string[]; caption: string }[];
+    let items: { paragraphs: string[]; caption: string; fromKit?: boolean }[];
     try {
-      items = await generateSampleScenarios(
-        await scenarioBrief(userId, data.brief, db),
-        data.items.length,
-      );
+      const fromKit = Math.min(kit?.stories.length ?? 0, data.items.length);
+      const rest =
+        data.items.length > fromKit
+          ? await generateSampleScenarios(
+              await scenarioBrief(userId, data.brief, db),
+              data.items.length - fromKit,
+            )
+          : [];
+      items = [
+        ...Array.from({ length: fromKit }, (_, i) => ({
+          paragraphs: kit!.stories[i]!.paragraphs,
+          caption: kitCaption(kit!, i),
+          fromKit: true,
+        })),
+        ...rest,
+      ];
     } catch (e) {
       console.error(
         "scenario drafts generation failed",
@@ -211,20 +226,22 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       );
       return { ok: false, error: GENERATE_ERROR };
     }
-    const disclaimer = unbound || authorDraft ? scenarioNoNicheNote(data.brief.lang) : "";
-    const rows = data.items.map((it, i) => ({
+    // Приписка про нишу - служебная: она живёт в серой плашке «Цеха», в описание ролика не попадает.
+    const rows = data.items.map((it, i) => {
+      return {
       user_id: userId,
       object_path: it.path,
       file_name: it.name,
       file_size: it.size,
       content_type: it.contentType,
       hook_text: joinScenarioText(items[i]!.paragraphs),
-      caption: disclaimer ? (items[i]!.caption ? `${disclaimer} ${items[i]!.caption}` : disclaimer) : items[i]!.caption,
+      caption: items[i]!.caption,
       code_word: "",
       code_word_reward: "",
       reel_style: "scenario",
       autofill_done: true,
-    }));
+      };
+    });
     const { error } = await db.from("workshop_drafts").insert(rows);
     if (error) {
       console.error("scenario drafts insert failed", error.message);
@@ -276,22 +293,11 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
       } catch {
         return { ok: false, error: GENERATE_ERROR };
       }
-      // Приписка про нишу (профиль-черновик или сборка без распаковки) остаётся и у нового текста.
-      const note = scenarioNoNicheNote(data.brief.lang);
-      const noteRu = scenarioNoNicheNote("ru");
-      const hadNote = Boolean(current.caption && (current.caption.startsWith(note) || current.caption.startsWith(noteRu)));
-      const draftProfile = hadNote
-        ? true
-        : await import("./author-unpack.server")
-            .then((m) => m.loadConfirmedAuthorProfile(context.userId, db))
-            .then((a) => Boolean(a?.draft))
-            .catch(() => false);
-      const noteLead = hadNote || draftProfile ? note : "";
       const { data: updated, error } = await db
         .from("workshop_drafts")
         .update({
           hook_text: joinScenarioText(item.paragraphs),
-          caption: noteLead ? `${noteLead} ${item.caption}`.trim() : item.caption,
+          caption: item.caption,
           last_error: null,
           updated_at: new Date().toISOString(),
         })

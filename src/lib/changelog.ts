@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.288",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "После быстрой «Распаковки» OKI пишет не готовые сценарии, а набор для роликов: сценарные хуки-заголовки с коротким описанием, текст на подложку из твоих слов и призыв к действию на твою страницу",
+        "Текст и призыв из набора сами подставляются в сценарные заготовки «Цеха», а глубокие сценарии открываются после полной распаковки",
+        "Служебная приписка «без привязки к нише» больше не попадает в описание ролика - она показывается серой плашкой в «Цехе», а из ещё не опубликованных описаний убрана",
+      ],
+      en: [
+        "After quick Unpacking OKI no longer writes ready scripts but a kit for your reels: hook titles with a short description, clip text made of your words and a call to action for your page",
+        "The kit's text and call to action fill into the Workshop's story drafts on their own, and deep scripts open after full unpacking",
+        "The note about stories \"not tied to a niche\" no longer lands in the reel caption - it shows as a gray plate in the Workshop and is removed from unpublished captions",
+      ],
+    },
+  },
+  {
     version: "1.287",
     date: "2026-12-07",
     bullets: {

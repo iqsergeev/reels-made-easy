@@ -198,6 +198,7 @@ export function WorkshopDrafts({
   const [scenarioUnbound, setScenarioUnbound] = useState(false);
   /** Профиль из экспресс-распаковки - черновик: сценарии идут с припиской про нишу. */
   const [scenarioDraft, setScenarioDraft] = useState(false);
+  const [scenarioKit, setScenarioKit] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Подобрать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
 
@@ -211,6 +212,7 @@ export function WorkshopDrafts({
         setScenarioAvailable(res.available || unbound);
         setScenarioUnpacked(res.unpacked);
         setScenarioDraft(Boolean(res.unpacked && res.draft));
+        setScenarioKit(Boolean(res.unpacked && res.draft && res.kit));
         setScenarioOn((res.available || unbound) && (res.enabled || unbound));
       })
       .catch(() => undefined);
@@ -690,7 +692,9 @@ export function WorkshopDrafts({
               className="mt-2 flex min-w-0 flex-col gap-2"
               data-testid="workshop-scenario-draft-note"
             >
-              <p className="min-w-0 text-xs text-muted-foreground">{f.typeScenarioUnbound}</p>
+              <p className="min-w-0 text-xs text-muted-foreground">
+                {scenarioKit ? f.typeScenarioKit : f.typeScenarioUnbound}
+              </p>
               {onOpenUnpack ? (
                 <button
                   type="button"
@@ -886,6 +890,15 @@ export function WorkshopDrafts({
                   </Button>
                 )}
               </div>
+              {unbuilt.some((d) => d.style === "scenario") &&
+                (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
+                  <p
+                    className="mt-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground"
+                    data-testid="workshop-drafts-niche-note"
+                  >
+                    {f.typeScenarioUnbound}
+                  </p>
+                )}
               {reviewNote > 0 && !failedDrafts && (
                 <p
                   className="mt-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"

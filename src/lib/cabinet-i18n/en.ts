@@ -2033,6 +2033,8 @@ export const en: CabinetDict = {
     toUnpack: "Go to Unpacking",
     typeScenarioUnbound:
       "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking.",
+    typeScenarioKit:
+      "We take the texts for the clips from your quick kit - they are made of your own words. It gets deeper and more precise after full unpacking.",
     assembleUnbound: "Build story reels without unpacking",
     step3Title: "Build",
     build: "Approve and build",
