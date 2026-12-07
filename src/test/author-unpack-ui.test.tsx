@@ -393,9 +393,16 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     );
     renderPage();
     expect(await screen.findByTestId("unpack-kit")).toBeTruthy();
-    expect(screen.getByTestId("unpack-kit-hooks").textContent).toContain("Почему ты не худеешь");
-    expect(screen.getByTestId("unpack-kit-stories").textContent).toContain("Я тренер");
-    expect(screen.getByTestId("unpack-kit-cta").textContent).toContain("СТАРТ");
+    // Списков и кнопок «Скопировать» нет: хуки, текст и призыв сами идут в ролики.
+    expect(screen.getByTestId("unpack-kit-line").textContent).toContain("сами подставятся");
+    expect(screen.queryByTestId("unpack-kit-hooks")).toBeNull();
+    expect(screen.queryByTestId("unpack-kit-stories")).toBeNull();
+    expect(screen.queryByTestId("unpack-kit-cta")).toBeNull();
+    expect(screen.getByTestId("author-unpack").textContent).not.toContain("Почему ты не худеешь");
+    expect(screen.queryByText("Скопировать")).toBeNull();
+    // Шаги: только «Интервью» и «Профиль».
+    expect(screen.getByTestId("author-unpack").querySelectorAll("ol > li")).toHaveLength(2);
+    expect(screen.getByTestId("author-unpack").textContent).not.toContain("Сценарии");
     expect(screen.queryByTestId("unpack-scenarios")).toBeNull();
     expect(screen.queryByTestId("unpack-generate")).toBeNull();
     expect(screen.getByTestId("unpack-deep-line")).toBeTruthy();

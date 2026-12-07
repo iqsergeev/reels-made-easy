@@ -26,6 +26,7 @@ import {
   type OnbState,
 } from "./onboarding-chat";
 import { isCasualChat, isHelpIntent, isIdentityQuestion } from "./cabinet-help";
+import { dailyLimitMessage, type LimitLang } from "./daily-limit";
 import {
   cleanHelpTurn,
   parseHelpTurns,
@@ -125,13 +126,13 @@ function today(): string {
 }
 
 /** Тот же дневной лимит 15 вызовов, что у генераций в чате: считает вопрос помощника. */
-export async function consumeOnboardingAiCall(userId: string): Promise<{ ok: true } | { ok: false; error: string; transient?: true }> {
+export async function consumeOnboardingAiCall(userId: string, lang: LimitLang = "ru"): Promise<{ ok: true } | { ok: false; error: string; transient?: true }> {
   try {
     const loaded = await loadRow(userId);
     if (loaded.missing) return { ok: false, error: "Чат пока недоступен." };
     const quota = takeAiCall(loaded.row);
     if (!quota.ok)
-      return { ok: false, error: "На сегодня лимит вопросов исчерпан - 15 в день. Попробуй завтра." };
+      return { ok: false, error: dailyLimitMessage("questions", lang) };
     const state = parseOnboardingState(loaded.row?.state);
     await saveRow(userId, {
       state,
@@ -473,9 +474,7 @@ export async function runOnboardingAct(
             const quota = takeAiCall(row);
             if (!quota.ok)
               return fail(
-                en
-                  ? "Daily limit reached. Try tomorrow."
-                  : "На сегодня лимит генераций исчерпан. Попробуй завтра.",
+                dailyLimitMessage("generations", en ? "en" : "ru"),
                 "limit",
                 state,
               );
@@ -520,9 +519,7 @@ export async function runOnboardingAct(
           const quota = takeAiCall(row);
           if (!quota.ok)
             return fail(
-              en
-                ? "Daily limit reached. Try tomorrow or skip this step."
-                : "На сегодня лимит разборов исчерпан. Пропусти шаг или попробуй завтра.",
+              dailyLimitMessage("breakdowns", en ? "en" : "ru", { skip: true }),
               "limit",
               state,
             );
@@ -562,9 +559,7 @@ export async function runOnboardingAct(
           const quota = takeAiCall(row);
           if (!quota.ok)
             return fail(
-              en
-                ? "Daily limit reached. Try tomorrow."
-                : "На сегодня лимит генераций исчерпан. Попробуй завтра.",
+              dailyLimitMessage("generations", en ? "en" : "ru"),
               "limit",
               state,
             );
@@ -600,9 +595,7 @@ export async function runOnboardingAct(
           const quota = takeAiCall(row);
           if (!quota.ok)
             return fail(
-              en
-                ? "Daily limit reached. Try tomorrow."
-                : "На сегодня лимит уточнений исчерпан. Попробуй завтра.",
+              dailyLimitMessage("clarifications", en ? "en" : "ru"),
               "limit",
               state,
             );
@@ -648,7 +641,7 @@ export async function runOnboardingAct(
           const quota = takeAiCall(row);
           if (!quota.ok)
             return fail(
-              en ? "Daily limit reached. Try tomorrow." : "На сегодня лимит исчерпан. Попробуй завтра.",
+              dailyLimitMessage("any", en ? "en" : "ru"),
               "limit",
               state,
             );

@@ -225,7 +225,7 @@ export const analyzeUnpack = createServerFn({ method: "POST" })
       };
     }
     const { consumeOnboardingAiCall } = await import("./onboarding-chat.functions");
-    const quota = await consumeOnboardingAiCall(context.userId);
+    const quota = await consumeOnboardingAiCall(context.userId, data.lang === "en" ? "en" : "ru");
     if (!quota.ok) return { ok: false, code: "limit", error: quota.error };
     const { saveUnpackRow, synthesizeUnpack } = await import("./unpack.server");
     await saveUnpackRow(context.userId, { answers });

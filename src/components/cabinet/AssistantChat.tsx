@@ -38,6 +38,7 @@ import { CharCounter } from "./CharCounter";
 import { COMPOSER_BTN, COMPOSER_FRAME_PAD, COMPOSER_SEND } from "@/lib/composer-buttons";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
+import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useLang } from "@/lib/i18n";
 import { getPayMethod } from "@/lib/lava-methods";
@@ -598,6 +599,19 @@ export function AssistantChat({
                       onOpen={onOpenSection}
                     />
                   </BotBubble>
+                )}
+                {turn.answer.kind === "text" && isDailyLimitMessage(turn.answer.text) && (
+                  <div className="min-w-0 space-y-2 pl-10" data-testid="chat-limit-mcp">
+                    <p className="text-[14px] text-muted-foreground">{A.mcpLimitLine}</p>
+                    <button
+                      type="button"
+                      data-testid="chat-limit-mcp-button"
+                      onClick={() => onOpenSection?.("mcp")}
+                      className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90"
+                    >
+                      {A.mcpButton}
+                    </button>
+                  </div>
                 )}
                 {turn.answer.kind === "cards" && (
                   <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
