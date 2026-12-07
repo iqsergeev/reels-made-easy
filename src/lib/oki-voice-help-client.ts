@@ -10,7 +10,12 @@ type HelpRes = HelpOk | HelpFail;
 
 type AskArgs = {
   question: string;
-  context: { section: string; calendarDay?: string | null };
+  context: {
+    section: string;
+    calendarDay?: string | null;
+    /** Активный аккаунт в контексте «Чата» (null - «Без аккаунта»). */
+    chatAccount?: { platform: string; username: string } | null;
+  };
   turn?: { id: string; at: number; section?: string; keep?: boolean };
   voice?: boolean;
   autoPlayToken?: string;

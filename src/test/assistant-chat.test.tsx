@@ -236,23 +236,11 @@ describe("стартовый экран чата", () => {
     expect(screen.queryByTestId("assistant-start-plan")).toBeNull();
   });
 
-  it("пример печатается по буквам, а при фокусе анимация останавливается", () => {
-    vi.useFakeTimers();
-    try {
-      wrap({ initialTurns: [] });
-      for (let i = 0; i < 8; i++) {
-        act(() => {
-          vi.advanceTimersByTime(46);
-        });
-      }
-      const part = screen.getByTestId("assistant-typing").textContent ?? "";
-      expect(part.length).toBeGreaterThan(3);
-      expect(ru.assistantChat.start.examples[0]?.startsWith(part.replace(/\u00a0/g, "").trim().slice(0, 4))).toBe(true);
-      fireEvent.focus(screen.getByTestId("assistant-input"));
-      expect(screen.queryByTestId("assistant-typing")).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
+  it("в поле ввода стартового экрана статичная подсказка «Опиши идею...»", () => {
+    wrap({ initialTurns: [] });
+    expect(screen.queryByTestId("assistant-typing")).toBeNull();
+    expect(screen.getByTestId("assistant-input").getAttribute("placeholder")).toBe(ru.assistantChat.placeholder);
+    expect(ru.assistantChat.placeholder).toBe("Опиши идею...");
   });
 
   it("отказ по тарифу в ответе - карточка тарифа вместо текста ошибки", async () => {
@@ -439,5 +427,20 @@ describe("диктовка: после отправки поле пустое", 
     expect(await screen.findByTestId("assistant-composer")).toBeTruthy();
     act(() => rec.onresult?.(result("собери рилс про кофе", true)));
     expect(input().value).toBe("");
+  });
+});
+
+describe("стартовый экран по образцу: шапка аккаунта и вкладка MCP", () => {
+  it("шапка показывает «Нет аккаунта», меню аккаунта открывается, есть кнопка подключения", () => {
+    wrap({ initialTurns: [] });
+    expect(screen.getByTestId("chat-account-current").textContent).toBe("Нет аккаунта");
+    expect(screen.getByTestId("chat-account-connect").textContent).toBe("Подключи аккаунт");
+    fireEvent.keyDown(screen.getByTestId("chat-account-trigger"), { key: "Enter" });
+    expect(screen.getByTestId("chat-account-add").textContent).toContain("Добавить аккаунт");
+    expect(screen.getByTestId("chat-account-none").textContent).toContain("Без аккаунта");
+  });
+  it("в поле ввода есть селектор режима с иконкой искры", () => {
+    wrap({ initialTurns: [] });
+    expect(screen.getByTestId("chat-mode-trigger")).toBeTruthy();
   });
 });

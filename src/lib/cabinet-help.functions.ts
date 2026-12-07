@@ -30,6 +30,11 @@ const contextSchema = z.object({
   socials: z.array(z.string()).optional(),
   autopilotOn: z.boolean().optional(),
   autopilotMode: z.string().nullable().optional(),
+  /** Активный аккаунт, выбранный в шапке «Чата» (null - «Без аккаунта»). */
+  chatAccount: z
+    .object({ platform: z.string().max(20), username: z.string().max(80) })
+    .nullable()
+    .optional(),
 });
 
 export const askCabinetHelp = createServerFn({ method: "POST" })

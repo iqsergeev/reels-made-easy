@@ -949,3 +949,61 @@ html[data-landing] {
 .chat-md ul { list-style: disc outside; }
 .chat-md ol { list-style: decimal outside; }
 .chat-attach-card { background-color: var(--chat-user); color: var(--foreground); border: 1px solid var(--chat-capsule-border, transparent); }
+
+/* Стартовый экран «Чата» по образцу владельца (следующая версия): точки, градиент снизу, карточка ввода, вкладка MCP, шапка аккаунта. */
+[data-testid="assistant-start-wrap"] {
+  border-bottom-left-radius: 28px;
+  border-bottom-right-radius: 28px;
+}
+[data-testid="assistant-start-wrap"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -9;
+  pointer-events: none;
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+}
+[data-testid="assistant-start-wrap"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 46%;
+  z-index: -8;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent 0%, color-mix(in oklab, var(--foreground) 7%, transparent) 100%);
+}
+:root[data-theme="light"] [data-testid="assistant-start-wrap"]::before {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 14%, transparent) 1px, transparent 1.3px);
+}
+
+.chat-capsule.chat-input-card {
+  min-height: 120px;
+  align-content: space-between;
+  border-radius: 28px;
+  padding: 14px 12px 12px;
+}
+.chat-mode-btn { color: var(--foreground); background-color: transparent; }
+.chat-mode-btn:hover,
+.chat-mode-btn[data-state="open"] { background-color: var(--chat-btn); }
+
+.chat-mcp-tab {
+  background-color: color-mix(in oklab, var(--chat-capsule) 72%, var(--chat-bg));
+  border: 1px solid var(--chat-capsule-border);
+  border-top: 0;
+}
+
+.chat-account-bar { border-bottom: 1px solid var(--chat-capsule-border); }
+.chat-account-avatar {
+  background-color: var(--chat-btn);
+  color: var(--foreground);
+}
+.chat-account-connect {
+  background-color: var(--chat-btn);
+  color: var(--foreground);
+}
+.chat-account-connect:hover { background-color: var(--chat-btn-hover); }
+.chat-account-active { background-color: var(--chat-menu-hover); }
+.chat-send-grey { background-color: var(--chat-btn); color: var(--foreground); }
