@@ -1,0 +1,478 @@
+/**
+ * MCP-сервер xReels (Streamable HTTP, без сессий): https://xreels.one/mcp.
+ * Обратная модель: пользователь подключает наш сервер в своего ИИ-ассистента по URL и API-ключу.
+ * Авторизация - Bearer API-ключ (api-keys.server.ts), лимит запросов на ключ.
+ * Инструменты не дублируют логику кабинета: зовут те же функции, что и серверные функции кабинета
+ * (cabinetStateFor, workshopStateFor, loadBackingCards, startReelBatchFor, batchStatusesFor, hookPreviewFor),
+ * поэтому лимиты тарифа и проверки - те же, что в интерфейсе. Отвечаем application/json (SSE не нужен).
+ */
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { MCP_RATE_WINDOW_SECONDS, PLANS_URL, UNPACK_URL } from "./api-keys";
+import { planLimitReason } from "./plan-limit";
+import { isDemoLimitError } from "./demo-limit";
+import { CHANGELOG } from "./changelog";
+import { UPLOAD_MAX } from "./upload-limits";
+
+export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+const DEFAULT_PROTOCOL = "2025-06-18";
+
+type Scope = { supabase: SupabaseClient<Database>; userId: string };
+type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+
+const STATUS_RU: Record<string, string> = {
+  queued: "в очереди",
+  processing: "собирается",
+  ready: "готово",
+  failed: "не получилось",
+};
+
+/** Отказ по тарифу или распаковке - понятный текст и ссылка, куда идти. */
+export function refusalText(error: string): string {
+  const msg = error.trim() || "Не получилось. Попробуй ещё раз.";
+  if (planLimitReason(msg) || isDemoLimitError({ message: msg })) {
+    return `${msg}\n\nЭто ограничение тарифа. Тарифы и оплата: ${PLANS_URL}`;
+  }
+  if (/распаков/i.test(msg)) return `${msg}\n\nПройти распаковку: ${UNPACK_URL}`;
+  return msg;
+}
+
+function ok(payload: unknown): ToolResult {
+  return { content: [{ type: "text", text: typeof payload === "string" ? payload : JSON.stringify(payload, null, 2) }] };
+}
+function fail(text: string): ToolResult {
+  return { content: [{ type: "text", text }], isError: true };
+}
+
+const empty = z.object({}).passthrough();
+const limitArg = (max: number, def: number) => z.number().int().min(1).max(max).default(def);
+const dateArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Дата в формате ГГГГ-ММ-ДД");
+
+type Tool = {
+  name: string;
+  title: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  args: z.ZodTypeAny;
+  readOnly: boolean;
+  run: (scope: Scope, args: never) => Promise<ToolResult>;
+};
+
+async function cabinet() {
+  return import("./cabinet.functions");
+}
+
+export const MCP_TOOLS: Tool[] = [
+  {
+    name: "get_profile",
+    title: "Профиль и распаковка",
+    description:
+      "Профиль автора в xReels: тариф, остаток бесплатных роликов, ниша, бриф, кодовое слово, время публикаций, очередь сборок и распаковка (ответы и профиль автора). Только чтение.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    args: empty,
+    readOnly: true,
+    run: async (scope) => {
+      const { workshopStateFor } = await cabinet();
+      const { buildState } = await import("./author-unpack.functions");
+      const [ws, unpack] = await Promise.all([workshopStateFor(scope), buildState(scope.userId)]);
+      return ok({
+        plan: ws.plan === "active" ? "подписка активна" : "бесплатный тариф",
+        subscriptionExpiresAt: ws.subscriptionExpiresAt,
+        freeVideosLeft: ws.plan === "active" ? null : ws.remainingDemoVideos,
+        paymentRequired: ws.paymentRequired,
+        niche: ws.niche,
+        nicheSubtype: ws.nicheSubtype,
+        brief: ws.brief,
+        codeWord: ws.codeWord,
+        codeWordMode: ws.codeWordMode,
+        postingSlotsMoscow: ws.postingSlots,
+        queue: ws.queue,
+        unpack: unpack.ok
+          ? {
+              started: unpack.started,
+              confirmed: unpack.confirmed,
+              mode: unpack.mode,
+              status: unpack.status,
+              progress: unpack.progress,
+              answers: unpack.history.map((h) => ({ question: h.question, answer: h.answer })),
+              profile: unpack.profile,
+            }
+          : null,
+        plansUrl: PLANS_URL,
+      });
+    },
+  },
+  {
+    name: "list_backings",
+    title: "Подложки",
+    description:
+      "Список загруженных подложек (исходных видео) пользователя: путь, имя файла, размер, тип и временная ссылка на просмотр. Путь (path) нужен для start_reel_build. Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "Сколько подложек вернуть" } },
+      additionalProperties: false,
+    },
+    args: z.object({ limit: limitArg(50, 20) }),
+    readOnly: true,
+    run: async (scope, args: { limit: number }) => {
+      const { loadBackingCards } = await import("./reach-section.functions");
+      const { backings } = await loadBackingCards(scope.supabase, scope.userId);
+      return ok({
+        total: backings.length,
+        backings: backings.slice(0, args.limit).map((b) => ({
+          path: b.path,
+          name: b.name,
+          sizeBytes: b.size,
+          contentType: b.contentType,
+          lastUsedAt: b.lastUsedAt ?? null,
+          previewUrl: b.url,
+        })),
+      });
+    },
+  },
+  {
+    name: "list_library",
+    title: "Библиотека роликов",
+    description:
+      "Готовые ролики из библиотеки: хук, описание, статус (ждёт проверки, не в плане, запланирован, опубликован), дата публикации и временная ссылка на видео. Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", minimum: 1, maximum: 50, default: 20, description: "Сколько роликов вернуть" } },
+      additionalProperties: false,
+    },
+    args: z.object({ limit: limitArg(50, 20) }),
+    readOnly: true,
+    run: async (scope, args: { limit: number }) => {
+      const { cabinetStateFor } = await cabinet();
+      const state = await cabinetStateFor(scope);
+      const reels = [...state.calendar]
+        .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""))
+        .slice(0, args.limit)
+        .map((r) => ({
+          id: r.id,
+          batchId: r.batchId,
+          hook: r.hook,
+          caption: r.caption,
+          kind: r.kind,
+          status: r.scheduledFor
+            ? r.publishStatus === "published"
+              ? "опубликован"
+              : "запланирован"
+            : r.approved === false
+              ? "ждёт проверки"
+              : "не в плане",
+          scheduledFor: r.scheduledFor || null,
+          publishStatus: r.publishStatus,
+          videoUrl: r.url,
+          createdAt: r.createdAt ?? null,
+        }));
+      return ok({ readyReels: state.readyReels, shown: reels.length, reels });
+    },
+  },
+  {
+    name: "get_calendar",
+    title: "Медиаплан",
+    description:
+      "Медиаплан (календарь публикаций): запланированные ролики с датой и временем, статус публикации и время публикаций по Москве. Можно ограничить датами from и to (ГГГГ-ММ-ДД). Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        from: { type: "string", description: "С даты, ГГГГ-ММ-ДД" },
+        to: { type: "string", description: "По дату включительно, ГГГГ-ММ-ДД" },
+      },
+      additionalProperties: false,
+    },
+    args: z.object({ from: dateArg.optional(), to: dateArg.optional() }),
+    readOnly: true,
+    run: async (scope, args: { from?: string; to?: string }) => {
+      const { cabinetStateFor } = await cabinet();
+      const state = await cabinetStateFor(scope);
+      const day = (iso: string) =>
+        new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Europe/Moscow" });
+      const planned = state.calendar
+        .filter((r) => r.scheduledFor)
+        .filter((r) => (!args.from || day(r.scheduledFor) >= args.from) && (!args.to || day(r.scheduledFor) <= args.to))
+        .sort((a, b) => a.scheduledFor.localeCompare(b.scheduledFor))
+        .map((r) => ({
+          id: r.id,
+          scheduledFor: r.scheduledFor,
+          dayMoscow: day(r.scheduledFor),
+          hook: r.hook,
+          caption: r.caption,
+          publishStatus: r.publishStatus,
+          networks: (r.publications ?? []).map((p) => ({ platform: p.platform, status: p.status })),
+        }));
+      return ok({ postingSlotsMoscow: state.postingSlots, planned });
+    },
+  },
+  {
+    name: "start_reel_build",
+    title: "Запустить сборку роликов",
+    description: `Запускает сборку роликов с хуками из подложек (по одной на ролик, до ${UPLOAD_MAX} за раз). Подложки - path из list_backings. Хуки можно передать свои (например, из generate_hooks), иначе их подберёт xReels. Действуют те же лимиты тарифа, что в кабинете. Возвращает batchId для get_build_status.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        backings: {
+          type: "array",
+          minItems: 1,
+          maxItems: UPLOAD_MAX,
+          items: { type: "string" },
+          description: "Пути подложек (path из list_backings)",
+        },
+        hooks: {
+          type: "array",
+          items: { type: "string" },
+          description: "Необязательно: хук на каждый ролик, по порядку подложек",
+        },
+        lang: { type: "string", enum: ["ru", "en"], default: "ru", description: "Язык текста на видео" },
+      },
+      required: ["backings"],
+      additionalProperties: false,
+    },
+    args: z.object({
+      backings: z.array(z.string().min(1).max(700)).min(1).max(UPLOAD_MAX),
+      hooks: z.array(z.string().max(2000)).max(UPLOAD_MAX).optional(),
+      lang: z.enum(["ru", "en"]).default("ru"),
+    }),
+    readOnly: false,
+    run: async (scope, args: { backings: string[]; hooks?: string[]; lang: "ru" | "en" }) => {
+      const { loadBackingCards } = await import("./reach-section.functions");
+      const { workshopStateFor } = await cabinet();
+      const { startReelBatchFor, reelBatchInput } = await import("./reel-batches.functions");
+      const [{ backings }, ws] = await Promise.all([
+        loadBackingCards(scope.supabase, scope.userId),
+        workshopStateFor(scope),
+      ]);
+      const byPath = new Map(backings.map((b) => [b.path, b]));
+      const missing = args.backings.filter((p) => !byPath.has(p));
+      if (missing.length) {
+        return fail(`Не нашёл подложки: ${missing.join(", ")}. Возьми path из list_backings.`);
+      }
+      const parsed = reelBatchInput.safeParse({
+        assets: args.backings.map((p, i) => {
+          const b = byPath.get(p)!;
+          const hook = args.hooks?.[i]?.trim();
+          return { path: b.path, name: b.name, size: b.size, contentType: b.contentType, ...(hook ? { hookText: hook } : {}) };
+        }),
+        niche: ws.niche,
+        lang: args.lang,
+        style: "simple",
+      });
+      if (!parsed.success) return fail("Проверь подложки и хуки: хук слишком длинный или подложка не подходит.");
+      const res = await startReelBatchFor(scope, parsed.data);
+      if (!res.ok) return fail(refusalText(res.error));
+      return ok({ batchId: res.id, status: STATUS_RU["queued"], hint: "Статус сборки - get_build_status." });
+    },
+  },
+  {
+    name: "get_build_status",
+    title: "Статус сборки",
+    description:
+      "Статус сборок роликов: в очереди, собирается, готово, не получилось. С batchId - одна сборка, без него - последние. Только чтение.",
+    inputSchema: {
+      type: "object",
+      properties: { batchId: { type: "string", description: "id сборки из start_reel_build" } },
+      additionalProperties: false,
+    },
+    args: z.object({ batchId: z.string().uuid().optional() }),
+    readOnly: true,
+    run: async (scope, args: { batchId?: string }) => {
+      const { batchStatusesFor } = await cabinet();
+      const res = await batchStatusesFor(scope);
+      if (!res.ok) return fail("Не получилось прочитать статусы. Попробуй ещё раз.");
+      const label = (s: string) => STATUS_RU[s] ?? s;
+      if (args.batchId) {
+        const s = res.statuses[args.batchId];
+        if (!s) return fail("Сборка не найдена.");
+        return ok({ batchId: args.batchId, status: label(s), raw: s });
+      }
+      return ok({
+        batches: Object.entries(res.statuses)
+          .slice(0, 20)
+          .map(([batchId, s]) => ({ batchId, status: label(s), raw: s })),
+      });
+    },
+  },
+  {
+    name: "generate_hooks",
+    title: "Сгенерировать хуки",
+    description:
+      "Генерирует хуки (заголовки на видео) под нишу и распаковку автора, без повторов с прошлыми. Хуки можно передать в start_reel_build. Ничего не публикует.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        count: { type: "integer", minimum: 1, maximum: 10, default: 3, description: "Сколько хуков" },
+        lang: { type: "string", enum: ["ru", "en"], default: "ru" },
+      },
+      additionalProperties: false,
+    },
+    args: z.object({ count: limitArg(10, 3), lang: z.enum(["ru", "en"]).default("ru") }),
+    readOnly: false,
+    run: async (scope, args: { count: number; lang: "ru" | "en" }) => {
+      const { workshopStateFor } = await cabinet();
+      const { hookPreviewFor, hookPreviewInput } = await import("./hook-preview.functions");
+      const ws = await workshopStateFor(scope);
+      const b = ws.brief;
+      const input = hookPreviewInput.parse({
+        niche: ws.niche,
+        nicheSubtype: (ws.nicheSubtype ?? "").slice(0, 200),
+        codeWord: (ws.codeWordMode === "none" ? "" : (ws.codeWord ?? "")).slice(0, 40),
+        product: b.product.slice(0, 200),
+        audience: b.audience.slice(0, 200),
+        tone: b.tone,
+        notes: b.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+        about: b.about.slice(0, 600),
+        lang: args.lang,
+        count: args.count,
+      });
+      const res = await hookPreviewFor(scope.userId, input);
+      if ("error" in res && res.error) return fail(refusalText(res.error));
+      return ok({ hooks: res.hooks });
+    },
+  },
+];
+
+type JsonRpcId = string | number | null;
+type JsonRpcMessage = { jsonrpc?: string; id?: JsonRpcId; method?: string; params?: Record<string, unknown> };
+
+function rpcResult(id: JsonRpcId, result: unknown) {
+  return { jsonrpc: "2.0", id, result };
+}
+function rpcError(id: JsonRpcId, code: number, message: string) {
+  return { jsonrpc: "2.0", id, error: { code, message } };
+}
+
+export function toolList() {
+  return MCP_TOOLS.map((t) => ({
+    name: t.name,
+    title: t.title,
+    description: t.description,
+    inputSchema: t.inputSchema,
+    annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
+  }));
+}
+
+const INSTRUCTIONS =
+  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и распаковку (get_profile), подложки (list_backings), библиотеку роликов (list_library), медиаплан (get_calendar), сгенерировать хуки (generate_hooks), запустить сборку (start_reel_build) и проверить её статус (get_build_status). Лимиты тарифа те же, что в кабинете.";
+
+async function callTool(scope: Scope, params: Record<string, unknown> | undefined): Promise<ToolResult | null> {
+  const name = typeof params?.["name"] === "string" ? params["name"] : "";
+  const tool = MCP_TOOLS.find((t) => t.name === name);
+  if (!tool) return null;
+  const parsed = tool.args.safeParse(params?.["arguments"] ?? {});
+  if (!parsed.success) {
+    return fail(`Неверные параметры: ${parsed.error.issues.map((i) => `${i.path.join(".") || "аргументы"} - ${i.message}`).join("; ")}`);
+  }
+  try {
+    return await tool.run(scope, parsed.data as never);
+  } catch (e) {
+    console.error("mcp tool failed", name, e instanceof Error ? e.message : "error");
+    return fail("Не получилось выполнить запрос. Попробуй ещё раз через минуту.");
+  }
+}
+
+/** Ответ на одно JSON-RPC сообщение; null - уведомление или ответ клиента (ничего не возвращаем). */
+export async function handleRpc(scope: Scope, msg: JsonRpcMessage): Promise<object | null> {
+  const hasId = msg && typeof msg === "object" && "id" in msg && msg.id !== undefined;
+  if (!msg || typeof msg !== "object" || typeof msg.method !== "string") {
+    return hasId ? rpcError(msg.id ?? null, -32600, "Invalid Request") : null;
+  }
+  if (!hasId) return null;
+  const id = msg.id as JsonRpcId;
+  switch (msg.method) {
+    case "initialize": {
+      const asked = typeof msg.params?.["protocolVersion"] === "string" ? msg.params["protocolVersion"] : "";
+      const protocolVersion = (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(asked) ? asked : DEFAULT_PROTOCOL;
+      return rpcResult(id, {
+        protocolVersion,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "xreels", title: "xReels", version: CHANGELOG[0]?.version ?? "1.0" },
+        instructions: INSTRUCTIONS,
+      });
+    }
+    case "ping":
+      return rpcResult(id, {});
+    case "tools/list":
+      return rpcResult(id, { tools: toolList() });
+    case "tools/call": {
+      const res = await callTool(scope, msg.params);
+      if (!res) return rpcError(id, -32602, "Unknown tool");
+      return rpcResult(id, res);
+    }
+    case "resources/list":
+      return rpcResult(id, { resources: [] });
+    case "prompts/list":
+      return rpcResult(id, { prompts: [] });
+    default:
+      return rpcError(id, -32601, "Method not found");
+  }
+}
+
+const CORS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version, Last-Event-ID",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate, Retry-After",
+  "Cache-Control": "no-store",
+};
+
+function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...CORS, ...extra },
+  });
+}
+
+const AUTH_TEXT: Record<number, string> = {
+  401: "Нужен действующий API-ключ xReels в заголовке Authorization: Bearer. Создай ключ в кабинете: https://xreels.one/cabinet?section=mcp",
+  429: "Слишком много запросов с этим ключом. Подожди минуту.",
+  503: "Сервис временно недоступен. Попробуй позже.",
+};
+
+export type McpAuth = (authorization: string | null) => Promise<
+  { ok: true; userId: string } | { ok: false; status: 401 | 429 | 503 }
+>;
+
+/** Точка входа маршрута /mcp. auth и scope подменяются в тестах. */
+export async function handleMcpRequest(
+  request: Request,
+  deps?: { auth?: McpAuth; scope?: (userId: string) => Promise<Scope> },
+): Promise<Response> {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  if (request.method !== "POST") {
+    // Сессий и потока событий нет: сервер работает без состояния, только POST.
+    return json(rpcError(null, -32000, "Method not allowed: используй POST"), 405, { Allow: "POST, OPTIONS" });
+  }
+  const auth =
+    deps?.auth ?? (async (h: string | null) => (await import("./api-keys.server")).authenticateApiKey(h));
+  const who = await auth(request.headers.get("authorization"));
+  if (!who.ok) {
+    const extra: Record<string, string> =
+      who.status === 401
+        ? { "WWW-Authenticate": 'Bearer realm="xreels", error="invalid_token"' }
+        : who.status === 429
+          ? { "Retry-After": String(MCP_RATE_WINDOW_SECONDS) }
+          : {};
+    return json(rpcError(null, -32001, AUTH_TEXT[who.status]!), who.status, extra);
+  }
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return json(rpcError(null, -32700, "Parse error"), 400);
+  }
+  const scope = deps?.scope
+    ? await deps.scope(who.userId)
+    : {
+        supabase: (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient<Database>,
+        userId: who.userId,
+      };
+  if (Array.isArray(body)) {
+    if (!body.length) return json(rpcError(null, -32600, "Invalid Request"), 400);
+    const out = (await Promise.all(body.map((m) => handleRpc(scope, m as JsonRpcMessage)))).filter(Boolean);
+    return out.length ? json(out) : new Response(null, { status: 202, headers: CORS });
+  }
+  const res = await handleRpc(scope, body as JsonRpcMessage);
+  return res ? json(res) : new Response(null, { status: 202, headers: CORS });
+}

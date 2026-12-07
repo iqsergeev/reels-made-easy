@@ -197,7 +197,7 @@ async function loadSavedBackings(db: AuthDb, userId: string): Promise<{ library:
 }
 
 /** Карточки «Ваших подложек» с подписанными ссылками (RLS: только свои; ссылки не логируем). */
-async function loadBackingCards(db: AuthDb, userId: string): Promise<{ library: boolean; backings: ReachBacking[] }> {
+export async function loadBackingCards(db: AuthDb, userId: string): Promise<{ library: boolean; backings: ReachBacking[] }> {
   const { library, rows: picks } = await loadSavedBackings(db, userId);
   const backingSigned = picks.length
     ? await db.storage.from(REACH_SOURCE_BUCKET).createSignedUrls(picks.map((b) => b.object_path), SIGNED_URL_TTL)

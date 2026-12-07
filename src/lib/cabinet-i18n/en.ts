@@ -167,6 +167,7 @@ export const en: CabinetDict = {
     direction: "Niche",
     unpack: "Unpacking",
     keywords: "Keywords",
+    mcp: "Connect MCP",
     settings: "Settings",
     subscription: "Subscription",
     invite: "Invite a friend",

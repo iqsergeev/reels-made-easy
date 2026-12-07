@@ -376,7 +376,16 @@ export async function queueRegularReelBatch(args: {
 export const createReelBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => inputSchema.parse(data))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => startReelBatchFor(context, data));
+
+export type ReelBatchInput = z.output<typeof inputSchema>;
+export const reelBatchInput = inputSchema;
+
+/** Сборка из кабинета (и из MCP): те же проверки распаковки, демо и тарифа. */
+export async function startReelBatchFor(
+  context: { supabase: BatchDb; userId: string },
+  data: ReelBatchInput,
+) {
     // Новая сборка из кабинета - только после полной распаковки (0050). Автопилот идёт в
     // queueRegularReelBatch напрямую и сюда не попадает: у него проверки нет.
     const { requireUnpack } = await import("./unpack.server");
@@ -390,7 +399,7 @@ export const createReelBatch = createServerFn({ method: "POST" })
       lang: data.lang,
       style: data.style,
     });
-  });
+}
 
 /** Колонки нет в базе (PostgREST PGRST204 / Postgres 42703). */
 export function isMissingColumn(error: { code?: string | null; message?: string | null }): boolean {

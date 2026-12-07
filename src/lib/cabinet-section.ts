@@ -1,9 +1,9 @@
-/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | library | stats | unpack | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | keywords | socials. Старые ?section=niche и ?section=direction открывают «Распаковку». Старый ?section=subscription открывает «Социальные сети» и блок тарифа. */
+/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | library | stats | unpack | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | keywords | socials | mcp. Старые ?section=niche и ?section=direction открывают «Распаковку». Старый ?section=subscription открывает «Социальные сети» и блок тарифа. */
 
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "keywords", "socials"] as const;
+export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "library", "stats", "unpack", "chat", "agent", "keywords", "socials", "mcp"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - блок в «Социальных сетях». */

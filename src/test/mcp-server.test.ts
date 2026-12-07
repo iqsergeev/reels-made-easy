@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import { handleMcpRequest, refusalText, toolList, MCP_TOOLS } from "@/lib/mcp.server";
+import { apiKeyPrefix, bearerApiKey, generateApiKey, hashApiKey, looksLikeApiKey, PLANS_URL } from "@/lib/api-keys";
+import { DEMO_LIMIT_MESSAGE } from "@/lib/demo-limit";
+
+const okAuth = async () => ({ ok: true as const, userId: "u1" });
+const scope = async (userId: string) => ({ supabase: {} as never, userId });
+const post = (body: unknown, headers: Record<string, string> = {}) =>
+  new Request("https://xreels.one/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
+    body: JSON.stringify(body),
+  });
+
+describe("api keys", () => {
+  it("generates xr_ keys with 256 bits, stable sha-256 hash and short prefix", async () => {
+    const a = generateApiKey();
+    const b = generateApiKey();
+    expect(a).not.toBe(b);
+    expect(looksLikeApiKey(a)).toBe(true);
+    expect(apiKeyPrefix(a)).toHaveLength(10);
+    const h = await hashApiKey(a);
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(await hashApiKey(a)).toBe(h);
+    expect(h).not.toContain(a.slice(3));
+  });
+
+  it("reads only Bearer xr_ keys from Authorization", () => {
+    const k = generateApiKey();
+    expect(bearerApiKey(`Bearer ${k}`)).toBe(k);
+    expect(bearerApiKey(`bearer ${k}`)).toBe(k);
+    expect(bearerApiKey(k)).toBeNull();
+    expect(bearerApiKey("Bearer eyJhbGciOi.x.y")).toBeNull();
+    expect(bearerApiKey(null)).toBeNull();
+  });
+});
+
+describe("mcp server", () => {
+  it("401 with WWW-Authenticate when the key is missing or revoked", async () => {
+    const res = await handleMcpRequest(post({ jsonrpc: "2.0", id: 1, method: "tools/list" }), {
+      auth: async () => ({ ok: false, status: 401 }),
+      scope,
+    });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toMatch(/^Bearer/);
+    const body = (await res.json()) as { error: { message: string } };
+    expect(body.error.message).toContain("API-ключ");
+  });
+
+  it("429 with Retry-After when the key is over the rate limit", async () => {
+    const res = await handleMcpRequest(post({ jsonrpc: "2.0", id: 1, method: "ping" }), {
+      auth: async () => ({ ok: false, status: 429 }),
+      scope,
+    });
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("60");
+  });
+
+  it("initialize, notifications and tools/list", async () => {
+    const init = await handleMcpRequest(
+      post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } }),
+      { auth: okAuth, scope },
+    );
+    const initBody = (await init.json()) as { result: { protocolVersion: string; serverInfo: { name: string }; capabilities: { tools: unknown } } };
+    expect(initBody.result.protocolVersion).toBe("2025-06-18");
+    expect(initBody.result.serverInfo.name).toBe("xreels");
+    expect(initBody.result.capabilities.tools).toBeTruthy();
+
+    const note = await handleMcpRequest(post({ jsonrpc: "2.0", method: "notifications/initialized" }), { auth: okAuth, scope });
+    expect(note.status).toBe(202);
+
+    const list = await handleMcpRequest(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), { auth: okAuth, scope });
+    const names = ((await list.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    expect(names).toEqual([
+      "get_profile",
+      "list_backings",
+      "list_library",
+      "get_calendar",
+      "start_reel_build",
+      "get_build_status",
+      "generate_hooks",
+    ]);
+  });
+
+  it("unknown method and bad arguments are errors, GET is 405", async () => {
+    const res = await handleMcpRequest(post({ jsonrpc: "2.0", id: 3, method: "nope" }), { auth: okAuth, scope });
+    expect(((await res.json()) as { error: { code: number } }).error.code).toBe(-32601);
+    const bad = await handleMcpRequest(
+      post({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "get_build_status", arguments: { batchId: "x" } } }),
+      { auth: okAuth, scope },
+    );
+    const badBody = (await bad.json()) as { result: { isError: boolean; content: { text: string }[] } };
+    expect(badBody.result.isError).toBe(true);
+    expect(badBody.result.content[0]!.text).toContain("Неверные параметры");
+    const get = await handleMcpRequest(new Request("https://xreels.one/mcp"), { auth: okAuth, scope });
+    expect(get.status).toBe(405);
+  });
+
+  it("plan refusals point to the plans page, in Russian, with a short dash only", () => {
+    const text = refusalText(DEMO_LIMIT_MESSAGE);
+    expect(text).toContain(PLANS_URL);
+    expect(text).toContain("тариф");
+    expect(refusalText("Доступно с подпиской")).toContain(PLANS_URL);
+    expect(refusalText("Сеть недоступна")).not.toContain(PLANS_URL);
+    for (const t of toolList()) {
+      expect(t.description).not.toContain("—");
+      expect(t.inputSchema).toHaveProperty("type", "object");
+    }
+    expect(MCP_TOOLS.filter((t) => t.readOnly).map((t) => t.name)).toEqual([
+      "get_profile",
+      "list_backings",
+      "list_library",
+      "get_calendar",
+      "get_build_status",
+    ]);
+  });
+});

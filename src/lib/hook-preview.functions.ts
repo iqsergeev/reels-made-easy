@@ -30,7 +30,14 @@ const input = z.object({
 export const generateHookPreview = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => input.parse(d))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }) => hookPreviewFor(context.userId, data));
+
+export type HookPreviewInput = z.output<typeof input>;
+export const hookPreviewInput = input;
+
+/** Хуки для предпросмотра: их же зовёт MCP-сервер (те же проверки распаковки и тарифа). */
+export async function hookPreviewFor(userId: string, data: HookPreviewInput) {
+    const context = { userId };
     const codeWord = normalizeCodeWord(data.codeWord);
     const opts = {
       niche: data.niche,
@@ -87,7 +94,7 @@ export const generateHookPreview = createServerFn({ method: "POST" })
         source: "templates" as const,
       };
     }
-  });
+}
 
 /** Сохраняет кодовое слово «на все» и режим (одно на все / своё на каждый / без слова).
  *  Режим none нуждается в миграции 0014. Слово не обязательно. */
