@@ -1006,3 +1006,4 @@ html[data-landing] {
 }
 .chat-account-connect:hover { background-color: var(--chat-btn-hover); }
 .chat-account-active { background-color: var(--chat-menu-hover); }
+.chat-send-grey { background-color: var(--chat-btn); color: var(--foreground); }

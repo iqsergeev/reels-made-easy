@@ -549,6 +549,7 @@ export const ru = {
     },
     account: {
       none: "Нет аккаунта",
+      noAccount: "Без аккаунта",
       connect: "Подключи аккаунт",
       add: "Добавить аккаунт",
       menuLabel: "Выбрать аккаунт",

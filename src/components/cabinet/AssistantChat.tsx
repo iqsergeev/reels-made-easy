@@ -694,7 +694,10 @@ export function AssistantChat({
             aria-label={A.send}
             data-testid="assistant-send"
             disabled={busy || uploadingAttachment || text.length > MAX_LEN}
-            className="chat-send-btn inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+            className={cn(
+              "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed",
+              start ? "chat-send-grey disabled:opacity-60" : "chat-send-btn disabled:opacity-30",
+            )}
           >
             <ArrowUp className="size-5" aria-hidden="true" />
           </button>
@@ -770,7 +773,7 @@ export function AssistantChat({
                   <Wordmark />
                 </h1>
                 <p
-                  className="max-w-[560px] text-balance text-[16px] leading-snug text-foreground"
+                  className="max-w-[560px] text-balance text-[16px] leading-snug text-muted-foreground"
                   data-testid="assistant-start-subtitle"
                 >
                   {S.subtitle}

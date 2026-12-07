@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.326",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Стартовый экран «Чата» по новому образцу: фон из точек с мягким градиентом снизу, поле ввода - высокая карточка с подсказкой «Опиши идею...» и селектором режима (чат или OKI голосом)",
+        "Вкладка «Подключи MCP» теперь прикреплена к низу поля ввода",
+        "В шапке «Чата» - выбор аккаунта: подключённые аккаунты, «Добавить аккаунт» и «Без аккаунта»; выбранный аккаунт учитывается в ответе помощника",
+      ],
+      en: [
+        "The Chat start screen follows the new sample: a dotted background with a soft bottom gradient, the input is a tall card with the «Describe your idea...» hint and a mode selector (chat or OKI by voice)",
+        "The «Connect MCP» tab is now attached to the bottom of the input",
+        "The Chat header has an account switcher: connected accounts, «Add account» and «Without account»; the chosen account is used in the assistant reply",
+      ],
+    },
+  },
+  {
     version: "1.325",
     date: "2026-12-08",
     bullets: {

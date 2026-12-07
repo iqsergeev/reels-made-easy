@@ -12,6 +12,8 @@ import { accountHandle, type ChatAccount } from "@/lib/chat-account";
 
 export type ChatAccountLabels = {
   none: string;
+  /** Пункт меню «Без аккаунта». */
+  noAccount: string;
   connect: string;
   add: string;
   menuLabel: string;
@@ -133,7 +135,7 @@ export function ChatAccountSwitcher({
             )}
           >
             <AccountAvatar account={null} />
-            <span className="min-w-0 flex-1 truncate">{labels.none}</span>
+            <span className="min-w-0 flex-1 truncate">{labels.noAccount}</span>
             {!active && <Check className="size-4 shrink-0" aria-hidden="true" />}
           </DropdownMenuItem>
         </DropdownMenuContent>

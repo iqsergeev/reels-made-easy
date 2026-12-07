@@ -573,6 +573,7 @@ export const en: CabinetDict = {
     },
     account: {
       none: "No account",
+      noAccount: "Without account",
       connect: "Connect account",
       add: "Add account",
       menuLabel: "Choose account",
