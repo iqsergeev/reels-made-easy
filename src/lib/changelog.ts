@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.236",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "После распаковки с OKI кнопка «Распаковать» в «Нише» больше не показывается - поля уже заполнены",
+        "OKI говорит «продолжаем», только когда ты вернулся к незаконченной распаковке",
+      ],
+      en: [
+        "After unpacking with OKI the Unpack button in Niche is hidden - the fields are already filled",
+        "OKI says “let's continue” only when you come back to an unfinished unpacking",
+      ],
+    },
+  },
+  {
     version: "1.235",
     date: "2026-12-07",
     bullets: {
