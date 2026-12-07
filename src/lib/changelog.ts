@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.281",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Пометка «Черновик» и плашка про полную распаковку теперь в сером цвете, как весь кабинет",
+      ],
+      en: [
+        "The «Draft» badge and the full unpacking note are now gray, like the rest of the cabinet",
+      ],
+    },
+  },
+  {
     version: "1.280",
     date: "2026-12-07",
     bullets: {
