@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseAutoplay, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
+import { isOkiVoiceConfigured } from "@/lib/oki-voice.server";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 import { CHANGELOG } from "@/lib/changelog";
@@ -42,7 +43,7 @@ describe("голос OKI - тексты и лимиты", () => {
 
   it("в истории обновлений нет сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.247");
+    expect(latest?.version).toBe("1.248");
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });
@@ -55,5 +56,25 @@ describe("миграция 0065", () => {
     expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
     expect(sql).toContain("REVOKE ALL");
     expect(sql).toContain("service_role");
+  });
+});
+
+describe("isOkiVoiceConfigured", () => {
+  it("читает ключ из окружения воркера, если process.env его не видит", () => {
+    const prev = process.env["ELEVENLABS_API_KEY"];
+    const bag = globalThis as { __env__?: Record<string, unknown> };
+    const prevEnv = bag.__env__;
+    delete process.env["ELEVENLABS_API_KEY"];
+    try {
+      bag.__env__ = { ELEVENLABS_API_KEY: `sk_${"x".repeat(20)}` };
+      expect(isOkiVoiceConfigured()).toBe(true);
+      bag.__env__ = {};
+      expect(isOkiVoiceConfigured()).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env["ELEVENLABS_API_KEY"];
+      else process.env["ELEVENLABS_API_KEY"] = prev;
+      if (prevEnv === undefined) delete bag.__env__;
+      else bag.__env__ = prevEnv;
+    }
   });
 });
