@@ -108,7 +108,20 @@ export function mcpSnippet(client: ClientId, key: string): string {
   );
 }
 
-function CopyButton({ text, label, done, testId }: { text: string; label: string; done: string; testId?: string }) {
+function CopyButton({
+  text,
+  label,
+  done,
+  testId,
+  compact = false,
+}: {
+  text: string;
+  label: string;
+  done: string;
+  testId?: string;
+  /** На узком экране - только иконка, чтобы строка с адресом не переносилась. */
+  compact?: boolean;
+}) {
   const [ok, setOk] = useState(false);
   return (
     <Button
@@ -117,6 +130,7 @@ function CopyButton({ text, label, done, testId }: { text: string; label: string
       size="sm"
       className="shrink-0 rounded-full"
       data-testid={testId}
+      aria-label={ok ? done : label}
       onClick={() => {
         void navigator.clipboard?.writeText(text).then(
           () => {
@@ -128,7 +142,7 @@ function CopyButton({ text, label, done, testId }: { text: string; label: string
       }}
     >
       {ok ? <Check className="size-4" aria-hidden="true" /> : <Copy className="size-4" aria-hidden="true" />}
-      {ok ? done : label}
+      <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{ok ? done : label}</span>
     </Button>
   );
 }
@@ -217,10 +231,10 @@ export function McpConnect() {
         <div className="mt-4">
           <p className="text-[13px] text-muted-foreground">{c.urlLabel}</p>
           <div className="mt-1.5 flex min-w-0 items-center gap-2">
-            <code className={cn(code, "flex-1 py-2.5")} data-testid="mcp-url">
+            <code className={cn(code, "flex-1 whitespace-nowrap py-2.5 [overflow-wrap:normal]")} data-testid="mcp-url">
               {MCP_SERVER_URL}
             </code>
-            <CopyButton text={MCP_SERVER_URL} label={c.copy} done={c.copied} testId="mcp-copy-url" />
+            <CopyButton text={MCP_SERVER_URL} label={c.copy} done={c.copied} testId="mcp-copy-url" compact />
           </div>
         </div>
 
@@ -340,8 +354,8 @@ export function McpConnect() {
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-medium">{k.name || "MCP"}</p>
                 <p className="text-[12.5px] text-muted-foreground">
-                  <span className="font-mono">{k.prefix}…</span> · {c.created} {fmtDate(k.createdAt, lang)} · {c.lastUsed}{" "}
-                  {k.lastUsedAt ? fmtDate(k.lastUsedAt, lang) : c.never}
+                  <span className="font-mono">{k.prefix}…</span> · {c.created} {fmtDate(k.createdAt, lang)} ·{" "}
+                  {k.lastUsedAt ? `${c.lastUsed} ${fmtDate(k.lastUsedAt, lang)}` : c.never}
                 </p>
               </div>
               {confirmId === k.id ? (
