@@ -100,6 +100,7 @@ export function WorkshopDrafts({
   demoRemaining,
   active = true,
   onBusyChange,
+  autoAccept = false,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
@@ -131,6 +132,12 @@ export function WorkshopDrafts({
   active?: boolean;
   /** Идёт загрузка списка или сборка: для индикатора у пункта «Цех» в меню. */
   onBusyChange?: ((busy: boolean) => void) | undefined;
+  /**
+   * Флаг автопилота «Автоматически принимать подложки без подтверждения» (0068).
+   * Включён - «Собрать» сразу отправляет новые черновики в сборку, как раньше.
+   * Выключен (по умолчанию) - сначала черновики с редактируемым текстом на видео, сборка только по «Подтвердить и собрать».
+   */
+  autoAccept?: boolean | undefined;
   /** Партии в работе (очередь / монтаж) - для карточек «Производится». */
   batches?: readonly CabinetBatch[];
   /** Собранные ролики кабинета - для карточек «Ждёт проверки» и строки «ушло в Библиотеку». */
@@ -174,7 +181,9 @@ export function WorkshopDrafts({
   const [phase, setPhase] = useState<"idle" | "writing" | "sending">("idle");
   /** Подложки, для которых пишутся тексты: сразу видны в списке как «Производится». */
   const [pendingPicks, setPendingPicks] = useState<ReachBacking[]>([]);
-  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [draftsOpen, setDraftsOpen] = useState(true);
+  /** Сколько черновиков только что сделано и ждут проверки текста (без автопринятия). */
+  const [reviewNote, setReviewNote] = useState(0);
   const buildRef = useRef<HTMLButtonElement>(null);
   const [buildInView, setBuildInView] = useState(true);
   const fillTries = useRef(0);
@@ -353,6 +362,7 @@ export function WorkshopDrafts({
       // берём то, что уже на экране
     }
     const ids = fresh.filter(draftReady).map((d) => d.id);
+    setReviewNote(0);
     if (ids.length) await runBuild(ids);
   };
 
@@ -427,6 +437,32 @@ export function WorkshopDrafts({
   };
 
   /**
+   * Черновики сделаны. С автопринятием - сразу в сборку (как раньше). Без него - сборки нет:
+   * открываем черновики, человек правит текст на видео и сам жмёт «Подтвердить и собрать».
+   */
+  const afterMade = async (fresh: string[]) => {
+    if (!fresh.length) return;
+    if (autoAccept) {
+      setPhase("sending");
+      await runBuild(fresh);
+      return;
+    }
+    setReviewNote(fresh.length);
+    setDraftsOpen(true);
+    window.setTimeout(() => {
+      const el = document.querySelector("[data-testid=workshop-step-3]");
+      if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 150);
+  };
+
+  /** «Подтвердить и собрать» у одного черновика: дописываем его правки и отправляем в сборку. */
+  const buildOne = async (id: string) => {
+    await flushers.current.get(id)?.().catch(() => undefined);
+    setReviewNote(0);
+    await runBuild([id]);
+  };
+
+  /**
    * «Собрать» (Цех 2.0): тексты для отмеченных подложек пишутся сами, и новые заготовки сразу
    * уходят в обычную сборку (buildWorkshopDrafts). Заготовка без текста остаётся в «Текстах без сборки».
    */
@@ -450,10 +486,7 @@ export function WorkshopDrafts({
         setHookChoices(null);
         setPendingPicks([]);
         const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
-        if (fresh.length) {
-          setPhase("sending");
-          await runBuild(fresh);
-        }
+        await afterMade(fresh);
         return;
       }
       const readyChoices = choicesMatch(hookChoices, picked);
@@ -503,10 +536,7 @@ export function WorkshopDrafts({
       setHookChoices(null);
       setPendingPicks([]);
       const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
-      if (fresh.length) {
-        setPhase("sending");
-        await runBuild(fresh);
-      }
+      await afterMade(fresh);
     } catch {
       setMakeError(w.generateError);
     } finally {
@@ -592,7 +622,9 @@ export function WorkshopDrafts({
       : phase === "sending"
         ? f.buildSending
         : awaitingPick || scenarioPicked
-          ? f.build
+          ? autoAccept
+            ? f.build
+            : f.makeDrafts
           : f.pickHooks;
 
   return (
@@ -794,7 +826,7 @@ export function WorkshopDrafts({
             ) : null}
           </Button>
           <p className="mt-2 text-xs text-muted-foreground">
-            {selected.length === 0 && !making ? w.pickHint : f.buildNote}
+            {selected.length === 0 && !making ? w.pickHint : autoAccept ? f.buildNoteAuto : f.buildNoteReview}
           </p>
           {makeError && (
             <p role="alert" className="mt-2 text-sm text-destructive">
@@ -817,6 +849,80 @@ export function WorkshopDrafts({
           )}
         </StepCard>
       </ol>
+
+      {unbuilt.length > 0 && (
+        <div
+          className="mt-6 min-w-0 scroll-mt-4 rounded-2xl border border-border bg-card"
+          data-testid="workshop-step-3"
+        >
+          <button
+            type="button"
+            className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold"
+            aria-expanded={showDrafts}
+            onClick={() => setDraftsOpen((v) => !v)}
+            data-testid="workshop-drafts-toggle"
+          >
+            <span className="min-w-0">{f.draftsTitle(unbuilt.length)}</span>
+            <ChevronDown
+              className={cn("size-4 shrink-0 transition-transform", showDrafts && "rotate-180")}
+              aria-hidden="true"
+            />
+          </button>
+          {showDrafts && (
+            <div className="min-w-0 border-t border-border p-3 sm:p-4">
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-drafts-hint">
+                  {failedDrafts ? f.draftsHint : f.draftsReviewHint}
+                </p>
+                {ready.length > 0 && (
+                  <Button
+                    variant="hero"
+                    className="h-12 w-full sm:w-auto"
+                    disabled={building !== null || making}
+                    onClick={() => void buildAllDrafts()}
+                    data-testid="workshop-build-all"
+                  >
+                    {building ? (
+                      <LoaderCircle className="animate-spin" />
+                    ) : (
+                      <Sparkles />
+                    )}{" "}
+                    {f.confirmAll(ready.length)}
+                  </Button>
+                )}
+              </div>
+              {reviewNote > 0 && !failedDrafts && (
+                <p
+                  className="mt-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"
+                  aria-live="polite"
+                  data-testid="workshop-review-note"
+                >
+                  {f.reviewNote(reviewNote)}
+                </p>
+              )}
+              <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {unbuilt.map((d) => (
+                  <li key={d.id} className="min-w-0">
+                    <DraftCard
+                      draft={d}
+                      backing={byPath.get(d.path)}
+                      brief={brief}
+                      busy={building !== null && building.includes(d.id)}
+                      filling={filling && d.autofillPending}
+                      registerFlush={registerFlush}
+                      onBuild={building !== null || making ? undefined : () => void buildOne(d.id)}
+                      onChange={(next) =>
+                        setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
+                      }
+                      onRemoved={() => setDrafts((cur) => (cur ?? []).filter((x) => x.id !== d.id))}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       {state === "load" && drafts === null && (
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
@@ -873,68 +979,6 @@ export function WorkshopDrafts({
             recentApproved={Math.max(0, recentApproved)}
           />
         </>
-      )}
-
-      {unbuilt.length > 0 && (
-        <div
-          className="mt-6 min-w-0 rounded-2xl border border-border bg-card"
-          data-testid="workshop-step-3"
-        >
-          <button
-            type="button"
-            className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold"
-            aria-expanded={showDrafts}
-            onClick={() => setDraftsOpen((v) => !v)}
-            data-testid="workshop-drafts-toggle"
-          >
-            <span className="min-w-0">{f.draftsTitle(unbuilt.length)}</span>
-            <ChevronDown
-              className={cn("size-4 shrink-0 transition-transform", showDrafts && "rotate-180")}
-              aria-hidden="true"
-            />
-          </button>
-          {showDrafts && (
-            <div className="min-w-0 border-t border-border p-3 sm:p-4">
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="min-w-0 text-xs text-muted-foreground">{f.draftsHint}</p>
-                {ready.length > 0 && (
-                  <Button
-                    variant="hero"
-                    className="h-12 w-full sm:w-auto"
-                    disabled={building !== null || making}
-                    onClick={() => void buildAllDrafts()}
-                    data-testid="workshop-build-all"
-                  >
-                    {building ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : (
-                      <Sparkles />
-                    )}{" "}
-                    {w.buildAll(ready.length)}
-                  </Button>
-                )}
-              </div>
-              <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {unbuilt.map((d) => (
-                  <li key={d.id} className="min-w-0">
-                    <DraftCard
-                      draft={d}
-                      backing={byPath.get(d.path)}
-                      brief={brief}
-                      busy={building !== null && building.includes(d.id)}
-                      filling={filling && d.autofillPending}
-                      registerFlush={registerFlush}
-                      onChange={(next) =>
-                        setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
-                      }
-                      onRemoved={() => setDrafts((cur) => (cur ?? []).filter((x) => x.id !== d.id))}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
       )}
 
       {/* Телефон: главная кнопка закреплена снизу, пока она сама за экраном и подложки отмечены. */}
@@ -1158,6 +1202,20 @@ function scenarioBriefInput(brief: Brief, lang: "ru" | "en") {
   };
 }
 
+/** Абзацы сценарного текста как поля: не меньше трёх (три плашки на видео). */
+function scenarioBlocks(text: string): string[] {
+  const parts = splitScenarioText(text);
+  while (parts.length < 3) parts.push("");
+  return parts;
+}
+
+function joinBlocks(blocks: readonly string[]): string {
+  return blocks
+    .map((b) => b.trim())
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 function DraftPreview({
   draft,
   backing,
@@ -1170,7 +1228,7 @@ function DraftPreview({
   const w = useT().workshop;
   return (
     <div
-      className="relative aspect-[9/16] w-24 shrink-0 overflow-hidden rounded-md bg-muted sm:w-28"
+      className="relative aspect-[9/16] w-28 shrink-0 overflow-hidden rounded-md bg-muted sm:w-36"
       aria-label={w.previewAria(draft.name)}
       role="img"
     >
@@ -1199,6 +1257,7 @@ function DraftCard({
   busy,
   filling,
   registerFlush,
+  onBuild,
   onChange,
   onRemoved,
 }: {
@@ -1210,11 +1269,14 @@ function DraftCard({
   filling: boolean;
   /** Общая кнопка сборки просит дописать правки этой карточки перед отправкой. */
   registerFlush: (id: string, fn: (() => Promise<void>) | null) => void;
+  /** «Подтвердить и собрать» только этот черновик; без него кнопка неактивна (идёт другая сборка). */
+  onBuild?: (() => void) | undefined;
   onChange: (next: WorkshopDraft) => void;
   onRemoved: () => void;
 }) {
   const t = useT();
   const w = t.workshop;
+  const f = t.workshopFlow;
   const { lang } = useLang();
   const update = useServerFn(updateWorkshopDraft);
   const remove = useServerFn(deleteWorkshopDraft);
@@ -1222,6 +1284,8 @@ function DraftCard({
   const regenerateScenario = useServerFn(regenerateScenarioDraft);
   const scenario = draft.style === "scenario";
   const [hook, setHook] = useState(draft.hookText);
+  /** Сценарный ролик: каждый абзац - отдельная плашка на видео и отдельное поле. */
+  const [blocks, setBlocks] = useState<string[]>(() => scenarioBlocks(draft.hookText));
   const [caption, setCaption] = useState(draft.caption);
   const [word, setWord] = useState(draft.codeWord);
   const [reward, setReward] = useState(draft.reward);
@@ -1234,6 +1298,7 @@ function DraftCard({
 
   useEffect(() => {
     setHook(draft.hookText);
+    setBlocks(scenarioBlocks(draft.hookText));
     setCaption(draft.caption);
     setWord(draft.codeWord);
     setReward(draft.reward);
@@ -1362,19 +1427,50 @@ function DraftCard({
             )}
             {saving && <span className="text-[11px] text-muted-foreground">{w.saving}</span>}
           </div>
-          <label htmlFor={fieldId("hook")} className="text-xs text-muted-foreground">
-            {scenario ? w.scenarioHookLabel : w.hookLabel}
-          </label>
-          <Textarea
-            id={fieldId("hook")}
-            value={hook}
-            maxLength={scenario ? SCENARIO_TEXT_MAX : HOOK_TEXT_MAX}
-            rows={scenario ? 7 : 3}
-            disabled={locked || writing}
-            onChange={(e) => setHook(e.target.value)}
-            onBlur={() => void save({ hookText: hook })}
-            className="min-h-0 text-sm"
-          />
+          {scenario ? (
+            <fieldset className="min-w-0 space-y-2" data-testid="workshop-scenario-blocks">
+              <legend className="text-xs text-muted-foreground">{w.scenarioHookLabel}</legend>
+              {blocks.map((b, i) => (
+                <div key={i} className="min-w-0">
+                  <label htmlFor={fieldId(`block-${i}`)} className="text-[11px] text-muted-foreground">
+                    {f.blockLabel(i + 1)}
+                  </label>
+                  <Textarea
+                    id={fieldId(`block-${i}`)}
+                    value={b}
+                    maxLength={SCENARIO_TEXT_MAX}
+                    rows={3}
+                    disabled={locked || writing}
+                    onChange={(e) => {
+                      const next = blocks.map((x, j) => (j === i ? e.target.value.replace(/\s*\n\s*/g, " ") : x));
+                      setBlocks(next);
+                      setHook(joinBlocks(next));
+                    }}
+                    onBlur={() => void save({ hookText: joinBlocks(blocks) })}
+                    className="mt-0.5 min-h-0 text-sm"
+                    data-testid="workshop-scenario-block"
+                  />
+                </div>
+              ))}
+            </fieldset>
+          ) : (
+            <>
+              <label htmlFor={fieldId("hook")} className="text-xs text-muted-foreground">
+                {w.hookLabel}
+              </label>
+              <Textarea
+                id={fieldId("hook")}
+                value={hook}
+                maxLength={HOOK_TEXT_MAX}
+                rows={3}
+                disabled={locked || writing}
+                onChange={(e) => setHook(e.target.value)}
+                onBlur={() => void save({ hookText: hook })}
+                className="min-h-0 text-sm"
+              />
+            </>
+          )}
+          {!locked && <p className="text-[11px] text-muted-foreground">{f.textOnVideoNote}</p>}
           {!locked && (
             <Button
               variant="ghost"
@@ -1497,6 +1593,16 @@ function DraftCard({
         <p className="text-xs text-muted-foreground">{w.buildingNote}</p>
       ) : (
         <div className="flex min-w-0 flex-wrap gap-2">
+          <Button
+            variant="hero"
+            size="lg"
+            className="min-w-0 flex-1 sm:flex-none"
+            disabled={!onBuild || busy || removing || writing || !hook.trim()}
+            onClick={() => onBuild?.()}
+            data-testid="workshop-build"
+          >
+            {busy ? <LoaderCircle className="animate-spin" /> : <Hammer />} {f.confirmOne}
+          </Button>
           <Button
             variant="ghost"
             size="lg"

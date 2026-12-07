@@ -1084,8 +1084,6 @@ export const en: CabinetDict = {
     needInstagram:
       "Your reels are already on the media plan. To have them go out, connect Instagram or TikTok in Socials.",
     addedToCalendar: (n) => `${n} ${reelWord(n)} added to the media plan`,
-    noSlot: (n) =>
-      `${n} ${reelWord(n)} without a date yet: the media plan is full for the next 90 reels. ${n === 1 ? "It will be" : "They will be"} added automatically once a slot frees up. You can download ${n === 1 ? "it" : "them"} now.`,
     openCalendar: "Open media plan",
     calendarHint: "Watch, download or delete a reel in the media plan.",
     skippedBroken: (n) =>
@@ -1903,6 +1901,10 @@ export const en: CabinetDict = {
         ? "The build is done - reels are in the «Library»"
         : `${n} builds done - reels are in the «Library»`,
     openLibrary: "Open library",
+    noteReview: "You can keep working. Finished reels show up in the «Workshop» - check and approve them.",
+    doneReview: (n: number) =>
+      n === 1 ? "Build ready - check the reels and approve them" : `${n} builds ready - check the reels and approve them`,
+    openReview: (n: number) => `Awaiting review: ${n}`,
     dismiss: "Hide",
     failed: (n: number) => (n === 1 ? "The build did not work" : `Builds that did not work: ${n}`),
     failedHint: "The drafts are still in step 3 - you can build them again.",
@@ -1941,7 +1943,7 @@ export const en: CabinetDict = {
     statusDraft: "Not built yet",
     statusBuilding: "Building",
     statusBuilt: "In the library",
-    failed: "The last build failed - press «Build reel» again",
+    failed: "The last build failed - press «Approve and build» again",
     hookLabel: "On-screen text",
     writing: "Writing…",
     captionLabel: "Caption",
@@ -2037,6 +2039,11 @@ export const en: CabinetDict = {
     buildSending: "Sending to build…",
     buildPick: "First tick clips in step 1",
     buildNote: "Reels will show up below, in «Reels in the workshop».",
+    makeDrafts: "Make drafts",
+    buildNoteReview:
+      "Drafts come first: fix the on-video text and the description, then press «Approve and build».",
+    buildNoteAuto:
+      "«Accept backings without approval» is on: reels go straight to the build, no drafts.",
     listTitle: "Reels in the workshop",
     countsAria: "Reels by stage",
     listEmpty:
@@ -2070,8 +2077,18 @@ export const en: CabinetDict = {
     approvedRecent: (n: number) => `Moved to «Library» in the last 3 days: ${n}`,
     openLibrary: "Open «Library»",
     watchAria: (hook: string) => `Watch reel: ${hook}`,
-    draftsTitle: (n: number) => `Texts not built yet: ${n}`,
+    draftsTitle: (n: number) => `Drafts before the build: ${n}`,
     draftsHint: "The build didn't start or failed - fix the text and build them all together with one button.",
+    draftsReviewHint:
+      "The on-video text is burned in during the build. Fix it here, then press «Approve and build» - the reel is built with your text.",
+    reviewNote: (n: number) =>
+      n === 1
+        ? "Your draft is ready. Check the on-video text - the build starts only after «Approve and build»."
+        : `Drafts ready: ${n}. Check the on-video text - the build starts only after «Approve and build».`,
+    confirmAll: (n: number) => `Approve and build all (${n})`,
+    confirmOne: "Approve and build",
+    blockLabel: (n: number) => `Plate ${n} on the video`,
+    textOnVideoNote: "This text goes on the reel itself. It can't be changed after the build.",
   },
 
   keywordBots: {

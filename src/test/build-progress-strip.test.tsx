@@ -14,10 +14,14 @@ const b = (id: string, status = "processing"): CabinetBatch => ({
   kind: "regular",
 });
 
-function view(batches: CabinetBatch[], onOpenLibrary = vi.fn()) {
+function view(
+  batches: CabinetBatch[],
+  onOpenLibrary = vi.fn(),
+  extra: Partial<React.ComponentProps<typeof BuildProgressStrip>> = {},
+) {
   return (
     <LangProvider initialLang="ru" initialSource="saved">
-      <BuildProgressStrip batches={batches} onOpenLibrary={onOpenLibrary} />
+      <BuildProgressStrip batches={batches} onOpenLibrary={onOpenLibrary} {...extra} />
     </LangProvider>
   );
 }
@@ -38,7 +42,23 @@ describe("BuildProgressStrip", () => {
     const onOpenLibrary = vi.fn();
     const { rerender } = render(view([b("1")], onOpenLibrary));
     rerender(view([], onOpenLibrary));
+    expect(screen.getByTestId("build-strip-done").textContent).toContain("ролики в «Библиотеке»");
     fireEvent.click(screen.getByTestId("build-strip-library"));
     expect(onOpenLibrary).toHaveBeenCalled();
+  });
+
+  it("unapproved reels: «проверь ролики и подтверди» with a button to «Ждут проверки», no Library claim", () => {
+    const onOpenReview = vi.fn();
+    const extra = { reviewPending: 2, autoApprove: false, onOpenReview };
+    const { rerender } = render(view([b("1")], vi.fn(), extra));
+    expect(screen.getByTestId("build-strip").textContent).toContain("проверь их и подтверди");
+    rerender(view([], vi.fn(), extra));
+    const done = screen.getByTestId("build-strip-done");
+    expect(done.textContent).toContain("Сборка готова - проверь ролики и подтверди");
+    expect(done.textContent).not.toContain("Библиотек");
+    expect(screen.queryByTestId("build-strip-library")).toBeNull();
+    fireEvent.click(screen.getByTestId("build-strip-review"));
+    expect(onOpenReview).toHaveBeenCalled();
+    expect(screen.getByTestId("build-strip-review").textContent).toContain("Ждут проверки: 2");
   });
 });
