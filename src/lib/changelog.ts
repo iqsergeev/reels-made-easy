@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.287",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Поле ввода в «Чате» и «Распаковке»: кнопки внутри рамки, одного размера и фона, отступ 8 px справа и снизу, «Отправить» больше не прижата к краю."],
+      en: ["Chat and Unpack input: buttons sit inside the frame, share one size and background, with 8 px padding on the right and bottom."],
+    },
+  },
+  {
     version: "1.286",
     date: "2026-12-07",
     bullets: {

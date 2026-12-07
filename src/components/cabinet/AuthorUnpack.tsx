@@ -8,6 +8,7 @@
  */
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { CharCounter } from "./CharCounter";
+import { COMPOSER_FRAME_PAD, COMPOSER_SEND } from "@/lib/composer-buttons";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -973,7 +974,7 @@ export function AuthorUnpack({
             <CharCounter length={text.length} />
           </div>
           <form
-            className="flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 focus-within:border-foreground/30"
+            className={`flex min-w-0 items-end gap-1.5 border border-border bg-card focus-within:border-foreground/30 ${COMPOSER_FRAME_PAD}`}
             onSubmit={(e) => {
               e.preventDefault();
               send();
@@ -992,8 +993,9 @@ export function AuthorUnpack({
               maxLength={OKI_INPUT_MAX}
               placeholder={t.placeholder}
               aria-label={t.placeholder}
-              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
+              className="max-h-32 min-h-9 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-[7px] text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
             />
+            <div className="flex shrink-0 items-center gap-1.5">
             <OkiAutoplayToggle variant="icon" />
             <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, OKI_INPUT_MAX))} compact />
             <OkiTalkButton variant="icon" source="unpack" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
@@ -1002,10 +1004,11 @@ export function AuthorUnpack({
               aria-label={t.send}
               data-testid="unpack-send"
               disabled={busy !== null || !text.trim() || text.length > OKI_INPUT_MAX}
-              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+              className={COMPOSER_SEND}
             >
               <ArrowUp className="size-4" aria-hidden="true" />
             </button>
+            </div>
           </form>
         </div>
       )}
