@@ -1,7 +1,8 @@
 import { AudioLines, KeyRound, ScanFace, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
-import { ZernioConnectCard, parseZernioMock, type ZernioMockState } from "./ZernioConnectMock";
+import { ZernioConnectCard, type ZernioMockState } from "./ZernioConnectMock";
+import { parseZernioMock } from "@/lib/zernio-mock";
 
 /**
  * «Модули»: внешние сервисы, которые подключаются ключом клиента.
@@ -46,7 +47,8 @@ export function ModulesList({
         const Icon = MODULE_ICON[id];
         const item = c.items[id];
         const inputId = `module-key-${compact ? "settings" : "section"}-${id}`;
-        if (id === "zernio" && zernioMock) return <ZernioConnectCard key={id} initial={zernioMock} />;
+        if (id === "zernio" && zernioMock)
+          return <ZernioConnectCard key={id} initial={zernioMock} />;
         return (
           <li
             key={id}

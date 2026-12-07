@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLang } from "@/lib/i18n";
+import { parseZernioMock } from "@/lib/zernio-mock";
 
 /**
  * Макет подключения аккаунта в модуле Zernio (раздел «Модули»). Только черновик, не выкатывается.
@@ -40,29 +41,7 @@ import { useLang } from "@/lib/i18n";
  * Без параметра раздел «Модули» как на сайте. Настоящего входа и запросов к Zernio нет: всё на моках.
  */
 
-export type ZernioMockState =
-  | "off"
-  | "connected"
-  | "picker"
-  | "explain"
-  | "waiting"
-  | "success";
-
-const MOCK_STATES: readonly ZernioMockState[] = [
-  "off",
-  "connected",
-  "picker",
-  "explain",
-  "waiting",
-  "success",
-];
-
-export function parseZernioMock(search: string): ZernioMockState | null {
-  const raw = new URLSearchParams(search).get("mock") ?? "";
-  if (!raw.startsWith("zernio-")) return null;
-  const state = raw.slice("zernio-".length) as ZernioMockState;
-  return MOCK_STATES.includes(state) ? state : null;
-}
+export type ZernioMockState = "off" | "connected" | "picker" | "explain" | "waiting" | "success";
 
 export type ZernioPlatform = "instagram" | "tiktok" | "facebook" | "youtube";
 
@@ -78,7 +57,7 @@ const MOCK_ACCOUNTS: ZernioAccount[] = [
 
 /** Мок аккаунта, который «подключается» в потоке. */
 const MOCK_NEW_ACCOUNT: Record<ZernioPlatform, string> = {
-  instagram: "new.brand",
+  instagram: "brand.shop",
   tiktok: "new.brand.tt",
   facebook: "New Brand",
   youtube: "New Brand",
@@ -188,6 +167,10 @@ function AccountAvatar({ platform }: { platform: ZernioPlatform }) {
 
 type Step = "picker" | "explain" | "waiting" | "success";
 
+function mockNewAccount(platform: ZernioPlatform): ZernioAccount {
+  return { id: `new-${platform}`, platform, username: MOCK_NEW_ACCOUNT[platform] };
+}
+
 function isFlowStep(s: ZernioMockState): s is Step {
   return s === "picker" || s === "explain" || s === "waiting" || s === "success";
 }
@@ -198,7 +181,11 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
   const isMobile = useIsMobile();
   const frozen = useRef(initial);
   const [accounts, setAccounts] = useState<ZernioAccount[]>(() =>
-    initial === "connected" || initial === "success" ? MOCK_ACCOUNTS : [],
+    initial === "connected"
+      ? MOCK_ACCOUNTS
+      : initial === "success"
+        ? [...MOCK_ACCOUNTS, mockNewAccount("instagram")]
+        : [],
   );
   const [activeId, setActiveId] = useState<string | null>(MOCK_ACCOUNTS[0]?.id ?? null);
   const [step, setStep] = useState<Step | null>(isFlowStep(initial) ? initial : null);
@@ -206,9 +193,12 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
   const [pending, setPending] = useState<ZernioAccount | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const connected = accounts.length > 0;
 
@@ -224,26 +214,22 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
     setStep("waiting");
     if (frozen.current === "waiting") return;
     timer.current = setTimeout(() => {
-      const acc: ZernioAccount = {
-        id: `${platform}-${Date.now()}`,
-        platform,
-        username: MOCK_NEW_ACCOUNT[platform],
-      };
-      setPending(acc);
+      setPending(mockNewAccount(platform));
       setStep("success");
     }, 2500);
   };
 
   const finish = () => {
-    if (pending) {
+    const acc = pending ?? (frozen.current === "success" ? mockNewAccount(platform) : null);
+    if (acc) {
       setAccounts((prev) =>
-        prev.some((a) => a.platform === pending.platform && a.username === pending.username)
+        prev.some((a) => a.platform === acc.platform && a.username === acc.username)
           ? prev
-          : [...prev, pending],
+          : [...prev, acc],
       );
-      if (!activeId) setActiveId(pending.id);
-      setPending(null);
+      if (!activeId) setActiveId(acc.id);
     }
+    setPending(null);
     setStep(null);
   };
 
@@ -261,15 +247,8 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
     });
   };
 
-  const successAccount: ZernioAccount =
-    pending ??
-    (frozen.current === "success"
-      ? { id: "mock-success", platform, username: MOCK_NEW_ACCOUNT[platform] }
-      : (accounts.find((a) => a.id === activeId) ?? accounts[0] ?? {
-          id: "mock-success",
-          platform,
-          username: MOCK_NEW_ACCOUNT[platform],
-        }));
+  // Успех: новый аккаунт (после «Продолжить» или для скрина ?mock=zernio-success).
+  const successAccount: ZernioAccount = pending ?? mockNewAccount(platform);
 
   const body: ReactNode = (
     <>
@@ -402,14 +381,14 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
       data-module="zernio"
       data-zernio-mock={connected ? "connected" : "off"}
     >
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 flex-wrap items-start gap-3">
         <span
           aria-hidden="true"
           className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
         >
           <Send className="size-5" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-[120px]">
           <p className="truncate text-[16px] font-semibold leading-tight">Zernio</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">{c.role}</p>
         </div>
