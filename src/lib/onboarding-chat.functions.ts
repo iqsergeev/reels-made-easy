@@ -134,11 +134,14 @@ export async function consumeOnboardingAiCall(userId: string, lang: LimitLang = 
     if (!quota.ok)
       return { ok: false, error: dailyLimitMessage("questions", lang) };
     const state = parseOnboardingState(loaded.row?.state);
-    await saveRow(userId, {
-      state,
-      completed_at: loaded.row?.completed_at ?? null,
-      ...quota.patch,
-    });
+    // Запись счётчика не держит ответ: уходит в фон (waitUntil), решение по лимиту уже принято по прочитанной строке.
+    keepAlive(
+      saveRow(userId, {
+        state,
+        completed_at: loaded.row?.completed_at ?? null,
+        ...quota.patch,
+      }).catch((e) => console.error("ai quota save failed", e instanceof Error ? e.message : "error")),
+    );
     return { ok: true };
   } catch (e) {
     console.error("ai quota failed", e instanceof Error ? e.message : "error");

@@ -34,7 +34,8 @@ import { cn } from "@/lib/utils";
 import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
 const WAVE_BARS = 22;
-const SILENCE_MS = 1300;
+/** Пауза после речи, по которой считаем, что человек договорил. */
+const SILENCE_MS = 800;
 
 function streamAlive(stream: MediaStream | null): stream is MediaStream {
   if (!stream) return false;
@@ -374,14 +375,17 @@ function useVoiceCallEngine() {
       if (source === "unpack") {
         deliverOkiTranscript(res.text);
       } else {
+        // Голосовой вопрос в разговоре всегда идёт быстрым голосовым потоком (короткий ответ, первая фраза сразу в озвучку).
+        // Раньше при выключенном динамике он шёл обычным путём с медленной моделью.
         const spoken = readAutoplay();
         const token = `voice-${Date.now()}`;
         try {
           const help = await askCabinetHelpMaybeVoice({
             question: res.text,
             context: { section: "chat" },
-            voice: spoken,
-            ...(spoken ? { autoPlayToken: token } : {}),
+            voice: true,
+            speak: spoken,
+            autoPlayToken: token,
           });
           if (help.ok) {
             const answer = help.answer;

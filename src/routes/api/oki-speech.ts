@@ -32,7 +32,8 @@ export const Route = createFileRoute("/api/oki-speech")({
         timer.mark("quota");
         if (!quota.ok) return Response.json({ error: "limit" }, { status: 429 });
 
-        const saved = await readProfileOkiVoiceId(auth.userId);
+        // Клиент всегда присылает выбранный голос - лишнее чтение профиля не держит озвучку.
+        const saved = requestedVoice ? null : await readProfileOkiVoiceId(auth.userId);
         timer.mark("voice_prefs");
         const voiceId = resolveOkiVoiceId(requestedVoice ?? saved);
         const spoken = await streamOkiSpeech(text, voiceId);

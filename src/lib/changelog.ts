@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.324",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Голос OKI отвечает быстрее: короче пауза перед ответом, первая фраза короче и без лишнего ожидания на сервере"],
+      en: ["OKI voice replies faster: shorter pause before replying, shorter first sentence, less server waiting"],
+    },
+  },
+  {
     version: "1.323",
     date: "2026-12-08",
     bullets: {
