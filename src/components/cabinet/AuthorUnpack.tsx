@@ -1,0 +1,960 @@
+/**
+ * «Распаковка» с OKI (?section=unpack, 1.235): три части на одной странице.
+ * 1) Интервью - вопрос за вопросом, OKI переспрашивает на общие ответы; прогресс сохраняется после каждого ответа.
+ * 2) Профиль - собран только из ответов (у пунктов видно, из какого ответа), можно поправить и подтвердить;
+ *    подтверждение заполняет «Нишу».
+ * 3) Сценарии - 5 роликов «говорящая голова» с хуками, заголовком, описанием и проверкой законов удержания.
+ * Логика - src/lib/author-unpack*.ts.
+ */
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowUp, Check, Copy, LoaderCircle, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useLang } from "@/lib/i18n";
+import {
+  LAW_LABELS,
+  OKI_AVATAR,
+  OKI_NAME,
+  SCENARIO_TYPE_LABEL,
+  UNCLEAR,
+  type AuthorProfile,
+  type Item,
+  type ProfileListField,
+  type ProfileTextField,
+  type Scenario,
+} from "@/lib/author-unpack";
+import {
+  answerAuthorUnpack,
+  buildAuthorProfile,
+  confirmAuthorProfile,
+  generateAuthorScenarios,
+  getAuthorUnpack,
+  restartAuthorUnpack,
+  startAuthorUnpack,
+  startDeepUnpack,
+  type AuthorUnpackResult,
+  type AuthorUnpackState,
+} from "@/lib/author-unpack.functions";
+import { VoiceDictationButton } from "./VoiceDictationButton";
+
+
+const RU = {
+  title: "Распаковка",
+  lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки, описания и сценарии.",
+  steps: ["Интервью", "Профиль", "Сценарии"],
+  hello:
+    "Привет! Я OKI. Давай за 5 минут познакомимся: 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай.",
+  start: "Начать",
+  resume: "Продолжаем с того места, где остановились.",
+  progress: (d: number, t: number) => `Тема ${Math.min(d + 1, t)} из ${t}`,
+  placeholder: "Твой ответ",
+  send: "Отправить",
+  skip: "Пропустить",
+  thinking: "OKI думает…",
+  building: "OKI собирает твой профиль из ответов. Это до минуты.",
+  buildRetry: "Собрать профиль",
+  profileTitle: "Твой профиль",
+  profileLead:
+    "Всё взято только из твоих ответов. Где не хватает - стоит «[уточнить]». Поправь, если что-то не так.",
+  fromAnswers: (n: number[]) => (n.includes(0) ? "написал ты" : `ответ ${n.join(", ")}`),
+  edit: "Поправить",
+  doneEdit: "Готово",
+  confirm: "Всё верно - сохранить",
+  confirmed:
+    "Профиль сохранён, «Ниша» заполнена. Теперь хуки, заголовки и сценарии пишутся под тебя.",
+  generate: "Сгенерировать 5 сценариев",
+  regenerate: "Написать сценарии заново",
+  generating: "Пишу 5 сценариев по твоему профилю. Это до полутора минут.",
+  deep: (n: number) => `Ещё вопросы - глубже (осталось ${n})`,
+  restart: "Пройти заново",
+  scenariosTitle: "Сценарии роликов",
+  first: "Снимай первым",
+  firstWhy: "Это история с попытками и провалами - такие досматривают и им больше верят.",
+  pain: "Боль",
+  laws: "Законы",
+  hooks: "Хуки на первые 3 секунды",
+  say: "Фраза",
+  screen: "На экране",
+  action: "В кадре",
+  script: "Сценарий",
+  cut: "Склейка",
+  cta: "Призыв",
+  ctaText: (w: string) => `Напиши в комментариях «${w}»`,
+  caption: "Подпись",
+  check: "Проверка по законам",
+  meta: (w: number, d: number) => `${w} слов · ${d} с`,
+  copy: "Скопировать",
+  copied: "Скопировано",
+  error: "Не получилось. Попробуй ещё раз.",
+  soon: "Распаковка скоро заработает. Загляни чуть позже.",
+  fields: {
+    summary: "Как я тебя понял",
+    about: "Кто ты",
+    offer: "Что продаёшь",
+    client: "Твой клиент",
+    tone: "Как ты говоришь",
+    pains: "Боли клиента его словами",
+    desires: "Чего он хочет",
+    tried: "Что уже пробовал",
+    fears: "Страхи и сомнения",
+    faq: "Частые вопросы",
+    results: "Результаты и цифры",
+    myths: "С чем ты не согласен",
+    taboo: "О чём не говорим в камеру",
+    nowAfter: "Сейчас / потом",
+    stories: "Истории",
+  },
+  storyParts: {
+    title: "О чём",
+    failure: "Попытки и провалы",
+    sharp: "Самый острый момент",
+    ending: "Чем закончилось",
+  },
+  now: "Сейчас",
+  after: "Потом",
+  onePerLine: "Каждый пункт с новой строки",
+  empty: "Пока пусто",
+  toStudio: "Перейти в «Цех»",
+};
+
+const EN: typeof RU = {
+  ...RU,
+  title: "Unpacking",
+  lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles, captions and scripts are written from it.",
+  steps: ["Interview", "Profile", "Scripts"],
+  hello:
+    "Hi! I'm OKI. Let's get to know each other in 5 minutes: 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example.",
+  start: "Start",
+  resume: "Let's continue where we stopped.",
+  progress: (d: number, t: number) => `Topic ${Math.min(d + 1, t)} of ${t}`,
+  placeholder: "Your answer",
+  send: "Send",
+  skip: "Skip",
+  thinking: "OKI is thinking…",
+  building: "OKI is building your profile from your answers. Up to a minute.",
+  buildRetry: "Build profile",
+  profileTitle: "Your profile",
+  profileLead:
+    "Everything comes only from your answers. Gaps are marked «[уточнить]». Fix anything that's off.",
+  fromAnswers: (n: number[]) => (n.includes(0) ? "written by you" : `answer ${n.join(", ")}`),
+  edit: "Edit",
+  doneEdit: "Done",
+  confirm: "Looks right - save",
+  confirmed:
+    "Profile saved, your niche is filled in. Hooks, titles and scripts are now written for you.",
+  generate: "Generate 5 scripts",
+  regenerate: "Rewrite the scripts",
+  generating: "Writing 5 scripts from your profile. Up to a minute and a half.",
+  deep: (n: number) => `More questions - go deeper (${n} left)`,
+  restart: "Start over",
+  scenariosTitle: "Video scripts",
+  first: "Shoot this first",
+  firstWhy:
+    "It's a story with attempts and failures - people watch these to the end and trust them more.",
+  error: "Something went wrong. Try again.",
+  soon: "Unpacking is coming soon. Check back a bit later.",
+  toStudio: "Open the Workshop",
+};
+
+const card = "min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5";
+const blackBtn =
+  "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-2 text-center text-[15px] font-medium text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+const greyBtn =
+  "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-2 text-center text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40";
+const bubble =
+  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed";
+
+function OkiAvatar({ size = 36 }: { size?: number }) {
+  return (
+    <img
+      src={OKI_AVATAR}
+      alt={OKI_NAME}
+      width={size}
+      height={size}
+      className="shrink-0 rounded-full border border-border object-cover"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+function OkiBubble({ children, testId }: { children: React.ReactNode; testId?: string }) {
+  return (
+    <div className="flex min-w-0 items-end justify-start gap-2" data-testid={testId}>
+      <OkiAvatar size={32} />
+      <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{children}</div>
+    </div>
+  );
+}
+
+function UserBubble({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 justify-end">
+      <div className={cn(bubble, "rounded-br-md bg-foreground text-background")}>{children}</div>
+    </div>
+  );
+}
+
+function Thinking({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-[14px] text-muted-foreground" role="status">
+      <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+      {label}
+    </div>
+  );
+}
+
+function Unclear({ text }: { text: string }) {
+  if (!text.includes(UNCLEAR)) return <>{text}</>;
+  const clean = text.replace(UNCLEAR, "").trim();
+  return (
+    <>
+      {clean}{" "}
+      <span className="whitespace-nowrap rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[12px] font-medium text-amber-700 dark:text-amber-300">
+        {UNCLEAR}
+      </span>
+    </>
+  );
+}
+
+export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
+  const { lang } = useLang();
+  const t = lang === "en" ? EN : RU;
+  const load = useServerFn(getAuthorUnpack);
+  const start = useServerFn(startAuthorUnpack);
+  const answer = useServerFn(answerAuthorUnpack);
+  const build = useServerFn(buildAuthorProfile);
+  const confirm = useServerFn(confirmAuthorProfile);
+  const deep = useServerFn(startDeepUnpack);
+  const restart = useServerFn(restartAuthorUnpack);
+  const generate = useServerFn(generateAuthorScenarios);
+
+  const [state, setState] = useState<AuthorUnpackState | null>(null);
+  const [busy, setBusy] = useState<null | "answer" | "build" | "confirm" | "generate" | "start">(
+    null,
+  );
+  const [error, setError] = useState("");
+  const [text, setText] = useState("");
+  const [pendingAnswer, setPendingAnswer] = useState("");
+  const [draft, setDraft] = useState<AuthorProfile | null>(null);
+  const [editing, setEditing] = useState(false);
+  const buildTried = useRef(false);
+  const feedEnd = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const apply = useCallback((res: AuthorUnpackResult) => {
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    setError("");
+    setState(res);
+    setDraft(res.profile);
+  }, []);
+
+  const run = useCallback(
+    async (kind: NonNullable<typeof busy>, fn: () => Promise<AuthorUnpackResult>) => {
+      setBusy(kind);
+      try {
+        apply(await fn());
+      } catch {
+        setError(t.error);
+      } finally {
+        setBusy(null);
+      }
+    },
+    [apply, t.error],
+  );
+
+  useEffect(() => {
+    void load()
+      .then(apply)
+      .catch(() => setError(t.error));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Интервью этапа закончено - сразу собираем профиль (один раз за заход, дальше - кнопкой).
+  useEffect(() => {
+    if (state?.needsProfile && !buildTried.current && !busy) {
+      buildTried.current = true;
+      void run("build", () => build());
+    }
+  }, [state?.needsProfile, busy, build, run]);
+
+  useEffect(() => {
+    if (state?.status === "interview")
+      feedEnd.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [state?.history.length, state?.current?.text, busy, state?.status]);
+
+  if (!state && !error)
+    return (
+      <div className="mx-auto w-full max-w-[760px] py-10">
+        <Thinking label={t.thinking} />
+      </div>
+    );
+
+  const send = (skip = false) => {
+    const v = text.trim();
+    if (busy || (!skip && !v)) return;
+    setText("");
+    setPendingAnswer(skip ? "" : v);
+    void run("answer", () => answer({ data: { answer: skip ? "" : v, skip, lang } })).finally(
+      () => {
+        setPendingAnswer("");
+        requestAnimationFrame(() => inputRef.current?.focus());
+      },
+    );
+  };
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  };
+
+  const step = !state || state.status === "interview" ? 0 : state.scenarios.length ? 2 : 1;
+  const interviewing = state?.started && state.status === "interview" && state.current;
+
+  return (
+    <div className="mx-auto w-full min-w-0 max-w-[760px] pb-10" data-testid="author-unpack">
+      <div className="flex min-w-0 items-center gap-3">
+        <OkiAvatar size={48} />
+        <h1 className="min-w-0 text-[32px] leading-tight">{t.title}</h1>
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
+
+      <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
+        {t.steps.map((s, i) => (
+          <li
+            key={s}
+            className={cn(
+              "rounded-full px-3 py-1 text-[13px] font-medium",
+              i === step
+                ? "bg-foreground text-background"
+                : i < step
+                  ? "bg-muted text-foreground"
+                  : "border border-border text-muted-foreground",
+            )}
+          >
+            {i + 1}. {s}
+          </li>
+        ))}
+      </ol>
+
+      {error && (
+        <p
+          className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
+          {error}
+        </p>
+      )}
+
+      {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
+
+      {/* 1. Интервью */}
+      {state?.available && (
+        <section className={cn(card, "mt-5")} data-testid="unpack-interview">
+          <div className="space-y-3">
+            <OkiBubble testId="oki-hello">
+              {state.started && state.history.length ? t.resume : t.hello}
+            </OkiBubble>
+            {state.history.map((h, i) => (
+              <div key={i} className="space-y-3">
+                <OkiBubble>{h.question}</OkiBubble>
+                <UserBubble>{h.answer}</UserBubble>
+              </div>
+            ))}
+            {pendingAnswer && state.current && (
+              <div className="space-y-3">
+                <OkiBubble>{state.current.text}</OkiBubble>
+                <UserBubble>{pendingAnswer}</UserBubble>
+              </div>
+            )}
+            {busy === "answer" && <Thinking label={t.thinking} />}
+            {interviewing && !pendingAnswer && busy !== "answer" && state.current && (
+              <OkiBubble testId="oki-question">
+                {state.current.ack ? `${state.current.ack}\n\n` : ""}
+                {state.current.text}
+              </OkiBubble>
+            )}
+            <div ref={feedEnd} />
+          </div>
+
+          {!state.started && (
+            <button
+              type="button"
+              className={cn(blackBtn, "mt-4 w-full sm:w-auto")}
+              disabled={busy !== null}
+              onClick={() => void run("start", () => start({ data: { lang } }))}
+              data-testid="unpack-start"
+            >
+              <Sparkles className="size-4" aria-hidden="true" />
+              {t.start}
+            </button>
+          )}
+
+          {interviewing && (
+            <div className="mt-4 space-y-2">
+              <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
+                <span data-testid="unpack-progress">
+                  {t.progress(state.progress.done, state.progress.total)}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => send(true)}
+                  disabled={busy !== null}
+                  className="min-h-10 cursor-pointer rounded-full px-3 text-[14px] hover:text-foreground disabled:opacity-40"
+                  data-testid="unpack-skip"
+                >
+                  {t.skip}
+                </button>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full rounded-full bg-foreground transition-all"
+                  style={{
+                    width: `${Math.round((state.progress.done / Math.max(1, state.progress.total)) * 100)}%`,
+                  }}
+                />
+              </div>
+              <form
+                className="flex min-w-0 items-end gap-1 rounded-3xl border border-border bg-background p-1.5 pl-4 focus-within:border-foreground/30"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  send();
+                }}
+              >
+                <textarea
+                  ref={inputRef}
+                  data-testid="unpack-input"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={onKey}
+                  rows={2}
+                  maxLength={2000}
+                  placeholder={t.placeholder}
+                  aria-label={t.placeholder}
+                  className="max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground"
+                />
+                <VoiceDictationButton value={text} onChange={setText} />
+                <button
+                  type="submit"
+                  aria-label={t.send}
+                  data-testid="unpack-send"
+                  disabled={busy !== null || !text.trim()}
+                  className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ArrowUp className="size-5" aria-hidden="true" />
+                </button>
+              </form>
+            </div>
+          )}
+
+          {busy === "build" && (
+            <div className="mt-4">
+              <Thinking label={t.building} />
+            </div>
+          )}
+          {state.needsProfile && busy !== "build" && (
+            <button
+              type="button"
+              className={cn(blackBtn, "mt-4 w-full sm:w-auto")}
+              onClick={() => void run("build", () => build())}
+              data-testid="unpack-build"
+            >
+              {t.buildRetry}
+            </button>
+          )}
+        </section>
+      )}
+
+      {/* 2. Профиль */}
+      {state?.available && draft && state.status !== "interview" && (
+        <section className={cn(card, "mt-5")} data-testid="unpack-profile">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[22px] font-semibold leading-tight">{t.profileTitle}</h2>
+            <button
+              type="button"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[14px] hover:bg-muted"
+              onClick={() => setEditing((v) => !v)}
+              data-testid="unpack-edit"
+            >
+              {editing ? (
+                <Check className="size-4" aria-hidden="true" />
+              ) : (
+                <Pencil className="size-4" aria-hidden="true" />
+              )}
+              {editing ? t.doneEdit : t.edit}
+            </button>
+          </div>
+          <p className="mt-1 text-sm text-muted-foreground">{t.profileLead}</p>
+          {editing ? (
+            <ProfileEditor t={t} value={draft} onChange={setDraft} />
+          ) : (
+            <ProfileView t={t} p={draft} />
+          )}
+
+          {state.status === "review" && (
+            <button
+              type="button"
+              className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
+              disabled={busy !== null}
+              onClick={() => {
+                setEditing(false);
+                void run("confirm", () => confirm({ data: { profile: draft } }));
+              }}
+              data-testid="unpack-confirm"
+            >
+              {busy === "confirm" ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Check className="size-4" aria-hidden="true" />
+              )}
+              {t.confirm}
+            </button>
+          )}
+          {state.status === "confirmed" && editing && (
+            <button
+              type="button"
+              className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
+              disabled={busy !== null}
+              onClick={() => {
+                setEditing(false);
+                void run("confirm", () => confirm({ data: { profile: draft } }));
+              }}
+              data-testid="unpack-save"
+            >
+              {t.confirm}
+            </button>
+          )}
+          {state.status === "confirmed" && !editing && (
+            <div className="mt-5 space-y-3">
+              <p
+                className="rounded-xl bg-muted px-4 py-3 text-[14px]"
+                data-testid="unpack-confirmed"
+              >
+                {t.confirmed}
+              </p>
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+                <button
+                  type="button"
+                  className={blackBtn}
+                  disabled={busy !== null}
+                  onClick={() => void run("generate", () => generate())}
+                  data-testid="unpack-generate"
+                >
+                  {busy === "generate" ? (
+                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="size-4" aria-hidden="true" />
+                  )}
+                  {state.scenarios.length ? t.regenerate : t.generate}
+                </button>
+                {state.deepLeft > 0 && (
+                  <button
+                    type="button"
+                    className={greyBtn}
+                    disabled={busy !== null}
+                    onClick={() => {
+                      buildTried.current = false;
+                      void run("start", () => deep({ data: { lang } }));
+                    }}
+                    data-testid="unpack-deep"
+                  >
+                    {t.deep(state.deepLeft)}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={greyBtn}
+                  disabled={busy !== null}
+                  onClick={() => {
+                    buildTried.current = false;
+                    void run("start", () => restart({ data: { lang } }));
+                  }}
+                  data-testid="unpack-restart"
+                >
+                  <RotateCcw className="size-4" aria-hidden="true" />
+                  {t.restart}
+                </button>
+              </div>
+              {busy === "generate" && <Thinking label={t.generating} />}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* 3. Сценарии */}
+      {state?.available && state.scenarios.length > 0 && state.status === "confirmed" && (
+        <section className="mt-5 min-w-0 space-y-4" data-testid="unpack-scenarios">
+          <h2 className="text-[22px] font-semibold leading-tight">{t.scenariosTitle}</h2>
+          {state.scenarios.map((s, i) => (
+            <ScenarioCard
+              key={`${s.type}-${i}`}
+              t={t}
+              s={s}
+              n={i + 1}
+              first={i === state.firstScenario}
+            />
+          ))}
+          {onOpenStudio && (
+            <button
+              type="button"
+              className={cn(greyBtn, "w-full sm:w-auto")}
+              onClick={onOpenStudio}
+            >
+              {t.toStudio}
+            </button>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+type Dict = typeof RU;
+
+function Src({ t, src }: { t: Dict; src: number[] }) {
+  if (!src.length) return null;
+  return (
+    <span className="ml-1.5 whitespace-nowrap text-[12px] text-muted-foreground">
+      ({t.fromAnswers(src)})
+    </span>
+  );
+}
+
+function ProfileView({ t, p }: { t: Dict; p: AuthorProfile }) {
+  const textRow = (f: ProfileTextField) =>
+    p[f].text ? (
+      <div key={f} className="min-w-0">
+        <dt className="text-[13px] font-medium text-muted-foreground">{t.fields[f]}</dt>
+        <dd className="mt-0.5 break-words text-[15px]">
+          <Unclear text={p[f].text} />
+          <Src t={t} src={p[f].src} />
+        </dd>
+      </div>
+    ) : null;
+  const listRow = (f: ProfileListField) =>
+    p[f].length ? (
+      <div key={f} className="min-w-0">
+        <dt className="text-[13px] font-medium text-muted-foreground">{t.fields[f]}</dt>
+        <dd>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-[15px]">
+            {p[f].map((it: Item, i) => (
+              <li key={i} className="break-words">
+                <Unclear text={it.text} />
+                <Src t={t} src={it.src} />
+              </li>
+            ))}
+          </ul>
+        </dd>
+      </div>
+    ) : null;
+  return (
+    <dl className="mt-4 space-y-4" data-testid="unpack-profile-view">
+      {textRow("summary")}
+      {textRow("about")}
+      {textRow("offer")}
+      {textRow("client")}
+      {listRow("pains")}
+      {listRow("desires")}
+      {p.nowAfter.length > 0 && (
+        <div className="min-w-0">
+          <dt className="text-[13px] font-medium text-muted-foreground">{t.fields.nowAfter}</dt>
+          <dd className="mt-1 space-y-2">
+            {p.nowAfter.map((x, i) => (
+              <div key={i} className="rounded-xl bg-muted/60 px-3 py-2 text-[14px]">
+                <div className="break-words">
+                  <b>{t.now}:</b> <Unclear text={x.now} />
+                </div>
+                <div className="break-words">
+                  <b>{t.after}:</b> <Unclear text={x.after} />
+                  <Src t={t} src={x.src} />
+                </div>
+              </div>
+            ))}
+          </dd>
+        </div>
+      )}
+      {listRow("tried")}
+      {listRow("fears")}
+      {listRow("faq")}
+      {p.stories.length > 0 && (
+        <div className="min-w-0">
+          <dt className="text-[13px] font-medium text-muted-foreground">{t.fields.stories}</dt>
+          <dd className="mt-1 space-y-2">
+            {p.stories.map((s, i) => (
+              <div key={i} className="rounded-xl bg-muted/60 px-3 py-2 text-[14px]">
+                <div className="break-words font-medium">
+                  <Unclear text={s.title} />
+                  <Src t={t} src={s.src} />
+                </div>
+                {s.failure && (
+                  <div className="break-words">
+                    <b>{t.storyParts.failure}:</b> <Unclear text={s.failure} />
+                  </div>
+                )}
+                <div className="break-words">
+                  <b>{t.storyParts.sharp}:</b> <Unclear text={s.sharp} />
+                </div>
+                <div className="break-words">
+                  <b>{t.storyParts.ending}:</b> <Unclear text={s.ending} />
+                </div>
+              </div>
+            ))}
+          </dd>
+        </div>
+      )}
+      {listRow("results")}
+      {listRow("myths")}
+      {textRow("tone")}
+      {listRow("taboo")}
+    </dl>
+  );
+}
+
+const inputCls =
+  "w-full min-w-0 rounded-xl border border-border bg-background px-3 py-2 text-[16px] leading-snug outline-none focus:border-foreground/40";
+
+function ProfileEditor({
+  t,
+  value,
+  onChange,
+}: {
+  t: Dict;
+  value: AuthorProfile;
+  onChange: (p: AuthorProfile) => void;
+}) {
+  const setText = (f: ProfileTextField, text: string) =>
+    onChange({ ...value, [f]: { ...value[f], text } });
+  const setList = (f: ProfileListField, raw: string) => {
+    const lines = raw.split("\n");
+    onChange({
+      ...value,
+      [f]: lines.map((line, i) => ({
+        text: line,
+        src: value[f][i]?.text === line ? value[f][i]!.src : [0],
+      })),
+    });
+  };
+  const textField = (f: ProfileTextField) => (
+    <label key={f} className="block min-w-0">
+      <span className="text-[13px] font-medium text-muted-foreground">{t.fields[f]}</span>
+      <textarea
+        className={cn(inputCls, "mt-1")}
+        rows={2}
+        value={value[f].text}
+        onChange={(e) => setText(f, e.target.value)}
+      />
+    </label>
+  );
+  const listField = (f: ProfileListField) => (
+    <label key={f} className="block min-w-0">
+      <span className="text-[13px] font-medium text-muted-foreground">{t.fields[f]}</span>
+      <textarea
+        className={cn(inputCls, "mt-1")}
+        rows={Math.max(2, value[f].length + 1)}
+        value={value[f].map((x) => x.text).join("\n")}
+        placeholder={t.onePerLine}
+        onChange={(e) => setList(f, e.target.value)}
+      />
+    </label>
+  );
+  return (
+    <div className="mt-4 space-y-4" data-testid="unpack-profile-editor">
+      {textField("summary")}
+      {textField("about")}
+      {textField("offer")}
+      {textField("client")}
+      {listField("pains")}
+      {listField("desires")}
+      {value.nowAfter.map((x, i) => (
+        <fieldset key={`na-${i}`} className="min-w-0 space-y-2 rounded-xl border border-border p-3">
+          <legend className="px-1 text-[13px] font-medium text-muted-foreground">
+            {t.fields.nowAfter}
+          </legend>
+          {(["now", "after"] as const).map((k) => (
+            <label key={k} className="block min-w-0">
+              <span className="text-[13px] text-muted-foreground">
+                {k === "now" ? t.now : t.after}
+              </span>
+              <textarea
+                className={cn(inputCls, "mt-1")}
+                rows={2}
+                value={x[k]}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    nowAfter: value.nowAfter.map((y, j) =>
+                      j === i ? { ...y, [k]: e.target.value } : y,
+                    ),
+                  })
+                }
+              />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {listField("tried")}
+      {listField("fears")}
+      {listField("faq")}
+      {value.stories.map((s, i) => (
+        <fieldset key={`st-${i}`} className="min-w-0 space-y-2 rounded-xl border border-border p-3">
+          <legend className="px-1 text-[13px] font-medium text-muted-foreground">
+            {t.fields.stories} {i + 1}
+          </legend>
+          {(["title", "failure", "sharp", "ending"] as const).map((k) => (
+            <label key={k} className="block min-w-0">
+              <span className="text-[13px] text-muted-foreground">{t.storyParts[k]}</span>
+              <textarea
+                className={cn(inputCls, "mt-1")}
+                rows={2}
+                value={s[k]}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    stories: value.stories.map((y, j) =>
+                      j === i ? { ...y, [k]: e.target.value } : y,
+                    ),
+                  })
+                }
+              />
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {listField("results")}
+      {listField("myths")}
+      {textField("tone")}
+      {listField("taboo")}
+    </div>
+  );
+}
+
+function scenarioText(t: Dict, s: Scenario): string {
+  const lines = [
+    `${SCENARIO_TYPE_LABEL[s.type]}: ${s.title}`,
+    `${t.pain}: ${s.pain}`,
+    "",
+    `${t.hooks}:`,
+    ...s.hooks.map(
+      (h, i) => `${i + 1}) ${h.phrase} | ${t.screen}: ${h.screen} | ${t.action}: ${h.action}`,
+    ),
+    "",
+    `${t.script}:`,
+    ...s.segments.map(
+      (g) =>
+        `${g.from}-${g.to} с: ${g.text}${g.screen ? ` [${t.screen}: ${g.screen}]` : ""}${g.cut ? ` (${t.cut}: ${g.cut})` : ""}`,
+    ),
+    "",
+    s.ctaWord ? t.ctaText(s.ctaWord) : "",
+    "",
+    `${t.caption}:`,
+    s.caption,
+  ];
+  return lines.join("\n");
+}
+
+function ScenarioCard({ t, s, n, first }: { t: Dict; s: Scenario; n: number; first: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(scenarioText(t, s)).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+  const mark = (c: "ok" | "fail" | "na") => (c === "ok" ? "✅" : c === "fail" ? "❌" : "-");
+  return (
+    <article className={cn(card, first && "border-foreground/40")} data-testid="unpack-scenario">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <span className="text-[13px] font-medium text-muted-foreground">
+          {n}. {SCENARIO_TYPE_LABEL[s.type]}
+        </span>
+        {first && (
+          <span className="rounded-full bg-foreground px-2.5 py-0.5 text-[12px] font-medium text-background">
+            {t.first}
+          </span>
+        )}
+      </div>
+      <h3 className="mt-1 break-words text-[19px] font-semibold leading-snug">{s.title}</h3>
+      {first && <p className="mt-1 text-[13px] text-muted-foreground">{t.firstWhy}</p>}
+      <p className="mt-2 break-words text-[14px]">
+        <b>{t.pain}:</b> {s.pain}
+      </p>
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        {t.laws}: {s.laws.join(", ")} · {t.meta(s.words, s.duration)}
+      </p>
+
+      <h4 className="mt-4 text-[14px] font-semibold">{t.hooks}</h4>
+      <ol className="mt-2 space-y-2">
+        {s.hooks.map((h, i) => (
+          <li key={i} className="rounded-xl bg-muted/60 px-3 py-2 text-[14px]">
+            <div className="break-words">
+              <b>{t.say}:</b> «{h.phrase}»
+            </div>
+            <div className="break-words">
+              <b>{t.screen}:</b> {h.screen}
+            </div>
+            <div className="break-words">
+              <b>{t.action}:</b> {h.action}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      <h4 className="mt-4 text-[14px] font-semibold">{t.script}</h4>
+      <ol className="mt-2 space-y-2">
+        {s.segments.map((g, i) => (
+          <li key={i} className="grid min-w-0 grid-cols-[52px_minmax(0,1fr)] gap-2 text-[14px]">
+            <span className="pt-0.5 font-mono text-[12px] text-muted-foreground">
+              {g.from}-{g.to} с
+            </span>
+            <div className="min-w-0">
+              <div className="break-words">{g.text}</div>
+              {g.screen && (
+                <div className="mt-0.5 break-words text-[13px] text-muted-foreground">
+                  {t.screen}: {g.screen}
+                </div>
+              )}
+              {g.cut && (
+                <div className="mt-0.5 break-words text-[13px] text-muted-foreground">
+                  {t.cut}: {g.cut}
+                </div>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      {s.ctaWord && (
+        <p className="mt-3 break-words text-[14px]">
+          <b>{t.cta}:</b> {t.ctaText(s.ctaWord)}
+        </p>
+      )}
+      {s.caption && (
+        <div className="mt-3">
+          <h4 className="text-[14px] font-semibold">{t.caption}</h4>
+          <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{s.caption}</p>
+        </div>
+      )}
+
+      <h4 className="mt-4 text-[14px] font-semibold">{t.check}</h4>
+      <ul className="mt-1 space-y-0.5 text-[14px]" data-testid="unpack-checks">
+        {LAW_LABELS.map((l, i) => (
+          <li key={l} className="break-words">
+            {mark(s.checks[i] ?? "na")} {i + 1}. {l}
+          </li>
+        ))}
+      </ul>
+
+      <button type="button" className={cn(greyBtn, "mt-4 w-full sm:w-auto")} onClick={copy}>
+        {copied ? (
+          <Check className="size-4" aria-hidden="true" />
+        ) : (
+          <Copy className="size-4" aria-hidden="true" />
+        )}
+        {copied ? t.copied : t.copy}
+      </button>
+    </article>
+  );
+}

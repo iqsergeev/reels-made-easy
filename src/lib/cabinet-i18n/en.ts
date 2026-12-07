@@ -161,6 +161,7 @@ export const en: CabinetDict = {
     calendar: "Media plan",
     socials: "Social networks",
     direction: "Niche",
+    unpack: "Unpacking",
     keywords: "Keywords",
     settings: "Settings",
     subscription: "Subscription",
