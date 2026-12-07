@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.315",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Плашка скидки над оплатой подписки теперь в фирменном стиле кабинета: серая карточка со знаком «x» и кнопка основного цвета, без яркого жёлтого; бейдж «скидка 50%» тоже серый с рамкой. Зачёркнутая цена, скидка 50% и срок до 31 декабря остались, после 31.12 всё прячется само",
+      ],
+      en: [
+        "The discount plate above subscription payment now matches the cabinet style: a gray card with the «x» mark and a primary-color button, without bright yellow; the «50% off» badge is gray with a border too. The crossed-out price, 50% off and the December 31 deadline stay, and everything hides itself after December 31",
+      ],
+    },
+  },
+  {
     version: "1.314",
     date: "2026-12-07",
     bullets: {
