@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.284",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Стартовый экран «Чата»: серый блок заканчивается аккуратным скруглённым краем, приветствие OKI ниже отделено отступом."],
+      en: ["Chat start screen: the gray block now ends with a clean rounded edge and the OKI welcome below is spaced apart."],
+    },
+  },
+  {
     version: "1.283",
     date: "2026-12-07",
     bullets: {
