@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.313",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["«Модули»: поля ключа и кнопки «Подключить» стоят на одной линии во всех трёх карточках"],
+      en: ["«Modules»: the key fields and «Connect» buttons line up across all three cards"],
+    },
+  },
+  {
     version: "1.312",
     date: "2026-12-07",
     bullets: {
