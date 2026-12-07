@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.244",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["В «Распаковке» на телефоне поле для ответа всегда видно внизу экрана"],
+      en: ["In Unpacking on a phone the answer field stays visible at the bottom of the screen"],
+    },
+  },
+  {
     version: "1.243",
     date: "2026-12-07",
     bullets: {

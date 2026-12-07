@@ -556,7 +556,10 @@ export function AuthorUnpack({
           </div>
 
           {interviewing && (
-            <div className="mt-4 space-y-2">
+            <div
+              className="sticky bottom-0 z-10 -mx-4 mt-4 space-y-2 border-t border-border bg-card px-4 pb-1 pt-3 sm:-mx-5 sm:px-5"
+              data-testid="unpack-composer"
+            >
               <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
                 <span data-testid="unpack-progress">
                   {t.progressShort(questionNumber, questionTotal)} · {t.questionN(questionNumber, questionTotal)}
