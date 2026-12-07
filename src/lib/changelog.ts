@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.314",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Меню «+» в «Чате» с плотным фоном, списки в ответах помощника с маркерами"],
+      en: ["The «+» menu in the Chat has a solid background, lists in assistant answers show bullets"],
+    },
+  },
+  {
     version: "1.313",
     date: "2026-12-07",
     bullets: {
