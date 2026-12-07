@@ -11,6 +11,7 @@ export const CHAT_SECTION_IDS = [
   "referral",
   "unpack",
   "mcp",
+  "modules",
 ] as const;
 
 export type ChatSectionId = (typeof CHAT_SECTION_IDS)[number];

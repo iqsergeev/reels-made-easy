@@ -169,6 +169,7 @@ export const en: CabinetDict = {
     unpack: "Unpacking",
     keywords: "Keywords",
     mcp: "Connect MCP",
+    modules: "Modules",
     settings: "Settings",
     subscription: "Subscription",
     invite: "Invite a friend",
@@ -2285,5 +2286,20 @@ export const en: CabinetDict = {
     botBadge: "bot",
     botBadgeTitle: "A bot from «Keywords» replies to this word",
     workshopHint: "The keyword becomes a bot trigger in «Socials» → «Keywords»",
+  },
+  modules: {
+    title: "Modules",
+    lead: "External services connect with your own key. The xReels subscription covers only our features - you pay for the service itself separately.",
+    soon: "Soon",
+    keyLabel: "Service key",
+    keyPlaceholder: "Paste your key here",
+    connect: "Connect",
+    paid: "The service is billed separately",
+    connectHint: "Connecting with a key will open later",
+    items: {
+      zernio: { role: "Publishing", text: "Publishing to Instagram and TikTok with your own service account." },
+      elevenlabs: { role: "Voice", text: "Voiceover and voice clone - no need to record every script." },
+      heygen: { role: "Avatar", text: "A talking avatar in the frame, no filming." },
+    },
   },
 };
