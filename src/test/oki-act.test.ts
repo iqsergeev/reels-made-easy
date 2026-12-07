@@ -55,9 +55,9 @@ describe("тексты шагов", () => {
 });
 
 describe("история и миграция", () => {
-  it("в кабинете есть запись 1.254 без сторонних сервисов", () => {
+  it("в кабинете есть запись 1.259 без сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.254");
+    expect(latest?.version).toBe("1.259");
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });

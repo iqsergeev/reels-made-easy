@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { ArrowUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { askCabinetHelp } from "@/lib/cabinet-help.functions";
+import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
+import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
@@ -257,8 +258,13 @@ export function AssistantChat({
       setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
     void (async () => {
       try {
-        const res = await askCabinetHelp({
-          data: { question: v, context: { section: "chat" }, turn: { id, at, section: "chat", keep: true } },
+        const voice = isPendingOkiVoiceTurn();
+        const res = await askCabinetHelpMaybeVoice({
+          question: v,
+          context: { section: "chat" },
+          turn: { id, at, section: "chat", keep: true },
+          voice,
+          autoPlayToken: id,
         });
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {

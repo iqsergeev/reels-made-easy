@@ -1,6 +1,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseAutoplay, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
+import {
+  allowDailyVoiceUse,
+  capVoiceReply,
+  createSpeechAudioCache,
+  firstReadySentence,
+  parseAutoplay,
+  speakChunks,
+  spokenText,
+  OKI_STT_DAILY_CALL_CAP,
+  OKI_TTS_DAILY_CHAR_CAP,
+  OKI_VOICE_ID,
+} from "@/lib/oki-voice";
 import { isOkiVoiceConfigured } from "@/lib/oki-voice.server";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
@@ -26,7 +37,8 @@ describe("parseAutoplay", () => {
 describe("голос OKI - тексты и лимиты", () => {
   it("голос задан, суточный лимит разумный", () => {
     expect(OKI_VOICE_ID.length).toBeGreaterThan(8);
-    expect(OKI_TTS_DAILY_CHAR_CAP).toBeGreaterThan(200);
+    expect(OKI_TTS_DAILY_CHAR_CAP).toBe(4000);
+    expect(OKI_STT_DAILY_CALL_CAP).toBe(40);
   });
 
   it("клиентские тексты на «ты», короткое тире, без сторонних сервисов", () => {
@@ -43,7 +55,7 @@ describe("голос OKI - тексты и лимиты", () => {
 
   it("в истории обновлений нет сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.254");
+    expect(CHANGELOG.some((e) => e.version === "1.257")).toBe(true);
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });
@@ -106,5 +118,63 @@ describe("isOkiVoiceConfigured - обёртка ключа", () => {
 
   it("отклоняет значение без нужного префикса", () => {
     withKey("x".repeat(40), () => expect(isOkiVoiceConfigured()).toBe(false));
+  });
+});
+
+describe("speakChunks и первая фраза", () => {
+  it("первым куском отдаёт первое предложение", () => {
+    const chunks = speakChunks("Привет! Открой Цех и загрузи подложку. Потом нажми Собрать.");
+    expect(chunks[0]).toBe("Привет!");
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.join(" ")).toContain("Открой Цех");
+  });
+
+  it("firstReadySentence ждёт законченную фразу", () => {
+    expect(firstReadySentence("Привет")).toBeNull();
+    expect(firstReadySentence("Привет! Дальше ещё пишем")).toBe("Привет!");
+  });
+
+  it("capVoiceReply обрезает по предложению и убирает ссылки для озвучки", () => {
+    const long = "Первое предложение здесь. " + "Дальше очень длинный текст про кабинет. ".repeat(20);
+    const capped = capVoiceReply(long, 80);
+    expect(capped.length).toBeLessThanOrEqual(80);
+    expect(capped.endsWith(".")).toBe(true);
+  });
+});
+
+describe("allowDailyVoiceUse", () => {
+  it("обычный пользователь упирается в суточный лимит", () => {
+    expect(allowDailyVoiceUse({ admin: false, used: 0, add: 1100, cap: 4000 })).toBe("ok");
+    expect(allowDailyVoiceUse({ admin: false, used: 3000, add: 1000, cap: 4000 })).toBe("ok");
+    expect(allowDailyVoiceUse({ admin: false, used: 3000, add: 1001, cap: 4000 })).toBe("limit");
+    expect(allowDailyVoiceUse({ admin: false, used: 40, add: 1, cap: 40 })).toBe("limit");
+    expect(allowDailyVoiceUse({ admin: false, used: 39, add: 1, cap: 40 })).toBe("ok");
+  });
+
+  it("админ не ограничен персональной квотой, общий лимит здесь не снимается", () => {
+    expect(allowDailyVoiceUse({ admin: true, used: 100_000, add: 2000, cap: 4000 })).toBe("ok");
+    expect(allowDailyVoiceUse({ admin: true, used: 15, add: 1, cap: 15 })).toBe("ok");
+  });
+
+  it("повтор той же реплики не списывается даже если лимит уже исчерпан", () => {
+    expect(allowDailyVoiceUse({ admin: false, used: 4000, add: 800, cap: 4000, alreadyCharged: true })).toBe("replay");
+    expect(allowDailyVoiceUse({ admin: true, used: 0, add: 800, cap: 4000, alreadyCharged: true })).toBe("replay");
+  });
+});
+
+describe("createSpeechAudioCache", () => {
+  it("отдаёт ту же запись и вытесняет старые", () => {
+    const cache = createSpeechAudioCache(2);
+    const a = new ArrayBuffer(4);
+    const b = new ArrayBuffer(8);
+    const c = new ArrayBuffer(12);
+    cache.set("привет", a);
+    cache.set("ответ", b);
+    expect(cache.get("привет")).toBe(a);
+    cache.set("ещё", c);
+    expect(cache.get("привет")).toBe(a);
+    expect(cache.get("ответ")).toBeNull();
+    expect(cache.get("ещё")).toBe(c);
+    expect(cache.size()).toBe(2);
   });
 });

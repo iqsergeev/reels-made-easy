@@ -4,6 +4,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 
 const ask = vi.fn();
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: (a: unknown) => ask(a) }));
+vi.mock("@/lib/oki-voice-help-client", () => ({
+  askCabinetHelpMaybeVoice: (a: { question: string; context: unknown; turn?: unknown; voice?: boolean }) =>
+    ask({ data: { question: a.question, context: a.context, turn: a.turn, voice: a.voice } }),
+}));
 const proactive = vi.fn(async () => null as unknown);
 vi.mock("@/lib/chat-proactive.functions", () => ({ getChatProactiveState: () => proactive() }));
 vi.mock("@/lib/onboarding-chat.functions", () => ({

@@ -3,6 +3,9 @@ import { sanitizeDashes } from "./hook-text";
 import { appGuideRu, type HelpAnswer, type HelpCardItem, type HelpContext, type HelpIntent } from "./cabinet-help";
 
 const MODEL = "openai/gpt-6-astra";
+/** Для голоса: быстрее astra, качество короткого ответа держится. */
+export const OKI_VOICE_HELP_MODEL = "openai/gpt-5.4-mini" as const;
+export const OKI_VOICE_MAX_OUTPUT_TOKENS = 160;
 
 async function askJson(instructions: string, input: string): Promise<{ intent: HelpIntent; day: string | null; period: "today" | "tomorrow" | "week" | null; answer: string | null }> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
@@ -98,3 +101,61 @@ function reelWord(n: number): string {
   return "роликов";
 }
 
+
+
+/** Короткий промпт для голосового ответа: без полного гида кабинета, чтобы модель начала писать раньше. */
+export function voiceGuideRu(accountState?: string | null, nextTask?: string | null): string {
+  return [
+    "Ты OKI, помощник кабинета xReels. Отвечай как вслух: 1-3 коротких предложения, на «ты», только короткое тире.",
+    "Первое предложение - сразу по делу, законченное и полезное само по себе.",
+    "Раздел про человека и его дело называй «Распаковка», не «Ниша» и не «Направление». Не обещай фиксированное число роликов за сборку.",
+    "Если направляешь в раздел, вставь ссылку [Название](cabinet:id): Цех - cabinet:studio, Распаковка - cabinet:unpack, Медиаплан - cabinet:mediaplan, Библиотека - cabinet:library, Охваты - cabinet:reach.",
+    "Не заканчивай вопросом о том, чего хочет человек, и не называй сторонние сервисы и модели.",
+    accountState ? `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.` : "",
+    nextTask ? `В конце одной короткой фразой назови следующее конкретное действие: ${nextTask}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+function textFromStreamEvent(ev: unknown): string {
+  if (!ev || typeof ev !== "object") return "";
+  const e = ev as { type?: unknown; delta?: unknown };
+  if (e.type === "response.output_text.delta" && typeof e.delta === "string") return e.delta;
+  return "";
+}
+
+export async function streamVoiceHelpText(
+  question: string,
+  instructions: string,
+  onDelta: (delta: string, full: string) => void | Promise<void>,
+): Promise<string> {
+  const { streamResponse } = await import("@lovable.dev/ai-gateway");
+  const stream = await streamResponse({
+    model: OKI_VOICE_HELP_MODEL,
+    instructions,
+    input: question,
+    max_output_tokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
+  });
+  let full = "";
+  for await (const ev of stream) {
+    const delta = textFromStreamEvent(ev);
+    if (!delta) continue;
+    full += delta;
+    await onDelta(delta, full);
+  }
+  return sanitizeDashes(full.replace(/\s+/g, " ").trim());
+}
+
+export async function generateVoiceHelpText(question: string, instructions: string): Promise<string> {
+  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const res = await generateResponse({
+    model: OKI_VOICE_HELP_MODEL,
+    instructions,
+    input: question,
+    max_output_tokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
+  });
+  const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
+  const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
+  return sanitizeDashes(text.replace(/\s+/g, " ").trim());
+}
