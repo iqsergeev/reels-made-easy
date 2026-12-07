@@ -16,6 +16,7 @@ import {
   appendOkiTurn,
   clearRecordingTurn,
   deliverOkiTranscript,
+  acquireOkiVoiceMic,
   endOkiVoiceSession,
   finalizeRecordingTurn,
   getOkiVoiceSession,
@@ -33,6 +34,12 @@ import { cn } from "@/lib/utils";
 
 const WAVE_BARS = 22;
 const SILENCE_MS = 1300;
+
+function streamAlive(stream: MediaStream | null): stream is MediaStream {
+  if (!stream) return false;
+  const tracks = stream.getAudioTracks();
+  return tracks.length > 0 && tracks.some((t) => t.readyState === "live");
+}
 const MIN_SPEECH_MS = 550;
 
 function useSession() {
@@ -260,7 +267,20 @@ function useVoiceCallEngine() {
   const silentAtRef = useRef(0);
   const rafRef = useRef(0);
   const finishingRef = useRef(false);
+  /** Запуск микрофона уже идёт (ждём поток): второй параллельный запуск не нужен. */
+  const startingRef = useRef(false);
+  /** Номер запуска: растёт при остановке микрофона и размонтировании, устаревший запуск отбрасывается. */
+  const startGenRef = useRef(0);
+  const mountedRef = useRef(true);
   const session = useSession();
+
+  /** OKI выключили во время запуска микрофона: поток, который придёт позже, сразу гасим. */
+  useEffect(() => {
+    if (!session.open) {
+      startGenRef.current += 1;
+      startingRef.current = false;
+    }
+  }, [session.open]);
 
   useEffect(() => {
     return subscribeOkiSpeech(({ playing, text }) => {
@@ -275,7 +295,12 @@ function useVoiceCallEngine() {
     });
   }, []);
 
-  const stopMic = () => {
+  /** keepStream - конец фразы: запись останавливаем, а поток микрофона оставляем для следующей фразы. */
+  const stopMic = (keepStream = false) => {
+    if (!keepStream) {
+      startGenRef.current += 1;
+      startingRef.current = false;
+    }
     if (timerRef.current) {
       window.clearTimeout(timerRef.current);
       timerRef.current = 0;
@@ -286,6 +311,7 @@ function useVoiceCallEngine() {
       /* already stopped */
     }
     recRef.current = null;
+    if (keepStream && streamAlive(streamRef.current)) return;
     micAnalyserRef.current?.stop();
     micAnalyserRef.current = null;
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
@@ -313,7 +339,8 @@ function useVoiceCallEngine() {
         resolve(new Blob(chunks, { type }));
       }
     });
-    stopMic();
+    // Конец фразы при включённом OKI: микрофон не отпускаем, следующая фраза пишется сразу.
+    stopMic(send && getOkiVoiceSession().open);
     clearRecordingTurn();
     setOkiVoiceLevel(0);
     if (!send) {
@@ -374,19 +401,38 @@ function useVoiceCallEngine() {
   const start = async () => {
     if (isOkiVoicePreview()) return;
     const cur = getOkiVoiceSession();
-    if (!cur.open || cur.muted || cur.state === "listening" || cur.state === "thinking" || cur.state === "speaking") return;
-    if (finishingRef.current) return;
-    await unlockOkiAudio();
+    if (!cur.open || cur.muted || cur.state === "thinking" || cur.state === "speaking") return;
+    // «Слушает», но записи нет (движок пересоздан) - запускаем заново, иначе OKI молча не слышит.
+    if (cur.state === "listening" && recRef.current && recRef.current.state === "recording") return;
+    if (finishingRef.current || startingRef.current) return;
+    startingRef.current = true;
+    const gen = ++startGenRef.current;
+    // Разблокировка звука для iOS идёт фоном и не задерживает микрофон.
+    void unlockOkiAudio();
     void resumeAudioContext();
-    if (!navigator.mediaDevices?.getUserMedia) return;
+    if (!streamAlive(streamRef.current) && !navigator.mediaDevices?.getUserMedia) {
+      startingRef.current = false;
+      return;
+    }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!getOkiVoiceSession().open || getOkiVoiceSession().muted) {
-        stream.getTracks().forEach((tr) => tr.stop());
+      let stream = streamRef.current;
+      if (!streamAlive(stream)) {
+        stream = await acquireOkiVoiceMic();
+      }
+      const now = getOkiVoiceSession();
+      if (gen !== startGenRef.current || !now.open || now.muted) {
+        if (stream !== streamRef.current) stream.getTracks().forEach((tr) => tr.stop());
+        if (gen === startGenRef.current) startingRef.current = false;
         return;
       }
-      streamRef.current = stream;
-      micAnalyserRef.current = createMicAnalyser(stream);
+      if (stream !== streamRef.current) {
+        streamRef.current?.getTracks().forEach((tr) => tr.stop());
+        micAnalyserRef.current?.stop();
+        streamRef.current = stream;
+        micAnalyserRef.current = createMicAnalyser(stream);
+      } else if (!micAnalyserRef.current) {
+        micAnalyserRef.current = createMicAnalyser(stream);
+      }
       const mime = MediaRecorder.isTypeSupported("audio/webm")
         ? "audio/webm"
         : MediaRecorder.isTypeSupported("audio/mp4")
@@ -403,10 +449,12 @@ function useVoiceCallEngine() {
       silentAtRef.current = 0;
       upsertRecordingTurn();
       setOkiCallState("listening");
+      startingRef.current = false;
       timerRef.current = window.setTimeout(() => {
         void finish(true);
       }, OKI_STT_MAX_SECONDS * 1000);
     } catch {
+      if (gen === startGenRef.current) startingRef.current = false;
       setOkiCallState("idle");
     }
   };
@@ -422,7 +470,7 @@ function useVoiceCallEngine() {
       if (session.state === "listening") void finish(chunksRef.current.length > 0);
       return;
     }
-    if (session.state === "idle" && !session.muted) void start();
+    if (!session.muted && (session.state === "idle" || session.state === "listening")) void start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.open, session.muted, session.state]);
 
@@ -460,10 +508,18 @@ function useVoiceCallEngine() {
   }, [session.open, session.state]);
 
   useEffect(() => {
+    // StrictMode в разработке монтирует, размонтирует и снова монтирует: отложенная проверка
+    // отличает настоящий уход панели от пробного размонтирования.
+    mountedRef.current = true;
     return () => {
-      stopMic();
-      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+      mountedRef.current = false;
+      window.setTimeout(() => {
+        if (mountedRef.current) return;
+        stopMic();
+        if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+      }, 0);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return {
@@ -492,6 +548,17 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const [levels, setLevels] = useState(() => seedLevels(0));
   const levelsRef = useRef(levels);
   const [leaving, setLeaving] = useState(false);
+  const hangupTimerRef = useRef(0);
+  // Новое включение OKI: сбрасываем анимацию ухода от прошлого «Завершить», иначе панель
+  // остаётся прозрачной (leaving так и оставался true) и кажется, что OKI сам выключился.
+  useEffect(() => {
+    if (!session.open) return;
+    if (hangupTimerRef.current) {
+      window.clearTimeout(hangupTimerRef.current);
+      hangupTimerRef.current = 0;
+    }
+    setLeaving(false);
+  }, [session.open]);
 
   useEffect(() => {
     const next = levelFromRms(levelsRef.current, session.level);
@@ -523,7 +590,10 @@ function CallBarInner({ docked }: { docked: boolean }) {
       return;
     }
     setLeaving(true);
-    window.setTimeout(() => hangup(), 200);
+    hangupTimerRef.current = window.setTimeout(() => {
+      hangupTimerRef.current = 0;
+      hangup();
+    }, 200);
   };
 
   if (!session.open) return null;

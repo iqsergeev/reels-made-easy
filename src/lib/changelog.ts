@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.309",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["OKI включается сразу по нажатию, а после «Завершить» повторное включение снова показывает панель; микрофон перезапускается на новой фразе, не выключая OKI"],
+      en: ["OKI turns on right after the tap, and after «End» turning it on again shows the panel again; the microphone restarts for the next phrase without turning OKI off"],
+    },
+  },
+  {
     version: "1.308",
     date: "2026-12-07",
     bullets: {
