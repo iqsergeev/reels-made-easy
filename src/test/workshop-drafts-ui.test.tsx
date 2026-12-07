@@ -112,10 +112,11 @@ async function openDrafts() {
 }
 
 describe("WorkshopDrafts", () => {
-  it("is one linear flow: 3 numbered steps and the «Ролики в цехе» heading", async () => {
+  it("is one linear flow: 3 numbered steps, the reels list has no «Ролики в цехе» heading", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();
-    expect(await screen.findByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
+    expect(await screen.findByTestId("workshop-list")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Ролики в цехе" })).toBeNull();
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
     expect(screen.getByTestId("workshop-step-2").textContent).toContain("Выбери, какие ролики собрать");
@@ -132,7 +133,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("«Подобрать хуки» shows 3 options, then «Сделать черновики» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
+  it("«Подобрать хуки» shows 3 options, then «Собрать предварительно ролики» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
@@ -169,7 +170,7 @@ describe("WorkshopDrafts", () => {
     fireEvent.click(screen.getByTestId("workshop-hook-variant-0-1"));
     expect(screen.getByTestId("workshop-hook-variant-0-1").getAttribute("aria-checked")).toBe("true");
     const confirm = screen.getByTestId("workshop-make");
-    expect(confirm.textContent).toContain("Сделать черновики");
+    expect(confirm.textContent).toContain("Собрать предварительно ролики");
     fireEvent.click(confirm);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
@@ -207,7 +208,7 @@ describe("WorkshopDrafts", () => {
   it("«Собрать» is disabled until a backing is ticked", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();
-    await screen.findByRole("heading", { name: "Ролики в цехе" });
+    await screen.findByTestId("workshop-list");
     expect((screen.getByTestId("workshop-make") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Отметь подложки галочкой в шаге 1")).toBeTruthy();
   });
@@ -265,7 +266,8 @@ describe("WorkshopDrafts", () => {
       drafts: [d({ status: "built", builtAt: new Date().toISOString() })],
     });
     wrap();
-    expect(await screen.findByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
+    expect(await screen.findByTestId("workshop-list")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Ролики в цехе" })).toBeNull();
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
     expect(screen.queryByText(/Собрано за сутки/)).toBeNull();

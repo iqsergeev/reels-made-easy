@@ -135,35 +135,31 @@ export function WorkshopReelsList({
   };
 
   return (
-    <section
-      className="mt-8 min-w-0"
-      aria-labelledby="workshop-list-title"
-      data-testid="workshop-list"
-    >
-      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
-        <h3 id="workshop-list-title" className="text-[22px] leading-tight sm:text-[24px]">
-          {f.listTitle}
-        </h3>
-        {total > 0 && (
-          <ul
-            className="flex min-w-0 flex-wrap gap-1.5 text-xs text-muted-foreground"
-            aria-label={f.countsAria}
-          >
-            {(["producing", "ready", "approved"] as const).map((stage) =>
-              counts[stage] ? (
-                <li
-                  key={stage}
-                  className="rounded-full border border-border bg-card px-2.5 py-1"
-                  data-testid={`workshop-count-${stage}`}
-                >
-                  {f.stage[stage]}:{" "}
-                  <span className="font-semibold text-foreground">{counts[stage]}</span>
-                </li>
-              ) : null,
-            )}
-          </ul>
-        )}
-      </div>
+    <section className="mt-8 min-w-0" aria-label={f.listTitle} data-testid="workshop-list">
+      {/* Без заголовка «Ролики в цехе» (1.29x): сразу счётчики этапов и карточки. */}
+      {total > 0 && (
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
+          {total > 0 && (
+            <ul
+              className="flex min-w-0 flex-wrap gap-1.5 text-xs text-muted-foreground"
+              aria-label={f.countsAria}
+            >
+              {(["producing", "ready", "approved"] as const).map((stage) =>
+                counts[stage] ? (
+                  <li
+                    key={stage}
+                    className="rounded-full border border-border bg-card px-2.5 py-1"
+                    data-testid={`workshop-count-${stage}`}
+                  >
+                    {f.stage[stage]}:{" "}
+                    <span className="font-semibold text-foreground">{counts[stage]}</span>
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          )}
+        </div>
+      )}
 
       {showFilter && (
         <div
@@ -187,11 +183,14 @@ export function WorkshopReelsList({
               onClick={() => setStyleFilter(key)}
               className={cn(
                 "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[14px] font-semibold",
-                filter === key ? "border-foreground bg-foreground text-background" : "border-border bg-card",
+                filter === key
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-border bg-card",
               )}
               data-testid={`workshop-style-${key}`}
             >
-              {label} <span className={filter === key ? "opacity-80" : "text-muted-foreground"}>{n}</span>
+              {label}{" "}
+              <span className={filter === key ? "opacity-80" : "text-muted-foreground"}>{n}</span>
             </button>
           ))}
         </div>
@@ -214,7 +213,9 @@ export function WorkshopReelsList({
             )}{" "}
             {bulkBusy ? f.approvingAll : f.approveAll(readyShown)}
           </Button>
-          <p className="mt-1.5 min-w-0 text-[12px] leading-snug text-muted-foreground">{f.approveAllHint}</p>
+          <p className="mt-1.5 min-w-0 text-[12px] leading-snug text-muted-foreground">
+            {f.approveAllHint}
+          </p>
           {bulkFailed > 0 && (
             <p role="alert" className="mt-1 min-w-0 text-xs text-destructive">
               {f.approveAllPartial(bulkFailed)}
@@ -491,10 +492,14 @@ function ReadyCard({
         {stage === "ready" ? (
           <>
             {bulk ? (
-              <p className="min-w-0 text-[11px] leading-snug text-muted-foreground" data-testid="workshop-approve-bulk-note">
+              <p
+                className="min-w-0 text-[11px] leading-snug text-muted-foreground"
+                data-testid="workshop-approve-bulk-note"
+              >
                 {busy ? (
                   <span className="inline-flex items-center gap-1.5">
-                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" /> {f.approving}
+                    <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />{" "}
+                    {f.approving}
                   </span>
                 ) : (
                   f.approveBulkHint
@@ -517,7 +522,9 @@ function ReadyCard({
                   )}{" "}
                   {busy ? f.approving : f.approve}
                 </Button>
-                <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">{f.approveHint}</p>
+                <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">
+                  {f.approveHint}
+                </p>
               </>
             )}
             {error && (

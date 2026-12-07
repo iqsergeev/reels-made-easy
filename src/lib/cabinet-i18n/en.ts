@@ -120,6 +120,7 @@ export const en: CabinetDict = {
   },
 
   stats: {
+    stubTitle: "This section is in development. Opening soon",
     title: "Statistics",
     lead: "Numbers for the reels published in the selected period. Updated every hour.",
     periodAria: "Period",
