@@ -2092,7 +2092,6 @@ export const en: CabinetDict = {
     autoApprove: "Auto-approve",
     autoApproveHint: "Every new finished reel goes straight to «Library», without review here.",
     autoApproveError: "Couldn't save. Try again.",
-    approvedRecent: (n: number) => `Moved to «Library» in the last 3 days: ${n}`,
     openLibrary: "Open «Library»",
     watchAria: (hook: string) => `Watch reel: ${hook}`,
     draftsTitle: (n: number) => `Drafts before the build: ${n}`,

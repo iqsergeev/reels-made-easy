@@ -119,7 +119,14 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
     expect(screen.getByTestId("workshop-step-2").textContent).toContain("Выбери, какие ролики собрать");
-    expect(screen.getByTestId("workshop-step-build").textContent).toContain("Подобрать хуки");
+    // Главная кнопка - в закреплённой снизу панели, а не внутри шага 3.
+    const bar = screen.getByTestId("workshop-sticky-build");
+    expect(bar.className).toContain("sticky");
+    expect(bar.className).toContain("bottom-0");
+    expect(bar.className).toContain("safe-area-inset-bottom");
+    expect(bar.className).not.toMatch(/violet|purple|fuchsia/);
+    expect(bar.textContent).toContain("Подобрать хуки");
+    expect(screen.getByTestId("workshop-step-build").contains(screen.getByTestId("workshop-make"))).toBe(false);
     expect(screen.getByTestId("slot")).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Хуки-заголовки/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
@@ -223,6 +230,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.getByRole("img", { name: /Превью заготовки/ })).toBeTruthy();
     expect(screen.getByTestId("workshop-build").textContent).toContain("Подтвердить и собрать");
     expect(screen.getByTestId("workshop-build-all").textContent).toContain("Подтвердить и собрать все (1)");
+    expect(screen.getByTestId("workshop-sticky-build").contains(screen.getByTestId("workshop-build-all"))).toBe(true);
     fireEvent.click(screen.getByTestId("workshop-build-all"));
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);

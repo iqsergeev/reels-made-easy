@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   WORKSHOP_RECENT_MS,
   batchStep,
-  recentApprovedCount,
   outputStage,
   stageCounts,
   workshopReels,
@@ -149,16 +148,5 @@ describe("workshop stages", () => {
       ["out-wait-old", "ready"],
       ["out-just", "approved"],
     ]);
-    expect(
-      recentApprovedCount(
-        [
-          item({ id: "a", approved: true, createdAt: ago(1) }),
-          item({ id: "b", approved: true, createdAt: old }),
-          item({ id: "c", approved: false, createdAt: ago(1) }),
-          item({ id: "d", approved: true, kind: "reach", createdAt: ago(1) }),
-        ],
-        NOW,
-      ),
-    ).toBe(1);
   });
 });

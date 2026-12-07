@@ -134,16 +134,6 @@ export function workshopReels<I extends ItemView>({
   ];
 }
 
-/** Сколько роликов «Цеха» за трое суток ушло в «Библиотеку» (подтверждены кнопкой или сами). */
-export function recentApprovedCount(
-  items: readonly Pick<ItemView, "kind" | "url" | "createdAt" | "approved">[],
-  nowMs: number,
-): number {
-  return items.filter(
-    (it) => it.approved === true && isWorkshopKind(it.kind) && it.url && isRecent(it.createdAt, nowMs),
-  ).length;
-}
-
 /** Сколько карточек в каждом этапе - для счётчиков над списком. */
 export function stageCounts(
   reels: readonly { stage: WorkshopStage }[],

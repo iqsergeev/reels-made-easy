@@ -60,7 +60,7 @@ import {
 } from "@/lib/workshop-drafts";
 import { UPLOAD_MAX } from "@/lib/upload-limits";
 import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions";
-import { recentApprovedCount, workshopReels } from "@/lib/workshop-stages";
+import { workshopReels } from "@/lib/workshop-stages";
 import { Switch } from "@/components/ui/switch";
 import { BackingThumb } from "./BackingThumb";
 import {
@@ -184,8 +184,6 @@ export function WorkshopDrafts({
   const [draftsOpen, setDraftsOpen] = useState(true);
   /** Сколько черновиков только что сделано и ждут проверки текста (без автопринятия). */
   const [reviewNote, setReviewNote] = useState(0);
-  const buildRef = useRef<HTMLButtonElement>(null);
-  const [buildInView, setBuildInView] = useState(true);
   const fillTries = useRef(0);
   /** Сколько роликов собрать за один раз: null - все отмеченные (в пределах лимита). */
   const [wantedCount, setWantedCount] = useState<number | null>(null);
@@ -548,17 +546,6 @@ export function WorkshopDrafts({
     }
   };
 
-  // Главная кнопка ушла за экран на телефоне - показываем её закреплённой снизу.
-  useEffect(() => {
-    const el = buildRef.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) =>
-      setBuildInView(Boolean(entry?.isIntersecting)),
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-
   const scenarioPicked = scenarioOn && scenarioAvailable;
   // Сколько роликов можно собрать за раз: отмеченные видео, потолок партии (UPLOAD_MAX) и остаток демо
   // (но не меньше одного, чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
@@ -579,10 +566,6 @@ export function WorkshopDrafts({
   const reels = useMemo(
     () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }),
     [drafts, batches, items, justApproved],
-  );
-  const recentApproved = useMemo(
-    () => recentApprovedCount(items, Date.now()) - justApproved.size,
-    [items, justApproved],
   );
   const approveOne: WorkshopApprove | undefined = onApprove
     ? async (id) => {
@@ -810,21 +793,7 @@ export function WorkshopDrafts({
               }
             />
           ) : null}
-          <Button
-            ref={buildRef}
-            variant="hero"
-            size="xl"
-            className="h-14 w-full min-w-0 text-base sm:w-auto sm:min-w-[300px]"
-            disabled={making || selected.length === 0}
-            onClick={() => void collect()}
-            data-testid="workshop-make"
-          >
-            {making ? <LoaderCircle className="animate-spin" /> : <Hammer />} {buildLabel}
-            {!making && pickedCount > 0 ? (
-              <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
-            ) : null}
-          </Button>
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             {selected.length === 0 && !making ? w.pickHint : autoAccept ? f.buildNoteAuto : f.buildNoteReview}
           </p>
           {makeError && (
@@ -873,22 +842,6 @@ export function WorkshopDrafts({
                 <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-drafts-hint">
                   {failedDrafts ? f.draftsHint : f.draftsReviewHint}
                 </p>
-                {ready.length > 0 && (
-                  <Button
-                    variant="hero"
-                    className="h-12 w-full sm:w-auto"
-                    disabled={building !== null || making}
-                    onClick={() => void buildAllDrafts()}
-                    data-testid="workshop-build-all"
-                  >
-                    {building ? (
-                      <LoaderCircle className="animate-spin" />
-                    ) : (
-                      <Sparkles />
-                    )}{" "}
-                    {f.confirmAll(ready.length)}
-                  </Button>
-                )}
               </div>
               {unbuilt.some((d) => d.style === "scenario") &&
                 (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
@@ -984,26 +937,46 @@ export function WorkshopDrafts({
             onSaveCaption={onSaveCaption}
             captionEditable={captionEditable}
             onOpenLibrary={onOpenLibrary}
-            recentApproved={Math.max(0, recentApproved)}
           />
         </>
       )}
 
-      {/* Телефон: главная кнопка закреплена снизу, пока она сама за экраном и подложки отмечены. */}
-      {active && selected.length > 0 && !buildInView && !making && (
+      {/* Главная кнопка «Цеха» закреплена внизу видимой области (sticky в прокручиваемом main): всегда видна на телефоне
+          и компьютере, остаётся в колонке контента справа от меню. Панель - в потоке, поэтому последние карточки под ней не прячутся. */}
+      {active && (
         <div
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur sm:hidden"
+          className="sticky bottom-0 z-30 mt-6 min-w-0 border-t border-border bg-background/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur"
           data-testid="workshop-sticky-build"
         >
-          <Button
-            variant="hero"
-            size="xl"
-            className="h-14 w-full min-w-0 text-base"
-            onClick={() => void collect()}
-          >
-            <Hammer /> {buildLabel}
-            <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
-          </Button>
+          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+            {ready.length > 0 && (
+              <Button
+                variant="hero"
+                size="xl"
+                className="h-14 w-full min-w-0 text-base sm:w-auto sm:min-w-[300px]"
+                disabled={building !== null || making}
+                onClick={() => void buildAllDrafts()}
+                data-testid="workshop-build-all"
+              >
+                {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />} {f.confirmAll(ready.length)}
+              </Button>
+            )}
+            {(ready.length === 0 || selected.length > 0 || making) && (
+              <Button
+                variant={ready.length > 0 ? "outline" : "hero"}
+                size="xl"
+                className="h-14 w-full min-w-0 text-base sm:w-auto sm:min-w-[300px]"
+                disabled={making || selected.length === 0}
+                onClick={() => void collect()}
+                data-testid="workshop-make"
+              >
+                {making ? <LoaderCircle className="animate-spin" /> : <Hammer />} {buildLabel}
+                {!making && pickedCount > 0 ? (
+                  <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
+                ) : null}
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </section>

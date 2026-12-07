@@ -92,20 +92,12 @@ describe("WorkshopReelsList", () => {
     expect(onSaveCaption).not.toHaveBeenCalled();
   });
 
-  it("shows how many reels already went to the library", () => {
-    const onOpenLibrary = vi.fn();
-    wrap([], { recentApproved: 3, onOpenLibrary });
-    expect(screen.getByTestId("workshop-recent-approved").textContent).toContain("3");
-    fireEvent.click(screen.getByRole("button", { name: /Открыть «Библиотеку»/ }));
-    expect(onOpenLibrary).toHaveBeenCalled();
-  });
-
-  it("empty list hides the explanation card and keeps the recent-library line when there is one", () => {
-    wrap([]);
+  it("empty list hides the explanation card and has no «ушло в Библиотеку» line", () => {
+    wrap([], { onOpenLibrary: vi.fn() });
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.getByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
-    wrap([], { recentApproved: 2, onOpenLibrary: vi.fn() });
-    expect(screen.getByTestId("workshop-recent-approved").textContent).toContain("2");
+    expect(screen.queryByTestId("workshop-recent-approved")).toBeNull();
+    expect(screen.queryByText(/ушло роликов/)).toBeNull();
   });
 
   it("filters hook and scenario reels of the same product and labels the scenario text", () => {
