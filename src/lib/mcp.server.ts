@@ -29,9 +29,9 @@ const STATUS_RU: Record<string, string> = {
 };
 
 /** Отказ по тарифу или распаковке - понятный текст и ссылка, куда идти. */
-export function refusalText(error: string): string {
+export function refusalText(error: string, paymentRequired = false): string {
   const msg = error.trim() || "Не получилось. Попробуй ещё раз.";
-  if (planLimitReason(msg) || isDemoLimitError({ message: msg })) {
+  if (paymentRequired || planLimitReason(msg) || isDemoLimitError({ message: msg })) {
     return `${msg}\n\nЭто ограничение тарифа. Тарифы и оплата: ${PLANS_URL}`;
   }
   if (/распаков/i.test(msg)) return `${msg}\n\nПройти распаковку: ${UNPACK_URL}`;
@@ -261,7 +261,7 @@ export const MCP_TOOLS: Tool[] = [
       });
       if (!parsed.success) return fail("Проверь подложки и хуки: хук слишком длинный или подложка не подходит.");
       const res = await startReelBatchFor(scope, parsed.data);
-      if (!res.ok) return fail(refusalText(res.error));
+      if (!res.ok) return fail(refusalText(res.error, "paymentRequired" in res && res.paymentRequired === true));
       return ok({ batchId: res.id, status: STATUS_RU["queued"], hint: "Статус сборки - get_build_status." });
     },
   },
