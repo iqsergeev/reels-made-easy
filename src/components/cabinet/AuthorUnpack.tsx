@@ -238,6 +238,8 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
   const [draft, setDraft] = useState<AuthorProfile | null>(null);
   const [editing, setEditing] = useState(false);
   const buildTried = useRef(false);
+  /** Ответы были уже при открытии раздела - OKI говорит «продолжаем», а не здоровается заново. */
+  const resumed = useRef<boolean | null>(null);
   const feedEnd = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -247,6 +249,7 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
       return;
     }
     setError("");
+    if (resumed.current === null) resumed.current = res.started && res.history.length > 0;
     setState(res);
     setDraft(res.profile);
   }, []);
@@ -356,7 +359,7 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
         <section className={cn(card, "mt-5")} data-testid="unpack-interview">
           <div className="space-y-3">
             <OkiBubble testId="oki-hello">
-              {state.started && state.history.length ? t.resume : t.hello}
+              {resumed.current ? t.resume : t.hello}
             </OkiBubble>
             {state.history.map((h, i) => (
               <div key={i} className="space-y-3">

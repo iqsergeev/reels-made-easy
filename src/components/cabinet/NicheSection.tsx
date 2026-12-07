@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Loader2, Sparkles } from "lucide-react";
+import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { Button, cabinetStickyBarClass } from "@/components/ui/button";
 import { NicheFields, useNicheCard } from "./NicheForm";
 import { useLang } from "@/lib/i18n";
@@ -31,10 +33,25 @@ export function NicheSection({
   const { lang } = useLang();
   const t = lang === "en" ? EN : RU;
   const { s, form, identityAvailable, loadFailed, saving, patch, patchUnpack, retry, submit } = useNicheCard(true, onSaved);
+  // Профиль автора уже подтверждён в «Распаковке» с OKI (1.236) - кнопку не показываем, поля уже заполнены.
+  const [authorDone, setAuthorDone] = useState(false);
+  useEffect(() => {
+    if (!unpackPending) return;
+    let alive = true;
+    void Promise.resolve()
+      .then(() => getAuthorUnpackBrief())
+      .then((r) => {
+        if (alive && r && r.show === false && r.started) setAuthorDone(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [unpackPending]);
 
   return (
     <div data-testid="niche-section" className="mx-auto w-full min-w-0 max-w-[760px]">
-      {unpackPending && (
+      {unpackPending && !authorDone && (
         <div className="mb-5 flex min-w-0 flex-col gap-2" data-testid="niche-unpack">
           <Button
             variant="hero"

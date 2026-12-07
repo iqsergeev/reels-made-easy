@@ -606,10 +606,11 @@ export function nicheFromAuthor(p: AuthorProfile): {
   notes: string[];
 } {
   const r = (s: string) => realText(s);
+  const listText = (s: string) => realText(s).replace(/[.;\s]+$/, "");
   const notes: string[] = [];
-  const pains = p.pains.map((x) => r(x.text)).filter(Boolean);
-  const fears = p.fears.map((x) => r(x.text)).filter(Boolean);
-  const desires = p.desires.map((x) => r(x.text)).filter(Boolean);
+  const pains = p.pains.map((x) => listText(x.text)).filter(Boolean);
+  const fears = p.fears.map((x) => listText(x.text)).filter(Boolean);
+  const desires = p.desires.map((x) => listText(x.text)).filter(Boolean);
   if (pains.length) notes.push(`Боли аудитории: ${pains.slice(0, 4).join("; ")}`.slice(0, 300));
   if (desires.length)
     notes.push(`Желания аудитории: ${desires.slice(0, 3).join("; ")}`.slice(0, 300));
