@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.331",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["OKI: панель звонка стоит под строкой аккаунта и больше её не закрывает; подсказка «Завершить разговор» видна целиком под кнопкой"],
+      en: ["OKI: the call panel sits below the account row and no longer covers it; the End call tooltip is fully visible below the button"],
+    },
+  },
+  {
     version: "1.330",
     date: "2026-12-08",
     bullets: {

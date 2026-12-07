@@ -669,29 +669,51 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const panelRef = useRef<HTMLDivElement>(null);
   // Высота панели OKI (от верха колонки до низа панели + зазор) - стартовый экран чата освобождает под неё место,
   // чтобы панель не закрывала логотип «xReels.».
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Панель OKI встаёт сразу под строкой аккаунта чата (шапка «Чата»), а не поверх неё.
+  // Лента чата освобождает место под панелью (--oki-voice-panel-space), чтобы панель не закрывала логотип и сообщения.
   useLayoutEffect(() => {
-    const root = document.documentElement;
+    const docRoot = document.documentElement;
     const panel = panelRef.current;
-    if (!session.open || !panel) {
-      root.style.removeProperty("--oki-voice-panel-space");
+    const rootEl = rootRef.current;
+    if (!session.open || !panel || !rootEl) {
+      docRoot.style.removeProperty("--oki-voice-panel-space");
       return;
     }
     const update = () => {
-      // Отсчёт от верха чата (над лентой с 1.326 есть строка аккаунта, её панель тоже не должна закрывать).
-      const chat = document.querySelector<HTMLElement>("[data-testid=assistant-chat]");
       const slot = document.getElementById("oki-voice-bar-slot");
-      const base = chat ? chat.getBoundingClientRect().top : slot ? slot.getBoundingClientRect().top : 0;
-      const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - base + 12));
-      root.style.setProperty("--oki-voice-panel-space", `${space}px`);
+      const column = slot?.parentElement ?? null;
+      const base = column ? column.getBoundingClientRect().top : 0;
+      const account = document.querySelector<HTMLElement>("[data-testid=chat-account-bar]");
+      const newChat = document.querySelector<HTMLElement>("[data-testid=assistant-new-chat]");
+      let headerBottom: number | null = null;
+      if (account && account.getBoundingClientRect().height > 0) headerBottom = account.getBoundingClientRect().bottom;
+      if (newChat && newChat.getBoundingClientRect().height > 0) {
+        headerBottom = Math.max(headerBottom ?? -Infinity, newChat.getBoundingClientRect().bottom);
+      }
+      if (headerBottom !== null) {
+        rootEl.style.top = `${Math.max(0, Math.round(headerBottom - base))}px`;
+      } else {
+        rootEl.style.removeProperty("top");
+      }
+      const feed = document.querySelector<HTMLElement>("[data-testid=assistant-feed]");
+      const chat = document.querySelector<HTMLElement>("[data-testid=assistant-chat]");
+      const anchor = feed ?? chat;
+      const anchorTop = anchor ? anchor.getBoundingClientRect().top : base;
+      const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - anchorTop + 12));
+      docRoot.style.setProperty("--oki-voice-panel-space", `${space}px`);
     };
     update();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
     ro?.observe(panel);
+    const account = document.querySelector<HTMLElement>("[data-testid=chat-account-bar]");
+    if (account) ro?.observe(account);
     window.addEventListener("resize", update);
     return () => {
       ro?.disconnect();
       window.removeEventListener("resize", update);
-      root.style.removeProperty("--oki-voice-panel-space");
+      docRoot.style.removeProperty("--oki-voice-panel-space");
+      rootEl.style.removeProperty("top");
     };
   }, [session.open, session.transcriptOpen, session.settingsOpen]);
   // Новое включение OKI: сбрасываем анимацию ухода от прошлого «Завершить», иначе панель
@@ -749,6 +771,7 @@ function CallBarInner({ docked }: { docked: boolean }) {
           : // Запасной режим вне кабинета: под безопасной зоной, без наезда на край.
             "fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] ",
       )}
+      ref={rootRef}
       data-testid="oki-voice-bar-root"
       data-docked={docked ? "true" : "false"}
     >
@@ -803,25 +826,77 @@ function CallBarInner({ docked }: { docked: boolean }) {
                 <Mic className="size-4" aria-hidden="true" />
               )}
             </RoundBtn>
-            <div className="group relative shrink-0">
-              <RoundBtn testId="oki-voice-hangup" label={t.hangup} danger onClick={requestHangup}>
-                <Phone className="size-4 rotate-[135deg]" aria-hidden="true" />
-              </RoundBtn>
-              <span
-                data-testid="oki-voice-hangup-tip"
-                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 group-hover:block group-focus-within:block"
-              >
-                <span className="absolute -bottom-1 left-1/2 size-2 -translate-x-1/2 rotate-45 bg-black" aria-hidden="true" />
-                <span className="relative block whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg">
-                  {t.hangup}
-                </span>
-              </span>
-            </div>
+            <HangupWithTip label={t.hangup} onClick={requestHangup} />
           </div>
         </div>
         {session.settingsOpen && !leaving && <OkiVoiceMenu onDisconnect={requestHangup} />}
         {session.transcriptOpen && !leaving && <TranscriptList turns={session.turns} recordingLabel={t.recording} />}
       </div>
+    </div>
+  );
+}
+
+/** Красная «положить трубку» с подсказкой «Завершить разговор».
+ * Подсказка рисуется порталом в body под кнопкой: раньше она была над кнопкой и обрезалась
+ * верхним краем окна и overflow-hidden панели. */
+function HangupWithTip({ label, onClick }: { label: string; onClick: () => void }) {
+  const anchorRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const el = anchorRef.current;
+    if (!el) return;
+    const place = () => {
+      const r = el.getBoundingClientRect();
+      const tipH = 34;
+      const below = r.bottom + 8;
+      const above = below + tipH > window.innerHeight - 4;
+      const top = above ? Math.max(4, r.top - 8 - tipH) : below;
+      const left = Math.min(Math.max(r.left + r.width / 2, 80), window.innerWidth - 80);
+      setPos({ top, left, above });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+  return (
+    <div
+      ref={anchorRef}
+      className="relative shrink-0"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+      onFocus={() => setOpen(true)}
+      onBlur={() => setOpen(false)}
+    >
+      <RoundBtn testId="oki-voice-hangup" label={label} danger onClick={onClick}>
+        <Phone className="size-4 rotate-[135deg]" aria-hidden="true" />
+      </RoundBtn>
+      {typeof document !== "undefined" &&
+        createPortal(
+          <span
+            data-testid="oki-voice-hangup-tip"
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none fixed z-[120] -translate-x-1/2 transition-opacity duration-100",
+              open && pos ? "opacity-100" : "opacity-0",
+            )}
+            style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
+          >
+            <span
+              className={cn("absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-black", pos?.above ? "-bottom-1" : "-top-1")}
+              aria-hidden="true"
+            />
+            <span className="relative block whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg">
+              {label}
+            </span>
+          </span>,
+          document.body,
+        )}
     </div>
   );
 }
