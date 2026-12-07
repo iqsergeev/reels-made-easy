@@ -16,6 +16,11 @@ describe("stripOkiNoiseTags", () => {
     expect(stripOkiNoiseTags("Здорово, чел [музыка]")).toBe("Здорово, чел");
     expect(stripOkiNoiseTags("Привет (кашель) как дела?")).toBe("Привет как дела?");
   });
+  it("пометки в звёздочках тоже вырезаются", () => {
+    expect(stripOkiNoiseTags("*sounds*")).toBe("");
+    expect(stripOkiNoiseTags("*щелчки* Привет")).toBe("Привет");
+    expect(stripOkiNoiseTags("2 * 3 = 6")).toBe("2 * 3 = 6");
+  });
   it("обычная речь не меняется", () => {
     expect(stripOkiNoiseTags("Сделай мне рилс про кофе")).toBe("Сделай мне рилс про кофе");
   });

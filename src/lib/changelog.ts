@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.341",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["OKI: на стартовом экране «Чата» панель звонка стоит под строкой аккаунта и не закрывает логотип «xReels.», шумовые пометки распознавания в звёздочках тоже убираются"],
+      en: ["OKI: on the Chat start screen the call panel sits below the account row and does not cover the «xReels.» logo; asterisked noise tags are filtered too"],
+    },
+  },
+  {
     version: "1.340",
     date: "2026-12-08",
     bullets: {
