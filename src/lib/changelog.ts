@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.243",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Распаковке» сразу после приветствия виден первый вопрос и поле для ответа - текстом или голосом",
+        "Если интервью не загрузилось, есть понятная ошибка и кнопка «Попробовать снова»",
+      ],
+      en: [
+        "In Unpacking the first question and the answer field appear right after the greeting - text or voice",
+        "If the interview fails to load, you get a clear error and a Try again button",
+      ],
+    },
+  },
+  {
     version: "1.242",
     date: "2026-12-07",
     bullets: {
