@@ -9,6 +9,10 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
 vi.mock("@/lib/oki-sales.functions", () => ({ getOkiSalesContext: vi.fn(async () => null) }));
 const brief = vi.hoisted(() => ({ value: { show: true, started: false, userId: "u9" } as { show: boolean; started: boolean; userId: string } }));
 vi.mock("@/lib/author-unpack.functions", () => ({ getAuthorUnpackBrief: vi.fn(async () => brief.value) }));
+vi.mock("@/lib/oki-voice.functions", () => ({
+  getOkiVoiceStatus: vi.fn(async () => ({ available: false })),
+  transcribeOkiSpeech: vi.fn(),
+}));
 
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { OkiWelcome, OkiWelcomeGate } from "@/components/cabinet/OkiWelcome";

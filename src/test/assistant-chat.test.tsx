@@ -10,7 +10,14 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
   getChatHelpTurns: vi.fn(async () => ({ ok: true, helpTurns: [] })),
 }));
 
+const voiceStatus = vi.fn(async () => ({ available: false }));
+vi.mock("@/lib/oki-voice.functions", () => ({
+  getOkiVoiceStatus: () => voiceStatus(),
+  transcribeOkiSpeech: vi.fn(),
+}));
+
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
+import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { casualHelpText, fallbackHelpText, isGreeting, looksLikeUnpackGate, mentionsProvider, rewriteDirectionToNiche } from "@/lib/cabinet-help";
@@ -19,7 +26,10 @@ import { isChatSectionId } from "@/lib/cabinet-chat-links";
 afterEach(() => {
   cleanup();
   ask.mockReset();
+  voiceStatus.mockReset();
+  voiceStatus.mockResolvedValue({ available: false });
   window.localStorage.clear();
+  resetOkiVoiceAvailability();
 });
 
 function wrap(props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) {
@@ -179,5 +189,17 @@ describe("«Чат» - проактивные подсказки", () => {
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     expect(screen.queryByTestId("assistant-proactive")).toBeNull();
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
+  });
+});
+
+describe("голос OKI в чате", () => {
+  it("если голос доступен, в чате есть озвучка и кнопка «Поговорить с OKI»", async () => {
+    voiceStatus.mockResolvedValue({ available: true });
+    wrap({ initialTurns: [] });
+    expect(await screen.findByTestId("oki-talk")).toBeTruthy();
+    expect(screen.getByTestId("oki-autoplay")).toBeTruthy();
+    expect(screen.getByTestId("oki-speak")).toBeTruthy();
+    const all = screen.getByTestId("assistant-chat").textContent ?? "";
+    expect(all).not.toMatch(/elevenlabs|zernio/i);
   });
 });

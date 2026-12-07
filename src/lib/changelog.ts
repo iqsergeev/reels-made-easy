@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.247",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Чате» и «Распаковке» ответы OKI можно прослушать, а ещё поговорить с ним голосом: держи кнопку, скажи, отпусти - OKI ответит голосом",
+        "Можно включить «Озвучивать ответы OKI», и новые реплики будут читаться сами",
+      ],
+      en: [
+        "In Chat and Unpacking you can listen to OKI's replies, or talk by voice: hold the button, speak, release - OKI answers out loud",
+        "Turn on Speak OKI's replies and new messages will be read aloud",
+      ],
+    },
+  },
+  {
     version: "1.246",
     date: "2026-12-07",
     bullets: {

@@ -20,6 +20,7 @@ import { setJarvisBroadcaster } from "@/lib/jarvis-signal";
 import { ADMIN_TABS, parseAdminTab, type AdminTab } from "@/lib/admin-panel";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
+import { getOkiVoiceStatus } from "@/lib/oki-voice.functions";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   ssr: false,
@@ -163,6 +164,7 @@ function AdminPage() {
                   window.location.href = "/cabinet";
                 }}
               />
+              <OkiVoiceAdminStatus />
               <div>
                 <h2 className="text-sm font-semibold">Подсказки по статистике</h2>
                 <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
@@ -175,5 +177,20 @@ function AdminPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+
+function OkiVoiceAdminStatus() {
+  const [label, setLabel] = useState("Голос OKI: проверяю…");
+  useEffect(() => {
+    void getOkiVoiceStatus()
+      .then((r) => setLabel(r?.available ? "Голос OKI: подключён" : "Голос OKI: не подключён"))
+      .catch(() => setLabel("Голос OKI: не подключён"));
+  }, []);
+  return (
+    <p className="text-sm text-muted-foreground" data-testid="admin-oki-voice">
+      {label}
+    </p>
   );
 }
