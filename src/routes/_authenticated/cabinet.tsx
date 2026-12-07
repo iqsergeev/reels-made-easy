@@ -2409,10 +2409,10 @@ function CabinetPage() {
 
                   <div
                     data-testid="cabinet-column"
-                    className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+                    className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
-                    {/* Слот панели разговора с OKI: под шапкой, над лентой и полем ввода, без перекрытия. */}
-                    <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="shrink-0 empty:hidden" />
+                    {/* Слот панели разговора с OKI: плавает поверх ленты, под шапкой, не сдвигает рабочий чат. */}
+                    <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="pointer-events-none h-0 overflow-visible" />
                     <main
                       data-testid="cabinet-main"
                       className={cn(

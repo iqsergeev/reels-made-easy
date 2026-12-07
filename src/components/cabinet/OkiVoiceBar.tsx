@@ -533,15 +533,17 @@ function CallBarInner({ docked }: { docked: boolean }) {
       className={cn(
         "pointer-events-none z-[90] flex w-full min-w-0 justify-center overflow-x-hidden px-2",
         docked
-          ? "relative shrink-0 pb-2 pt-2 lg:pt-[max(0.5rem,env(safe-area-inset-top))]"
-          : "fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] ",
+          ? // В слоте колонки (уже под шапкой): не занимает поток, лента остаётся на месте.
+            "absolute inset-x-0 top-0 pb-2 pt-2 lg:pt-[max(0.5rem,env(safe-area-inset-top))]"
+          : // Запасной режим вне кабинета: под безопасной зоной, без наезда на край.
+            "fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] ",
       )}
       data-testid="oki-voice-bar-root"
       data-docked={docked ? "true" : "false"}
     >
       <div
         className={cn(
-          "pointer-events-auto flex w-full min-w-0 max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+          "pointer-events-auto flex w-full min-w-0 max-h-[min(24rem,calc(100%-0.5rem))] max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
           !reduce && "transition-[transform,opacity] duration-200 ease-in",
           leaving && "scale-75 opacity-0",
         )}
