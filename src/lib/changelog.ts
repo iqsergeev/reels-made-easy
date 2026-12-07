@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.333",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Распаковка: OKI больше не спрашивает про твой возраст и вес - ни в быстрых, ни в подробных вопросах"],
+      en: ["Unpacking: OKI no longer asks about your age or weight - in either the quick or the detailed questions"],
+    },
+  },
+  {
     version: "1.332",
     date: "2026-12-08",
     bullets: {
