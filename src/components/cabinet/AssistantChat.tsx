@@ -511,7 +511,7 @@ export function AssistantChat({
   const attachStrip =
     attachments.length > 0 ? (
       <div
-        className="absolute bottom-full left-3 right-3 z-10 mb-2 flex flex-wrap gap-2"
+        className="order-first flex w-full basis-full flex-wrap gap-2 px-1 pb-1 pt-0.5"
         data-testid="chat-attach-cards"
       >
         {attachments.map((a) => (
@@ -529,7 +529,7 @@ export function AssistantChat({
     <form
       data-testid={start ? "assistant-start-form" : undefined}
       className={cn(
-        "chat-capsule relative flex min-h-[68px] min-w-0 items-end gap-1 p-2.5 text-left",
+        "chat-capsule relative flex min-h-[68px] min-w-0 flex-wrap items-end gap-1 p-2.5 text-left",
         start && "w-full",
       )}
       onSubmit={(e) => {
@@ -537,6 +537,7 @@ export function AssistantChat({
         send();
       }}
     >
+      {attachStrip}
       <ChatAttachMenu
         labels={A.attach}
         onInsert={insertLine}
@@ -666,10 +667,7 @@ export function AssistantChat({
                   {S.subtitle}
                 </p>
                 <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
-                <div className="relative w-full min-w-0">
-                  {attachStrip}
-                  {composer(true)}
-                </div>
+                {composer(true)}
                 <div
                   className="flex w-full min-w-0 flex-wrap justify-center gap-2"
                   role="group"
@@ -938,10 +936,7 @@ export function AssistantChat({
           className="chat-surface relative shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
         >
           <McpStatusBadge className="mb-1.5" onOpen={() => onOpenSection?.("mcp")} />
-          <div className="relative">
-            {attachStrip}
-            {composer(false)}
-          </div>
+          {composer(false)}
         </div>
       )}
       <OkiVoiceBar />
