@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.298",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["На главной в блоке «Весь кабинет» телефон помещается целиком, вкладки не уходят под него, а слайд «Распаковка» показывает готовый профиль фитнес-тренера."],
+      en: ["On the home page, the “Whole cabinet” block keeps the phone fully in view and the tabs no longer slide under it; the “Unpacking” slide shows a ready fitness-coach profile."],
+    },
+  },
+  {
     version: "1.297",
     date: "2026-12-07",
     bullets: {

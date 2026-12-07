@@ -71,7 +71,7 @@ const ru = {
     },
     {
       tab: "Распаковка",
-      text: "**Экспресс-распаковка** проходит прямо в чате и бесплатна. **Полная распаковка** - пять шагов про тебя, аудиторию и конкурентов, с подпиской. По ней хуки и заголовки не повторяются.",
+      text: "Ты **фитнес-тренер**. xReels знает твою **нишу, аудиторию и стиль** - и готовит **ролики под тебя**.",
     },
     {
       tab: "Цех",
@@ -435,7 +435,7 @@ const en: Content = {
     },
     {
       tab: "Unpacking",
-      text: "**Express unpacking** happens right in the chat and is free. **Full unpacking** is five steps about you, your audience and competitors, with a subscription. Hooks and titles built from it don't repeat.",
+      text: "You're a **fitness coach**. xReels knows your **niche, audience and style** - and makes **reels for you**.",
     },
     {
       tab: "Workshop",
