@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.323",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Приветствие помощника в «Чате» стало разнообразнее: разные зачины и формулировки, время суток упоминается лишь иногда, а ссылки на разделы в ответе кликабельные",
+      ],
+      en: [
+        "The Chat assistant greeting is more varied: different openings and wording, the time of day is mentioned only sometimes, and section links in the reply are clickable",
+      ],
+    },
+  },
+  {
     version: "1.322",
     date: "2026-12-07",
     bullets: {
