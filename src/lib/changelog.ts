@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.275",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Стартовый экран «Чата» снова ровно по центру окна, даже когда внизу есть приглашение OKI: оно просто идёт ниже",
+      ],
+      en: [
+        "The Chat start screen is centered in the window again, even when an OKI invitation sits below it: it just flows underneath",
+      ],
+    },
+  },
+  {
     version: "1.274",
     date: "2026-12-07",
     bullets: {

@@ -452,14 +452,19 @@ export function AssistantChat({
       <div
         ref={feedRef}
         data-testid="assistant-feed"
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
+        className={cn(
+          "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4",
+          // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
+          empty && "[container-type:size]",
+        )}
         aria-live="polite"
       >
-        <div className={cn("w-full min-w-0", empty ? "grid flex-1 grid-rows-[1fr_auto_1fr]" : "space-y-4")}>
+        <div className={cn("w-full min-w-0", empty ? "flex flex-col" : "space-y-4")}>
         {empty && (
+          <div className="flex min-h-[100cqh] w-full min-w-0 items-center" data-testid="assistant-start-wrap">
           <section
             data-testid="assistant-start"
-            className="row-start-2 mx-auto flex w-full min-w-0 flex-col items-center gap-5 rounded-3xl bg-muted px-4 py-8 text-center sm:px-8 sm:py-10"
+            className="mx-auto flex w-full min-w-0 flex-col items-center gap-5 rounded-3xl bg-muted px-4 py-8 text-center sm:px-8 sm:py-10"
           >
             <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">{S.title}</h1>
             <p className="max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground">{S.subtitle}</p>
@@ -516,8 +521,9 @@ export function AssistantChat({
               </div>
             )}
           </section>
+          </div>
         )}
-        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "row-start-3 self-start pt-6")}>
+        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "pt-6")}>
         {oki && oki.welcome && (
           <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
         )}
