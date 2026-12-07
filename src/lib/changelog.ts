@@ -19,8 +19,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.244",
     date: "2026-12-07",
     bullets: {
-      ru: ["В «Распаковке» на телефоне поле для ответа всегда видно внизу экрана"],
-      en: ["In Unpacking on a phone the answer field stays visible at the bottom of the screen"],
+      ru: [
+        "В «Распаковке» на телефоне поле для ответа всегда видно внизу экрана",
+        "Коротко объясняю, зачем пройти распаковку: хуки, заголовки и сценарии пишутся под тебя, а не общими шаблонами",
+      ],
+      en: [
+        "In Unpacking on a phone the answer field stays visible at the bottom of the screen",
+        "A short note on why unpacking is worth doing first: hooks, titles and scripts are written for you, not as generic templates",
+      ],
     },
   },
   {

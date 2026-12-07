@@ -96,6 +96,10 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(await screen.findByTestId("oki-hello")).toBeTruthy();
     expect(screen.getByTestId("oki-hello").textContent).toContain("Начнём - ответь на первый вопрос ниже");
     expect(screen.getByTestId("oki-hello").textContent).not.toContain("Давай за 5 минут познакомимся");
+    expect(screen.getByTestId("unpack-why").textContent).toBe(
+      "Зачем это: после распаковки я пишу хуки, заголовки и сценарии под тебя и твоих клиентов, а не общие шаблоны.",
+    );
+    expect(screen.getByTestId("unpack-why").textContent).not.toMatch(/\d|—/);
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
     expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 7");
     const input = screen.getByTestId("unpack-input") as HTMLTextAreaElement;
