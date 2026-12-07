@@ -1926,6 +1926,13 @@ export const en: CabinetDict = {
       trend: "Trend video",
       neural: "AI-generated video",
     },
+    short: {
+      backing: "Video on your clip",
+      expert: "Expert",
+      cuts: "Cuts",
+      trend: "Trend",
+      neural: "AI video",
+    },
   },
 
   workshop: {
