@@ -526,6 +526,13 @@
       "when": 1795034000074,
       "tag": "0074_mcp_client_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1795034000075,
+      "tag": "0075_maintenance_mode",
+      "breakpoints": true
     }
   ]
 }

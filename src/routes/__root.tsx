@@ -26,6 +26,7 @@ import { HOME_OG_IMAGE, needsShellNoIndex } from "@/lib/page-meta";
 import { resolveRequestPathname } from "@/lib/request-path";
 import { fixedLangForPath } from "@/lib/guides-lang";
 import { BootGate, BootLoaderShell } from "@/components/cabinet/BootLoader";
+import { ConnectivityGate } from "@/components/Connectivity";
 
 function NotFoundComponent() {
   const t = ERROR_COPY[useLang().lang];
@@ -173,7 +174,10 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <ThemeSync />
-      <Outlet />
+      {/* Режим обслуживания (экран вместо сайта) и плашка «Нет соединения» (1.327). */}
+      <ConnectivityGate>
+        <Outlet />
+      </ConnectivityGate>
       {/* Заставка кабинета до полной загрузки: поверх всего, снимает её сам кабинет. */}
       <BootGate />
       <Toaster position="top-center" />

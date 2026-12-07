@@ -33,6 +33,7 @@ import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
 import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
+import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
@@ -168,6 +169,11 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
   path: '/api/public/lava-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMaintenanceRoute = ApiPublicMaintenanceRouteImport.update({
+  id: '/api/public/maintenance',
+  path: '/api/public/maintenance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram-webhook',
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/guides/': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
@@ -317,6 +324,7 @@ export interface FileRoutesByTo {
   '/guides': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides': typeof EnGuidesIndexRoute
@@ -359,6 +367,7 @@ export interface FileRoutesById {
   '/guides/': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
+  '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
@@ -401,6 +410,7 @@ export interface FileRouteTypes {
     | '/guides/'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/maintenance'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
     | '/en/guides/'
@@ -441,6 +451,7 @@ export interface FileRouteTypes {
     | '/guides'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/maintenance'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
     | '/en/guides'
@@ -482,6 +493,7 @@ export interface FileRouteTypes {
     | '/guides/'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
+    | '/api/public/maintenance'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
     | '/en/guides/'
@@ -522,6 +534,7 @@ export interface RootRouteChildren {
   GuidesIndexRoute: typeof GuidesIndexRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
+  ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
@@ -709,6 +722,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicLavaWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/maintenance': {
+      id: '/api/public/maintenance'
+      path: '/api/public/maintenance'
+      fullPath: '/api/public/maintenance'
+      preLoaderRoute: typeof ApiPublicMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram-webhook': {
       id: '/api/public/telegram-webhook'
       path: '/api/public/telegram-webhook'
@@ -853,6 +873,7 @@ const rootRouteChildren: RootRouteChildren = {
   GuidesIndexRoute: GuidesIndexRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
+  ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,
