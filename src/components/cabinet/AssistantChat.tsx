@@ -465,7 +465,7 @@ export function AssistantChat({
       >
         <div className={cn("w-full min-w-0", empty ? "flex flex-col" : "space-y-4")}>
         {empty && (
-          <div className="flex min-h-[100cqh] w-full min-w-0 items-center bg-muted px-4" data-testid="assistant-start-wrap">
+          <div className="flex min-h-[100cqh] w-full min-w-0 items-center rounded-b-[32px] border-b border-border bg-muted px-4" data-testid="assistant-start-wrap">
           <section
             data-testid="assistant-start"
             className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
@@ -527,7 +527,7 @@ export function AssistantChat({
           </section>
           </div>
         )}
-        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}>
+        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-8")}>
         {oki && oki.welcome && (
           <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
         )}
