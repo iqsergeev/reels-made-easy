@@ -154,6 +154,7 @@ export function homeOgDescription(lang: Lang): string {
 /** Реальные возможности для разметки SoftwareApplication (без нарезки YouTube, пока она скрыта). */
 const HOME_FEATURES: Record<Lang, string[]> = {
   ru: [
+    "OKI - личный ассистент во всех разделах кабинета",
     "Ролики из видео в галерее, без съёмки и монтажа",
     "Хуки под нишу по механикам роликов-миллионников",
     "Сортировка подложек: дубли, тёмные и размытые кадры убираются",
@@ -163,6 +164,7 @@ const HOME_FEATURES: Record<Lang, string[]> = {
     "Статистика просмотров и комментариев",
   ],
   en: [
+    "OKI - a personal assistant in every section of the cabinet",
     "Reels from videos in your camera roll, no filming or editing",
     "Hooks for your niche based on viral reels mechanics",
     "Clip sorting: duplicates, dark and blurry clips removed",

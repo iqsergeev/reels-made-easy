@@ -9,6 +9,7 @@ import {
 import { AssemblyDemo } from "@/components/landing/AssemblyDemo";
 import { LandingMedia } from "@/components/landing/LandingMedia";
 import { CabinetTour } from "@/components/landing/CabinetTour";
+import { OkiSection } from "@/components/landing/OkiSection";
 import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
 import {
   ThemeToggle,
@@ -273,6 +274,8 @@ function Landing() {
       </section>
 
       <CabinetTour />
+
+      <OkiSection />
 
       {/* Math */}
       <section className="mx-auto max-w-6xl px-5 py-16 text-center">

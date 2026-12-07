@@ -5,6 +5,7 @@
  */
 import type { HelpAnswer, HelpCardItem, HelpSection } from "./cabinet-help";
 import { isHelpSection } from "./cabinet-help";
+import type { OkiActKind } from "./oki-act";
 
 export type StoredHelpTurn = {
   id: string;
@@ -48,6 +49,13 @@ function cleanAnswer(raw: unknown): HelpAnswer | undefined {
   if (r["kind"] === "text") {
     const text = str(r["text"], TEXT_MAX);
     return text ? { kind: "text", text } : undefined;
+  }
+  if (r["kind"] === "ask_act") {
+    const text = str(r["text"], TEXT_MAX);
+    const action = r["action"];
+    const allowed: OkiActKind[] = ["hooks", "collect", "publish", "unpack", "generic"];
+    if (!text || typeof action !== "string" || !allowed.includes(action as OkiActKind)) return undefined;
+    return { kind: "ask_act", text, action: action as OkiActKind };
   }
   if (r["kind"] === "cards") {
     const items = Array.isArray(r["items"]) ? r["items"].map(cleanItem).filter((x): x is HelpCardItem => !!x).slice(0, 20) : [];

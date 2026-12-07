@@ -36,3 +36,22 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
     if (!res.ok) return { ok: false, error: res.error };
     return { ok: true, text: res.text };
   });
+
+
+export const getOkiVoicePrefs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ voiceId: string }> => {
+    const { readProfileOkiVoiceId } = await import("./oki-voice.server");
+    return { voiceId: await readProfileOkiVoiceId(context.userId) };
+  });
+
+export const saveOkiVoicePrefs = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ voiceId: z.string().min(8).max(80) }).parse(data))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; voiceId: string }> => {
+    const { resolveOkiVoiceId } = await import("./oki-voices");
+    const { writeProfileOkiVoiceId } = await import("./oki-voice.server");
+    const voiceId = resolveOkiVoiceId(data.voiceId);
+    const ok = await writeProfileOkiVoiceId(context.userId, voiceId);
+    return { ok, voiceId };
+  });

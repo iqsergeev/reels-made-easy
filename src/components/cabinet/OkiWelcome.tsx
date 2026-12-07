@@ -10,6 +10,8 @@ import { useLang } from "@/lib/i18n";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
+import { OkiTalkButton } from "./OkiVoiceControls";
+import { OkiVoiceBar } from "./OkiVoiceBar";
 import {
   WELCOME_EN,
   WELCOME_LATER_MS,
@@ -128,6 +130,17 @@ export function OkiWelcome({
           </div>
         </>
       )}
+      {variant === "cabinet" && (
+        <div className="pl-10">
+          <OkiTalkButton
+            onTranscript={() => {
+              onHide?.();
+              onOpenSection?.("chat");
+            }}
+          />
+        </div>
+      )}
+      {variant === "cabinet" && <OkiVoiceBar />}
     </div>
   );
 }
