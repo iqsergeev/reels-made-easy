@@ -60,6 +60,8 @@ function idle(over: Partial<AuthorUnpackState> = {}): AuthorUnpackState {
     stage: "quick",
     mode: "full",
     draft: false,
+    expressLimit: 6,
+    canFull: true,
     status: "interview",
     current: null,
     progress: { done: 0, total: 7 },
@@ -302,5 +304,46 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     expect(continueToFullUnpack).toHaveBeenCalledWith({ data: { lang: "ru" } });
     expect(screen.getByTestId("oki-hello")).toHaveTextContent("Продолжим с вопроса 6");
     expect(screen.queryByTestId("unpack-draft-note")).toBeNull();
+  });
+
+  it("на бесплатном тарифе экспресс - 5 вопросов, а для полной распаковки вместо кнопки карточка подписки", async () => {
+    getAuthorUnpack.mockResolvedValue(idle({ expressLimit: 5, canFull: false }));
+    startAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        mode: "express",
+        expressLimit: 5,
+        canFull: false,
+        progress: { done: 0, total: 5 },
+        current: { topic: "who", text: expressQ, followup: false },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByTestId("unpack-mode-express")).toHaveTextContent("5 коротких вопросов");
+    fireEvent.click(screen.getByTestId("unpack-mode-express"));
+    expect(await screen.findByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 5");
+    expect(screen.getByTestId("oki-hello").textContent).toContain("5 коротких вопросов");
+
+    cleanup();
+    const profile = emptyProfile();
+    profile.about = { text: "Тренер", src: [1] };
+    profile.draft = true;
+    getAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        status: "confirmed",
+        draft: true,
+        expressLimit: 5,
+        canFull: false,
+        confirmed: true,
+        profile,
+        history: [{ topic: "who", question: "Кто ты?", answer: "Тренер", followup: false }],
+      }),
+    );
+    renderPage();
+    expect(await screen.findByTestId("unpack-draft-note")).toHaveTextContent("Это черновик");
+    expect(screen.getByTestId("plan-limit-card")).toBeTruthy();
+    expect(screen.queryByTestId("unpack-full")).toBeNull();
+    expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—/);
   });
 });

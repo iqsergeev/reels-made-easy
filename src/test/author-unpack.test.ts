@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   DEEP_TOPICS,
+  EXPRESS_FREE_LIMIT,
   EXPRESS_MARK,
+  FULL_UNPACK_NEEDS_PLAN_EN,
+  FULL_UNPACK_NEEDS_PLAN_RU,
   EXPRESS_TOPICS,
   QUICK_TOPICS,
   UNCLEAR,
@@ -31,6 +34,7 @@ import {
   type AuthorProfile,
 } from "@/lib/author-unpack";
 import { unpackPromptBlock } from "@/lib/unpack";
+import { planLimitReason } from "@/lib/plan-limit";
 
 const answers = [
   "Я фитнес-тренер, 7 лет в этом, пришёл после травмы колена.",
@@ -112,6 +116,20 @@ describe("author unpack: express mode (1.273)", () => {
     expect(nextTopic("quick", all, b)).toBeNull();
     expect(stageProgress("quick", all, b)).toEqual({ done: 6, total: 6 });
     for (const t of EXPRESS_TOPICS) expect(t.q).not.toMatch(/—|\bвы\b|\bВы\b/);
+  });
+  it("free plan: express stops after 5 questions, the 6th (goal) is for subscribers", () => {
+    const b = [EXPRESS_MARK];
+    const five = Object.fromEntries(
+      EXPRESS_TOPICS.slice(0, EXPRESS_FREE_LIMIT).map((t) => [t.id, { status: "done", followups: 0 }]),
+    );
+    expect(EXPRESS_FREE_LIMIT).toBe(5);
+    expect(nextTopic("quick", five, b, EXPRESS_FREE_LIMIT)).toBeNull();
+    expect(nextTopic("quick", five, b)?.id).toBe("goal");
+    expect(stageProgress("quick", five, b, EXPRESS_FREE_LIMIT)).toEqual({ done: 5, total: 5 });
+    expect(stageProgress("quick", five, b)).toEqual({ done: 5, total: 6 });
+    expect(FULL_UNPACK_NEEDS_PLAN_RU).not.toMatch(/—/);
+    expect(planLimitReason(FULL_UNPACK_NEEDS_PLAN_RU)).toBe("plan");
+    expect(planLimitReason(FULL_UNPACK_NEEDS_PLAN_EN)).toBe("plan");
   });
   it("answers given in express are not asked again in the full interview", () => {
     const done = Object.fromEntries(EXPRESS_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]));

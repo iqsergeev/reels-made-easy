@@ -30,6 +30,9 @@ import {
   topicById,
   topicQuestion,
   EXPRESS_MARK,
+  EXPRESS_TOPICS,
+  FULL_UNPACK_NEEDS_PLAN_EN,
+  FULL_UNPACK_NEEDS_PLAN_RU,
   type AuthorProfile,
   type CurrentQuestion,
   type Scenario,
@@ -46,6 +49,10 @@ export type AuthorUnpackState = {
   mode: "express" | "full";
   /** Профиль собран экспрессом: черновик без полной привязки к нише. */
   draft: boolean;
+  /** Сколько вопросов в экспрессе у этого человека: бесплатный - 5, подписчик и владелец - 6. */
+  expressLimit: number;
+  /** Можно дойти до полной распаковки из экспресса (подписка или владелец); иначе - карточка подписки. */
+  canFull: boolean;
   status: "interview" | "review" | "confirmed";
   current: CurrentQuestion | null;
   progress: { done: number; total: number };
@@ -80,6 +87,8 @@ async function buildState(userId: string): Promise<AuthorUnpackResult> {
       stage: "quick",
       mode: "full",
       draft: false,
+      expressLimit: EXPRESS_TOPICS.length,
+      canFull: true,
       status: "interview",
       current: null,
       progress: { done: 0, total: 7 },
@@ -102,6 +111,7 @@ async function buildState(userId: string): Promise<AuthorUnpackResult> {
   const current = parseCurrent(row?.current);
   const profile = parseAuthorProfile(row?.profile);
   const scenarios = parseScenarios(row?.scenarios);
+  const plan = await s.loadExpressPlan(userId);
   return {
     ok: true,
     available: true,
@@ -109,9 +119,11 @@ async function buildState(userId: string): Promise<AuthorUnpackResult> {
     stage,
     mode: isExpressMode(stage, batch) ? "express" : "full",
     draft: Boolean(profile?.draft),
+    expressLimit: plan.limit,
+    canFull: plan.canFull,
     status,
     current: status === "interview" ? current : null,
-    progress: stageProgress(stage, topics, batch),
+    progress: stageProgress(stage, topics, batch, plan.limit),
     history: answers.map((a) => ({
       topic: a.topic,
       question: a.question,
@@ -205,8 +217,9 @@ function advance(
   batch: string[],
   lang: "ru" | "en",
   ack?: string,
+  limit?: number,
 ) {
-  const next = nextTopic(stage, topics, batch);
+  const next = nextTopic(stage, topics, batch, limit);
   if (!next) return { topics, current: null };
   const express = isExpressMode(stage, batch);
   const nextTopics: Topics = {
@@ -247,13 +260,17 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
       const topics = parseTopics(row.topics);
       const batch = Array.isArray(row.batch) ? (row.batch as string[]) : [];
       const stage = row.stage === "deep" ? "deep" : "quick";
+      // Экспресс на бесплатном тарифе - максимум 5 вопросов: дальше интервью заканчивается, лимит проверяется здесь.
+      const expressLimit = isExpressMode(stage, batch)
+        ? (await s.loadExpressPlan(context.userId)).limit
+        : undefined;
       const st = topics[topic.id] ?? { status: "asked" as const, followups: 0 };
       const answer = cleanAnswer(data.answer);
 
       if (data.skip || !answer) {
         // Уточнение пропустили - тема всё равно засчитана, если по ней уже был ответ.
         topics[topic.id] = { ...st, status: current.followup ? "done" : "skipped" };
-        const next = advance(topics, stage, batch, data.lang);
+        const next = advance(topics, stage, batch, data.lang, undefined, expressLimit);
         await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
         return await buildState(context.userId);
       }
@@ -303,7 +320,7 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
         });
       } else {
         topics[topic.id] = { status: "done", followups: st.followups };
-        const next = advance(topics, stage, batch, data.lang, ack);
+        const next = advance(topics, stage, batch, data.lang, ack, expressLimit);
         await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
       }
       return await buildState(context.userId);
@@ -496,6 +513,13 @@ export const continueToFullUnpack = createServerFn({ method: "POST" })
       const s = await server();
       const res = await s.loadAuthorRow(context.userId);
       if (!res?.row) return { ok: false, error: FAIL };
+      // Полная распаковка из экспресса - с подпиской (владелец без лимита): иначе кабинет показывает карточку подписки.
+      const plan = await s.loadExpressPlan(context.userId);
+      if (!plan.canFull)
+        return {
+          ok: false,
+          error: data.lang === "en" ? FULL_UNPACK_NEEDS_PLAN_EN : FULL_UNPACK_NEEDS_PLAN_RU,
+        };
       const topics = parseTopics(res.row.topics);
       const next = advance(topics, "quick", [], data.lang);
       await s.saveAuthorRow(context.userId, {

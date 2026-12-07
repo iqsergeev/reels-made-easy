@@ -62,18 +62,19 @@ const RU = {
   steps: ["Интервью", "Профиль", "Сценарии"],
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
-  helloExpress:
-    "Привет! Я OKI. Всего 6 коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я набросаю хуки и заголовки под тебя.",
+  helloExpress: (n: number) =>
+    `Привет! Я OKI. Всего ${n} коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я набросаю хуки и заголовки под тебя.`,
   modeTitle: "Как знакомимся?",
   modeLead: "Выбери, как пройти распаковку. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
   modeOki: "Привет! Я OKI. Могу познакомиться с тобой быстро - минут за пять, или подробно, чтобы всё получилось точно под тебя. Как удобнее?",
   modeExpress: "Быстро, ~5 мин",
-  modeExpressHint: "6 коротких вопросов и сразу черновик хуков и заголовков",
+  modeExpressHint: (n: number) => `${n} коротких вопросов и сразу черновик хуков и заголовков`,
   modeFull: "Подробно",
   modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и сценарии",
   draftBadge: "Черновик",
   draftNote: "Это черновик - без полной привязки к твоей нише.",
-  draftNoteMore: "Хуки и заголовки ниже примерные, по шести быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
+  draftNoteMore: "Хуки и заголовки ниже примерные, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
+  draftNoteFree: "Хуки и заголовки ниже примерные, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
   draftFull: "Пройти полную распаковку",
   draftScenarios: "Черновик: сценарии написаны без полной привязки к твоей нише.",
   draftConfirmed: "Черновик профиля сохранён. Хуки и заголовки уже пишутся под тебя, пока примерно.",
@@ -169,18 +170,19 @@ const EN: typeof RU = {
   steps: ["Interview", "Profile", "Scripts"],
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
-  helloExpress:
-    "Hi! I'm OKI. Just 6 short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll sketch hooks and titles for you.",
+  helloExpress: (n: number) =>
+    `Hi! I'm OKI. Just ${n} short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll sketch hooks and titles for you.`,
   modeTitle: "How do we get acquainted?",
   modeLead: "Choose how to go through unpacking. You can move from the quick one to the detailed one later, your answers stay.",
   modeOki: "Hi! I'm OKI. I can get to know you quickly - in about five minutes, or in detail so everything fits you exactly. What suits you?",
   modeExpress: "Quick, ~5 min",
-  modeExpressHint: "6 short questions and an instant draft of hooks and titles",
+  modeExpressHint: (n: number) => `${n} short questions and an instant draft of hooks and titles`,
   modeFull: "Detailed",
   modeFullHint: "A deep interview, profile review and precise hooks, titles and scripts",
   draftBadge: "Draft",
   draftNote: "This is a draft - not fully tied to your niche.",
-  draftNoteMore: "The hooks and titles below are approximate, based on six quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
+  draftNoteMore: "The hooks and titles below are approximate, based on quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
+  draftNoteFree: "The hooks and titles below are approximate, based on quick answers. Full unpacking is available with a subscription - it makes the options precise.",
   draftFull: "Go through full unpacking",
   draftScenarios: "Draft: the scripts are written without a full tie to your niche.",
   draftConfirmed: "The profile draft is saved. Hooks and titles are already written for you, roughly for now.",
@@ -434,7 +436,7 @@ export function AuthorUnpack({
       : "";
   const questionText = state?.current?.text || fallbackQuestion;
   const questionNumber = Math.min((state?.progress.done ?? 0) + 1, state?.progress.total ?? 7);
-  const questionTotal = state?.progress.total ?? (expressNow ? 6 : 7);
+  const questionTotal = state?.progress.total ?? (expressNow ? (state?.expressLimit ?? 6) : 7);
   const canAnswer = Boolean(
     state?.available &&
       state.status === "interview" &&
@@ -601,7 +603,7 @@ export function AuthorUnpack({
               className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl bg-foreground p-4 text-left text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span className="text-[17px] font-semibold">{t.modeExpress}</span>
-              <span className="text-[13px] leading-snug opacity-80">{t.modeExpressHint}</span>
+              <span className="text-[13px] leading-snug opacity-80">{t.modeExpressHint(state?.expressLimit ?? 6)}</span>
             </button>
             <button
               type="button"
@@ -651,9 +653,9 @@ export function AuthorUnpack({
           <div className="space-y-3">
             <OkiBubble
               testId="oki-hello"
-              speech={resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress : t.hello}
+              speech={resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress(questionTotal) : t.hello}
             >
-              {resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress : t.hello}
+              {resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress(questionTotal) : t.hello}
             </OkiBubble>
             {state.history.map((h, i) => (
               <div key={i} className="space-y-3">
@@ -764,20 +766,26 @@ export function AuthorUnpack({
               data-testid="unpack-draft-note"
             >
               <p className="font-medium">{t.draftNote}</p>
-              <p className="mt-1 text-muted-foreground">{t.draftNoteMore}</p>
-              <button
-                type="button"
-                className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
-                disabled={busy !== null}
-                onClick={() => {
-                  buildTried.current = false;
-                  resumed.current = true;
-                  void run("start", () => fullUnpack({ data: { lang } }));
-                }}
-                data-testid="unpack-full"
-              >
-                {t.draftFull}
-              </button>
+              <p className="mt-1 text-muted-foreground">
+                {state.canFull ? t.draftNoteMore : t.draftNoteFree}
+              </p>
+              {state.canFull ? (
+                <button
+                  type="button"
+                  className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
+                  disabled={busy !== null}
+                  onClick={() => {
+                    buildTried.current = false;
+                    resumed.current = true;
+                    void run("start", () => fullUnpack({ data: { lang } }));
+                  }}
+                  data-testid="unpack-full"
+                >
+                  {t.draftFull}
+                </button>
+              ) : (
+                <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-3" />
+              )}
             </div>
           )}
           <p className="mt-2 text-sm text-muted-foreground">{t.profileLead}</p>

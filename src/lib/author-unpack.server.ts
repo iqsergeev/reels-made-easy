@@ -113,6 +113,30 @@ export async function insertAnswer(
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Сколько вопросов в экспрессе и можно ли дойти до полной распаковки: подписчик и владелец (admin) - без лимита,
+ * бесплатный - 5 вопросов и полная только с подпиской. Сбой чтения - считаем бесплатным.
+ */
+export async function loadExpressPlan(
+  userId: string,
+  db?: Db,
+): Promise<{ limit: number; canFull: boolean }> {
+  try {
+    const client = db ?? (await admin());
+    const [{ loadUnpackPaid }, { loadUserFeatures }, { EXPRESS_FREE_LIMIT, EXPRESS_TOPICS }] =
+      await Promise.all([import("./unpack.server"), import("./user-features"), import("./author-unpack")]);
+    const [paid, features] = await Promise.all([
+      loadUnpackPaid(userId, client),
+      loadUserFeatures(client, userId),
+    ]);
+    const unlimited = paid || features.admin;
+    return { limit: unlimited ? EXPRESS_TOPICS.length : EXPRESS_FREE_LIMIT, canFull: unlimited };
+  } catch {
+    const { EXPRESS_FREE_LIMIT } = await import("./author-unpack");
+    return { limit: EXPRESS_FREE_LIMIT, canFull: false };
+  }
+}
+
 /** Подтверждённый профиль для промптов генерации. Нет или сбой - null (генерация идёт по «Нише»). */
 export async function loadConfirmedAuthorProfile(
   userId: string,
