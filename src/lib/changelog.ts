@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.330",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Меню кабинета больше не прыгает при переключении разделов: список разделов не прокручивается от клика, а логотип «xReels.» в шторке на телефоне стоит там же, где в шапке"],
+      en: ["The cabinet menu no longer jumps when switching sections: clicking no longer scrolls the section list, and the «xReels.» logo in the phone drawer sits where it is in the header"],
+    },
+  },
+  {
     version: "1.329",
     date: "2026-12-08",
     bullets: {
