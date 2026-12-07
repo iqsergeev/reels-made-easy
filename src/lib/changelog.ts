@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.290",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["На светлой теме свечение стартового экрана «Чата» стало заметнее, текст по-прежнему читается."],
+      en: ["On the light theme, the Chat start screen glow is a bit stronger, and the text stays readable."],
+    },
+  },
+  {
     version: "1.289",
     date: "2026-12-07",
     bullets: {

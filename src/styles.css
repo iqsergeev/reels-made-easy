@@ -716,6 +716,25 @@ html[data-landing] {
 }
 
 /* Кабинет - окно во весь экран, шапка и поле ввода не едут: сама страница не прокручивается и не тянется пальцем. */
+
+/* Свечение стартового экрана чата: в тёмной теме как было, в светлой пик 22% (вторая точка пропорционально 8/15). */
+[data-testid="assistant-glow"] {
+  background: radial-gradient(
+    ellipse 60% 52% at 50% 46%,
+    color-mix(in oklab, var(--foreground) 15%, transparent) 0%,
+    color-mix(in oklab, var(--foreground) 8%, transparent) 40%,
+    transparent 100%
+  );
+}
+:root[data-theme="light"] [data-testid="assistant-glow"] {
+  background: radial-gradient(
+    ellipse 60% 52% at 50% 46%,
+    color-mix(in oklab, var(--foreground) 22%, transparent) 0%,
+    color-mix(in oklab, var(--foreground) 11.73%, transparent) 40%,
+    transparent 100%
+  );
+}
+
 :root[data-cabinet],
 :root[data-cabinet] body {
   overflow: hidden;
