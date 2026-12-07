@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.276",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Цех» открывается сразу на «Видео с подложкой», без промежуточного экрана с продуктами. Вверху - «Возможности xReels» и строка вкладок, остальные форматы под замком «Скоро»",
+        "Убрали лишние «Изменить профиль» и «Все продукты» с экрана «Цеха»",
+      ],
+      en: [
+        "The Workshop opens straight on «Video on your clip», with no products screen in between. On top: «xReels features» and a row of tabs, other formats stay locked as «Soon»",
+        "Removed the extra «Edit profile» and «All products» links from the Workshop",
+      ],
+    },
+  },
+  {
     version: "1.275",
     date: "2026-12-07",
     bullets: {

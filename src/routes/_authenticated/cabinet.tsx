@@ -120,7 +120,7 @@ import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggl
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
-import { NicheLine, GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
+import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
 import {
   NO_FEATURES,
@@ -211,15 +211,7 @@ import {
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
-import {
-  WorkshopProductGrid,
-  WorkshopProductSwitcher,
-} from "@/components/cabinet/WorkshopProducts";
-import {
-  readWorkshopProduct,
-  saveWorkshopProduct,
-  type WorkshopProduct,
-} from "@/lib/workshop-products";
+import { WorkshopProductSwitcher } from "@/components/cabinet/WorkshopProducts";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
@@ -559,16 +551,6 @@ function CabinetPage() {
   const openSettings = useRef(false);
   /** Тип роликов в «Студии». По умолчанию обычные: только они сейчас собираются. */
   const [studioKind, setStudioKind] = useState<StudioKind>(DEFAULT_STUDIO_KIND);
-  /** Продукт «Цеха» (1.166): undefined - ещё не прочитали из браузера, null - сетка продуктов. */
-  const [workshopProduct, setWorkshopProduct] = useState<WorkshopProduct | null | undefined>(
-    undefined,
-  );
-  useEffect(() => setWorkshopProduct(readWorkshopProduct()), []);
-  const chooseWorkshopProduct = (product: WorkshopProduct | null) => {
-    setWorkshopProduct(product);
-    saveWorkshopProduct(product);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
-  };
   /** Общий блок «Ваши подложки» над вкладками: грузим, как только открыли «Студию». */
   const [studioSeen, setStudioSeen] = useState(false);
   useEffect(() => {
@@ -1968,20 +1950,22 @@ function CabinetPage() {
     unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
   /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
   /** Вход в «Цех»: сетка продуктов вместо шагов, пока продукт не выбран (1.166). */
+  /** Сколько роликов ждут проверки: метка на вкладке «Видео с подложкой». */
+  const workshopWaitingCount =
+    workshopWaitingHint ??
+    calendarItems.filter((it) => it.approved === false && it.kind === "regular" && Boolean(it.url)).length;
   const workshopEntry =
     effectiveStudioKind === "regular" &&
     loaded &&
     !cabinetClosed &&
     (screen === "start" || screen === "done");
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
-  const productGrid = workshopEntry && workshopProduct === null;
   const workshopOn =
     effectiveStudioKind === "regular" &&
     loaded &&
     !studioGated &&
     !cabinetClosed &&
-    (screen === "start" || screen === "done") &&
-    !productGrid;
+    (screen === "start" || screen === "done");
   /** Спиннер у пункта «Цех»: первичная загрузка списка, загрузка файлов, чтение заготовок и сборка. Работает на любой странице кабинета. */
   const workshopBusy = useHeldFlag(
     (studioSeen && !backingStore.loaded && !backingStore.failed) ||
@@ -2575,33 +2559,17 @@ function CabinetPage() {
                             <OkiWelcomeGate onOpenSection={openChatSection} />
                           </Suspense>
                         )}
-                      {/* Направление всегда в самом верху «Цеха» (вкладка роликов с заголовками), при любом состоянии. */}
-                      {effectiveStudioKind === "regular" &&
-                        loaded &&
-                        isReelsScreen(screen) &&
-                        screen !== "magic" && (
-                          <NicheLine
-                            nicheLabel={nicheLabel}
-                            hasNiche={Boolean(brief.niche)}
-                            onOpenNiche={() => openUnpack()}
-                          />
-                        )}
-                      {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
-                      {workshopEntry && !productGrid && workshopProduct !== undefined && (
+                      {/* Верх «Цеха»: «Возможности xReels» и вкладки продуктов, закрытые - под замком «Скоро». */}
+                      {workshopEntry && (
                         <WorkshopProductSwitcher
-                          value={workshopProduct ?? "backing"}
-                          onChange={chooseWorkshopProduct}
-                          onAll={() => {
-                            chooseWorkshopProduct(null);
-                            if (screen !== "start") go("start");
-                          }}
+                          value="backing"
+                          waiting={{ backing: workshopWaitingCount }}
                         />
                       )}
                       {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
                       {effectiveStudioKind === "regular" &&
                         loaded &&
                         !studioGated &&
-                        !productGrid &&
                         (screen === "start" || (screen === "hooks" && clips.length === 0)) &&
                         !workshopOn &&
                         !locked && (
@@ -2638,7 +2606,6 @@ function CabinetPage() {
                             statuses={batchStatuses}
                             failedOnly={workshopOn}
                             onRetry={() => {
-                              if (workshopProduct !== "backing") chooseWorkshopProduct("backing");
                               if (screen !== "start" && screen !== "done") go("start");
                               setBuildRetry((n) => n + 1);
                             }}
@@ -2650,20 +2617,6 @@ function CabinetPage() {
                           />
                         )}
 
-                      {/* Сетка продуктов - под полоской сборки, чтобы идущая сборка была видна сразу. */}
-                      {productGrid && (
-                        <WorkshopProductGrid
-                          onOpen={chooseWorkshopProduct}
-                          waiting={{
-                            backing:
-                              workshopWaitingHint ??
-                              calendarItems.filter(
-                                (it) => it.approved === false && it.kind === "regular" && Boolean(it.url),
-                              ).length,
-                          }}
-                        />
-                      )}
-
                       {/* Подложки подходят и к роликам из галереи, и к охватным: общий блок над вкладками.
               В «Нарезке видео» подложки не нужны - блок не показываем. В «Цехе» они - шаг 1 внутри заготовок. */}
                       {loaded &&
@@ -2671,8 +2624,7 @@ function CabinetPage() {
                         screen !== "hooks" &&
                         screen !== "magic" &&
                         effectiveStudioKind !== "cuts" &&
-                        !workshopOn &&
-                        !productGrid && (
+                        !workshopOn && (
                           <SharedBackings
                             hideUpload
                             store={backingStore}
@@ -2686,7 +2638,7 @@ function CabinetPage() {
                           />
                         )}
 
-                      {loaded && isReelsScreen(screen) && !productGrid && (
+                      {loaded && isReelsScreen(screen) && (
                         <StudioTypeTabs
                           value={effectiveStudioKind}
                           onChange={changeStudioKind}
@@ -2771,7 +2723,6 @@ function CabinetPage() {
                       {effectiveStudioKind === "regular" &&
                         loaded &&
                         !studioGated &&
-                        !productGrid &&
                         screen === "start" &&
                         (batch || latest?.status === "failed") && (
                           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
@@ -2789,7 +2740,6 @@ function CabinetPage() {
                       {effectiveStudioKind === "regular" &&
                         loaded &&
                         !studioGated &&
-                        !productGrid &&
                         screen === "start" &&
                         locked && <DemoPaywall onOpenPlan={() => openProfile("plan")} />}
 
@@ -2845,8 +2795,7 @@ function CabinetPage() {
 
                       {effectiveStudioKind === "regular" &&
                         screen === "done" &&
-                        batch &&
-                        !productGrid && (
+                        batch && (
                           <BatchReady
                             plan={plan}
                             period={activePeriod}
