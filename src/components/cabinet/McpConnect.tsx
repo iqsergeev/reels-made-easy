@@ -6,6 +6,8 @@ import { MCP_SERVER_URL, type ApiKeyItem } from "@/lib/api-keys";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
 import { cn } from "@/lib/utils";
 import { ago } from "@/lib/mcp-ago";
+import { getMcpStatus } from "@/lib/mcp-status.functions";
+import type { McpUsageClient } from "@/lib/mcp-client-detect";
 import { ChatGptIcon, ClaudeCodeIcon, ClaudeIcon, GrokIcon } from "./mcp-client-icons";
 
 /**
@@ -115,7 +117,7 @@ const COPY = {
     status: {
       title: "Статус подключения",
       connected: "Подключено - последний запрос",
-      none: "Ещё не было запросов",
+      none: "Не подключено - ещё не было запросов от этого клиента",
       check: "Проверить подключение",
       justNow: "только что",
       min: "мин назад",
@@ -218,7 +220,7 @@ const COPY = {
     status: {
       title: "Connection status",
       connected: "Connected - last request",
-      none: "No requests yet",
+      none: "Not connected - no requests from this client yet",
       check: "Check connection",
       justNow: "just now",
       min: "min ago",
@@ -341,6 +343,8 @@ export function McpConnect() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  // Статус по каждому клиенту отдельно: только реальные обращения этого клиента к /mcp.
+  const [clientUsage, setClientUsage] = useState<Partial<Record<McpUsageClient, string>>>({});
 
   useEffect(() => {
     let alive = true;
@@ -351,6 +355,11 @@ export function McpConnect() {
         if (!res.ok && res.error) setError(res.error);
       })
       .catch(() => alive && setKeys([]));
+    getMcpStatus({ data: { live: false } })
+      .then((st) => {
+        if (alive && st.ok) setClientUsage(st.clients ?? {});
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -361,8 +370,9 @@ export function McpConnect() {
     if (checking) return;
     setChecking(true);
     try {
-      const res = await listApiKeys();
+      const [res, st] = await Promise.all([listApiKeys(), getMcpStatus({ data: { live: false } }).catch(() => null)]);
       if (res.ok) setKeys(res.keys);
+      if (st?.ok) setClientUsage(st.clients ?? {});
       setNow(Date.now());
     } catch {
       /* статус останется прежним */
@@ -371,10 +381,7 @@ export function McpConnect() {
     }
   }
 
-  const lastUsed = (keys ?? []).reduce<string | null>(
-    (acc, k) => (k.lastUsedAt && (!acc || k.lastUsedAt > acc) ? k.lastUsedAt : acc),
-    null,
-  );
+  const lastUsed = clientUsage[client] ?? null;
 
   async function create() {
     if (busy) return;

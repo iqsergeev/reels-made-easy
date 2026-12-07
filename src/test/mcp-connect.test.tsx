@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
 
@@ -11,13 +11,18 @@ vi.mock("@/lib/api-keys.functions", () => ({
   revokeApiKey: (...a: unknown[]) => revoke(...a),
 }));
 
+const mcpStatus = vi.fn();
+vi.mock("@/lib/mcp-status.functions", () => ({ getMcpStatus: (...a: unknown[]) => mcpStatus(...a) }));
+
 import { McpConnect, mcpSnippet } from "@/components/cabinet/McpConnect";
 
-afterEach(() => {
+beforeEach(() => {
   cleanup();
   list.mockReset();
   create.mockReset();
   revoke.mockReset();
+  mcpStatus.mockReset();
+  mcpStatus.mockResolvedValue({ ok: true, connected: false, lastUsedAt: null, client: null, keys: 0, reachable: null, clients: {} });
 });
 
 const wrap = () => render(<LangProvider initialLang="ru" initialSource="saved"><McpConnect /></LangProvider>);
@@ -101,16 +106,23 @@ describe("«Подключить MCP»", () => {
     expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer ТВОЙ_КЛЮЧ");
   });
 
-  it("connection status: none, then connected after «Проверить подключение»", async () => {
-    list.mockResolvedValueOnce({ ok: true, keys: [item] });
-    list.mockResolvedValueOnce({ ok: true, keys: [{ ...item, lastUsedAt: new Date(Date.now() - 5 * 60000).toISOString() }] });
+  it("статус свой у каждого клиента: Grok подключён, Claude и остальные - нет", async () => {
+    const fiveMin = new Date(Date.now() - 5 * 60000).toISOString();
+    // Ключ использовался - но статус вкладки берётся только из обращений этого клиента.
+    list.mockResolvedValue({ ok: true, keys: [{ ...item, lastUsedAt: fiveMin }] });
+    mcpStatus.mockResolvedValue({ ok: true, connected: true, lastUsedAt: fiveMin, client: "Grok", keys: 1, reachable: null, clients: { grok: fiveMin } });
     wrap();
     await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
-    expect(screen.getByTestId("mcp-status-text").textContent).toBe("Ещё не было запросов");
+    await waitFor(() => expect(screen.getByTestId("mcp-status-text").textContent).toBe("Не подключено - ещё не было запросов от этого клиента"));
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
-    expect(screen.getByTestId("mcp-try").textContent).toContain("Проверь в Grok: напиши «Покажи мой профиль xReels»");
-    fireEvent.click(screen.getByTestId("mcp-check"));
     await waitFor(() => expect(screen.getByTestId("mcp-status-text").textContent).toBe("Подключено - последний запрос 5 мин назад"));
+    expect(screen.getByTestId("mcp-try").textContent).toContain("Проверь в Grok: напиши «Покажи мой профиль xReels»");
+    for (const id of ["chatgpt", "claudecode", "claude"]) {
+      fireEvent.click(screen.getByTestId(`mcp-tab-${id}`));
+      expect(screen.getByTestId("mcp-status-text").textContent).toBe("Не подключено - ещё не было запросов от этого клиента");
+    }
+    fireEvent.click(screen.getByTestId("mcp-check"));
+    await waitFor(() => expect(mcpStatus.mock.calls.length).toBeGreaterThanOrEqual(2));
   });
 
   it("Claude Code command uses the server URL and the key", () => {

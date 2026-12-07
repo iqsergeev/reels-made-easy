@@ -468,12 +468,22 @@ export async function handleMcpRequest(
   } catch {
     return json(rpcError(null, -32700, "Parse error"), 400);
   }
+  const authHeader = authorization;
   const scope = deps?.scope
     ? await deps.scope(who.userId)
     : {
         supabase: (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient<Database>,
         userId: who.userId,
       };
+  // Учёт клиента (Claude / ChatGPT / Claude Code / Grok) для статуса в кабинете - не задерживает ответ.
+  if (!deps?.auth) {
+    const track = import("./mcp-client-usage.server")
+      .then((m) => m.recordMcpClientUsage({ userId: who.userId, authorization: authHeader, body, userAgent: request.headers.get("user-agent") }))
+      .catch(() => undefined);
+    const waitUntil = (request as Request & { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+    if (typeof waitUntil === "function") waitUntil.call(request, track);
+    void track;
+  }
   if (Array.isArray(body)) {
     if (!body.length) return json(rpcError(null, -32600, "Invalid Request"), 400);
     const out = (await Promise.all(body.map((m) => handleRpc(scope, m as JsonRpcMessage)))).filter(Boolean);
