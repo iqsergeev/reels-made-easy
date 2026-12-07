@@ -19,13 +19,36 @@ import {
 const TTS_URL = `https://api.elevenlabs.io/v1/text-to-speech/${OKI_VOICE_ID}/stream`;
 const STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 
+/**
+ * Ключ лежит в секретах платформы. На Cloudflare/Nitro он приходит в bindings
+ * (`globalThis.__env__`), а `process.env` его иногда не видит.
+ * Значение в логи не пишем.
+ */
+function readServerSecret(name: string): string | undefined {
+  const fromProcess = process.env[name];
+  if (typeof fromProcess === "string" && fromProcess.trim()) return fromProcess.trim();
+
+  const workerEnv = (globalThis as { __env__?: Record<string, unknown> }).__env__;
+  const fromWorker = workerEnv?.[name];
+  if (typeof fromWorker === "string" && fromWorker.trim()) return fromWorker.trim();
+
+  try {
+    const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
+    const fromDeno = deno?.env?.get?.(name);
+    if (typeof fromDeno === "string" && fromDeno.trim()) return fromDeno.trim();
+  } catch {
+    /* среда без Deno */
+  }
+  return undefined;
+}
+
 export function isOkiVoiceConfigured(): boolean {
-  const key = process.env["ELEVENLABS_API_KEY"];
+  const key = readServerSecret("ELEVENLABS_API_KEY");
   return Boolean(key && key.startsWith("sk_") && key.length >= 20);
 }
 
 function apiKey(): string | null {
-  const key = process.env["ELEVENLABS_API_KEY"];
+  const key = readServerSecret("ELEVENLABS_API_KEY");
   if (!key || !key.startsWith("sk_")) return null;
   return key;
 }
