@@ -23,7 +23,7 @@ export function DiscountBadge({ className }: { className?: string }) {
     <span
       data-testid="discount-badge"
       className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-full bg-[#FFF04D] px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-black",
+        "inline-flex items-center whitespace-nowrap rounded-full border border-border bg-muted px-2.5 py-0.5 text-[12px] font-semibold leading-5 text-foreground",
         className,
       )}
     >
