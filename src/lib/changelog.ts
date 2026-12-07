@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.322",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Голос OKI: служебные замеры скорости ответа по этапам, для пользователя ничего не меняется"],
+      en: ["OKI voice: internal stage timings for reply speed, nothing changes for users"],
+    },
+  },
+  {
     version: "1.321",
     date: "2026-12-07",
     bullets: {

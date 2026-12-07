@@ -20,10 +20,13 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; text: string } | { ok: false; error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; text: string; timing?: Record<string, number> } | { ok: false; error: string }> => {
     const { consumeSttCall, transcribeOkiSpeech: transcribe, isOkiVoiceConfigured } = await import("./oki-voice.server");
+    const { createServerStageTimer } = await import("./oki-latency");
+    const timer = createServerStageTimer();
     if (!isOkiVoiceConfigured()) return { ok: false, error: "unavailable" };
     const quota = await consumeSttCall(context.userId);
+    timer.mark("quota");
     if (!quota.ok) return { ok: false, error: "limit" };
     let bytes: Uint8Array;
     try {
@@ -32,9 +35,11 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
     } catch {
       return { ok: false, error: "audio" };
     }
+    const sttAt = Date.now();
     const res = await transcribe(bytes, data.mime ?? "audio/webm");
+    timer.span("stt", sttAt);
     if (!res.ok) return { ok: false, error: res.error };
-    return { ok: true, text: res.text };
+    return { ok: true, text: res.text, timing: { ...timer.stages, kb: Math.round(bytes.byteLength / 1024) } };
   });
 
 

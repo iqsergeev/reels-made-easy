@@ -280,7 +280,8 @@ export type VoiceHelpEvent =
   | { type: "delta"; text: string }
   | { type: "sentence"; text: string }
   | { type: "done"; ok: true; intent: "help"; answer: HelpAnswer }
-  | { type: "done"; ok: false; error: string };
+  | { type: "done"; ok: false; error: string }
+  | { type: "timing"; timing: Record<string, number> };
 
 /** Поток голосового ответа: первая законченная фраза уходит отдельно, чтобы сразу начать озвучку. */
 export async function streamAnswerHelpVoice(
@@ -289,6 +290,16 @@ export async function streamAnswerHelpVoice(
   emit: (ev: VoiceHelpEvent) => void,
 ): Promise<void> {
   const { firstReadySentence } = await import("./oki-voice");
+  const { createServerStageTimer } = await import("./oki-latency");
+  const timer = createServerStageTimer();
+  const rawEmit = emit;
+  emit = (ev) => {
+    if (ev.type === "sentence") {
+      timer.mark("first_sentence");
+      rawEmit({ type: "timing", timing: { ...timer.stages } });
+    }
+    rawEmit(ev);
+  };
   if (isIdentityQuestion(data.question)) {
     const text = /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN;
     emit({ type: "sentence", text });
@@ -303,12 +314,14 @@ export async function streamAnswerHelpVoice(
   }
   // «Сам или мне?» и «Делать без спроса» работают и в голосовом режиме.
   const acted = await resolveOkiAction(userId, data.question);
+  timer.mark("act");
   if (acted) {
     emit({ type: "sentence", text: acted.answer.kind === "cards" ? acted.answer.summary : acted.answer.text });
     emit({ type: "done", ok: true, intent: "help", answer: acted.answer });
     return;
   }
   const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
+  timer.mark("quota");
   if (!quota.ok && !("transient" in quota && quota.transient)) {
     emit({ type: "done", ok: false, error: quota.error });
     return;
@@ -321,6 +334,7 @@ export async function streamAnswerHelpVoice(
   }
   try {
     const instructions = await voiceInstructions(userId);
+    timer.mark("instructions");
     const started = Date.now();
     let sentFirst = false;
     const raw = await streamVoiceHelpText(data.question, instructions, async (_delta, full) => {

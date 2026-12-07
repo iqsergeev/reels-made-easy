@@ -2,6 +2,7 @@ import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import type { HelpAnswer } from "@/lib/cabinet-help";
 import { firstReadySentence } from "./oki-voice";
 import { authHeaders, markOkiAutoplayToken, speakOkiText } from "./oki-voice-client";
+import { okiLatencyMark, okiLatencyServer } from "./oki-latency";
 
 type HelpOk = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer };
 type HelpFail = { ok: false; error: string };
@@ -43,6 +44,7 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
 
 async function streamVoiceHelp(args: AskArgs): Promise<HelpRes | null> {
   const headers = await authHeaders();
+  okiLatencyMark("answer_sent");
   const res = await fetch("/api/oki-voice-answer", {
     method: "POST",
     credentials: "same-origin",
@@ -62,6 +64,7 @@ async function streamVoiceHelp(args: AskArgs): Promise<HelpRes | null> {
   const maybeSpeak = (text: string) => {
     if (startedSpeech || !text.trim()) return;
     startedSpeech = true;
+    okiLatencyMark("first_sentence");
     if (args.autoPlayToken) markOkiAutoplayToken(args.autoPlayToken);
     void speakOkiText(text);
   };
@@ -76,6 +79,8 @@ async function streamVoiceHelp(args: AskArgs): Promise<HelpRes | null> {
       if (!ev) continue;
       const typ = ev["type"];
       const evText = ev["text"];
+      if (typ === "delta" || typ === "sentence") okiLatencyMark("answer_first_event");
+      if (typ === "timing" && ev["timing"] && typeof ev["timing"] === "object") okiLatencyServer(ev["timing"] as Record<string, number>);
       if (typ === "sentence" && typeof evText === "string") maybeSpeak(evText);
       if (typ === "delta" && typeof evText === "string" && !startedSpeech) {
         const first = firstReadySentence(evText);
