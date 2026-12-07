@@ -147,3 +147,40 @@ describe("composeDraftExtras / retargetCaption", async () => {
     ).toBe("Текст\n\nНапиши «СХЕМА» в комментарии - пришлю гайд");
   });
 });
+
+describe("splitHookVariants", async () => {
+  const { splitHookVariants, HOOK_VARIANTS_PER_BACKING } = await import("@/lib/workshop-drafts");
+  it("is 3 options per backing and keeps hooks unique", () => {
+    expect(HOOK_VARIANTS_PER_BACKING).toBe(3);
+    const hooks = [
+      "Первый хук",
+      "Второй хук",
+      "Третий хук",
+      "Четвёртый хук",
+      "Пятый хук",
+      "Шестой хук",
+      "Седьмой хук",
+      "Восьмой хук",
+      "Девятый хук",
+    ];
+    const groups = splitHookVariants(hooks, 3);
+    expect(groups).toHaveLength(3);
+    expect(groups.every((g) => g.length === 3)).toBe(true);
+    expect(groups[0]).toEqual(["Первый хук", "Четвёртый хук", "Седьмой хук"]);
+    expect(groups[1]).toEqual(["Второй хук", "Пятый хук", "Восьмой хук"]);
+    expect(groups[2]).toEqual(["Третий хук", "Шестой хук", "Девятый хук"]);
+    expect(new Set(groups.flat()).size).toBe(9);
+  });
+  it("drops duplicates and empty lines, then deals leftover hooks evenly", () => {
+    const groups = splitHookVariants(
+      ["Один", "один", "  ", "Два", "Три", "Два", "Четыре"],
+      3,
+    );
+    expect(groups).toEqual([["Один", "Четыре"], ["Два"], ["Три"]]);
+  });
+  it("gives every backing a hook before a second variant, if there are not enough", () => {
+    expect(splitHookVariants(["А", "Б"], 3)).toEqual([["А"], ["Б"], []]);
+    expect(splitHookVariants([], 2)).toEqual([[], []]);
+    expect(splitHookVariants(["Только один"], 1)).toEqual([["Только один"]]);
+  });
+});

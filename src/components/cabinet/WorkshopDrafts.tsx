@@ -49,12 +49,14 @@ import {
   updateWorkshopDraft,
 } from "@/lib/workshop-drafts.functions";
 import {
-  WORKSHOP_ADD_MAX,
+  HOOK_VARIANTS_PER_BACKING,
   draftReady,
   retargetCaption,
+  splitHookVariants,
   visibleDrafts,
   type WorkshopDraft,
 } from "@/lib/workshop-drafts";
+import { UPLOAD_MAX } from "@/lib/upload-limits";
 import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { recentApprovedCount, workshopReels } from "@/lib/workshop-stages";
 import { Switch } from "@/components/ui/switch";
@@ -79,6 +81,7 @@ export function WorkshopDrafts({
   retrySignal = 0,
   onQueued,
   onOpenPlan,
+  onOpenUnpack,
   backingsSlot,
   selected,
   onMade,
@@ -102,6 +105,8 @@ export function WorkshopDrafts({
   onQueued: () => void;
   /** Демо закончилось - кнопка «Оформить подписку» рядом с ошибкой сборки. */
   onOpenPlan?: (() => void) | undefined;
+  /** Сценарные закрыты без «Распаковки» - кнопка ведёт в этот раздел. */
+  onOpenUnpack?: (() => void) | undefined;
   /** Шаг 1: блок «Подложки для видео» (загрузка и выбор галочкой). */
   backingsSlot?: ReactNode;
   /** Отмеченные подложки - из них шаг 2 делает заготовки. */
@@ -169,9 +174,12 @@ export function WorkshopDrafts({
   const [wantedCount, setWantedCount] = useState<number | null>(null);
   /** Сохранение правок открытых карточек перед общей сборкой: id заготовки -> «дописать то, что ещё не ушло». */
   const flushers = useRef(new Map<string, () => Promise<void>>());
-  // «Сделать сценарные ролики» (1.168): галочка видна, только если образцов хватает (не меньше 5).
+  // Сценарные ролики: открываются после подтверждённого профиля в «Распаковке».
   const [scenarioAvailable, setScenarioAvailable] = useState(false);
+  const [scenarioUnpacked, setScenarioUnpacked] = useState(false);
   const [scenarioOn, setScenarioOn] = useState(false);
+  /** Варианты хуков на отмеченные подложки: после «Подобрать хуки», до сборки. */
+  const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -179,6 +187,7 @@ export function WorkshopDrafts({
       .then((res) => {
         if (!alive) return;
         setScenarioAvailable(res.available);
+        setScenarioUnpacked(res.unpacked);
         setScenarioOn(res.available && res.enabled);
       })
       .catch(() => undefined);
@@ -333,28 +342,33 @@ export function WorkshopDrafts({
     if (ids.length) await runBuild(ids);
   };
 
-  const addDrafts = async (picked: readonly ReachBacking[]): Promise<MadeDrafts> => {
+  const addDrafts = async (
+    picked: readonly ReachBacking[],
+    chosenHooks?: readonly string[],
+  ): Promise<MadeDrafts> => {
     const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
-    let hooks: string[] = [];
-    try {
-      const res = await generate({
-        data: {
-          niche: brief.niche || null,
-          nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
-          codeWord: codeWord || "",
-          product: brief.product.slice(0, 200),
-          audience: brief.audience.slice(0, 200),
-          tone: brief.tone,
-          notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-          about: brief.about.slice(0, 600),
-          lang,
-          count: picked.length,
-        },
-      });
-      if ("unpackRequired" in res && res.unpackRequired) return { error: res.error, drafts: [] };
-      hooks = res.hooks;
-    } catch {
-      // Без текста заготовка всё равно добавится: текст можно написать самому или нажать «Другой текст».
+    let hooks: string[] = chosenHooks ? [...chosenHooks] : [];
+    if (!hooks.length) {
+      try {
+        const res = await generate({
+          data: {
+            niche: brief.niche || null,
+            nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+            codeWord: codeWord || "",
+            product: brief.product.slice(0, 200),
+            audience: brief.audience.slice(0, 200),
+            tone: brief.tone,
+            notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+            about: brief.about.slice(0, 600),
+            lang,
+            count: picked.length,
+          },
+        });
+        if ("unpackRequired" in res && res.unpackRequired) return { error: res.error, drafts: [] };
+        hooks = res.hooks;
+      } catch {
+        // Без текста заготовка всё равно добавится: текст можно написать самому или нажать «Другой текст».
+      }
     }
     const res = await add({
       data: {
@@ -410,14 +424,68 @@ export function WorkshopDrafts({
     setPhase("writing");
     setPendingPicks([...picked]);
     try {
-      const res =
-        scenarioOn && scenarioAvailable ? await addScenarioDrafts(picked) : await addDrafts(picked);
+      if (scenarioOn && scenarioAvailable) {
+        const res = await addScenarioDrafts(picked);
+        if (res.error) {
+          setMakeError(res.error);
+          return;
+        }
+        onMade?.(picked.map((b) => b.path));
+        setWantedCount(null);
+        setHookChoices(null);
+        setPendingPicks([]);
+        const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
+        if (fresh.length) {
+          setPhase("sending");
+          await runBuild(fresh);
+        }
+        return;
+      }
+      const readyChoices = choicesMatch(hookChoices, picked);
+      if (!readyChoices) {
+        const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
+        const res = await generate({
+          data: {
+            niche: brief.niche || null,
+            nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+            codeWord: codeWord || "",
+            product: brief.product.slice(0, 200),
+            audience: brief.audience.slice(0, 200),
+            tone: brief.tone,
+            notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+            about: brief.about.slice(0, 600),
+            lang,
+            count: picked.length * HOOK_VARIANTS_PER_BACKING,
+          },
+        });
+        if ("unpackRequired" in res && res.unpackRequired) {
+          setMakeError(res.error);
+          return;
+        }
+        const groups = splitHookVariants(res.hooks, picked.length);
+        if (groups.every((g) => g.length === 0)) {
+          setMakeError(w.generateError);
+          return;
+        }
+        setHookChoices(
+          picked.map((b, i) => ({
+            path: b.path,
+            name: b.name,
+            variants: groups[i] ?? [],
+            picked: 0,
+          })),
+        );
+        return;
+      }
+      const chosen = hookChoices!.map((c) => c.variants[c.picked] ?? "");
+      const res = await addDrafts(picked, chosen);
       if (res.error) {
         setMakeError(res.error);
         return;
       }
       onMade?.(picked.map((b) => b.path));
       setWantedCount(null);
+      setHookChoices(null);
       setPendingPicks([]);
       const fresh = res.drafts.filter((d) => !before.has(d.id) && draftReady(d)).map((d) => d.id);
       if (fresh.length) {
@@ -445,13 +513,20 @@ export function WorkshopDrafts({
   }, []);
 
   const scenarioPicked = scenarioOn && scenarioAvailable;
-  // Сколько роликов можно собрать за раз: отмеченные видео, потолок за один раз и остаток демо (но не меньше одного,
-  // чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
+  // Сколько роликов можно собрать за раз: отмеченные видео, потолок партии (UPLOAD_MAX) и остаток демо
+  // (но не меньше одного, чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
   const maxCount = selected.length
-    ? Math.max(1, Math.min(selected.length, WORKSHOP_ADD_MAX, demoRemaining ?? WORKSHOP_ADD_MAX))
+    ? Math.max(1, Math.min(selected.length, UPLOAD_MAX, demoRemaining ?? UPLOAD_MAX))
     : 0;
   const buildCount = maxCount ? Math.min(Math.max(1, wantedCount ?? maxCount), maxCount) : 0;
   const pickedCount = buildCount;
+  const pickedKey = selected
+    .slice(0, buildCount)
+    .map((b) => b.path)
+    .join("|");
+  useEffect(() => {
+    setHookChoices(null);
+  }, [pickedKey, scenarioPicked]);
   const failedDrafts = pending.some((d) => d.failed);
   const showDrafts = draftsOpen || failedDrafts;
   const reels = useMemo(
@@ -495,8 +570,15 @@ export function WorkshopDrafts({
   }, [workBusy]);
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
+  const awaitingPick = Boolean(hookChoices?.length) && !scenarioPicked;
   const buildLabel =
-    phase === "writing" ? f.buildWriting : phase === "sending" ? f.buildSending : f.build;
+    phase === "writing"
+      ? f.buildWriting
+      : phase === "sending"
+        ? f.buildSending
+        : awaitingPick || scenarioPicked
+          ? f.build
+          : f.pickHooks;
 
   return (
     <section
@@ -539,11 +621,35 @@ export function WorkshopDrafts({
               checked={scenarioPicked}
               disabled={making || !scenarioAvailable}
               title={f.typeScenario}
-              hint={scenarioAvailable ? f.typeScenarioHint : f.typeScenarioSoon}
+              hint={
+                scenarioAvailable
+                  ? f.typeScenarioHint
+                  : scenarioUnpacked
+                    ? f.typeScenarioLater
+                    : f.typeScenarioNeedUnpack
+              }
               onSelect={() => !scenarioOn && toggleScenario(true)}
               testId="workshop-scenario-toggle"
             />
           </div>
+          {!scenarioUnpacked && (
+            <div
+              className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"
+              data-testid="workshop-scenario-unpack"
+            >
+              <p className="min-w-0 text-xs text-muted-foreground">{f.typeScenarioNeedUnpack}</p>
+              {onOpenUnpack ? (
+                <button
+                  type="button"
+                  className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
+                  onClick={onOpenUnpack}
+                  data-testid="workshop-open-unpack"
+                >
+                  {f.toUnpack}
+                </button>
+              ) : null}
+            </div>
+          )}
         </StepCard>
 
         <StepCard n={3} title={f.step3Title} done={false} testId="workshop-step-build">
@@ -587,12 +693,26 @@ export function WorkshopDrafts({
                   </button>
                 </div>
                 <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  {f.countHint(maxCount)}
+                  {f.countHint}
                   {demoRemaining !== undefined ? ` ${f.countDemo(demoRemaining)}` : ""}
                 </p>
               </div>
             </div>
           )}
+          {awaitingPick && hookChoices ? (
+            <HookVariantPicker
+              choices={hookChoices}
+              backings={selected}
+              disabled={making}
+              onPick={(path, index) =>
+                setHookChoices((cur) =>
+                  cur
+                    ? cur.map((c) => (c.path === path ? { ...c, picked: index } : c))
+                    : cur,
+                )
+              }
+            />
+          ) : null}
           <Button
             ref={buildRef}
             variant="hero"
@@ -771,7 +891,7 @@ export function WorkshopDrafts({
             className="h-14 w-full min-w-0 text-base"
             onClick={() => void collect()}
           >
-            <Hammer /> {f.build}
+            <Hammer /> {buildLabel}
             <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
           </Button>
         </div>
@@ -781,6 +901,13 @@ export function WorkshopDrafts({
 }
 
 type MadeDrafts = { error: string; drafts: WorkshopDraft[] };
+
+type HookChoice = { path: string; name: string; variants: string[]; picked: number };
+
+function choicesMatch(choices: HookChoice[] | null, picked: readonly ReachBacking[]): boolean {
+  if (!choices || choices.length !== picked.length) return false;
+  return choices.every((c, i) => c.path === picked[i]?.path && c.variants.length > 0);
+}
 
 
 /** Шаг потока: крупная карточка с номером; пройденный шаг - галочка вместо номера. */
@@ -874,6 +1001,88 @@ function TypeOption({
         <span className="mt-1 block text-xs leading-snug text-muted-foreground">{hint}</span>
       </span>
     </button>
+  );
+}
+
+function HookVariantPicker({
+  choices,
+  backings,
+  disabled,
+  onPick,
+}: {
+  choices: HookChoice[];
+  backings: readonly ReachBacking[];
+  disabled: boolean;
+  onPick: (path: string, index: number) => void;
+}) {
+  const f = useT().workshopFlow;
+  const byPath = new Map(backings.map((b) => [b.path, b]));
+  return (
+    <div className="mt-3 min-w-0 space-y-3" data-testid="workshop-hook-variants">
+      <p className="text-xs text-muted-foreground">{f.hookVariantsLead}</p>
+      {choices.map((c, i) => {
+        const backing = byPath.get(c.path);
+        return (
+          <div
+            key={c.path}
+            className="min-w-0 rounded-xl border border-border bg-background p-3"
+            data-testid={`workshop-hook-backing-${i}`}
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <div className="relative aspect-[9/16] w-14 shrink-0 overflow-hidden rounded-md bg-muted sm:w-16">
+                {backing ? (
+                  <BackingThumb backing={backing} />
+                ) : (
+                  <span className="flex size-full items-center justify-center text-muted-foreground">
+                    <Film className="size-5" aria-hidden="true" />
+                  </span>
+                )}
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={f.hookVariantsAria(c.name)}
+                className="min-w-0 flex-1 space-y-1.5"
+              >
+                {c.variants.map((text, j) => {
+                  const checked = c.picked === j;
+                  return (
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={checked}
+                      disabled={disabled}
+                      key={j}
+                      data-testid={`workshop-hook-variant-${i}-${j}`}
+                      className={cn(
+                        "flex w-full min-w-0 items-start gap-2 rounded-lg border px-2.5 py-2 text-left text-sm leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-55",
+                        checked
+                          ? "border-foreground bg-accent"
+                          : "border-border hover:bg-accent/60",
+                      )}
+                      onClick={() => onPick(c.path, j)}
+                    >
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full border-2",
+                          checked ? "border-foreground" : "border-muted-foreground/50",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {checked ? <span className="size-2 rounded-full bg-foreground" /> : null}
+                      </span>
+                      <span className="min-w-0 break-words">
+                        <span className="sr-only">{f.hookVariantN(j + 1)}: </span>
+                        {text}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

@@ -2729,6 +2729,7 @@ function CabinetPage() {
                             void reloadBackings();
                           }}
                           onOpenPlan={() => openProfile("plan")}
+                          onOpenUnpack={() => openUnpack()}
                         />
                       </KeepMounted>
 
