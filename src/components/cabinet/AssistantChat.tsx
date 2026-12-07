@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowUp, CalendarDays, Plus, ScanSearch, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Wordmark } from "@/components/Wordmark";
 import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
 import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
@@ -477,7 +478,7 @@ export function AssistantChat({
             data-testid="assistant-start"
             className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
           >
-            <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">{S.title}</h1>
+            <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"><Wordmark /></h1>
             <p className="max-w-[560px] text-balance text-[16px] leading-snug text-foreground" data-testid="assistant-start-subtitle">{S.subtitle}</p>
             {composer(true)}
             <div

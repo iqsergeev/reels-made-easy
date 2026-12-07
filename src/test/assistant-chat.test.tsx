@@ -51,7 +51,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     // Стартовый экран: заголовок-бренд, поле с примерами и «Закинь своё видео» вместо приветствия-пузыря.
-    expect(screen.getByTestId("assistant-start").textContent).toContain("xReels");
+    expect(screen.getByTestId("assistant-start").textContent).toContain("xReels.");
     expect(screen.getByTestId("assistant-start-video").textContent).toContain("Закинь своё видео");
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
