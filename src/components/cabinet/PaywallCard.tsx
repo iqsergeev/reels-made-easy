@@ -8,6 +8,7 @@ import { createLavaInvoice } from "@/lib/lava.functions";
 import { PAY_METHODS, SUBSCRIPTION_PAY_METHOD_IDS, getPayMethod, type PayMethodId } from "@/lib/lava-methods";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { useLang } from "@/lib/i18n";
+import { PriceTag } from "./PriceTag";
 import { useT } from "@/lib/cabinet-i18n";
 import { YOUTUBE_CUTS_ENABLED, visiblePaywallIncludes } from "@/lib/features";
 
@@ -91,12 +92,7 @@ export function PaywallCard({
     >
       {!compact && <h2 className="text-[20px]">{t.paywall.title}</h2>}
       <p className={cn("text-sm font-semibold", !compact && "mt-3")}>{t.paywall.subscriptionLabel}</p>
-      <div className="mt-1 font-display text-[28px] font-bold">
-        {price}{" "}
-        <span className="font-sans text-[15px] font-medium text-muted-foreground">
-          {t.paywall.perMonth}
-        </span>
-      </div>
+      <PriceTag price={price} suffix={t.paywall.perMonth} className="mt-1" />
 
       <ul className="mt-4 space-y-2 text-sm">
         {visiblePaywallIncludes(t.paywall.includes(total)).map((item) => (

@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { subscriptionPrice } from "@/lib/plan";
 import { useLang } from "@/lib/i18n";
 import { useT } from "@/lib/cabinet-i18n";
+import { OldPriceInline } from "./PriceTag";
 
 /**
  * Плашка «Оформить подписку» для всех без активной подписки. Контент она не перекрывает:
@@ -43,6 +44,7 @@ export function SubscribeBar({
           <div className="font-semibold">{t.subscribeBar.title}</div>
           <div className="text-xs text-muted-foreground">
             <span className="whitespace-nowrap">
+              <OldPriceInline price={subscriptionPrice(lang)} />
               {subscriptionPrice(lang)}
               {t.subscribeBar.perMonth}
             </span>{" "}

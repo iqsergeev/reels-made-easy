@@ -6,6 +6,7 @@ import { DEMO_VIDEOS } from "@/lib/demo-limit";
 import { getPayMethod } from "@/lib/lava-methods";
 import { planLimitReason, requestOpenPlan, type PlanLimitReason } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
+import { OldPriceInline } from "./PriceTag";
 
 const ICONS = [Clapperboard, CalendarClock, ScanSearch] as const;
 
@@ -41,7 +42,10 @@ export function PlanLimitCard({
         <div>
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="text-[18px] font-semibold leading-tight">{p.title}</h3>
-            <span className="text-[14px] font-medium text-muted-foreground">{p.perMonth(price)}</span>
+            <span className="text-[14px] font-medium text-muted-foreground">
+              <OldPriceInline price={price} className="text-[13px]" />
+              {p.perMonth(price)}
+            </span>
           </div>
           <ul className="mt-3 space-y-3">
             {p.items(DEMO_VIDEOS).map((item, i) => {
