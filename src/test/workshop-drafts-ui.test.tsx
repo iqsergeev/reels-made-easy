@@ -122,7 +122,7 @@ describe("WorkshopDrafts", () => {
     // Главная кнопка - в закреплённой снизу панели, а не внутри шага 3.
     const bar = screen.getByTestId("workshop-sticky-build");
     expect(bar.className).toContain("sticky");
-    expect(bar.className).toContain("bottom-0");
+    expect(bar.className).toContain("bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))]");
     expect(bar.className).toContain("safe-area-inset-bottom");
     expect(bar.className).not.toMatch(/violet|purple|fuchsia/);
     expect(bar.textContent).toContain("Подобрать хуки");

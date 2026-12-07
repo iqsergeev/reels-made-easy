@@ -2756,12 +2756,13 @@ function CabinetPage() {
                         loaded &&
                         !studioGated &&
                         screen === "start" &&
-                        (batch || latest?.status === "failed") && (
+                        // В «Цехе» кнопки «К готовым роликам» нет: готовое - в «Ждут проверки» и в «Библиотеке».
+                        (latest?.status === "failed" || (batch && !workshopOn)) && (
                           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
                             {latest?.status === "failed" && (
                               <span className="text-destructive">{t.page.lastFailed}</span>
                             )}
-                            {batch && (
+                            {batch && !workshopOn && (
                               <Button variant="outline" size="sm" onClick={() => go("done")}>
                                 {t.page.toReady}
                               </Button>

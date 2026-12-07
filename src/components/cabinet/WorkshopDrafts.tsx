@@ -614,7 +614,7 @@ export function WorkshopDrafts({
 
   return (
     <section
-      className="mb-8 min-w-0 max-w-[1100px]"
+      className="min-w-0 max-w-[1100px]"
       aria-label={f.title}
       data-testid="workshop-drafts"
     >
@@ -945,7 +945,9 @@ export function WorkshopDrafts({
           и компьютере, остаётся в колонке контента справа от меню. Панель - в потоке, поэтому последние карточки под ней не прячутся. */}
       {active && (
         <div
-          className="sticky bottom-0 z-30 mt-6 min-w-0 border-t border-border bg-background/95 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur"
+          // Нижний отступ main («Цех» прокручивается в нём) - max(2rem, safe-area): липкая граница считается от него,
+          // поэтому сдвигаем панель на этот отступ вниз, чтобы она стояла вплотную к низу экрана, и сами держим safe-area.
+          className="sticky bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] z-30 -mb-[max(2rem,env(safe-area-inset-bottom))] mt-6 min-w-0 border-t border-border bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
           data-testid="workshop-sticky-build"
         >
           <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
