@@ -43,6 +43,7 @@ vi.mock("@/components/cabinet/UnpackExtraSettings", () => ({
 }));
 vi.mock("@/components/cabinet/VoiceDictationButton", () => ({
   VoiceDictationButton: () => <button type="button" data-testid="unpack-mic" aria-label="Голос" />,
+  cancelVoiceDictation: () => {},
 }));
 vi.mock("@/components/cabinet/OkiSalesCard", () => ({ OkiSalesCard: () => null }));
 vi.mock("@/components/cabinet/OkiFeedbackCard", () => ({ OkiFeedbackCard: () => null }));
@@ -217,7 +218,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.queryByTestId("oki-autoplay")).toBeNull();
     expect(screen.queryByTestId("oki-speak")).toBeNull();
     expect(screen.getByTestId("oki-talk").tagName).toBe("BUTTON");
-    expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Поговорить с OKI");
+    expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Включить голосового помощника OKI");
     expect(screen.getByTestId("unpack-composer").textContent).not.toMatch(/—/);
   });
 });

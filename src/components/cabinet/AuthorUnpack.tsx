@@ -45,9 +45,9 @@ import {
   type AuthorUnpackResult,
   type AuthorUnpackState,
 } from "@/lib/author-unpack.functions";
-import { VoiceDictationButton } from "./VoiceDictationButton";
-import { OkiAutoplayToggle, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
+import { OkiAutoplayToggle, OkiComposerDictation, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
+import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { UnpackExtraSettings } from "./UnpackExtraSettings";
@@ -498,6 +498,7 @@ export function AuthorUnpack({
   const send = (skip = false, spoken?: string) => {
     const v = (spoken ?? text).trim().slice(0, OKI_INPUT_MAX);
     if (busy || (!skip && !v)) return;
+    cancelVoiceDictation();
     setText("");
     setPendingAnswer(skip ? "" : v);
     void (async () => {
@@ -1047,7 +1048,7 @@ export function AuthorUnpack({
             />
             <div className="flex shrink-0 items-center gap-1.5">
             <OkiAutoplayToggle variant="icon" />
-            <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, OKI_INPUT_MAX))} compact />
+            <OkiComposerDictation value={text} onChange={(v) => setText(v.slice(0, OKI_INPUT_MAX))} compact />
             <OkiTalkButton variant="icon" source="unpack" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
             <button
               type="submit"

@@ -13,7 +13,20 @@ type Recog = {
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
+  abort?: () => void;
 };
+
+/**
+ * Сброс диктовки при отправке сообщения. Поле очищается, но распознавание может прислать
+ * запоздалый результат (interim/final после остановки) и вернуть текст в поле. Поэтому при отправке
+ * прерываем запись, а все результаты, начатые до сброса, игнорируем.
+ */
+const dictationResets = new Set<() => void>();
+
+/** Вызвать при отправке: остановить диктовку во всех полях и отбросить её запоздавшие результаты. */
+export function cancelVoiceDictation() {
+  for (const reset of [...dictationResets]) reset();
+}
 
 function SpeechCtor(): (new () => Recog) | null {
   if (typeof window === "undefined") return null;
@@ -113,6 +126,8 @@ export function VoiceDictationButton({
   const [listening, setListening] = useState(false);
   const [denied, setDenied] = useState(false);
   const recRef = useRef<Recog | null>(null);
+  /** Номер сброса: растёт при каждой отправке, результаты старой записи отбрасываются. */
+  const epochRef = useRef(0);
   const baseRef = useRef(value);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
@@ -135,9 +150,30 @@ export function VoiceDictationButton({
   }, [listening]);
 
   useEffect(() => {
-    return () => {
+    const reset = () => {
+      epochRef.current += 1;
+      baseRef.current = "";
+      const rec = recRef.current;
+      recRef.current = null;
+      if (!rec) return;
       try {
-        recRef.current?.stop();
+        if (rec.abort) rec.abort();
+        else rec.stop();
+      } catch {
+        /* already stopped */
+      }
+      setListening(false);
+    };
+    dictationResets.add(reset);
+    return () => {
+      dictationResets.delete(reset);
+      // Размонтирование (стартовый экран сменился рабочим чатом): поздние результаты этой записи не нужны.
+      epochRef.current += 1;
+      const rec = recRef.current;
+      recRef.current = null;
+      try {
+        if (rec?.abort) rec.abort();
+        else rec?.stop();
       } catch {
         /* already stopped */
       }
@@ -163,7 +199,10 @@ export function VoiceDictationButton({
     rec.lang = "ru-RU";
     rec.interimResults = true;
     rec.continuous = true;
+    const epoch = epochRef.current;
+    const stale = () => epoch !== epochRef.current;
     rec.onresult = (ev) => {
+      if (stale()) return;
       const parts: string[] = [];
       for (let i = 0; i < ev.results.length; i++) {
         const row = ev.results[i];
@@ -176,10 +215,14 @@ export function VoiceDictationButton({
       onChangeRef.current(base ? `${base} ${spoken}` : spoken);
     };
     rec.onerror = (ev) => {
+      if (stale()) return;
       if (ev.error === "not-allowed" || ev.error === "service-not-allowed") setDenied(true);
       setListening(false);
     };
-    rec.onend = () => setListening(false);
+    rec.onend = () => {
+      if (stale()) return;
+      setListening(false);
+    };
     recRef.current = rec;
     jarvisTextRef.current = "";
     setDenied(false);
