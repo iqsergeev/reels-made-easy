@@ -1,0 +1,868 @@
+/**
+ * «Распаковка» с OKI (1.235): три части, каждая отдельно.
+ * 1) Интервью - по одному вопросу, простыми словами; на общий ответ OKI переспрашивает и просит
+ *    конкретный случай (кто, где, что сказал, чем закончилось). Считаем покрытие тем, а не число вопросов.
+ * 2) Профиль автора - собирается ТОЛЬКО из ответов: у каждого пункта номера ответов-источников,
+ *    пункт без источника выбрасываем, цифры без источника и спорное помечаем «[уточнить]».
+ * 3) Генератор - 5 сценариев «говорящая голова» (хуки, заголовок, описание, раскадровка по секундам)
+ *    по пяти законам удержания; проверку законов делает код, а не модель.
+ *
+ * Здесь только чистые функции и тексты. Сервер - author-unpack.server.ts / author-unpack.functions.ts,
+ * экран - components/cabinet/AuthorUnpack.tsx. В промпты генерации профиль попадает через
+ * loadUnpackProfile (unpack.server.ts) -> authorToUnpackProfile.
+ */
+import { sanitizeDashes } from "./hook-text";
+import type { UnpackProfile } from "./unpack";
+
+export const OKI_NAME = "OKI";
+/** Аватар OKI (арт владельца, голова с постера). */
+export const OKI_AVATAR = "/oki-avatar.webp";
+export const UNCLEAR = "[уточнить]";
+
+export type TopicId =
+  | "who"
+  | "offer"
+  | "client"
+  | "pain"
+  | "now_after"
+  | "story"
+  | "voice"
+  | "tried"
+  | "fears"
+  | "faq"
+  | "results"
+  | "myths"
+  | "story_client"
+  | "story_fail"
+  | "taboo"
+  | "why_you"
+  | "price"
+  | "first_client"
+  | "day"
+  | "dream"
+  | "words";
+
+export type Topic = { id: TopicId; q: string; qEn: string; story?: boolean };
+
+/** Быстрая распаковка: 7 тем, около 5 минут. */
+export const QUICK_TOPICS: Topic[] = [
+  {
+    id: "who",
+    q: "Расскажи о себе, как новому знакомому: чем ты занимаешься, сколько лет уже в этом и как вообще в это пришёл?",
+    qEn: "Tell me about yourself like you would a new friend: what do you do, for how many years, and how did you get into it?",
+  },
+  {
+    id: "offer",
+    q: "Что ты продаёшь или хочешь продавать через ролики? Услуга, товар, консультация, курс - и сколько это примерно стоит?",
+    qEn: "What do you sell or want to sell through your videos? A service, a product, a consultation, a course - and roughly at what price?",
+  },
+  {
+    id: "client",
+    q: "Кто твой клиент? Сколько ему примерно лет, чем он живёт и в какой момент жизни обычно к тебе приходит?",
+    qEn: "Who is your client? Roughly how old, what is their life like, and at what moment do they usually come to you?",
+  },
+  {
+    id: "pain",
+    q: "С какой проблемой к тебе приходят? Напиши так, как говорит сам клиент - его словами, можно прямо фразу из переписки.",
+    qEn: "What problem do people come to you with? Write it the way the client says it - in their words, even a line from a chat.",
+  },
+  {
+    id: "now_after",
+    q: "Как выглядит обычный день клиента сейчас, с этой проблемой? И как он будет выглядеть, когда проблема решится? Нужна простая бытовая картинка: что он видит, делает, говорит.",
+    qEn: "What does your client's normal day look like now, with this problem? And once it's solved? Give me an everyday picture: what they see, do, say.",
+  },
+  {
+    id: "story",
+    q: "Вспомни одну историю - свою или клиента, где сначала не получалось. Что пробовали, где ошиблись, какой был самый острый момент и чем всё закончилось?",
+    qEn: "Recall one story - yours or a client's - where things didn't work at first. What was tried, where did it go wrong, what was the sharpest moment and how did it end?",
+    story: true,
+  },
+  {
+    id: "voice",
+    q: "Как ты говоришь в жизни - строго, с юмором, дерзко, по-дружески? И о чём ты точно не хочешь говорить в камеру?",
+    qEn: "How do you talk in real life - strict, funny, bold, friendly? And what will you never talk about on camera?",
+  },
+];
+
+/** Глубокая распаковка: темы порциями по DEEP_BATCH. Вместе с уточнениями - до ~40 вопросов. */
+export const DEEP_TOPICS: Topic[] = [
+  {
+    id: "tried",
+    q: "Что клиент обычно уже пробовал до тебя, чтобы решить проблему? И почему это не сработало?",
+    qEn: "What has your client usually tried before you? And why didn't it work?",
+  },
+  {
+    id: "fears",
+    q: "Чего клиент боится или в чём сомневается, прежде чем купить? Что он говорит, когда тянет с решением?",
+    qEn: "What is your client afraid of or unsure about before buying? What do they say when they stall?",
+  },
+  {
+    id: "faq",
+    q: "Какие вопросы тебе задают чаще всего? Напиши 2-3, как их обычно пишут.",
+    qEn: "Which questions do you get asked most often? Write 2-3 the way people usually ask them.",
+  },
+  {
+    id: "results",
+    q: "Какие у тебя самые сильные результаты? Цифры, сроки, «было - стало» у клиентов или у тебя.",
+    qEn: "What are your strongest results? Numbers, timeframes, before and after - for clients or for you.",
+  },
+  {
+    id: "myths",
+    q: "С чем в твоей сфере ты не согласен? Какие советы или мифы тебя бесят?",
+    qEn: "What in your field do you disagree with? Which advice or myths annoy you?",
+  },
+  {
+    id: "story_client",
+    q: "Расскажи историю клиента, которой ты гордишься. С чем он пришёл, какой был самый острый момент и чем всё закончилось?",
+    qEn: "Tell me a client story you're proud of. What did they come with, what was the sharpest moment and how did it end?",
+    story: true,
+  },
+  {
+    id: "story_fail",
+    q: "А теперь про провал: что ты пробовал и где ошибся? Сколько раз начинал заново и что было в самый тяжёлый момент?",
+    qEn: "Now a failure: what did you try and where did you go wrong? How many times did you start over and what happened at the hardest moment?",
+    story: true,
+  },
+  {
+    id: "why_you",
+    q: "Почему клиенты в итоге выбирают тебя, а не другого? Что они сами об этом говорят?",
+    qEn: "Why do clients end up choosing you and not someone else? What do they say about it?",
+  },
+  {
+    id: "price",
+    q: "Что тебе говорят про цену? Вспомни конкретный разговор: кто, что сказал и чем закончилось.",
+    qEn: "What do people say about your price? Recall a specific conversation: who said what and how it ended.",
+  },
+  {
+    id: "first_client",
+    q: "Как ты нашёл своего первого клиента или сделал первую продажу?",
+    qEn: "How did you get your first client or make your first sale?",
+    story: true,
+  },
+  {
+    id: "day",
+    q: "Как выглядит твой обычный рабочий день? Что в нём есть такого, чего не видят со стороны?",
+    qEn: "What does your normal working day look like? What's in it that people don't see from outside?",
+  },
+  {
+    id: "dream",
+    q: "Какой клиент для тебя идеальный? Опиши одного реального человека, с кем было легко и здорово.",
+    qEn: "Who is your ideal client? Describe one real person it was easy and great to work with.",
+  },
+  {
+    id: "words",
+    q: "Какие слова и фразы ты часто говоришь? А какие слова в роликах тебе точно не нравятся?",
+    qEn: "Which words and phrases do you often say? And which words in videos do you dislike?",
+  },
+  {
+    id: "taboo",
+    q: "Есть ли ещё темы, клиенты или подробности, которые нельзя показывать в роликах?",
+    qEn: "Are there any other topics, clients or details that must never appear in videos?",
+  },
+];
+
+export const DEEP_BATCH = 5;
+export const ALL_TOPICS: Topic[] = [...QUICK_TOPICS, ...DEEP_TOPICS];
+
+export function topicById(id: string): Topic | undefined {
+  return ALL_TOPICS.find((t) => t.id === id);
+}
+
+/** Сколько уточнений на тему: в историях острый момент и финал часто приходится вытягивать. */
+export function maxFollowups(topic: Topic): number {
+  return topic.story ? 2 : 1;
+}
+
+export type TopicState = { status: "asked" | "done" | "skipped"; followups: number };
+export type Topics = Partial<Record<TopicId, TopicState>>;
+export type CurrentQuestion = { topic: TopicId; text: string; followup: boolean; ack?: string };
+
+export const ANSWER_MAX = 2000;
+/** Ответ такой длины с деталями обычно уже конкретный - судью можно не звать. */
+export const LONG_ANSWER = 420;
+
+export function cleanText(raw: unknown, max = 600): string {
+  if (typeof raw !== "string") return "";
+  return sanitizeDashes(raw).replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+export function cleanAnswer(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  return sanitizeDashes(raw)
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, ANSWER_MAX);
+}
+
+/** Признаки общего ответа без конкретики: короткий и без деталей. Запасной судья, если модель не ответила. */
+export function looksVague(answer: string): boolean {
+  const a = answer.trim();
+  if (a.length < 25) return true;
+  const words = a.split(/\s+/).length;
+  const hasDetail =
+    /\d|«|"|сказал|сказала|говорит|написал|написала|пришл|пришёл|когда|однажды|потом/i.test(a);
+  return words < 12 && !hasDetail;
+}
+
+export function genericFollowup(topic: Topic, lang: "ru" | "en" = "ru"): string {
+  if (lang === "en")
+    return topic.story
+      ? "Tell me more: what exactly happened at the sharpest moment, who said what, and how did it end?"
+      : "Can you give me one real example? Who it was, where it happened, what they said and how it ended.";
+  return topic.story
+    ? "Расскажи подробнее: что именно случилось в самый острый момент, кто что сказал и чем всё закончилось?"
+    : "А можешь вспомнить один конкретный случай? Кто это был, где, что сказал и чем закончилось.";
+}
+
+/** Следующая тема этапа: быстрый - по порядку QUICK_TOPICS, глубокий - по текущей порции. */
+export function nextTopic(
+  stage: "quick" | "deep",
+  topics: Topics,
+  batch: readonly string[],
+): Topic | null {
+  const pool = stage === "quick" ? QUICK_TOPICS : DEEP_TOPICS.filter((t) => batch.includes(t.id));
+  return pool.find((t) => !topics[t.id] || topics[t.id]?.status === "asked") ?? null;
+}
+
+/** Следующая порция глубокой распаковки: ещё не пройденные темы. */
+export function nextDeepBatch(topics: Topics, size = DEEP_BATCH): TopicId[] {
+  return DEEP_TOPICS.filter((t) => !topics[t.id] || topics[t.id]?.status === "asked")
+    .slice(0, size)
+    .map((t) => t.id);
+}
+
+export function deepLeft(topics: Topics): number {
+  return DEEP_TOPICS.filter((t) => !topics[t.id] || topics[t.id]?.status === "asked").length;
+}
+
+export function stageProgress(stage: "quick" | "deep", topics: Topics, batch: readonly string[]) {
+  const pool = stage === "quick" ? QUICK_TOPICS : DEEP_TOPICS.filter((t) => batch.includes(t.id));
+  const done = pool.filter(
+    (t) => topics[t.id]?.status === "done" || topics[t.id]?.status === "skipped",
+  ).length;
+  return { done, total: pool.length };
+}
+
+export function parseTopics(raw: unknown): Topics {
+  const out: Topics = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (!topicById(k) || !v || typeof v !== "object") continue;
+    const o = v as Record<string, unknown>;
+    const status = o["status"] === "done" || o["status"] === "skipped" ? o["status"] : "asked";
+    out[k as TopicId] = {
+      status,
+      followups: typeof o["followups"] === "number" ? o["followups"] : 0,
+    };
+  }
+  return out;
+}
+
+export function parseCurrent(raw: unknown): CurrentQuestion | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const topic = typeof o["topic"] === "string" ? topicById(o["topic"]) : undefined;
+  const text = cleanText(o["text"], 600);
+  if (!topic || !text) return null;
+  const ack = cleanText(o["ack"], 200);
+  return { topic: topic.id, text, followup: o["followup"] === true, ...(ack ? { ack } : {}) };
+}
+
+// ───────────────────────── Профиль автора ─────────────────────────
+
+/** Пункт профиля и номера ответов, на которых он держится (1..N по порядку ответов; 0 - написал сам автор). */
+export type Item = { text: string; src: number[] };
+export type Story = {
+  title: string;
+  sharp: string;
+  ending: string;
+  failure: string;
+  src: number[];
+};
+export type NowAfter = { now: string; after: string; src: number[] };
+
+export type AuthorProfile = {
+  summary: Item;
+  about: Item;
+  offer: Item;
+  client: Item;
+  pains: Item[];
+  desires: Item[];
+  nowAfter: NowAfter[];
+  tried: Item[];
+  fears: Item[];
+  faq: Item[];
+  stories: Story[];
+  results: Item[];
+  myths: Item[];
+  tone: Item;
+  taboo: Item[];
+  generatedAt: string;
+};
+
+export const PROFILE_LIST_FIELDS = [
+  "pains",
+  "desires",
+  "tried",
+  "fears",
+  "faq",
+  "results",
+  "myths",
+  "taboo",
+] as const;
+export type ProfileListField = (typeof PROFILE_LIST_FIELDS)[number];
+export const PROFILE_TEXT_FIELDS = ["summary", "about", "offer", "client", "tone"] as const;
+export type ProfileTextField = (typeof PROFILE_TEXT_FIELDS)[number];
+
+const EMPTY_ITEM: Item = { text: "", src: [] };
+
+export function emptyProfile(): AuthorProfile {
+  return {
+    summary: { ...EMPTY_ITEM },
+    about: { ...EMPTY_ITEM },
+    offer: { ...EMPTY_ITEM },
+    client: { ...EMPTY_ITEM },
+    pains: [],
+    desires: [],
+    nowAfter: [],
+    tried: [],
+    fears: [],
+    faq: [],
+    stories: [],
+    results: [],
+    myths: [],
+    tone: { ...EMPTY_ITEM },
+    taboo: [],
+    generatedAt: new Date(0).toISOString(),
+  };
+}
+
+function srcList(raw: unknown, maxSrc: number): number[] {
+  if (!Array.isArray(raw)) return [];
+  const out = new Set<number>();
+  for (const n of raw) {
+    const v = typeof n === "number" ? n : typeof n === "string" ? Number(n) : NaN;
+    if (Number.isInteger(v) && v >= 0 && v <= maxSrc) out.add(v);
+  }
+  return [...out].slice(0, 6);
+}
+
+function item(raw: unknown, maxSrc: number, max = 400): Item {
+  if (typeof raw === "string") return { text: cleanText(raw, max), src: [] };
+  const o = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return { text: cleanText(o["text"], max), src: srcList(o["src"], maxSrc) };
+}
+
+function items(raw: unknown, maxSrc: number, max = 8): Item[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Item[] = [];
+  for (const r of raw) {
+    const it = item(r, maxSrc, 300);
+    const key = it.text.toLowerCase();
+    if (!it.text || seen.has(key)) continue;
+    seen.add(key);
+    out.push(it);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Профиль из базы или от модели. maxSrc - сколько ответов есть (номера больше - не источники). */
+export function parseAuthorProfile(raw: unknown, maxSrc = 999): AuthorProfile | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const stories: Story[] = Array.isArray(r["stories"])
+    ? (r["stories"] as unknown[])
+        .map((s) => {
+          const o = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+          return {
+            title: cleanText(o["title"], 200),
+            sharp: cleanText(o["sharp"], 400),
+            ending: cleanText(o["ending"], 400),
+            failure: cleanText(o["failure"], 400),
+            src: srcList(o["src"], maxSrc),
+          };
+        })
+        .filter((s) => s.title || s.sharp)
+        .slice(0, 5)
+    : [];
+  const nowAfter: NowAfter[] = Array.isArray(r["nowAfter"])
+    ? (r["nowAfter"] as unknown[])
+        .map((s) => {
+          const o = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+          return {
+            now: cleanText(o["now"], 300),
+            after: cleanText(o["after"], 300),
+            src: srcList(o["src"], maxSrc),
+          };
+        })
+        .filter((s) => s.now || s.after)
+        .slice(0, 4)
+    : [];
+  const p: AuthorProfile = {
+    summary: item(r["summary"], maxSrc, 600),
+    about: item(r["about"], maxSrc, 600),
+    offer: item(r["offer"], maxSrc),
+    client: item(r["client"], maxSrc, 600),
+    pains: items(r["pains"], maxSrc, 10),
+    desires: items(r["desires"], maxSrc),
+    nowAfter,
+    tried: items(r["tried"], maxSrc),
+    fears: items(r["fears"], maxSrc),
+    faq: items(r["faq"], maxSrc),
+    stories,
+    results: items(r["results"], maxSrc),
+    myths: items(r["myths"], maxSrc),
+    tone: item(r["tone"], maxSrc, 300),
+    taboo: items(r["taboo"], maxSrc),
+    generatedAt:
+      typeof r["generatedAt"] === "string" ? r["generatedAt"] : new Date(0).toISOString(),
+  };
+  if (!p.about.text && !p.offer.text && p.pains.length === 0) return null;
+  return p;
+}
+
+function numbersIn(text: string): string[] {
+  return (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => n.replace(",", "."));
+}
+
+function markUnclear(text: string): string {
+  return text.includes(UNCLEAR) ? text : `${text} ${UNCLEAR}`;
+}
+
+/**
+ * Проверка кодом: каждый пункт должен держаться на ответах человека.
+ * - нет источника (и это не правка самого автора, src 0) - пункт выбрасываем;
+ * - цифра, которой нет в ответах-источниках, - помечаем «[уточнить]» (цифры не выдумываем);
+ * - в историях без острого момента или финала - «[уточнить]» вместо пустоты.
+ * answers - тексты ответов по порядку (номер 1 = answers[0]).
+ */
+export function verifyProfile(p: AuthorProfile, answers: readonly string[]): AuthorProfile {
+  const srcText = (src: number[]) =>
+    src
+      .filter((n) => n >= 1)
+      .map((n) => answers[n - 1] ?? "")
+      .join(" \n ");
+  const valid = (src: number[]) =>
+    src.includes(0) || src.some((n) => n >= 1 && n <= answers.length);
+  const checkText = (text: string, src: number[]): string | null => {
+    if (!text) return text;
+    if (text === UNCLEAR) return text;
+    if (!valid(src)) return null;
+    if (src.includes(0)) return text;
+    const source = srcText(src).replace(/\s+/g, "");
+    const bad = numbersIn(text).some(
+      (n) => !source.replace(",", ".").includes(n) && !source.includes(n.replace(".", ",")),
+    );
+    return bad ? markUnclear(text) : text;
+  };
+  const one = (it: Item): Item => {
+    const t = checkText(it.text, it.src);
+    return t === null ? { text: "", src: [] } : { text: t, src: it.src };
+  };
+  const many = (list: Item[]): Item[] => list.map(one).filter((it) => it.text);
+  return {
+    ...p,
+    summary: one(p.summary),
+    about: one(p.about),
+    offer: one(p.offer),
+    client: one(p.client),
+    tone: one(p.tone),
+    pains: many(p.pains),
+    desires: many(p.desires),
+    tried: many(p.tried),
+    fears: many(p.fears),
+    faq: many(p.faq),
+    results: many(p.results),
+    myths: many(p.myths),
+    taboo: many(p.taboo),
+    nowAfter: p.nowAfter
+      .filter((x) => valid(x.src))
+      .map((x) => ({
+        now: checkText(x.now, x.src) ?? "",
+        after: checkText(x.after, x.src) || UNCLEAR,
+        src: x.src,
+      }))
+      .filter((x) => x.now),
+    stories: p.stories
+      .filter((s) => valid(s.src))
+      .map((s) => ({
+        title: checkText(s.title, s.src) ?? "",
+        sharp: checkText(s.sharp, s.src) || UNCLEAR,
+        ending: checkText(s.ending, s.src) || UNCLEAR,
+        failure: checkText(s.failure, s.src) ?? "",
+        src: s.src,
+      }))
+      .filter((s) => s.title),
+  };
+}
+
+/** Применить вердикт второй проверки: no - убрать, partial - пометить «[уточнить]». Ключи вида pains.0, about, stories.1. */
+export function applyVerdicts(
+  p: AuthorProfile,
+  verdicts: Record<string, "yes" | "partial" | "no">,
+): AuthorProfile {
+  const next: AuthorProfile = JSON.parse(JSON.stringify(p)) as AuthorProfile;
+  const fix = (key: string, it: { text: string; src: number[] }) => {
+    const v = verdicts[key];
+    if (!v || it.src.includes(0)) return it;
+    if (v === "no") return { ...it, text: "" };
+    if (v === "partial") return { ...it, text: markUnclear(it.text) };
+    return it;
+  };
+  for (const f of PROFILE_TEXT_FIELDS) next[f] = fix(f, next[f]);
+  for (const f of PROFILE_LIST_FIELDS)
+    next[f] = next[f].map((it, i) => fix(`${f}.${i}`, it)).filter((it) => it.text);
+  next.stories = next.stories
+    .map((s, i) => {
+      const v = verdicts[`stories.${i}`];
+      if (v === "no") return null;
+      if (v === "partial") return { ...s, title: markUnclear(s.title) };
+      return s;
+    })
+    .filter((s): s is Story => s !== null);
+  next.nowAfter = next.nowAfter
+    .map((s, i) => {
+      const v = verdicts[`nowAfter.${i}`];
+      if (v === "no") return null;
+      if (v === "partial") return { ...s, now: markUnclear(s.now) };
+      return s;
+    })
+    .filter((s): s is NowAfter => s !== null);
+  return next;
+}
+
+/** Плоский список пунктов для второй проверки: ключ, текст, цитаты-источники. */
+export function profileClaims(p: AuthorProfile): { key: string; text: string; src: number[] }[] {
+  const out: { key: string; text: string; src: number[] }[] = [];
+  for (const f of PROFILE_TEXT_FIELDS)
+    if (p[f].text && !p[f].src.includes(0)) out.push({ key: f, text: p[f].text, src: p[f].src });
+  for (const f of PROFILE_LIST_FIELDS)
+    p[f].forEach((it, i) => {
+      if (!it.src.includes(0)) out.push({ key: `${f}.${i}`, text: it.text, src: it.src });
+    });
+  p.stories.forEach((s, i) => {
+    if (!s.src.includes(0))
+      out.push({
+        key: `stories.${i}`,
+        text: `${s.title}. Острый момент: ${s.sharp}. Финал: ${s.ending}. Провал: ${s.failure}`,
+        src: s.src,
+      });
+  });
+  p.nowAfter.forEach((s, i) => {
+    if (!s.src.includes(0))
+      out.push({ key: `nowAfter.${i}`, text: `Сейчас: ${s.now}. Потом: ${s.after}`, src: s.src });
+  });
+  return out;
+}
+
+const realText = (s: string) => s.replace(UNCLEAR, "").trim();
+
+/** Профиль -> формат полной распаковки, чтобы его подхватили все промпты (хуки, заголовки, описания, сценарии). */
+export function authorToUnpackProfile(p: AuthorProfile): UnpackProfile {
+  const texts = (list: Item[]) => list.map((x) => realText(x.text)).filter(Boolean);
+  return {
+    summary: realText(p.summary.text) || realText(p.about.text),
+    direction: realText(p.offer.text).slice(0, 160),
+    positioning: [realText(p.about.text), realText(p.offer.text)].filter(Boolean).join(". "),
+    idealClient: realText(p.client.text),
+    pains: texts(p.pains),
+    desires: texts(p.desires),
+    objections: [...texts(p.fears), ...texts(p.tried).map((t) => `Уже пробовал: ${t}`)].slice(0, 8),
+    triggers: [],
+    language: texts(p.pains).slice(0, 10),
+    competitors: [],
+    differentiators: [],
+    voice: { tone: realText(p.tone.text), words: [], avoid: texts(p.taboo) },
+    hookAngles: [],
+    assumptions: [],
+    stories: p.stories
+      .filter((s) => realText(s.title))
+      .map((s) =>
+        [
+          realText(s.title),
+          s.failure && `провал: ${realText(s.failure)}`,
+          realText(s.sharp) && `острый момент: ${realText(s.sharp)}`,
+          realText(s.ending) && `финал: ${realText(s.ending)}`,
+        ]
+          .filter(Boolean)
+          .join("; "),
+      ),
+    results: texts(p.results),
+    myths: texts(p.myths),
+    nowAfter: p.nowAfter.map((x) => `сейчас: ${realText(x.now)} -> потом: ${realText(x.after)}`),
+    faq: texts(p.faq),
+    generatedAt: p.generatedAt,
+  };
+}
+
+/** Поля «Ниши» из подтверждённого профиля: «Ниша» заполняется сама, руками - по желанию. */
+export function nicheFromAuthor(p: AuthorProfile): {
+  about: string;
+  product: string;
+  audience: string;
+  notes: string[];
+} {
+  const r = (s: string) => realText(s);
+  const notes: string[] = [];
+  const pains = p.pains.map((x) => r(x.text)).filter(Boolean);
+  const fears = p.fears.map((x) => r(x.text)).filter(Boolean);
+  const desires = p.desires.map((x) => r(x.text)).filter(Boolean);
+  if (pains.length) notes.push(`Боли аудитории: ${pains.slice(0, 4).join("; ")}`.slice(0, 300));
+  if (desires.length)
+    notes.push(`Желания аудитории: ${desires.slice(0, 3).join("; ")}`.slice(0, 300));
+  if (fears.length) notes.push(`Сомнения аудитории: ${fears.slice(0, 3).join("; ")}`.slice(0, 300));
+  if (r(p.tone.text)) notes.push(`Голос и стиль: ${r(p.tone.text)}`.slice(0, 300));
+  return {
+    about: (r(p.about.text) || r(p.summary.text)).slice(0, 600),
+    product: r(p.offer.text).slice(0, 160),
+    audience: r(p.client.text).slice(0, 200),
+    notes,
+  };
+}
+
+/** Правка профиля человеком: тексты меняются, у изменённого пункта источник «0» (написал сам). */
+export function mergeEdited(prev: AuthorProfile, edited: AuthorProfile): AuthorProfile {
+  const sameText = (a: string, b: string) => a.trim() === b.trim();
+  const keepSrc = (it: Item, old: Item[]): Item => {
+    const hit = old.find((o) => sameText(o.text, it.text));
+    return { text: cleanText(it.text, 400), src: hit ? hit.src : [0] };
+  };
+  const out: AuthorProfile = { ...edited, generatedAt: prev.generatedAt };
+  for (const f of PROFILE_TEXT_FIELDS) out[f] = keepSrc(edited[f], [prev[f]]);
+  for (const f of PROFILE_LIST_FIELDS)
+    out[f] = edited[f].filter((x) => x.text.trim()).map((x) => keepSrc(x, prev[f]));
+  out.stories = edited.stories
+    .filter((s) => s.title.trim())
+    .map((s) => {
+      const old = prev.stories.find(
+        (o) =>
+          sameText(o.title, s.title) && sameText(o.sharp, s.sharp) && sameText(o.ending, s.ending),
+      );
+      return { ...s, src: old ? old.src : [0] };
+    });
+  out.nowAfter = edited.nowAfter
+    .filter((s) => s.now.trim())
+    .map((s) => {
+      const old = prev.nowAfter.find((o) => sameText(o.now, s.now) && sameText(o.after, s.after));
+      return { ...s, src: old ? old.src : [0] };
+    });
+  return out;
+}
+
+// ───────────────────────── Сценарии ─────────────────────────
+
+export type ScenarioType = "story" | "myth" | "mistake" | "faq" | "opinion";
+export const SCENARIO_TYPES: ScenarioType[] = ["story", "myth", "mistake", "faq", "opinion"];
+export const SCENARIO_TYPE_LABEL: Record<ScenarioType, string> = {
+  story: "История из жизни",
+  myth: "Разрушение мифа",
+  mistake: "Ошибка, которую делают все",
+  faq: "Ответ на частый вопрос",
+  opinion: "Мнение против большинства",
+};
+
+export const LAW_LABELS = [
+  "Беда в первой фразе",
+  "Незакрытый вопрос, ответ в последней трети",
+  "Сначала экшен, потом предыстория",
+  "Качели «как сейчас / как могло бы быть»",
+  "Попытки, а не победы",
+] as const;
+
+/**
+ * Какие законы нужны в каком ролике: 1 и 2 - везде, 3/4/5 - каждый минимум в двух роликах.
+ * Индекс = номер сценария (0..4), по типу SCENARIO_TYPES.
+ */
+export const LAW_PLAN: Record<ScenarioType, number[]> = {
+  story: [1, 2, 3, 5],
+  myth: [1, 2, 4],
+  mistake: [1, 2, 4, 5],
+  faq: [1, 2, 3],
+  opinion: [1, 2, 4, 5],
+};
+
+export type Hook = {
+  phrase: string;
+  screen: string;
+  action: string;
+  kind: "trouble" | "action" | "question";
+};
+export type Segment = {
+  from: number;
+  to: number;
+  part: string;
+  text: string;
+  screen: string;
+  cut: string;
+};
+export type Scenario = {
+  type: ScenarioType;
+  title: string;
+  pain: string;
+  laws: number[];
+  hooks: Hook[];
+  openQuestion: string;
+  segments: Segment[];
+  ctaWord: string;
+  caption: string;
+  /** Результат проверки законов кодом: ✅ / ❌ / «-» (не нужен). */
+  checks: ("ok" | "fail" | "na")[];
+  words: number;
+  duration: number;
+};
+
+export const BANNED_WORDS = [
+  "уникальн",
+  "эффективн",
+  "в современном мире",
+  "давайте разберёмся",
+  "давайте разберемся",
+];
+const GREETING =
+  /^(привет|всем привет|здравствуй|добрый день|меня зовут|сегодня (я )?расскаж|расскажу|в этом (видео|ролике))/i;
+
+export function countWords(text: string): number {
+  return text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+}
+
+/** Убрать запрещённые слова и длинные тире (код, а не просьба к модели). */
+export function scrubCopy(text: string): string {
+  let t = sanitizeDashes(text);
+  t = t.replace(/давайте разбер[её]мся[,.!]?\s*/gi, "").replace(/в современном мире,?\s*/gi, "");
+  t = t.replace(/\s*уникальн[а-яё]*\s*/gi, " ").replace(/\s*эффективн[а-яё]*\s*/gi, " ");
+  return t.replace(/\s{2,}/g, " ").trim();
+}
+
+/**
+ * Проверка сценария по законам кодом.
+ * 1 - первая фраза хука не приветствие и не «расскажу про…»;
+ * 2 - есть незакрытый вопрос, а ответ (часть payoff) начинается не раньше 60% хронометража;
+ * 3 - первая часть - экшен (hook kind action в сценарии) и есть возврат назад («а началось…»);
+ * 4 - есть часть swing с «сейчас» и «могло бы/а мог бы/будет»;
+ * 5 - есть часть attempts с попыткой или провалом.
+ */
+export function checkScenario(
+  s: Pick<Scenario, "type" | "segments" | "openQuestion" | "hooks">,
+): ("ok" | "fail" | "na")[] {
+  const plan = LAW_PLAN[s.type];
+  const segs = s.segments;
+  const duration = segs.length ? Math.max(...segs.map((x) => x.to)) : 0;
+  const first = segs[0]?.text ?? "";
+  const all = segs
+    .map((x) => x.text)
+    .join(" ")
+    .toLowerCase();
+  const has = (part: string) => segs.find((x) => x.part === part);
+  const law: boolean[] = [
+    Boolean(first) && !GREETING.test(first.trim()),
+    Boolean(s.openQuestion) &&
+      Boolean(has("payoff")) &&
+      (has("payoff")?.from ?? 0) >= duration * 0.6,
+    (segs[0]?.part === "hook" &&
+      /началось|а начиналось|за (\S+ )?(день|неделю|месяц|год) до|вернусь назад|а было так|до этого/.test(
+        all,
+      )) ||
+      false,
+    Boolean(has("swing")) &&
+      /сейчас/.test(all) &&
+      /(мог(ла|ли|) бы|будет|будешь|а могло|представь)/.test(all),
+    Boolean(has("attempts")) &&
+      /(пробовал|пробовала|пробовали|ошиб|провал|не сработ|не получил|заново|сорвал|потерял)/.test(
+        all,
+      ),
+  ];
+  return law.map((ok, i) => (plan.includes(i + 1) ? (ok ? "ok" : "fail") : ok ? "ok" : "na"));
+}
+
+export function parseScenario(raw: unknown, type: ScenarioType): Scenario | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const hooks: Hook[] = Array.isArray(r["hooks"])
+    ? (r["hooks"] as unknown[])
+        .map((h) => {
+          const o = h && typeof h === "object" ? (h as Record<string, unknown>) : {};
+          const kind = o["kind"] === "action" || o["kind"] === "question" ? o["kind"] : "trouble";
+          return {
+            phrase: scrubCopy(cleanText(o["phrase"], 200)),
+            screen: scrubCopy(cleanText(o["screen"], 80)),
+            action: scrubCopy(cleanText(o["action"], 160)),
+            kind: kind as Hook["kind"],
+          };
+        })
+        .filter((h) => h.phrase)
+        .slice(0, 3)
+    : [];
+  let t = 0;
+  const segments: Segment[] = Array.isArray(r["segments"])
+    ? (r["segments"] as unknown[])
+        .map((g) => {
+          const o = g && typeof g === "object" ? (g as Record<string, unknown>) : {};
+          const from = Math.max(t, Math.round(Number(o["from"]) || t));
+          const to = Math.max(from + 1, Math.round(Number(o["to"]) || from + 3));
+          t = to;
+          return {
+            from,
+            to,
+            part: cleanText(o["part"], 20),
+            text: scrubCopy(cleanText(o["text"], 500)),
+            screen: scrubCopy(cleanText(o["screen"], 80)),
+            cut: scrubCopy(cleanText(o["cut"], 120)),
+          };
+        })
+        .filter((g) => g.text)
+        .slice(0, 9)
+    : [];
+  if (hooks.length === 0 || segments.length < 3) return null;
+  const base = {
+    type,
+    title: scrubCopy(cleanText(r["title"], 120)),
+    pain: scrubCopy(cleanText(r["pain"], 240)),
+    laws: LAW_PLAN[type],
+    hooks,
+    openQuestion: scrubCopy(cleanText(r["openQuestion"], 200)),
+    segments,
+    ctaWord: cleanText(r["ctaWord"], 30).replace(/[«»"]/g, "").toUpperCase(),
+    caption: scrubCopy(
+      typeof r["caption"] === "string"
+        ? sanitizeDashes(r["caption"])
+            .replace(/\n{3,}/g, "\n\n")
+            .trim()
+            .slice(0, 600)
+        : "",
+    ),
+  };
+  return {
+    ...base,
+    checks: checkScenario(base),
+    words: countWords(segments.map((x) => x.text).join(" ")),
+    duration: segments.length ? Math.max(...segments.map((x) => x.to)) : 0,
+  };
+}
+
+export function scenarioPassed(s: Scenario): boolean {
+  return !s.checks.includes("fail");
+}
+
+/** Какой ролик снять первым: история с пройденной проверкой, иначе любой без ❌. */
+export function firstToShoot(list: Scenario[]): number {
+  const story = list.findIndex((s) => s.type === "story" && scenarioPassed(s));
+  if (story >= 0) return story;
+  const ok = list.findIndex(scenarioPassed);
+  return ok >= 0 ? ok : 0;
+}
+
+export function parseScenarios(raw: unknown): Scenario[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((x) => {
+      const o = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+      const type = SCENARIO_TYPES.includes(o["type"] as ScenarioType)
+        ? (o["type"] as ScenarioType)
+        : "story";
+      return parseScenario(o, type);
+    })
+    .filter((x): x is Scenario => x !== null);
+}

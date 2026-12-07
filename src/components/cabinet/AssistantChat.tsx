@@ -22,6 +22,8 @@ import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { TypingDots } from "./OnboardingShell";
 import { VoiceDictationButton } from "./VoiceDictationButton";
+import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
+import { OKI_AVATAR } from "@/lib/author-unpack";
 
 /** Ход разговора: сообщение человека и ответ помощника (сервер хранит их, перезагрузка не теряет). */
 export type AssistantTurn = {
@@ -80,6 +82,22 @@ export function AssistantChat({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const readyRef = useRef(false);
   const [hint, setHint] = useState<ProactiveHint | null>(null);
+  /** OKI сам зовёт на «Распаковку», пока профиль автора не подтверждён (1.235). */
+  const [oki, setOki] = useState<{ started: boolean } | null>(null);
+  useEffect(() => {
+    if (initialTurns) return;
+    let alive = true;
+    void Promise.resolve()
+      .then(() => getAuthorUnpackBrief())
+      .then((r) => {
+        if (alive && r?.show) setOki({ started: r.started });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const hintMemRef = useRef<{ key: string; mem: HintMemory } | null>(null);
 
   // Проактивная подсказка: одна, по состоянию аккаунта, не чаще раза в сутки или смены состояния.
@@ -239,6 +257,35 @@ export function AssistantChat({
         className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
         aria-live="polite"
       >
+        {oki && (
+          <div className="space-y-2" data-testid="assistant-oki">
+            <div className="flex min-w-0 items-end gap-2">
+              <img src={OKI_AVATAR} alt="OKI" width={32} height={32} className="size-8 shrink-0 rounded-full border border-border object-cover" />
+              <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>
+                {oki.started
+                  ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я начну писать хуки и сценарии прямо под тебя."
+                  : "Привет, я OKI! Давай за 5 минут познакомимся: я задам 7 простых вопросов о тебе и твоих клиентах, а потом сам напишу хуки и сценарии роликов под тебя."}
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-wrap gap-2 pl-10">
+              <button
+                type="button"
+                onClick={() => onOpenSection?.("unpack")}
+                data-testid="assistant-oki-start"
+                className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+              >
+                {oki.started ? "Продолжить распаковку" : "Начать распаковку"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOki(null)}
+                className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+              >
+                {A.hintLater}
+              </button>
+            </div>
+          </div>
+        )}
         <BotBubble>
           <span data-testid="assistant-greeting">
             <ChatSectionText text={A.greeting} onOpen={onOpenSection} />

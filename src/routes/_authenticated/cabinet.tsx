@@ -35,7 +35,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2,
+  Wand2, Sparkles
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
@@ -233,8 +233,8 @@ const VideoCutsStudio = lazyNamed(() => import("@/components/cabinet/VideoCutsSt
 const AutopostCalendar = lazyNamed(() => import("@/components/cabinet/AutopostCalendar"), "AutopostCalendar");
 const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSettings"), "ProfileSettings");
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
-const UnpackScreen = lazyNamed(() => import("@/components/cabinet/UnpackScreen"), "UnpackScreen");
-const LAZY_SECTIONS = [CabinetSettingsSheet, NicheSection, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, UnpackScreen];
+const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
+const LAZY_SECTIONS = [CabinetSettingsSheet, NicheSection, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
 function preloadCabinetSections() {
   for (const c of LAZY_SECTIONS) void c.preload();
@@ -2226,6 +2226,14 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
+      id: "unpack",
+      label: t.nav.unpack,
+      icon: Sparkles,
+      active: screen === "unpack",
+      onSelect: () => openUnpack(),
+      group: t.nav.settings,
+    },
+    {
       id: "niche",
       label: t.nav.direction,
       icon: Compass,
@@ -3071,19 +3079,7 @@ function CabinetPage() {
                       {loaded && screen === "referral" && <ReferralScreen />}
 
                       {loaded && screen === "unpack" && (
-                        <Suspense fallback={<SectionLoading />}><UnpackScreen
-                          onChange={(st) =>
-                            setUnpackGate({
-                              available: st.available,
-                              express: st.express,
-                              done: st.done,
-                              paid: st.paid,
-                              complete: st.complete,
-                            })
-                          }
-                          onStudio={() => openSection("start")}
-                          onSubscribe={openSubscription}
-                        /></Suspense>
+                        <Suspense fallback={<SectionLoading />}><AuthorUnpack onOpenStudio={() => openSection("start")} /></Suspense>
                       )}
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}

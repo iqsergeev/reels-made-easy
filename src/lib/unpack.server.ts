@@ -235,8 +235,39 @@ export async function requireCabinet(
 
 /** Разбор для промптов: только подтверждённый. Сбой - null (генерация идёт по старым данным). */
 export async function loadUnpackProfile(userId: string, db?: Db): Promise<UnpackProfile | null> {
-  const row = await loadUnpackRow(userId, db);
-  return row.done ? row.profile : null;
+  // Профиль автора из «Распаковки» с OKI (1.235) - главный источник: из него пишутся хуки,
+  // заголовки, описания и сценарии. Полная анкета (если есть) дополняет его, «Ниша» - запасной вариант.
+  const [row, author] = await Promise.all([
+    loadUnpackRow(userId, db),
+    import("./author-unpack.server").then((m) => m.loadConfirmedAuthorProfile(userId, db)).catch(() => null),
+  ]);
+  const full = row.done ? row.profile : null;
+  if (!author) return full;
+  const { authorToUnpackProfile } = await import("./author-unpack");
+  const mine = authorToUnpackProfile(author);
+  if (!full) return mine;
+  return {
+    ...full,
+    ...mine,
+    summary: mine.summary || full.summary,
+    direction: mine.direction || full.direction,
+    positioning: mine.positioning || full.positioning,
+    idealClient: mine.idealClient || full.idealClient,
+    pains: mine.pains.length ? mine.pains : full.pains,
+    desires: mine.desires.length ? mine.desires : full.desires,
+    objections: mine.objections.length ? mine.objections : full.objections,
+    triggers: full.triggers,
+    language: [...mine.language, ...full.language].slice(0, 12),
+    competitors: full.competitors,
+    differentiators: full.differentiators,
+    voice: {
+      tone: mine.voice.tone || full.voice.tone,
+      words: full.voice.words,
+      avoid: [...mine.voice.avoid, ...full.voice.avoid].slice(0, 10),
+    },
+    hookAngles: full.hookAngles,
+    assumptions: full.assumptions,
+  };
 }
 
 /** Раньше генерация ждала экспресс-распаковку. С 1.169 распаковка необязательна - всегда null. */

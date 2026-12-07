@@ -1,0 +1,489 @@
+/**
+ * «Распаковка» с OKI: серверные функции раздела ?section=unpack.
+ * Пишет только сервер (service_role) после проверки сессии, человек читает своё.
+ * Прогресс сохраняется после каждого ответа: распаковку можно бросить и продолжить.
+ */
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  ANSWER_MAX,
+  LONG_ANSWER,
+  SCENARIO_TYPES,
+  cleanAnswer,
+  deepLeft,
+  firstToShoot,
+  genericFollowup,
+  looksVague,
+  maxFollowups,
+  mergeEdited,
+  nextDeepBatch,
+  nextTopic,
+  nicheFromAuthor,
+  parseAuthorProfile,
+  parseCurrent,
+  parseScenarios,
+  parseTopics,
+  stageProgress,
+  topicById,
+  type AuthorProfile,
+  type CurrentQuestion,
+  type Scenario,
+  type Topics,
+} from "./author-unpack";
+
+export type AuthorUnpackState = {
+  ok: true;
+  /** false - таблиц ещё нет: раздел показывает «скоро». */
+  available: boolean;
+  started: boolean;
+  stage: "quick" | "deep";
+  status: "interview" | "review" | "confirmed";
+  current: CurrentQuestion | null;
+  progress: { done: number; total: number };
+  history: { topic: string; question: string; answer: string; followup: boolean }[];
+  profile: AuthorProfile | null;
+  confirmed: boolean;
+  /** Профиль надо собрать (интервью этапа закончено, а профиля по нему ещё нет). */
+  needsProfile: boolean;
+  deepLeft: number;
+  scenarios: Scenario[];
+  firstScenario: number;
+  scenariosAt: string | null;
+};
+
+export type AuthorUnpackResult = AuthorUnpackState | { ok: false; error: string };
+
+const FAIL = "Не получилось. Попробуй ещё раз через минуту.";
+const langSchema = z.enum(["ru", "en"]).default("ru");
+
+async function server() {
+  return import("./author-unpack.server");
+}
+
+async function buildState(userId: string): Promise<AuthorUnpackResult> {
+  const s = await server();
+  const res = await s.loadAuthorRow(userId);
+  if (!res) {
+    return {
+      ok: true,
+      available: false,
+      started: false,
+      stage: "quick",
+      status: "interview",
+      current: null,
+      progress: { done: 0, total: 7 },
+      history: [],
+      profile: null,
+      confirmed: false,
+      needsProfile: false,
+      deepLeft: 0,
+      scenarios: [],
+      firstScenario: 0,
+      scenariosAt: null,
+    };
+  }
+  const row = res.row;
+  const answers = row ? await s.loadAnswers(userId) : [];
+  const topics = parseTopics(row?.topics);
+  const batch = Array.isArray(row?.batch) ? (row?.batch as string[]) : [];
+  const stage = row?.stage === "deep" ? "deep" : "quick";
+  const status = row?.status ?? "interview";
+  const current = parseCurrent(row?.current);
+  const profile = parseAuthorProfile(row?.profile);
+  const scenarios = parseScenarios(row?.scenarios);
+  return {
+    ok: true,
+    available: true,
+    started: Boolean(row),
+    stage,
+    status,
+    current: status === "interview" ? current : null,
+    progress: stageProgress(stage, topics, batch),
+    history: answers.map((a) => ({
+      topic: a.topic,
+      question: a.question,
+      answer: a.answer,
+      followup: a.followup,
+    })),
+    profile,
+    confirmed: Boolean(row?.confirmed_at),
+    needsProfile: Boolean(row) && status === "interview" && !current && answers.length > 0,
+    deepLeft: deepLeft(topics),
+    scenarios,
+    firstScenario: firstToShoot(scenarios),
+    scenariosAt: row?.scenarios_at ?? null,
+  };
+}
+
+function questionFor(topicId: string, lang: "ru" | "en"): string {
+  const t = topicById(topicId);
+  if (!t) return "";
+  return lang === "en" ? t.qEn : t.q;
+}
+
+export const getAuthorUnpack = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AuthorUnpackResult> => {
+    try {
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author unpack get failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** Начать быструю распаковку (или вернуть текущий вопрос, если уже идёт). */
+export const startAuthorUnpack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      if (!res) return { ok: false, error: FAIL };
+      if (!res.row) {
+        const first = nextTopic("quick", {}, []);
+        if (first)
+          await s.saveAuthorRow(context.userId, {
+            stage: "quick",
+            status: "interview",
+            topics: { [first.id]: { status: "asked", followups: 0 } },
+            current: { topic: first.id, text: questionFor(first.id, data.lang), followup: false },
+            batch: [],
+          });
+      }
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author unpack start failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** Следующий вопрос после темы: по порядку этапа; тем нет - интервью этапа закончено (current null). */
+function advance(
+  topics: Topics,
+  stage: "quick" | "deep",
+  batch: string[],
+  lang: "ru" | "en",
+  ack?: string,
+) {
+  const next = nextTopic(stage, topics, batch);
+  if (!next) return { topics, current: null };
+  const nextTopics: Topics = {
+    ...topics,
+    [next.id]: topics[next.id] ?? { status: "asked", followups: 0 },
+  };
+  const current: CurrentQuestion = {
+    topic: next.id,
+    text: questionFor(next.id, lang),
+    followup: false,
+    ...(ack ? { ack } : {}),
+  };
+  return { topics: nextTopics, current };
+}
+
+/** Ответ на текущий вопрос: сохраняем сразу, судья решает - переспросить или дальше. */
+export const answerAuthorUnpack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        answer: z.string().max(ANSWER_MAX * 2),
+        skip: z.boolean().default(false),
+        lang: langSchema,
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      const row = res?.row;
+      if (!row || row.status !== "interview") return await buildState(context.userId);
+      const current = parseCurrent(row.current);
+      if (!current) return await buildState(context.userId);
+      const topic = topicById(current.topic);
+      if (!topic) return await buildState(context.userId);
+      const topics = parseTopics(row.topics);
+      const batch = Array.isArray(row.batch) ? (row.batch as string[]) : [];
+      const stage = row.stage === "deep" ? "deep" : "quick";
+      const st = topics[topic.id] ?? { status: "asked" as const, followups: 0 };
+      const answer = cleanAnswer(data.answer);
+
+      if (data.skip || !answer) {
+        // Уточнение пропустили - тема всё равно засчитана, если по ней уже был ответ.
+        topics[topic.id] = { ...st, status: current.followup ? "done" : "skipped" };
+        const next = advance(topics, stage, batch, data.lang);
+        await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
+        return await buildState(context.userId);
+      }
+
+      await s.insertAnswer(context.userId, {
+        topic: topic.id,
+        question: current.text,
+        answer,
+        followup: current.followup,
+      });
+
+      let followup = "";
+      let ack = "";
+      if (
+        st.followups < maxFollowups(topic) &&
+        answer.length < LONG_ANSWER * (topic.story ? 2 : 1)
+      ) {
+        const previous = current.followup
+          ? (await s.loadAnswers(context.userId))
+              .filter((a) => a.topic === topic.id)
+              .map((a) => a.answer)
+              .join(" / ")
+              .slice(0, 1500)
+          : "";
+        const j = await s.judgeAnswer({
+          topic,
+          question: current.text,
+          answer,
+          previous,
+          missingForStory: st.followups + 1 >= maxFollowups(topic),
+        });
+        if (j) {
+          ack = j.ack;
+          if (!j.enough && j.followup) followup = j.followup;
+        } else if (looksVague(answer)) followup = genericFollowup(topic, data.lang);
+      } else if (answer.length < LONG_ANSWER) {
+        // Лимит уточнений исчерпан - идём дальше, даже если коротко.
+      }
+
+      if (followup) {
+        topics[topic.id] = { status: "asked", followups: st.followups + 1 };
+        await s.saveAuthorRow(context.userId, {
+          topics,
+          current: { topic: topic.id, text: followup, followup: true, ...(ack ? { ack } : {}) },
+        });
+      } else {
+        topics[topic.id] = { status: "done", followups: st.followups };
+        const next = advance(topics, stage, batch, data.lang, ack);
+        await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
+      }
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author unpack answer failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** Собрать профиль из ответов (после быстрого этапа или порции глубокого). Подтверждение - отдельно. */
+export const buildAuthorProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      if (!res?.row) return { ok: false, error: FAIL };
+      const answers = await s.loadAnswers(context.userId);
+      const prev = parseAuthorProfile(res.row.profile);
+      const profile = await s.extractProfile(answers, prev);
+      if (!profile) return { ok: false, error: "Не получилось собрать профиль. Попробуй ещё раз." };
+      await s.saveAuthorRow(context.userId, {
+        profile: profile as never,
+        status: "review",
+        current: null,
+      });
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author profile build failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+const itemSchema = z.object({ text: z.string().max(600), src: z.array(z.number().int()).max(10) });
+const profileSchema = z.object({
+  summary: itemSchema,
+  about: itemSchema,
+  offer: itemSchema,
+  client: itemSchema,
+  pains: z.array(itemSchema).max(12),
+  desires: z.array(itemSchema).max(12),
+  nowAfter: z
+    .array(
+      z.object({
+        now: z.string().max(400),
+        after: z.string().max(400),
+        src: z.array(z.number().int()).max(10),
+      }),
+    )
+    .max(6),
+  tried: z.array(itemSchema).max(12),
+  fears: z.array(itemSchema).max(12),
+  faq: z.array(itemSchema).max(12),
+  stories: z
+    .array(
+      z.object({
+        title: z.string().max(300),
+        sharp: z.string().max(500),
+        ending: z.string().max(500),
+        failure: z.string().max(500),
+        src: z.array(z.number().int()).max(10),
+      }),
+    )
+    .max(6),
+  results: z.array(itemSchema).max(12),
+  myths: z.array(itemSchema).max(12),
+  tone: itemSchema,
+  taboo: z.array(itemSchema).max(12),
+  generatedAt: z.string().max(40).optional(),
+});
+
+/**
+ * «Всё верно»: сохраняем правки человека (изменённые пункты - источник «сам написал»),
+ * отмечаем профиль подтверждённым и заполняем «Нишу» - руками её заполнять не обязательно.
+ */
+export const confirmAuthorProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ profile: profileSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      const prev = parseAuthorProfile(res?.row?.profile);
+      if (!res?.row || !prev) return { ok: false, error: FAIL };
+      const edited = parseAuthorProfile({ ...data.profile, generatedAt: prev.generatedAt });
+      const profile = edited ? mergeEdited(prev, edited) : prev;
+      const ok = await s.saveAuthorRow(context.userId, {
+        profile: profile as never,
+        status: "confirmed",
+        confirmed_at: new Date().toISOString(),
+        current: null,
+      });
+      if (!ok) return { ok: false, error: FAIL };
+      await syncNiche(context.userId, profile);
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author profile confirm failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+async function syncNiche(userId: string, p: AuthorProfile) {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const n = nicheFromAuthor(p);
+    const { data } = await supabaseAdmin
+      .from("profiles")
+      .select("niche, brief_notes")
+      .eq("user_id", userId)
+      .maybeSingle();
+    const cur = (data ?? {}) as { niche?: string | null; brief_notes?: string[] | null };
+    const { isUnpackNote, NICHE_NOTES_MAX } = await import("./niche-profile");
+    const own = (cur.brief_notes ?? []).filter((x) => x && !isUnpackNote(x));
+    const notes = [
+      ...own.slice(0, Math.max(1, NICHE_NOTES_MAX - n.notes.length)),
+      ...n.notes,
+    ].slice(0, NICHE_NOTES_MAX);
+    const update: Record<string, unknown> = { brief_notes: notes.length ? notes : null };
+    if (n.about) update["about"] = n.about;
+    if (n.product) update["brief_product"] = n.product;
+    if (n.audience) update["brief_audience"] = n.audience;
+    if (!cur.niche) update["niche"] = "blog";
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update(update as never)
+      .eq("user_id", userId);
+    if (error) console.error("author niche sync failed", error.message);
+  } catch (e) {
+    console.error("author niche sync failed", e instanceof Error ? e.message : "error");
+  }
+}
+
+/** Глубокая распаковка: следующая порция из 5 тем. Ответы дополняют тот же профиль. */
+export const startDeepUnpack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      if (!res?.row) return { ok: false, error: FAIL };
+      const topics = parseTopics(res.row.topics);
+      const batch = nextDeepBatch(topics);
+      if (batch.length === 0) return await buildState(context.userId);
+      const next = advance(topics, "deep", batch, data.lang);
+      await s.saveAuthorRow(context.userId, {
+        stage: "deep",
+        status: "interview",
+        batch,
+        topics: next.topics,
+        current: next.current,
+      });
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("deep unpack start failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** Пройти распаковку заново: ответы остаются в истории, профиль собирается заново по всем ответам. */
+export const restartAuthorUnpack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const first = nextTopic("quick", {}, []);
+      if (!first) return { ok: false, error: FAIL };
+      await s.saveAuthorRow(context.userId, {
+        stage: "quick",
+        status: "interview",
+        topics: { [first.id]: { status: "asked", followups: 0 } },
+        current: { topic: first.id, text: questionFor(first.id, data.lang), followup: false },
+        batch: [],
+      });
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author unpack restart failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** 5 сценариев «говорящая голова» из подтверждённого профиля: 5 типов роликов параллельно, проверка законов кодом. */
+export const generateAuthorScenarios = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      const row = res?.row;
+      const profile = parseAuthorProfile(row?.profile);
+      if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала подтверди профиль." };
+      if (row.scenarios_at && Date.now() - Date.parse(row.scenarios_at) < 30_000)
+        return await buildState(context.userId);
+      const list = await Promise.all(
+        SCENARIO_TYPES.map((t, i) => s.generateScenario(profile, t, i)),
+      );
+      const scenarios = list.filter((x): x is Scenario => x !== null);
+      if (scenarios.length === 0)
+        return { ok: false, error: "Не получилось написать сценарии. Попробуй ещё раз." };
+      await s.saveAuthorRow(context.userId, {
+        scenarios: scenarios as never,
+        scenarios_at: new Date().toISOString(),
+      });
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author scenarios failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** Для «Чата»: показать приглашение OKI, пока профиль не подтверждён. Сбой - не показываем. */
+export const getAuthorUnpackBrief = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ show: boolean; started: boolean }> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      if (!res) return { show: false, started: false };
+      return { show: !res.row?.confirmed_at, started: Boolean(res.row) };
+    } catch {
+      return { show: false, started: false };
+    }
+  });

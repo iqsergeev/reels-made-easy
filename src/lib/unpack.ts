@@ -120,6 +120,12 @@ export type UnpackProfile = {
   hookAngles: string[];
   /** Что пока предположение, а не факт из ответов. */
   assumptions: string[];
+  /** Из распаковки с OKI (author-unpack.ts): истории с провалами, результаты, мифы, «сейчас -> потом», частые вопросы. */
+  stories?: string[];
+  results?: string[];
+  myths?: string[];
+  nowAfter?: string[];
+  faq?: string[];
   generatedAt: string;
 };
 
@@ -364,6 +370,11 @@ export function unpackPromptBlock(
     p.voice.tone && `Тон голоса автора: ${p.voice.tone}.`,
     p.voice.words.length && `Слова автора: ${p.voice.words.join(", ")}.`,
     p.voice.avoid.length && `Никогда не пиши: ${p.voice.avoid.join(", ")}.`,
+    p.nowAfter?.length && `Жизнь клиента сейчас и после (бытовые картинки): ${bullets(p.nowAfter, 3)}.`,
+    p.stories?.length && `Истории автора и клиентов (только эти, другие не придумывай): ${bullets(p.stories, 3)}.`,
+    p.results?.length && `Результаты и цифры автора (другие цифры не придумывай): ${bullets(p.results, 4)}.`,
+    p.myths?.length && `С чем автор не согласен: ${bullets(p.myths, 3)}.`,
+    p.faq?.length && `Частые вопросы клиентов: ${bullets(p.faq, 3)}.`,
     "Бей в конкретную боль или желание из списка, говори словами аудитории, подчёркивай отличие автора. Не выдумывай факты, цифры и кейсы сверх распаковки.",
   ];
   return lines.filter(Boolean).join("\n");

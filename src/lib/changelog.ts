@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.235",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Новый раздел «Распаковка»: OKI задаёт вопросы по одному, переспрашивает на общие ответы и собирает твой профиль - только из того, что ты сказал",
+        "Профиль можно поправить и подтвердить - «Ниша» заполнится сама, а хуки, заголовки, описания и сценарии пишутся из профиля",
+        "Кнопка «Сгенерировать 5 сценариев» - ролики «говорящая голова» с хуками, раскадровкой по секундам и проверкой по законам удержания",
+      ],
+      en: [
+        "New Unpacking section: OKI asks one question at a time, asks for real examples and builds your profile only from what you said",
+        "Edit and confirm the profile - your niche fills in by itself, and hooks, titles, captions and scripts are written from the profile",
+        "“Generate 5 scripts” makes talking-head videos with hooks, a second-by-second plan and a retention check",
+      ],
+    },
+  },
+  {
     version: "1.234",
     date: "2026-12-07",
     bullets: {

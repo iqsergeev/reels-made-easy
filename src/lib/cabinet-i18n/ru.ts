@@ -124,6 +124,7 @@ export const ru = {
     calendar: "Медиаплан",
     socials: "Социальные сети",
     direction: "Ниша",
+    unpack: "Распаковка",
     keywords: "Кодовые слова",
     settings: "Настройки",
     subscription: "Подписка",

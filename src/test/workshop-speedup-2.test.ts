@@ -70,7 +70,7 @@ describe("кабинет в браузере", () => {
       "KeywordBotsScreen",
       "ProfileSettings",
       "AssistantChat",
-      "UnpackScreen",
+      "AuthorUnpack",
       "VideoCutsStudio",
       "ReachStudio",
     ]) {
