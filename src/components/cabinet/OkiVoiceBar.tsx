@@ -33,6 +33,7 @@ import {
   finalizeRecordingTurn,
   getOkiVoiceSession,
   isOkiVoicePreview,
+  applyOkiVoicePreview,
   setOkiCallState,
   setOkiMuted,
   setOkiVoiceLevel,
@@ -919,6 +920,24 @@ export function OkiVoiceBar() {
       barMounts -= 1;
     };
   }, []);
+  // ?okiPanelPreview=1 - только для скриншотов трёх состояний панели без микрофона и сервера голоса.
+  useEffect(() => {
+    if (!active) return;
+    const q = new URLSearchParams(window.location.search).get("okiPanelPreview");
+    if (!q) return;
+    applyOkiVoicePreview({
+      open: true,
+      state: "listening",
+      level: 0.5,
+      transcriptOpen: q === "chat",
+      settingsOpen: q === "gear",
+      turns: [
+        { id: "p1", role: "user", text: "Здорово, чел" },
+        { id: "p2", role: "oki", text: "Привет! Какой рилс сделаем сегодня?" },
+        { id: "p3", role: "user", text: "", recording: true },
+      ],
+    });
+  }, [active]);
   if (!active || !target) return null;
   return createPortal(<CallBarInner docked={docked} />, target);
 }

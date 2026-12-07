@@ -482,6 +482,12 @@ export function AssistantChat({
   useEffect(() => {
     const el = feedRef.current;
     if (!el) return;
+    // Пустой стартовый экран: не прокручиваем вниз, иначе при открытой панели OKI место под неё (padding ленты)
+    // уезжает вверх и панель ложится на логотип «xReels.».
+    if (turns.length === 0) {
+      el.scrollTop = 0;
+      return;
+    }
     if (typeof el.scrollTo === "function")
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
