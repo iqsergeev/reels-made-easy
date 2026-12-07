@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.299",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["На главной в английской версии слайд «Распаковка» показывает английский мокап профиля."],
+      en: ["On the home page, the English version of the Unpacking slide now shows an English profile mockup."],
+    },
+  },
+  {
     version: "1.298",
     date: "2026-12-07",
     bullets: {

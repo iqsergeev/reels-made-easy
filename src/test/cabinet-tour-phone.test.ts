@@ -17,7 +17,7 @@ describe("cabinet tour phone mockup cannot collapse", () => {
 describe("cabinet tour shots use a cache-busting version", () => {
   it("points the phone screenshots at ?v= on the slider URL", () => {
     const src = readFileSync("src/components/landing/CabinetTour.tsx", "utf8");
-    expect(src).toContain("landingSliderSrc(shot)");
+    expect(src).toContain("landingSliderSrc(landingSliderShotForLang(shot, lang))");
   });
 
   it("adds the version query so old «Хитрые Reels.» screenshots are not reused", () => {
@@ -37,5 +37,14 @@ describe("блок «Весь кабинет» помещается между �
   it("телефон не шире 40% блока, чтобы вкладки и заголовок не сжимались", () => {
     const src = readFileSync("src/components/landing/CabinetTour.tsx", "utf8");
     expect(src).toContain("minmax(0,40%)");
+  });
+});
+
+describe("английский мокап слайда «Распаковка»", () => {
+  it("в EN берётся unpack-en, в RU - unpack", async () => {
+    const { landingSliderShotForLang } = await import("@/lib/landing-slider");
+    expect(landingSliderShotForLang("unpack", "en")).toBe("unpack-en");
+    expect(landingSliderShotForLang("unpack", "ru")).toBe("unpack");
+    expect(landingSliderShotForLang("chat", "en")).toBe("chat");
   });
 });
