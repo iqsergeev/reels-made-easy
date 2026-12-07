@@ -214,12 +214,9 @@ describe("WorkshopDrafts", () => {
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
     expect(onMade).toHaveBeenCalledWith(["u/a.mp4"]);
-    const card = await screen.findByTestId("workshop-reel");
-    expect(card.getAttribute("data-stage")).toBe("producing");
-    expect(card.textContent).toContain("Производится");
-    expect(card.textContent).toContain("В очереди на сборку");
-    expect(card.querySelector("[role=progressbar]")).toBeTruthy();
-    expect(card.textContent).not.toMatch(/\d+\s*%/);
+    // Подтверждён один раз - дальше ролик собирается и сам уходит в «Библиотеку»: в «Цехе» его нет (1.305).
+    await waitFor(() => expect(screen.queryByTestId("workshop-drafts-open")).toBeNull());
+    expect(screen.queryByTestId("workshop-reel")).toBeNull();
   });
 
   it("«Собрать» is disabled until a backing is ticked", async () => {
@@ -263,9 +260,8 @@ describe("WorkshopDrafts", () => {
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
-    expect((await screen.findByTestId("workshop-reel")).getAttribute("data-stage")).toBe(
-      "producing",
-    );
+    await waitFor(() => expect(screen.queryByTestId("workshop-drafts-open")).toBeNull());
+    expect(screen.queryByTestId("workshop-reel")).toBeNull();
   });
 
   it("a failed draft marks the «Черновики» button and is listed in the panel", async () => {

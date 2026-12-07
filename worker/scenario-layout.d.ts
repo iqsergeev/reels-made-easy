@@ -42,3 +42,20 @@ export function layoutScenarioPreview(
     maxHeight?: number;
   },
 ): ScenarioPreviewLayout | null;
+export const SCENARIO_FIT_FONT_SIZES: number[];
+export const SCENARIO_ESTIMATE_CHAR_RATIO: number;
+export function scenarioTextWidthLimit(boxPadding?: number): number;
+export function estimateTextWidth(text: string, fontsize: number): number;
+export function scenarioHardWidthLimit(boxPadding?: number): number;
+export function wrapByWidth(text: string, maxWidth: number, measure: (text: string) => number, hardWidth?: number): { lines: string[]; overflow: boolean };
+export function fitScenarioParagraphs(
+  paragraphs: string[],
+  options: {
+    measure: (text: string, fontsize: number) => number;
+    plateHeight: (lines: string[], fontsize: number) => number;
+    fontSizes?: number[];
+    maxLines?: number;
+    maxHeight?: number;
+    boxPadding?: number;
+  },
+): { fontsize: number; blocks: string[][]; heights: number[]; total: number; measure: (text: string) => number } | null;

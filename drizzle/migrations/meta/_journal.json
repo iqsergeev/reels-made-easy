@@ -505,6 +505,13 @@
       "when": 1795034000071,
       "tag": "0071_mcp_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1795034000072,
+      "tag": "0072_workshop_confirmed_approve",
+      "breakpoints": true
     }
   ]
 }
