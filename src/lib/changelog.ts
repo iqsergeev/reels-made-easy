@@ -16,18 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.237",
+    version: "1.238",
     date: "2026-12-07",
     bullets: {
       ru: [
-        "OKI спокойно рассказывает, что даёт подписка: после профиля, после 5 сценариев и если спросишь в «Чате» - по твоему профилю, без давления, не чаще раза в сутки. «Не сейчас» - и пауза на несколько дней",
-        "Переписка интервью над готовым профилем теперь свёрнута, её можно открыть",
-        "Пока на экране приглашение OKI на распаковку, подсказка «Давай начнём с ниши» не мешает",
+        "Новый человек сразу знакомится с OKI: он пишет первым и даёт выбор - «Сделай за меня», «Разберусь сам, подсказывай» или «Познакомимся»",
+        "Про подписку OKI говорит только после того, как уже что-то для тебя сделал (профиль, сценарии, первые ролики) - по твоему профилю, без давления, не чаще раза в сутки. «Не сейчас» - пауза на несколько дней",
+        "Переписка интервью над готовым профилем свёрнута, а подсказка «Давай начнём с ниши» не мешает приглашению OKI",
       ],
       en: [
-        "OKI calmly explains what the plan gives you: after your profile, after the 5 scripts and when you ask in Chat - based on your profile, no pressure, at most once a day. “Not now” pauses it for a few days",
-        "The interview chat above a finished profile is now collapsed and can be opened",
-        "While OKI's unpacking invite is on screen, the “Let's start with your niche” hint stays out of the way",
+        "New people meet OKI right away: it writes first and offers three paths - “Do it for me”, “I'll figure it out, guide me” or “Let's get acquainted”",
+        "OKI mentions the plan only after it has already done something for you (profile, scripts, first reels) - based on your profile, no pressure, at most once a day. “Not now” pauses it for a few days",
+        "The interview chat above a finished profile is collapsed, and the niche hint no longer competes with OKI's invite",
       ],
     },
   },

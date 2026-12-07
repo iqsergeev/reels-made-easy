@@ -29,6 +29,8 @@ export type SalesContext = {
   pain: string;
   hook: string;
   scenarios: number;
+  /** Готовых роликов (сборок в статусе ready). */
+  reels: number;
 };
 
 export const EMPTY_SALES_CONTEXT: SalesContext = {
@@ -40,7 +42,13 @@ export const EMPTY_SALES_CONTEXT: SalesContext = {
   pain: "",
   hook: "",
   scenarios: 0,
+  reels: 0,
 };
+
+/** OKI уже что-то сделал для человека на бесплатной версии: профиль, сценарии или первый ролик. До этого про платное молчим. */
+export function hasSalesResult(c: Pick<SalesContext, "hasProfile" | "scenarios" | "reels">): boolean {
+  return c.hasProfile || c.scenarios > 0 || c.reels > 0;
+}
 
 /** Не чаще одного упоминания платного в сутки. */
 export const SALES_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -69,6 +77,7 @@ export const SALES_RULES_RU: readonly string[] = [
   "5. Распаковка, профиль и 5 сценариев бесплатны - никогда не называй их платными.",
   "6. Ссылку [Подписка](cabinet:subscription) давай только когда человек спросил про тариф, цену или как получить. В остальных ответах ссылки на оплату нет.",
   "7. Если человек уже на подписке - ничего не продавай, помогай пользоваться.",
+  "8. Предлагай платное только после того, как ты уже что-то реально сделал для человека на бесплатной версии (профиль, сценарии, первый ролик). До первого результата про платное не заговаривай. Формат: «смотри, я сделал вот это, а ещё умею вот это - для этого нужна подписка», и только то, что есть в фактах.",
 ];
 
 export function salesFactsRu(): string {
@@ -111,7 +120,7 @@ function plain(raw: string, max: number): string {
 
 /** Контекст для OKI из подтверждённого профиля и сценариев. Профиля нет - пустые поля. */
 export function salesContextFrom(
-  base: { userId: string; paid: boolean },
+  base: { userId: string; paid: boolean; reels?: number },
   profile: AuthorProfile | null,
   scenarios: Scenario[],
 ): SalesContext {
@@ -132,6 +141,7 @@ export function salesContextFrom(
     pain,
     hook,
     scenarios: scenarios.length,
+    reels: Math.max(0, base.reels ?? 0),
   };
 }
 
@@ -142,30 +152,58 @@ export const SALES_CHIPS = {
   en: { more: "Tell me more", later: "Not now", open: "Open the plan", notYet: "Not yet" },
 } as const;
 
-/** Короткое мягкое предложение. Без цены, без ссылки на оплату - только вопрос «рассказать?». */
+function plural(n: number, one: string, few: string, many: string): string {
+  const m = n % 100;
+  const d = n % 10;
+  if (m > 10 && m < 20) return many;
+  if (d === 1) return one;
+  if (d >= 2 && d <= 4) return few;
+  return many;
+}
+
+/** Что OKI уже сделал для человека - только факты из его данных. */
+export function salesMade(c: SalesContext, lang: Lang = "ru"): string {
+  const parts: string[] = [];
+  if (lang === "en") {
+    if (c.hasProfile) parts.push("built your author profile and now write hooks from it");
+    if (c.scenarios > 0) parts.push(`wrote ${c.scenarios} scripts`);
+    if (c.reels > 0) parts.push("helped you build your first reels");
+    return parts.length ? parts.join(", ").replace(/, ([^,]*)$/, " and $1") : "what is already done";
+  }
+  if (c.hasProfile) parts.push("собрал твой профиль и пишу по нему хуки");
+  if (c.scenarios > 0) parts.push(`написал ${c.scenarios} ${plural(c.scenarios, "сценарий", "сценария", "сценариев")}`);
+  if (c.reels > 0) parts.push("помог собрать первые ролики");
+  return parts.length ? parts.join(", ").replace(/, ([^,]*)$/, " и $1") : "то, что уже готово";
+}
+
+/**
+ * Короткое мягкое предложение, формат «смотри, я сделал вот это, а ещё умею вот это - для этого нужна подписка».
+ * Без цены и ссылки на оплату - только вопрос «рассказать?». Показывается после первого результата.
+ */
 export function salesTeaser(point: SalesPoint, c: SalesContext, lang: Lang = "ru"): string {
   const pain = c.pain;
+  const made = salesMade(c, lang);
   if (lang === "en") {
     switch (point) {
       case "profile":
-        return `${c.summary ? `We talked, and here is what I understood about you: ${c.summary}.\n\n` : ""}Your profile is saved and I write hooks and scripts from it. There is also a way to make your videos go out on their own, so your clients keep hearing your message. Want me to explain how it works?`;
+        return `${c.summary ? `We talked, and here is what I understood about you: ${c.summary}.\n\n` : ""}Look at what I've already done: I ${made}. I can also make your videos go out on their own - build them from your backing videos, put them in the Media plan and publish. That needs the plan. Want me to explain how it works?`;
       case "scenarios":
-        return "Your 5 scripts are ready. Filming them is on you, and that's fine. When you want videos with your topic to be built and published without daily fuss, I have something to tell you. Interested?";
+        return `Look at what I did for you: I ${made}. Filming the scripts is on you, and that's fine. I can also build videos and publish them without daily fuss - that needs the plan. Want me to explain?`;
       case "limit":
         return "Your 3 free backing videos are already in use. Building from new videos needs the plan. Everything you've made and your profile stay with you. Want me to tell you what the plan gives you personally?";
       default:
-        return "I have an idea based on your profile: a way to make your topic work every day without manual posting. Want me to tell you?";
+        return `Look at what I've already done: I ${made}. I can also make your topic work every day without manual posting - that needs the plan. Want me to explain?`;
     }
   }
   switch (point) {
     case "profile":
-      return `${c.summary ? `Мы пообщались, и вот что я про тебя понял: ${c.summary}.\n\n` : ""}Профиль у меня сохранён, и хуки со сценариями я пишу по нему. Дальше можно сделать так, чтобы твои ролики выходили сами${pain ? `, и клиенты регулярно слышали про «${pain}»` : ", и клиенты регулярно слышали твою тему"}. Рассказать, как это устроено?`;
+      return `${c.summary ? `Мы пообщались, и вот что я про тебя понял: ${c.summary}.\n\n` : ""}Смотри, что я уже сделал: ${made}. А ещё я умею выпускать ролики сами: собирать из твоих подложек, ставить в медиаплан и публиковать${pain ? `, чтобы клиенты регулярно слышали про «${pain}»` : ""}. Для этого нужна подписка. Рассказать, как это устроено?`;
     case "scenarios":
-      return `5 сценариев готовы. Снимать их придётся самому - это нормально. А когда захочешь, чтобы ролики${pain ? ` про «${pain}»` : " с твоей темой"} собирались и выходили без ежедневной возни, мне есть что рассказать. Интересно?`;
+      return `Смотри, что я для тебя сделал: ${made}. Снимать сценарии придётся самому - это нормально. А ещё я умею собирать ролики${pain ? ` про «${pain}»` : ""} и выпускать их сами, без ежедневной возни - для этого нужна подписка. Рассказать?`;
     case "limit":
       return `Три бесплатные подложки уже в деле, и новые видео в ролики можно собирать только с подпиской. Всё, что собрано, и твой профиль остаются с тобой. Рассказать, что подписка даёт именно тебе?`;
     default:
-      return `По твоему профилю у меня есть мысль: как сделать, чтобы${pain ? ` тема «${pain}»` : " твоя тема"} работала каждый день без ручной публикации. Рассказать?`;
+      return `Смотри, что я уже сделал: ${made}. А ещё я умею делать так, чтобы${pain ? ` тема «${pain}»` : " твоя тема"} выходила каждый день без ручной публикации - для этого нужна подписка. Рассказать?`;
   }
 }
 
@@ -261,13 +299,14 @@ export function parseSalesMemory(raw: string | null | undefined): SalesMemory {
 /**
  * Можно ли показать мягкое предложение сейчас.
  * - платным и тем, чей тариф не удалось проверить - никогда;
+ * - пока OKI ничего не сделал для человека (нет профиля, сценариев и роликов) - тоже нет, кроме упора в лимит;
  * - упор в лимит («limit») - человек сам дошёл до границы: показываем без суточного интервала и паузы;
  * - остальное: не чаще раза в сутки и не во время паузы после «Не сейчас».
  */
 export function canShowSales(c: SalesContext, mem: SalesMemory, point: SalesPoint, now: number): boolean {
   if (!c.known || c.paid) return false;
   if (point === "limit") return true;
-  if (!c.hasProfile) return false;
+  if (!hasSalesResult(c)) return false;
   if (now < mem.snoozeUntil) return false;
   return !mem.lastShownAt || now - mem.lastShownAt >= SALES_INTERVAL_MS;
 }
