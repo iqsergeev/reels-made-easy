@@ -14,6 +14,7 @@ import {
   moscowDayPart,
   type GreetingContext,
   type GreetingFacts,
+  allowDayPartFor,
 } from "./chat-greeting";
 import { parseHelpTurns } from "./chat-help-turns";
 import { formatSlotStamp, moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
@@ -24,12 +25,16 @@ export const GREETING_TIMEOUT_MS = 4000;
 const GREETING_MODEL = "openai/gpt-5.4-mini" as const;
 
 const STYLES_RU = [
-  "бодро и дружелюбно",
-  "спокойно и по-деловому, но тепло",
-  "с лёгкой улыбкой",
-  "коротко, как в переписке с другом",
-  "с интересом к тому, что человек уже сделал",
-  "энергично, с призывом к действию",
+  "бодро и с азартом, будто рад, что человек написал",
+  "спокойно и уверенно, как опытный напарник",
+  "с лёгким юмором и самоиронией",
+  "коротко и по-деловому, сразу к делу",
+  "тепло и по-дружески, как старый знакомый",
+  "энергично, с лёгким вызовом - «давай сделаем»",
+  "любознательно, с интересом к делу человека",
+  "игриво, с неожиданным сравнением или образом",
+  "лаконично, одной меткой фразой",
+  "заботливо, мягко подталкивая к следующему шагу",
 ];
 
 async function db(): Promise<SupabaseClient> {
@@ -209,6 +214,8 @@ export async function answerCasual(
     facts: gf,
     nextPost: nextIso ? describeNextPost(nextIso, now, lang) : null,
     previous,
+    // Время суток - иногда (примерно каждый четвёртый раз) и не два ответа подряд.
+    allowDayPart: allowDayPartFor(previous),
   };
   // «Спасибо/ок» - без модели: короткий ответ из пула, чтобы не тратить время и лимиты.
   if (kind === "ack") return { text: fallbackGreeting(ctx), source: "fallback" };

@@ -110,7 +110,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     wrap({ initialTurns: [] });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Хай" } });
     fireEvent.click(screen.getByTestId("assistant-send"));
-    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toMatch(/Добр|На связи|Тут/));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toMatch(/Добр|На связи|Тут|Я тут|А вот и я|Ага, здесь|Слушаю|Привет|О, привет/));
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).not.toContain("Спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше. Начни");
     expect(feed).toContain("Цех");
@@ -123,7 +123,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(isGreeting("Привет!")).toBe(true);
     expect(isGreeting("Как собрать ролик?")).toBe(false);
     const hi = casualHelpText("Хай", { nicheEmpty: true });
-    expect(hi).toMatch(/Добр|На связи|Тут/);
+    expect(hi).toMatch(/Добр|На связи|Тут|Я тут|А вот и я|Ага, здесь|Слушаю|Привет|О, привет/);
     expect(hi).not.toContain("Спрашивай что угодно про платформу");
     expect(hi).toContain("(cabinet:studio)");
     // Распаковка в приветствии - только в части вариантов и всегда по желанию, без гейта.

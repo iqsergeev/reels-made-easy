@@ -114,3 +114,75 @@ describe("живое приветствие", () => {
     expect(p.input).toContain("Привет!");
   });
 });
+
+describe("приветствие v2: ссылки и разнообразие", () => {
+  it("чинит варианты ссылок модели до формата [Название](cabinet:id)", async () => {
+    const { normalizeSectionLinks, linkBareSections } = await import("./chat-greeting");
+    const { splitChatSectionLinks } = await import("./cabinet-chat-links");
+    const cases = [
+      "Открой [Цех](https://xreels.one/cabinet?section=studio).",
+      "Открой [Цех](/cabinet?section=studio).",
+      'Открой [Цех](cabinet:studio "Цех").',
+      "Открой [Цех](cabinet: studio).",
+      "Открой [**Цех**](cabinet:studio).",
+      "Открой 【Цех】(cabinet:studio).",
+      "Открой [Медиаплан](cabinet:calendar).",
+    ];
+    for (const c of cases) {
+      const out = normalizeSectionLinks(c);
+      expect(
+        splitChatSectionLinks(out).some((p) => p.type === "link"),
+        c + " -> " + out,
+      ).toBe(true);
+      expect(out).not.toContain("**");
+    }
+    expect(linkBareSections("Загрузи видео в Цех, и начнём.", "ru")).toBe(
+      "Загрузи видео в [Цех](cabinet:studio), и начнём.",
+    );
+    expect(linkBareSections("Загляни в «Медиаплан».", "ru")).toContain(
+      "[Медиаплан](cabinet:mediaplan)",
+    );
+    const already = "Открой [Цех](cabinet:studio) и Медиаплан.";
+    expect(linkBareSections(already, "ru")).toBe(already);
+  });
+
+  it("рендер чата делает ссылку кнопкой раздела", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const { ChatSectionText } = await import("@/components/cabinet/ChatSectionText");
+    const { fallbackGreeting } = await import("./chat-greeting");
+    for (let i = 0; i < 20; i++) {
+      const t = fallbackGreeting(ctx({ facts: { ...base, backings: 2 } }));
+      const html = renderToStaticMarkup(
+        createElement(ChatSectionText, { text: t, onOpen: () => {} }),
+      );
+      expect(html, t).toContain('data-testid="chat-section-link"');
+    }
+  });
+
+  it("не повторяет зачин прошлых ответов", async () => {
+    const { fallbackGreeting, openingKey, repeatsOpening } = await import("./chat-greeting");
+    const previous = [
+      "Я тут! Загрузи видео в [Цех](cabinet:studio).",
+      "На связи! Открой [Цех](cabinet:studio).",
+    ];
+    for (let i = 0; i < 40; i++) {
+      const t = fallbackGreeting(ctx({ previous }));
+      expect(repeatsOpening(t, previous), t).toBe(false);
+    }
+    expect(openingKey("Да, я тут - ночью.")).toBe("да я тут");
+  });
+
+  it("время суток - только иногда и не подряд", async () => {
+    const { fallbackGreeting, mentionsDayPart } = await import("./chat-greeting");
+    let withTime = 0;
+    for (let i = 0; i < 200; i++) if (mentionsDayPart(fallbackGreeting(ctx()))) withTime++;
+    expect(withTime).toBeLessThan(90);
+    for (let i = 0; i < 40; i++) {
+      const t = fallbackGreeting(
+        ctx({ previous: ["Доброй ночи! Я на месте, открой [Цех](cabinet:studio)."] }),
+      );
+      expect(mentionsDayPart(t), t).toBe(false);
+    }
+  });
+});
