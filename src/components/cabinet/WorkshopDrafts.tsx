@@ -197,7 +197,7 @@ export function WorkshopDrafts({
   /** Профиль из экспресс-распаковки - черновик: сценарии идут с припиской про нишу. */
   const [scenarioDraft, setScenarioDraft] = useState(false);
   const [scenarioKit, setScenarioKit] = useState(false);
-  /** Варианты хуков на отмеченные подложки: после «Подобрать хуки», до сборки. */
+  /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
 
   useEffect(() => {

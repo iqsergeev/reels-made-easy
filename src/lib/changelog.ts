@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.334",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["В «Цехе» кнопка «Подобрать хуки» теперь называется «Сгенерировать хуки»"],
+      en: ["In the Workshop, the «Pick hooks» button is now called «Generate hooks»"],
+    },
+  },
+  {
     version: "1.333",
     date: "2026-12-08",
     bullets: {
