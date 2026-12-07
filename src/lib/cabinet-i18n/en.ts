@@ -597,7 +597,7 @@ export const en: CabinetDict = {
     start: {
       title: "xReels.",
       subtitle:
-        "Builds reels from your videos, writes hooks and scripts, runs your posting calendar and helps you find your niche",
+        "Builds reels from your videos, writes hooks and scripts, and runs your posting calendar",
       examples: [
         "Build 5 reels with catchy hooks from my videos",
         "Which videos work as backings for reels?",

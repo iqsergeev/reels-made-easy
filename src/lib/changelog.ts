@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.321",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Чат»: на стартовом экране из описания под логотипом убран пункт «помогает найти нишу» - теперь там «Собирает рилс из твоих видео, пишет хуки и сценарии, ведёт календарь публикаций»"
+      ],
+      en: [
+        "Chat: the start screen description under the logo no longer says it helps you find your niche"
+      ],
+    },
+  },
+  {
     version: "1.320",
     date: "2026-12-07",
     bullets: {
