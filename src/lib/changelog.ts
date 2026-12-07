@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.267",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Панель разговора с OKI теперь сверху, над сообщениями, и не закрывает поле ввода",
+      ],
+      en: [
+        "The OKI call bar now sits at the top, above the messages, and no longer covers the reply field",
+      ],
+    },
+  },
+  {
     version: "1.266",
     date: "2026-12-07",
     bullets: {

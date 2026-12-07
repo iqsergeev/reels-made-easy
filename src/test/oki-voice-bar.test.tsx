@@ -27,6 +27,7 @@ afterEach(() => {
   cleanup();
   resetOkiVoiceSession();
   resetOkiVoiceAvailability();
+  document.getElementById("oki-voice-bar-slot")?.remove();
 });
 
 function wrap() {
@@ -126,5 +127,35 @@ describe("панель голоса OKI", () => {
     const arg = mocked.mock.calls[0]![0] as unknown as { data: { audio: string } };
     expect(arg.data.audio.length).toBeGreaterThan(1000);
     vi.unstubAllGlobals();
+  });
+
+  it("в слоте кабинета стоит сверху и не позиционируется снизу", () => {
+    const slot = document.createElement("div");
+    slot.id = "oki-voice-bar-slot";
+    document.body.appendChild(slot);
+    applyOkiVoicePreview({ open: true, state: "listening", transcriptOpen: true, settingsOpen: false, level: 0.4, turns: [{ id: "u1", role: "user", text: "Принял" }] });
+    wrap();
+    const root = screen.getByTestId("oki-voice-bar-root");
+    expect(root.getAttribute("data-docked")).toBe("true");
+    expect(root.className).not.toMatch(/bottom-/);
+    expect(root.className).toContain("relative");
+    expect(slot.contains(root)).toBe(true);
+    expect(screen.getByTestId("oki-voice-transcript")).toBeTruthy();
+    // пузыри идут после строки кнопок
+    const bar = screen.getByTestId("oki-voice-bar");
+    const chatBtn = screen.getByTestId("oki-voice-chat");
+    const transcript = screen.getByTestId("oki-voice-transcript");
+    expect(bar.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chatBtn.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    slot.remove();
+  });
+
+  it("без слота запасной режим тоже сверху, не снизу", () => {
+    applyOkiVoicePreview({ open: true, state: "idle", turns: [] });
+    wrap();
+    const root = screen.getByTestId("oki-voice-bar-root");
+    expect(root.getAttribute("data-docked")).toBe("false");
+    expect(root.className).toMatch(/top-\[/);
+    expect(root.className).not.toMatch(/bottom-/);
   });
 });

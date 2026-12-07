@@ -2382,6 +2382,8 @@ function CabinetPage() {
                     data-testid="cabinet-column"
                     className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
                   >
+                    {/* Слот панели разговора с OKI: под шапкой, над лентой и полем ввода, без перекрытия. */}
+                    <div id="oki-voice-bar-slot" data-testid="oki-voice-bar-slot" className="shrink-0 empty:hidden" />
                     <main
                       data-testid="cabinet-main"
                       className={cn(
