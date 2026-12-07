@@ -1,16 +1,19 @@
 /**
  * Проверка API-ключа MCP: только по хешу, одним вызовом service-role функции
  * mcp_authenticate (0070): ключ не отозван, лимит запросов на ключ в окне, last_used_at.
- * Сам ключ не логируем.
+ * Сам ключ не логируем. Вместо ключа можно прислать OAuth-токен xro_ (0071).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { MCP_RATE_LIMIT, MCP_RATE_WINDOW_SECONDS, bearerApiKey, hashApiKey } from "./api-keys";
+import { MCP_RATE_LIMIT, MCP_RATE_WINDOW_SECONDS, bearerAccessToken, bearerApiKey, hashApiKey } from "./api-keys";
 
 export type ApiKeyAuth =
   | { ok: true; userId: string; keyId: string }
   | { ok: false; status: 401 | 429 | 503 };
 
 export async function authenticateApiKey(authorization: string | null): Promise<ApiKeyAuth> {
+  // OAuth-токен доступа xro_ (Claude, ChatGPT, Grok): привязан к ключу, проверка в mcp-oauth.server.
+  const token = bearerAccessToken(authorization);
+  if (token) return (await import("./mcp-oauth.server")).authenticateAccessToken(token);
   const key = bearerApiKey(authorization);
   if (!key) return { ok: false, status: 401 };
   const hash = await hashApiKey(key);

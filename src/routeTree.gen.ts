@@ -20,6 +20,7 @@ import { Route as PresentationRouteImport } from './routes/presentation'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
@@ -27,6 +28,9 @@ import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-an
 import { Route as EnFaqRouteImport } from './routes/en.faq'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
+import { Route as OauthAuthorizeRouteImport } from './routes/oauth.authorize'
+import { Route as OauthRegisterRouteImport } from './routes/oauth.register'
+import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
@@ -99,6 +103,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
   path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownSplatRoute = DotwellKnownSplatRouteImport.update({
+  id: '/.well-known/$',
+  path: '/.well-known/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -132,6 +141,21 @@ const GuidesIndexRoute = GuidesIndexRouteImport.update({
 const GuidesSlugRoute = GuidesSlugRouteImport.update({
   id: '/guides/$slug',
   path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
+  id: '/oauth/authorize',
+  path: '/oauth/authorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthRegisterRoute = OauthRegisterRouteImport.update({
+  id: '/oauth/register',
+  path: '/oauth/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OauthTokenRoute = OauthTokenRouteImport.update({
+  id: '/oauth/token',
+  path: '/oauth/token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicLavaOfferRoute = ApiPublicLavaOfferRouteImport.update({
@@ -240,12 +264,16 @@ export interface FileRoutesByFullPath {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/register': typeof OauthRegisterRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/guides/': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -276,12 +304,16 @@ export interface FileRoutesByTo {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/register': typeof OauthRegisterRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/guides': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -314,12 +346,16 @@ export interface FileRoutesById {
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/.well-known/$': typeof DotwellKnownSplatRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
+  '/oauth/authorize': typeof OauthAuthorizeRoute
+  '/oauth/register': typeof OauthRegisterRoute
+  '/oauth/token': typeof OauthTokenRoute
   '/guides/': typeof GuidesIndexRoute
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
@@ -352,12 +388,16 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/.well-known/$'
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
     | '/api/oki-voice-answer'
     | '/en/faq'
     | '/guides/$slug'
+    | '/oauth/authorize'
+    | '/oauth/register'
+    | '/oauth/token'
     | '/guides/'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -388,12 +428,16 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/.well-known/$'
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
     | '/api/oki-voice-answer'
     | '/en/faq'
     | '/guides/$slug'
+    | '/oauth/authorize'
+    | '/oauth/register'
+    | '/oauth/token'
     | '/guides'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -425,12 +469,16 @@ export interface FileRouteTypes {
     | '/privacy'
     | '/register'
     | '/reset-password'
+    | '/.well-known/$'
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
     | '/api/oki-speech'
     | '/api/oki-voice-answer'
     | '/en/faq'
     | '/guides/$slug'
+    | '/oauth/authorize'
+    | '/oauth/register'
+    | '/oauth/token'
     | '/guides/'
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
@@ -463,10 +511,14 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
   ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
   EnFaqRoute: typeof EnFaqRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
+  OauthAuthorizeRoute: typeof OauthAuthorizeRoute
+  OauthRegisterRoute: typeof OauthRegisterRoute
+  OauthTokenRoute: typeof OauthTokenRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
@@ -566,6 +618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/.well-known/$': {
+      id: '/.well-known/$'
+      path: '/.well-known/$'
+      fullPath: '/.well-known/$'
+      preLoaderRoute: typeof DotwellKnownSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -613,6 +672,27 @@ declare module '@tanstack/react-router' {
       path: '/guides/$slug'
       fullPath: '/guides/$slug'
       preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/authorize': {
+      id: '/oauth/authorize'
+      path: '/oauth/authorize'
+      fullPath: '/oauth/authorize'
+      preLoaderRoute: typeof OauthAuthorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/register': {
+      id: '/oauth/register'
+      path: '/oauth/register'
+      fullPath: '/oauth/register'
+      preLoaderRoute: typeof OauthRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oauth/token': {
+      id: '/oauth/token'
+      path: '/oauth/token'
+      fullPath: '/oauth/token'
+      preLoaderRoute: typeof OauthTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/lava-offer': {
@@ -762,10 +842,14 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
   ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
   EnFaqRoute: EnFaqRoute,
   GuidesSlugRoute: GuidesSlugRoute,
+  OauthAuthorizeRoute: OauthAuthorizeRoute,
+  OauthRegisterRoute: OauthRegisterRoute,
+  OauthTokenRoute: OauthTokenRoute,
   GuidesIndexRoute: GuidesIndexRoute,
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
