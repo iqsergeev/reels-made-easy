@@ -16,10 +16,10 @@ afterEach(() => {
 const wrap = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
 describe("workshop products row", () => {
-  it("title «Цех», section «С подложкой» and 6 chips in order, no «Все продукты»", () => {
+  it("title «Цех» and 6 chips in order, no section subtitle, no «Все продукты»", () => {
     wrap(<WorkshopProductSwitcher value="backing" />);
     expect(screen.getByRole("heading", { name: "Цех" })).toBeTruthy();
-    expect(screen.getByTestId("workshop-section-name").textContent).toBe("С подложкой");
+    expect(screen.queryByTestId("workshop-section-name")).toBeNull();
     const ids = screen.getAllByRole("button").map((b) => b.getAttribute("data-testid"));
     expect(ids).toEqual(WORKSHOP_PRODUCTS.map((p) => `workshop-chip-${p}`));
     expect(ids).toEqual([

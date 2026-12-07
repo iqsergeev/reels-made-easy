@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.292",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "На стартовом экране «Чата» заголовок - логотип «xReels.» с точкой, как в меню",
+        "В «Цехе» под заголовком «Цех» больше нет серой подписи с названием раздела - остаются только заголовок и вкладки",
+      ],
+      en: [
+        "On the Chat start screen the heading is the «xReels.» wordmark with a period, same as in the menu",
+        "In the Workshop the gray section name under the «Workshop» heading is gone - only the heading and the tabs remain",
+      ],
+    },
+  },
+  {
     version: "1.291",
     date: "2026-12-07",
     bullets: {

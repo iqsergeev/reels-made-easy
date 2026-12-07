@@ -2574,7 +2574,7 @@ function CabinetPage() {
                             <OkiWelcomeGate onOpenSection={openChatSection} />
                           </Suspense>
                         )}
-                      {/* Верх «Цеха»: заголовок «Цех», название раздела и вкладки продуктов, закрытые - под замком «Скоро». */}
+                      {/* Верх «Цеха»: заголовок «Цех» и вкладки продуктов, закрытые - под замком «Скоро». */}
                       {workshopEntry && (
                         <WorkshopProductSwitcher
                           value="backing"

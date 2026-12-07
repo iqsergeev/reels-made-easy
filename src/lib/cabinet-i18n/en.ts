@@ -568,7 +568,7 @@ export const en: CabinetDict = {
     error: "Couldn't answer. Try again.",
     newChat: "New chat",
     start: {
-      title: "xReels",
+      title: "xReels.",
       subtitle:
         "Builds reels from your videos, writes hooks and scripts, runs your posting calendar and helps you find your niche",
       examples: [

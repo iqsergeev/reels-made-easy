@@ -14,7 +14,7 @@ const ICONS: Record<WorkshopProduct, LucideIcon> = {
 };
 
 /**
- * Верх «Цеха»: заголовок «Цех», под ним название активного раздела и строка вкладок-чипов с иконками.
+ * Верх «Цеха»: заголовок «Цех» и строка вкладок-чипов с иконками.
  * Активная - серая пилюля, закрытые - приглушённые с замком, не открываются, по нажатию - подсказка «Скоро».
  * На компьютере ряд помещается целиком, на телефоне прокручивается внутри себя, страница не уезжает.
  */
@@ -34,9 +34,6 @@ export function WorkshopProductSwitcher({
       <h2 id="workshop-products-title" className="text-center text-[22px] font-bold leading-tight sm:text-[26px]">
         {p.title}
       </h2>
-      <p className="mt-1 text-center text-[15px] font-medium leading-tight text-muted-foreground sm:text-[16px]" data-testid="workshop-section-name">
-        {p.names[value]}
-      </p>
       <nav
         aria-label={p.aria}
         className="mt-3 flex min-w-0 max-w-full justify-start overflow-x-auto overscroll-x-contain pb-1 [-ms-overflow-style:none] [scrollbar-width:none] sm:justify-center [&::-webkit-scrollbar]:hidden"
