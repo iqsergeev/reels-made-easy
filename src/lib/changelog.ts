@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.237",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "OKI спокойно рассказывает, что даёт подписка: после профиля, после 5 сценариев и если спросишь в «Чате» - по твоему профилю, без давления, не чаще раза в сутки. «Не сейчас» - и пауза на несколько дней",
+        "Переписка интервью над готовым профилем теперь свёрнута, её можно открыть",
+        "Пока на экране приглашение OKI на распаковку, подсказка «Давай начнём с ниши» не мешает",
+      ],
+      en: [
+        "OKI calmly explains what the plan gives you: after your profile, after the 5 scripts and when you ask in Chat - based on your profile, no pressure, at most once a day. “Not now” pauses it for a few days",
+        "The interview chat above a finished profile is now collapsed and can be opened",
+        "While OKI's unpacking invite is on screen, the “Let's start with your niche” hint stays out of the way",
+      ],
+    },
+  },
+  {
     version: "1.236",
     date: "2026-12-07",
     bullets: {

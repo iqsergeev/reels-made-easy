@@ -24,6 +24,7 @@ import { TypingDots } from "./OnboardingShell";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
+import { OkiSalesCard } from "./OkiSalesCard";
 
 /** Ход разговора: сообщение человека и ответ помощника (сервер хранит их, перезагрузка не теряет). */
 export type AssistantTurn = {
@@ -84,6 +85,9 @@ export function AssistantChat({
   const [hint, setHint] = useState<ProactiveHint | null>(null);
   /** OKI сам зовёт на «Распаковку», пока профиль автора не подтверждён (1.235). */
   const [oki, setOki] = useState<{ started: boolean } | null>(null);
+  /** Приглашение OKI и проактивная подсказка уже решили, показываться ли: только потом можно мягко говорить про платное. */
+  const [okiReady, setOkiReady] = useState(false);
+  const [hintReady, setHintReady] = useState(false);
   useEffect(() => {
     if (initialTurns) return;
     let alive = true;
@@ -92,7 +96,10 @@ export function AssistantChat({
       .then((r) => {
         if (alive && r?.show) setOki({ started: r.started });
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (alive) setOkiReady(true);
+      });
     return () => {
       alive = false;
     };
@@ -122,7 +129,10 @@ export function AssistantChat({
       void Promise.resolve()
         .then(() => getChatProactiveState())
         .then(apply)
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => {
+          if (alive) setHintReady(true);
+        });
     return () => {
       alive = false;
     };
@@ -328,7 +338,8 @@ export function AssistantChat({
             )}
           </div>
         ))}
-        {hint && !turns.some((x) => x.pending) && (
+        {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с ниши» не показываем (1.237). */}
+        {hint && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
           <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
             <div className="flex items-start justify-start gap-1">
               <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{hint.text}</div>
@@ -370,6 +381,10 @@ export function AssistantChat({
               </button>
             </div>
           </div>
+        )}
+        {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
+        {!initialTurns && okiReady && hintReady && !oki && !hint && !turns.some((x) => x.pending) && (
+          <OkiSalesCard point="chat" onOpenSubscription={() => onOpenSection?.("subscription")} />
         )}
       </div>
       <div

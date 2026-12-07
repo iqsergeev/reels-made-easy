@@ -36,6 +36,7 @@ import {
   type AuthorUnpackState,
 } from "@/lib/author-unpack.functions";
 import { VoiceDictationButton } from "./VoiceDictationButton";
+import { OkiSalesCard } from "./OkiSalesCard";
 
 
 const RU = {
@@ -115,6 +116,9 @@ const RU = {
   onePerLine: "Каждый пункт с новой строки",
   empty: "Пока пусто",
   toStudio: "Перейти в «Цех»",
+  chatShow: (n: number) => `Переписка с OKI: ${n} ${n === 1 ? "ответ" : n >= 2 && n <= 4 ? "ответа" : "ответов"}`,
+  chatOpen: "Показать",
+  chatClose: "Свернуть",
 };
 
 const EN: typeof RU = {
@@ -154,6 +158,9 @@ const EN: typeof RU = {
   error: "Something went wrong. Try again.",
   soon: "Unpacking is coming soon. Check back a bit later.",
   toStudio: "Open the Workshop",
+  chatShow: (n: number) => `Chat with OKI: ${n} ${n === 1 ? "answer" : "answers"}`,
+  chatOpen: "Show",
+  chatClose: "Hide",
 };
 
 const card = "min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5";
@@ -216,7 +223,13 @@ function Unclear({ text }: { text: string }) {
   );
 }
 
-export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
+export function AuthorUnpack({
+  onOpenStudio,
+  onOpenSubscription,
+}: {
+  onOpenStudio?: () => void;
+  onOpenSubscription?: () => void;
+}) {
   const { lang } = useLang();
   const t = lang === "en" ? EN : RU;
   const load = useServerFn(getAuthorUnpack);
@@ -237,6 +250,8 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
   const [pendingAnswer, setPendingAnswer] = useState("");
   const [draft, setDraft] = useState<AuthorProfile | null>(null);
   const [editing, setEditing] = useState(false);
+  /** Переписка интервью над готовым профилем свёрнута, пока человек сам её не откроет. */
+  const [chatOpen, setChatOpen] = useState(false);
   const buildTried = useRef(false);
   /** Ответы были уже при открытии раздела - OKI говорит «продолжаем», а не здоровается заново. */
   const resumed = useRef<boolean | null>(null);
@@ -316,6 +331,7 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
 
   const step = !state || state.status === "interview" ? 0 : state.scenarios.length ? 2 : 1;
   const interviewing = state?.started && state.status === "interview" && state.current;
+  const collapsed = Boolean(state?.available && state.status !== "interview" && state.history.length > 0 && !chatOpen);
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[760px] pb-10" data-testid="author-unpack">
@@ -354,9 +370,37 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
 
       {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
 
-      {/* 1. Интервью */}
-      {state?.available && (
+      {/* 1. Интервью (над готовым профилем свёрнуто) */}
+      {state?.available && collapsed && (
+        <section className={cn(card, "mt-5 flex min-w-0 items-center justify-between gap-3")} data-testid="unpack-interview-collapsed">
+          <span className="min-w-0 text-[14px] text-muted-foreground">{t.chatShow(state.history.length)}</span>
+          <button
+            type="button"
+            aria-expanded="false"
+            onClick={() => setChatOpen(true)}
+            data-testid="unpack-chat-toggle"
+            className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border px-3 text-[14px] hover:bg-muted"
+          >
+            {t.chatOpen}
+          </button>
+        </section>
+      )}
+      {state?.available && !collapsed && (
         <section className={cn(card, "mt-5")} data-testid="unpack-interview">
+          {state.status !== "interview" && (
+            <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+              <span className="min-w-0 text-[14px] text-muted-foreground">{t.chatShow(state.history.length)}</span>
+              <button
+                type="button"
+                aria-expanded="true"
+                onClick={() => setChatOpen(false)}
+                data-testid="unpack-chat-toggle"
+                className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border px-3 text-[14px] hover:bg-muted"
+              >
+                {t.chatClose}
+              </button>
+            </div>
+          )}
           <div className="space-y-3">
             <OkiBubble testId="oki-hello">
               {resumed.current ? t.resume : t.hello}
@@ -610,6 +654,16 @@ export function AuthorUnpack({ onOpenStudio }: { onOpenStudio?: () => void }) {
             </button>
           )}
         </section>
+      )}
+
+      {/* Мягкая продажа платной: после подтверждённого профиля, потом после 5 сценариев (один и тот же блок). */}
+      {state?.available && state.status === "confirmed" && !editing && (
+        <OkiSalesCard
+          key="oki-sales"
+          className="mt-6"
+          point={state.scenarios.length > 0 ? "scenarios" : "profile"}
+          onOpenSubscription={onOpenSubscription}
+        />
       )}
     </div>
   );

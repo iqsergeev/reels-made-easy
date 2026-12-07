@@ -10,6 +10,7 @@ import { formatSlotTime } from "./calendar-slots";
 import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, casualHelpText, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
+import { isPlanQuestion } from "./oki-sales";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, resolveDay } from "./cabinet-help.server";
 
 const POSTER_BUCKET = "reel-posters";
@@ -94,10 +95,21 @@ export async function answerHelp(
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
     if (!quota.ok) return { ok: false, error: quota.error };
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
-    const facts = await loadFacts(context.userId);
+    // Тариф и профиль человека: OKI честно и лично отвечает про платную версию, платным ничего не продаёт (oki-sales.ts).
+    const sales = await import("./oki-sales.server");
+    const [facts, salesCtx] = await Promise.all([loadFacts(context.userId), sales.loadSalesContext(context.userId)]);
+    if (isPlanQuestion(data.question)) {
+      const lang = /[а-яё]/i.test(data.question) ? "ru" : "en";
+      const text = await sales.answerPlanQuestion(data.question, salesCtx, lang);
+      return { ok: true, intent: "help", answer: { kind: "text", text } };
+    }
     try {
       classified = await withTimeout(
-        classifyHelp(data.question, data.context as HelpContext, facts ? stateLine(facts) : null),
+        classifyHelp(
+          data.question,
+          data.context as HelpContext,
+          [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null,
+        ),
         CLASSIFY_TIMEOUT_MS,
       );
     } catch (e) {
