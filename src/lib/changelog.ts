@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.241",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Распаковке» сначала интервью с OKI, а блок дополнительных данных свёрнут и стоит ниже, чтобы не загораживать кнопку «Начать»",
+      ],
+      en: [
+        "In Unpacking the interview with OKI comes first: the extra-details block is collapsed and sits below, so it does not cover the Start button",
+      ],
+    },
+  },
+  {
     version: "1.240",
     date: "2026-12-07",
     bullets: {
