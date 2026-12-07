@@ -242,6 +242,27 @@
 @media (min-width: 640px) {
   .cinematic-site { --landing-header-height: 4rem; }
 }
+/* Главная: пролистывание секций как на /presentation (CSS scroll-snap, proximity).
+   Скролл остаётся у документа, не во внутреннем fixed-контейнере: так в iPhone
+   Safari нет скачков и не ломается вертикальная прокрутка.
+   Высокие блоки (FAQ, длинные списки, финальный экран с формой и подвалом)
+   не обрезаются: только min-height, без max-height. */
+html[data-landing] {
+  scroll-snap-type: y proximity;
+  scroll-behavior: auto;
+}
+.cinematic-site > section,
+.cinematic-site > footer,
+.cinematic-site > .landing-snap-end {
+  scroll-snap-align: start;
+  box-sizing: border-box;
+}
+.cinematic-site > section:not(.cinematic-hero):not(.assembly-screen),
+.cinematic-site > footer,
+.cinematic-site > .landing-snap-end {
+  min-height: 100vh;
+  min-height: 100svh;
+}
 .cinematic-hero {
   --foreground: oklch(0.97 0.004 80);
   --muted-foreground: oklch(0.84 0.007 260);
@@ -257,7 +278,8 @@
   /* Только маленькая вьюпорт-высота: динамическая растёт и сжимается вместе с панелью Safari и сдвигает всю страницу. */
   min-height: 100svh;
   padding-top: var(--landing-header-height);
-  padding-bottom: var(--landing-cta-height);
+  /* На первом экране плавающая кнопка скрыта: место под неё не резервируем, чтобы герой оставался по центру. */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* Сцена всегда тёмно-серебристая, поэтому и в светлой теме текст героя остаётся светлым. */
 :root[data-theme="light"] .cinematic-hero {
@@ -332,12 +354,12 @@
   background: #f3f3f3;
 }
 @media (max-width: 639px) {
-  /* Один блок - один экран: высота вьюпорта, текст и кнопка между шапкой и липкой панелью. */
+  /* Один блок - один экран: высота вьюпорта, текст и кнопка под шапкой. Плавающей кнопки на первом экране нет. */
   .cinematic-hero {
     justify-content: center;
     min-height: 100vh;
     min-height: 100svh;
-    padding-bottom: var(--landing-cta-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     background-color: #111214;
     background-image:
       radial-gradient(ellipse 130% 90% at 50% -20%, rgb(90 100 115 / 0.28), transparent 58%),
@@ -379,7 +401,15 @@
     margin-top: 1.75rem;
   }
 }
-.sticky-payment-bar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.sticky-payment-bar {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.sticky-payment-bar.is-hidden {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+}
 
 /* Блок сборки на главной: на весь экран, без рамки и боковых отступов. */
 .assembly-screen {

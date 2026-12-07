@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +73,13 @@ function Landing() {
   const c = useContent();
   const { lang } = useLang();
   const { forWho, steps, results, getItems, faq } = c;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-landing", "");
+    return () => root.removeAttribute("data-landing");
+  }, []);
+
   return (
     <div className="cinematic-site min-h-svh overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: homeJsonLdScript(lang) }} />
@@ -99,10 +107,9 @@ function Landing() {
         </div>
       </header>
 
-      {/* На компьютере герой на всю стабильную svh. На телефоне высота по
-          содержимому: картинка OKI не грузится (только source от 640px).
-          Отступы оставляют место под закреплённое меню; нижняя кнопка
-          «Начать бесплатно» на широком экране учитывается padding-bottom. */}
+      {/* Герой всегда на всю стабильную svh. На телефоне картинка OKI не грузится
+          (только source от 640px). Сверху место под меню; снизу только безопасный
+          отступ, потому что плавающая кнопка на первом экране скрыта. */}
       <section className="cinematic-hero px-5">
         <picture className="cinematic-hero-picture">
           <source media="(min-width: 640px)" srcSet="/oki-hero.webp" type="image/webp" />
@@ -122,7 +129,7 @@ function Landing() {
             <h1 className="font-display font-bold tracking-tight">{c.subtitle}</h1>
             <HeroAutopilot />
             <div className="hero-cta">
-              <Button asChild className="hero-start-btn">
+              <Button asChild className="hero-start-btn" id="hero-start-button">
                 <Link to="/register">{c.grabMagic}</Link>
               </Button>
             </div>
@@ -493,7 +500,8 @@ function Landing() {
         </Accordion>
       </section>
 
-      {/* Buy */}
+      {/* Buy + подвал: один последний экран, чтобы финальный CTA и плашка не спорили. */}
+      <div className="landing-snap-end">
       <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16">
         <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
           <div className="min-w-0">
@@ -584,6 +592,7 @@ function Landing() {
           © {new Date().getFullYear()} by Sergeev · {c.brand}
         </p>
       </footer>
+      </div>
       <StickyPaymentButton />
     </div>
   );

@@ -32,26 +32,53 @@ export function ThemeToggle() {
   );
 }
 
+/** Основные CTA, при которых плавающая нижняя кнопка должна быть скрыта. */
+export const LANDING_MAIN_CTA_IDS = ["hero-start-button", "form-payment-button"] as const;
+
+/**
+ * Плавающая «Начать бесплатно»: видна только когда основные кнопки (герой и финальный
+ * экран) вне зоны видимости. По умолчанию скрыта, чтобы на первом экране и при SSR
+ * не вспыхивала. Остаётся в разметке (opacity/transform), без скачка вёрстки.
+ */
 export function StickyPaymentButton() {
-  const [hidden, setHidden] = useState(false);
+  const [visible, setVisible] = useState(false);
   const c = useContent();
 
   useEffect(() => {
-    const paymentButton = document.getElementById("form-payment-button");
-    if (!paymentButton) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setHidden(entry?.isIntersecting ?? false),
-      { rootMargin: "0px 0px -90px 0px", threshold: 0 },
+    const targets = LANDING_MAIN_CTA_IDS.map((id) => document.getElementById(id)).filter(
+      (el): el is HTMLElement => el instanceof HTMLElement,
     );
-    observer.observe(paymentButton);
+    if (targets.length === 0) return;
+
+    const inView = new Map<Element, boolean>();
+    const sync = () => {
+      setVisible([...inView.values()].every((hit) => !hit));
+    };
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) inView.set(entry.target, entry.isIntersecting);
+        sync();
+      },
+      // Нижние 90px уже считаем зоной кнопки, чтобы плашка не накрывала финальный CTA.
+      { root: null, rootMargin: "0px 0px -90px 0px", threshold: 0 },
+    );
+    for (const el of targets) observer.observe(el);
     return () => observer.disconnect();
   }, []);
 
-  if (hidden) return null;
   return (
-    <div className="sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2 backdrop-blur-md">
+    <div
+      className={
+        visible
+          ? "sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2 backdrop-blur-md"
+          : "sticky-payment-bar is-hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2 backdrop-blur-md"
+      }
+      aria-hidden={!visible}
+    >
       <Button asChild variant="hero" className={landingCtaClass}>
-        <Link to="/register">{c.sticky}</Link>
+        <Link to="/register" tabIndex={visible ? undefined : -1}>
+          {c.sticky}
+        </Link>
       </Button>
     </div>
   );

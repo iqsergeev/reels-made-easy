@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.253",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Главная страница листается экранами: каждый блок занимает один экран",
+        "Нижняя кнопка «Начать бесплатно» появляется, только когда основные кнопки не видны",
+      ],
+      en: [
+        "The home page now scrolls screen by screen: each block fills one screen",
+        "The bottom Start free button appears only when the main buttons are out of view",
+      ],
+    },
+  },
+  {
     version: "1.252",
     date: "2026-12-07",
     bullets: {
