@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { COMPOSER_BTN } from "@/lib/composer-buttons";
 import { Mic, MicOff } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { emitJarvis, isJarvisBroadcasting, JARVIS_PROCESSING_MS } from "@/lib/jarvis-signal";
@@ -191,7 +192,7 @@ export function VoiceDictationButton({
   }
 
   return (
-    <div className="relative shrink-0">
+    <div className="relative flex shrink-0">
       <button
         type="button"
         data-testid="voice-mic"
@@ -199,13 +200,15 @@ export function VoiceDictationButton({
         disabled={disabled}
         aria-pressed={listening}
         aria-label={listening ? t.chatFlow.voiceStop : t.chatFlow.voiceStart}
-        className={`${compact ? "size-9" : "mb-0.5 size-10"} inline-flex items-center justify-center rounded-full transition-colors ${
-          listening
-            ? "bg-red-600 text-white"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground"
-        } disabled:opacity-40`}
+        className={
+          compact
+            ? `${COMPOSER_BTN} ${listening ? "!bg-red-600 !text-white" : ""}`
+            : `mb-0.5 size-10 inline-flex items-center justify-center rounded-full transition-colors ${
+                listening ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              } disabled:opacity-40`
+        }
       >
-        {listening ? <MicOff className="size-5" aria-hidden="true" /> : <Mic className="size-5" aria-hidden="true" />}
+        {listening ? <MicOff className={compact ? "size-4" : "size-5"} aria-hidden="true" /> : <Mic className={compact ? "size-4" : "size-5"} aria-hidden="true" />}
       </button>
       {denied && (
         <p className="absolute bottom-full right-0 z-20 mb-1 w-56 rounded-lg border border-border bg-background px-2 py-1.5 text-[12px] leading-snug text-foreground shadow-md">

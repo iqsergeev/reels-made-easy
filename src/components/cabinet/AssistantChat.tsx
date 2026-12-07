@@ -34,6 +34,7 @@ import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { CharCounter } from "./CharCounter";
+import { COMPOSER_BTN, COMPOSER_FRAME_PAD, COMPOSER_SEND } from "@/lib/composer-buttons";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { useTypingPlaceholder } from "@/lib/typing-placeholder";
@@ -347,8 +348,8 @@ export function AssistantChat({
       className={cn(
         "min-w-0",
         start
-          ? "relative w-full rounded-[28px] border border-border bg-background p-3 text-left shadow-[0_6px_24px_rgba(0,0,0,0.12)] focus-within:border-foreground/30"
-          : "flex items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 shadow-sm focus-within:border-foreground/30",
+          ? `relative w-full border border-border bg-background text-left shadow-[0_6px_24px_rgba(0,0,0,0.12)] focus-within:border-foreground/30 ${COMPOSER_FRAME_PAD}`
+          : `flex items-end gap-1.5 border border-border bg-card shadow-sm focus-within:border-foreground/30 ${COMPOSER_FRAME_PAD}`,
       )}
       onSubmit={(e) => {
         e.preventDefault();
@@ -373,7 +374,7 @@ export function AssistantChat({
           aria-label={A.placeholder}
           className={cn(
             "min-w-0 resize-none overflow-y-auto bg-transparent text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground",
-            start ? "block max-h-32 min-h-[68px] w-full px-2 py-2" : "max-h-32 min-h-11 w-full py-2.5",
+            start ? "block max-h-32 min-h-[68px] w-full px-2 py-2" : "max-h-32 min-h-9 w-full px-2 py-[7px]",
           )}
         />
         <CharCounter length={text.length} className={start ? "absolute bottom-0 right-2" : "absolute -top-5 right-2"} />
@@ -389,18 +390,18 @@ export function AssistantChat({
         )}
       </div>
       {start ? (
-        <div className="mt-1 flex min-w-0 items-center gap-1">
+        <div className="mt-1 flex min-w-0 items-center gap-1.5">
           <button
             type="button"
             data-testid="assistant-start-plus"
             aria-label={S.plus}
             title={S.plus}
             onClick={() => onOpenSection?.("studio")}
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted"
+            className={COMPOSER_BTN}
           >
             <Plus className="size-4" aria-hidden="true" />
           </button>
-          <div className="ml-auto flex min-w-0 items-center gap-0.5">
+          <div className="ml-auto flex min-w-0 items-center gap-1.5">
             <OkiAutoplayToggle variant="icon" />
             <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
             <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
@@ -409,14 +410,14 @@ export function AssistantChat({
               aria-label={A.send}
               data-testid="assistant-send"
               disabled={busy || !text.trim() || text.length > MAX_LEN}
-              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+              className={COMPOSER_SEND}
             >
               <ArrowUp className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>
       ) : (
-        <>
+        <div className="flex shrink-0 items-center gap-1.5">
           <OkiAutoplayToggle variant="icon" />
           <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
           <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
@@ -425,11 +426,11 @@ export function AssistantChat({
             aria-label={A.send}
             data-testid="assistant-send"
             disabled={busy || !text.trim() || text.length > MAX_LEN}
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+            className={COMPOSER_SEND}
           >
             <ArrowUp className="size-4" aria-hidden="true" />
           </button>
-        </>
+        </div>
       )}
     </form>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { COMPOSER_BTN, COMPOSER_BTN_ON } from "@/lib/composer-buttons";
 import { AudioLines, LoaderCircle, Mic, Volume2, VolumeX } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { getOkiVoiceStatus } from "@/lib/oki-voice.functions";
@@ -196,10 +197,8 @@ export function OkiAutoplayToggle({
         aria-pressed={on}
         aria-label={t.autoplay}
         className={cn(
-          "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors",
-          on
-            ? "bg-muted text-foreground"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          COMPOSER_BTN,
+          on && COMPOSER_BTN_ON,
           className,
         )}
       >
@@ -259,7 +258,7 @@ export function OkiTalkButton({
         onClick={start}
         aria-label={t.talk}
         className={cn(
-          "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40",
+          COMPOSER_BTN,
           className,
         )}
       >

@@ -278,3 +278,14 @@ describe("свечение стартового экрана", () => {
     expect(glow.outerHTML).not.toMatch(/reel-|violet|purple|indigo|fuchsia/);
   });
 });
+
+describe("кнопки поля ввода", () => {
+  it("все кнопки одного размера, в одной группе, отправка не прижата к рамке", () => {
+    wrap({ initialTurns: [] });
+    const form = screen.getByTestId("assistant-start-form");
+    expect(form.className).toContain("p-2");
+    const send = screen.getByTestId("assistant-send");
+    expect(send.className).toContain("size-9");
+    expect(screen.getByTestId("assistant-start-plus").className).toContain("bg-accent");
+  });
+});
