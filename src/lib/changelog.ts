@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.311",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["OKI: при повторном включении после «Завершить» панель появляется сразу, без короткого проявления из прозрачности"],
+      en: ["OKI: when turned on again after «End», the panel appears at once, without a short fade-in"],
+    },
+  },
+  {
     version: "1.310",
     date: "2026-12-07",
     bullets: {
