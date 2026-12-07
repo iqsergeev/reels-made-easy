@@ -28,7 +28,7 @@ describe("«Подключить MCP»", () => {
   it("header, 4 services and the step timeline", async () => {
     list.mockResolvedValue({ ok: true, keys: [item] });
     wrap();
-    expect(screen.getByRole("heading", { name: "Подключи xReels к своему ассистенту" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Подключи к xReels свою нейросетку" })).toBeTruthy();
     expect(screen.getAllByRole("tab").map((t) => t.querySelector("span span")?.textContent)).toEqual(["Claude", "ChatGPT", "Claude Code", "Grok"]);
     // Claude: 3 карточки, URL, ссылка на коннекторы, жёлтая кнопка.
     expect(stepTitles()).toEqual([
