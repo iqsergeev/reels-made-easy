@@ -3079,7 +3079,7 @@ function CabinetPage() {
                       {loaded && screen === "referral" && <ReferralScreen />}
 
                       {loaded && screen === "unpack" && (
-                        <Suspense fallback={<SectionLoading />}><AuthorUnpack onOpenStudio={() => openSection("start")} /></Suspense>
+                        <Suspense fallback={<SectionLoading />}><AuthorUnpack onOpenStudio={() => openSection("start")} onOpenSubscription={openSubscription} /></Suspense>
                       )}
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
