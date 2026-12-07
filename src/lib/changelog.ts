@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.327",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Если пропал интернет, внизу экрана появляется плашка «Нет соединения», а при плохой связи вместо пустого экрана открывается страница «Сайт временно недоступен, скоро вернёмся»",
+      ],
+      en: [
+        "If the internet drops, a «No connection» banner appears at the bottom, and on a poor connection the «Site temporarily unavailable» page opens instead of a blank screen",
+      ],
+    },
+  },
+  {
     version: "1.326",
     date: "2026-12-08",
     bullets: {

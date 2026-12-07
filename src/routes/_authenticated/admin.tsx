@@ -4,6 +4,7 @@ import { BootHold } from "@/components/cabinet/BootLoader";
 import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
 import { AgentDashboard } from "@/components/cabinet/AgentDashboard";
 import { FeedbackAdmin } from "@/components/cabinet/FeedbackAdmin";
+import { MaintenanceAdminCard } from "@/components/cabinet/MaintenanceAdminCard";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
 import { Wordmark } from "@/components/Wordmark";
@@ -164,6 +165,7 @@ function AdminPage() {
                   window.location.href = "/cabinet";
                 }}
               />
+              <MaintenanceAdminCard />
               <OkiVoiceAdminStatus />
               <div>
                 <h2 className="text-sm font-semibold">Подсказки по статистике</h2>
