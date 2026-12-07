@@ -13,6 +13,7 @@ export type ChangelogEntry = {
 /**
  * Пользовательские релизы, новые сверху. Версия в кабинете - у первой записи.
  * Служебное (миграции, тесты, рефакторинг) и вещи только для владельца сюда не пишем.
+ * Правки публичной страницы «Презентация» (/presentation) сюда не пишем: это отдельная сущность, не история кабинета.
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
@@ -26,20 +27,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "In the Workshop each clip gets 3 hook-headline options: you pick the best one and build up to 3 reels at a time",
         "Story reels unlock after Unpacking, and the texts are written to match your direction",
-      ],
-    },
-  },
-  {
-    version: "1.245",
-    date: "2026-12-07",
-    bullets: {
-      ru: [
-        "В презентации три новых слайда: концепция уникальности, модули и отличие xReels от OKI",
-        "На слайде «Модули» видно: подписка 1 590 ₽ покрывает наш функционал, подключаемые модули клиент оплачивает своим ключом (скоро)",
-      ],
-      en: [
-        "The presentation has three new slides: uniqueness concept, modules, and how xReels differs from OKI",
-        "The Modules slide shows that the 1,590 RUB plan covers our features, while clients pay for connected modules with their own key (coming soon)",
       ],
     },
   },
@@ -194,36 +181,6 @@ export const CHANGELOG: ChangelogEntry[] = [
         "The workshop appears sooner: only what it needs loads first, the rest follows",
         "The cabinet is lighter: sections like the Library, Stats and settings load separately",
         "Placing reels on the schedule runs in the background and no longer delays opening the cabinet",
-      ],
-    },
-  },
-  {
-    version: "1.232",
-    date: "2026-12-06",
-    bullets: {
-      ru: [
-        "На странице «Презентация» появился слайд «Вопросы к консультации» - с вкладками по темам",
-        "Собраны вопросы по юрисдикции, налогам, оценке, инвестициям и масштабированию xReels",
-      ],
-      en: [
-        "The Presentation page now has a “Questions for the consultation” slide with topic tabs",
-        "It gathers questions on jurisdiction, tax, valuation, fundraising and scaling xReels",
-      ],
-    },
-  },
-  {
-    version: "1.231",
-    date: "2026-12-06",
-    bullets: {
-      ru: [
-        "На странице «Презентация» добавлены рынок, монетизация, каналы продвижения и дорожная карта",
-        "В начале перечислены все пять продуктов, статус проекта - «разрабатывается и тестируется»",
-        "В цели к подписке добавлены реклама и оплата за метраж",
-      ],
-      en: [
-        "The Presentation page now includes market, monetization, promotion channels and a roadmap",
-        "The opening slide lists all five products, and the project status is “being built and tested”",
-        "The goal slide now also mentions ads and payment by video length, on top of the subscription",
       ],
     },
   },
@@ -584,34 +541,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
-    version: "1.198",
-    date: "2026-12-05",
-    bullets: {
-      ru: [
-        "На странице «Презентация» кодовые слова и разбор профиля собраны в блок «Функционал»",
-        "Слайд «Разбор профиля» рассказывает про бриф, заметки от профиля и распаковку",
-        "В блок «Функционал» добавлены слайды «Статистика», «Выкладка в соцсети» и «Jarvis» с пометкой «скоро»",
-      ],
-      en: [
-        "On the Presentation page, code words and the profile review now sit in the «Functionality» block",
-        "The «Profile review» slide now covers the brief, profile notes and the unpack questionnaire",
-        "The «Functionality» block now also has slides for Stats, posting to social networks, and Jarvis marked «soon»",
-      ],
-    },
-  },
-  {
-    version: "1.197",
-    date: "2026-12-05",
-    bullets: {
-      ru: [
-        "На слайде цели в презентации плашка «подписка от $20» ведёт на вход: если ты уже в аккаунте, сразу откроется кабинет",
-      ],
-      en: [
-        "On the goal slide of the presentation, the «subscription from $20» pill takes you to sign-in: if you are already signed in, the cabinet opens",
-      ],
-    },
-  },
-  {
     version: "1.196",
     date: "2026-12-05",
     bullets: {
@@ -690,20 +619,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
-    version: "1.189",
-    date: "2026-12-05",
-    bullets: {
-      ru: [
-        "На странице «Презентация» инструменты отмечены как «Продукт 1-5», а кодовые слова и разбор профиля - как «Функционал»",
-        "Порядок слайдов обновлён: генерация видео стала пятым продуктом, функционал стоит перед целью",
-      ],
-      en: [
-        "On the Presentation page the tools are marked as “Product 1-5”, and code words and the profile review as “Functionality”",
-        "Slide order updated: video generation is the fifth product, and the functionality block comes before the goal",
-      ],
-    },
-  },
-  {
     version: "1.188",
     date: "2026-12-05",
     bullets: {
@@ -741,16 +656,6 @@ export const CHANGELOG: ChangelogEntry[] = [
         "You can change the choice on a finished reel until it is approved",
         "The «Modes» section is gone from the menu - old links open the Workshop",
       ],
-    },
-  },
-  {
-    version: "1.185",
-    date: "2026-12-05",
-    bullets: {
-      ru: [
-        "Открытая страница «Презентация» на /presentation: инструменты платформы слайдами для показа",
-      ],
-      en: ["Public «Presentation» page at /presentation: the platform tools as slides for showing"],
     },
   },
   {
@@ -2553,7 +2458,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: ["Video cuts are now part of the subscription: without it the tab is visible but locked"],
     },
   },
-
   {
     version: "1.46",
     date: "2026-11-19",
@@ -2562,7 +2466,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: ["Video cuts now opens straight to the link field, without the backdrops block"],
     },
   },
-
   {
     version: "1.45",
     date: "2026-11-19",
@@ -2579,7 +2482,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.44",
     date: "2026-11-18",
@@ -2596,7 +2498,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.43",
     date: "2026-11-18",
@@ -2613,7 +2514,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.42",
     date: "2026-11-18",
@@ -2626,7 +2526,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.41",
     date: "2026-11-18",
@@ -2639,7 +2538,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.40",
     date: "2026-11-18",
@@ -2652,7 +2550,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.39",
     date: "2026-11-18",
@@ -2665,7 +2562,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.38",
     date: "2026-11-18",
@@ -2682,7 +2578,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.37",
     date: "2026-11-18",
@@ -2697,7 +2592,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.36",
     date: "2026-11-18",
@@ -2714,7 +2608,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.35",
     date: "2026-11-18",
@@ -2731,7 +2624,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.34",
     date: "2026-11-18",
@@ -2746,7 +2638,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.33",
     date: "2026-11-18",
@@ -2763,7 +2654,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.32",
     date: "2026-11-18",
@@ -2780,7 +2670,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.31",
     date: "2026-11-18",
@@ -2797,7 +2686,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.30",
     date: "2026-11-18",
@@ -2814,7 +2702,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.29",
     date: "2026-11-18",
@@ -2827,7 +2714,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
-
   {
     version: "1.28",
     date: "2026-11-18",
@@ -3239,6 +3125,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       ],
     },
   },
+
 ];
 
 /** Текущая версия кабинета - всегда первая запись истории. */

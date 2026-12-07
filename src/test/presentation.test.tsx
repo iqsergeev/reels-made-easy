@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 describe("страница /presentation", () => {
-  it("содержит 23 слайда в заданном порядке", () => {
+  it("содержит 22 слайда в заданном порядке", () => {
     expect(PRESENTATION_SLIDES.map((s) => s.id)).toEqual([
       "title",
       "context",
@@ -37,7 +37,6 @@ describe("страница /presentation", () => {
       "codewords",
       "weekly",
       "oki",
-      "jarvis",
       "stats",
       "publish",
       "roadmap",
@@ -59,7 +58,6 @@ describe("страница /presentation", () => {
     expect(PRESENTATION_SLIDES.filter((s) => s.kind === "addon").map((s) => s.id)).toEqual([
       "codewords",
       "weekly",
-      "jarvis",
       "stats",
       "publish",
     ]);
@@ -128,11 +126,11 @@ describe("страница /presentation", () => {
     expect(screen.getByRole("heading", { name: "100 000 платящих клиентов" })).toBeInTheDocument();
     expect(screen.getByText("Продукт 1")).toBeInTheDocument();
     expect(screen.getByText("Продукт 5")).toBeInTheDocument();
-    expect(screen.getAllByText("Функционал")).toHaveLength(10);
+    expect(screen.getAllByText("Функционал")).toHaveLength(8);
     expect(screen.getAllByText("Дорожная карта").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("В планах").length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText("Рынок").length).toBeGreaterThanOrEqual(2);
-    expect(document.querySelectorAll(".xp-dot--addon")).toHaveLength(5);
+    expect(document.querySelectorAll(".xp-dot--addon")).toHaveLength(4);
     expect(document.querySelectorAll(".xp-dot--plan")).toHaveLength(1);
     expect(document.querySelectorAll(".xp-dot--market")).toHaveLength(2);
     expect(document.querySelectorAll(".xp-dot--business")).toHaveLength(2);
@@ -140,17 +138,18 @@ describe("страница /presentation", () => {
     expect(document.getElementById("slide-9")?.getAttribute("data-slide")).toBe("neural");
     expect(document.getElementById("slide-10")?.getAttribute("data-slide")).toBe("codewords");
     expect(document.getElementById("slide-12")?.getAttribute("data-slide")).toBe("oki");
-    expect(document.getElementById("slide-16")?.getAttribute("data-slide")).toBe("roadmap");
-    expect(document.getElementById("slide-18")?.getAttribute("data-slide")).toBe("modules");
-    expect(document.getElementById("slide-19")?.getAttribute("data-slide")).toBe("market");
-    expect(document.getElementById("slide-22")?.getAttribute("data-slide")).toBe("goal");
-    expect(document.getElementById("slide-23")?.getAttribute("data-slide")).toBe("consult");
+    expect(document.getElementById("slide-15")?.getAttribute("data-slide")).toBe("roadmap");
+    expect(document.getElementById("slide-17")?.getAttribute("data-slide")).toBe("modules");
+    expect(document.getElementById("slide-18")?.getAttribute("data-slide")).toBe("market");
+    expect(document.getElementById("slide-21")?.getAttribute("data-slide")).toBe("goal");
+    expect(document.getElementById("slide-22")?.getAttribute("data-slide")).toBe("consult");
     expect(document.querySelectorAll(".xp-dot--concept")).toHaveLength(3);
-    expect(screen.getAllByTestId("slide-soon")).toHaveLength(2);
+    expect(screen.getAllByTestId("slide-soon")).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Концепция уникальности" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /Модули/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Уникальность относительно OKI" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Вопросы к консультации" })).toBeInTheDocument();
+    expect(document.body.textContent ?? "").not.toMatch(/jarvis|джарвис/i);
     expect(screen.getAllByRole("tab")).toHaveLength(CONSULT_TOPICS.length);
   });
 
@@ -165,7 +164,7 @@ describe("страница /presentation", () => {
     fireEvent.keyDown(window, { key: " " });
     expect(scrollIntoView.mock.contexts[2]).toBe(document.getElementById("slide-2"));
     fireEvent.keyDown(window, { key: "End" });
-    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-23"));
+    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-22"));
 
     fireEvent.click(screen.getByRole("button", { name: /^Слайд 10: Функционал/ }));
     expect(scrollIntoView.mock.contexts[4]).toBe(document.getElementById("slide-10"));
@@ -199,7 +198,11 @@ describe("страница /presentation", () => {
     expect(oki.points.join(" ")).toMatch(/платформа производства/);
     expect(oki.points.join(" ")).toMatch(/слой общения/);
     expect(oki.points.join(" ")).toMatch(/не заменяет/);
+    expect(oki.points.join(" ")).toMatch(/от идеи до публикации/);
+    expect(oki.soon).toBeFalsy();
     const ids = PRESENTATION_SLIDES.map((s) => s.id);
+    expect(ids).not.toContain("jarvis");
+    expect(JSON.stringify(PRESENTATION_SLIDES)).not.toMatch(/jarvis|джарвис/i);
     expect(ids.indexOf("uniqueness")).toBe(ids.indexOf("problem") + 1);
     expect(ids.indexOf("oki")).toBe(ids.indexOf("weekly") + 1);
     expect(ids.indexOf("modules")).toBe(ids.indexOf("monetization") + 1);

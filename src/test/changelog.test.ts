@@ -50,6 +50,11 @@ describe("changelog data", () => {
     expect(texts.filter((s) => /referral/i.test(s))).toEqual([]);
   });
 
+  it("не пишет про презентацию: это не история кабинета", () => {
+    const texts = CHANGELOG.flatMap((e) => [...e.bullets.ru, ...e.bullets.en]);
+    expect(texts.filter((s) => /презентац|\/presentation|jarvis|джарвис/i.test(s))).toEqual([]);
+  });
+
   it("formats dates in Russian and English without a time zone shift", () => {
     expect(formatChangelogDate("2026-11-18", "ru")).toBe("18 ноября 2026");
     expect(formatChangelogDate("2026-11-18", "en")).toBe("November 18, 2026");
