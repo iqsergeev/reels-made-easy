@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEMO_HOOK_LIMIT_MESSAGE,
+  DEMO_LIMIT_MESSAGE,
   DEMO_VIDEOS,
+  FREE_EXPRESS_LIMIT_MESSAGE,
+  FREE_LIMITS,
+  checkFreeBatch,
+  checkFreeExpressQuestion,
+  reusedBackingPaths,
   canAcceptDemoAssets,
   canCreateBatch,
   countsTowardDemo,
@@ -14,7 +21,7 @@ import {
 
 describe("demo video limit", () => {
   it("lets a new demo account start with one clip", () => {
-    expect(DEMO_VIDEOS).toBe(3);
+    expect(DEMO_VIDEOS).toBe(5);
     expect(canCreateBatch({ active: false, usedVideos: 0 })).toBe(true);
     expect(needsPayment({ active: false, usedVideos: 0 })).toBe(false);
     expect(canAcceptDemoAssets({ usedVideos: 0, incoming: 1 })).toBe(true);
@@ -22,21 +29,21 @@ describe("demo video limit", () => {
   });
 
   it("allows another demo batch while clips remain", () => {
-    expect(remainingDemoVideos(1)).toBe(2);
+    expect(remainingDemoVideos(1)).toBe(4);
     expect(canCreateBatch({ active: false, usedVideos: 1 })).toBe(true);
     expect(needsPayment({ active: false, usedVideos: 1 })).toBe(false);
-    expect(canAcceptDemoAssets({ usedVideos: 1, incoming: 2 })).toBe(true);
-    expect(canAcceptDemoAssets({ usedVideos: 1, incoming: 3 })).toBe(false);
-    expect(canAcceptDemoAssets({ usedVideos: 2, incoming: 1 })).toBe(true);
-    expect(canAcceptDemoAssets({ usedVideos: 2, incoming: 2 })).toBe(false);
+    expect(canAcceptDemoAssets({ usedVideos: 1, incoming: 4 })).toBe(true);
+    expect(canAcceptDemoAssets({ usedVideos: 1, incoming: 5 })).toBe(false);
+    expect(canAcceptDemoAssets({ usedVideos: 4, incoming: 1 })).toBe(true);
+    expect(canAcceptDemoAssets({ usedVideos: 4, incoming: 2 })).toBe(false);
   });
 
-  it("requires payment after the three-clip allowance", () => {
-    expect(remainingDemoVideos(3)).toBe(0);
-    expect(canCreateBatch({ active: false, usedVideos: 3 })).toBe(false);
-    expect(needsPayment({ active: false, usedVideos: 3 })).toBe(true);
+  it("requires payment after the five-clip allowance", () => {
+    expect(remainingDemoVideos(5)).toBe(0);
+    expect(canCreateBatch({ active: false, usedVideos: 5 })).toBe(false);
     expect(needsPayment({ active: false, usedVideos: 5 })).toBe(true);
-    expect(canAcceptDemoAssets({ usedVideos: 3, incoming: 1 })).toBe(false);
+    expect(needsPayment({ active: false, usedVideos: 5 })).toBe(true);
+    expect(canAcceptDemoAssets({ usedVideos: 5, incoming: 1 })).toBe(false);
   });
 
   it("never limits an active subscription", () => {
@@ -68,5 +75,35 @@ describe("demo video limit", () => {
     expect(parseDemoOverflowMessage("В демо можно загрузить ещё 2 подложки.")).toBe(2);
     expect(parseDemoOverflowMessage("В демо можно загрузить ещё 1 подложку.")).toBe(1);
     expect(parseDemoOverflowMessage("другое")).toBeNull();
+  });
+});
+
+describe("бесплатный тариф: пять подложек и один заголовок на подложку", () => {
+  it("числа лимитов в одном месте", () => {
+    expect(FREE_LIMITS).toEqual({ backings: 5, hooksPerBacking: 1, expressQuestions: 5 });
+  });
+
+  it("шестая подложка - карточка тарифа, пятая ещё можно", () => {
+    expect(checkFreeBatch({ active: false, usedVideos: 4, usedPaths: [], incomingPaths: ["a"] }).ok).toBe(true);
+    const sixth = checkFreeBatch({ active: false, usedVideos: 5, usedPaths: [], incomingPaths: ["f"] });
+    expect(sixth).toMatchObject({ ok: false, paymentRequired: true, code: "backings", error: DEMO_LIMIT_MESSAGE });
+  });
+
+  it("второй заголовок на ту же подложку и повтор внутри набора - только по подписке", () => {
+    const again = checkFreeBatch({ active: false, usedVideos: 1, usedPaths: ["u/a.mp4"], incomingPaths: ["u/a.mp4"] });
+    expect(again).toMatchObject({ ok: false, paymentRequired: true, code: "hooks", error: DEMO_HOOK_LIMIT_MESSAGE });
+    const twice = checkFreeBatch({ active: false, usedVideos: 0, usedPaths: [], incomingPaths: ["u/b.mp4", "u/b.mp4"] });
+    expect(twice).toMatchObject({ ok: false, code: "hooks" });
+    expect(reusedBackingPaths(["x"], ["y", "x"])).toEqual(["x"]);
+  });
+
+  it("с активной подпиской ограничений нет", () => {
+    expect(checkFreeBatch({ active: true, usedVideos: 50, usedPaths: ["u/a.mp4"], incomingPaths: ["u/a.mp4"] }).ok).toBe(true);
+    expect(checkFreeExpressQuestion({ active: true, answered: 20 }).ok).toBe(true);
+  });
+
+  it("экспресс-распаковка: шестой вопрос бесплатно нельзя", () => {
+    expect(checkFreeExpressQuestion({ active: false, answered: 4 }).ok).toBe(true);
+    expect(checkFreeExpressQuestion({ active: false, answered: 5 })).toMatchObject({ ok: false, code: "express", error: FREE_EXPRESS_LIMIT_MESSAGE });
   });
 });

@@ -3,6 +3,7 @@
  * Пишет только сервер (service_role) после проверки сессии, человек читает своё.
  * Прогресс сохраняется после каждого ответа: распаковку можно бросить и продолжить.
  */
+import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -241,7 +242,7 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) =>
     z
       .object({
-        answer: z.string().max(ANSWER_MAX * 2),
+        answer: z.string().max(OKI_INPUT_MAX),
         skip: z.boolean().default(false),
         lang: langSchema,
       })

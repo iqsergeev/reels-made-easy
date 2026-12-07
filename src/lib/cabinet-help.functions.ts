@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { keepAlive } from "./keep-alive.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -36,7 +37,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
       .object({
-        question: z.string().trim().min(1).max(500),
+        question: z.string().trim().min(1).max(OKI_INPUT_MAX),
         context: contextSchema,
         /** Ход в ленте: сервер сам сохраняет сообщение и ответ, перезагрузка их не теряет. */
         turn: z

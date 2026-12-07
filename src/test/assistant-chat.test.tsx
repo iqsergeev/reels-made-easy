@@ -256,3 +256,15 @@ describe("стартовый экран чата", () => {
     expect(onOpenSection).toHaveBeenCalledWith("subscription");
   });
 });
+
+describe("лимит длины запроса к OKI", () => {
+  it("счётчик появляется ближе к лимиту, отправить больше нельзя", () => {
+    wrap({ initialTurns: [] });
+    const input = screen.getByTestId("assistant-input") as HTMLTextAreaElement;
+    expect(input.maxLength).toBe(2000);
+    expect(screen.queryByTestId("char-counter")).toBeNull();
+    fireEvent.change(input, { target: { value: "а".repeat(1700) } });
+    expect(screen.getByTestId("char-counter").textContent).toBe("1700 / 2000");
+    expect((screen.getByTestId("assistant-send") as HTMLButtonElement).disabled).toBe(false);
+  });
+});

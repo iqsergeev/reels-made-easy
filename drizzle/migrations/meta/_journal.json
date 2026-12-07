@@ -484,6 +484,13 @@
       "when": 1795034000068,
       "tag": "0068_autopilot_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1795034000069,
+      "tag": "0069_free_limit_five",
+      "breakpoints": true
     }
   ]
 }

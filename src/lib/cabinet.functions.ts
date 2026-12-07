@@ -6,7 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
 import { parsePostingSlots } from "./calendar-slots";
-import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
+import { COUNTED_BATCH_STATUSES, DEMO_VIDEOS, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
 import { HOOK_SCENARIO_MAX, captionWord, hookForVideo } from "./hook-text";
@@ -26,7 +26,7 @@ import { claimPublicationSync } from "./publication-sync-throttle";
 
 const READY_BUCKET = "reel-ready-videos";
 const POSTER_BUCKET = "reel-posters";
-const DEMO_REELS = 3;
+const DEMO_REELS = DEMO_VIDEOS;
 const nicheEnum = z.enum(NICHE_IDS);
 
 export const saveNiche = createServerFn({ method: "POST" })

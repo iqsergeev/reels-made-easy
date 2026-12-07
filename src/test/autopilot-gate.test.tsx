@@ -47,7 +47,7 @@ afterEach(() => {
   flagRow.value = { gallery_autopilot: true };
 });
 
-const ALL: AutopilotFacts = { chatDone: true, batches: 3, readyBatches: 1, demoUsed: 3, paid: false };
+const ALL: AutopilotFacts = { chatDone: true, batches: 3, readyBatches: 1, demoUsed: 5, paid: false };
 
 describe("условия открытия автопилота", () => {
   it("открыт только когда выполнены все три: экспресс, первые ролики, этап оплаты", () => {

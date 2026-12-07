@@ -11,6 +11,7 @@
  * экран - components/cabinet/AuthorUnpack.tsx. В промпты генерации профиль попадает через
  * loadUnpackProfile (unpack.server.ts) -> authorToUnpackProfile.
  */
+import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { sanitizeDashes } from "./hook-text";
 import type { UnpackProfile } from "./unpack";
 
@@ -266,7 +267,7 @@ export function shouldSeedInterviewQuestion(
   return status === "interview" && !current && answersCount === 0;
 }
 
-export const ANSWER_MAX = 2000;
+export const ANSWER_MAX = OKI_INPUT_MAX;
 /** Ответ такой длины с деталями обычно уже конкретный - судью можно не звать. */
 export const LONG_ANSWER = 420;
 

@@ -2,6 +2,7 @@ import { CalendarClock, Clapperboard, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
+import { DEMO_VIDEOS } from "@/lib/demo-limit";
 import { getPayMethod } from "@/lib/lava-methods";
 import { planLimitReason, requestOpenPlan, type PlanLimitReason } from "@/lib/plan-limit";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ export function PlanLimitCard({
   return (
     <div className={cn("min-w-0 space-y-2", className)} data-testid="plan-limit" data-reason={reason}>
       <p className="text-[15px] font-medium leading-snug text-foreground" data-testid="plan-limit-lead">
-        {reason === "demo" ? p.leadDemo : p.leadPlan} <span className="text-muted-foreground">{p.leadSub}</span>
+        {reason === "demo" ? p.leadDemo : reason === "hook" ? p.leadHook : reason === "express" ? p.leadExpress : p.leadPlan} <span className="text-muted-foreground">{p.leadSub}</span>
       </p>
       <section
         aria-label={p.aria}
@@ -43,7 +44,7 @@ export function PlanLimitCard({
             <span className="text-[14px] font-medium text-muted-foreground">{p.perMonth(price)}</span>
           </div>
           <ul className="mt-3 space-y-3">
-            {p.items.map((item, i) => {
+            {p.items(DEMO_VIDEOS).map((item, i) => {
               const Icon = ICONS[i] ?? Clapperboard;
               return (
                 <li key={item.title} className="flex min-w-0 items-start gap-3">

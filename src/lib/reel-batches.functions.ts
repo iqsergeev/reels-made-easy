@@ -34,7 +34,7 @@ import {
   COUNTED_BATCH_STATUSES,
   DEMO_LIMIT_MESSAGE,
   canAcceptDemoAssets,
-  canCreateBatch,
+  checkFreeBatch,
   demoAssetsOverflowMessage,
   isDemoLimitError,
   remainingDemoVideos,
@@ -183,7 +183,7 @@ export async function queueRegularReelBatch(args: {
     return { ok: false, error: "Не удалось подтвердить владельца загруженных видео." };
   }
 
-  // Демо-лимит: без подписки - до трёх подложек суммарно, можно несколькими сборками.
+  // Лимит бесплатного тарифа: до пяти подложек суммарно (можно несколькими сборками), на каждую один заголовок или сценарий.
   // Ту же проверку делают триггеры в базе (миграция 0012).
   const { data: profile } = await supabase
     .from("profiles")
@@ -194,7 +194,7 @@ export async function queueRegularReelBatch(args: {
   if (!active) {
     const { data: counted, error: countError } = await supabase
       .from("reel_batches")
-      .select("source_count, status, kind")
+      .select("id, source_count, status, kind")
       .eq("user_id", userId)
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {
@@ -202,9 +202,29 @@ export async function queueRegularReelBatch(args: {
       return { ok: false, error: "Не удалось проверить тариф. Попробуй ещё раз." };
     }
     const usedVideos = usedVideosFromBatches(counted);
-    if (!canCreateBatch({ active, usedVideos })) {
-      return { ok: false, paymentRequired: true, error: DEMO_LIMIT_MESSAGE };
+    // Подложки, на которые уже была сборка: бесплатно на каждую - один заголовок или один сценарий.
+    const countedIds = (counted ?? [])
+      .filter((row: { kind?: string | null }) => row.kind !== "cuts")
+      .map((row: { id: string }) => row.id);
+    let usedPaths: string[] = [];
+    if (countedIds.length) {
+      const { data: usedAssets, error: usedAssetsError } = await supabase
+        .from("reel_batch_assets")
+        .select("object_path")
+        .in("batch_id", countedIds);
+      if (usedAssetsError) {
+        console.error("read used backings failed", usedAssetsError);
+        return { ok: false, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+      }
+      usedPaths = (usedAssets ?? []).map((row: { object_path: string }) => row.object_path);
     }
+    const free = checkFreeBatch({
+      active,
+      usedVideos,
+      usedPaths,
+      incomingPaths: assets.map((asset) => asset.path),
+    });
+    if (!free.ok) return { ok: false, paymentRequired: true, error: free.error };
     const remaining = remainingDemoVideos(usedVideos);
     if (!canAcceptDemoAssets({ usedVideos, incoming: assets.length })) {
       return { ok: false, error: demoAssetsOverflowMessage(remaining) };
