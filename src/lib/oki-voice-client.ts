@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, speakChunks } from "./oki-voice";
+import { createSpeechAudioCache, OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, speakChunks } from "./oki-voice";
 
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
@@ -9,6 +9,8 @@ let forceNextAuto = false;
 let endedHandler: (() => void) | null = null;
 /** Токен ответа, который уже озвучивается потоком первой фразы - кнопка «прослушать» его не дублирует. */
 let handledAutoplayToken: string | null = null;
+/** Аудио уже озвученных фраз: повтор не ходит на сервер и не тратит лимит. */
+const speechCache = createSpeechAudioCache(20);
 
 export function forceNextOkiAutoplay() {
   forceNextAuto = true;
@@ -225,14 +227,20 @@ async function playViaMediaSource(res: Response, gen: number): Promise<boolean> 
   return started;
 }
 
-async function playViaBlob(res: Response, gen: number): Promise<SpeakResult> {
-  const el = getAudio();
-  if (!el) return { ok: false, error: "playback" };
+async function playViaBlob(res: Response, gen: number, cacheKey?: string): Promise<SpeakResult> {
   const buf = await res.arrayBuffer();
   if (gen !== playGen) return { ok: true };
   if (buf.byteLength === 0) return { ok: false, error: "empty" };
+  if (cacheKey) speechCache.set(cacheKey, buf);
+  return playBuffer(buf, res.headers.get("Content-Type") || "audio/mpeg", gen);
+}
+
+async function playBuffer(buf: ArrayBuffer, contentType: string, gen: number): Promise<SpeakResult> {
+  const el = getAudio();
+  if (!el) return { ok: false, error: "playback" };
+  if (gen !== playGen) return { ok: true };
   if (currentUrl) URL.revokeObjectURL(currentUrl);
-  const url = URL.createObjectURL(new Blob([buf], { type: res.headers.get("Content-Type") || "audio/mpeg" }));
+  const url = URL.createObjectURL(new Blob([buf], { type: contentType }));
   currentUrl = url;
   el.src = url;
   try {
@@ -275,21 +283,34 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
   // «ended» наружу - только когда доиграли все фразы.
   endedHandler = null;
 
-  let prefetch: Promise<Response | SpeakResult> | null = null;
+  const load = (chunk: string): Promise<Response | SpeakResult | ArrayBuffer> => {
+    const hit = speechCache.get(chunk);
+    return hit ? Promise.resolve(hit) : fetchOkiSpeech(chunk);
+  };
+  let prefetch: Promise<Response | SpeakResult | ArrayBuffer> | null = null;
   let last: SpeakResult = { ok: true };
   try {
     for (let i = 0; i < chunks.length; i++) {
       if (gen !== playGen) return { ok: true };
-      const incoming = prefetch ?? fetchOkiSpeech(chunks[i]!);
-      prefetch = i + 1 < chunks.length ? fetchOkiSpeech(chunks[i + 1]!) : null;
+      const incoming = prefetch ?? load(chunks[i]!);
+      prefetch = i + 1 < chunks.length ? load(chunks[i + 1]!) : null;
       const res = await incoming;
       if (gen !== playGen) return { ok: true };
+      if (res instanceof ArrayBuffer) {
+        const played = await playBuffer(res, "audio/mpeg", gen);
+        if (!played.ok) {
+          last = played;
+          break;
+        }
+        if (i + 1 < chunks.length) await waitChunkEnded(gen);
+        continue;
+      }
       if (!(res instanceof Response)) {
         last = res;
         if (!res.ok) break;
         continue;
       }
-      const played = await playChunk(res, gen);
+      const played = await playChunk(res, gen, chunks[i]!);
       if (!played.ok) {
         last = played;
         break;
@@ -303,14 +324,23 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
   return last;
 }
 
-async function playChunk(res: Response, gen: number): Promise<SpeakResult> {
+async function playChunk(res: Response, gen: number, cacheKey: string): Promise<SpeakResult> {
   if (canUseMediaSource(res.headers.get("Content-Type") || "audio/mpeg") && res.body) {
     const cloned = res.clone();
     const streamed = await playViaMediaSource(res, gen);
-    if (streamed) return { ok: true };
-    return playViaBlob(cloned, gen);
+    if (streamed) {
+      // Копия потока целиком - в кэш, чтобы повтор той же фразы не тратил лимит.
+      void cloned
+        .arrayBuffer()
+        .then((buf) => {
+          if (buf.byteLength) speechCache.set(cacheKey, buf);
+        })
+        .catch(() => {});
+      return { ok: true };
+    }
+    return playViaBlob(cloned, gen, cacheKey);
   }
-  return playViaBlob(res, gen);
+  return playViaBlob(res, gen, cacheKey);
 }
 
 export function stopOkiSpeech() {

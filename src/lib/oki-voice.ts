@@ -11,10 +11,10 @@ export const OKI_TTS_STREAM_LATENCY = 4;
 export const OKI_STT_MODEL = "scribe_v2";
 export const OKI_TTS_LANGUAGE = "ru";
 
-/** Символов озвучки на человека в сутки (общий бесплатный лимит аккаунта скромный). */
-export const OKI_TTS_DAILY_CHAR_CAP = 1500;
+/** Символов озвучки на человека в сутки. Общий месячный лимит аккаунта по-прежнему проверяется на сервере. */
+export const OKI_TTS_DAILY_CHAR_CAP = 4000;
 /** Распознаваний на человека в сутки. */
-export const OKI_STT_DAILY_CALL_CAP = 15;
+export const OKI_STT_DAILY_CALL_CAP = 40;
 export const OKI_TTS_TEXT_MAX = 2000;
 export const OKI_STT_AUDIO_MAX_BYTES = 1_500_000;
 export const OKI_STT_MAX_SECONDS = 30;
@@ -90,4 +90,47 @@ export function capVoiceReply(raw: string, cap = OKI_VOICE_REPLY_MAX): string {
   const cut = text.slice(0, cap + 1);
   const m = cut.match(/^[\s\S]{3,}[.!?…]/);
   return (m ? m[0].trim() : text.slice(0, cap).trim());
+/** Решение по суточному лимиту: админ не упирается в персональную квоту; повтор той же реплики не списывается. */
+export type DailyVoiceDecision = "ok" | "limit" | "replay";
+
+export function allowDailyVoiceUse(opts: {
+  admin: boolean;
+  used: number;
+  add: number;
+  cap: number;
+  alreadyCharged?: boolean;
+}): DailyVoiceDecision {
+  if (opts.alreadyCharged) return "replay";
+  if (opts.admin) return "ok";
+  if (opts.used + opts.add > opts.cap) return "limit";
+  return "ok";
+}
+
+/** Кэш аудио одной и той же реплики, чтобы повтор не ходил на сервер и не тратил лимит. */
+export function createSpeechAudioCache(max = 10) {
+  const map = new Map<string, ArrayBuffer>();
+  return {
+    get(text: string): ArrayBuffer | null {
+      const hit = map.get(text);
+      if (!hit) return null;
+      map.delete(text);
+      map.set(text, hit);
+      return hit;
+    },
+    set(text: string, buf: ArrayBuffer) {
+      if (map.has(text)) map.delete(text);
+      map.set(text, buf);
+      while (map.size > max) {
+        const first = map.keys().next().value;
+        if (first === undefined) break;
+        map.delete(first);
+      }
+    },
+    size() {
+      return map.size;
+    },
+    clear() {
+      map.clear();
+    },
+  };
 }
