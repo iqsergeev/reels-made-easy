@@ -84,6 +84,52 @@ function patch(partial: Partial<OkiVoiceSession>) {
   emit();
 }
 
+/**
+ * Прогрев микрофона по нажатию «Включить OKI». Запрос доступа к микрофону делаем прямо в обработчике
+ * нажатия (жест пользователя - важно для Safari на iPhone), а движок панели потом забирает этот же
+ * поток и не спрашивает микрофон второй раз.
+ */
+let primedMic: Promise<MediaStream> | null = null;
+
+function streamAlive(stream: MediaStream): boolean {
+  const tracks = stream.getAudioTracks();
+  return tracks.length > 0 && tracks.some((t) => t.readyState === "live");
+}
+
+export function primeOkiVoiceMic() {
+  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
+  if (primedMic) return;
+  try {
+    primedMic = navigator.mediaDevices.getUserMedia({ audio: true });
+    // Отказ в доступе обработает движок, когда заберёт поток.
+    primedMic.catch(() => {});
+  } catch {
+    primedMic = null;
+  }
+}
+
+/** Поток микрофона: прогретый нажатием, если он ещё жив, иначе новый запрос. */
+export async function acquireOkiVoiceMic(): Promise<MediaStream> {
+  const primed = primedMic;
+  primedMic = null;
+  if (primed) {
+    try {
+      const stream = await primed;
+      if (streamAlive(stream)) return stream;
+    } catch {
+      /* спросим ещё раз ниже */
+    }
+  }
+  return navigator.mediaDevices.getUserMedia({ audio: true });
+}
+
+/** OKI выключили: прогретый, но не использованный поток больше не нужен. */
+export function releasePrimedOkiVoiceMic() {
+  const primed = primedMic;
+  primedMic = null;
+  primed?.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
+}
+
 export function startOkiVoiceSession(handler: (text: string) => void, source: OkiVoiceSource = "chat") {
   onTranscript = handler;
   preview = null;
@@ -101,6 +147,7 @@ export function startOkiVoiceSession(handler: (text: string) => void, source: Ok
 }
 
 export function endOkiVoiceSession() {
+  releasePrimedOkiVoiceMic();
   onTranscript = null;
   preview = null;
   session = { ...INITIAL, turns: [] };
