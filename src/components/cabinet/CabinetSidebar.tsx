@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
@@ -42,6 +42,56 @@ export type SidebarItem = {
   /** Подсказка к замку (title и aria). */
   lockedHint?: string | undefined;
 };
+
+/**
+ * Браузер сам прокручивает прокручиваемый блок, чтобы показать элемент, получивший фокус.
+ * Когда список разделов не помещается по высоте, клик по нижнему пункту («Модули», «Подключить MCP»)
+ * прокручивал список меню вниз, а клик по верхнему («Чат») - обратно: меню «прыгало» туда-сюда.
+ * Запоминаем прокрутку списка в момент нажатия и возвращаем её, если фокус после нажатия её сдвинул.
+ * Прокрутку пальцем, колесом и фокус с клавиатуры (Tab) не трогаем.
+ */
+export function attachKeepScrollOnPointerFocus(el: HTMLElement): () => void {
+  let saved: number | null = null;
+  const onPointerDown = () => {
+    saved = el.scrollTop;
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Tab") saved = null;
+  };
+  const restore = () => {
+    if (saved == null) return;
+    if (el.scrollTop !== saved) el.scrollTop = saved;
+  };
+  const onFocusIn = () => {
+    if (saved == null) return;
+    restore();
+    requestAnimationFrame(() => {
+      restore();
+      requestAnimationFrame(() => {
+        restore();
+        saved = null;
+      });
+    });
+  };
+  el.addEventListener("pointerdown", onPointerDown, true);
+  el.addEventListener("keydown", onKeyDown, true);
+  el.addEventListener("focusin", onFocusIn, true);
+  return () => {
+    el.removeEventListener("pointerdown", onPointerDown, true);
+    el.removeEventListener("keydown", onKeyDown, true);
+    el.removeEventListener("focusin", onFocusIn, true);
+  };
+}
+
+/** Callback-ref: список разделов в боковой панели есть всегда, в телефонной шторке - только пока она открыта. */
+export function useKeepScrollOnPointerFocus<T extends HTMLElement>() {
+  const detach = useRef<(() => void) | null>(null);
+  return useCallback((el: T | null) => {
+    detach.current?.();
+    detach.current = el ? attachKeepScrollOnPointerFocus(el) : null;
+  }, []);
+}
+
 
 type NavGroup = { key: string; label?: string; items: SidebarItem[] };
 
@@ -227,6 +277,8 @@ export function CabinetSidebar({
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const deskNavScrollRef = useKeepScrollOnPointerFocus<HTMLDivElement>();
+  const drawerNavScrollRef = useKeepScrollOnPointerFocus<HTMLDivElement>();
   const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setCollapsed(readSidebarCollapsed()), []);
@@ -321,7 +373,11 @@ export function CabinetSidebar({
             {collapsed ? <PanelLeftOpen className="size-[18px]" aria-hidden="true" /> : <PanelLeftClose className="size-[18px]" aria-hidden="true" />}
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]">
+        <div
+          ref={deskNavScrollRef}
+          data-nav-scroll="sidebar"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]"
+        >
           <NavList items={items} collapsed={collapsed} />
         </div>
         <div className={cn("mt-3 flex flex-col gap-3 border-t border-border pt-3", collapsed && "items-center")}>
@@ -375,9 +431,12 @@ export function CabinetSidebar({
             aria-modal="true"
             aria-label={t.nav.sections}
             tabIndex={-1}
-            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col overflow-hidden border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.75rem+env(safe-area-inset-top))] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
+            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col overflow-hidden border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
           >
-            <div className="mb-4 flex items-center justify-between pl-2">
+            {/* Верх шторки повторяет телефонную шапку: строка h-14 с границей снизу и отступ слева
+                как у логотипа в шапке (кнопка меню 40 + зазор 8 - поля кнопки логотипа).
+                Иначе при открытии шторки логотип «xReels.» прыгал влево на 36 px и вниз на 4,5 px. */}
+            <div className="-mx-3 mb-4 flex h-14 shrink-0 items-center justify-between border-b border-border pl-[56px] pr-2">
               {brand("drawer", () => setDrawer(false))}
               <button
                 type="button"
@@ -392,7 +451,11 @@ export function CabinetSidebar({
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]">
+            <div
+              ref={drawerNavScrollRef}
+              data-nav-scroll="drawer"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+            >
               <NavList items={items.filter((it) => !it.mobileHidden)} collapsed={false} onPicked={() => setDrawer(false)} />
             </div>
             <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
