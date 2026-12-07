@@ -472,10 +472,6 @@ export function AssistantChat({
             aria-hidden="true"
             data-testid="assistant-glow"
             className="pointer-events-none absolute inset-0 -z-10"
-            style={{
-              background:
-                "radial-gradient(ellipse 60% 52% at 50% 46%, color-mix(in oklab, var(--foreground) 15%, transparent) 0%, color-mix(in oklab, var(--foreground) 8%, transparent) 40%, transparent 100%)",
-            }}
           />
           <section
             data-testid="assistant-start"
