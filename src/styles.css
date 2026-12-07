@@ -948,3 +948,4 @@ html[data-landing] {
 /* Списки в ответе помощника: preflight Tailwind убирает маркеры - возвращаем. */
 .chat-md ul { list-style: disc outside; }
 .chat-md ol { list-style: decimal outside; }
+.chat-attach-card { background-color: var(--chat-user); color: var(--foreground); border: 1px solid var(--chat-capsule-border, transparent); }

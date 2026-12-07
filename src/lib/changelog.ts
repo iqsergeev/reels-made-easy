@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.316",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Чат»: загруженные через «+» картинки, файлы и видео показываются карточками над полем ввода и в сообщении, без длинных ссылок",
+        "«Чат»: подсказка в поле ввода на телефоне больше не выходит за капсулу",
+      ],
+      en: [
+        "Chat: images, files and videos added via «+» show as cards above the input and in the message, without long links",
+        "Chat: the input hint on a phone no longer spills out of the capsule",
+      ],
+    },
+  },
+  {
     version: "1.315",
     date: "2026-12-07",
     bullets: {

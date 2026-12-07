@@ -41,3 +41,19 @@ describe("вложения чата", () => {
     expect(normalizeContentLink("не ссылка")).toBeNull();
   });
 });
+
+describe("строки вложений в сообщении", () => {
+  it("отделяет вложения со ссылкой и видом, текст остаётся", async () => {
+    const { attachmentLine, splitChatAttachments } = await import("@/lib/chat-attachments");
+    const l1 = attachmentLine({ name: "фото.jpg", kind: "image", url: "https://s.example/a/фото.jpg?token=abc" }, (n) => `Вложение: ${n}`);
+    const l2 = attachmentLine({ name: "doc.pdf", kind: "file", url: "https://s.example/a/doc.pdf?token=x" }, (n) => `Вложение: ${n}`);
+    expect(l1).toBe("Вложение: фото.jpg [image]: https://s.example/a/фото.jpg?token=abc");
+    const r = splitChatAttachments(`Посмотри\n${l1}\n${l2}\nВложение: old.png: https://s.example/old.png?token=1`);
+    expect(r.text).toBe("Посмотри");
+    expect(r.attachments.map((a) => [a.name, a.kind])).toEqual([
+      ["фото.jpg", "image"],
+      ["doc.pdf", "file"],
+      ["old.png", "image"],
+    ]);
+  });
+});
