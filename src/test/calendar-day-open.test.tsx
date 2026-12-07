@@ -80,7 +80,8 @@ describe("AutopostCalendar day screen", () => {
     const dayScreen = screen.getByTestId("mediaplan-day");
     expect(dayScreen).toBeInTheDocument();
     expect(dayScreen.className).not.toMatch(/max-w-\[420px\]/);
-    expect(screen.queryByText("Хук про Челентано")).toBeNull();
+    // Пока кадр не загрузился, на превью видна заглушка с хуком, а не чёрный прямоугольник.
+    expect(dayScreen.querySelector("[data-reel-fallback]")?.textContent).toContain("Хук про Челентано");
     expect(screen.queryByText("Хук из галереи")).toBeNull();
     expect(screen.getByText("Охватный")).toBeInTheDocument();
     expect(screen.getByText("С заголовками")).toBeInTheDocument();

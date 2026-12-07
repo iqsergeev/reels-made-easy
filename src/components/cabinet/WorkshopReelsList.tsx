@@ -460,6 +460,7 @@ function ReadyCard({
           src={item.url}
           posterUrl={item.posterUrl}
           controls={false}
+          fallbackTitle={hook}
         />
         <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/15">
           <span className="flex size-12 items-center justify-center rounded-full bg-black/70 text-white">
