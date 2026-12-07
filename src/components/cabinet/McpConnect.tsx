@@ -433,7 +433,7 @@ export function McpConnect() {
         </div>
       </header>
 
-      <section className="grid min-w-0 gap-4 md:grid-cols-[260px_minmax(0,1fr)]" aria-labelledby="mcp-title" data-testid="mcp-card">
+      <section className="grid min-w-0 gap-4 md:grid-cols-[280px_minmax(0,1fr)]" aria-labelledby="mcp-title" data-testid="mcp-card">
         <div role="tablist" aria-label={c.listLabel} aria-orientation="vertical" className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-1 md:content-start">
           {CLIENTS.map((id) => {
             const Icon = CLIENT_ICON[id];
@@ -458,7 +458,7 @@ export function McpConnect() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold">{c.clients[id].name}</span>
-                  <span className="hidden truncate text-[12px] text-muted-foreground sm:block">{c.clients[id].how}</span>
+                  <span className="hidden text-[12px] leading-snug text-muted-foreground sm:block">{c.clients[id].how}</span>
                 </span>
                 {on && <Check className="hidden size-4 shrink-0 md:block" aria-hidden="true" />}
               </button>
@@ -473,7 +473,7 @@ export function McpConnect() {
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[16px] font-semibold">{active.name}</p>
-              <p className="truncate text-[13px] text-muted-foreground">{active.how}</p>
+              <p className="text-[13px] leading-snug text-muted-foreground">{active.how}</p>
             </div>
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-[12px] text-muted-foreground dark:bg-[#2a2a2a]">
               <Clock3 className="size-3.5" aria-hidden="true" />
