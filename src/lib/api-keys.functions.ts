@@ -28,6 +28,32 @@ function toItem(r: Row): ApiKeyItem {
 // Таблицы нет в сгенерированных типах: работаем без схемы.
 const keysTable = (db: unknown) => (db as SupabaseClient).from("api_keys");
 
+/** Новый ключ под RLS владельца: проверка лимита, вставка хеша. Ключ целиком - только в ответе. */
+export async function insertApiKeyFor(
+  db: unknown,
+  userId: string,
+  name: string,
+): Promise<{ ok: true; key: string; item: ApiKeyItem } | { ok: false; error: string }> {
+  const { count, error: countError } = await keysTable(db)
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .is("revoked_at", null);
+  if (countError) return { ok: false, error: UNAVAILABLE };
+  if ((count ?? 0) >= API_KEYS_MAX) {
+    return { ok: false, error: `Можно держать до ${API_KEYS_MAX} ключей. Отзови ненужный и создай новый.` };
+  }
+  const key = generateApiKey();
+  const { data: row, error } = await keysTable(db)
+    .insert({ user_id: userId, name: cleanKeyName(name) || "MCP", prefix: apiKeyPrefix(key), key_hash: await hashApiKey(key) })
+    .select(COLUMNS)
+    .single();
+  if (error || !row) {
+    console.error("api key create failed", error?.code ?? "error");
+    return { ok: false, error: "Не получилось создать ключ. Попробуй ещё раз." };
+  }
+  return { ok: true, key, item: toItem(row as Row) };
+}
+
 export const listApiKeys = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: boolean; keys: ApiKeyItem[]; error?: string }> => {
@@ -48,32 +74,9 @@ export const createApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ name: z.string().max(API_KEY_NAME_MAX * 2).default("") }).parse(d))
   .handler(
-    async ({ data, context }): Promise<{ ok: true; key: string; item: ApiKeyItem } | { ok: false; error: string }> => {
-      const { count, error: countError } = await keysTable(context.supabase)
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", context.userId)
-        .is("revoked_at", null);
-      if (countError) return { ok: false, error: UNAVAILABLE };
-      if ((count ?? 0) >= API_KEYS_MAX) {
-        return { ok: false, error: `Можно держать до ${API_KEYS_MAX} ключей. Отзови ненужный и создай новый.` };
-      }
-      const key = generateApiKey();
-      const { data: row, error } = await keysTable(context.supabase)
-        .insert({
-          user_id: context.userId,
-          name: cleanKeyName(data.name) || "MCP",
-          prefix: apiKeyPrefix(key),
-          key_hash: await hashApiKey(key),
-        })
-        .select(COLUMNS)
-        .single();
-      if (error || !row) {
-        console.error("api key create failed", error?.code ?? "error");
-        return { ok: false, error: "Не получилось создать ключ. Попробуй ещё раз." };
-      }
+    async ({ data, context }): Promise<{ ok: true; key: string; item: ApiKeyItem } | { ok: false; error: string }> =>
       // Ключ целиком уходит только в этот ответ: в базе и логах его нет.
-      return { ok: true, key, item: toItem(row as Row) };
-    },
+      insertApiKeyFor(context.supabase, context.userId, data.name),
   );
 
 export const revokeApiKey = createServerFn({ method: "POST" })

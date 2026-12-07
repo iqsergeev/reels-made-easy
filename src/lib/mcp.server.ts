@@ -11,6 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { MCP_RATE_WINDOW_SECONDS, PLANS_URL, UNPACK_URL } from "./api-keys";
 import { planLimitReason } from "./plan-limit";
+import { wwwAuthenticate } from "./mcp-oauth";
 import { isDemoLimitError } from "./demo-limit";
 import { CHANGELOG } from "./changelog";
 import { UPLOAD_MAX } from "./upload-limits";
@@ -440,17 +441,22 @@ export async function handleMcpRequest(
   deps?: { auth?: McpAuth; scope?: (userId: string) => Promise<Scope> },
 ): Promise<Response> {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+  const authorization = request.headers.get("authorization");
+  // Без заголовка сразу 401 со ссылкой на метаданные OAuth: так клиент (Claude, ChatGPT, Grok) запускает вход.
+  if (!authorization) {
+    return json(rpcError(null, -32001, AUTH_TEXT[401]!), 401, { "WWW-Authenticate": wwwAuthenticate() });
+  }
   if (request.method !== "POST") {
     // Сессий и потока событий нет: сервер работает без состояния, только POST.
     return json(rpcError(null, -32000, "Method not allowed: используй POST"), 405, { Allow: "POST, OPTIONS" });
   }
   const auth =
     deps?.auth ?? (async (h: string | null) => (await import("./api-keys.server")).authenticateApiKey(h));
-  const who = await auth(request.headers.get("authorization"));
+  const who = await auth(authorization);
   if (!who.ok) {
     const extra: Record<string, string> =
       who.status === 401
-        ? { "WWW-Authenticate": 'Bearer realm="xreels", error="invalid_token"' }
+        ? { "WWW-Authenticate": wwwAuthenticate("invalid_token") }
         : who.status === 429
           ? { "Retry-After": String(MCP_RATE_WINDOW_SECONDS) }
           : {};

@@ -58,6 +58,12 @@ export function bearerApiKey(header: string | null | undefined): string | null {
   return looksLikeApiKey(m[1]!) ? m[1]! : null;
 }
 
+/** OAuth-токен доступа из заголовка Authorization: Bearer xro_...; иначе null. */
+export function bearerAccessToken(header: string | null | undefined): string | null {
+  const m = /^Bearer\s+(xro_[A-Za-z0-9_-]{43})\s*$/i.exec(header ?? "");
+  return m ? m[1]! : null;
+}
+
 export function cleanKeyName(name: string | null | undefined): string {
   return (name ?? "").replace(/\s+/g, " ").trim().slice(0, API_KEY_NAME_MAX);
 }

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.293",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Раздел «Подключить MCP» в новом виде: вкладки по клиентам, шаги карточками и жёлтая кнопка создания ключа",
+        "Подключение по одному адресу: в окне xReels достаточно вставить ключ или подтвердить вход",
+      ],
+      en: [
+        "«Connect MCP» section redesigned: client tabs, step cards and a yellow button to create a key",
+        "Connect with one address: just paste your key or confirm sign-in in the xReels window",
+      ],
+    },
+  },
+  {
     version: "1.292",
     date: "2026-12-07",
     bullets: {

@@ -27,6 +27,7 @@ const NOINDEX_PREFIXES = [
   "/reset-password",
   "/presentation",
   "/api",
+  "/oauth",
 ] as const;
 
 export function siteUrl(path = "/"): string {
