@@ -1,4 +1,5 @@
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
+import type { OkiActKind } from "@/lib/oki-act";
 import { PASSIVE_EXAMPLES } from "./next-step";
 import { salesFactsRu } from "./oki-sales";
 
@@ -46,7 +47,8 @@ export type HelpCardItem = {
 
 export type HelpAnswer =
   | { kind: "text"; text: string }
-  | { kind: "cards"; summary: string; items: HelpCardItem[]; more: number; calendarDay?: string | null };
+  | { kind: "cards"; summary: string; items: HelpCardItem[]; more: number; calendarDay?: string | null }
+  | { kind: "ask_act"; text: string; action: OkiActKind };
 
 export function isHelpIntent(text: string): boolean {
   const t = text.trim();

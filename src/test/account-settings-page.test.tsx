@@ -24,6 +24,11 @@ vi.mock("@/lib/auth", () => ({
   savedLocale: vi.fn(async () => null),
 }));
 
+vi.mock("@/lib/oki-act.functions", () => ({
+  getOkiActWithoutAsking: vi.fn(async () => ({ enabled: false })),
+  setOkiActWithoutAsking: vi.fn(async () => ({ ok: true })),
+}));
+
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { LangProvider } from "@/lib/i18n";
 import { CURRENT_VERSION } from "@/lib/changelog";
@@ -64,6 +69,8 @@ describe("Account settings (Аккаунт)", () => {
       expect(document.getElementById(settingsAnchor(s))).not.toBeNull();
     }
     expect(screen.getByText("Язык / Language")).toBeInTheDocument();
+    expect(screen.getByLabelText("Делать без спроса")).toBeInTheDocument();
+    expect(screen.getByTestId("oki-act-without-asking")).not.toBeChecked();
     expect(screen.getByText("Почта для входа")).toBeInTheDocument();
     expect(screen.getByText("Документы")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Политика конфиденциальности/ })).toHaveAttribute(

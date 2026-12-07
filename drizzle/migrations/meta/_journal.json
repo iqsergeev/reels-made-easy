@@ -463,6 +463,13 @@
       "when": 1795034000065,
       "tag": "0065_oki_voice_usage",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1795034000066,
+      "tag": "0066_oki_act_without_asking",
+      "breakpoints": true
     }
   ]
 }

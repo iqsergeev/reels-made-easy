@@ -25,6 +25,11 @@ vi.mock("@/lib/auth", () => ({
   savedLocale: vi.fn(async () => null),
 }));
 
+vi.mock("@/lib/oki-act.functions", () => ({
+  getOkiActWithoutAsking: vi.fn(async () => ({ enabled: false })),
+  setOkiActWithoutAsking: vi.fn(async () => ({ ok: true })),
+}));
+
 import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
 import { LangProvider } from "@/lib/i18n";
 

@@ -21,7 +21,7 @@ export function profileAnchor(section: ProfileSection): string {
 }
 
 /** Разделы «Настроек аккаунта» и их якоря: settings-email, settings-password и т.д. */
-export const ACCOUNT_SETTINGS_SECTIONS = ["language", "email", "password", "documents"] as const;
+export const ACCOUNT_SETTINGS_SECTIONS = ["language", "oki", "email", "password", "documents"] as const;
 export type AccountSettingsSection = (typeof ACCOUNT_SETTINGS_SECTIONS)[number];
 
 export function settingsAnchor(section: AccountSettingsSection): string {

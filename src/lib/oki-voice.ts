@@ -2,9 +2,9 @@
  * Настройки голоса OKI и чистый текст для озвучки.
  * Идентификатор голоса и модель хранятся только здесь (сервер читает их при запросе).
  */
-export const OKI_VOICE_ID = "SAz9YHcvj6GT2YYXdXww";
-/** Premade River: нейтральный спокойный информативный голос, подходит куратору. Русский через Flash v2.5. */
-export const OKI_VOICE_LABEL = "River";
+export const OKI_VOICE_ID = "pNInz6obpgDQGcFmaJgB";
+/** Premade Adam: энергичный чёткий мужской голос. Русский через Flash v2.5. */
+export const OKI_VOICE_LABEL = "Adam";
 export const OKI_TTS_MODEL = "eleven_flash_v2_5";
 /** 4 - минимальная задержка первого байта у потоковой озвучки. */
 export const OKI_TTS_STREAM_LATENCY = 4;

@@ -1,0 +1,142 @@
+/**
+ * Когда OKI собирается сделать действие (хуки, сборка, публикация и т.д.),
+ * он сначала спрашивает: сам человек или OKI. Если включено «Делать без спроса» -
+ * действует сразу.
+ */
+export type OkiActKind = "hooks" | "collect" | "publish" | "unpack" | "generic";
+
+export const OKI_ACT_QUESTION_RU = "Хочешь сделать сам, или сделать мне?";
+export const OKI_ACT_QUESTION_EN = "Want to do it yourself, or should I do it?";
+export const OKI_ACT_SELF_RU = "Сделаю сам";
+export const OKI_ACT_OKI_RU = "Сделай ты";
+export const OKI_ACT_SELF_EN = "I'll do it";
+export const OKI_ACT_OKI_EN = "You do it";
+
+export type OkiActChoice = "self" | "oki";
+
+function normalize(text: string): string {
+  return text
+    .trim()
+    .toLowerCase()
+    .replace(/[?!.,!…]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Разбирает ответ на вопрос «сам или я»: текст или голос. */
+export function parseOkiActChoice(text: string): OkiActChoice | null {
+  const t = normalize(text);
+  if (!t) return null;
+  if (
+    t === "сделаю сам" ||
+    t === "сам" ||
+    t === "я сам" ||
+    t === "я сделаю сам" ||
+    t === "разберусь сам" ||
+    t === "сделаю это сам" ||
+    t === OKI_ACT_SELF_EN.toLowerCase() ||
+    t === "i'll do it" ||
+    t === "i will do it" ||
+    t === "myself" ||
+    t === "i'll do it myself"
+  )
+    return "self";
+  if (
+    t === "сделай ты" ||
+    t === "ты" ||
+    t === "сделай за меня" ||
+    t === "сделай мне" ||
+    t === "за меня" ||
+    t === "сделай сам ты" ||
+    t === OKI_ACT_OKI_EN.toLowerCase() ||
+    t === "you do it" ||
+    t === "do it for me" ||
+    t === "you"
+  )
+    return "oki";
+  return null;
+}
+
+/**
+ * Это просьба что-то сделать, а не вопрос «как / что первым».
+ * «Что мне сделать первым?» сюда не попадает.
+ */
+export function detectOkiAction(text: string): OkiActKind | null {
+  const raw = text.trim();
+  if (!raw || parseOkiActChoice(raw)) return null;
+  const t = normalize(raw);
+  if (!t) return null;
+  const asksHow = /^(как |что |чем |где |куда |когда |сколько |какие |какой |какая |зачем |почему |можно ли |подскажи |объясни |how |what |where |when |why |can )/.test(
+    t,
+  );
+  const imperative = /(сделай|собери|напиши|опубликуй|запусти|включи|заполни|проведи|подбери|выложи|запланируй|write |make |build |collect |publish |create |start )/.test(
+    t,
+  );
+  if (asksHow && !imperative) return null;
+
+  if (/(хук|заголовк|\bhook\b|headline)/.test(t) && (imperative || /(напиш|подбер|сдела|собери|write|make)/.test(t)))
+    return "hooks";
+  if (/(опублик|вылож|запланируй|автопилот публикации|\bpublish\b|schedule the|post them)/.test(t)) return "publish";
+  if (
+    /(ролик|\breel\b|видео|подложк)/.test(t) &&
+    (imperative || /(собери|собрать|сгенер|build|collect|create)/.test(t))
+  )
+    return "collect";
+  if (/(распаков|unpack|профиль)/.test(t) && (imperative || /(пройд|заполни|проведи|собери)/.test(t))) return "unpack";
+  if (/^(сделай|сделать мне|собери|напиши|опубликуй|запусти|подбери)\b/.test(t)) return "generic";
+  return null;
+}
+
+export function okiActQuestion(lang: "ru" | "en"): string {
+  return lang === "en" ? OKI_ACT_QUESTION_EN : OKI_ACT_QUESTION_RU;
+}
+
+export function okiActSelfText(kind: OkiActKind, lang: "ru" | "en"): string {
+  if (lang === "en") {
+    if (kind === "hooks")
+      return "Then do this: open the [Workshop](cabinet:studio), pick your clips and tap Collect - each one gets a hook. For sharper hooks, go through [Unpacking](cabinet:unpack) first.";
+    if (kind === "collect")
+      return "Open the [Workshop](cabinet:studio): upload or pick clips, then tap Collect. I'll stay nearby if you get stuck.";
+    if (kind === "publish")
+      return "You can publish from the [Media plan](cabinet:mediaplan) or turn on publishing autopilot in your profile. There you pick what goes out and when.";
+    if (kind === "unpack")
+      return "Open [Unpacking](cabinet:unpack) and answer a few short questions - you can type or speak. That makes hooks and scripts fit you better.";
+    return "Go to the section you need in the cabinet - [Workshop](cabinet:studio), [Unpacking](cabinet:unpack) or [Media plan](cabinet:mediaplan) - and do the steps there. If you get stuck, ask me.";
+  }
+  if (kind === "hooks")
+    return "Тогда так: открой [Цех](cabinet:studio), выбери подложки и нажми «Собрать» - к каждой подложке подберутся хуки. Чтобы они были точнее, сначала пройди [Распаковку](cabinet:unpack).";
+  if (kind === "collect")
+    return "Открой [Цех](cabinet:studio): загрузи или отметь подложки и нажми «Собрать». Если застрянешь - спроси меня.";
+  if (kind === "publish")
+    return "Публиковать можно в [Медиаплане](cabinet:mediaplan) или через автопилот публикации в профиле. Там ты выбираешь, что выходит и когда.";
+  if (kind === "unpack")
+    return "Открой [Распаковку](cabinet:unpack) и ответь на несколько коротких вопросов - текстом или голосом. После этого хуки и сценарии будут точнее под тебя.";
+  return "Зайди в нужный раздел кабинета - [Цех](cabinet:studio), [Распаковку](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
+}
+
+export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
+  if (lang === "en") {
+    if (kind === "hooks")
+      return "Deal, I'll lead. Open the [Workshop](cabinet:studio), mark your clips, and I'll pick a hook for each. If you haven't done [Unpacking](cabinet:unpack) yet, start there - the hooks will be sharper.";
+    if (kind === "collect")
+      return "Deal, I'll lead. Open the [Workshop](cabinet:studio): mark the clips, I'll walk you through Collect so the reels get assembled.";
+    if (kind === "publish")
+      return "Deal, I'll lead. Open the [Media plan](cabinet:mediaplan) - I'll show you what to put in the slots. You can also turn on publishing autopilot in your profile, and I'll keep the queue filled.";
+    if (kind === "unpack")
+      return "Deal, I'll lead. Open [Unpacking](cabinet:unpack) - I'll ask a few short questions, you answer, and I'll use that for hooks and scripts.";
+    return "Deal, I'll lead. Tell me what to start with, or open the [Workshop](cabinet:studio) - I'll guide the next step.";
+  }
+  if (kind === "hooks")
+    return "Договорились, веду я. Открой [Цех](cabinet:studio), отметь подложки - я подберу хук к каждой. Если ещё не проходил [Распаковку](cabinet:unpack), лучше начать с неё: хуки будут точнее.";
+  if (kind === "collect")
+    return "Договорились, веду я. Открой [Цех](cabinet:studio): отметь подложки, и я проведу тебя через «Собрать», чтобы ролики собрались.";
+  if (kind === "publish")
+    return "Договорились, веду я. Открой [Медиаплан](cabinet:mediaplan) - покажу, что поставить в слоты. Можно также включить автопилот публикации в профиле, и я буду поддерживать очередь.";
+  if (kind === "unpack")
+    return "Договорились, веду я. Открой [Распаковку](cabinet:unpack) - я задам несколько коротких вопросов, ты ответишь, и я учту это в хуках и сценариях.";
+  return "Договорились, веду я. Напиши, с чего начать, или открой [Цех](cabinet:studio) - я подскажу следующий шаг.";
+}
+
+export function questionLang(text: string): "ru" | "en" {
+  return /[а-яё]/i.test(text) ? "ru" : "en";
+}
