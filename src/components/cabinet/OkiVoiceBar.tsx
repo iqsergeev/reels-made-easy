@@ -5,12 +5,12 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { LoaderCircle, MessageCircle, Mic, MicOff, Phone, Settings } from "lucide-react";
-import { OKI_AVATAR } from "@/lib/author-unpack";
+import { LoaderCircle, MessageCircle, Mic, MicOff, Phone, Volume2, VolumeX } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { OKI_STT_MAX_SECONDS } from "@/lib/oki-voice";
 import { createMicAnalyser, hookTtsAnalyser, readAnalyserLevel, resumeAudioContext } from "@/lib/oki-voice-analyser";
-import { getOkiAudioElement, stopOkiSpeech, subscribeOkiSpeech, unlockOkiAudio, forceNextOkiAutoplay } from "@/lib/oki-voice-client";
+import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
+import { getOkiAudioElement, readAutoplay, stopOkiSpeech, subscribeAutoplay, subscribeOkiSpeech, unlockOkiAudio, writeAutoplay } from "@/lib/oki-voice-client";
 import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
 import {
   appendOkiTurn,
@@ -25,16 +25,13 @@ import {
   setOkiVoiceLevel,
   subscribeOkiVoiceSession,
   toggleOkiTranscript,
-  toggleOkiVoiceSettings,
   upsertRecordingTurn,
   type OkiCallState,
   type OkiVoiceTurn,
 } from "@/lib/oki-voice-session";
 import { cn } from "@/lib/utils";
-import { OkiAutoplayToggle } from "./OkiVoiceControls";
-import { OkiVoicePicker } from "./OkiVoicePicker";
 
-const WAVE_BARS = 36;
+const WAVE_BARS = 22;
 const SILENCE_MS = 1300;
 const MIN_SPEECH_MS = 550;
 
@@ -67,11 +64,70 @@ function seedLevels(level: number): number[] {
   });
 }
 
+
+function smoothBlobPath(cx: number, cy: number, r: number, t: number, amp: number): string {
+  const n = 8;
+  const pts: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    const wobble =
+      amp *
+      (Math.sin(t * 2.15 + a * 2) * 0.55 + Math.sin(t * 3.05 + a * 3 + 0.4) * 0.28 + Math.sin(t * 1.35 + a + 1.1) * 0.22);
+    pts.push([cx + Math.cos(a) * r * (1 + wobble), cy + Math.sin(a) * r * (1 + wobble) * 1.04]);
+  }
+  let d = `M ${pts[0]![0].toFixed(2)} ${pts[0]![1].toFixed(2)}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n]!;
+    const p1 = pts[i]!;
+    const p2 = pts[(i + 1) % n]!;
+    const p3 = pts[(i + 2) % n]!;
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+  }
+  return `${d} Z`;
+}
+
 function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; level: number; reduce: boolean; label: string }) {
-  const talking = state === "speaking";
-  const listening = state === "listening";
-  const thinking = state === "thinking";
-  const scale = talking && !reduce ? 1 + Math.min(0.12, level * 0.18) : 1;
+  const pathRef = useRef<SVGPathElement>(null);
+  const eyeL = useRef<SVGEllipseElement>(null);
+  const eyeR = useRef<SVGEllipseElement>(null);
+  const levelRef = useRef(level);
+  const stateRef = useRef(state);
+  levelRef.current = level;
+  stateRef.current = state;
+
+  useEffect(() => {
+    let raf = 0;
+    const origin = performance.now();
+    const tick = (now: number) => {
+      const path = pathRef.current;
+      if (!path) return;
+      const st = stateRef.current;
+      const lv = levelRef.current;
+      const t = (now - origin) / 1000;
+      const live = st === "listening" || st === "speaking";
+      const amp = reduce ? 0.012 : live ? 0.055 + Math.min(0.16, lv * 0.22) : st === "thinking" ? 0.03 : 0.016;
+      path.setAttribute("d", smoothBlobPath(16, 16.2, 13.2, t, amp));
+      const eyeH = live && !reduce ? 3.1 + Math.min(1.6, lv * 2.2) : 3.2;
+      const eyeW = live && !reduce ? 2.15 - Math.min(0.35, lv * 0.4) : 2.2;
+      const eyeY = 15.1;
+      if (eyeL.current && eyeR.current) {
+        eyeL.current.setAttribute("ry", eyeH.toFixed(2));
+        eyeR.current.setAttribute("ry", eyeH.toFixed(2));
+        eyeL.current.setAttribute("rx", eyeW.toFixed(2));
+        eyeR.current.setAttribute("rx", eyeW.toFixed(2));
+        eyeL.current.setAttribute("cy", eyeY.toFixed(2));
+        eyeR.current.setAttribute("cy", eyeY.toFixed(2));
+      }
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [reduce]);
+
   return (
     <div
       className="relative size-11 shrink-0"
@@ -79,35 +135,11 @@ function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; l
       data-state={state}
       aria-label={label}
     >
-      {listening && (
-        <span
-          className={cn(
-            "absolute -inset-1 rounded-full border-2 border-white/80",
-            !reduce && "animate-pulse",
-          )}
-          aria-hidden="true"
-        />
-      )}
-      <div
-        className={cn(
-          "relative size-11 overflow-hidden rounded-full bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.12)]",
-          talking && "ring-2 ring-white/70",
-        )}
-        style={{ transform: `scale(${scale})`, transition: reduce ? "none" : "transform 80ms linear" }}
-      >
-        <img src={OKI_AVATAR} alt="" width={44} height={44} className="size-11 object-cover" />
-        {thinking && (
-          <div className="absolute inset-0 flex items-center justify-center gap-1 bg-black/45" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <span
-                key={i}
-                className={cn("size-1.5 rounded-full bg-white", !reduce && "animate-bounce")}
-                style={reduce ? undefined : { animationDelay: `${i * 0.12}s` }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      <svg viewBox="0 0 32 32" width={44} height={44} className="size-11" aria-hidden="true" data-testid="oki-voice-blob">
+        <path ref={pathRef} d={smoothBlobPath(16, 16.2, 13.2, 0, reduce ? 0.01 : 0.02)} fill="#fff" />
+        <ellipse ref={eyeL} cx="12.2" cy="15.1" rx="2.2" ry="3.2" fill="#111" />
+        <ellipse ref={eyeR} cx="19.8" cy="15.1" rx="2.2" ry="3.2" fill="#111" />
+      </svg>
     </div>
   );
 }
@@ -116,31 +148,21 @@ function OkiCallWave({ levels, state, reduce }: { levels: number[]; state: OkiCa
   const idle = state === "idle" || state === "thinking";
   return (
     <div
-      className="flex h-8 min-w-0 flex-1 items-center justify-center gap-[2px] overflow-hidden px-1"
+      className="flex h-8 min-w-0 flex-1 items-center justify-start gap-[2px] overflow-hidden px-1"
       data-testid="oki-voice-wave"
       aria-hidden="true"
     >
       {levels.map((v, i) => {
-        const t = i / (WAVE_BARS - 1);
-        const asDot = t < 0.42;
-        const h = idle && v < 0.08 ? 0.08 : Math.max(0.08, reduce ? Math.min(v, 0.45) : v);
-        if (asDot) {
-          return (
-            <span
-              key={i}
-              className="block shrink-0 rounded-full bg-white/85"
-              style={{ width: 3, height: 3, opacity: 0.25 + h * 0.75, transform: `translateY(${(0.5 - h) * 4}px)` }}
-            />
-          );
-        }
+        const h = idle ? Math.min(v, 0.06) : Math.max(0.06, reduce ? Math.min(v, 0.45) : v);
+        const px = idle ? 2 : Math.round(2 + h * 22);
         return (
           <span
             key={i}
-            className="block w-[3px] shrink-0 rounded-full bg-white"
+            className="block w-[3px] shrink-0 rounded-full bg-[#8e8e93]"
             style={{
-              height: `${Math.round(6 + h * 22)}px`,
-              opacity: 0.55 + h * 0.45,
-              transition: reduce ? "none" : "height 80ms linear",
+              height: `${px}px`,
+              opacity: idle ? 0.55 : 0.65 + h * 0.35,
+              transition: reduce ? "none" : "height 70ms linear, opacity 70ms linear",
             }}
           />
         );
@@ -152,6 +174,7 @@ function OkiCallWave({ levels, state, reduce }: { levels: number[]; state: OkiCa
 function RoundBtn({
   label,
   pressed,
+  expanded,
   onClick,
   danger,
   testId,
@@ -159,6 +182,7 @@ function RoundBtn({
 }: {
   label: string;
   pressed?: boolean;
+  expanded?: boolean;
   onClick: () => void;
   danger?: boolean;
   testId: string;
@@ -170,6 +194,7 @@ function RoundBtn({
       data-testid={testId}
       aria-label={label}
       aria-pressed={pressed}
+      {...(expanded !== undefined ? { "aria-expanded": expanded } : {})}
       onClick={onClick}
       className={cn(
         "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors",
@@ -189,7 +214,7 @@ function TranscriptList({ turns, recordingLabel }: { turns: OkiVoiceTurn[]; reco
   }, [turns]);
   return (
     <div
-      className="max-h-[min(42vh,22rem)] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3 pt-1"
+      className="max-h-[17rem] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3 pt-1"
       data-testid="oki-voice-transcript"
     >
       <div className="flex min-w-0 flex-col gap-2">
@@ -313,8 +338,32 @@ function useVoiceCallEngine() {
         return;
       }
       finalizeRecordingTurn(res.text);
-      forceNextOkiAutoplay();
-      deliverOkiTranscript(res.text);
+      const source = getOkiVoiceSession().source;
+      if (source === "unpack") {
+        deliverOkiTranscript(res.text);
+      } else {
+        const spoken = readAutoplay();
+        const token = `voice-${Date.now()}`;
+        try {
+          const help = await askCabinetHelpMaybeVoice({
+            question: res.text,
+            context: { section: "chat" },
+            voice: spoken,
+            ...(spoken ? { autoPlayToken: token } : {}),
+          });
+          if (help.ok) {
+            const answer = help.answer;
+            const speech =
+              answer.kind === "cards" ? answer.summary : answer.text;
+            if (!spoken && speech.trim()) appendOkiTurn(speech);
+            if (answer.kind !== "text" || help.intent === "hooks") {
+              deliverOkiTranscript(res.text);
+            }
+          }
+        } catch {
+          /* разговор остаётся в панели */
+        }
+      }
     } catch {
       /* ответ не получился - остаёмся в разговоре */
     }
@@ -442,6 +491,7 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const { hangup, toggleMic } = useVoiceCallEngine();
   const [levels, setLevels] = useState(() => seedLevels(0));
   const levelsRef = useRef(levels);
+  const [leaving, setLeaving] = useState(false);
 
   useEffect(() => {
     const next = levelFromRms(levelsRef.current, session.level);
@@ -459,6 +509,22 @@ function CallBarInner({ docked }: { docked: boolean }) {
 
   const label = session.state === "listening" ? t.listening : session.state === "speaking" ? t.speaking : session.state === "thinking" ? t.thinking : t.call;
   const muted = session.muted;
+  const [autoplay, setAutoplay] = useState(false);
+  useEffect(() => {
+    const sync = () => setAutoplay(readAutoplay());
+    sync();
+    return subscribeAutoplay(sync);
+  }, []);
+
+  const requestHangup = () => {
+    if (leaving) return;
+    if (reduce) {
+      hangup();
+      return;
+    }
+    setLeaving(true);
+    window.setTimeout(() => hangup(), 200);
+  };
 
   if (!session.open) return null;
 
@@ -474,28 +540,40 @@ function CallBarInner({ docked }: { docked: boolean }) {
       data-docked={docked ? "true" : "false"}
     >
       <div
-        className="pointer-events-auto w-full min-w-0 max-w-[min(36rem,100%)] overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
+        className={cn(
+          "pointer-events-auto flex w-full min-w-0 max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+          !reduce && "transition-[transform,opacity] duration-200 ease-in",
+          leaving && "scale-75 opacity-0",
+        )}
+        style={{ transformOrigin: "center" }}
         data-testid="oki-voice-bar"
         data-state={session.state}
+        data-leaving={leaving ? "true" : "false"}
         role="region"
         aria-label={label}
       >
-        <div className="flex min-h-[4.25rem] min-w-0 items-center gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3">
+        <div className="flex min-h-[4.25rem] min-w-0 items-center gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3" data-testid="oki-voice-row">
           <OkiCallAvatar state={session.state} level={session.level} reduce={reduce} label={label} />
           <OkiCallWave levels={levels} state={session.state} reduce={reduce} />
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <RoundBtn
-              testId="oki-voice-gear"
-              label={session.settingsOpen ? t.settingsHide : t.settingsShow}
-              pressed={session.settingsOpen}
-              onClick={() => toggleOkiVoiceSettings()}
+              testId="oki-voice-speaker"
+              label={t.autoplay}
+              pressed={autoplay}
+              onClick={() => {
+                const next = !autoplay;
+                void unlockOkiAudio();
+                writeAutoplay(next);
+                setAutoplay(next);
+              }}
             >
-              <Settings className="size-4" aria-hidden="true" />
+              {autoplay ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
             </RoundBtn>
             <RoundBtn
               testId="oki-voice-chat"
               label={session.transcriptOpen ? t.transcriptHide : t.transcriptShow}
               pressed={session.transcriptOpen}
+              expanded={session.transcriptOpen}
               onClick={() => toggleOkiTranscript()}
             >
               <MessageCircle className="size-4" aria-hidden="true" />
@@ -514,18 +592,23 @@ function CallBarInner({ docked }: { docked: boolean }) {
                 <Mic className="size-4" aria-hidden="true" />
               )}
             </RoundBtn>
-            <RoundBtn testId="oki-voice-hangup" label={t.hangup} danger onClick={() => hangup()}>
-              <Phone className="size-4 rotate-[135deg]" aria-hidden="true" />
-            </RoundBtn>
+            <div className="group relative shrink-0">
+              <RoundBtn testId="oki-voice-hangup" label={t.hangup} danger onClick={requestHangup}>
+                <Phone className="size-4 rotate-[135deg]" aria-hidden="true" />
+              </RoundBtn>
+              <span
+                data-testid="oki-voice-hangup-tip"
+                className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 group-hover:block group-focus-within:block"
+              >
+                <span className="absolute -bottom-1 left-1/2 size-2 -translate-x-1/2 rotate-45 bg-black" aria-hidden="true" />
+                <span className="relative block whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg">
+                  {t.hangup}
+                </span>
+              </span>
+            </div>
           </div>
         </div>
-        {session.settingsOpen && (
-          <div className="max-h-[min(52vh,26rem)] overflow-y-auto overflow-x-hidden border-t border-white/10 px-3 py-3" data-testid="oki-voice-settings">
-            <OkiAutoplayToggle className="mb-3 text-white/80" />
-            <OkiVoicePicker compact />
-          </div>
-        )}
-        {session.transcriptOpen && <TranscriptList turns={session.turns} recordingLabel={t.recording} />}
+        {session.transcriptOpen && !leaving && <TranscriptList turns={session.turns} recordingLabel={t.recording} />}
       </div>
     </div>
   );

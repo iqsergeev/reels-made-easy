@@ -39,7 +39,7 @@ async function admin(): Promise<SupabaseClient> {
   return supabaseAdmin as unknown as SupabaseClient;
 }
 
-export type WorkshopScenarioState = { available: boolean; enabled: boolean; unpacked: boolean };
+export type WorkshopScenarioState = { available: boolean; enabled: boolean; unpacked: boolean; samplesOk: boolean };
 
 /** Сценарные открываются после подтверждённого профиля в «Распаковке»; образцы нужны, чтобы тексты можно было написать. */
 export const getWorkshopScenario = createServerFn({ method: "POST" })
@@ -61,9 +61,9 @@ export const getWorkshopScenario = createServerFn({ method: "POST" })
       const enabled = Boolean(
         (profile.data as { workshop_scenario?: boolean } | null)?.workshop_scenario,
       );
-      return { available, enabled: available && enabled, unpacked };
+      return { available, enabled: available && enabled, unpacked, samplesOk };
     } catch {
-      return { available: false, enabled: false, unpacked: false };
+      return { available: false, enabled: false, unpacked: false, samplesOk: false };
     }
   });
 
@@ -151,7 +151,11 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
     z
-      .object({ items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX), brief: briefSchema })
+      .object({
+        items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX),
+        brief: briefSchema,
+        allowUnbound: z.boolean().optional(),
+      })
       .parse(d),
   )
   .handler(async ({ data, context }): Promise<ScenarioDraftsResult> => {
@@ -159,14 +163,17 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     if (data.items.some((it) => !it.path.startsWith(`${userId}/`) || it.path.includes(".."))) {
       return { ok: false, error: "Не удалось подтвердить владельца подложки." };
     }
-    const { requireUnpack } = await import("./unpack.server");
-    const blocked = await requireUnpack(userId, data.brief.lang);
-    if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
-    const author = await import("./author-unpack.server")
-      .then((m) => m.loadConfirmedAuthorProfile(userId))
-      .catch(() => null);
-    if (!author) {
-      return { ok: false, error: unpackScenarioError(data.brief.lang), unpackRequired: true };
+    const unbound = data.allowUnbound === true;
+    if (!unbound) {
+      const { requireUnpack } = await import("./unpack.server");
+      const blocked = await requireUnpack(userId, data.brief.lang);
+      if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
+      const author = await import("./author-unpack.server")
+        .then((m) => m.loadConfirmedAuthorProfile(userId))
+        .catch(() => null);
+      if (!author) {
+        return { ok: false, error: unpackScenarioError(data.brief.lang), unpackRequired: true };
+      }
     }
     const db = await admin();
     const { count } = await db
@@ -194,6 +201,11 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       );
       return { ok: false, error: GENERATE_ERROR };
     }
+    const disclaimer = unbound
+      ? data.brief.lang === "en"
+        ? "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking."
+        : "Сценарии собраны просто так, без привязки к нише. Чтобы ролики были под твою нишу - пройди «Распаковку»."
+      : "";
     const rows = data.items.map((it, i) => ({
       user_id: userId,
       object_path: it.path,
@@ -201,7 +213,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       file_size: it.size,
       content_type: it.contentType,
       hook_text: joinScenarioText(items[i]!.paragraphs),
-      caption: items[i]!.caption,
+      caption: disclaimer ? (items[i]!.caption ? `${disclaimer} ${items[i]!.caption}` : disclaimer) : items[i]!.caption,
       code_word: "",
       code_word_reward: "",
       reel_style: "scenario",

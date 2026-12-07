@@ -67,6 +67,7 @@ import {
   type WorkshopSaveCaption,
 } from "./WorkshopReelsList";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
+import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
 
 /**
  * «Цех» - заготовки, которые ещё не собраны (0054): подложка, текст на видео, описание,
@@ -84,6 +85,8 @@ export function WorkshopDrafts({
   onOpenUnpack,
   backingsSlot,
   selected,
+  useAllBackings = false,
+  onUseAllBackings,
   onMade,
   batches = [],
   items = [],
@@ -111,6 +114,9 @@ export function WorkshopDrafts({
   backingsSlot?: ReactNode;
   /** Отмеченные подложки - из них шаг 2 делает заготовки. */
   selected: readonly ReachBacking[];
+  /** Тумблер «Сделать со всеми подложками». */
+  useAllBackings?: boolean;
+  onUseAllBackings?: ((on: boolean) => void) | undefined;
   /** Заготовки сделаны - снять отметки с подложек, из которых они собраны (пути подложек). */
   onMade?: ((paths: string[]) => void) | undefined;
   /** Сколько роликов ещё доступно в демо; без значения - подписка, лимит только технический. */
@@ -178,6 +184,7 @@ export function WorkshopDrafts({
   const [scenarioAvailable, setScenarioAvailable] = useState(false);
   const [scenarioUnpacked, setScenarioUnpacked] = useState(false);
   const [scenarioOn, setScenarioOn] = useState(false);
+  const [scenarioUnbound, setScenarioUnbound] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Подобрать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
 
@@ -186,9 +193,11 @@ export function WorkshopDrafts({
     loadScenario()
       .then((res) => {
         if (!alive) return;
-        setScenarioAvailable(res.available);
+        const unbound = readScenarioUnbound() && res.samplesOk;
+        setScenarioUnbound(unbound && !res.unpacked);
+        setScenarioAvailable(res.available || unbound);
         setScenarioUnpacked(res.unpacked);
-        setScenarioOn(res.available && res.enabled);
+        setScenarioOn((res.available || unbound) && (res.enabled || unbound));
       })
       .catch(() => undefined);
     return () => {
@@ -403,6 +412,7 @@ export function WorkshopDrafts({
           contentType: b.contentType,
         })),
         brief: scenarioBriefInput(brief, lang),
+        ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound()) ? { allowUnbound: true } : {}),
       },
     });
     if (!res.ok) return { error: res.error, drafts: [] };
@@ -599,7 +609,18 @@ export function WorkshopDrafts({
           testId="workshop-step-1"
           aside={selected.length > 0 ? f.selected(selected.length) : undefined}
         >
-          <p className="text-sm text-muted-foreground">{f.step1Hint}</p>
+          <p className="text-sm text-muted-foreground">{useAllBackings ? f.useAllBackingsHint : f.step1Hint}</p>
+          {onUseAllBackings ? (
+            <label className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2" data-testid="workshop-use-all">
+              <Switch
+                checked={useAllBackings}
+                onCheckedChange={onUseAllBackings}
+                aria-label={f.useAllBackings}
+                className="data-[state=checked]:bg-brand"
+              />
+              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
+            </label>
+          ) : null}
           <div className="mt-3 min-w-0">{backingsSlot}</div>
         </StepCard>
 
@@ -634,20 +655,42 @@ export function WorkshopDrafts({
           </div>
           {!scenarioUnpacked && (
             <div
-              className="mt-2 flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center"
+              className="mt-2 flex min-w-0 flex-col gap-2"
               data-testid="workshop-scenario-unpack"
             >
-              <p className="min-w-0 text-xs text-muted-foreground">{f.typeScenarioNeedUnpack}</p>
-              {onOpenUnpack ? (
-                <button
-                  type="button"
-                  className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
-                  onClick={onOpenUnpack}
-                  data-testid="workshop-open-unpack"
-                >
-                  {f.toUnpack}
-                </button>
-              ) : null}
+              {scenarioUnbound ? (
+                <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-scenario-unbound-note">
+                  {f.typeScenarioUnbound}
+                </p>
+              ) : (
+                <p className="min-w-0 text-xs text-muted-foreground">{f.typeScenarioNeedUnpack}</p>
+              )}
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                {onOpenUnpack ? (
+                  <button
+                    type="button"
+                    className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
+                    onClick={onOpenUnpack}
+                    data-testid="workshop-open-unpack"
+                  >
+                    {f.toUnpack}
+                  </button>
+                ) : null}
+                {!scenarioUnbound ? (
+                  <button
+                    type="button"
+                    className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
+                    onClick={() => {
+                      writeScenarioUnbound(true);
+                      setScenarioUnbound(true);
+                      setScenarioAvailable(true);
+                    }}
+                    data-testid="workshop-assemble-unbound"
+                  >
+                    {f.assembleUnbound}
+                  </button>
+                ) : null}
+              </div>
             </div>
           )}
         </StepCard>

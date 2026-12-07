@@ -196,10 +196,8 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 7");
     expect(screen.getByTestId("unpack-skip")).toHaveTextContent("Пропустить");
     expect(screen.getByTestId("unpack-progress-bar")).toBeTruthy();
-    const autoplay = screen.getByTestId("oki-autoplay");
-    expect(autoplay.tagName).toBe("BUTTON");
-    expect(autoplay.getAttribute("aria-label")).toBe("Озвучивать ответы OKI");
-    expect(autoplay.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("oki-autoplay")).toBeNull();
+    expect(screen.queryByTestId("oki-speak")).toBeNull();
     expect(screen.getByTestId("oki-talk").tagName).toBe("BUTTON");
     expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Поговорить с OKI");
     expect(screen.getByTestId("unpack-composer").textContent).not.toMatch(/—/);

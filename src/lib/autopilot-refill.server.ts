@@ -223,19 +223,35 @@ export async function refillAutopilotUser(userId: string): Promise<AutopilotUser
 
 export async function refillAllAutopilotUsers(limit = AUTOPILOT_REFILL_MAX_USERS): Promise<AutopilotRefillReport> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
+  type AutopilotRow = { user_id?: string | null; autopilot_auto_publish?: boolean | null };
+  let data: AutopilotRow[] | null = null;
+  const listed = await supabaseAdmin
     .from("profiles")
-    .select("user_id, gallery_autopilot")
+    .select("user_id, gallery_autopilot, autopilot_auto_publish")
     .eq("gallery_autopilot", true)
     .limit(Math.max(1, Math.min(100, limit)));
-  if (error) {
-    if (isMissingColumn(error)) return { ok: true, users: 0, queued: 0, placed: 0, scheduled: 0, paymentSkipped: 0, results: [] };
-    console.error("autopilot refill list failed", error.message);
+  if (listed.error && isMissingColumn(listed.error)) {
+    const fallback = await supabaseAdmin
+      .from("profiles")
+      .select("user_id, gallery_autopilot")
+      .eq("gallery_autopilot", true)
+      .limit(Math.max(1, Math.min(100, limit)));
+    if (fallback.error) {
+      if (isMissingColumn(fallback.error)) return { ok: true, users: 0, queued: 0, placed: 0, scheduled: 0, paymentSkipped: 0, results: [] };
+      console.error("autopilot refill list failed", fallback.error.message);
+      throw new Error("Could not list autopilot users");
+    }
+    data = (fallback.data ?? []) as unknown as AutopilotRow[];
+  } else if (listed.error) {
+    console.error("autopilot refill list failed", listed.error.message);
     throw new Error("Could not list autopilot users");
+  } else {
+    data = (listed.data ?? []) as unknown as AutopilotRow[];
   }
   const results: AutopilotUserRefill[] = [];
   for (const row of data ?? []) {
     if (!row.user_id) continue;
+    if (row.autopilot_auto_publish === false) continue;
     try {
       results.push(await refillAutopilotUser(row.user_id));
     } catch (err) {

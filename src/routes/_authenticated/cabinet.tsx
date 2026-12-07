@@ -134,6 +134,8 @@ import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autopilot.functions";
+import { getAutopilotFlags, setAutopilotFlags } from "@/lib/autopilot-flags.functions";
+import { DEFAULT_AUTOPILOT_FLAGS, type AutopilotFlags } from "@/lib/autopilot-flags";
 import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
 import type { StatsPeriod } from "@/lib/stats";
@@ -315,6 +317,7 @@ function CabinetPage() {
   /** В чате нажали «Создать видео» без распаковки: показываем карточку с кнопкой. */
   const [chatUnpackGate, setChatUnpackGate] = useState(false);
   const [galleryAutopilotPersistable, setGalleryAutopilotPersistable] = useState(false);
+  const [autopilotFlags, setAutopilotFlagsState] = useState<AutopilotFlags>(DEFAULT_AUTOPILOT_FLAGS);
   /** Автопилот открыт (распаковка, первые ролики, этап оплаты). Пока нет - переключатель выключен и недоступен. */
   const [autopilotUnlocked, setAutopilotUnlocked] = useState(false);
   const [tomorrowReady, setTomorrowReady] = useState(0);
@@ -533,6 +536,8 @@ function CabinetPage() {
   const loadBatchStatuses = useServerFn(getBatchStatuses);
   const syncPublications = useServerFn(syncCabinetPublications);
   const saveAutopilot = useServerFn(setGalleryAutopilot);
+  const readAutopilotFlags = useServerFn(getAutopilotFlags);
+  const writeAutopilotFlags = useServerFn(setAutopilotFlags);
   const resumeAutopilot = useServerFn(resumeGalleryAutopilot);
   const storeCodeWord = useServerFn(saveCodeWord);
   const storeBrief = useServerFn(saveBrief);
@@ -1444,6 +1449,9 @@ function CabinetPage() {
         setCalendarRewardEditable(st.calendarRewardEditable);
         setGalleryAutopilotOn(Boolean(st.galleryAutopilot));
         setGalleryAutopilotPersistable(Boolean(st.galleryAutopilotPersistable));
+        void readAutopilotFlags()
+          .then((f) => setAutopilotFlagsState(f))
+          .catch(() => undefined);
         setAutopilotUnlocked(Boolean(st.autopilotUnlocked));
         setTomorrowReady(st.tomorrowReady ?? 0);
         setTomorrowNeeded(st.tomorrowNeeded ?? 0);
@@ -1834,7 +1842,6 @@ function CabinetPage() {
   const openProfile = (section: ProfileTarget | null = null) => {
     if (section === "plan") return openSubscription();
     if (section === "autopilot") {
-      setAutopilotSheet(true);
       return;
     }
     if (section === "niche") {
@@ -2350,9 +2357,17 @@ function CabinetPage() {
                           <AutopilotHeaderToggle
                             state={autopilotPanel}
                             onToggle={autopilotPanel.onToggle}
-                            onOpen={() => setAutopilotSheet(true)}
                             onOpenPlan={openSubscription}
                             showLockedHint
+                            flags={autopilotFlags}
+                            onFlagsChange={(next) => {
+                              setAutopilotFlagsState(next);
+                              void writeAutopilotFlags({ data: next })
+                                .then((res) => {
+                                  if (res.ok) setAutopilotFlagsState({ acceptBackings: res.acceptBackings, autoPublish: res.autoPublish });
+                                })
+                                .catch(() => undefined);
+                            }}
                             className="px-2"
                           />
                         ) : null}
@@ -2678,6 +2693,8 @@ function CabinetPage() {
                           backings={backingStore.backings}
                           backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}
                           selected={backingStore.selected}
+                          useAllBackings={backingStore.useAllBackings}
+                          onUseAllBackings={backingStore.setUseAllBackings}
                           onMade={(paths) => paths.forEach((path) => backingStore.toggle(path))}
                           brief={brief}
                           activeBatches={activeBatches.length}

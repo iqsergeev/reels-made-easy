@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AutopilotPanel } from "@/components/cabinet/AutopilotPanel";
+import { ReelsModeToggle } from "@/components/cabinet/ReelsModeToggle";
 import { ReelsModeApiContext } from "@/components/cabinet/reels-mode-context";
 import { LangProvider } from "@/lib/i18n";
 import type { InstagramReelsModeApi } from "@/lib/instagram-trial";
@@ -11,16 +12,7 @@ function renderWith(api: InstagramReelsModeApi | null) {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <ReelsModeApiContext.Provider value={api}>
-        <AutopilotPanel
-          state={{
-            enabled: true,
-            available: true,
-            tomorrowReady: 0,
-            tomorrowNeeded: 0,
-            shortage: false,
-          }}
-          onToggle={() => {}}
-        />
+        <ReelsModeToggle />
       </ReelsModeApiContext.Provider>
     </LangProvider>,
   );
@@ -67,5 +59,28 @@ describe("ReelsModeToggle рядом с автопилотом", () => {
   it("is hidden without the saved setting", () => {
     renderWith(null);
     expect(screen.queryByTestId("reels-mode-toggle")).toBeNull();
+  });
+
+  it("is no longer shown inside the autopilot panel", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ReelsModeApiContext.Provider
+          value={{ value: { mode: "feed", graduation: "SS_PERFORMANCE" }, editable: true, save: vi.fn(async () => ({ ok: true })) }}
+        >
+          <AutopilotPanel
+            state={{
+              enabled: true,
+              available: true,
+              tomorrowReady: 0,
+              tomorrowNeeded: 0,
+              shortage: false,
+            }}
+            onToggle={() => {}}
+          />
+        </ReelsModeApiContext.Provider>
+      </LangProvider>,
+    );
+    expect(screen.queryByTestId("reels-mode-toggle")).toBeNull();
+    expect(screen.queryByRole("switch", { name: /Режим Reels/ })).toBeNull();
   });
 });

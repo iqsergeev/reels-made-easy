@@ -72,22 +72,21 @@ describe("панель голоса OKI", () => {
     expect(screen.getByTestId("oki-voice-recording").textContent).toBe("Записываю…");
   });
 
-  it("шестерёнка открывает выбор голоса с кнопкой «Послушать»", () => {
+  it("в пилюле капля-аватар, динамик вместо шестерёнки и подсказка «Завершить разговор»", () => {
     applyOkiVoicePreview({ open: true, state: "idle", transcriptOpen: false, settingsOpen: false, turns: [] });
     wrap();
-    fireEvent.click(screen.getByTestId("oki-voice-gear"));
-    expect(screen.getByTestId("oki-voice-settings")).toBeTruthy();
-    expect(screen.getByTestId("oki-voice-picker")).toBeTruthy();
-    expect(screen.getAllByText("Послушать").length).toBeGreaterThanOrEqual(4);
-    expect(screen.getAllByText("Спокойный").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Энергичный").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("oki-voice-blob")).toBeTruthy();
+    expect(screen.queryByTestId("oki-voice-gear")).toBeNull();
+    expect(screen.getByTestId("oki-voice-speaker")).toBeTruthy();
+    expect(screen.getByTestId("oki-voice-hangup-tip").textContent).toContain("Завершить разговор");
   });
 
-  it("крестик звонка закрывает панель", () => {
+  it("крестик звонка закрывает панель", async () => {
     applyOkiVoicePreview({ open: true, state: "idle", turns: [] });
     wrap();
     fireEvent.click(screen.getByTestId("oki-voice-hangup"));
-    expect(screen.queryByTestId("oki-voice-bar")).toBeNull();
+    expect(screen.getByTestId("oki-voice-bar")).toHaveAttribute("data-leaving", "true");
+    await waitFor(() => expect(screen.queryByTestId("oki-voice-bar")).toBeNull());
   });
 
   it("сказанное уходит на распознавание: запись не обрывается до последнего куска", async () => {
@@ -157,5 +156,48 @@ describe("панель голоса OKI", () => {
     expect(root.getAttribute("data-docked")).toBe("false");
     expect(root.className).toMatch(/top-\[/);
     expect(root.className).not.toMatch(/bottom-/);
+  });
+
+  it("кнопка динамика включает и выключает озвучку, в выключенном состоянии иконка перечёркнута", () => {
+    applyOkiVoicePreview({ open: true, state: "idle", turns: [] });
+    wrap();
+    const btn = screen.getByTestId("oki-voice-speaker");
+    expect(btn.getAttribute("aria-label")).toBe("Озвучивать ответы OKI");
+    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    expect(btn.querySelector("svg.lucide-volume-x, svg.lucide-volume-off, [data-lucide=volume-x]")).toBeTruthy();
+    fireEvent.click(btn);
+    expect(btn.getAttribute("aria-pressed")).toBe("true");
+    expect(btn.querySelector("svg.lucide-volume-2, [data-lucide=volume-2]")).toBeTruthy();
+    fireEvent.click(btn);
+    expect(btn.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("кнопка «Чат» раскрывает переписку вниз под строкой кнопок, повторное нажатие закрывает", () => {
+    applyOkiVoicePreview({
+      open: true,
+      state: "listening",
+      transcriptOpen: false,
+      turns: [
+        { id: "u1", role: "user", text: "Принял" },
+        { id: "r1", role: "user", text: "", recording: true },
+      ],
+    });
+    wrap();
+    const chat = screen.getByTestId("oki-voice-chat");
+    expect(screen.queryByTestId("oki-voice-transcript")).toBeNull();
+    expect(chat.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(chat);
+    const transcript = screen.getByTestId("oki-voice-transcript");
+    expect(transcript).toBeTruthy();
+    expect(chat.getAttribute("aria-expanded")).toBe("true");
+    expect(transcript.textContent).toContain("Принял");
+    const row = screen.getByTestId("oki-voice-row");
+    expect(row.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rowBox = row.getBoundingClientRect();
+    const trBox = transcript.getBoundingClientRect();
+    expect(trBox.top).toBeGreaterThanOrEqual(rowBox.bottom - 1);
+    fireEvent.click(chat);
+    expect(screen.queryByTestId("oki-voice-transcript")).toBeNull();
+    expect(chat.getAttribute("aria-expanded")).toBe("false");
   });
 });
