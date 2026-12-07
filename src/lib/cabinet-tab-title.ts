@@ -11,6 +11,7 @@ type TitleDict = {
     keywords: string;
     socials: string;
     stats: string;
+    modules: string;
     settings: string;
     subscription: string;
     invite: string;
@@ -45,6 +46,8 @@ export function cabinetSectionLabel(
       return t.nav.socials;
     case "stats":
       return t.nav.stats;
+    case "modules":
+      return t.nav.modules;
     case "settings":
       return t.nav.settings;
     case "subscription":

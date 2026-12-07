@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.310",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Новый раздел «Модули» в меню, рядом с «Подключить MCP»: публикация, голос и аватар. Подключение своим ключом, оплата отдельно, пока «Скоро»",
+        "Те же модули есть в настройках кабинета",
+      ],
+      en: [
+        "New «Modules» section in the menu, next to «Connect MCP»: publishing, voice and avatar. Connect with your own key, billed separately, «Soon» for now",
+        "The same modules are in the cabinet settings",
+      ],
+    },
+  },
+  {
     version: "1.309",
     date: "2026-12-07",
     bullets: {

@@ -34,7 +34,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2, Sparkles, Plug
+  Wand2, Sparkles, Plug, Blocks
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
@@ -232,6 +232,7 @@ const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSett
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
 const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "McpConnect");
+const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
 const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
@@ -1790,7 +1791,8 @@ function CabinetPage() {
       next === "chat" ||
       next === "keywords" ||
       next === "socials" ||
-      next === "mcp"
+      next === "mcp" ||
+      next === "modules"
         ? next === "socials" && opts?.billing
           ? "billing"
           : next
@@ -1942,6 +1944,7 @@ function CabinetPage() {
     }
     else if (id === "keywords") go("keywords");
     else if (id === "mcp") go("mcp");
+    else if (id === "modules") go("modules");
     else if (id === "subscription") {
       openSubscription();
       return;
@@ -2232,7 +2235,8 @@ function CabinetPage() {
           cur === "niche" ||
           cur === "keywords" ||
           cur === "socials" ||
-          cur === "mcp"
+          cur === "mcp" ||
+          cur === "modules"
             ? "start"
             : cur,
         );
@@ -2341,6 +2345,17 @@ function CabinetPage() {
       active: screen === "mcp",
       onSelect: () => {
         go("mcp");
+        window.scrollTo({ top: 0 });
+      },
+      group: t.nav.settings,
+    },
+    {
+      id: "modules",
+      label: t.nav.modules,
+      icon: Blocks,
+      active: screen === "modules",
+      onSelect: () => {
+        go("modules");
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,
@@ -3075,6 +3090,10 @@ function CabinetPage() {
 
                       {loaded && screen === "mcp" && (
                         <Suspense fallback={<SectionLoading />}><McpConnect /></Suspense>
+                      )}
+
+                      {loaded && screen === "modules" && (
+                        <Suspense fallback={<SectionLoading />}><ModulesSection /></Suspense>
                       )}
 
                       {loaded && screen === "keywords" && (

@@ -1,0 +1,53 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { LangProvider } from "@/lib/i18n";
+import { ModulesSection, SettingsModulesBlock } from "@/components/cabinet/ModulesList";
+import { parseCabinetSection } from "@/lib/cabinet-section";
+import { resolveChatSectionId } from "@/lib/cabinet-chat-links";
+
+afterEach(cleanup);
+
+const NAMES = ["Zernio", "ElevenLabs", "HeyGen"];
+
+describe("раздел «Модули»", () => {
+  it("?section=modules открывает раздел «Модули», ссылка из чата тоже", () => {
+    expect(parseCabinetSection("?section=modules")).toBe("modules");
+    expect(resolveChatSectionId("modules")).toBe("modules");
+  });
+
+  it("раздел и настройки показывают одни и те же три модуля «Скоро» с неактивными ключом и кнопкой", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ModulesSection />
+        <SettingsModulesBlock />
+      </LangProvider>,
+    );
+    const section = screen.getByTestId("modules-section");
+    const settings = screen.getByTestId("settings-modules");
+    for (const root of [section, settings]) {
+      const cards = within(root).getAllByTestId(/^module-card-/);
+      expect(cards).toHaveLength(3);
+      expect(cards.map((c) => c.getAttribute("data-module"))).toEqual([
+        "zernio",
+        "elevenlabs",
+        "heygen",
+      ]);
+      for (const name of NAMES) expect(within(root).getByText(name)).toBeInTheDocument();
+      expect(within(root).getAllByText("Скоро")).toHaveLength(3);
+      expect(within(root).getAllByText("Оплата сервиса отдельно")).toHaveLength(3);
+      for (const input of within(root).getAllByPlaceholderText("Вставь сюда свой ключ"))
+        expect(input).toBeDisabled();
+      for (const btn of within(root).getAllByRole("button", { name: "Подключить" }))
+        expect(btn).toBeDisabled();
+    }
+  });
+
+  it("тексты без длинного тире", () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ModulesSection />
+      </LangProvider>,
+    );
+    expect(screen.getByTestId("modules-section").textContent).not.toContain("—");
+  });
+});
