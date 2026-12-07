@@ -126,3 +126,12 @@ describe("голосовой ответ OKI", () => {
     expect(OKI_VOICE_HELP_MODEL).toMatch(/mini/);
   });
 });
+
+describe("голосовой поток без длинного тире", () => {
+  it("первая фраза и промежуточный текст проходят через sanitizeDashes", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/lib/cabinet-help.functions.ts", "utf8");
+    expect(src).toContain('emit({ type: "sentence", text: sanitizeDashes(first) })');
+    expect(src).toContain('emit({ type: "delta", text: sanitizeDashes(full) })');
+  });
+});
