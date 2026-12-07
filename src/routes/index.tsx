@@ -137,16 +137,11 @@ function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 pb-8 pt-12">
-        <div className="mx-auto max-w-3xl text-center">
-          <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{c.demoHeading}</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {c.demoLead}
-          </p>
-        </div>
-      </section>
-
       <section className="assembly-screen" data-assembly-screen="1">
+        <div className="assembly-intro">
+          <h2>{c.demoHeading}</h2>
+          <p>{c.demoLead}</p>
+        </div>
         <AssemblyDemo />
       </section>
 
@@ -500,8 +495,7 @@ function Landing() {
         </Accordion>
       </section>
 
-      {/* Buy + подвал: один последний экран, чтобы финальный CTA и плашка не спорили. */}
-      <div className="landing-snap-end">
+      {/* Финальный CTA прищёлкивается к началу экрана, подвал идёт следом без своего snap. */}
       <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16">
         <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
           <div className="min-w-0">
@@ -592,7 +586,6 @@ function Landing() {
           © {new Date().getFullYear()} by Sergeev · {c.brand}
         </p>
       </footer>
-      </div>
       <StickyPaymentButton />
     </div>
   );

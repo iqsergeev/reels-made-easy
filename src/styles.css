@@ -245,23 +245,23 @@
 /* Главная: пролистывание секций как на /presentation (CSS scroll-snap, proximity).
    Скролл остаётся у документа, не во внутреннем fixed-контейнере: так в iPhone
    Safari нет скачков и не ломается вертикальная прокрутка.
-   Высокие блоки (FAQ, длинные списки, финальный экран с формой и подвалом)
-   не обрезаются: только min-height, без max-height. */
+   На весь экран тянем только герой, сборку и «Весь кабинет». Остальные блоки
+   своей высоты: короткие не оставляют пустоту, высокие (галерея, OKI, FAQ,
+   форма) не обрезаются. Подвал без snap - идёт следом за финальным CTA. */
 html[data-landing] {
   scroll-snap-type: y proximity;
   scroll-behavior: auto;
 }
-.cinematic-site > section,
-.cinematic-site > footer,
-.cinematic-site > .landing-snap-end {
+.cinematic-site > section:not(#buy) {
   scroll-snap-align: start;
   box-sizing: border-box;
 }
-.cinematic-site > section:not(.cinematic-hero):not(.assembly-screen),
-.cinematic-site > footer,
-.cinematic-site > .landing-snap-end {
-  min-height: 100vh;
-  min-height: 100svh;
+.cinematic-site > #buy {
+  scroll-snap-align: start;
+  box-sizing: border-box;
+}
+.cinematic-site > footer {
+  scroll-snap-align: none;
 }
 .cinematic-hero {
   --foreground: oklch(0.97 0.004 80);
@@ -417,11 +417,47 @@ html[data-landing] {
   width: 100%;
   max-width: 100%;
   min-height: 100svh;
+  height: 100svh;
+  max-height: 100svh;
   padding-top: var(--landing-header-height);
   padding-bottom: var(--landing-cta-height);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   overflow-x: hidden;
+}
+.assembly-screen .assembly-intro {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0.35rem 1.25rem 0.4rem;
+  text-align: center;
+}
+.assembly-screen .assembly-intro h2 {
+  font-size: clamp(1.15rem, 1.6vw + 0.7rem, 1.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.assembly-screen .assembly-intro p {
+  margin: 0.3rem auto 0;
+  max-width: 40rem;
+  font-size: clamp(0.8rem, 0.4vw + 0.7rem, 0.95rem);
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+@media (max-width: 639px) {
+  .assembly-screen .assembly-intro {
+    padding: 0.2rem 1rem 0.3rem;
+  }
+  .assembly-screen .assembly-intro h2 {
+    font-size: 1.15rem;
+  }
+  .assembly-screen .assembly-intro p {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
 }
 .assembly-screen .assembly-demo {
   flex: 1 1 auto;

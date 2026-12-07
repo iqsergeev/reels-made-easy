@@ -8,6 +8,7 @@ describe("landing snap scrolling and sticky CTA", () => {
   const controls = readFileSync("src/components/landing/PageControls.tsx", "utf8");
   const snap = styles.split("html[data-landing]")[1]?.split(".cinematic-hero {")[0] ?? "";
   const hero = styles.split(".cinematic-hero {")[1]?.split(":root[data-theme=\"light\"] .cinematic-hero")[0] ?? "";
+  const assembly = styles.split(".assembly-screen {")[1]?.split(".assembly-screen .assembly-demo {")[0] ?? "";
 
   it("uses the same CSS proximity snap as /presentation on the document, not a fixed inner scroller", () => {
     expect(styles).toContain("html[data-landing]");
@@ -18,27 +19,40 @@ describe("landing snap scrolling and sticky CTA", () => {
     expect(index).not.toMatch(/position:\s*fixed[\s\S]{0,80}xp-deck/);
   });
 
-  it("gives regular sections a 100svh min height with a 100vh fallback and does not clip tall blocks", () => {
-    expect(styles).toContain(".cinematic-site > .landing-snap-end");
-    expect(snap).toContain("min-height: 100vh");
-    expect(snap).toContain("min-height: 100svh");
-    expect(snap).not.toContain("max-height");
-    // Hero base rule stays on 100svh only: 100vh shifts the page on iOS. Fallback lives in the mobile query.
-    expect(hero).toContain("min-height: 100svh");
-    expect(hero).not.toContain("min-height: 100vh");
-    expect(hero).not.toContain("min-height: 100dvh");
+  it("puts the demo heading inside the assembly screen and keeps that screen to one viewport", () => {
+    expect(index).toContain('className="assembly-intro"');
+    expect(index).toMatch(/<section className="assembly-screen"[\s\S]*?assembly-intro[\s\S]*?<AssemblyDemo \/>/);
+    expect(index).not.toMatch(/<section className="mx-auto max-w-6xl px-5 pb-8 pt-12">[\s\S]*?{c\.demoHeading}/);
+    expect(assembly).toContain("min-height: 100svh");
+    expect(assembly).toContain("max-height: 100svh");
+    expect(assembly).toContain(".assembly-intro");
+    expect(assembly).not.toContain("min-height: 100vh");
+  });
+
+  it("does not stretch short sections to a full empty screen, and lets the footer follow the final CTA", () => {
+    expect(snap).not.toContain("landing-snap-end");
+    expect(index).not.toContain("landing-snap-end");
+    expect(snap).toContain(".cinematic-site > footer");
+    expect(snap).toContain("scroll-snap-align: none");
+    expect(snap).toContain(".cinematic-site > #buy");
+    expect(snap).toContain("scroll-snap-align: start");
+    // No blanket min-height on every section: only designed full-screens fill the viewport.
+    const blanket = styles.split(".cinematic-site > section:not(.cinematic-hero):not(.assembly-screen)")[1]?.slice(0, 200) ?? "";
+    expect(blanket).not.toContain("min-height: 100svh");
   });
 
   it("does not reserve space under the hero for the hidden first-screen sticky button", () => {
     expect(hero).toContain("padding-bottom: env(safe-area-inset-bottom, 0px)");
     expect(hero).not.toContain("padding-bottom: var(--landing-cta-height)");
+    expect(hero).toContain("min-height: 100svh");
+    expect(hero).not.toContain("min-height: 100vh");
+    expect(hero).not.toContain("min-height: 100dvh");
   });
 
   it("hides the sticky bar by default and watches both main CTAs", () => {
     expect(index).toContain('id="hero-start-button"');
     expect(index).toContain('id="form-payment-button"');
-    expect(index).toContain('className="landing-snap-end"');
-    expect(controls).toContain('useState(false)');
+    expect(controls).toContain("useState(false)");
     expect(controls).toContain("hero-start-button");
     expect(controls).toContain("form-payment-button");
     expect(controls).toContain("IntersectionObserver");
