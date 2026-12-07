@@ -435,7 +435,7 @@ function useVoiceCallEngine() {
   };
 }
 
-function CallBarInner() {
+function CallBarInner({ docked }: { docked: boolean }) {
   const t = useT().okiVoice;
   const session = useSession();
   const reduce = usePrefersReducedMotion();
@@ -464,11 +464,17 @@ function CallBarInner() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[90] flex justify-center px-2"
+      className={cn(
+        "pointer-events-none z-[90] flex w-full min-w-0 justify-center overflow-x-hidden px-2",
+        docked
+          ? "relative shrink-0 pb-2 pt-2 lg:pt-[max(0.5rem,env(safe-area-inset-top))]"
+          : "fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] ",
+      )}
       data-testid="oki-voice-bar-root"
+      data-docked={docked ? "true" : "false"}
     >
       <div
-        className="pointer-events-auto w-full min-w-0 max-w-[min(36rem,calc(100vw-1rem))] overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
+        className="pointer-events-auto w-full min-w-0 max-w-[min(36rem,100%)] overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
         data-testid="oki-voice-bar"
         data-state={session.state}
         role="region"
@@ -529,17 +535,20 @@ let barMounts = 0;
 
 /** Один портал на кабинет, даже если панель встроена в несколько экранов. */
 export function OkiVoiceBar() {
-  const [ready, setReady] = useState(false);
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  const [docked, setDocked] = useState(false);
   const [active, setActive] = useState(false);
   useEffect(() => {
     barMounts += 1;
     const isPrimary = barMounts === 1;
     setActive(isPrimary);
-    setReady(true);
+    const slot = document.getElementById("oki-voice-bar-slot");
+    setDocked(Boolean(slot));
+    setTarget(slot ?? document.body);
     return () => {
       barMounts -= 1;
     };
   }, []);
-  if (!ready || !active || typeof document === "undefined") return null;
-  return createPortal(<CallBarInner />, document.body);
+  if (!active || !target) return null;
+  return createPortal(<CallBarInner docked={docked} />, target);
 }
