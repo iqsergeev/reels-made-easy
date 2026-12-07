@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseAutoplay, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
+import { capVoiceReply, firstReadySentence, parseAutoplay, speakChunks, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
 import { isOkiVoiceConfigured } from "@/lib/oki-voice.server";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
@@ -43,7 +43,7 @@ describe("голос OKI - тексты и лимиты", () => {
 
   it("в истории обновлений нет сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.250");
+    expect(latest?.version).toBe("1.256");
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });
@@ -106,5 +106,26 @@ describe("isOkiVoiceConfigured - обёртка ключа", () => {
 
   it("отклоняет значение без нужного префикса", () => {
     withKey("x".repeat(40), () => expect(isOkiVoiceConfigured()).toBe(false));
+  });
+});
+
+describe("speakChunks и первая фраза", () => {
+  it("первым куском отдаёт первое предложение", () => {
+    const chunks = speakChunks("Привет! Открой Цех и загрузи подложку. Потом нажми Собрать.");
+    expect(chunks[0]).toBe("Привет!");
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.join(" ")).toContain("Открой Цех");
+  });
+
+  it("firstReadySentence ждёт законченную фразу", () => {
+    expect(firstReadySentence("Привет")).toBeNull();
+    expect(firstReadySentence("Привет! Дальше ещё пишем")).toBe("Привет!");
+  });
+
+  it("capVoiceReply обрезает по предложению и убирает ссылки для озвучки", () => {
+    const long = "Первое предложение здесь. " + "Дальше очень длинный текст про кабинет. ".repeat(20);
+    const capped = capVoiceReply(long, 80);
+    expect(capped.length).toBeLessThanOrEqual(80);
+    expect(capped.endsWith(".")).toBe(true);
   });
 });

@@ -6,6 +6,8 @@ export const OKI_VOICE_ID = "SAz9YHcvj6GT2YYXdXww";
 /** Premade River: нейтральный спокойный информативный голос, подходит куратору. Русский через Flash v2.5. */
 export const OKI_VOICE_LABEL = "River";
 export const OKI_TTS_MODEL = "eleven_flash_v2_5";
+/** 4 - минимальная задержка первого байта у потоковой озвучки. */
+export const OKI_TTS_STREAM_LATENCY = 4;
 export const OKI_STT_MODEL = "scribe_v2";
 export const OKI_TTS_LANGUAGE = "ru";
 
@@ -34,4 +36,58 @@ export function spokenText(raw: string): string {
 
 export function parseAutoplay(raw: string | null | undefined): boolean {
   return raw === "1" || raw === "true";
+}
+
+/** Лимит озвучки в голосовом режиме: короткий ответ, чтобы первая фраза началась быстрее. */
+export const OKI_VOICE_REPLY_MAX = 420;
+const NEXT_CHUNK_MAX = 280;
+
+function splitSentences(text: string): string[] {
+  return text
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * Режет текст на фразы для озвучки: первая фраза отдельно,
+ * дальше группы до ~280 символов. Так можно начать играть, не дожидаясь всей дорожки.
+ */
+export function speakChunks(raw: string, cap = OKI_TTS_TEXT_MAX): string[] {
+  const text = spokenText(raw).slice(0, cap);
+  if (!text) return [];
+  const parts = splitSentences(text);
+  if (parts.length <= 1) return [text];
+  const chunks: string[] = [];
+  // Первая фраза всегда отдельно: её можно озвучить и начать играть сразу.
+  chunks.push(parts[0]!);
+  let buf = "";
+  for (let i = 1; i < parts.length; i++) {
+    const part = parts[i]!;
+    if (!buf) buf = part;
+    else if (`${buf} ${part}`.length <= NEXT_CHUNK_MAX) buf = `${buf} ${part}`;
+    else {
+      chunks.push(buf);
+      buf = part;
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+/** Первая законченная фраза из накопившегося текста ответа, либо null, если её ещё нет. */
+export function firstReadySentence(buffer: string): string | null {
+  const t = spokenText(buffer);
+  const m = t.match(/^.{2,}?[.!?…](?=\s|$)/u);
+  const s = m?.[0]?.trim() ?? "";
+  return s.length >= 3 ? s : null;
+}
+
+/** Короткий текст для голосового режима: обрезка по границе предложения. */
+export function capVoiceReply(raw: string, cap = OKI_VOICE_REPLY_MAX): string {
+  const text = spokenText(raw);
+  if (text.length <= cap) return raw.trim();
+  const cut = text.slice(0, cap + 1);
+  const m = cut.match(/^[\s\S]{3,}[.!?…]/);
+  return (m ? m[0].trim() : text.slice(0, cap).trim());
 }
