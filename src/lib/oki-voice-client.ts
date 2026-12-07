@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import { createSpeechAudioCache, OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, speakChunks } from "./oki-voice";
+import { createSpeechAudioCache, OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, speakChunks, spokenText } from "./oki-voice";
+import { readStoredOkiVoiceId, resolveOkiVoiceId } from "./oki-voices";
 
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
@@ -11,6 +12,29 @@ let endedHandler: (() => void) | null = null;
 let handledAutoplayToken: string | null = null;
 /** Аудио уже озвученных фраз: повтор не ходит на сервер и не тратит лимит. */
 const speechCache = createSpeechAudioCache(20);
+/** Между фразами одного ответа «ended» наружу не шлём, чтобы панель голоса не мигала. */
+let suppressEndedEmit = false;
+
+type SpeechEvent = { playing: boolean; text: string };
+const speechListeners = new Set<(e: SpeechEvent) => void>();
+let lastSpoken = "";
+
+export function subscribeOkiSpeech(fn: (e: SpeechEvent) => void): () => void {
+  speechListeners.add(fn);
+  return () => {
+    speechListeners.delete(fn);
+  };
+}
+
+function emitSpeech(playing: boolean, text = lastSpoken) {
+  if (playing && text) lastSpoken = text;
+  if (!playing) lastSpoken = "";
+  for (const fn of speechListeners) fn({ playing, text: playing ? text : "" });
+}
+
+export function getOkiAudioElement(): HTMLAudioElement | null {
+  return getAudio();
+}
 
 export function forceNextOkiAutoplay() {
   forceNextAuto = true;
@@ -44,9 +68,15 @@ function getAudio(): HTMLAudioElement | null {
   if (!audio) {
     audio = new Audio();
     audio.preload = "auto";
-    audio.addEventListener("ended", () => endedHandler?.());
+    audio.addEventListener("ended", () => {
+      if (!suppressEndedEmit) emitSpeech(false);
+      endedHandler?.();
+    });
     audio.addEventListener("pause", () => {
-      if (audio && audio.currentTime > 0 && audio.currentTime >= (audio.duration || 0) - 0.05) endedHandler?.();
+      if (audio && audio.currentTime > 0 && audio.currentTime >= (audio.duration || 0) - 0.05) {
+        if (!suppressEndedEmit) emitSpeech(false);
+        endedHandler?.();
+      }
     });
   }
   return audio;
@@ -99,7 +129,7 @@ export type SpeakResult =
   | { ok: true }
   | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" };
 
-async function fetchOkiSpeech(text: string): Promise<Response | SpeakResult> {
+async function fetchOkiSpeech(text: string, voiceId: string): Promise<Response | SpeakResult> {
   const headers = await authHeaders();
   let res: Response;
   try {
@@ -107,7 +137,7 @@ async function fetchOkiSpeech(text: string): Promise<Response | SpeakResult> {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, voiceId }),
     });
   } catch {
     return { ok: false, error: "unavailable" };
@@ -272,8 +302,11 @@ function waitChunkEnded(gen: number): Promise<void> {
 }
 
 /** Озвучивает текст через сервер. Предыдущее воспроизведение останавливается. */
-export async function speakOkiText(text: string): Promise<SpeakResult> {
+export async function speakOkiText(text: string, voiceId?: string): Promise<SpeakResult> {
   const chunks = speakChunks(text);
+  const voice = resolveOkiVoiceId(voiceId ?? readStoredOkiVoiceId());
+  const fullSpoken = spokenText(text);
+  let announced = false;
   if (chunks.length === 0) return { ok: false, error: "empty" };
   const el = getAudio();
   if (!el) return { ok: false, error: "playback" };
@@ -284,8 +317,8 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
   endedHandler = null;
 
   const load = (chunk: string): Promise<Response | SpeakResult | ArrayBuffer> => {
-    const hit = speechCache.get(chunk);
-    return hit ? Promise.resolve(hit) : fetchOkiSpeech(chunk);
+    const hit = speechCache.get(`${voice}:${chunk}`);
+    return hit ? Promise.resolve(hit) : fetchOkiSpeech(chunk, voice);
   };
   let prefetch: Promise<Response | SpeakResult | ArrayBuffer> | null = null;
   let last: SpeakResult = { ok: true };
@@ -296,8 +329,13 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
       prefetch = i + 1 < chunks.length ? load(chunks[i + 1]!) : null;
       const res = await incoming;
       if (gen !== playGen) return { ok: true };
+      suppressEndedEmit = i + 1 < chunks.length;
       if (res instanceof ArrayBuffer) {
         const played = await playBuffer(res, "audio/mpeg", gen);
+        if (played.ok && !announced && gen === playGen) {
+          announced = true;
+          emitSpeech(true, fullSpoken);
+        }
         if (!played.ok) {
           last = played;
           break;
@@ -310,7 +348,11 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
         if (!res.ok) break;
         continue;
       }
-      const played = await playChunk(res, gen, chunks[i]!);
+      const played = await playChunk(res, gen, `${voice}:${chunks[i]!}`);
+      if (played.ok && !announced && gen === playGen) {
+        announced = true;
+        emitSpeech(true, fullSpoken);
+      }
       if (!played.ok) {
         last = played;
         break;
@@ -318,6 +360,8 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
       if (i + 1 < chunks.length) await waitChunkEnded(gen);
     }
   } finally {
+    suppressEndedEmit = false;
+    if (!last.ok && gen === playGen) emitSpeech(false);
     endedHandler = prevEnded;
     if (gen === playGen) prevEnded?.();
   }
@@ -345,6 +389,8 @@ async function playChunk(res: Response, gen: number, cacheKey: string): Promise<
 
 export function stopOkiSpeech() {
   playGen += 1;
+  suppressEndedEmit = false;
+  emitSpeech(false);
   const el = getAudio();
   if (!el) return;
   try {

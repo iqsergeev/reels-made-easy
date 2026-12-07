@@ -7,6 +7,8 @@ import { LanguageSettings } from "./LanguageSettings";
 import { useT } from "@/lib/cabinet-i18n";
 import { settingsAnchor } from "@/lib/profile-sections";
 import { ThemePicker } from "./ThemePicker";
+import { OkiAutoplayToggle, useOkiVoiceAvailable } from "./OkiVoiceControls";
+import { OkiVoicePicker } from "./OkiVoicePicker";
 import { OkiActSettings } from "./OkiActSettings";
 
 /**
@@ -30,6 +32,7 @@ export function CabinetSettings({
   onBack?: (() => void) | undefined;
 }) {
   const t = useT();
+  const voiceOn = useOkiVoiceAvailable();
   const [showChangelog, setShowChangelog] = useState(openChangelog);
   useEffect(() => {
     setShowChangelog(openChangelog);
@@ -61,6 +64,15 @@ export function CabinetSettings({
           <p className="mt-3 text-sm text-muted-foreground">{t.settings.themeNote}</p>
         </div>
       </section>
+      {voiceOn && (
+        <section id="settings-oki-voice" className="scroll-mt-20" aria-label={t.okiVoice.voiceTitle} data-testid="settings-oki-voice">
+          <h2 className="mt-7 text-[17px]">{t.okiVoice.voiceTitle}</h2>
+          <div className="mt-4 max-w-[720px] rounded-lg border border-border bg-card p-4 sm:p-5">
+            <OkiAutoplayToggle className="mb-4" />
+            <OkiVoicePicker />
+          </div>
+        </section>
+      )}
       <div id={settingsAnchor("language")} className="scroll-mt-20">
         <LanguageSettings />
       </div>

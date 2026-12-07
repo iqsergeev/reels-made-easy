@@ -470,6 +470,13 @@
       "when": 1795034000066,
       "tag": "0066_oki_act_without_asking",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1795034000067,
+      "tag": "0067_profile_settings",
+      "breakpoints": true
     }
   ]
 }

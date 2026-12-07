@@ -1,0 +1,540 @@
+/**
+ * Панель голосового разговора с OKI: как плашка звонка.
+ * Открывается кнопкой «Поговорить с OKI». На сайт не завязана, пока человек сам не начнёт разговор
+ * (кроме страницы предпросмотра).
+ */
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { LoaderCircle, MessageCircle, Mic, MicOff, Phone, Settings } from "lucide-react";
+import { OKI_AVATAR } from "@/lib/author-unpack";
+import { useT } from "@/lib/cabinet-i18n";
+import { OKI_STT_MAX_SECONDS } from "@/lib/oki-voice";
+import { createMicAnalyser, hookTtsAnalyser, readAnalyserLevel, resumeAudioContext } from "@/lib/oki-voice-analyser";
+import { getOkiAudioElement, stopOkiSpeech, subscribeOkiSpeech, unlockOkiAudio, forceNextOkiAutoplay } from "@/lib/oki-voice-client";
+import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
+import {
+  appendOkiTurn,
+  clearRecordingTurn,
+  deliverOkiTranscript,
+  endOkiVoiceSession,
+  finalizeRecordingTurn,
+  getOkiVoiceSession,
+  isOkiVoicePreview,
+  setOkiCallState,
+  setOkiMuted,
+  setOkiVoiceLevel,
+  subscribeOkiVoiceSession,
+  toggleOkiTranscript,
+  toggleOkiVoiceSettings,
+  upsertRecordingTurn,
+  type OkiCallState,
+  type OkiVoiceTurn,
+} from "@/lib/oki-voice-session";
+import { cn } from "@/lib/utils";
+import { OkiAutoplayToggle } from "./OkiVoiceControls";
+import { OkiVoicePicker } from "./OkiVoicePicker";
+
+const WAVE_BARS = 36;
+const SILENCE_MS = 1300;
+const MIN_SPEECH_MS = 550;
+
+function useSession() {
+  return useSyncExternalStore(subscribeOkiVoiceSession, getOkiVoiceSession, getOkiVoiceSession);
+}
+
+function usePrefersReducedMotion() {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduce(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return reduce;
+}
+
+function levelFromRms(values: number[], current: number): number[] {
+  const next = values.slice(1);
+  next.push(current);
+  return next;
+}
+
+function seedLevels(level: number): number[] {
+  return Array.from({ length: WAVE_BARS }, (_, i) => {
+    const t = i / (WAVE_BARS - 1);
+    return Math.max(0, level * (0.15 + 0.85 * t * t));
+  });
+}
+
+function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; level: number; reduce: boolean; label: string }) {
+  const talking = state === "speaking";
+  const listening = state === "listening";
+  const thinking = state === "thinking";
+  const scale = talking && !reduce ? 1 + Math.min(0.12, level * 0.18) : 1;
+  return (
+    <div
+      className="relative size-11 shrink-0"
+      data-testid="oki-voice-avatar"
+      data-state={state}
+      aria-label={label}
+    >
+      {listening && (
+        <span
+          className={cn(
+            "absolute -inset-1 rounded-full border-2 border-white/80",
+            !reduce && "animate-pulse",
+          )}
+          aria-hidden="true"
+        />
+      )}
+      <div
+        className={cn(
+          "relative size-11 overflow-hidden rounded-full bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.12)]",
+          talking && "ring-2 ring-white/70",
+        )}
+        style={{ transform: `scale(${scale})`, transition: reduce ? "none" : "transform 80ms linear" }}
+      >
+        <img src={OKI_AVATAR} alt="" width={44} height={44} className="size-11 object-cover" />
+        {thinking && (
+          <div className="absolute inset-0 flex items-center justify-center gap-1 bg-black/45" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className={cn("size-1.5 rounded-full bg-white", !reduce && "animate-bounce")}
+                style={reduce ? undefined : { animationDelay: `${i * 0.12}s` }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OkiCallWave({ levels, state, reduce }: { levels: number[]; state: OkiCallState; reduce: boolean }) {
+  const idle = state === "idle" || state === "thinking";
+  return (
+    <div
+      className="flex h-8 min-w-0 flex-1 items-center justify-center gap-[2px] overflow-hidden px-1"
+      data-testid="oki-voice-wave"
+      aria-hidden="true"
+    >
+      {levels.map((v, i) => {
+        const t = i / (WAVE_BARS - 1);
+        const asDot = t < 0.42;
+        const h = idle && v < 0.08 ? 0.08 : Math.max(0.08, reduce ? Math.min(v, 0.45) : v);
+        if (asDot) {
+          return (
+            <span
+              key={i}
+              className="block shrink-0 rounded-full bg-white/85"
+              style={{ width: 3, height: 3, opacity: 0.25 + h * 0.75, transform: `translateY(${(0.5 - h) * 4}px)` }}
+            />
+          );
+        }
+        return (
+          <span
+            key={i}
+            className="block w-[3px] shrink-0 rounded-full bg-white"
+            style={{
+              height: `${Math.round(6 + h * 22)}px`,
+              opacity: 0.55 + h * 0.45,
+              transition: reduce ? "none" : "height 80ms linear",
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function RoundBtn({
+  label,
+  pressed,
+  onClick,
+  danger,
+  testId,
+  children,
+}: {
+  label: string;
+  pressed?: boolean;
+  onClick: () => void;
+  danger?: boolean;
+  testId: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={label}
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cn(
+        "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors",
+        danger ? "bg-[#e23b3b] hover:bg-[#d13232]" : "bg-white/10 hover:bg-white/16",
+        pressed && !danger && "bg-white/22",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function TranscriptList({ turns, recordingLabel }: { turns: OkiVoiceTurn[]; recordingLabel: string }) {
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "end" });
+  }, [turns]);
+  return (
+    <div
+      className="max-h-[min(42vh,22rem)] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3 pt-1"
+      data-testid="oki-voice-transcript"
+    >
+      <div className="flex min-w-0 flex-col gap-2">
+        {turns.map((turn) => (
+          <div
+            key={turn.id}
+            data-testid={turn.recording ? "oki-voice-recording" : turn.role === "user" ? "oki-voice-turn-user" : "oki-voice-turn-oki"}
+            className={cn(
+              "max-w-[85%] rounded-2xl px-3 py-2 text-[14px] leading-snug text-white",
+              turn.role === "user" ? "ml-auto rounded-br-md bg-white/16" : "mr-auto rounded-bl-md bg-white/10",
+              turn.recording && "italic text-white/70",
+            )}
+          >
+            {turn.recording ? recordingLabel : turn.text}
+          </div>
+        ))}
+        <div ref={endRef} />
+      </div>
+    </div>
+  );
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const s = String(reader.result ?? "");
+      const i = s.indexOf(",");
+      resolve(i >= 0 ? s.slice(i + 1) : s);
+    };
+    reader.onerror = () => reject(new Error("read"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+function useVoiceCallEngine() {
+  const recRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const streamRef = useRef<MediaStream | null>(null);
+  const micAnalyserRef = useRef<ReturnType<typeof createMicAnalyser>>(null);
+  const timerRef = useRef(0);
+  const speechAtRef = useRef(0);
+  const silentAtRef = useRef(0);
+  const rafRef = useRef(0);
+  const finishingRef = useRef(false);
+  const session = useSession();
+
+  useEffect(() => {
+    return subscribeOkiSpeech(({ playing, text }) => {
+      const cur = getOkiVoiceSession();
+      if (!cur.open) return;
+      if (playing) {
+        appendOkiTurn(text);
+        setOkiCallState("speaking");
+        return;
+      }
+      if (cur.state === "speaking") setOkiCallState(cur.muted ? "idle" : "idle");
+    });
+  }, []);
+
+  const stopMic = () => {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = 0;
+    }
+    try {
+      if (recRef.current && recRef.current.state !== "inactive") recRef.current.stop();
+    } catch {
+      /* already stopped */
+    }
+    recRef.current = null;
+    micAnalyserRef.current?.stop();
+    micAnalyserRef.current = null;
+    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    streamRef.current = null;
+  };
+
+  const finish = async (send: boolean) => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
+    const rec = recRef.current;
+    const chunks = chunksRef.current;
+    stopMic();
+    clearRecordingTurn();
+    setOkiVoiceLevel(0);
+    if (!send) {
+      finishingRef.current = false;
+      if (getOkiVoiceSession().open) setOkiCallState("idle");
+      return;
+    }
+    setOkiCallState("thinking");
+    const blob = await new Promise<Blob>((resolve) => {
+      if (!rec || rec.state === "inactive") {
+        resolve(new Blob(chunks));
+        return;
+      }
+      rec.onstop = () => resolve(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
+      try {
+        rec.stop();
+      } catch {
+        resolve(new Blob(chunks));
+      }
+    });
+    if (blob.size < 200) {
+      finishingRef.current = false;
+      if (getOkiVoiceSession().open && !getOkiVoiceSession().muted) setOkiCallState("idle");
+      else setOkiCallState("idle");
+      return;
+    }
+    try {
+      const b64 = await blobToBase64(blob);
+      const res = await transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" } });
+      if (!res.ok || !res.text.trim()) {
+        finishingRef.current = false;
+        if (getOkiVoiceSession().open) setOkiCallState("idle");
+        return;
+      }
+      finalizeRecordingTurn(res.text);
+      forceNextOkiAutoplay();
+      deliverOkiTranscript(res.text);
+    } catch {
+      /* ответ не получился - остаёмся в разговоре */
+    }
+    finishingRef.current = false;
+    if (getOkiVoiceSession().open && getOkiVoiceSession().state === "thinking") setOkiCallState("idle");
+  };
+
+  const start = async () => {
+    if (isOkiVoicePreview()) return;
+    const cur = getOkiVoiceSession();
+    if (!cur.open || cur.muted || cur.state === "listening" || cur.state === "thinking" || cur.state === "speaking") return;
+    if (finishingRef.current) return;
+    await unlockOkiAudio();
+    void resumeAudioContext();
+    if (!navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!getOkiVoiceSession().open || getOkiVoiceSession().muted) {
+        stream.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
+      streamRef.current = stream;
+      micAnalyserRef.current = createMicAnalyser(stream);
+      const mime = MediaRecorder.isTypeSupported("audio/webm")
+        ? "audio/webm"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "";
+      const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+      chunksRef.current = [];
+      rec.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recRef.current = rec;
+      rec.start();
+      speechAtRef.current = 0;
+      silentAtRef.current = 0;
+      upsertRecordingTurn();
+      setOkiCallState("listening");
+      timerRef.current = window.setTimeout(() => {
+        void finish(true);
+      }, OKI_STT_MAX_SECONDS * 1000);
+    } catch {
+      setOkiCallState("idle");
+    }
+  };
+
+  useEffect(() => {
+    if (isOkiVoicePreview()) return;
+    if (!session.open) {
+      stopMic();
+      setOkiVoiceLevel(0);
+      return;
+    }
+    if (session.muted || session.state === "speaking" || session.state === "thinking") {
+      if (session.state === "listening") void finish(chunksRef.current.length > 0);
+      return;
+    }
+    if (session.state === "idle" && !session.muted) void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.open, session.muted, session.state]);
+
+  useEffect(() => {
+    if (!session.open || isOkiVoicePreview()) return;
+    const tick = () => {
+      const cur = getOkiVoiceSession();
+      if (!cur.open) return;
+      let level = 0;
+      if (cur.state === "listening" && micAnalyserRef.current) {
+        level = readAnalyserLevel(micAnalyserRef.current.analyser);
+        const now = performance.now();
+        if (level > 0.12) {
+          if (!speechAtRef.current) speechAtRef.current = now;
+          silentAtRef.current = 0;
+        } else if (speechAtRef.current && now - speechAtRef.current > MIN_SPEECH_MS) {
+          if (!silentAtRef.current) silentAtRef.current = now;
+          if (now - silentAtRef.current > SILENCE_MS) {
+            void finish(true);
+            return;
+          }
+        }
+      } else if (cur.state === "speaking") {
+        const el = getOkiAudioElement();
+        const analyser = hookTtsAnalyser(el);
+        if (analyser) level = readAnalyserLevel(analyser);
+        else level = 0.45;
+      }
+      setOkiVoiceLevel(level);
+      rafRef.current = window.requestAnimationFrame(tick);
+    };
+    rafRef.current = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.open, session.state]);
+
+  useEffect(() => {
+    return () => {
+      stopMic();
+      if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
+    };
+  }, []);
+
+  return {
+    hangup: () => {
+      void finish(false);
+      stopOkiSpeech();
+      endOkiVoiceSession();
+    },
+    toggleMic: () => {
+      const cur = getOkiVoiceSession();
+      if (cur.state === "listening") {
+        void finish(true);
+        setOkiMuted(false);
+        return;
+      }
+      setOkiMuted(!cur.muted);
+    },
+  };
+}
+
+function CallBarInner() {
+  const t = useT().okiVoice;
+  const session = useSession();
+  const reduce = usePrefersReducedMotion();
+  const { hangup, toggleMic } = useVoiceCallEngine();
+  const [levels, setLevels] = useState(() => seedLevels(0));
+  const levelsRef = useRef(levels);
+
+  useEffect(() => {
+    const next = levelFromRms(levelsRef.current, session.level);
+    levelsRef.current = next;
+    setLevels(next);
+  }, [session.level]);
+
+  useEffect(() => {
+    if (session.state === "idle" || session.state === "thinking") {
+      const next = seedLevels(0);
+      levelsRef.current = next;
+      setLevels(next);
+    }
+  }, [session.state]);
+
+  const label = session.state === "listening" ? t.listening : session.state === "speaking" ? t.speaking : session.state === "thinking" ? t.thinking : t.call;
+  const muted = session.muted;
+
+  if (!session.open) return null;
+
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[90] flex justify-center px-2"
+      data-testid="oki-voice-bar-root"
+    >
+      <div
+        className="pointer-events-auto w-full min-w-0 max-w-[min(36rem,calc(100vw-1rem))] overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
+        data-testid="oki-voice-bar"
+        data-state={session.state}
+        role="region"
+        aria-label={label}
+      >
+        <div className="flex min-h-[4.25rem] min-w-0 items-center gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3">
+          <OkiCallAvatar state={session.state} level={session.level} reduce={reduce} label={label} />
+          <OkiCallWave levels={levels} state={session.state} reduce={reduce} />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <RoundBtn
+              testId="oki-voice-gear"
+              label={session.settingsOpen ? t.settingsHide : t.settingsShow}
+              pressed={session.settingsOpen}
+              onClick={() => toggleOkiVoiceSettings()}
+            >
+              <Settings className="size-4" aria-hidden="true" />
+            </RoundBtn>
+            <RoundBtn
+              testId="oki-voice-chat"
+              label={session.transcriptOpen ? t.transcriptHide : t.transcriptShow}
+              pressed={session.transcriptOpen}
+              onClick={() => toggleOkiTranscript()}
+            >
+              <MessageCircle className="size-4" aria-hidden="true" />
+            </RoundBtn>
+            <RoundBtn
+              testId="oki-voice-mic"
+              label={session.state === "listening" ? t.talkStop : muted ? t.micUnmute : t.micMute}
+              pressed={session.state === "listening"}
+              onClick={() => toggleMic()}
+            >
+              {session.state === "thinking" ? (
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+              ) : muted ? (
+                <MicOff className="size-4" aria-hidden="true" />
+              ) : (
+                <Mic className="size-4" aria-hidden="true" />
+              )}
+            </RoundBtn>
+            <RoundBtn testId="oki-voice-hangup" label={t.hangup} danger onClick={() => hangup()}>
+              <Phone className="size-4 rotate-[135deg]" aria-hidden="true" />
+            </RoundBtn>
+          </div>
+        </div>
+        {session.settingsOpen && (
+          <div className="max-h-[min(52vh,26rem)] overflow-y-auto overflow-x-hidden border-t border-white/10 px-3 py-3" data-testid="oki-voice-settings">
+            <OkiAutoplayToggle className="mb-3 text-white/80" />
+            <OkiVoicePicker compact />
+          </div>
+        )}
+        {session.transcriptOpen && <TranscriptList turns={session.turns} recordingLabel={t.recording} />}
+      </div>
+    </div>
+  );
+}
+
+let barMounts = 0;
+
+/** Один портал на кабинет, даже если панель встроена в несколько экранов. */
+export function OkiVoiceBar() {
+  const [ready, setReady] = useState(false);
+  const [active, setActive] = useState(false);
+  useEffect(() => {
+    barMounts += 1;
+    const isPrimary = barMounts === 1;
+    setActive(isPrimary);
+    setReady(true);
+    return () => {
+      barMounts -= 1;
+    };
+  }, []);
+  if (!ready || !active || typeof document === "undefined") return null;
+  return createPortal(<CallBarInner />, document.body);
+}

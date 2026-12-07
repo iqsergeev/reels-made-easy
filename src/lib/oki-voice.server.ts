@@ -17,9 +17,13 @@ import {
   OKI_VOICE_ID,
   spokenText,
 } from "./oki-voice";
+import { resolveOkiVoiceId } from "./oki-voices";
 import { loadUserFeatures } from "./user-features";
 
-const TTS_URL = `https://api.elevenlabs.io/v1/text-to-speech/${OKI_VOICE_ID}/stream`;
+function ttsUrl(voiceId?: string): string {
+  const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
+  return `https://api.elevenlabs.io/v1/text-to-speech/${id}/stream`;
+}
 const STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 
 /**
@@ -290,7 +294,7 @@ function ttsCacheSet(text: string, entry: TtsCacheEntry) {
   }
 }
 
-export async function streamOkiSpeech(text: string): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
+export async function streamOkiSpeech(text: string, voiceId?: string): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
   const started = Date.now();
   const key = apiKey();
   if (!key) return { ok: false, status: 503, error: "unavailable" };
@@ -300,7 +304,8 @@ export async function streamOkiSpeech(text: string): Promise<{ ok: true; respons
   const left = peekCharsLeft();
   if (left !== null && left < spoken.length) return { ok: false, status: 503, error: "unavailable" };
 
-  const cached = ttsCacheGet(spoken);
+  const cacheKey = `${voiceId ?? ""}:${spoken}`;
+  const cached = ttsCacheGet(cacheKey);
   if (cached) {
     const copy = new Uint8Array(cached.bytes.byteLength);
     copy.set(cached.bytes);
@@ -316,7 +321,7 @@ export async function streamOkiSpeech(text: string): Promise<{ ok: true; respons
 
   let upstream: Response;
   try {
-    upstream = await fetch(`${TTS_URL}?optimize_streaming_latency=${OKI_TTS_STREAM_LATENCY}`, {
+    upstream = await fetch(`${ttsUrl(voiceId)}?optimize_streaming_latency=${OKI_TTS_STREAM_LATENCY}`, {
       method: "POST",
       headers: {
         "xi-api-key": key,
@@ -344,7 +349,7 @@ export async function streamOkiSpeech(text: string): Promise<{ ok: true; respons
   void (async () => {
     try {
       const buf = new Uint8Array(await new Response(toCache).arrayBuffer());
-      if (buf.byteLength > 0) ttsCacheSet(spoken, { at: Date.now(), bytes: buf, type });
+      if (buf.byteLength > 0) ttsCacheSet(cacheKey, { at: Date.now(), bytes: buf, type });
     } catch {
       /* кэш необязателен */
     }
@@ -396,4 +401,46 @@ export async function transcribeOkiSpeech(
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
   if (!text) return { ok: false, status: 400, error: "empty" };
   return { ok: true, text };
+}
+
+
+export async function readProfileOkiVoiceId(userId: string): Promise<string> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as {
+      from: (table: string) => {
+        select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: { code?: string } | null }> } };
+      };
+    };
+    const { data, error } = await admin.from("profiles").select("settings").eq("user_id", userId).maybeSingle();
+    if (error) return resolveOkiVoiceId(OKI_VOICE_ID);
+    const { parseSettingsVoiceId } = await import("./oki-voices");
+    return parseSettingsVoiceId(data?.settings);
+  } catch {
+    return resolveOkiVoiceId(OKI_VOICE_ID);
+  }
+}
+
+export async function writeProfileOkiVoiceId(userId: string, voiceId: string): Promise<boolean> {
+  const id = resolveOkiVoiceId(voiceId);
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as {
+      from: (table: string) => {
+        select: (cols: string) => { eq: (col: string, value: string) => { maybeSingle: () => PromiseLike<{ data: { settings?: unknown } | null; error: unknown }> } };
+        update: (row: Record<string, unknown>) => { eq: (col: string, value: string) => PromiseLike<{ error: { code?: string } | null }> };
+      };
+    };
+    const { data } = await admin.from("profiles").select("settings").eq("user_id", userId).maybeSingle();
+    const { mergeSettingsVoiceId } = await import("./oki-voices");
+    const settings = mergeSettingsVoiceId(data?.settings, id);
+    const { error } = await admin.from("profiles").update({ settings }).eq("user_id", userId);
+    if (error) {
+      console.error("oki voice prefs write failed", error.code ?? "error");
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -1,9 +1,13 @@
 /**
  * Настройки голоса OKI и чистый текст для озвучки.
- * Идентификатор голоса и модель хранятся только здесь (сервер читает их при запросе).
+ * Идентификатор по умолчанию и модель хранятся здесь; список голосов - в oki-voices.ts.
  */
-export const OKI_VOICE_ID = "pNInz6obpgDQGcFmaJgB";
-/** Premade Adam: энергичный чёткий мужской голос. Русский через Flash v2.5. */
+import { OKI_DEFAULT_VOICE_ID } from "./oki-voices";
+
+export { OKI_DEFAULT_VOICE_ID };
+/** Голос, если у человека нет своего выбора. Совпадает с Adam из черновика нового голоса. */
+export const OKI_VOICE_ID = OKI_DEFAULT_VOICE_ID;
+/** По умолчанию Adam: энергичный чёткий мужской голос. Русский через Flash v2.5. */
 export const OKI_VOICE_LABEL = "Adam";
 export const OKI_TTS_MODEL = "eleven_flash_v2_5";
 /** 4 - минимальная задержка первого байта у потоковой озвучки. */
