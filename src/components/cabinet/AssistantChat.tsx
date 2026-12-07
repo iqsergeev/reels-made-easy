@@ -203,7 +203,7 @@ function UserBubble({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex flex-col items-end gap-2">
       {parsed.attachments.length > 0 && (
-        <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
+        <div className="flex max-w-[88%] flex-wrap items-start justify-end gap-2">
           {parsed.attachments.map((a, i) => (
             <AttachmentCard key={`${a.name}-${i}`} item={a} />
           ))}
@@ -511,7 +511,7 @@ export function AssistantChat({
   const attachStrip =
     attachments.length > 0 ? (
       <div
-        className="order-first flex w-full basis-full flex-wrap gap-2 px-1 pb-1 pt-0.5"
+        className="order-first flex w-full basis-full flex-wrap items-start gap-2 px-1 pb-1 pt-0.5"
         data-testid="chat-attach-cards"
       >
         {attachments.map((a) => (

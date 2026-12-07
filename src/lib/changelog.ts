@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.320",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["«Чат»: карточки файлов и видео рядом с картинкой больше не растягиваются по высоте"],
+      en: ["Chat: file and video cards next to an image no longer stretch vertically"],
+    },
+  },
+  {
     version: "1.319",
     date: "2026-12-07",
     bullets: {
