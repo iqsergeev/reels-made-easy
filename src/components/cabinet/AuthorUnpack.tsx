@@ -8,7 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Check, Copy, LoaderCircle, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import { ArrowUp, Check, Copy, LoaderCircle, Lock, Pencil, RotateCcw, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import {
@@ -17,6 +17,7 @@ import {
   OKI_NAME,
   SCENARIO_TYPE_LABEL,
   UNCLEAR,
+  firstQuickQuestion,
   type AuthorProfile,
   type Item,
   type ProfileListField,
@@ -47,11 +48,18 @@ const RU = {
   lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки, описания и сценарии.",
   steps: ["Интервью", "Профиль", "Сценарии"],
   hello:
-    "Привет! Я OKI. Давай за 5 минут познакомимся: 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай.",
+    "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
   start: "Начать",
-  resume: "Продолжаем с того места, где остановились.",
-  progress: (d: number, t: number) => `Тема ${Math.min(d + 1, t)} из ${t}`,
-  placeholder: "Твой ответ",
+  resume: (n: number) => `Продолжим с вопроса ${n}`,
+  questionN: (n: number, t: number) => `Вопрос ${Math.min(n, t)} из ${t}`,
+  progressShort: (n: number, t: number) => `${Math.min(n, t)}/${t}`,
+  q1Hint: "Например: «Я фитнес-тренер, 7 лет, пришёл после своей травмы».",
+  q1Chips: ["Я эксперт в своей теме", "У меня свой бизнес", "Я только начинаю"],
+  stepsLocked: "откроется после интервью",
+  stepsLockedHint: "Профиль и сценарии откроются после интервью",
+  retry: "Попробовать снова",
+  progress: (d: number, t: number) => `Вопрос ${Math.min(d + 1, t)} из ${t}`,
+  placeholder: "Напиши ответ…",
   send: "Отправить",
   skip: "Пропустить",
   thinking: "OKI думает…",
@@ -90,6 +98,7 @@ const RU = {
   copy: "Скопировать",
   copied: "Скопировано",
   error: "Не получилось. Попробуй ещё раз.",
+  loadError: "Не получилось загрузить интервью. Попробуй ещё раз.",
   soon: "Распаковка скоро заработает. Загляни чуть позже.",
   fields: {
     summary: "Как я тебя понял",
@@ -130,11 +139,18 @@ const EN: typeof RU = {
   lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles, captions and scripts are written from it.",
   steps: ["Interview", "Profile", "Scripts"],
   hello:
-    "Hi! I'm OKI. Let's get to know each other in 5 minutes: 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example.",
+    "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
   start: "Start",
-  resume: "Let's continue where we stopped.",
-  progress: (d: number, t: number) => `Topic ${Math.min(d + 1, t)} of ${t}`,
-  placeholder: "Your answer",
+  resume: (n: number) => `Let's continue from question ${n}`,
+  questionN: (n: number, t: number) => `Question ${Math.min(n, t)} of ${t}`,
+  progressShort: (n: number, t: number) => `${Math.min(n, t)}/${t}`,
+  q1Hint: "For example: «I'm a fitness coach, 7 years in, I started after my own injury».",
+  q1Chips: ["I'm an expert in my field", "I have my own business", "I'm just getting started"],
+  stepsLocked: "opens after the interview",
+  stepsLockedHint: "Profile and scripts open after the interview",
+  retry: "Try again",
+  progress: (d: number, t: number) => `Question ${Math.min(d + 1, t)} of ${t}`,
+  placeholder: "Write your answer…",
   send: "Send",
   skip: "Skip",
   thinking: "OKI is thinking…",
@@ -159,6 +175,7 @@ const EN: typeof RU = {
   firstWhy:
     "It's a story with attempts and failures - people watch these to the end and trust them more.",
   error: "Something went wrong. Try again.",
+  loadError: "Couldn't load the interview. Try again.",
   soon: "Unpacking is coming soon. Check back a bit later.",
   toStudio: "Open the Workshop",
   chatShow: (n: number) => `Chat with OKI: ${n} ${n === 1 ? "answer" : "answers"}`,
@@ -258,10 +275,12 @@ export function AuthorUnpack({
   /** Переписка интервью над готовым профилем свёрнута, пока человек сам её не откроет. */
   const [chatOpen, setChatOpen] = useState(false);
   const buildTried = useRef(false);
+  const startTried = useRef(false);
   /** Ответы были уже при открытии раздела - OKI говорит «продолжаем», а не здоровается заново. */
   const resumed = useRef<boolean | null>(null);
   const feedEnd = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const loadFailed = useRef(false);
 
   const apply = useCallback((res: AuthorUnpackResult) => {
     if (!res.ok) {
@@ -288,10 +307,23 @@ export function AuthorUnpack({
     [apply, t.error],
   );
 
-  useEffect(() => {
+  const reload = useCallback(() => {
+    loadFailed.current = false;
+    setError("");
+    setState(null);
     void load()
-      .then(apply)
-      .catch(() => setError(t.error));
+      .then((res) => {
+        apply(res);
+        if (!res.ok) loadFailed.current = true;
+      })
+      .catch(() => {
+        loadFailed.current = true;
+        setError(t.loadError);
+      });
+  }, [apply, load, t.loadError]);
+
+  useEffect(() => {
+    reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -308,6 +340,31 @@ export function AuthorUnpack({
       feedEnd.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [state?.history.length, state?.current?.text, busy, state?.status]);
 
+  // Не ждём кнопку «Начать»: если вопроса ещё нет, сеем его на сервере, а на экране уже запасной первый вопрос.
+  useEffect(() => {
+    if (!state?.available || state.status !== "interview" || state.current || state.needsProfile) return;
+    if (busy || startTried.current) return;
+    startTried.current = true;
+    void run("start", () => start({ data: { lang } }));
+  }, [state, busy, lang, run, start]);
+
+  const fallbackQuestion =
+    state?.available && state.status === "interview" && !state.needsProfile
+      ? firstQuickQuestion(lang)
+      : "";
+  const questionText = state?.current?.text || fallbackQuestion;
+  const questionNumber = Math.min((state?.progress.done ?? 0) + 1, state?.progress.total ?? 7);
+  const questionTotal = state?.progress.total ?? 7;
+  const canAnswer = Boolean(
+    state?.available && state.status === "interview" && questionText && !state.needsProfile,
+  );
+
+  useEffect(() => {
+    if (!canAnswer || busy === "answer") return;
+    if (typeof window !== "undefined" && window.matchMedia?.("(min-width: 1280px)")?.matches)
+      requestAnimationFrame(() => inputRef.current?.focus());
+  }, [canAnswer, questionText, busy]);
+
   if (!state && !error)
     return (
       <div className="mx-auto w-full max-w-[760px] py-10">
@@ -320,12 +377,26 @@ export function AuthorUnpack({
     if (busy || (!skip && !v)) return;
     setText("");
     setPendingAnswer(skip ? "" : v);
-    void run("answer", () => answer({ data: { answer: skip ? "" : v, skip, lang } })).finally(
-      () => {
+    void (async () => {
+      setBusy("answer");
+      try {
+        if (!state?.started || !state.current) {
+          const seeded = await start({ data: { lang } });
+          apply(seeded);
+          if (!seeded.ok || !("current" in seeded) || !seeded.current) {
+            setError(t.error);
+            return;
+          }
+        }
+        apply(await answer({ data: { answer: skip ? "" : v, skip, lang } }));
+      } catch {
+        setError(t.error);
+      } finally {
+        setBusy(null);
         setPendingAnswer("");
         requestAnimationFrame(() => inputRef.current?.focus());
-      },
-    );
+      }
+    })();
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -335,7 +406,10 @@ export function AuthorUnpack({
   };
 
   const step = !state || state.status === "interview" ? 0 : state.scenarios.length ? 2 : 1;
-  const interviewing = state?.started && state.status === "interview" && state.current;
+  const interviewing = canAnswer;
+  const showFirstHint = Boolean(
+    canAnswer && questionNumber === 1 && !state?.current?.followup && (state?.history.length ?? 0) === 0,
+  );
   const collapsed = Boolean(state?.available && state.status !== "interview" && state.history.length > 0 && !chatOpen);
 
   return (
@@ -347,30 +421,53 @@ export function AuthorUnpack({
       <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
 
       <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
-        {t.steps.map((s, i) => (
-          <li
-            key={s}
-            className={cn(
-              "rounded-full px-3 py-1 text-[13px] font-medium",
-              i === step
-                ? "bg-foreground text-background"
-                : i < step
-                  ? "bg-muted text-foreground"
-                  : "border border-border text-muted-foreground",
-            )}
-          >
-            {i + 1}. {s}
-          </li>
-        ))}
+        {t.steps.map((s, i) => {
+          const locked = step === 0 && i > 0;
+          return (
+            <li
+              key={s}
+              data-testid={locked ? "unpack-step-locked" : i === step ? "unpack-step-active" : "unpack-step"}
+              aria-disabled={locked || undefined}
+              title={locked ? t.stepsLocked : undefined}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-medium",
+                i === step
+                  ? "bg-foreground text-background"
+                  : locked
+                    ? "cursor-not-allowed border border-border text-muted-foreground opacity-60"
+                    : i < step
+                      ? "bg-muted text-foreground"
+                      : "border border-border text-muted-foreground",
+              )}
+            >
+              {locked && <Lock className="size-3.5" aria-hidden="true" />}
+              {i + 1}. {s}
+            </li>
+          );
+        })}
       </ol>
+      {step === 0 && (
+        <p className="mt-2 text-[13px] text-muted-foreground" data-testid="unpack-steps-locked-hint">
+          {t.stepsLockedHint}
+        </p>
+      )}
 
       {error && (
-        <p
+        <div
           className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
           role="alert"
+          data-testid="unpack-error"
         >
-          {error}
-        </p>
+          <p>{error}</p>
+          <button
+            type="button"
+            className={cn(greyBtn, "mt-3")}
+            onClick={reload}
+            data-testid="unpack-retry"
+          >
+            {t.retry}
+          </button>
+        </div>
       )}
 
       {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
@@ -408,7 +505,7 @@ export function AuthorUnpack({
           )}
           <div className="space-y-3">
             <OkiBubble testId="oki-hello">
-              {resumed.current ? t.resume : t.hello}
+              {resumed.current ? t.resume(questionNumber) : t.hello}
             </OkiBubble>
             {state.history.map((h, i) => (
               <div key={i} className="space-y-3">
@@ -416,40 +513,53 @@ export function AuthorUnpack({
                 <UserBubble>{h.answer}</UserBubble>
               </div>
             ))}
-            {pendingAnswer && state.current && (
+            {pendingAnswer && questionText && (
               <div className="space-y-3">
-                <OkiBubble>{state.current.text}</OkiBubble>
+                <OkiBubble>{questionText}</OkiBubble>
                 <UserBubble>{pendingAnswer}</UserBubble>
               </div>
             )}
             {busy === "answer" && <Thinking label={t.thinking} />}
-            {interviewing && !pendingAnswer && busy !== "answer" && state.current && (
-              <OkiBubble testId="oki-question">
-                {state.current.ack ? `${state.current.ack}\n\n` : ""}
-                {state.current.text}
-              </OkiBubble>
+            {interviewing && !pendingAnswer && busy !== "answer" && questionText && (
+              <div className="space-y-2" data-testid="unpack-current-question">
+                <p className="text-[13px] font-medium text-muted-foreground" data-testid="unpack-question-label">
+                  {t.questionN(questionNumber, questionTotal)}
+                </p>
+                <OkiBubble testId="oki-question">
+                  {state.current?.ack ? `${state.current.ack}\n\n` : ""}
+                  {questionText}
+                </OkiBubble>
+                {showFirstHint && (
+                  <div className="space-y-2 pl-11" data-testid="unpack-q1-hint">
+                    <p className="text-[13px] text-muted-foreground">{t.q1Hint}</p>
+                    <div className="flex min-w-0 flex-wrap gap-2">
+                      {t.q1Chips.map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          data-testid="unpack-chip"
+                          className="min-h-10 max-w-full cursor-pointer truncate rounded-full border border-border px-3 text-[13px] hover:bg-muted"
+                          onClick={() => {
+                            setText(chip);
+                            requestAnimationFrame(() => inputRef.current?.focus());
+                          }}
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
             <div ref={feedEnd} />
           </div>
-
-          {!state.started && (
-            <button
-              type="button"
-              className={cn(blackBtn, "mt-4 w-full sm:w-auto")}
-              disabled={busy !== null}
-              onClick={() => void run("start", () => start({ data: { lang } }))}
-              data-testid="unpack-start"
-            >
-              <Sparkles className="size-4" aria-hidden="true" />
-              {t.start}
-            </button>
-          )}
 
           {interviewing && (
             <div className="mt-4 space-y-2">
               <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
                 <span data-testid="unpack-progress">
-                  {t.progress(state.progress.done, state.progress.total)}
+                  {t.progressShort(questionNumber, questionTotal)} · {t.questionN(questionNumber, questionTotal)}
                 </span>
                 <button
                   type="button"
@@ -465,7 +575,7 @@ export function AuthorUnpack({
                 <div
                   className="h-full rounded-full bg-foreground transition-all"
                   style={{
-                    width: `${Math.round((state.progress.done / Math.max(1, state.progress.total)) * 100)}%`,
+                    width: `${Math.round((questionNumber / Math.max(1, questionTotal)) * 100)}%`,
                   }}
                 />
               </div>

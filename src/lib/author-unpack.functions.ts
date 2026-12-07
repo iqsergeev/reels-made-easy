@@ -24,6 +24,7 @@ import {
   parseCurrent,
   parseScenarios,
   parseTopics,
+  shouldSeedInterviewQuestion,
   stageProgress,
   topicById,
   type AuthorProfile,
@@ -142,15 +143,23 @@ export const startAuthorUnpack = createServerFn({ method: "POST" })
       const s = await server();
       const res = await s.loadAuthorRow(context.userId);
       if (!res) return { ok: false, error: FAIL };
-      if (!res.row) {
-        const first = nextTopic("quick", {}, []);
+      const row = res.row;
+      const status = row?.status ?? "interview";
+      const current = parseCurrent(row?.current);
+      const answers = row ? await s.loadAnswers(context.userId) : [];
+      // Пустая строка профиля или старт без вопроса раньше оставляли экран на одном приветствии.
+      if (shouldSeedInterviewQuestion(status, current, answers.length)) {
+        const topics = parseTopics(row?.topics);
+        const batch = Array.isArray(row?.batch) ? (row.batch as string[]) : [];
+        const stage = row?.stage === "deep" ? "deep" : "quick";
+        const first = nextTopic(stage, topics, batch) ?? nextTopic("quick", {}, []);
         if (first)
           await s.saveAuthorRow(context.userId, {
-            stage: "quick",
+            stage,
             status: "interview",
-            topics: { [first.id]: { status: "asked", followups: 0 } },
+            topics: { ...topics, [first.id]: topics[first.id] ?? { status: "asked", followups: 0 } },
             current: { topic: first.id, text: questionFor(first.id, data.lang), followup: false },
-            batch: [],
+            batch,
           });
       }
       return await buildState(context.userId);

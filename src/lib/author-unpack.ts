@@ -168,6 +168,12 @@ export function topicById(id: string): Topic | undefined {
   return ALL_TOPICS.find((t) => t.id === id);
 }
 
+/** Первый вопрос быстрой распаковки - его можно показать сразу, без ожидания сервера. */
+export function firstQuickQuestion(lang: "ru" | "en" = "ru"): string {
+  const t = QUICK_TOPICS[0]!;
+  return lang === "en" ? t.qEn : t.q;
+}
+
 /** Сколько уточнений на тему: в историях острый момент и финал часто приходится вытягивать. */
 export function maxFollowups(topic: Topic): number {
   return topic.story ? 2 : 1;
@@ -176,6 +182,15 @@ export function maxFollowups(topic: Topic): number {
 export type TopicState = { status: "asked" | "done" | "skipped"; followups: number };
 export type Topics = Partial<Record<TopicId, TopicState>>;
 export type CurrentQuestion = { topic: TopicId; text: string; followup: boolean; ack?: string };
+
+/** Интервью открыто, ответа ещё нет, а текущего вопроса нет - нужно посеять первый вопрос. */
+export function shouldSeedInterviewQuestion(
+  status: string,
+  current: CurrentQuestion | null,
+  answersCount: number,
+): boolean {
+  return status === "interview" && !current && answersCount === 0;
+}
 
 export const ANSWER_MAX = 2000;
 /** Ответ такой длины с деталями обычно уже конкретный - судью можно не звать. */

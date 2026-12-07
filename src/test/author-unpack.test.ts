@@ -12,8 +12,10 @@ import {
   looksVague,
   mergeEdited,
   nextDeepBatch,
+  firstQuickQuestion,
   nextTopic,
   nicheFromAuthor,
+  shouldSeedInterviewQuestion,
   parseAuthorProfile,
   parseScenario,
   scrubCopy,
@@ -76,6 +78,17 @@ describe("author unpack: interview", () => {
     for (const t of [...QUICK_TOPICS, ...DEEP_TOPICS]) {
       expect(t.q).not.toMatch(/—|\bвы\b|\bВы\b/);
     }
+  });
+  it("exposes a static first question and seeds only an empty interview", () => {
+    expect(firstQuickQuestion("ru")).toBe(QUICK_TOPICS[0]!.q);
+    expect(firstQuickQuestion("en")).toBe(QUICK_TOPICS[0]!.qEn);
+    expect(firstQuickQuestion("ru")).not.toMatch(/—/);
+    expect(shouldSeedInterviewQuestion("interview", null, 0)).toBe(true);
+    expect(
+      shouldSeedInterviewQuestion("interview", { topic: "who", text: "q", followup: false }, 0),
+    ).toBe(false);
+    expect(shouldSeedInterviewQuestion("interview", null, 2)).toBe(false);
+    expect(shouldSeedInterviewQuestion("review", null, 0)).toBe(false);
   });
 });
 
