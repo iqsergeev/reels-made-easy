@@ -728,6 +728,8 @@ export function AssistantChat({
       className={cn(
         "chat-surface mx-auto flex h-full min-h-0 w-full flex-1 flex-col",
         empty ? "max-w-none" : "max-w-[680px]",
+        // Панель OKI открыта на стартовом экране: весь чат (строка аккаунта и стартовый блок) сдвигается под панель.
+        empty && okiVoiceOpen && "pt-[var(--oki-voice-panel-space,0px)]",
       )}
       data-testid="assistant-chat"
     >
@@ -766,9 +768,7 @@ export function AssistantChat({
           {empty && (
             <div
               className={cn(
-                "relative isolate flex min-h-[100cqh] w-full min-w-0 overflow-hidden px-4",
-                // Панель OKI открыта: стартовый блок прижат к верху под панелью (место = высота панели), логотип не перекрыт.
-                okiVoiceOpen ? "items-start pt-[var(--oki-voice-panel-space,0px)]" : "items-center",
+                "relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4",
               )}
               data-testid="assistant-start-wrap"
             >
