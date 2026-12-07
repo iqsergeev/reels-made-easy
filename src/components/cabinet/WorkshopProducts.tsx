@@ -52,7 +52,7 @@ export function WorkshopProductSwitcher({
                   data-locked={active ? undefined : "true"}
                   aria-current={selected ? "page" : undefined}
                   aria-disabled={active ? undefined : true}
-                  aria-label={active ? undefined : p.lockedAria(p.names[product])}
+                  aria-label={active ? p.names[product] : p.lockedAria(p.names[product])}
                   onClick={() => {
                     if (!active) lockedToast();
                   }}
@@ -66,7 +66,7 @@ export function WorkshopProductSwitcher({
                   )}
                 >
                   <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {p.names[product]}
+                  {p.short[product]}
                   {!active && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
                   {active && count > 0 && (
                     <span

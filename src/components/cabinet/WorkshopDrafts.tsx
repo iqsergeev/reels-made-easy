@@ -630,15 +630,10 @@ export function WorkshopDrafts({
   return (
     <section
       className="mb-8 min-w-0 max-w-[1100px]"
-      aria-labelledby="workshop-drafts-title"
+      aria-label={f.title}
       data-testid="workshop-drafts"
     >
-      <h2 id="workshop-drafts-title" className="text-[26px] leading-tight sm:text-[30px]">
-        {f.title}
-      </h2>
-      <p className="mt-1 max-w-[640px] text-sm text-muted-foreground">{f.subtitle}</p>
-
-      <ol className="mt-5 min-w-0 space-y-3" aria-label={f.stepsAria}>
+      <ol className="min-w-0 space-y-3" aria-label={f.stepsAria}>
         <StepCard
           n={1}
           title={f.step1Title}

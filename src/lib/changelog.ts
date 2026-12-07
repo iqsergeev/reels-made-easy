@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.279",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Цехе» вместо заголовка «Цех» с подсказкой - «Возможности xReels» по центру и компактная строка вкладок, она целиком помещается на компьютере и прокручивается на телефоне",
+      ],
+      en: [
+        "In the Workshop the «Workshop» heading and hint are replaced by a centered «xReels features» title and a compact tab row that fits on desktop and scrolls on mobile",
+      ],
+    },
+  },
+  {
     version: "1.278",
     date: "2026-12-07",
     bullets: {
