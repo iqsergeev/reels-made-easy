@@ -44,6 +44,12 @@ import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { UnpackExtraSettings } from "./UnpackExtraSettings";
 import type { DirectionCard } from "@/lib/direction-card";
 
+/** Однострочное поле, которое растёт вместе с текстом, не выше max (px). */
+function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
+  if (!el) return;
+  el.style.height = "0px";
+  el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+}
 
 const RU = {
   title: "Распаковка",
@@ -380,6 +386,10 @@ export function AuthorUnpack({
       requestAnimationFrame(() => inputRef.current?.focus());
   }, [canAnswer, questionText, busy]);
 
+  useEffect(() => {
+    resizeComposerInput(inputRef.current);
+  }, [text, canAnswer]);
+
   if (!state && !error)
     return (
       <div className="mx-auto w-full max-w-[760px] py-10">
@@ -580,34 +590,36 @@ export function AuthorUnpack({
 
           {interviewing && (
             <div
-              className="sticky bottom-0 z-10 -mx-4 mt-4 space-y-2 border-t border-border bg-card px-4 pb-1 pt-3 sm:-mx-5 sm:px-5"
+              className="sticky bottom-0 z-10 -mx-4 mt-4 overflow-x-hidden border-t border-border bg-card px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 sm:-mx-5 sm:px-5"
               data-testid="unpack-composer"
             >
-              <div className="flex items-center justify-between gap-3 text-[13px] text-muted-foreground">
-                <span data-testid="unpack-progress">
-                  {t.progressShort(questionNumber, questionTotal)} · {t.questionN(questionNumber, questionTotal)}
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  data-testid="unpack-progress"
+                  className="shrink-0 text-[12px] tabular-nums leading-none text-muted-foreground"
+                >
+                  {t.progressShort(questionNumber, questionTotal)}
                 </span>
+                <div className="h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" data-testid="unpack-progress-bar">
+                  <div
+                    className="h-full rounded-full bg-foreground transition-all"
+                    style={{
+                      width: `${Math.round((questionNumber / Math.max(1, questionTotal)) * 100)}%`,
+                    }}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => send(true)}
                   disabled={busy !== null}
-                  className="min-h-10 cursor-pointer rounded-full px-3 text-[14px] hover:text-foreground disabled:opacity-40"
+                  className="shrink-0 cursor-pointer text-[12px] leading-none text-muted-foreground hover:text-foreground disabled:opacity-40"
                   data-testid="unpack-skip"
                 >
                   {t.skip}
                 </button>
               </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full rounded-full bg-foreground transition-all"
-                  style={{
-                    width: `${Math.round((questionNumber / Math.max(1, questionTotal)) * 100)}%`,
-                  }}
-                />
-              </div>
-              <OkiAutoplayToggle />
               <form
-                className="flex min-w-0 items-end gap-1 rounded-3xl border border-border bg-background p-1.5 pl-4 focus-within:border-foreground/30"
+                className="mt-2 flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-background py-0.5 pl-3 pr-0.5 focus-within:border-foreground/30"
                 onSubmit={(e) => {
                   e.preventDefault();
                   send();
@@ -617,26 +629,30 @@ export function AuthorUnpack({
                   ref={inputRef}
                   data-testid="unpack-input"
                   value={text}
-                  onChange={(e) => setText(e.target.value)}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    resizeComposerInput(e.currentTarget);
+                  }}
                   onKeyDown={onKey}
-                  rows={2}
+                  rows={1}
                   maxLength={2000}
                   placeholder={t.placeholder}
                   aria-label={t.placeholder}
-                  className="max-h-48 min-h-12 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:text-muted-foreground"
+                  className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
                 />
-                <VoiceDictationButton value={text} onChange={setText} />
+                <OkiAutoplayToggle variant="icon" />
+                <VoiceDictationButton value={text} onChange={setText} compact />
+                <OkiTalkButton variant="icon" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
                 <button
                   type="submit"
                   aria-label={t.send}
                   data-testid="unpack-send"
                   disabled={busy !== null || !text.trim()}
-                  className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                  <ArrowUp className="size-5" aria-hidden="true" />
+                  <ArrowUp className="size-4" aria-hidden="true" />
                 </button>
               </form>
-              <OkiTalkButton disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
             </div>
           )}
 

@@ -75,6 +75,14 @@ function UserBubble({ children }: { children: React.ReactNode }) {
  * «Чат» - отдельный раздел-помощник. Никаких шагов и обязательных вопросов: человек свободно
  * пишет, помощник отвечает и подсказывает, где что на платформе. Ролики собираются в «Цехе».
  */
+
+/** Однострочное поле, которое растёт вместе с текстом, не выше max (px). */
+function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
+  if (!el) return;
+  el.style.height = "0px";
+  el.style.height = `${Math.min(el.scrollHeight, max)}px`;
+}
+
 export function AssistantChat({
   onOpenSection,
   onOpenCalendarDay,
@@ -284,6 +292,10 @@ export function AssistantChat({
       send();
     }
   };
+  useEffect(() => {
+    resizeComposerInput(inputRef.current);
+  }, [text]);
+
 
   const empty = turns.length === 0;
 
@@ -452,11 +464,10 @@ export function AssistantChat({
       </div>
       <div
         data-testid="assistant-composer"
-        className="shrink-0 bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:px-4"
+        className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
       >
-        <OkiAutoplayToggle className="mb-2 px-1" />
         <form
-          className="flex min-w-0 items-end gap-1 rounded-3xl border border-border bg-card p-1.5 pl-4 shadow-sm focus-within:border-foreground/30"
+          className="flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 shadow-sm focus-within:border-foreground/30"
           onSubmit={(e) => {
             e.preventDefault();
             send();
@@ -466,26 +477,30 @@ export function AssistantChat({
             ref={inputRef}
             data-testid="assistant-input"
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              resizeComposerInput(e.currentTarget);
+            }}
             onKeyDown={onKey}
             rows={1}
             maxLength={MAX_LEN}
             placeholder={A.placeholder}
             aria-label={A.placeholder}
-            className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
           />
-          <VoiceDictationButton value={text} onChange={setText} />
+          <OkiAutoplayToggle variant="icon" />
+          <VoiceDictationButton value={text} onChange={setText} compact />
+          <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
           <button
             type="submit"
             aria-label={A.send}
             data-testid="assistant-send"
             disabled={busy || !text.trim()}
-            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
           >
-            <ArrowUp className="size-5" aria-hidden="true" />
+            <ArrowUp className="size-4" aria-hidden="true" />
           </button>
         </form>
-        <OkiTalkButton className="mt-2" disabled={busy} onTranscript={(msg) => send(msg)} />
       </div>
       <OkiVoiceBar />
     </div>

@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { firstQuickQuestion } from "@/lib/author-unpack";
 import type { AuthorUnpackState } from "@/lib/author-unpack.functions";
 import { LangProvider } from "@/lib/i18n";
-import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
+import { forceOkiVoiceAvailable, resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
@@ -115,7 +115,8 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.getByTestId("unpack-send")).toBeTruthy();
     expect(screen.getByTestId("unpack-composer").className).toContain("sticky");
     expect(screen.queryByTestId("unpack-start")).toBeNull();
-    expect(screen.getByTestId("unpack-progress").textContent).toMatch(/1\/7/);
+    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/7");
+    expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
     expect(screen.getByTestId("unpack-q1-hint").textContent).toContain("Например");
     expect(screen.getAllByTestId("unpack-chip")).toHaveLength(3);
     expect(screen.getAllByTestId("unpack-step-locked")).toHaveLength(2);
@@ -180,5 +181,25 @@ describe("распаковка: старт интервью (1.243)", () => {
     fireEvent.click(screen.getByTestId("unpack-retry"));
     expect(await screen.findByTestId("unpack-input")).toBeTruthy();
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
+  });
+
+  it("нижняя панель компактная: прогресс одной строкой, голос иконками в поле", async () => {
+    forceOkiVoiceAvailable(true);
+    getAuthorUnpack.mockResolvedValue(idle());
+    startAuthorUnpack.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    await screen.findByTestId("unpack-input");
+    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/7");
+    expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
+    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 7");
+    expect(screen.getByTestId("unpack-skip")).toHaveTextContent("Пропустить");
+    expect(screen.getByTestId("unpack-progress-bar")).toBeTruthy();
+    const autoplay = screen.getByTestId("oki-autoplay");
+    expect(autoplay.tagName).toBe("BUTTON");
+    expect(autoplay.getAttribute("aria-label")).toBe("Озвучивать ответы OKI");
+    expect(autoplay.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByTestId("oki-talk").tagName).toBe("BUTTON");
+    expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Поговорить с OKI");
+    expect(screen.getByTestId("unpack-composer").textContent).not.toMatch(/—/);
   });
 });

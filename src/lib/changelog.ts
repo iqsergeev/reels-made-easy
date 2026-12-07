@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.265",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В распаковке нижняя панель ответа стала компактнее: прогресс, поле и голосовые кнопки помещаются в две короткие строки",
+      ],
+      en: [
+        "The unpacking reply bar is more compact: progress, the field and the voice buttons now fit in two short rows",
+      ],
+    },
+  },
+  {
     version: "1.264",
     date: "2026-12-07",
     bullets: {
