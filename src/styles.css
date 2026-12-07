@@ -641,14 +641,13 @@
 }
 
 
-/* Сцена OKI на главной: растворение в фон страницы слева (компьютер)
-   и слева+снизу (телефон). Без анимации движения, чтобы не конфликтовать
-   с object-position. */
+/* Сцена OKI на главной: на компьютере растворяется в фон слева;
+   на телефоне - полноширинный баннер, мягко растворяется сверху и снизу. */
 .oki-scene-desktop {
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22%);
   mask-image: linear-gradient(to right, transparent 0%, #000 22%);
 }
 .oki-scene-mobile {
-  -webkit-mask-image: linear-gradient(to left, #000 36%, transparent 92%);
-  mask-image: linear-gradient(to left, #000 36%, transparent 92%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
 }

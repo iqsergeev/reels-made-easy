@@ -3,8 +3,9 @@ import { useContent } from "@/lib/landing-content";
 
 /**
  * Блок про OKI на главной: помощник во всех разделах, голос в «Чате» и «Распаковке»,
- * мягкие подсказки. Сцена с персонажем OKI: на компьютере заполняет правую колонку
- * и растворяется в фон; на телефоне стоит сверху справа за заголовком, карточки ниже.
+ * мягкие подсказки. На компьютере сцена заполняет правую колонку и растворяется
+ * в фон. На телефоне заголовок сверху, затем сцена на всю ширину (персонаж целиком
+ * виден), затем лид и карточки - текст не наезжает на персонажа.
  */
 export function OkiSection() {
   const c = useContent();
@@ -29,31 +30,28 @@ export function OkiSection() {
         />
       </div>
 
-      {/* Mobile: scene top-right behind the heading, fades left and bottom. */}
-      <div
-        className="pointer-events-none absolute right-0 top-0 h-[38rem] w-[22rem] max-w-[100%] md:hidden"
-        aria-hidden="true"
-      >
-        <img
-          src={OKI_SCENE}
-          alt=""
-          width={683}
-          height={1151}
-          className="oki-scene-mobile h-full w-full object-cover object-[30%_18%]"
-        />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background to-transparent" />
-      </div>
-
       <div className="relative z-10 mx-auto max-w-6xl px-5 py-16">
         <div className="md:grid md:grid-cols-2 md:gap-8">
           <div className="min-w-0">
-            <div className="w-[58%] md:w-auto">
-              <p className="eyebrow">{c.okiEyebrow}</p>
-              <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.okiTitle}</h2>
-              <p className="mt-4 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                {c.okiLead}
-              </p>
+            <p className="eyebrow">{c.okiEyebrow}</p>
+            <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.okiTitle}</h2>
+
+            {/* Mobile: full-width scene banner under the heading. Natural crop
+                aspect so the mascot (head, headphones, hand, play card) stays
+                fully visible; lead and cards start below. */}
+            <div className="relative -mx-5 mt-5 md:hidden" aria-hidden="true">
+              <img
+                src={OKI_SCENE}
+                alt=""
+                width={683}
+                height={1151}
+                className="oki-scene-mobile block aspect-[2/3] h-auto w-full object-cover object-[center_top]"
+              />
             </div>
+
+            <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
+              {c.okiLead}
+            </p>
             <ul className="mt-6 space-y-3 md:mt-8">
               {c.okiItems.map((item) => (
                 <li
