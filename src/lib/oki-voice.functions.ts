@@ -1,0 +1,38 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { OKI_STT_AUDIO_MAX_BYTES, type OkiVoiceStatus } from "./oki-voice";
+
+export const getOkiVoiceStatus = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<OkiVoiceStatus> => {
+    const { isOkiVoiceConfigured } = await import("./oki-voice.server");
+    return { available: isOkiVoiceConfigured() };
+  });
+
+export const transcribeOkiSpeech = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        audio: z.string().min(1).max(Math.ceil((OKI_STT_AUDIO_MAX_BYTES * 4) / 3) + 64),
+        mime: z.string().max(80).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true; text: string } | { ok: false; error: string }> => {
+    const { consumeSttCall, transcribeOkiSpeech: transcribe, isOkiVoiceConfigured } = await import("./oki-voice.server");
+    if (!isOkiVoiceConfigured()) return { ok: false, error: "unavailable" };
+    const quota = await consumeSttCall(context.userId);
+    if (!quota.ok) return { ok: false, error: "limit" };
+    let bytes: Uint8Array;
+    try {
+      const buf = Buffer.from(data.audio, "base64");
+      bytes = new Uint8Array(buf);
+    } catch {
+      return { ok: false, error: "audio" };
+    }
+    const res = await transcribe(bytes, data.mime ?? "audio/webm");
+    if (!res.ok) return { ok: false, error: res.error };
+    return { ok: true, text: res.text };
+  });

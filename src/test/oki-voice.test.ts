@@ -1,0 +1,59 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseAutoplay, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
+import { ru } from "@/lib/cabinet-i18n/ru";
+import { en } from "@/lib/cabinet-i18n/en";
+import { CHANGELOG } from "@/lib/changelog";
+
+describe("spokenText", () => {
+  it("убирает ссылки кабинета и лишнюю разметку", () => {
+    expect(spokenText("Ролики собираются в [Цехе](cabinet:studio).")).toBe("Ролики собираются в Цехе.");
+    expect(spokenText("  **Привет**  ")).toBe("Привет");
+    expect(spokenText("")).toBe("");
+  });
+});
+
+describe("parseAutoplay", () => {
+  it("включается только на явный флаг", () => {
+    expect(parseAutoplay("1")).toBe(true);
+    expect(parseAutoplay("true")).toBe(true);
+    expect(parseAutoplay("0")).toBe(false);
+    expect(parseAutoplay(null)).toBe(false);
+  });
+});
+
+describe("голос OKI - тексты и лимиты", () => {
+  it("голос задан, суточный лимит разумный", () => {
+    expect(OKI_VOICE_ID.length).toBeGreaterThan(8);
+    expect(OKI_TTS_DAILY_CHAR_CAP).toBeGreaterThan(200);
+  });
+
+  it("клиентские тексты на «ты», короткое тире, без сторонних сервисов", () => {
+    const banned = /zernio|elevenlabs|openai|whisper|lovable|supabase|chatgpt|\bAPI\b|\bИИ\b|\bAI\b|[—–]/i;
+    for (const dict of [ru.okiVoice, en.okiVoice]) {
+      for (const v of Object.values(dict)) {
+        expect(v).not.toMatch(banned);
+        if (/[а-яё]/i.test(v)) {
+          expect(v).not.toMatch(/\bвы\b|\bвам\b|\bвас\b|\bваш/i);
+        }
+      }
+    }
+  });
+
+  it("в истории обновлений нет сторонних сервисов", () => {
+    const latest = CHANGELOG[0];
+    expect(latest?.version).toBe("1.247");
+    const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
+    expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
+  });
+});
+
+describe("миграция 0065", () => {
+  it("создаёт таблицу учёта только для сервера", () => {
+    const sql = readFileSync("drizzle/migrations/0065_oki_voice_usage.sql", "utf8");
+    expect(sql).toContain("oki_voice_usage");
+    expect(sql).toContain("ENABLE ROW LEVEL SECURITY");
+    expect(sql).toContain("REVOKE ALL");
+    expect(sql).toContain("service_role");
+  });
+});

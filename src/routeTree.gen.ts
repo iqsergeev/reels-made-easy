@@ -21,6 +21,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
+import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
@@ -100,6 +101,11 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
   id: '/cabinet',
   path: '/cabinet',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
+  id: '/api/oki-speech',
+  path: '/api/oki-speech',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const EnFaqRoute = EnFaqRouteImport.update({
   id: '/en/faq',
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -256,6 +263,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides': typeof GuidesIndexRoute
@@ -291,6 +299,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
+  '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -326,6 +335,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/admin'
     | '/cabinet'
+    | '/api/oki-speech'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides/'
@@ -359,6 +369,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/admin'
     | '/cabinet'
+    | '/api/oki-speech'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides'
@@ -393,6 +404,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
+    | '/api/oki-speech'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides/'
@@ -426,6 +438,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
   EnFaqRoute: typeof EnFaqRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
@@ -533,6 +546,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/cabinet'
       preLoaderRoute: typeof AuthenticatedCabinetRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/api/oki-speech': {
+      id: '/api/oki-speech'
+      path: '/api/oki-speech'
+      fullPath: '/api/oki-speech'
+      preLoaderRoute: typeof ApiOkiSpeechRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/en/faq': {
       id: '/en/faq'
@@ -701,6 +721,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiOkiSpeechRoute: ApiOkiSpeechRoute,
   EnFaqRoute: EnFaqRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   GuidesIndexRoute: GuidesIndexRoute,

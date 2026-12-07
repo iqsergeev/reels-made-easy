@@ -37,6 +37,7 @@ import {
   type AuthorUnpackState,
 } from "@/lib/author-unpack.functions";
 import { VoiceDictationButton } from "./VoiceDictationButton";
+import { OkiAutoplayToggle, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { UnpackExtraSettings } from "./UnpackExtraSettings";
@@ -206,11 +207,22 @@ function OkiAvatar({ size = 36 }: { size?: number }) {
   );
 }
 
-function OkiBubble({ children, testId }: { children: React.ReactNode; testId?: string }) {
+function OkiBubble({
+  children,
+  testId,
+  speech,
+  autoPlayToken,
+}: {
+  children: React.ReactNode;
+  testId?: string;
+  speech?: string;
+  autoPlayToken?: string;
+}) {
   return (
     <div className="flex min-w-0 items-end justify-start gap-2" data-testid={testId}>
       <OkiAvatar size={32} />
       <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{children}</div>
+      {speech ? <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} /> : null}
     </div>
   );
 }
@@ -374,8 +386,8 @@ export function AuthorUnpack({
       </div>
     );
 
-  const send = (skip = false) => {
-    const v = text.trim();
+  const send = (skip = false, spoken?: string) => {
+    const v = (spoken ?? text).trim();
     if (busy || (!skip && !v)) return;
     setText("");
     setPendingAnswer(skip ? "" : v);
@@ -509,18 +521,18 @@ export function AuthorUnpack({
             </div>
           )}
           <div className="space-y-3">
-            <OkiBubble testId="oki-hello">
+            <OkiBubble testId="oki-hello" speech={resumed.current ? t.resume(questionNumber) : t.hello}>
               {resumed.current ? t.resume(questionNumber) : t.hello}
             </OkiBubble>
             {state.history.map((h, i) => (
               <div key={i} className="space-y-3">
-                <OkiBubble>{h.question}</OkiBubble>
+                <OkiBubble speech={h.question}>{h.question}</OkiBubble>
                 <UserBubble>{h.answer}</UserBubble>
               </div>
             ))}
             {pendingAnswer && questionText && (
               <div className="space-y-3">
-                <OkiBubble>{questionText}</OkiBubble>
+                <OkiBubble speech={questionText}>{questionText}</OkiBubble>
                 <UserBubble>{pendingAnswer}</UserBubble>
               </div>
             )}
@@ -530,7 +542,11 @@ export function AuthorUnpack({
                 <p className="text-[13px] font-medium text-muted-foreground" data-testid="unpack-question-label">
                   {t.questionN(questionNumber, questionTotal)}
                 </p>
-                <OkiBubble testId="oki-question">
+                <OkiBubble
+                  testId="oki-question"
+                  speech={`${state.current?.ack ? `${state.current.ack}\n\n` : ""}${questionText}`}
+                  autoPlayToken={`q-${questionNumber}-${questionText.slice(0, 24)}`}
+                >
                   {state.current?.ack ? `${state.current.ack}\n\n` : ""}
                   {questionText}
                 </OkiBubble>
@@ -587,6 +603,7 @@ export function AuthorUnpack({
                   }}
                 />
               </div>
+              <OkiAutoplayToggle />
               <form
                 className="flex min-w-0 items-end gap-1 rounded-3xl border border-border bg-background p-1.5 pl-4 focus-within:border-foreground/30"
                 onSubmit={(e) => {
@@ -617,6 +634,7 @@ export function AuthorUnpack({
                   <ArrowUp className="size-5" aria-hidden="true" />
                 </button>
               </form>
+              <OkiTalkButton disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
             </div>
           )}
 

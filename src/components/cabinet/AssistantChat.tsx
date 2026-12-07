@@ -22,6 +22,7 @@ import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { TypingDots } from "./OnboardingShell";
 import { VoiceDictationButton } from "./VoiceDictationButton";
+import { OkiAutoplayToggle, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import { OkiSalesCard } from "./OkiSalesCard";
@@ -43,10 +44,19 @@ const MAX_LEN = 500;
 
 const bubble = "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed";
 
-function BotBubble({ children }: { children: React.ReactNode }) {
+function BotBubble({
+  children,
+  speech,
+  autoPlayToken,
+}: {
+  children: React.ReactNode;
+  speech?: string;
+  autoPlayToken?: string;
+}) {
   return (
-    <div className="flex justify-start">
+    <div className="flex min-w-0 items-end justify-start gap-1">
       <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{children}</div>
+      {speech ? <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} /> : null}
     </div>
   );
 }
@@ -312,7 +322,7 @@ export function AssistantChat({
         )}
         {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
         {!oki && (
-          <BotBubble>
+          <BotBubble speech={A.greeting}>
             <span data-testid="assistant-greeting">
               <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
             </span>
@@ -338,7 +348,10 @@ export function AssistantChat({
             <UserBubble>{turn.user}</UserBubble>
             {turn.answer ? (
               <>
-                <BotBubble>
+                <BotBubble
+                  speech={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                  autoPlayToken={turn.id}
+                >
                   <ChatSectionText
                     text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
                     onOpen={onOpenSection}
@@ -412,6 +425,7 @@ export function AssistantChat({
         data-testid="assistant-composer"
         className="shrink-0 bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:px-4"
       >
+        <OkiAutoplayToggle className="mb-2 px-1" />
         <form
           className="flex min-w-0 items-end gap-1 rounded-3xl border border-border bg-card p-1.5 pl-4 shadow-sm focus-within:border-foreground/30"
           onSubmit={(e) => {
@@ -442,6 +456,7 @@ export function AssistantChat({
             <ArrowUp className="size-5" aria-hidden="true" />
           </button>
         </form>
+        <OkiTalkButton className="mt-2" disabled={busy} onTranscript={(msg) => send(msg)} />
       </div>
     </div>
   );

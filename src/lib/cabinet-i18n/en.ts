@@ -563,6 +563,20 @@ export const en: CabinetDict = {
     error: "Couldn't answer. Try again.",
   },
 
+  okiVoice: {
+    speak: "Listen to OKI's reply",
+    stop: "Stop playback",
+    autoplay: "Speak OKI's replies",
+    talk: "Talk to OKI",
+    talkStop: "Release to send",
+    talkWorking: "OKI is listening and will reply…",
+    limit: "Today's voice limit is used up. Type your message or come back tomorrow.",
+    unavailable: "Voice is not available right now. Type your message instead.",
+    playback: "Couldn't start the sound. Tap again.",
+    empty: "I couldn't catch that. Try again.",
+    micDenied: "No microphone access. Allow it in your browser settings.",
+  },
+
   onboardingChat: {
     title: "Let's get to know you",
     lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",

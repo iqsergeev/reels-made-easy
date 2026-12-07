@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { firstQuickQuestion } from "@/lib/author-unpack";
 import type { AuthorUnpackState } from "@/lib/author-unpack.functions";
 import { LangProvider } from "@/lib/i18n";
+import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
 
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
@@ -42,6 +43,11 @@ vi.mock("@/components/cabinet/VoiceDictationButton", () => ({
 vi.mock("@/components/cabinet/OkiSalesCard", () => ({ OkiSalesCard: () => null }));
 vi.mock("@/components/cabinet/OkiFeedbackCard", () => ({ OkiFeedbackCard: () => null }));
 
+vi.mock("@/lib/oki-voice.functions", () => ({
+  getOkiVoiceStatus: vi.fn(async () => ({ available: false })),
+  transcribeOkiSpeech: vi.fn(),
+}));
+
 import { AuthorUnpack } from "@/components/cabinet/AuthorUnpack";
 
 function idle(over: Partial<AuthorUnpackState> = {}): AuthorUnpackState {
@@ -76,6 +82,7 @@ function startedState(): AuthorUnpackState {
 
 afterEach(() => {
   cleanup();
+  resetOkiVoiceAvailability();
   vi.clearAllMocks();
 });
 
