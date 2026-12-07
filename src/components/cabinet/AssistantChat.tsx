@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, CalendarDays, Plus, ScanSearch, Upload, X } from "lucide-react";
+import {
+  ArrowUp,
+  CalendarDays,
+  FileText,
+  Image as ImageIcon,
+  Plus,
+  ScanSearch,
+  Upload,
+  Video,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "@/components/Wordmark";
 import { useT } from "@/lib/cabinet-i18n";
@@ -22,7 +32,13 @@ import { fallbackHelpText, type HelpAnswer } from "@/lib/cabinet-help";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
-import { ChatAttachMenu } from "./ChatAttachMenu";
+import { ChatAttachMenu, type ChatAttachmentItem } from "./ChatAttachMenu";
+import {
+  attachmentLine,
+  resolveAttachmentUrl,
+  splitChatAttachments,
+  type ParsedChatAttachment,
+} from "@/lib/chat-attachments";
 import { McpStatusBadge } from "./McpStatusBadge";
 import {
   OkiAutoplayToggle,
@@ -114,37 +130,88 @@ function ChatWorking({ label }: { label: string }) {
   );
 }
 
-const IMG_EXT_RE = /\.(jpe?g|png|webp|gif)(\?|#|$)/i;
-const URL_RE = /https?:\/\/[^\s]+/g;
-
-/** Картинки-вложения из сообщения человека (строка «Вложение: имя: ссылка») - показываем справа со скруглением, как в референсе. */
-function attachmentImages(text: string): string[] {
-  const out: string[] = [];
-  for (const line of text.split("\n")) {
-    if (!/^\s*(Вложение|Attachment):/i.test(line)) continue;
-    for (const u of line.match(URL_RE) ?? []) {
-      const path = u.split("?")[0] ?? u;
-      if (IMG_EXT_RE.test(path)) out.push(u);
-    }
-  }
-  return out;
+/** Карточка вложения: картинка - миниатюра, файл и видео - иконка и имя. Длинную ссылку на хранилище не показываем. */
+function AttachmentCard({
+  item,
+  onRemove,
+  removeLabel,
+}: {
+  item: ParsedChatAttachment;
+  onRemove?: () => void;
+  removeLabel?: string;
+}) {
+  const [href, setHref] = useState<string | null>(
+    item.url && !item.url.startsWith("storage://") ? item.url : null,
+  );
+  useEffect(() => {
+    let alive = true;
+    void resolveAttachmentUrl(item.url).then((u) => {
+      if (alive) setHref(u);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [item.url]);
+  const Icon = item.kind === "video" ? Video : item.kind === "image" ? ImageIcon : FileText;
+  const body =
+    item.kind === "image" && href ? (
+      <img
+        src={href}
+        alt={item.name}
+        loading="lazy"
+        data-testid="chat-user-image"
+        className={
+          onRemove
+            ? "size-16 rounded-xl object-cover"
+            : "max-h-[320px] max-w-[260px] rounded-[20px] object-cover"
+        }
+      />
+    ) : (
+      <span className="chat-attach-card inline-flex max-w-[260px] items-center gap-2.5 rounded-2xl px-3 py-2 text-[14px]">
+        <Icon className="size-5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 truncate">{item.name}</span>
+      </span>
+    );
+  return (
+    <div className="relative" data-testid={`chat-attachment-${item.kind}`}>
+      {href && !onRemove ? (
+        <a href={href} target="_blank" rel="noreferrer" className="block">
+          {body}
+        </a>
+      ) : (
+        body
+      )}
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={removeLabel}
+          data-testid="chat-attachment-remove"
+          className="absolute -right-1.5 -top-1.5 grid size-6 cursor-pointer place-items-center rounded-full bg-foreground text-background shadow"
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 function UserBubble({ children }: { children: React.ReactNode }) {
-  const images = typeof children === "string" ? attachmentImages(children) : [];
+  const parsed =
+    typeof children === "string" ? splitChatAttachments(children) : { text: "", attachments: [] };
+  const text = typeof children === "string" ? parsed.text : children;
   return (
     <div className="flex flex-col items-end gap-2">
-      {images.map((src) => (
-        <img
-          key={src}
-          src={src}
-          alt=""
-          loading="lazy"
-          data-testid="chat-user-image"
-          className="max-h-[320px] max-w-[70%] rounded-[20px] object-cover"
-        />
-      ))}
-      <div className={cn(bubble, "chat-user-bubble whitespace-pre-wrap")}>{children}</div>
+      {parsed.attachments.length > 0 && (
+        <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
+          {parsed.attachments.map((a, i) => (
+            <AttachmentCard key={`${a.name}-${i}`} item={a} />
+          ))}
+        </div>
+      )}
+      {text ? (
+        <div className={cn(bubble, "chat-user-bubble whitespace-pre-wrap")}>{text}</div>
+      ) : null}
     </div>
   );
 }
@@ -191,6 +258,9 @@ export function AssistantChat({
   );
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState("");
+  /** Загруженные через «+» вложения: карточки над полем, в сообщение уходят строкой со ссылкой. */
+  const [attachments, setAttachments] = useState<ChatAttachmentItem[]>([]);
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [busy, setBusy] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -356,11 +426,19 @@ export function AssistantChat({
   }, [turns]);
 
   const send = (value?: string) => {
-    const v = (value ?? text).trim().slice(0, MAX_LEN);
-    if (!v || busy) return;
+    const typed = (value ?? text).trim();
+    const own = value === undefined ? attachments : [];
+    if ((!typed && own.length === 0) || busy) return;
+    if (value === undefined && uploadingAttachment) return;
+    const lines = own.map((a) => attachmentLine(a, A.attach.attached));
+    // Ссылки на вложения не режем лимитом текста: обрезаем только набранный текст.
+    const v = [typed.slice(0, MAX_LEN), ...lines].filter(Boolean).join("\n");
     // Надиктованный текст: останавливаем распознавание до очистки, чтобы поздний результат не вернул текст в поле.
     cancelVoiceDictation();
-    setText("");
+    if (value === undefined) {
+      setText("");
+      setAttachments([]);
+    }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = Date.now();
     setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
@@ -428,7 +506,24 @@ export function AssistantChat({
       inputRef.current?.focus();
     });
   };
-  const hasText = Boolean(text.trim());
+  const hasText = Boolean(text.trim()) || attachments.length > 0;
+
+  const attachStrip =
+    attachments.length > 0 ? (
+      <div
+        className="absolute bottom-full left-3 right-3 z-10 mb-2 flex flex-wrap gap-2"
+        data-testid="chat-attach-cards"
+      >
+        {attachments.map((a) => (
+          <AttachmentCard
+            key={a.id}
+            item={a}
+            removeLabel={A.attach.remove}
+            onRemove={() => setAttachments((cur) => cur.filter((x) => x.id !== a.id))}
+          />
+        ))}
+      </div>
+    ) : null;
 
   const composer = (start: boolean) => (
     <form
@@ -445,6 +540,8 @@ export function AssistantChat({
       <ChatAttachMenu
         labels={A.attach}
         onInsert={insertLine}
+        onAttach={(item) => setAttachments((cur) => [...cur, item])}
+        onUploadingChange={setUploadingAttachment}
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
       <div className="relative min-w-0 flex-1 self-center">
@@ -470,7 +567,7 @@ export function AssistantChat({
           <span
             aria-hidden="true"
             data-testid="assistant-typing"
-            className="pointer-events-none absolute inset-x-2 top-0.5 block overflow-hidden break-words text-[16px] leading-normal text-muted-foreground"
+            className="pointer-events-none absolute inset-x-2 top-0.5 block overflow-hidden text-ellipsis whitespace-nowrap text-[16px] leading-normal text-muted-foreground"
           >
             {typed}
             <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
@@ -493,7 +590,7 @@ export function AssistantChat({
             type="submit"
             aria-label={A.send}
             data-testid="assistant-send"
-            disabled={busy || text.length > MAX_LEN}
+            disabled={busy || uploadingAttachment || text.length > MAX_LEN}
             className="chat-send-btn inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
           >
             <ArrowUp className="size-5" aria-hidden="true" />
@@ -569,7 +666,10 @@ export function AssistantChat({
                   {S.subtitle}
                 </p>
                 <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
-                {composer(true)}
+                <div className="relative w-full min-w-0">
+                  {attachStrip}
+                  {composer(true)}
+                </div>
                 <div
                   className="flex w-full min-w-0 flex-wrap justify-center gap-2"
                   role="group"
@@ -838,7 +938,10 @@ export function AssistantChat({
           className="chat-surface relative shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
         >
           <McpStatusBadge className="mb-1.5" onOpen={() => onOpenSection?.("mcp")} />
-          {composer(false)}
+          <div className="relative">
+            {attachStrip}
+            {composer(false)}
+          </div>
         </div>
       )}
       <OkiVoiceBar />

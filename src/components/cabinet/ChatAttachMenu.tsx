@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FileText, Image as ImageIcon, Link2, LoaderCircle, Plus, Video, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -12,6 +12,7 @@ import {
   checkChatAttachment,
   formatSize,
   normalizeContentLink,
+  storageRef,
   uploadChatAttachment,
   type ChatAttachKind,
 } from "@/lib/chat-attachments";
@@ -38,6 +39,13 @@ export type ChatAttachLabels = {
   linkLine: (url: string) => string;
 };
 
+export type ChatAttachmentItem = {
+  id: string;
+  name: string;
+  kind: ChatAttachKind;
+  url: string | null;
+};
+
 type Pending = {
   id: string;
   name: string;
@@ -50,12 +58,18 @@ type Pending = {
 export function ChatAttachMenu({
   labels,
   onInsert,
+  onAttach,
+  onUploadingChange,
   buttonClassName,
   testId = "assistant-start-plus",
 }: {
   labels: ChatAttachLabels;
-  /** Дописать строку в поле сообщения. */
+  /** Дописать строку в поле сообщения (ссылка на контент). */
   onInsert: (line: string) => void;
+  /** Файл загружен: родитель показывает его карточкой над полем, а не длинной ссылкой в тексте. */
+  onAttach?: (item: ChatAttachmentItem) => void;
+  /** Идёт загрузка файла - отправку лучше подождать. */
+  onUploadingChange?: (uploading: boolean) => void;
   buttonClassName?: string;
   testId?: string;
 }) {
@@ -70,6 +84,11 @@ export function ChatAttachMenu({
     file: useRef<HTMLInputElement>(null),
     video: useRef<HTMLInputElement>(null),
   };
+
+  const uploading = pending.length > 0;
+  useEffect(() => {
+    onUploadingChange?.(uploading);
+  }, [uploading, onUploadingChange]);
 
   const pick = (kind: ChatAttachKind) => {
     setError(null);
@@ -99,7 +118,12 @@ export function ChatAttachMenu({
         const pct = total > 0 ? Math.round((loaded / total) * 100) : 0;
         setPending((p) => p.map((x) => (x.id === id ? { ...x, progress: pct } : x)));
       });
-      onInsert(res.url ? `${labels.attached(file.name)}: ${res.url}` : labels.attached(file.name));
+      if (onAttach)
+        onAttach({ id, name: file.name, kind, url: res.path ? storageRef(res.path) : res.url });
+      else
+        onInsert(
+          res.url ? `${labels.attached(file.name)}: ${res.url}` : labels.attached(file.name),
+        );
     } catch {
       setError(labels.errUpload);
     } finally {
