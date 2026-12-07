@@ -72,12 +72,16 @@ describe("панель голоса OKI", () => {
     expect(screen.getByTestId("oki-voice-recording").textContent).toBe("Записываю…");
   });
 
-  it("в пилюле капля-аватар, динамик вместо шестерёнки и подсказка «Завершить разговор»", () => {
+  it("в капсуле порядок слева направо: аватар и волна, шестерёнка, чат, микрофон, красная «положить трубку»", () => {
     applyOkiVoicePreview({ open: true, state: "idle", transcriptOpen: false, settingsOpen: false, turns: [] });
     wrap();
     expect(screen.getByTestId("oki-voice-blob")).toBeTruthy();
-    expect(screen.queryByTestId("oki-voice-gear")).toBeNull();
-    expect(screen.getByTestId("oki-voice-speaker")).toBeTruthy();
+    expect(screen.getByTestId("oki-voice-gear")).toBeTruthy();
+    expect(screen.queryByTestId("oki-voice-speaker")).toBeNull();
+    const row = screen.getByTestId("oki-voice-row");
+    const ids = [...row.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid"));
+    const want = ["oki-voice-avatar", "oki-voice-wave", "oki-voice-gear", "oki-voice-chat", "oki-voice-mic", "oki-voice-hangup"];
+    expect(ids.filter((id) => want.includes(id ?? ""))).toEqual(want);
     expect(screen.getByTestId("oki-voice-hangup-tip").textContent).toContain("Завершить разговор");
   });
 
@@ -184,18 +188,36 @@ describe("панель голоса OKI", () => {
     expect(root.className).not.toMatch(/bottom-/);
   });
 
-  it("кнопка динамика включает и выключает озвучку, в выключенном состоянии иконка перечёркнута", () => {
-    applyOkiVoicePreview({ open: true, state: "idle", turns: [] });
+  it("шестерёнка открывает меню из трёх пунктов: выбор голоса, звук, «Отключить»; чат его закрывает", () => {
+    applyOkiVoicePreview({ open: true, state: "idle", transcriptOpen: false, settingsOpen: false, turns: [] });
     wrap();
-    const btn = screen.getByTestId("oki-voice-speaker");
-    expect(btn.getAttribute("aria-label")).toBe("Озвучивать ответы OKI");
-    expect(btn.getAttribute("aria-pressed")).toBe("false");
-    expect(btn.querySelector("svg.lucide-volume-x, svg.lucide-volume-off, [data-lucide=volume-x]")).toBeTruthy();
-    fireEvent.click(btn);
-    expect(btn.getAttribute("aria-pressed")).toBe("true");
-    expect(btn.querySelector("svg.lucide-volume-2, [data-lucide=volume-2]")).toBeTruthy();
-    fireEvent.click(btn);
-    expect(btn.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
+    fireEvent.click(screen.getByTestId("oki-voice-gear"));
+    const menu = screen.getByTestId("oki-voice-settings");
+    const items = [...menu.querySelectorAll(":scope > button")].map((b) => b.getAttribute("data-testid"));
+    expect(items).toEqual(["oki-voice-menu-voice", "oki-voice-menu-sound", "oki-voice-menu-disconnect"]);
+    expect(screen.getByTestId("oki-voice-menu-voice").textContent).toContain("Выбор голоса");
+    expect(screen.getByTestId("oki-voice-menu-disconnect").textContent).toContain("Отключить");
+    // «Выбор голоса» раскрывает список голосов.
+    fireEvent.click(screen.getByTestId("oki-voice-menu-voice"));
+    expect(screen.getAllByTestId("oki-voice-menu-voice-option").length).toBeGreaterThan(0);
+    // Звук (озвучка ответов) переключается из меню.
+    const sound = screen.getByTestId("oki-voice-menu-sound");
+    const before = sound.getAttribute("aria-checked");
+    fireEvent.click(sound);
+    expect(screen.getByTestId("oki-voice-menu-sound").getAttribute("aria-checked")).not.toBe(before);
+    // Кнопка «Чат» закрывает меню и открывает переписку.
+    fireEvent.click(screen.getByTestId("oki-voice-chat"));
+    expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
+    expect(screen.getByTestId("oki-voice-transcript")).toBeTruthy();
+  });
+
+  it("«Отключить» в меню шестерёнки завершает разговор", async () => {
+    applyOkiVoicePreview({ open: true, state: "idle", settingsOpen: true, turns: [] });
+    wrap();
+    fireEvent.click(screen.getByTestId("oki-voice-menu-disconnect"));
+    await waitFor(() => expect(screen.queryByTestId("oki-voice-bar")).toBeNull());
+    expect(getOkiVoiceSession().open).toBe(false);
   });
 
   it("кнопка «Чат» раскрывает переписку вниз под строкой кнопок, повторное нажатие закрывает", () => {

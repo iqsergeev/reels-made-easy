@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.328",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "OKI: панель звонка стала как у ассистента - шестерёнка с меню (голос, звук, «Отключить»), чат раскрывается внутри панели",
+        "OKI: шумовые пометки вроде «[щелчки]» не показываются и не уходят ассистенту; панель не закрывает логотип, тень без резкой линии",
+      ],
+      en: [
+        "OKI: the call panel now matches the assistant's - a gear menu (voice, sound, Disconnect) and the chat opens inside the panel",
+        "OKI: noise tags like [clicks] are no longer shown or sent; the panel no longer covers the logo and its shadow has no hard edge",
+      ],
+    },
+  },
+  {
     version: "1.327",
     date: "2026-12-08",
     bullets: {

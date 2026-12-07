@@ -64,6 +64,7 @@ import {
   OkiComposerDictation,
   OkiSpeakButton,
   OkiTalkButton,
+  useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
@@ -523,6 +524,14 @@ export function AssistantChat({
   };
 
   const empty = turns.length === 0;
+  const okiVoiceOpen = useOkiVoiceSessionOpen();
+  // Пустой чат со стартовым экраном при открытой панели OKI: лента вверху, иначе стартовый блок (и его свечение)
+  // уезжает вверх, панель OKI ложится на логотип «xReels.», а свечение обрезается ровной горизонтальной линией.
+  useEffect(() => {
+    if (!empty || !okiVoiceOpen) return;
+    const el = feedRef.current;
+    if (el) el.scrollTop = 0;
+  }, [empty, okiVoiceOpen]);
   const S = A.start;
   const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
     / /g,
@@ -756,7 +765,11 @@ export function AssistantChat({
         <div className={cn("w-full min-w-0", empty ? "flex flex-col" : "space-y-4")}>
           {empty && (
             <div
-              className="relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4"
+              className={cn(
+                "relative isolate flex min-h-[100cqh] w-full min-w-0 overflow-hidden px-4",
+                // Панель OKI открыта: стартовый блок прижат к верху под панелью (место = высота панели), логотип не перекрыт.
+                okiVoiceOpen ? "items-start pt-[var(--oki-voice-panel-space,0px)]" : "items-center",
+              )}
               data-testid="assistant-start-wrap"
             >
               {/* Свечение за стартовым блоком: серое, из токена foreground с малой прозрачностью, плавно уходит в фон страницы без краёв. */}

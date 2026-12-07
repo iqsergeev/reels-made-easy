@@ -5,7 +5,19 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { LoaderCircle, MessageCircle, Mic, MicOff, Phone, Volume2, VolumeX } from "lucide-react";
+import {
+  Check,
+  ChevronRight,
+  LoaderCircle,
+  MessageCircle,
+  Mic,
+  MicOff,
+  Phone,
+  PhoneOff,
+  Settings,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { OKI_STT_MAX_SECONDS } from "@/lib/oki-voice";
 import { createMicAnalyser, hookTtsAnalyser, readAnalyserLevel, resumeAudioContext } from "@/lib/oki-voice-analyser";
@@ -26,10 +38,19 @@ import {
   setOkiVoiceLevel,
   subscribeOkiVoiceSession,
   toggleOkiTranscript,
+  toggleOkiVoiceSettings,
   upsertRecordingTurn,
   type OkiCallState,
   type OkiVoiceTurn,
 } from "@/lib/oki-voice-session";
+import { stripOkiNoiseTags } from "@/lib/oki-noise-tags";
+import {
+  OKI_VOICES,
+  okiVoiceById,
+  readStoredOkiVoiceId,
+  writeStoredOkiVoiceId,
+} from "@/lib/oki-voices";
+import { useLang } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
@@ -217,13 +238,17 @@ function RoundBtn({
 }
 
 function TranscriptList({ turns, recordingLabel }: { turns: OkiVoiceTurn[]; recordingLabel: string }) {
-  const endRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "end" });
+    // Прокручиваем только саму расшифровку: scrollIntoView прокручивал и ленту стартового экрана,
+    // и логотип «xReels.» уезжал под панель OKI.
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
   }, [turns]);
   return (
     <div
-      className="max-h-[17rem] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3 pt-1"
+      ref={listRef}
+      className="max-h-[17rem] min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3 pt-3 [mask-image:linear-gradient(to_bottom,transparent_0,black_1.25rem)] [-webkit-mask-image:linear-gradient(to_bottom,transparent_0,black_1.25rem)]"
       data-testid="oki-voice-transcript"
     >
       <div className="flex min-w-0 flex-col gap-2">
@@ -240,7 +265,6 @@ function TranscriptList({ turns, recordingLabel }: { turns: OkiVoiceTurn[]; reco
             {turn.recording ? recordingLabel : turn.text}
           </div>
         ))}
-        <div ref={endRef} />
       </div>
     </div>
   );
@@ -365,15 +389,18 @@ function useVoiceCallEngine() {
       const res = await transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" } });
       okiLatencyMark("stt_done");
       if (res.ok) okiLatencyServer(res.timing);
-      if (!res.ok || !res.text.trim()) {
+      // Шумовые пометки («[щелчки]», «[музыка]», «(кашель)») убираем: пустая после очистки реплика не показывается и не уходит модели.
+      const heard = res.ok ? stripOkiNoiseTags(res.text) : "";
+      if (!heard) {
+        clearRecordingTurn();
         finishingRef.current = false;
         if (getOkiVoiceSession().open) setOkiCallState("idle");
         return;
       }
-      finalizeRecordingTurn(res.text);
+      finalizeRecordingTurn(heard);
       const source = getOkiVoiceSession().source;
       if (source === "unpack") {
-        deliverOkiTranscript(res.text);
+        deliverOkiTranscript(heard);
       } else {
         // Голосовой вопрос в разговоре всегда идёт быстрым голосовым потоком (короткий ответ, первая фраза сразу в озвучку).
         // Раньше при выключенном динамике он шёл обычным путём с медленной моделью.
@@ -381,7 +408,7 @@ function useVoiceCallEngine() {
         const token = `voice-${Date.now()}`;
         try {
           const help = await askCabinetHelpMaybeVoice({
-            question: res.text,
+            question: heard,
             context: { section: "chat" },
             voice: true,
             speak: spoken,
@@ -393,7 +420,7 @@ function useVoiceCallEngine() {
               answer.kind === "cards" ? answer.summary : answer.text;
             if (!spoken && speech.trim()) appendOkiTurn(speech);
             if (answer.kind !== "text" || help.intent === "hooks") {
-              deliverOkiTranscript(res.text);
+              deliverOkiTranscript(heard);
             }
           }
         } catch {
@@ -551,6 +578,85 @@ function useVoiceCallEngine() {
   };
 }
 
+/** Меню шестерёнки: выбор голоса, озвучка ответов, «Отключить» (завершить сессию). */
+function OkiVoiceMenu({ onDisconnect }: { onDisconnect: () => void }) {
+  const t = useT().okiVoice;
+  const { lang } = useLang();
+  const [voicesOpen, setVoicesOpen] = useState(false);
+  const [voiceId, setVoiceId] = useState(readStoredOkiVoiceId);
+  const [autoplay, setAutoplay] = useState(false);
+  useEffect(() => {
+    const sync = () => setAutoplay(readAutoplay());
+    sync();
+    return subscribeAutoplay(sync);
+  }, []);
+  const current = okiVoiceById(voiceId);
+  const row = "flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[14px] text-white hover:bg-white/8";
+  return (
+    <div className="min-w-0 border-t border-white/10 px-2 py-2" data-testid="oki-voice-settings" role="menu">
+      <button
+        type="button"
+        role="menuitem"
+        data-testid="oki-voice-menu-voice"
+        aria-expanded={voicesOpen}
+        onClick={() => setVoicesOpen((v) => !v)}
+        className={row}
+      >
+        <span className="min-w-0 flex-1 truncate">{t.menuVoice}</span>
+        <span className="shrink-0 text-[13px] text-white/60">{current.name[lang]}</span>
+        <ChevronRight className={cn("size-4 shrink-0 text-white/50 transition-transform", voicesOpen && "rotate-90")} aria-hidden="true" />
+      </button>
+      {voicesOpen && (
+        <ul className="mb-1 ml-3 flex min-w-0 flex-col gap-0.5 border-l border-white/10 pl-2" data-testid="oki-voice-menu-voice-list">
+          {OKI_VOICES.map((v) => {
+            const selected = v.id === current.id;
+            return (
+              <li key={v.id}>
+                <button
+                  type="button"
+                  data-testid="oki-voice-menu-voice-option"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    writeStoredOkiVoiceId(v.id);
+                    setVoiceId(v.id);
+                  }}
+                  className={cn(row, "min-h-10")}
+                >
+                  <span className="min-w-0 flex-1 truncate">
+                    {v.name[lang]} <span className="text-white/50">- {v.hint[lang]}</span>
+                  </span>
+                  {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={autoplay}
+        data-testid="oki-voice-menu-sound"
+        onClick={() => {
+          const next = !autoplay;
+          void unlockOkiAudio();
+          writeAutoplay(next);
+          setAutoplay(next);
+          if (!next) stopOkiSpeech();
+        }}
+        className={row}
+      >
+        {autoplay ? <Volume2 className="size-4 shrink-0" aria-hidden="true" /> : <VolumeX className="size-4 shrink-0" aria-hidden="true" />}
+        <span className="min-w-0 flex-1 truncate">{autoplay ? t.menuSoundOff : t.menuSoundOn}</span>
+      </button>
+      <button type="button" role="menuitem" data-testid="oki-voice-menu-disconnect" onClick={onDisconnect} className={cn(row, "text-[#ff6b6b]")}>
+        <PhoneOff className="size-4 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">{t.menuDisconnect}</span>
+      </button>
+    </div>
+  );
+}
+
 function CallBarInner({ docked }: { docked: boolean }) {
   const t = useT().okiVoice;
   const session = useSession();
@@ -560,6 +666,32 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const levelsRef = useRef(levels);
   const [leaving, setLeaving] = useState(false);
   const hangupTimerRef = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  // Высота панели OKI (от верха колонки до низа панели + зазор) - стартовый экран чата освобождает под неё место,
+  // чтобы панель не закрывала логотип «xReels.».
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const panel = panelRef.current;
+    if (!session.open || !panel) {
+      root.style.removeProperty("--oki-voice-panel-space");
+      return;
+    }
+    const update = () => {
+      const slot = document.getElementById("oki-voice-bar-slot");
+      const base = slot ? slot.getBoundingClientRect().top : 0;
+      const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - base + 12));
+      root.style.setProperty("--oki-voice-panel-space", `${space}px`);
+    };
+    update();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(panel);
+    window.addEventListener("resize", update);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", update);
+      root.style.removeProperty("--oki-voice-panel-space");
+    };
+  }, [session.open, session.transcriptOpen, session.settingsOpen]);
   // Новое включение OKI: сбрасываем анимацию ухода от прошлого «Завершить», иначе панель
   // остаётся прозрачной (leaving так и оставался true) и кажется, что OKI сам выключился.
   // useLayoutEffect: сброс до отрисовки, чтобы панель не мелькала прозрачной.
@@ -588,12 +720,6 @@ function CallBarInner({ docked }: { docked: boolean }) {
 
   const label = session.state === "listening" ? t.listening : session.state === "speaking" ? t.speaking : session.state === "thinking" ? t.thinking : t.call;
   const muted = session.muted;
-  const [autoplay, setAutoplay] = useState(false);
-  useEffect(() => {
-    const sync = () => setAutoplay(readAutoplay());
-    sync();
-    return subscribeAutoplay(sync);
-  }, []);
 
   const requestHangup = () => {
     if (leaving) return;
@@ -613,7 +739,8 @@ function CallBarInner({ docked }: { docked: boolean }) {
   return (
     <div
       className={cn(
-        "pointer-events-none z-[90] flex w-full min-w-0 justify-center overflow-x-hidden px-2",
+        // Без overflow-x-hidden: он превращает overflow-y в auto, и тень панели обрезается ровной горизонтальной линией.
+        "pointer-events-none z-[90] flex w-full min-w-0 justify-center px-2",
         docked
           ? // В слоте колонки (уже под шапкой): не занимает поток, лента остаётся на месте.
             "absolute inset-x-0 top-0 pb-2 pt-2 lg:pt-[max(0.5rem,env(safe-area-inset-top))]"
@@ -625,12 +752,13 @@ function CallBarInner({ docked }: { docked: boolean }) {
     >
       <div
         className={cn(
-          "pointer-events-auto flex w-full min-w-0 max-h-[min(24rem,calc(100%-0.5rem))] max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+          "pointer-events-auto flex w-full min-w-0 max-h-[min(24rem,calc(100%-0.5rem))] max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
           // Анимация только на уход: при повторном включении панель появляется сразу, без проявления из прозрачности.
           !reduce && leaving && "transition-[transform,opacity] duration-200 ease-in",
           leaving && "scale-75 opacity-0",
         )}
         style={{ transformOrigin: "center" }}
+        ref={panelRef}
         data-testid="oki-voice-bar"
         data-state={session.state}
         data-leaving={leaving ? "true" : "false"}
@@ -642,17 +770,13 @@ function CallBarInner({ docked }: { docked: boolean }) {
           <OkiCallWave levels={levels} state={session.state} reduce={reduce} />
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <RoundBtn
-              testId="oki-voice-speaker"
-              label={t.autoplay}
-              pressed={autoplay}
-              onClick={() => {
-                const next = !autoplay;
-                void unlockOkiAudio();
-                writeAutoplay(next);
-                setAutoplay(next);
-              }}
+              testId="oki-voice-gear"
+              label={session.settingsOpen ? t.settingsHide : t.settingsShow}
+              pressed={session.settingsOpen}
+              expanded={session.settingsOpen}
+              onClick={() => toggleOkiVoiceSettings()}
             >
-              {autoplay ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+              <Settings className="size-4" aria-hidden="true" />
             </RoundBtn>
             <RoundBtn
               testId="oki-voice-chat"
@@ -693,6 +817,7 @@ function CallBarInner({ docked }: { docked: boolean }) {
             </div>
           </div>
         </div>
+        {session.settingsOpen && !leaving && <OkiVoiceMenu onDisconnect={requestHangup} />}
         {session.transcriptOpen && !leaving && <TranscriptList turns={session.turns} recordingLabel={t.recording} />}
       </div>
     </div>
