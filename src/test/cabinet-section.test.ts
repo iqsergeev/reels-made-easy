@@ -4,9 +4,10 @@ import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 describe("parseCabinetSection", () => {
   it("reads cabinet sections and ignores unknown values", () => {
-    // Старый ?section=subscription открывает «Социальные сети».
-    expect(parseCabinetSection("?section=subscription")).toBe("socials");
-    expect(parseCabinetSection("section=subscription&payment=success")).toBe("socials");
+    // Старый ?section=subscription открывает «Оплату и подписку».
+    expect(parseCabinetSection("?section=subscription")).toBe("billing");
+    expect(parseCabinetSection("section=subscription&payment=success")).toBe("billing");
+    expect(parseCabinetSection("?section=billing")).toBe("billing");
     expect(parseCabinetSection("?studio=reach")).toBeNull();
     // С 1.169 главный экран - «Цех», а «Чат» - отдельный раздел со своим адресом.
     expect(parseCabinetSection("?section=chat")).toBe("chat");
@@ -61,10 +62,11 @@ describe("старый адрес «Подписка»", () => {
     expect(wantsSubscriptionBlock("", `#${SUBSCRIPTION_ANCHOR}`)).toBe(true);
     expect(wantsSubscriptionBlock("?section=socials")).toBe(false);
     expect(wantsSubscriptionBlock("?section=chat", "#other")).toBe(false);
+    expect(wantsSubscriptionBlock("?section=billing")).toBe(true);
     expect(subscriptionBlockUrl("/cabinet", "?section=subscription&payment=success")).toBe(
-      `/cabinet?section=socials&payment=success#${SUBSCRIPTION_ANCHOR}`,
+      "/cabinet?section=billing&payment=success",
     );
-    expect(subscriptionBlockUrl("/cabinet", "")).toBe(`/cabinet?section=socials#${SUBSCRIPTION_ANCHOR}`);
+    expect(subscriptionBlockUrl("/cabinet", "")).toBe("/cabinet?section=billing");
   });
 });
 

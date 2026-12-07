@@ -1545,7 +1545,7 @@ function CabinetPage() {
           } else if (openSectionParam) {
             // ?section=chat, ?section=referral - отдельный раздел кабинета.
             // Старые ?section=niche / direction уже разобраны как unpack.
-            setScreen(openSectionParam);
+            if (openSectionParam !== "billing") setScreen(openSectionParam);
             if (isLegacyNicheSectionParam(window.location.search)) {
               window.history.replaceState(
                 window.history.state,
@@ -1773,7 +1773,7 @@ function CabinetPage() {
   };
 
   /** tab - вкладка экрана "calendar": «Медиаплан» (calendar) или «Библиотека»; без неё - текущая. */
-  const go = (next: Screen, tab?: LibraryTab) => {
+  const go = (next: Screen, tab?: LibraryTab, opts?: { billing?: boolean }) => {
     if (next === "agent") {
       if (typeof window !== "undefined") window.location.assign(ADMIN_AGENTS_PATH);
       return;
@@ -1791,7 +1791,9 @@ function CabinetPage() {
       next === "keywords" ||
       next === "socials" ||
       next === "mcp"
-        ? next
+        ? next === "socials" && opts?.billing
+          ? "billing"
+          : next
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
             ? "mediaplan"
@@ -1805,7 +1807,8 @@ function CabinetPage() {
         ? window.location.search
         : calendarDaySearch(window.location.search, null);
     const nextUrl = window.location.pathname + cabinetSectionSearch(baseSearch, section);
-    const current = window.location.pathname + window.location.search;
+    // Якорь #subscription-plan - старый признак «Оплаты»: при переходе в раздел он больше не нужен.
+    const current = window.location.pathname + window.location.search + window.location.hash;
     if (current !== nextUrl) {
       window.history.pushState({ screen: next }, "", nextUrl);
     }
@@ -1835,14 +1838,8 @@ function CabinetPage() {
   const openSubscription = () => {
     setBillingView(true);
     setSubscriptionFocus(true);
-    go("socials");
-    if (typeof window !== "undefined") {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        subscriptionBlockUrl(window.location.pathname, window.location.search),
-      );
-    }
+    // «Оплата и подписка» - свой адрес ?section=billing и свой шаг в истории.
+    go("socials", undefined, { billing: true });
   };
 
   // Карточка тарифа вместо ошибки просит открыть «Подписку» (событие, чтобы не тащить колбэк через все экраны).
@@ -2210,7 +2207,7 @@ function CabinetPage() {
         return;
       } else if (section) {
         if (section === "socials") setBillingView(false);
-        setScreen(section);
+        if (section !== "billing") setScreen(section);
         if (isLegacyNicheSectionParam(window.location.search)) {
           window.history.replaceState(
             window.history.state,
@@ -2331,11 +2328,8 @@ function CabinetPage() {
       active: screen === "socials" && !billingView,
       onSelect: () => {
         setBillingView(false);
+        // Уйти из «Оплаты» в «Соцсети»: адрес становится ?section=socials, после перезагрузки открываются соцсети.
         go("socials");
-        // Уйти из «Оплаты» в «Соцсети»: убираем якорь блока подписки, чтобы после перезагрузки открылись соцсети.
-        if (typeof window !== "undefined" && window.location.hash) {
-          window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-        }
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,

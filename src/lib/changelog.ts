@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.307",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Оплата и подписка» теперь со своим адресом: после обновления страницы открывается она, а не «Соцсети», и наоборот.",
+      ],
+      en: [
+        "«Payment and subscription» now has its own address: after refreshing the page it opens again, not «Socials», and vice versa.",
+      ],
+    },
+  },
+  {
     version: "1.306",
     date: "2026-12-07",
     bullets: {
