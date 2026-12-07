@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseAutoplay, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
-import { isOkiVoiceConfigured } from "@/lib/oki-voice.server";
+import { inspectOkiVoiceKeySources, isOkiVoiceConfigured } from "@/lib/oki-voice.server";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 import { CHANGELOG } from "@/lib/changelog";
@@ -70,6 +70,30 @@ describe("isOkiVoiceConfigured", () => {
       expect(isOkiVoiceConfigured()).toBe(true);
       bag.__env__ = {};
       expect(isOkiVoiceConfigured()).toBe(false);
+    } finally {
+      if (prev === undefined) delete process.env["ELEVENLABS_API_KEY"];
+      else process.env["ELEVENLABS_API_KEY"] = prev;
+      if (prevEnv === undefined) delete bag.__env__;
+      else bag.__env__ = prevEnv;
+    }
+  });
+});
+
+describe("inspectOkiVoiceKeySources", () => {
+  it("возвращает только флаги и корзину длины, без значения ключа", () => {
+    const prev = process.env["ELEVENLABS_API_KEY"];
+    const bag = globalThis as { __env__?: Record<string, unknown> };
+    const prevEnv = bag.__env__;
+    delete process.env["ELEVENLABS_API_KEY"];
+    try {
+      bag.__env__ = { ELEVENLABS_API_KEY: `sk_${"x".repeat(20)}` };
+      const report = inspectOkiVoiceKeySources();
+      expect(report.worker).toEqual({ present: true, startsWithSk: true, lengthBucket: "ok" });
+      expect(report.process.present).toBe(false);
+      expect(report.configured).toBe(true);
+      const blob = JSON.stringify(report);
+      expect(blob).not.toMatch(/sk_/);
+      expect(blob).not.toContain("xxxxx");
     } finally {
       if (prev === undefined) delete process.env["ELEVENLABS_API_KEY"];
       else process.env["ELEVENLABS_API_KEY"] = prev;
