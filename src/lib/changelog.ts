@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.254",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "OKI говорит мужским энергичным голосом",
+        "Перед тем как что-то сделать, OKI спрашивает: сделать сам или сделать ему. Можно включить «Делать без спроса» в настройках - тогда он действует сразу",
+      ],
+      en: [
+        "OKI now speaks in an energetic male voice",
+        "Before doing something, OKI asks whether you want to do it yourself or have him do it. Turn on Act without asking in settings if he should just go ahead",
+      ],
+    },
+  },
+  {
     version: "1.250",
     date: "2026-12-07",
     bullets: {

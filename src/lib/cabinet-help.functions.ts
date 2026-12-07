@@ -8,6 +8,8 @@ import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
 import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, casualHelpText, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
+import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
 import { isPlanQuestion } from "./oki-sales";
@@ -71,6 +73,28 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
 const HOOKS_IN_STUDIO =
   "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Распаковку](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
 
+
+async function resolveOkiAction(
+  userId: string,
+  question: string,
+): Promise<{ ok: true; intent: "help"; answer: HelpAnswer } | null> {
+  const lang = questionLang(question);
+  const choice = parseOkiActChoice(question);
+  if (choice) {
+    const pending = await loadLastAskAct(userId);
+    if (pending) {
+      const text = choice === "self" ? okiActSelfText(pending.action, lang) : okiActPerformText(pending.action, lang);
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(userId, text) } };
+    }
+  }
+  const action = detectOkiAction(question);
+  if (!action) return null;
+  if (await loadOkiActWithoutAsking(userId)) {
+    return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(userId, okiActPerformText(action, lang)) } };
+  }
+  return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action } };
+}
+
 export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema> },
   userId: string,
@@ -89,6 +113,8 @@ export async function answerHelp(
         answer: { kind: "text", text: casualHelpText(data.question, { nicheEmpty: !facts?.direction }) },
       };
     }
+    const acted = await resolveOkiAction(context.userId, data.question);
+    if (acted) return acted;
     const quota = await consumeOnboardingAiCall(context.userId);
     // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
     if (!quota.ok && "transient" in quota && quota.transient)
@@ -118,8 +144,15 @@ export async function answerHelp(
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
     }
     // Хуки и ролики делаются в «Цехе»: чат - помощник, сам ничего не собирает.
-    if (classified.intent === "hooks")
-      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, HOOKS_IN_STUDIO) } };
+    if (classified.intent === "hooks") {
+      const lang = questionLang(data.question);
+      if (parseOkiActChoice(data.question)) {
+        /* already handled above */
+      } else if (!(await loadOkiActWithoutAsking(context.userId))) {
+        return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action: "hooks" } };
+      }
+      return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, okiActPerformText("hooks", lang)) } };
+    }
     if (classified.intent === "help") {
       const raw =
         classified.answer || "Не до конца понял вопрос - сформулируй чуть конкретнее, например: «как загрузить подложки».";
