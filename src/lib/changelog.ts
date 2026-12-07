@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.335",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Распаковка: вернули прежний первый вопрос «…сколько лет уже в этом…» - правило про возраст и вес из 1.333 отменено"],
+      en: ["Unpacking: the previous first question is back - the age and weight rule from 1.333 was rolled back"],
+    },
+  },
+  {
     version: "1.334",
     date: "2026-12-08",
     bullets: {
