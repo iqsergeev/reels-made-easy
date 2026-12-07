@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.251",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "На главной появился блок про OKI: помощник во всех разделах, голос в «Чате» и «Распаковке», подсказки без давления",
+      ],
+      en: [
+        "The home page now has a section about OKI: help in every section, voice in Chat and Unpacking, and hints without pressure",
+      ],
+    },
+  },
+  {
     version: "1.250",
     date: "2026-12-07",
     bullets: {

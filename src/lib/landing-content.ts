@@ -172,9 +172,35 @@ const ru = {
     { t: "Твой кадр", d: "Берём из галереи кадр, где ты смотришь в камеру. Говорить не нужно." },
     { t: "Фраза под направление", d: "Сервис пишет строку, в которой зритель узнаёт себя." },
   ],
+  okiEyebrow: "Твой помощник в кабинете",
+  okiTitle: "OKI - рядом в каждом разделе.",
+  okiLead:
+    "OKI - твой личный ассистент внутри xReels. Помогает во всех разделах: в «Чате», «Распаковке», «Цехе», «Библиотеке», «Медиаплане», «Статистике» и «Соцсетях». Отвечает на вопросы, подсказывает следующий шаг и пишет хуки и сценарии под тебя.",
+  okiGreeting: "Я OKI. Помогу во всех разделах xReels - пиши мне, когда будет нужно",
+  okiGreetingCaption: "Так OKI встречается с тобой на экране загрузки кабинета",
+  okiItems: [
+    {
+      t: "Помогает везде",
+      d: "Пиши OKI в любом разделе. В «Распаковке» соберёт профиль, в «Цехе» подскажет хуки, в «Чате» ответит и предложит, что сделать дальше.",
+    },
+    {
+      t: "Поговорить голосом",
+      d: "В «Чате» и «Распаковке» можно поговорить с OKI голосом: держи кнопку, скажи, отпусти - он ответит вслух. Можно включить озвучку новых ответов.",
+    },
+    {
+      t: "Мягкие подсказки, без давления",
+      d: "Если видит, что стоит что-то попробовать или подключить, OKI аккуратно намекнёт. Можно сказать «не сейчас» - он не будет настаивать.",
+    },
+  ],
+  okiSections: ["Чат", "Распаковка", "Цех", "Библиотека", "Медиаплан", "Статистика", "Соцсети", "Друзья"],
   faqEyebrow: "Перед тем как забрать",
+
   faqTitle: "Остались вопросы?",
   faq: [
+    [
+      "Кто такой OKI?",
+      "OKI - твой личный ассистент внутри xReels. Он помогает во всех разделах кабинета: отвечает на вопросы, подсказывает следующий шаг и пишет хуки и сценарии под тебя. В «Чате» и «Распаковке» можно поговорить с ним голосом. Если стоит что-то попробовать, OKI аккуратно намекнёт - без давления.",
+    ],
     [
       "Нужно показывать лицо или записывать голос?",
       "Нет. Достаточно видео из галереи. Хук появляется текстом на экране - без говорящей головы и озвучки.",
@@ -514,9 +540,35 @@ const en: Content = {
       d: "The service writes the line your viewer recognises themselves in.",
     },
   ],
+  okiEyebrow: "Your assistant in the cabinet",
+  okiTitle: "OKI - with you in every section.",
+  okiLead:
+    "OKI is your personal assistant inside xReels. It helps in every section: Chat, Unpacking, Workshop, Library, Media plan, Stats and Socials. It answers questions, suggests the next step and writes hooks and scripts for you.",
+  okiGreeting: "I'm OKI. I'll help in every section of xReels - write to me when you need me",
+  okiGreetingCaption: "This is how OKI greets you on the cabinet loading screen",
+  okiItems: [
+    {
+      t: "Help everywhere",
+      d: "Write to OKI in any section. In Unpacking it builds your profile, in Workshop it suggests hooks, in Chat it answers and offers what to do next.",
+    },
+    {
+      t: "Talk by voice",
+      d: "In Chat and Unpacking you can talk with OKI by voice: hold the button, speak, release - it answers out loud. You can also turn on spoken replies.",
+    },
+    {
+      t: "Gentle hints, no pressure",
+      d: "When something is worth trying or turning on, OKI will mention it softly. Say 'not now' and it won't push.",
+    },
+  ],
+  okiSections: ["Chat", "Unpacking", "Workshop", "Library", "Media plan", "Stats", "Socials", "Friends"],
   faqEyebrow: "Before you buy",
+
   faqTitle: "Still have questions?",
   faq: [
+    [
+      "Who is OKI?",
+      "OKI is your personal assistant inside xReels. It helps in every section of the cabinet: answers questions, suggests the next step and writes hooks and scripts for you. In Chat and Unpacking you can talk with it by voice. If something is worth trying, OKI will mention it softly - no pressure.",
+    ],
     [
       "Do I need to show my face or record my voice?",
       "No. Videos from your camera roll are enough. The hook appears as on-screen text - no talking head, no voiceover.",
