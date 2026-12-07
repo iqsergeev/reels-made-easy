@@ -9,6 +9,9 @@ import { AccountSettings } from "./AccountSettings";
 import { ChangelogPage } from "./ChangelogPage";
 import { ThemePicker } from "./ThemePicker";
 import { LanguageSettings } from "./LanguageSettings";
+import { OkiAutoplayToggle, useOkiVoiceAvailable } from "./OkiVoiceControls";
+import { OkiVoicePicker } from "./OkiVoicePicker";
+import { OkiActSettings } from "./OkiActSettings";
 import { profileInitial, profileName } from "./ProfileMenu";
 
 /**
@@ -39,6 +42,7 @@ export function CabinetSettingsSheet({
   openChangelog?: boolean;
 }) {
   const t = useT();
+  const voiceOn = useOkiVoiceAvailable();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const [changelog, setChangelog] = useState(false);
@@ -181,6 +185,20 @@ export function CabinetSettingsSheet({
               <section id="settings-language" className="scroll-mt-4" data-testid="settings-language" aria-label={t.settings.language}>
                 <LanguageSettings />
               </section>
+
+              {voiceOn && (
+                <section id="settings-oki-voice" className="mt-8 scroll-mt-4" data-testid="settings-oki-voice" aria-labelledby="settings-oki-voice-title">
+                  <h2 id="settings-oki-voice-title" className="text-[17px]">
+                    {t.okiVoice.voiceTitle}
+                  </h2>
+                  <div className="mt-4 min-w-0 rounded-2xl border border-border bg-card p-4">
+                    <OkiAutoplayToggle className="mb-4" />
+                    <OkiVoicePicker />
+                  </div>
+                </section>
+              )}
+
+              <OkiActSettings />
             </>
           )}
         </div>

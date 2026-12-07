@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.264",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Сказанное голосом в панели разговора с OKI теперь доходит до него: запись больше не обрывается при остановке",
+        "Выбор голоса OKI и переключатель «Делать без спроса» теперь в настройках аккаунта",
+      ],
+      en: [
+        "What you say in the OKI voice bar now reaches him: recording no longer gets cut off when it stops",
+        "OKI voice choice and the Act without asking switch are now in account settings",
+      ],
+    },
+  },
+  {
     version: "1.263",
     date: "2026-12-07",
     bullets: {

@@ -77,4 +77,10 @@ describe("CabinetSettingsSheet", () => {
     expect(screen.queryByRole("heading", { name: "Режимы" })).toBeNull();
     expect(screen.queryByTestId("settings-socials-summary")).toBeNull();
   });
+
+  it("показывает переключатель «Делать без спроса» после языка", async () => {
+    wrap();
+    const toggle = await screen.findByTestId("oki-act-without-asking");
+    follows(screen.getByRole("heading", { name: "Язык / Language" }), toggle);
+  });
 });
