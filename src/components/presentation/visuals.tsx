@@ -807,59 +807,6 @@ function NeuralVisual() {
   );
 }
 
-/* 11. Jarvis: микрофон, волна голоса и команда агентов */
-function JarvisVisual() {
-  const nodes = [
-    { x: 86, y: 54 },
-    { x: 300, y: 54 },
-    { x: 42, y: 168 },
-    { x: 344, y: 168 },
-    { x: 108, y: 250 },
-    { x: 278, y: 250 },
-  ];
-  const wave = [18, 36, 24, 52, 28, 44, 20];
-  return (
-    <Svg label="Микрофон в центре, волна голоса и команда агентов вокруг">
-      <circle
-        cx={200}
-        cy={150}
-        r={118}
-        fill="none"
-        stroke="#2f2f2f"
-        strokeWidth={1.5}
-        strokeDasharray="6 8"
-        className="xp-spin xp-anim"
-      />
-      {nodes.map((n, i) => (
-        <g key={i} className="xp-pulse xp-anim" style={{ ["--i" as string]: i }}>
-          <circle cx={n.x} cy={n.y} r={22} fill="#141414" stroke={ACC} strokeWidth={1.5} />
-          <Bot x={n.x - 11} y={n.y - 11} size={22} stroke={ACC} />
-        </g>
-      ))}
-      <g className="xp-float xp-anim">
-        <circle cx={200} cy={150} r={44} fill="#141414" stroke={ACC} strokeWidth={2} />
-        <Mic x={182} y={132} size={36} stroke={ACC} />
-        <g className="xp-ping xp-anim">
-          <circle cx={200} cy={150} r={54} fill="none" stroke={ACC} strokeWidth={1.5} />
-        </g>
-      </g>
-      {wave.map((h, i) => (
-        <rect
-          key={i}
-          x={116 + i * 24}
-          y={300 - h}
-          width={12}
-          height={h}
-          rx={4}
-          fill={i === 3 ? ACC : "#333"}
-          className="xp-bar xp-anim"
-          style={{ ["--i" as string]: i }}
-        />
-      ))}
-    </Svg>
-  );
-}
-
 /* 12. Статистика: карточки метрик и воронка */
 function StatsVisual() {
   const cards = [
@@ -1276,7 +1223,6 @@ function OkiVisual() {
       <line x1="184" y1="160" x2="216" y2="160" stroke={ACC} strokeWidth={1.5} />
       <g className="xp-float xp-anim" style={{ ["--i" as string]: 1 }}>
         <Box x={216} y={36} w={168} h={248} r={20} />
-        <Bot x={276} y={52} size={22} stroke={ACC} />
         <Txt x={300} y={68} size={15} anchor="middle">
           OKI
         </Txt>
@@ -1339,7 +1285,6 @@ export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
   codewords: CodewordsVisual,
   weekly: WeeklyVisual,
   oki: OkiVisual,
-  jarvis: JarvisVisual,
   stats: StatsVisual,
   publish: PublishVisual,
   neural: NeuralVisual,
