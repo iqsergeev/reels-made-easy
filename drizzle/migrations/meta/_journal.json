@@ -477,6 +477,13 @@
       "when": 1795034000067,
       "tag": "0067_profile_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1795034000068,
+      "tag": "0068_autopilot_flags",
+      "breakpoints": true
     }
   ]
 }

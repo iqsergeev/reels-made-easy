@@ -2,9 +2,6 @@ import { Switch } from "@/components/ui/switch";
 import { cabinetPrimaryPillClass } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
-import { useId } from "react";
-import { ReelsModeToggle } from "./ReelsModeToggle";
-import { AutopilotMusicSettings } from "./AutopilotMusicSettings";
 
 export type AutopilotPanelState = {
   enabled: boolean;
@@ -41,7 +38,6 @@ export function AutopilotPanel({
   className?: string;
 }) {
   const t = useT();
-  const reelsId = useId();
   if (!state.available) return null;
   const locked = Boolean(state.locked);
   const on = state.enabled && !locked;
@@ -104,11 +100,7 @@ export function AutopilotPanel({
           {notice}
         </p>
       )}
-      {/* «Какие ролики собирать» убран из интерфейса (1.166): автопилот берёт сохранённый выбор,
-          у кого его нет - «Чередовать» (DEFAULT_AUTOPILOT_REEL_TYPE). */}
-      {/* Режим Reels в Instagram - рядом с автопилотом, тот же вид переключателя. */}
-      <ReelsModeToggle className="mt-3 border-t border-border pt-3" idPrefix={reelsId} />
-      <AutopilotMusicSettings className="mt-3 border-t border-border pt-3" />
+      {/* Режим Reels и музыка автопилота убраны из интерфейса: сохранённые значения и дефолты остаются в базе. */}
     </div>
   );
 }

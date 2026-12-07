@@ -5,6 +5,7 @@ import { getOkiVoiceStatus } from "@/lib/oki-voice.functions";
 import {
   onOkiSpeechEnded,
   readAutoplay,
+  subscribeAutoplay,
   speakOkiText,
   stopOkiSpeech,
   takeForceNextOkiAutoplay,
@@ -12,7 +13,7 @@ import {
   wasOkiAutoplayHandled,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
-import { getOkiVoiceSession, startOkiVoiceSession, subscribeOkiVoiceSession } from "@/lib/oki-voice-session";
+import { getOkiVoiceSession, startOkiVoiceSession, subscribeOkiVoiceSession, type OkiVoiceSource } from "@/lib/oki-voice-session";
 import { cn } from "@/lib/utils";
 
 type VoiceAvail = "unknown" | "off" | "on";
@@ -80,13 +81,14 @@ export function OkiSpeakButton({
 }) {
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
+  const sessionOpen = useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const lastAuto = useRef<string>("");
 
   useEffect(() => {
-    if (!available || !autoPlayToken || autoPlayToken === lastAuto.current) return;
+    if (!available || !sessionOpen || !autoPlayToken || autoPlayToken === lastAuto.current) return;
     if (wasOkiAutoplayHandled(autoPlayToken)) {
       lastAuto.current = autoPlayToken;
       return;
@@ -96,9 +98,9 @@ export function OkiSpeakButton({
     lastAuto.current = autoPlayToken;
     void play();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoPlayToken, available, text]);
+  }, [autoPlayToken, available, sessionOpen, text]);
 
-  if (!available || !text.trim()) return null;
+  if (!available || !text.trim() || !sessionOpen) return null;
 
   async function play() {
     setErr(null);
@@ -169,8 +171,14 @@ export function OkiAutoplayToggle({
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
   const [on, setOn] = useState(false);
-  useEffect(() => setOn(readAutoplay()), []);
+  useEffect(() => {
+    const sync = () => setOn(readAutoplay());
+    sync();
+    return subscribeAutoplay(sync);
+  }, []);
+  const sessionOpen = useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
   if (!available) return null;
+  if (variant === "icon" && !sessionOpen) return null;
 
   function toggle() {
     const next = !on;
@@ -219,12 +227,15 @@ export function OkiTalkButton({
   onTranscript,
   className,
   variant = "row",
+  source = "chat",
 }: {
   disabled?: boolean;
   onTranscript: (text: string) => void;
   className?: string;
   /** row - широкая кнопка с подписью; icon - компактная иконка в поле ввода. */
   variant?: "row" | "icon";
+  /** unpack - сказанное идёт в рабочий чат распаковки; chat - разговор остаётся в панели. */
+  source?: OkiVoiceSource;
 }) {
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
@@ -236,7 +247,7 @@ export function OkiTalkButton({
   function start() {
     if (disabled) return;
     void unlockOkiAudio();
-    startOkiVoiceSession(onTranscript);
+    startOkiVoiceSession(onTranscript, source);
   }
 
   if (variant === "icon") {

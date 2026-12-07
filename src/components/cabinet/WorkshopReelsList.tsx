@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mediaPathKey } from "@/lib/saved-video";
-import { CheckCircle2, Clock, Film, Library, LoaderCircle, Play, Sparkles } from "lucide-react";
+import { CheckCircle2, Clock, Film, Library, LoaderCircle, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -226,28 +226,7 @@ export function WorkshopReelsList({
         </div>
       )}
 
-      {total === 0 ? (
-        <div
-          className="mt-3 flex min-w-0 flex-col items-start gap-3 rounded-2xl border border-dashed border-border bg-card p-5 text-sm text-muted-foreground"
-          data-testid="workshop-list-empty"
-        >
-          <Sparkles className="size-5 shrink-0" aria-hidden="true" />
-          <p className="min-w-0">{f.listEmpty}</p>
-          <ol className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs" aria-hidden="true">
-            <li>
-              <StageBadge stage="producing" />
-            </li>
-            <li>→</li>
-            <li>
-              <StageBadge stage="ready" />
-            </li>
-            <li>→</li>
-            <li>
-              <StageBadge stage="approved" />
-            </li>
-          </ol>
-        </div>
-      ) : shownReels.length + shownPending.length === 0 ? (
+      {total === 0 ? null : shownReels.length + shownPending.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="workshop-style-empty">
           {f.filterEmpty}
         </p>

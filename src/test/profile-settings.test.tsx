@@ -173,7 +173,7 @@ describe("ProfileSettings", () => {
     expect(billing).not.toHaveTextContent("Instagram");
   });
 
-  it("puts the autopilot settings card at the very top, before the niche", () => {
+  it("does not put autopilot settings in «Мой аккаунт»: they live in the header menu", () => {
     const onToggle = vi.fn();
     profile({
       autopilot: {
@@ -185,13 +185,9 @@ describe("ProfileSettings", () => {
         onToggle,
       },
     });
-    const card = document.getElementById(profileAnchor("autopilot"));
-    const niche = document.getElementById(profileAnchor("niche"));
-    expect(card && niche).toBeTruthy();
-    expect(card!.compareDocumentPosition(niche!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId("profile-autopilot")).toBeInTheDocument();
-    expect(screen.getByText(ru.backings.autopilot)).toBeInTheDocument();
-    expect(screen.getByLabelText(ru.backings.autopilotAria(true))).toBeChecked();
+    expect(document.getElementById(profileAnchor("autopilot"))).toBeNull();
+    expect(screen.queryByTestId("profile-autopilot")).toBeNull();
+    expect(document.getElementById(profileAnchor("niche"))).toBeTruthy();
   });
 
   it("shows a connected TikTok username without connect or disconnect buttons", () => {

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
 import { LangProvider } from "@/lib/i18n";
@@ -32,7 +32,7 @@ function renderToggle(
 }
 
 describe("AutopilotHeaderToggle", () => {
-  it("shows the on state as a switch and opens Profile from the label", () => {
+  it("shows the on state as a switch and opens a compact menu from the label", async () => {
     const { onOpen, onToggle } = renderToggle();
     const root = screen.getByTestId("autopilot-header-toggle");
     expect(root).toHaveAttribute("data-state", "on");
@@ -41,8 +41,13 @@ describe("AutopilotHeaderToggle", () => {
     const sw = screen.getByRole("switch", { name: ru.backings.autopilotAria(true) });
     expect(sw).toBeChecked();
     expect(sw).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByRole("button", { name: ru.backings.autopilotOnLabel }));
-    expect(onOpen).toHaveBeenCalledTimes(1);
+    const label = screen.getByTestId("autopilot-label");
+    label.focus();
+    fireEvent.keyDown(label, { key: "Enter" });
+    expect(await screen.findByTestId("autopilot-menu")).toBeInTheDocument();
+    expect(screen.getByText(ru.backings.autopilotAcceptBackings)).toBeInTheDocument();
+    expect(screen.getByText(ru.backings.autopilotAutoPublish)).toBeInTheDocument();
+    expect(onOpen).not.toHaveBeenCalled();
     expect(onToggle).not.toHaveBeenCalled();
   });
 

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.269",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В разговоре с OKI панель как пилюля сверху: капля и волны по голосу, динамик, чат вниз под панелью, завершение с анимацией. Пока помощник выключен, ответы в рабочем чате не озвучиваются и кнопок-динамиков нет",
+        "В «Цехе» можно собрать сразу со всеми подложками, пустую карточку-пояснение убрали, а сценарные без распаковки OKI предлагает с пометкой, что они без привязки к нише",
+        "Автопилот открывается маленьким меню, как профиль: тумблер вкл/выкл и два пункта - принимать подложки и выкладывать в календарь и соцсеть без подтверждения",
+      ],
+      en: [
+        "The OKI call bar is a pill at the top: a drop and waves follow your voice, a speaker, chat opening downward, and a short hang-up animation. While the assistant is off, work-chat replies are not spoken and speaker buttons stay hidden",
+        "In the workshop you can build from every backing at once, the empty explanation card is gone, and OKI may offer story reels without unpacking - with a note that they are not tied to your niche",
+        "Autopilot opens a compact menu like the profile: an on/off switch and two flags - accept backings and add to the calendar and socials without confirmation",
+      ],
+    },
+  },
+  {
     version: "1.268",
     date: "2026-12-07",
     bullets: {
