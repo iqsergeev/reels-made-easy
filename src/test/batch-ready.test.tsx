@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
 vi.mock("@/components/cabinet/PaywallCard", () => ({ PaywallCard: () => null }));
+vi.mock("@/lib/oki-feedback.functions", () => ({ getOkiFeedbackEligibility: vi.fn(), markOkiFeedbackShown: vi.fn(), pauseOkiFeedback: vi.fn(), submitOkiFeedback: vi.fn(), addOkiFeedbackDetails: vi.fn() }));
 
 import { BatchReady } from "@/components/cabinet/BatchReady";
 import { PERIODS } from "@/lib/cabinet-content";

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { BootHold } from "@/components/cabinet/BootLoader";
 import { ScenarioAdminPanel } from "@/components/cabinet/ScenarioAdminPanel";
 import { AgentDashboard } from "@/components/cabinet/AgentDashboard";
+import { FeedbackAdmin } from "@/components/cabinet/FeedbackAdmin";
 import { OwnerTestBar } from "@/components/cabinet/OwnerTestBar";
 import { ViewAsUserBanner } from "@/components/cabinet/ViewAsUserBanner";
 import { Wordmark } from "@/components/Wordmark";
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
 const TAB_LABEL: Record<AdminTab, string> = {
   scenario: "Сценарные ролики",
   agents: "Работа агентов",
+  feedback: "Обратная связь",
   tools: "Тесты",
 };
 
@@ -140,6 +142,7 @@ function AdminPage() {
         <div className="mt-6 min-w-0">
           {tab === "scenario" && <ScenarioAdminPanel />}
           {tab === "agents" && <AgentDashboard />}
+          {tab === "feedback" && <FeedbackAdmin />}
           {tab === "tools" && (
             <section className="min-w-0 space-y-4" data-testid="admin-tools">
               <p className="text-sm text-muted-foreground">

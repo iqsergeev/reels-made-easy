@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
 vi.mock("@/lib/oki-sales.functions", () => ({ getOkiSalesContext: vi.fn() }));
+vi.mock("@/lib/oki-feedback.functions", () => ({ getOkiFeedbackEligibility: vi.fn(), markOkiFeedbackShown: vi.fn(), pauseOkiFeedback: vi.fn(), submitOkiFeedback: vi.fn(), addOkiFeedbackDetails: vi.fn() }));
 vi.mock("@/lib/direction-card.functions", () => ({ getDirectionCard: vi.fn(), saveDirectionCard: vi.fn() }));
 const referral = vi.hoisted(() => ({ summary: null as null | Record<string, unknown> }));
 vi.mock("@/lib/referral.functions", () => ({

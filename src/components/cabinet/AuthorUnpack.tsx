@@ -37,6 +37,7 @@ import {
 } from "@/lib/author-unpack.functions";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { OkiSalesCard } from "./OkiSalesCard";
+import { OkiFeedbackCard } from "./OkiFeedbackCard";
 
 
 const RU = {
@@ -663,6 +664,14 @@ export function AuthorUnpack({
           className="mt-6"
           point={state.scenarios.length > 0 ? "scenarios" : "profile"}
           onOpenSubscription={onOpenSubscription}
+        />
+      )}
+      {/* Вопрос про обратную связь: после профиля и после сценариев; одна инициатива OKI за сессию (с продажей). */}
+      {state?.available && state.status === "confirmed" && !editing && (
+        <OkiFeedbackCard
+          key="oki-feedback"
+          className="mt-6"
+          point={state.scenarios.length > 0 ? "scenarios" : "unpack"}
         />
       )}
     </div>

@@ -199,6 +199,7 @@ import {
 } from "@/lib/cabinet-content";
 import { nicheDisplayLabel } from "@/lib/niche-label";
 import { getUnpackGate } from "@/lib/unpack.functions";
+import { rememberVisitedSection } from "@/lib/oki-feedback";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 import {
   KeywordBotWordsContext,
@@ -288,6 +289,10 @@ function CabinetPage() {
   const { lang } = useLang();
   // Главный экран кабинета - «Цех»: после входа и регистрации ролики создаются там.
   const [screen, setScreen] = useState<Screen>("start");
+  // Раздел, где человек был: из «Чата» OKI может точечно спросить про него (1.238).
+  useEffect(() => {
+    rememberVisitedSection(screen);
+  }, [screen]);
   // 1.104: на телефоне чат - обычная прокручиваемая страница (шапка и поле - sticky),
   // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
   useEffect(() => {

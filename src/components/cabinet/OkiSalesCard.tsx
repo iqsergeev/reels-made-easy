@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import { getOkiSalesContext } from "@/lib/oki-sales.functions";
+import { claimInitiative } from "@/lib/oki-initiative";
 import {
   SALES_CHIPS,
   canShowSales,
@@ -78,6 +79,11 @@ export function OkiSalesCard({
       // Приватный режим: память только на эту вкладку.
     }
     if (!canShowSales(ctx, stored, point, Date.now())) {
+      mem.current = { key, value: stored };
+      return;
+    }
+    // Не больше одной инициативы OKI за сессию: если уже был вопрос про обратную связь, про платное молчим.
+    if (!claimInitiative(ctx.userId, "sales")) {
       mem.current = { key, value: stored };
       return;
     }
