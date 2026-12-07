@@ -16,6 +16,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.242",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Мелкая правка: OKI в «Чате» точнее спрашивает про раздел, где ты только что был"],
+      en: ["Small fix: OKI in Chat now asks more accurately about the section you were just in"],
+    },
+  },
+  {
     version: "1.241",
     date: "2026-12-07",
     bullets: {
