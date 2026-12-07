@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.268",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В библиотеке у роликов сразу видна обложка: кадр видео, а не чёрный прямоугольник",
+      ],
+      en: [
+        "Library reels now show a cover right away: a video frame, not a black rectangle",
+      ],
+    },
+  },
+  {
     version: "1.267",
     date: "2026-12-07",
     bullets: {

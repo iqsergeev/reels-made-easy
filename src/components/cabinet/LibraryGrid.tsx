@@ -183,7 +183,7 @@ export function LibraryGrid({
     const day = dayKeyOf(it.scheduledFor);
     return (
       <div className="flex min-w-0 flex-col gap-3" data-testid="library-panel">
-        <div className="mx-auto aspect-[9/16] w-full max-w-[min(300px,30dvh)] overflow-hidden rounded-2xl bg-black lg:max-w-[min(240px,26dvh)]">
+        <div className="mx-auto aspect-[9/16] w-full max-w-[min(300px,30dvh)] overflow-hidden rounded-2xl bg-muted lg:max-w-[min(240px,26dvh)]">
           {it.url ? (
             <ReelPosterPreview
               key={it.id}
@@ -191,6 +191,7 @@ export function LibraryGrid({
               src={it.url}
               posterUrl={it.posterUrl}
               controls
+              fallbackTitle={it.hook}
             />
           ) : null}
         </div>
@@ -334,15 +335,22 @@ export function LibraryGrid({
                             )}
                           >
                             <span className="relative block aspect-[9/16] w-full overflow-hidden rounded-lg bg-muted sm:rounded-xl">
-                              {it.posterUrl ? (
+                              {it.url ? (
+                                <ReelPosterPreview
+                                  outputId={it.id}
+                                  src={it.url}
+                                  posterUrl={it.posterUrl}
+                                  controls={false}
+                                  fallbackTitle={it.hook}
+                                  className="absolute inset-0 size-full"
+                                />
+                              ) : it.posterUrl ? (
                                 <img
                                   src={it.posterUrl}
                                   alt=""
                                   loading="lazy"
                                   className="absolute inset-0 size-full object-cover"
                                 />
-                              ) : it.url ? (
-                                <ReelPosterPreview outputId={it.id} src={it.url} controls={false} />
                               ) : null}
                               <span
                                 className={cn(

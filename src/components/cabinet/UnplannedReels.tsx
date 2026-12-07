@@ -86,10 +86,16 @@ export function UnplannedReels({
         {items.map((it) => (
           <li key={it.id} className="flex min-w-0 gap-3 rounded-xl border border-border bg-background p-2" data-testid="mediaplan-unplanned-reel">
             <div className="relative aspect-[9/16] w-[64px] shrink-0 overflow-hidden rounded-md bg-muted">
-              {it.posterUrl ? (
+              {it.url ? (
+                <ReelPosterPreview
+                  outputId={it.id}
+                  src={it.url}
+                  posterUrl={it.posterUrl}
+                  controls={false}
+                  fallbackTitle={it.hook}
+                />
+              ) : it.posterUrl ? (
                 <img src={it.posterUrl} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
-              ) : it.url ? (
-                <ReelPosterPreview outputId={it.id} src={it.url} controls={false} />
               ) : null}
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">

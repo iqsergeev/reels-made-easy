@@ -347,7 +347,7 @@ export function CalendarReelCard({
           className="relative aspect-[9/16] w-full overflow-hidden rounded-xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default"
         >
           {item.url ? (
-            <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} />
+            <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false}  fallbackTitle={item.hook} />
           ) : null}
           {item.url ? (
             <span className="pointer-events-none absolute inset-0 z-[2] flex items-center justify-center bg-black/20">
@@ -375,7 +375,7 @@ export function CalendarReelCard({
             >
               <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
               <div className="aspect-[9/16] max-h-[70vh] w-full overflow-hidden rounded-md bg-black">
-                {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl} />}
+                {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl}  fallbackTitle={item.hook} />}
               </div>
               {item.hook ? <p className="text-[13px] font-semibold leading-snug">{item.hook}</p> : null}
               <div className="flex flex-wrap items-center gap-1.5">
@@ -473,7 +473,7 @@ export function CalendarReelCard({
     >
       {!hideThumb && (
       <div className="relative aspect-[9/16] w-[72px] shrink-0 overflow-hidden rounded-md bg-muted" onClick={stop}>
-        {item.url ? <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false} /> : null}
+        {item.url ? <ReelPosterPreview key={mediaPathKey(item.url)} outputId={item.id} src={item.url} posterUrl={item.posterUrl} controls={false}  fallbackTitle={item.hook} /> : null}
         {item.url ? (
           <button
             type="button"
@@ -769,7 +769,7 @@ export function CalendarReelCard({
           >
             <DialogTitle className="sr-only">{t.calendar.watch}</DialogTitle>
             <div className="aspect-[9/16] max-h-[78vh] w-full overflow-hidden rounded-md bg-black">
-              {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl} />}
+              {watching && <ReelPosterPreview outputId={item.id} src={item.url} posterUrl={item.posterUrl}  fallbackTitle={item.hook} />}
             </div>
           </DialogContent>
         </Dialog>

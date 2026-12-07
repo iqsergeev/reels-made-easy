@@ -47,13 +47,31 @@ export function posterSize(width: number, height: number, max = POSTER_MAX_SIDE)
 export function pixelsLookBlack(data: Uint8ClampedArray, sample = 16): boolean {
   let dark = 0;
   let n = 0;
+  let sum = 0;
   const step = Math.max(4, Math.floor((data.length / 4 / (sample * sample))) * 4);
   for (let i = 0; i + 2 < data.length; i += step) {
     const l = 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!;
     if (l < 18) dark += 1;
+    sum += l;
     n += 1;
   }
-  return n > 0 && dark / n >= 0.9;
+  if (n <= 0) return false;
+  // Почти все пиксели чёрные - или вся картинка такая тёмная, что на карточке это чёрный прямоугольник.
+  return dark / n >= 0.9 || sum / n < 22;
+}
+
+/** Следующий путь обложки: первый раз uuid.jpg, замена - uuid-2.jpg, uuid-3.jpg, чтобы кэш не держал чёрный кадр. */
+export function nextPosterPath(userId: string, outputId: string, existing?: string | null): string | null {
+  const base = posterPath(userId, outputId);
+  if (!base) return null;
+  if (!existing) return base;
+  const stem = `${userId.toLowerCase()}/${outputId.toLowerCase()}`;
+  const lower = existing.toLowerCase();
+  if (lower === `${stem}.jpg`) return `${stem}-2.jpg`;
+  const m = new RegExp(`^${stem}-(\\d+)\\.jpg$`).exec(lower);
+  const n = m?.[1] ? Number(m[1]) + 1 : 2;
+  if (!Number.isInteger(n) || n < 2 || n > 99) return null;
+  return `${stem}-${n}.jpg`;
 }
 
 /** Картинка постера почти чёрная. false, если canvas «запачкан» CORS и проверить нельзя. */

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { VIDEO_PREVIEW_RETRY_TIME, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
+import { VIDEO_POSTER_TIMES, VIDEO_PREVIEW_TIME, videoPreviewSrc } from "@/lib/video-preview";
 import { capturePosterFrame, posterImageLooksBlack } from "@/lib/reel-poster";
 import { mediaPathKey } from "@/lib/saved-video";
 import { cn } from "@/lib/utils";
@@ -15,8 +15,9 @@ const SKELETON_MAX_MS = 8000;
  * Постера нет: фрагмент #t=0.1 и seek после metadata (без этого Safari на телефоне
  * часто оставляет чёрный кадр). Показывающее видео грузится БЕЗ CORS - так кадр виден в любом
  * браузере. Кадр для сохранения снимает отдельное скрытое видео с CORS (hook useRemotePoster):
- * если оно не смогло, превью всё равно работает. Пока кадра нет (или видео не загрузилось) -
- * заглушка с хуком, не пустой и не чёрный прямоугольник. Подписанная ссылка меняется при каждом
+ * пробуем 0.1, 0.5, 1 и 2 с, пока кадр не перестанет быть чёрным. Если оно не смогло,
+ * превью всё равно работает. Пока кадра нет (или видео не загрузилось) - заглушка с хуком,
+ * видео скрыто (у <video> иначе чёрный прямоугольник). Подписанная ссылка меняется при каждом
  * обновлении списка - пока путь файла тот же, держим первую рабочую, чтобы видео не перезагружалось.
  */
 /** Один раз снимает кадр отдельным скрытым видео с CORS. Любой сбой - тихо, без влияния на показ. */
@@ -27,7 +28,7 @@ function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: str
     if (!enabled || typeof document === "undefined") return;
     const video = document.createElement("video");
     let done = false;
-    let retried = false;
+    let timeIndex = 0;
     const finish = () => {
       if (done) return;
       done = true;
@@ -36,20 +37,25 @@ function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: str
       video.load();
     };
     const timer = window.setTimeout(finish, 15000);
+    const seekTo = (time: number) => {
+      try {
+        video.currentTime = time;
+      } catch {
+        snap();
+      }
+    };
     const snap = () => {
       if (done) return;
       const dataUrl = capturePosterFrame(video);
       if (dataUrl) {
         finish();
         cb.current?.(dataUrl);
-      } else if (!retried) {
-        retried = true;
-        try {
-          video.currentTime = VIDEO_PREVIEW_RETRY_TIME;
-        } catch {
-          finish();
-        }
-      } else finish();
+        return;
+      }
+      timeIndex += 1;
+      const next = VIDEO_POSTER_TIMES[timeIndex];
+      if (next != null) seekTo(next);
+      else finish();
     };
     video.muted = true;
     video.playsInline = true;
@@ -57,11 +63,7 @@ function useRemotePoster(src: string, enabled: boolean, onPoster: ((dataUrl: str
     video.crossOrigin = "anonymous";
     video.addEventListener("seeked", snap);
     video.addEventListener("loadeddata", () => {
-      try {
-        video.currentTime = VIDEO_PREVIEW_TIME;
-      } catch {
-        snap();
-      }
+      seekTo(VIDEO_POSTER_TIMES[0] ?? VIDEO_PREVIEW_TIME);
     });
     video.addEventListener("error", finish);
     video.src = src;
@@ -109,22 +111,37 @@ export function ReadyReelPreview({
   const [poster, setPoster] = useState(rawPoster);
   const posterKeyRef = useRef(rawPoster ? mediaPathKey(rawPoster) : "");
   const blackKeyRef = useRef("");
+  const capturedSrcRef = useRef("");
   const [posterOk, setPosterOk] = useState(Boolean(rawPoster));
   useEffect(() => {
     const key = rawPoster ? mediaPathKey(rawPoster) : "";
+    // Локально снятый кадр не затираем, пока это то же видео.
+    if (poster?.startsWith("data:") && capturedSrcRef.current === mediaPathKey(src)) return;
     // Постер не загрузился (ссылка истекла) - берём свежую подпись; чёрный кадр заново не пробуем.
     if (key !== posterKeyRef.current || (!posterOk && rawPoster !== poster && blackKeyRef.current !== key)) {
       posterKeyRef.current = key;
+      capturedSrcRef.current = "";
       setPoster(rawPoster);
     }
-  }, [rawPoster, poster, posterOk]);
+  }, [rawPoster, poster, posterOk, src]);
   const posterFirst = thumb && Boolean(poster) && posterOk;
   const capture = thumb && !posterFirst && Boolean(onPoster);
   const [ready, setReady] = useState(false);
   const [playing, setPlaying] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const retried = useRef(false);
-  useRemotePoster(src, capture, onPoster);
+  const onCaptured = useCallback(
+    (dataUrl: string) => {
+      setPoster(dataUrl);
+      posterKeyRef.current = mediaPathKey(dataUrl);
+      capturedSrcRef.current = mediaPathKey(src);
+      setPosterOk(true);
+      setReady(true);
+      onPoster?.(dataUrl);
+    },
+    [onPoster],
+  );
+  useRemotePoster(src, capture, onPoster ? onCaptured : undefined);
 
   useEffect(() => {
     setPosterOk(Boolean(poster));
@@ -203,9 +220,11 @@ export function ReadyReelPreview({
 
   const showFallback = thumb && !posterFirst && (!ready || failed);
   const showPosterImg = thumb && posterFirst && Boolean(poster) && !playing;
+  // У <video> до кадра чёрный фон: не показываем его, пока нет обложки или готового кадра.
+  const hideVideoFrame = thumb && !playing && !ready && !showPosterImg;
 
   return (
-    <span className={cn("relative block size-full", className)}>
+    <span className={cn("relative block size-full bg-muted", className)}>
       {showFallback && (
         <span
           className="absolute inset-0 z-[1] flex items-center justify-center bg-muted px-3 text-center"
@@ -227,7 +246,7 @@ export function ReadyReelPreview({
           decoding="async"
           onLoad={onPosterImg}
           onError={() => setPosterOk(false)}
-          className="absolute inset-0 z-[1] size-full object-cover"
+          className="pointer-events-none absolute inset-0 z-[1] size-full object-cover"
           data-reel-poster=""
         />
       )}
@@ -253,7 +272,11 @@ export function ReadyReelPreview({
         loop={!controls}
         data-reel-thumb={thumb ? "" : undefined}
         data-loaded={thumb && ready ? "1" : undefined}
-        className={cn("size-full object-cover", thumb && !ready && !showPosterImg && "animate-pulse bg-muted")}
+        className={cn(
+          "size-full object-cover",
+          hideVideoFrame && "opacity-0",
+          thumb && !ready && !showPosterImg && "animate-pulse bg-muted",
+        )}
       />
     </span>
   );
