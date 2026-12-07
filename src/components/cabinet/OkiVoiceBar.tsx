@@ -3,7 +3,7 @@
  * Открывается кнопкой «Поговорить с OKI». На сайт не завязана, пока человек сам не начнёт разговор
  * (кроме страницы предпросмотра).
  */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LoaderCircle, MessageCircle, Mic, MicOff, Phone, Volume2, VolumeX } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
@@ -551,7 +551,8 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const hangupTimerRef = useRef(0);
   // Новое включение OKI: сбрасываем анимацию ухода от прошлого «Завершить», иначе панель
   // остаётся прозрачной (leaving так и оставался true) и кажется, что OKI сам выключился.
-  useEffect(() => {
+  // useLayoutEffect: сброс до отрисовки, чтобы панель не мелькала прозрачной.
+  useLayoutEffect(() => {
     if (!session.open) return;
     if (hangupTimerRef.current) {
       window.clearTimeout(hangupTimerRef.current);
@@ -614,7 +615,8 @@ function CallBarInner({ docked }: { docked: boolean }) {
       <div
         className={cn(
           "pointer-events-auto flex w-full min-w-0 max-h-[min(24rem,calc(100%-0.5rem))] max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
-          !reduce && "transition-[transform,opacity] duration-200 ease-in",
+          // Анимация только на уход: при повторном включении панель появляется сразу, без проявления из прозрачности.
+          !reduce && leaving && "transition-[transform,opacity] duration-200 ease-in",
           leaving && "scale-75 opacity-0",
         )}
         style={{ transformOrigin: "center" }}
