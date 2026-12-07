@@ -227,7 +227,7 @@ export const en: CabinetDict = {
     starting: "Sending…",
     errInvalid: "That doesn't look like a YouTube video link. Copy the full video address.",
     errBusy: "One video is already being cut. Wait until it's done, then start the next one.",
-    errDaily: "Daily limit: 5 videos a day. Try again tomorrow.",
+    errDaily: (wait: string) => `Daily limit: 5 videos a day. New ones open in ${wait}.`,
     lockedTitle: "Video cuts are part of the subscription",
     lockedBody:
       "Paste a YouTube link and we cut 3-5 highlights into vertical clips with captions and hashtags. This section is for subscribers.",
@@ -566,6 +566,9 @@ export const en: CabinetDict = {
     send: "Send",
     typing: "Typing…",
     error: "Couldn't answer. Try again.",
+    mcpLimitLine:
+      "Want no limits? Connect MCP - it is your own ChatGPT, Grok or Claude subscription connected to xReels. You work through your own AI, and xReels limits do not hold you back.",
+    mcpButton: "Connect MCP",
     newChat: "New chat",
     start: {
       title: "xReels.",
@@ -805,7 +808,7 @@ export const en: CabinetDict = {
     menuLead: "What works for you in xReels",
     autopilot: "Publishing autopilot",
     autopilotHint: "Builds and posts reels for you",
-    autopilotHintLocked: "Opens after your first reels and choosing a plan",
+    autopilotHintLocked: "Opens after your first reels and subscription payment",
     schedule: "Posting schedule",
     scheduleHint: "Media plan",
     onboarding: "Unpacking",
@@ -1217,11 +1220,11 @@ export const en: CabinetDict = {
     autopilotShortOff: "Publishing autopilot: off",
     autopilotShortWaiting: "Publishing autopilot: waiting",
     autopilotWaitingHeaderAria: "Publishing autopilot is waiting for a subscription. Subscribe",
-    autopilotLockedHint: "Publishing autopilot opens after your first reels and choosing a plan",
+    autopilotLockedHint: "Publishing autopilot opens after your first reels and subscription payment",
     autopilotLockedLabel: "Publishing autopilot locked",
     autopilotShortLocked: "Publishing autopilot: locked",
     autopilotLockedAria:
-      "Publishing autopilot is locked: it opens after your first reels and choosing a plan",
+      "Publishing autopilot is locked: it opens after your first reels and subscription payment",
     autopilotOffConfirmTitle: "Turn off publishing autopilot?",
     autopilotOffConfirmText:
       "Reels will be taken off the media plan publish queue. You can publish them yourself.",

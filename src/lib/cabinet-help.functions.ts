@@ -121,7 +121,7 @@ export async function answerHelp(
     }
     const acted = await resolveOkiAction(context.userId, data.question);
     if (acted) return acted;
-    const quota = await consumeOnboardingAiCall(context.userId);
+    const quota = await consumeOnboardingAiCall(context.userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
     // Сбой проверки лимита (не сам лимит) не должен оставлять человека без ответа.
     if (!quota.ok && "transient" in quota && quota.transient)
       return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(context.userId, fallbackHelpText(data.question)) } };
@@ -265,7 +265,7 @@ async function answerHelpVoice(
       answer: { kind: "text", text: casualHelpText(data.question, { nicheEmpty: !facts?.direction }) },
     };
   }
-  const quota = await consumeOnboardingAiCall(userId);
+  const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
   if (!quota.ok && "transient" in quota && quota.transient)
     return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question) } };
   if (!quota.ok) return { ok: false, error: quota.error };
@@ -316,7 +316,7 @@ export async function streamAnswerHelpVoice(
     emit({ type: "done", ok: true, intent: "help", answer: acted.answer });
     return;
   }
-  const quota = await consumeOnboardingAiCall(userId);
+  const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
   if (!quota.ok && !("transient" in quota && quota.transient)) {
     emit({ type: "done", ok: false, error: quota.error });
     return;

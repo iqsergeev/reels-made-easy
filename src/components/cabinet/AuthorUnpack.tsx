@@ -65,6 +65,7 @@ const RU = {
   lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки, описания и сценарии.",
   why: "Зачем это: после распаковки я пишу хуки, заголовки и сценарии под тебя и твоих клиентов, а не общие шаблоны.",
   steps: ["Интервью", "Профиль", "Сценарии"],
+  stepsExpress: ["Интервью", "Профиль"],
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
   helloExpress: (n: number) =>
@@ -78,15 +79,11 @@ const RU = {
   modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и сценарии",
   draftBadge: "Черновик",
   draftNote: "Это черновик - без полной привязки к твоей нише.",
-  kitTitle: "Твой набор для роликов",
-  kitLead: "Собрано из твоих ответов. Вставляй в «Цех» на видео с подложкой - текст уже подогнан под подложку.",
+  kitTitle: "Хуки и тексты готовы",
+  kitLead: "Хуки, тексты на подложку и призыв к действию подготовлены из твоих ответов. Они сами подставятся в ролики, когда будешь собирать их в «Цехе».",
   kitBuilding: "OKI пишет хуки, текст на подложку и призыв. Это до минуты.",
   kitRetry: "Написать хуки и текст",
-  kitHooks: "Хуки-заголовки",
-  kitStories: "Текст на подложку",
-  kitStoryN: (n: number) => `Вариант ${n}`,
-  kitCta: "Призыв к действию на твою страницу",
-  kitHint: "Хук и текст идут на видео в «Цехе»: тип «Сценарные». Тексты оттуда подставятся сами, а хуки для обычных роликов подбираются из твоего набора.",
+  kitHint: "Призыв попадёт в описание постов для твоей страницы, а всё, что ты уже вписал сам, остаётся как есть.",
   deepLine: "Глубокие сценарии роликов открываются после полной распаковки.",
   draftNoteMore: "Набор ниже примерный, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
   draftNoteFree: "Набор ниже примерный, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
@@ -101,6 +98,7 @@ const RU = {
   q1Chips: ["Я эксперт в своей теме", "У меня свой бизнес", "Я только начинаю"],
   stepsLocked: "откроется после интервью",
   stepsLockedHint: "Профиль и сценарии откроются после интервью",
+  stepsLockedHintExpress: "Профиль откроется после интервью",
   retry: "Попробовать снова",
   progress: (d: number, t: number) => `Вопрос ${Math.min(d + 1, t)} из ${t}`,
   placeholder: "Напиши ответ…",
@@ -183,6 +181,7 @@ const EN: typeof RU = {
   lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles, captions and scripts are written from it.",
   why: "Why it matters: after unpacking I write hooks, titles and scripts for you and your clients, not generic templates.",
   steps: ["Interview", "Profile", "Scripts"],
+  stepsExpress: ["Interview", "Profile"],
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
   helloExpress: (n: number) =>
@@ -201,15 +200,11 @@ const EN: typeof RU = {
   draftFull: "Go through full unpacking",
   draftScenarios: "Draft: the scripts are written without a full tie to your niche.",
   draftConfirmed: "The profile draft is saved. Hooks, clip text and a call to action are written for you, roughly for now.",
-  kitTitle: "Your kit for reels",
-  kitLead: "Made from your answers. Paste it into the Workshop on a clip - the text already fits the clip.",
+  kitTitle: "Hooks and texts are ready",
+  kitLead: "Hooks, clip texts and a call to action are prepared from your answers. They fill into your reels on their own when you build them in the Workshop.",
   kitBuilding: "OKI is writing hooks, clip text and a call to action. Up to a minute.",
   kitRetry: "Write hooks and text",
-  kitHooks: "Hook titles",
-  kitStories: "Text for the clip",
-  kitStoryN: (n: number) => `Option ${n}`,
-  kitCta: "Call to action for your page",
-  kitHint: "The hook and text go onto a clip in the Workshop: the «Story» type. Its texts fill in on their own, and hooks for regular reels are picked from your kit.",
+  kitHint: "The call to action goes into the captions of posts for your page, and anything you wrote yourself stays as is.",
   deepLine: "Deep video scripts open after full unpacking.",
   start: "Start",
   resume: (n: number) => `Let's continue from question ${n}`,
@@ -219,6 +214,7 @@ const EN: typeof RU = {
   q1Chips: ["I'm an expert in my field", "I have my own business", "I'm just getting started"],
   stepsLocked: "opens after the interview",
   stepsLockedHint: "Profile and scripts open after the interview",
+  stepsLockedHintExpress: "Profile opens after the interview",
   retry: "Try again",
   progress: (d: number, t: number) => `Question ${Math.min(d + 1, t)} of ${t}`,
   placeholder: "Write your answer…",
@@ -559,7 +555,7 @@ export function AuthorUnpack({
       </p>
 
       <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
-        {t.steps.map((s, i) => {
+        {(state?.draft || state?.mode === "express" ? t.stepsExpress : t.steps).map((s, i) => {
           const locked = step === 0 && i > 0;
           return (
             <li
@@ -586,7 +582,7 @@ export function AuthorUnpack({
       </ol>
       {step === 0 && (
         <p className="mt-2 text-[13px] text-muted-foreground" data-testid="unpack-steps-locked-hint">
-          {t.stepsLockedHint}
+          {state?.draft || state?.mode === "express" ? t.stepsLockedHintExpress : t.stepsLockedHint}
         </p>
       )}
 
@@ -798,7 +794,7 @@ export function AuthorUnpack({
         </div>
       )}
       {state?.available && state.draft && state.status === "confirmed" && state.kit && (
-        <KitSection t={t} kit={state.kit} onOpenStudio={onOpenStudio} />
+        <KitSection t={t} onOpenStudio={onOpenStudio} />
       )}
       {state?.available && state.draft && state.status === "confirmed" && !state.kit && busy !== "kit" && (
         <button
@@ -1078,90 +1074,20 @@ function Src({ t, src }: { t: Dict; src: number[] }) {
   );
 }
 
-function CopyChip({ t, text, testId }: { t: Dict; text: string; testId?: string }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(
-          () => {
-            setDone(true);
-            window.setTimeout(() => setDone(false), 1500);
-          },
-          () => undefined,
-        );
-      }}
-      className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] hover:bg-muted"
-    >
-      {done ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
-      {done ? t.copied : t.copy}
-    </button>
-  );
-}
-
-/** Результат экспресса: хуки-заголовки, текст на подложку (3 блока) и призыв к действию. */
+/** Результат экспресса: коротко, без списков - хуки, текст на подложку и призыв сами идут в ролики. */
 function KitSection({
   t,
-  kit,
   onOpenStudio,
 }: {
   t: Dict;
-  kit: ExpressKit;
   onOpenStudio: (() => void) | undefined;
 }) {
   return (
-    <section className={cn(card, "mt-5 space-y-5")} data-testid="unpack-kit">
-      <div className="min-w-0">
-        <h2 className="text-[22px] font-semibold leading-tight">{t.kitTitle}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t.kitLead}</p>
-      </div>
-      <div className="min-w-0 space-y-2" data-testid="unpack-kit-hooks">
-        <h3 className="text-[15px] font-semibold">{t.kitHooks}</h3>
-        <ul className="space-y-2">
-          {kit.hooks.map((h, i) => (
-            <li key={i} className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-muted px-3 py-2.5">
-              <div className="min-w-0">
-                <p className="break-words text-[15px] font-medium leading-snug">{h.title}</p>
-                {h.desc && <p className="mt-0.5 break-words text-[13px] text-muted-foreground">{h.desc}</p>}
-              </div>
-              <CopyChip t={t} text={h.title} />
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="min-w-0 space-y-2" data-testid="unpack-kit-stories">
-        <h3 className="text-[15px] font-semibold">{t.kitStories}</h3>
-        <ul className="space-y-2">
-          {kit.stories.map((st, i) => (
-            <li key={i} className="min-w-0 rounded-xl bg-muted px-3 py-2.5">
-              <div className="flex min-w-0 items-center justify-between gap-3">
-                <span className="text-[13px] font-medium text-muted-foreground">{t.kitStoryN(i + 1)}</span>
-                <CopyChip t={t} text={st.paragraphs.join("\n\n")} />
-              </div>
-              <div className="mt-1.5 space-y-2">
-                {st.paragraphs.map((p, j) => (
-                  <p key={j} className="break-words text-[15px] leading-snug">
-                    {p}
-                  </p>
-                ))}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="min-w-0 space-y-2" data-testid="unpack-kit-cta">
-        <h3 className="text-[15px] font-semibold">{t.kitCta}</h3>
-        <ul className="space-y-2">
-          {kit.cta.map((c, i) => (
-            <li key={i} className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-muted px-3 py-2.5">
-              <p className="min-w-0 break-words text-[15px] leading-snug">{c}</p>
-              <CopyChip t={t} text={c} />
-            </li>
-          ))}
-        </ul>
-      </div>
+    <section className={cn(card, "mt-5 space-y-3")} data-testid="unpack-kit">
+      <h2 className="text-[22px] font-semibold leading-tight">{t.kitTitle}</h2>
+      <p className="text-[15px] leading-snug" data-testid="unpack-kit-line">
+        {t.kitLead}
+      </p>
       <p className="text-[13px] text-muted-foreground">{t.kitHint}</p>
       {onOpenStudio && (
         <button type="button" className={cn(greyBtn, "w-full sm:w-auto")} onClick={onOpenStudio}>

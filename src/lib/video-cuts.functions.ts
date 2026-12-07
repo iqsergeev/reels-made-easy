@@ -47,7 +47,7 @@ export type VideoCutJob = {
 
 export type StartVideoCutResult =
   | { ok: true; jobId: string }
-  | { ok: false; error: "invalid_url" | "busy" | "daily_limit" | "save" | "subscription_required" };
+  | { ok: false; error: "invalid_url" | "busy" | "daily_limit" | "save" | "subscription_required"; retryMs?: number };
 
 /**
  * «Нарезка видео» только по подписке (решение владельца). Владелец и админы
@@ -95,7 +95,21 @@ export const startVideoCut = createServerFn({ method: "POST" })
       .select("id", { count: "exact", head: true })
       .eq("user_id", context.userId)
       .gte("created_at", since);
-    if ((today ?? 0) >= CUT_JOBS_PER_DAY) return { ok: false, error: "daily_limit" };
+    if ((today ?? 0) >= CUT_JOBS_PER_DAY) {
+      // Окно скользящее (24 ч): место освободится, когда выйдет из окна нужная по счёту старая сборка.
+      const { data: olds } = await db
+        .from("video_cut_jobs")
+        .select("created_at")
+        .eq("user_id", context.userId)
+        .gte("created_at", since)
+        .order("created_at", { ascending: true })
+        .limit(today ?? CUT_JOBS_PER_DAY);
+      const list = (olds ?? []) as { created_at: string }[];
+      const edge = list[Math.max(0, list.length - CUT_JOBS_PER_DAY)];
+      const freeAt = edge ? Date.parse(edge.created_at) + 24 * 3600 * 1000 : Number.NaN;
+      const retryMs = Number.isFinite(freeAt) ? Math.max(60000, freeAt - Date.now()) : undefined;
+      return { ok: false, error: "daily_limit", ...(retryMs ? { retryMs } : {}) };
+    }
     const { data: row, error } = await db
       .from("video_cut_jobs")
       .insert({ user_id: context.userId, source_url: canonicalYoutubeUrl(id), video_id: id })

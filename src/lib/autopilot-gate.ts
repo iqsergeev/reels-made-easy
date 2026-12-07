@@ -13,8 +13,8 @@ import { DEMO_VIDEOS } from "./demo-limit";
 /** Код ошибки из базы и из серверных функций, когда автопилот ещё закрыт. */
 export const AUTOPILOT_LOCKED = "autopilot_locked";
 
-export const AUTOPILOT_LOCKED_RU = "Автопилот публикации откроется после первых роликов и выбора тарифа";
-export const AUTOPILOT_LOCKED_EN = "Publishing autopilot opens after your first reels and choosing a plan";
+export const AUTOPILOT_LOCKED_RU = "Автопилот публикации откроется после первых роликов и оплаты подписки";
+export const AUTOPILOT_LOCKED_EN = "Publishing autopilot opens after your first reels and subscription payment";
 
 export function autopilotLockedMessage(lang: "ru" | "en" = "ru"): string {
   return lang === "en" ? AUTOPILOT_LOCKED_EN : AUTOPILOT_LOCKED_RU;

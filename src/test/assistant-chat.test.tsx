@@ -258,6 +258,25 @@ describe("стартовый экран чата", () => {
   });
 });
 
+describe("лимит вопросов к OKI", () => {
+  it("срок вместо «попробуй завтра» и строка про MCP с кнопкой", async () => {
+    ask.mockResolvedValue({
+      ok: false,
+      error: "На сегодня лимит вопросов исчерпан - 15 в день. Новые вопросы откроются через 3 ч 20 мин.",
+    });
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], onOpenSection });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "привет, помоги" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    const block = await screen.findByTestId("chat-limit-mcp");
+    expect(block.textContent).toContain("Подключи MCP - это твоя подписка ChatGPT, Grok или Claude");
+    expect(screen.getByText(/откроются через 3 ч 20 мин/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/завтра|—/);
+    fireEvent.click(screen.getByTestId("chat-limit-mcp-button"));
+    expect(onOpenSection).toHaveBeenCalledWith("mcp");
+  });
+});
+
 describe("лимит длины запроса к OKI", () => {
   it("счётчик появляется ближе к лимиту, отправить больше нельзя", () => {
     wrap({ initialTurns: [] });

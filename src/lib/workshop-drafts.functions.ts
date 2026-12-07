@@ -28,6 +28,7 @@ import {
   type WorkshopDraftRow,
 } from "./workshop-drafts";
 import { cleanScenarioText } from "./scenario-samples";
+import { optionalCodeWord } from "./hook-text";
 
 const COLUMNS =
   "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
@@ -483,6 +484,12 @@ export const fillWorkshopDrafts = createServerFn({ method: "POST" })
           );
         }
       }
+      // Призыв из экспресс-набора: ставим в описание, если в нём нет призыва с кодовым словом.
+      // Пишется только в пустое описание (см. ниже), поэтому вписанное руками не затирается.
+      const kitCta = await import("./author-unpack.server")
+        .then((m) => m.loadConfirmedAuthorProfile(userId, db))
+        .then((a) => (a?.draft ? (a.kit?.cta[0] ?? "") : ""))
+        .catch(() => "");
       const now = new Date().toISOString();
       for (const [i, row] of need.entries()) {
         const extras = composeDraftExtras(raw[i], {
@@ -494,10 +501,14 @@ export const fillWorkshopDrafts = createServerFn({ method: "POST" })
         // Если человек уже вписал своё слово или оффер, призыв в описании строим из его варианта.
         const reward = row.code_word_reward || extras.reward;
         const word = row.code_word || extras.codeWord;
-        const caption = composeDraftExtras(
+        const baseCaption = composeDraftExtras(
           { codeWord: word, reward, caption: raw[i]?.caption ?? "" },
           { lang: data.lang, tone: data.tone, keepWord: word },
         ).caption;
+        const caption =
+          kitCta && !optionalCodeWord(word) && !baseCaption.includes(kitCta)
+            ? `${baseCaption}\n\n${kitCta}`.trim()
+            : baseCaption;
         const fields: [string, string][] = [
           ["code_word", extras.codeWord],
           ["code_word_reward", reward],

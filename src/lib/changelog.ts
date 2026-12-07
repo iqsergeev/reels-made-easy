@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.295",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Результат быстрой «Распаковки» стал короче: без списков и кнопок «Скопировать», шаги - только «Интервью» и «Профиль». Хуки и тексты на подложку сами подставляются в сценарные ролики «Цеха», а призыв ставится в описание постов, если ты не вписал своё",
+        "Когда лимит закончился, мы пишем, через сколько он обновится, и подсказываем про MCP - работу через свою подписку без ограничений xReels",
+        "Подпись про автопилот: он откроется после первых роликов и оплаты подписки",
+      ],
+      en: [
+        "The quick Unpacking result is shorter: no lists or Copy buttons, and the steps are just Interview and Profile. Hooks and clip texts fill into the Workshop's story reels on their own, and the call to action goes into post captions unless you wrote your own",
+        "When a limit runs out we now say when it renews and point to MCP - working through your own subscription without xReels limits",
+        "Autopilot note: it opens after your first reels and subscription payment",
+      ],
+    },
+  },
+  {
     version: "1.294",
     date: "2026-12-07",
     bullets: {

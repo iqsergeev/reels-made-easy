@@ -16,6 +16,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
+import { formatWait, msUntilNextUtcDay } from "@/lib/daily-limit";
 import { ProfileGate } from "./ProfileGate";
 import { CUT_CAPTION_MAX, formatClipTime, parseYoutubeId } from "@/lib/video-cuts";
 import {
@@ -131,6 +133,7 @@ function VideoCutsLocked({ onOpenPlan }: { onOpenPlan?: (() => void) | undefined
 }
 
 function VideoCutsWork({ publish }: { publish: VideoCutsPublishProps }) {
+  const { lang } = useLang();
   const t = useT();
   const start = useServerFn(startVideoCut);
   const list = useServerFn(listVideoCuts);
@@ -180,7 +183,7 @@ function VideoCutsWork({ publish }: { publish: VideoCutsPublishProps }) {
             : res.error === "busy"
               ? t.videoCuts.errBusy
               : res.error === "daily_limit"
-                ? t.videoCuts.errDaily
+                ? t.videoCuts.errDaily(formatWait(res.retryMs ?? msUntilNextUtcDay(), lang))
                 : res.error === "subscription_required"
                   ? t.videoCuts.errPaid
                   : t.videoCuts.errSave,
