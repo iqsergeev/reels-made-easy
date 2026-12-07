@@ -22,8 +22,14 @@ import { fallbackHelpText, type HelpAnswer } from "@/lib/cabinet-help";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
-import { TypingDots } from "./OnboardingShell";
-import { OkiAutoplayToggle, OkiComposerDictation, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
+import { ChatAttachMenu } from "./ChatAttachMenu";
+import { McpStatusBadge } from "./McpStatusBadge";
+import {
+  OkiAutoplayToggle,
+  OkiComposerDictation,
+  OkiSpeakButton,
+  OkiTalkButton,
+} from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
@@ -35,7 +41,6 @@ import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { CharCounter } from "./CharCounter";
-import { COMPOSER_BTN, COMPOSER_FRAME_PAD, COMPOSER_SEND } from "@/lib/composer-buttons";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
@@ -43,7 +48,6 @@ import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useLang } from "@/lib/i18n";
 import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
-import { McpStatusBadge } from "./McpStatusBadge";
 
 const SINCE_KEY = "xreels-chat-since";
 
@@ -67,7 +71,7 @@ export type AssistantTurn = {
 
 const MAX_LEN = OKI_INPUT_MAX;
 
-const bubble = "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed";
+const bubble = "max-w-[88%] break-words rounded-[20px] px-4 py-3 text-[17px] leading-[1.6]";
 
 function BotBubble({
   children,
@@ -80,16 +84,67 @@ function BotBubble({
 }) {
   return (
     <div className="flex min-w-0 items-end justify-start gap-1">
-      <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{children}</div>
-      {speech ? <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} /> : null}
+      <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{children}</div>
+      {speech ? (
+        <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
+      ) : null}
     </div>
   );
 }
 
-function UserBubble({ children }: { children: React.ReactNode }) {
+/** Пока помощник готовит ответ: маленький круглый знак xReels и переливающееся слово «Работает». */
+function ChatWorking({ label }: { label: string }) {
   return (
-    <div className="flex justify-end">
-      <div className={cn(bubble, "rounded-br-md bg-foreground text-background")}>{children}</div>
+    <div
+      className="flex items-center justify-start gap-2.5 py-1 pl-1"
+      role="status"
+      aria-live="polite"
+      data-testid="assistant-working"
+    >
+      <img
+        src="/favicon.svg"
+        alt=""
+        width={28}
+        height={28}
+        aria-hidden="true"
+        className="chat-working-avatar size-7 shrink-0 rounded-full"
+      />
+      <span className="chat-working-text text-[16px] font-medium leading-none">{label}</span>
+    </div>
+  );
+}
+
+const IMG_EXT_RE = /\.(jpe?g|png|webp|gif)(\?|#|$)/i;
+const URL_RE = /https?:\/\/[^\s]+/g;
+
+/** Картинки-вложения из сообщения человека (строка «Вложение: имя: ссылка») - показываем справа со скруглением, как в референсе. */
+function attachmentImages(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (!/^\s*(Вложение|Attachment):/i.test(line)) continue;
+    for (const u of line.match(URL_RE) ?? []) {
+      const path = u.split("?")[0] ?? u;
+      if (IMG_EXT_RE.test(path)) out.push(u);
+    }
+  }
+  return out;
+}
+
+function UserBubble({ children }: { children: React.ReactNode }) {
+  const images = typeof children === "string" ? attachmentImages(children) : [];
+  return (
+    <div className="flex flex-col items-end gap-2">
+      {images.map((src) => (
+        <img
+          key={src}
+          src={src}
+          alt=""
+          loading="lazy"
+          data-testid="chat-user-image"
+          className="max-h-[320px] max-w-[70%] rounded-[20px] object-cover"
+        />
+      ))}
+      <div className={cn(bubble, "chat-user-bubble whitespace-pre-wrap")}>{children}</div>
     </div>
   );
 }
@@ -130,7 +185,10 @@ export function AssistantChat({
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
   const [since, setSince] = useState(readSince);
-  const turns = useMemo(() => (since ? allTurns.filter((x) => x.at >= since) : allTurns), [allTurns, since]);
+  const turns = useMemo(
+    () => (since ? allTurns.filter((x) => x.at >= since) : allTurns),
+    [allTurns, since],
+  );
   const [focused, setFocused] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -139,7 +197,9 @@ export function AssistantChat({
   const readyRef = useRef(false);
   const [hint, setHint] = useState<ProactiveHint | null>(null);
   /** OKI сам зовёт на «Распаковку», пока профиль автора не подтверждён (1.235). */
-  const [oki, setOki] = useState<{ started: boolean; userId: string; welcome: boolean } | null>(null);
+  const [oki, setOki] = useState<{ started: boolean; userId: string; welcome: boolean } | null>(
+    null,
+  );
   /** Приглашение OKI и проактивная подсказка уже решили, показываться ли: только потом можно мягко говорить про платное. */
   const [okiReady, setOkiReady] = useState(false);
   const [hintReady, setHintReady] = useState(false);
@@ -156,7 +216,11 @@ export function AssistantChat({
         } catch {
           // Приватный режим: память только на эту вкладку.
         }
-        setOki({ started: r.started, userId: r.userId, welcome: shouldWelcome(mem, r, Date.now()) });
+        setOki({
+          started: r.started,
+          userId: r.userId,
+          welcome: shouldWelcome(mem, r, Date.now()),
+        });
       })
       .catch(() => {})
       .finally(() => {
@@ -242,7 +306,11 @@ export function AssistantChat({
           ...(x.answer ? { answer: x.answer } : {}),
           ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
         }));
-        setTurns((cur) => [...saved, ...cur.filter((c) => !saved.some((s) => s.id === c.id))].sort((a, b) => a.at - b.at));
+        setTurns((cur) =>
+          [...saved, ...cur.filter((c) => !saved.some((s) => s.id === c.id))].sort(
+            (a, b) => a.at - b.at,
+          ),
+        );
       })
       .catch(() => {})
       .finally(() => {
@@ -282,7 +350,8 @@ export function AssistantChat({
   useEffect(() => {
     const el = feedRef.current;
     if (!el) return;
-    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (typeof el.scrollTo === "function")
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
   }, [turns]);
 
@@ -329,12 +398,14 @@ export function AssistantChat({
     resizeComposerInput(inputRef.current);
   }, [text]);
 
-
   const empty = turns.length === 0;
   const S = A.start;
   const animating = empty && !focused && !text;
   const typed = useTypingPlaceholder(S.examples, animating);
-  const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(/ /g, "\u00a0");
+  const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
+    / /g,
+    "\u00a0",
+  );
   const startNewChat = () => {
     const now = Date.now();
     setSince(now);
@@ -347,21 +418,36 @@ export function AssistantChat({
     }
   };
 
+  const insertLine = (line: string) => {
+    setText((cur) => {
+      const next = cur.trim() ? `${cur.replace(/\s+$/, "")}\n${line}` : line;
+      return next.slice(0, MAX_LEN);
+    });
+    requestAnimationFrame(() => {
+      resizeComposerInput(inputRef.current);
+      inputRef.current?.focus();
+    });
+  };
+  const hasText = Boolean(text.trim());
+
   const composer = (start: boolean) => (
     <form
       data-testid={start ? "assistant-start-form" : undefined}
       className={cn(
-        "min-w-0",
-        start
-          ? `relative w-full border border-border bg-background text-left shadow-[0_6px_24px_rgba(0,0,0,0.12)] focus-within:border-foreground/30 ${COMPOSER_FRAME_PAD}`
-          : `flex items-end gap-1.5 border border-border bg-card shadow-sm focus-within:border-foreground/30 ${COMPOSER_FRAME_PAD}`,
+        "chat-capsule relative flex min-h-[68px] min-w-0 items-end gap-1 p-2.5 text-left",
+        start && "w-full",
       )}
       onSubmit={(e) => {
         e.preventDefault();
         send();
       }}
     >
-      <div className={cn("relative min-w-0", !start && "flex-1")}>
+      <ChatAttachMenu
+        labels={A.attach}
+        onInsert={insertLine}
+        testId={start ? "assistant-start-plus" : "assistant-plus"}
+      />
+      <div className="relative min-w-0 flex-1 self-center">
         <textarea
           ref={inputRef}
           data-testid="assistant-input"
@@ -377,72 +463,60 @@ export function AssistantChat({
           maxLength={MAX_LEN}
           placeholder={start && animating ? "" : A.placeholder}
           aria-label={A.placeholder}
-          className={cn(
-            "min-w-0 resize-none overflow-y-auto bg-transparent text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground",
-            start ? "block max-h-32 min-h-[68px] w-full px-2 py-2" : "max-h-32 min-h-9 w-full px-2 py-[7px]",
-          )}
+          className="block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[16px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
         />
-        <CharCounter length={text.length} className={start ? "absolute bottom-0 right-2" : "absolute -top-5 right-2"} />
+        <CharCounter length={text.length} className="absolute -top-6 right-2" />
         {start && animating && (
           <span
             aria-hidden="true"
             data-testid="assistant-typing"
-            className="pointer-events-none absolute inset-x-2 top-2 block overflow-hidden break-words text-[16px] leading-snug text-foreground/70"
+            className="pointer-events-none absolute inset-x-2 top-0.5 block overflow-hidden break-words text-[16px] leading-normal text-muted-foreground"
           >
             {typed}
-            <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">&nbsp;</span>
+            <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
+              &nbsp;
+            </span>
           </span>
         )}
       </div>
-      {start ? (
-        <div className="mt-1 flex min-w-0 items-center gap-1.5">
-          <button
-            type="button"
-            data-testid="assistant-start-plus"
-            aria-label={S.plus}
-            title={S.plus}
-            onClick={() => onOpenSection?.("studio")}
-            className={COMPOSER_BTN}
-          >
-            <Plus className="size-4" aria-hidden="true" />
-          </button>
-          <div className="ml-auto flex min-w-0 items-center gap-1.5">
-            <OkiAutoplayToggle variant="icon" />
-            <OkiComposerDictation value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
-            <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
-            <button
-              type="submit"
-              aria-label={A.send}
-              data-testid="assistant-send"
-              disabled={busy || !text.trim() || text.length > MAX_LEN}
-              className={COMPOSER_SEND}
-            >
-              <ArrowUp className="size-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <OkiAutoplayToggle variant="icon" />
-          <OkiComposerDictation value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
-          <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
+      <div className="flex shrink-0 items-center gap-0.5">
+        <OkiAutoplayToggle variant="icon" className="chat-icon-btn !size-11 !bg-transparent" />
+        <OkiComposerDictation
+          value={text}
+          onChange={(v) => setText(v.slice(0, MAX_LEN))}
+          compact
+          always
+          className="chat-icon-btn !size-11 !bg-transparent"
+        />
+        {hasText ? (
           <button
             type="submit"
             aria-label={A.send}
             data-testid="assistant-send"
-            disabled={busy || !text.trim() || text.length > MAX_LEN}
-            className={COMPOSER_SEND}
+            disabled={busy || text.length > MAX_LEN}
+            className="chat-send-btn inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
           >
-            <ArrowUp className="size-4" aria-hidden="true" />
+            <ArrowUp className="size-5" aria-hidden="true" />
           </button>
-        </div>
-      )}
+        ) : (
+          <OkiTalkButton
+            variant="icon"
+            iconOnly
+            disabled={busy}
+            onTranscript={(msg) => send(msg)}
+            className="chat-wave-btn size-11"
+          />
+        )}
+      </div>
     </form>
   );
 
   return (
     <div
-      className={cn("mx-auto flex h-full min-h-0 w-full flex-1 flex-col", empty ? "max-w-none" : "max-w-[680px]")}
+      className={cn(
+        "chat-surface mx-auto flex h-full min-h-0 w-full flex-1 flex-col",
+        empty ? "max-w-none" : "max-w-[680px]",
+      )}
       data-testid="assistant-chat"
     >
       {!empty && (
@@ -470,243 +544,298 @@ export function AssistantChat({
         aria-live="polite"
       >
         <div className={cn("w-full min-w-0", empty ? "flex flex-col" : "space-y-4")}>
-        {empty && (
-          <div className="relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4" data-testid="assistant-start-wrap">
-          {/* Свечение за стартовым блоком: серое, из токена foreground с малой прозрачностью, плавно уходит в фон страницы без краёв. */}
-          <div
-            aria-hidden="true"
-            data-testid="assistant-glow"
-            className="pointer-events-none absolute inset-0 -z-10"
-          />
-          <section
-            data-testid="assistant-start"
-            className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
-          >
-            <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"><Wordmark /></h1>
-            <p className="max-w-[560px] text-balance text-[16px] leading-snug text-foreground" data-testid="assistant-start-subtitle">{S.subtitle}</p>
-            <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
-            {composer(true)}
+          {empty && (
             <div
-              className="flex w-full min-w-0 flex-wrap justify-center gap-2"
-              role="group"
-              aria-label={S.chipsLabel}
-              data-testid="assistant-start-chips"
+              className="relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4"
+              data-testid="assistant-start-wrap"
             >
-              <button
-                type="button"
-                data-testid="assistant-start-video"
-                onClick={() => onOpenSection?.("studio")}
-                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90"
-              >
-                <Upload className="size-4 shrink-0" aria-hidden="true" />
-                {S.chipVideo}
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenSection?.("unpack")}
-                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-[14px] font-medium transition-colors hover:bg-card"
-              >
-                <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
-                {S.chipUnpack}
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenSection?.("mediaplan")}
-                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-[14px] font-medium transition-colors hover:bg-card"
-              >
-                <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
-                {S.chipCalendar}
-              </button>
-            </div>
-            {plan === "demo" && (
+              {/* Свечение за стартовым блоком: серое, из токена foreground с малой прозрачностью, плавно уходит в фон страницы без краёв. */}
               <div
-                data-testid="assistant-start-plan"
-                className="mt-1 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black px-4 py-3 text-left text-white"
+                aria-hidden="true"
+                data-testid="assistant-glow"
+                className="pointer-events-none absolute inset-0 -z-10"
+              />
+              <section
+                data-testid="assistant-start"
+                className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
               >
-                <div className="min-w-0">
-                  <p className="text-[14px] font-semibold leading-snug">{S.planTitle(price)}</p>
-                  <p className="mt-0.5 text-[13px] leading-snug text-white/75">{S.planText(DEMO_VIDEOS)}</p>
-                </div>
-                <button
-                  type="button"
-                  data-testid="assistant-start-plan-pay"
-                  onClick={() => onOpenSection?.("subscription")}
-                  className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black transition-opacity hover:opacity-90"
+                <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">
+                  <Wordmark />
+                </h1>
+                <p
+                  className="max-w-[560px] text-balance text-[16px] leading-snug text-foreground"
+                  data-testid="assistant-start-subtitle"
                 >
-                  {S.planButton}
-                </button>
-              </div>
-            )}
-          </section>
-          </div>
-        )}
-        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}>
-        {oki && oki.welcome && (
-          <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
-        )}
-        {oki && !oki.welcome && (
-          <div className="space-y-2" data-testid="assistant-oki">
-            <div className="flex min-w-0 items-end gap-2">
-              <img src={OKI_AVATAR} alt="OKI" width={32} height={32} className="size-8 shrink-0 rounded-full border border-border object-cover" />
-              <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>
-                {oki.started
-                  ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я начну писать хуки и сценарии прямо под тебя."
-                  : "Если захочешь, познакомимся: я задам 7 простых вопросов о тебе и твоих клиентах, а потом напишу хуки и сценарии роликов под тебя."}
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-wrap gap-2 pl-10">
-              <button
-                type="button"
-                onClick={() => onOpenSection?.("unpack")}
-                data-testid="assistant-oki-start"
-                className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
-              >
-                {oki.started ? "Продолжить распаковку" : "Начать распаковку"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOki(null)}
-                className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {A.hintLater}
-              </button>
-            </div>
-          </div>
-        )}
-        {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
-        {!oki && !empty && (
-          <BotBubble speech={A.greeting}>
-            <span data-testid="assistant-greeting">
-              <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
-            </span>
-          </BotBubble>
-        )}
-        {turns.map((turn) => (
-          <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
-            <UserBubble>{turn.user}</UserBubble>
-            {turn.answer ? (
-              <>
-                {turn.answer.kind !== "cards" && planLimitReason(turn.answer.text) ? (
-                  <PlanLimitCard
-                    reason={planLimitReason(turn.answer.text) ?? "plan"}
-                    onOpenPlan={() => onOpenSection?.("subscription")}
-                  />
-                ) : (
-                  <BotBubble
-                    speech={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
-                    autoPlayToken={turn.id}
+                  {S.subtitle}
+                </p>
+                <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
+                {composer(true)}
+                <div
+                  className="flex w-full min-w-0 flex-wrap justify-center gap-2"
+                  role="group"
+                  aria-label={S.chipsLabel}
+                  data-testid="assistant-start-chips"
+                >
+                  <button
+                    type="button"
+                    data-testid="assistant-start-video"
+                    onClick={() => onOpenSection?.("studio")}
+                    className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90"
                   >
-                    <ChatSectionText
-                      text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
-                      onOpen={onOpenSection}
-                    />
-                  </BotBubble>
-                )}
-                {turn.answer.kind === "text" && isDailyLimitMessage(turn.answer.text) && (
-                  <div className="min-w-0 space-y-2 pl-10" data-testid="chat-limit-mcp">
-                    <p className="text-[14px] text-muted-foreground">{A.mcpLimitLine}</p>
+                    <Upload className="size-4 shrink-0" aria-hidden="true" />
+                    {S.chipVideo}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSection?.("unpack")}
+                    className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-[14px] font-medium transition-colors hover:bg-card"
+                  >
+                    <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
+                    {S.chipUnpack}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSection?.("mediaplan")}
+                    className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-[14px] font-medium transition-colors hover:bg-card"
+                  >
+                    <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                    {S.chipCalendar}
+                  </button>
+                </div>
+                {plan === "demo" && (
+                  <div
+                    data-testid="assistant-start-plan"
+                    className="mt-1 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black px-4 py-3 text-left text-white"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold leading-snug">{S.planTitle(price)}</p>
+                      <p className="mt-0.5 text-[13px] leading-snug text-white/75">
+                        {S.planText(DEMO_VIDEOS)}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      data-testid="chat-limit-mcp-button"
-                      onClick={() => onOpenSection?.("mcp")}
-                      className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90"
+                      data-testid="assistant-start-plan-pay"
+                      onClick={() => onOpenSection?.("subscription")}
+                      className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black transition-opacity hover:opacity-90"
                     >
-                      {A.mcpButton}
+                      {S.planButton}
                     </button>
                   </div>
                 )}
-                {turn.answer.kind === "cards" && (
-                  <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
-                )}
-                {turn.answer.kind === "ask_act" && turns[turns.length - 1]?.id === turn.id && (
-                  <div className="flex min-w-0 flex-wrap gap-2 pl-10" role="group" aria-label={t.okiAct.question} data-testid="oki-act-choices">
-                    <button
-                      type="button"
-                      data-testid="oki-act-self"
-                      disabled={busy}
-                      onClick={() => send(t.okiAct.self)}
-                      className="min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-background px-4 py-2 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-                    >
-                      {t.okiAct.self}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="oki-act-oki"
-                      disabled={busy}
-                      onClick={() => send(t.okiAct.oki)}
-                      className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
-                    >
-                      {t.okiAct.oki}
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : turn.pending ? (
-              <TypingDots label={A.typing} />
-            ) : (
-              <BotBubble>{A.error}</BotBubble>
+              </section>
+            </div>
+          )}
+          <div
+            className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}
+          >
+            {oki && oki.welcome && (
+              <OkiWelcome
+                userId={oki.userId}
+                variant="chat"
+                onOpenSection={onOpenSection}
+                onHide={() => setOki(null)}
+              />
             )}
-          </div>
-        ))}
-        {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с распаковки» не показываем (1.237). */}
-        {hint && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
-          <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
-            <div className="flex items-start justify-start gap-1">
-              <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{hint.text}</div>
-              <button
-                type="button"
-                onClick={closeHint}
-                aria-label={A.hintDismiss}
-                title={A.hintDismiss}
-                data-testid="assistant-proactive-dismiss"
-                className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                <X className="size-4" aria-hidden="true" />
-              </button>
-            </div>
-            <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={A.hintChipsLabel} data-testid="assistant-proactive-chips">
-              {hint.chips.map((chip, i) => (
-                <button
-                  key={chip.label}
-                  type="button"
-                  onClick={() => onChip(chip)}
-                  disabled={busy}
-                  data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
-                  className={cn(
-                    "min-h-11 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
-                    i === 0
-                      ? "bg-foreground text-background hover:opacity-90"
-                      : "border border-border bg-background text-foreground hover:bg-muted",
-                  )}
+            {oki && !oki.welcome && (
+              <div className="space-y-2" data-testid="assistant-oki">
+                <div className="flex min-w-0 items-end gap-2">
+                  <img
+                    src={OKI_AVATAR}
+                    alt="OKI"
+                    width={32}
+                    height={32}
+                    className="size-8 shrink-0 rounded-full border border-border object-cover"
+                  />
+                  <div className={cn(bubble, "chat-bot-bubble text-foreground")}>
+                    {oki.started
+                      ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я начну писать хуки и сценарии прямо под тебя."
+                      : "Если захочешь, познакомимся: я задам 7 простых вопросов о тебе и твоих клиентах, а потом напишу хуки и сценарии роликов под тебя."}
+                  </div>
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2 pl-10">
+                  <button
+                    type="button"
+                    onClick={() => onOpenSection?.("unpack")}
+                    data-testid="assistant-oki-start"
+                    className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+                  >
+                    {oki.started ? "Продолжить распаковку" : "Начать распаковку"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOki(null)}
+                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {A.hintLater}
+                  </button>
+                </div>
+              </div>
+            )}
+            {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
+            {!oki && !empty && (
+              <BotBubble speech={A.greeting}>
+                <span data-testid="assistant-greeting">
+                  <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
+                </span>
+              </BotBubble>
+            )}
+            {turns.map((turn) => (
+              <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
+                <UserBubble>{turn.user}</UserBubble>
+                {turn.answer ? (
+                  <>
+                    {turn.answer.kind !== "cards" && planLimitReason(turn.answer.text) ? (
+                      <PlanLimitCard
+                        reason={planLimitReason(turn.answer.text) ?? "plan"}
+                        onOpenPlan={() => onOpenSection?.("subscription")}
+                      />
+                    ) : (
+                      <BotBubble
+                        speech={
+                          turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
+                        }
+                        autoPlayToken={turn.id}
+                      >
+                        <ChatSectionText
+                          text={
+                            turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
+                          }
+                          onOpen={onOpenSection}
+                        />
+                      </BotBubble>
+                    )}
+                    {turn.answer.kind === "text" && isDailyLimitMessage(turn.answer.text) && (
+                      <div className="min-w-0 space-y-2 pl-10" data-testid="chat-limit-mcp">
+                        <p className="text-[14px] text-muted-foreground">{A.mcpLimitLine}</p>
+                        <button
+                          type="button"
+                          data-testid="chat-limit-mcp-button"
+                          onClick={() => onOpenSection?.("mcp")}
+                          className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90"
+                        >
+                          {A.mcpButton}
+                        </button>
+                      </div>
+                    )}
+                    {turn.answer.kind === "cards" && (
+                      <ChatHelpCard
+                        answer={turn.answer}
+                        {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})}
+                      />
+                    )}
+                    {turn.answer.kind === "ask_act" && turns[turns.length - 1]?.id === turn.id && (
+                      <div
+                        className="flex min-w-0 flex-wrap gap-2 pl-10"
+                        role="group"
+                        aria-label={t.okiAct.question}
+                        data-testid="oki-act-choices"
+                      >
+                        <button
+                          type="button"
+                          data-testid="oki-act-self"
+                          disabled={busy}
+                          onClick={() => send(t.okiAct.self)}
+                          className="min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-background px-4 py-2 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                        >
+                          {t.okiAct.self}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="oki-act-oki"
+                          disabled={busy}
+                          onClick={() => send(t.okiAct.oki)}
+                          className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
+                        >
+                          {t.okiAct.oki}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : turn.pending ? (
+                  <ChatWorking label={A.working} />
+                ) : (
+                  <BotBubble>{A.error}</BotBubble>
+                )}
+              </div>
+            ))}
+            {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с распаковки» не показываем (1.237). */}
+            {hint && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
+              <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
+                <div className="flex items-start justify-start gap-1">
+                  <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{hint.text}</div>
+                  <button
+                    type="button"
+                    onClick={closeHint}
+                    aria-label={A.hintDismiss}
+                    title={A.hintDismiss}
+                    data-testid="assistant-proactive-dismiss"
+                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div
+                  className="flex min-w-0 flex-wrap gap-2"
+                  role="group"
+                  aria-label={A.hintChipsLabel}
+                  data-testid="assistant-proactive-chips"
                 >
-                  {chip.label}
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={closeHint}
-                className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {A.hintLater}
-              </button>
-            </div>
+                  {hint.chips.map((chip, i) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => onChip(chip)}
+                      disabled={busy}
+                      data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
+                      className={cn(
+                        "min-h-11 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
+                        i === 0
+                          ? "bg-foreground text-background hover:opacity-90"
+                          : "border border-border bg-background text-foreground hover:bg-muted",
+                      )}
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={closeHint}
+                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {A.hintLater}
+                  </button>
+                </div>
+              </div>
+            )}
+            {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
+            {!initialTurns &&
+              okiReady &&
+              hintReady &&
+              !oki &&
+              !hint &&
+              !turns.some((x) => x.pending) && (
+                <OkiSalesCard
+                  point="chat"
+                  onOpenSubscription={() => onOpenSection?.("subscription")}
+                />
+              )}
+            {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
+            {!initialTurns &&
+              okiReady &&
+              hintReady &&
+              !oki &&
+              !hint &&
+              !turns.some((x) => x.pending) && (
+                <OkiFeedbackCard point="chat" section={lastVisitedSection()} />
+              )}
           </div>
-        )}
-        {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
-        {!initialTurns && okiReady && hintReady && !oki && !hint && !turns.some((x) => x.pending) && (
-          <OkiSalesCard point="chat" onOpenSubscription={() => onOpenSection?.("subscription")} />
-        )}
-        {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
-        {!initialTurns && okiReady && hintReady && !oki && !hint && !turns.some((x) => x.pending) && (
-          <OkiFeedbackCard point="chat" section={lastVisitedSection()} />
-        )}
-        </div>
         </div>
       </div>
       {!empty && (
         <div
           data-testid="assistant-composer"
-          className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
+          className="chat-surface relative shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
         >
           <McpStatusBadge className="mb-1.5" onOpen={() => onOpenSection?.("mcp")} />
           {composer(false)}

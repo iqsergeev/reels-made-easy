@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.312",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Новый вид «Чата»: ответы в мягких скруглённых пузырях с разметкой (жирный, списки, код), пока помощник думает - значок и переливающееся «Работает»",
+        "Поле ввода - капсула: слева «+» с меню вложений (изображение, файл, видео, ссылка на контент), справа микрофон и синяя кнопка голосового OKI, а когда есть текст - «Отправить»",
+      ],
+      en: [
+        "New look for the Chat: answers in soft rounded bubbles with formatting (bold, lists, code); while the assistant thinks - an icon and a shimmering «Working»",
+        "The input is a capsule: «+» on the left with an attachment menu (image, file, video, content link); on the right a microphone and the blue OKI voice button, replaced by «Send» when there is text",
+      ],
+    },
+  },
+  {
     version: "1.311",
     date: "2026-12-07",
     bullets: {

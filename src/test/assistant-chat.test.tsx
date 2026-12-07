@@ -211,13 +211,20 @@ describe("голос OKI в чате", () => {
 });
 
 describe("стартовый экран чата", () => {
-  it("«+» и чип «Закинь своё видео» открывают загрузку, плашка тарифа - оплату", async () => {
+  it("чип «Закинь своё видео» открывает загрузку, плашка тарифа - оплату; «+» открывает меню вложений", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], plan: "demo", onOpenSection });
-    fireEvent.click(screen.getByTestId("assistant-start-plus"));
     fireEvent.click(screen.getByTestId("assistant-start-video"));
     expect(onOpenSection).toHaveBeenNthCalledWith(1, "studio");
-    expect(onOpenSection).toHaveBeenNthCalledWith(2, "studio");
+    fireEvent.keyDown(screen.getByTestId("assistant-start-plus"), { key: "Enter" });
+    const menu = await screen.findByTestId("chat-attach-menu");
+    expect(menu.textContent).toContain("Добавить изображение");
+    expect(menu.textContent).toContain("Использовать как референс для генерации");
+    expect(menu.textContent).toContain("PDF, DOC, XLS, CSV, TXT - до 5 МБ");
+    expect(menu.textContent).toContain("MP4, MOV, WEBM - до 200 МБ");
+    expect(menu.textContent).toContain("Добавить контент");
+    expect(menu.textContent).not.toMatch(/—/);
+    expect(onOpenSection).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("assistant-start-plan").textContent).toContain("1\u00a0590\u00a0₽");
     fireEvent.click(screen.getByTestId("assistant-start-plan-pay"));
     expect(onOpenSection).toHaveBeenLastCalledWith("subscription");
@@ -303,10 +310,14 @@ describe("кнопки поля ввода", () => {
   it("все кнопки одного размера, в одной группе, отправка не прижата к рамке", () => {
     wrap({ initialTurns: [] });
     const form = screen.getByTestId("assistant-start-form");
-    expect(form.className).toContain("p-2");
+    expect(form.className).toContain("chat-capsule");
+    expect(form.className).toContain("min-h-[68px]");
+    // Пустое поле: справа круглая кнопка волны (OKI), «Отправить» появляется, когда есть текст.
+    expect(screen.queryByTestId("assistant-send")).toBeNull();
+    expect(screen.getByTestId("assistant-start-plus").className).toContain("size-11");
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "привет" } });
     const send = screen.getByTestId("assistant-send");
-    expect(send.className).toContain("size-9");
-    expect(screen.getByTestId("assistant-start-plus").className).toContain("bg-accent");
+    expect(send.className).toContain("size-11");
   });
 });
 
@@ -322,14 +333,14 @@ describe("кнопки OKI в поле ввода: помощник выкл/в�
     resetOkiVoiceSession();
   });
 
-  it("OKI выключен: одна кнопка «Включить OKI» с подсказкой, без звука и микрофона", async () => {
+  it("OKI выключен: круглая кнопка волны с подсказкой «Включить OKI» и микрофон диктовки рядом", async () => {
     voiceStatus.mockResolvedValue({ available: true });
     wrap({ initialTurns: [] });
     const talk = await screen.findByTestId("oki-talk");
     expect(talk.textContent).toContain("Включить OKI");
     expect(talk.getAttribute("title")).toBe("Включить голосового помощника OKI");
     expect(talk.getAttribute("aria-label")).toBe("Включить голосового помощника OKI");
-    expect(screen.queryByTestId("voice-mic")).toBeNull();
+    expect(screen.queryByTestId("voice-mic")).toBeTruthy();
     expect(screen.queryByTestId("oki-autoplay")).toBeNull();
     expect(talk.textContent).not.toContain("—");
   });
@@ -344,7 +355,7 @@ describe("кнопки OKI в поле ввода: помощник выкл/в�
     act(() => endOkiVoiceSession());
     const talk = await screen.findByTestId("oki-talk");
     expect(talk.textContent).toContain("Включить OKI");
-    expect(screen.queryByTestId("voice-mic")).toBeNull();
+    expect(screen.queryByTestId("voice-mic")).toBeTruthy();
     expect(screen.queryByTestId("oki-autoplay")).toBeNull();
   });
 
