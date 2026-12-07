@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.285",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Стартовый экран «Чата»: за строкой примеров мягкое серое свечение, которое плавно уходит в фон страницы - без краёв и ступенек."],
+      en: ["Chat start screen: a soft gray glow behind the prompt field that fades smoothly into the page background, with no edges or steps."],
+    },
+  },
+  {
     version: "1.284",
     date: "2026-12-07",
     bullets: {

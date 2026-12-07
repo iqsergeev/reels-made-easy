@@ -268,3 +268,13 @@ describe("лимит длины запроса к OKI", () => {
     expect((screen.getByTestId("assistant-send") as HTMLButtonElement).disabled).toBe(false);
   });
 });
+
+describe("свечение стартового экрана", () => {
+  it("есть слой свечения без фиолетовых токенов", () => {
+    wrap({ initialTurns: [] });
+    const glow = screen.getByTestId("assistant-glow");
+    // jsdom не разбирает color-mix, поэтому проверяем наличие слоя и отсутствие цветных токенов в разметке.
+    expect(glow.getAttribute("aria-hidden")).toBe("true");
+    expect(glow.outerHTML).not.toMatch(/reel-|violet|purple|indigo|fuchsia/);
+  });
+});
