@@ -382,6 +382,8 @@ export function McpConnect() {
   }
 
   const lastUsed = clientUsage[client] ?? null;
+  // Клиент уже подключён (есть его реальное обращение) - кнопки подключения в шагах не показываем.
+  const connected = Boolean(lastUsed);
 
   async function create() {
     if (busy) return;
@@ -458,7 +460,7 @@ export function McpConnect() {
                 {c.hide}
               </Button>
             </div>
-          ) : (
+          ) : connected ? null : (
             keyButton()
           )}
         </div>
@@ -579,7 +581,9 @@ export function McpConnect() {
                   <div className="min-w-0 flex-1 pt-0.5">
                     <p className="text-[15px] font-semibold leading-snug">{step.title}</p>
                     <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">{step.text}</p>
-                    {step.action !== "none" && <div className="mt-2.5 min-w-0">{action(step)}</div>}
+                    {step.action !== "none" && !(connected && (step.action === "key" || step.action === "link")) && (
+                      <div className="mt-2.5 min-w-0">{action(step)}</div>
+                    )}
                     {step.action === "key" && fresh && (
                       <div id="mcp-fresh" className="mt-3 min-w-0 scroll-mt-20 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]" data-testid="api-key-fresh">
                         <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>

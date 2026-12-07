@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.331",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["«Подключить MCP»: у уже подключённого ассистента в шагах больше нет кнопки создания ключа и ссылки на его настройки - остаются инструкция и статус"],
+      en: ["Connect MCP: for an already connected assistant the steps no longer show the key button or the settings link - instructions and status stay"],
+    },
+  },
+  {
     version: "1.330",
     date: "2026-12-08",
     bullets: {
