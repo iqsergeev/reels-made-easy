@@ -46,6 +46,7 @@ import type { DirectionCard } from "@/lib/direction-card";
 const RU = {
   title: "Распаковка",
   lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки, описания и сценарии.",
+  why: "Зачем это: после распаковки я пишу хуки, заголовки и сценарии под тебя и твоих клиентов, а не общие шаблоны.",
   steps: ["Интервью", "Профиль", "Сценарии"],
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
@@ -137,6 +138,7 @@ const EN: typeof RU = {
   ...RU,
   title: "Unpacking",
   lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles, captions and scripts are written from it.",
+  why: "Why it matters: after unpacking I write hooks, titles and scripts for you and your clients, not generic templates.",
   steps: ["Interview", "Profile", "Scripts"],
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
@@ -419,6 +421,9 @@ export function AuthorUnpack({
         <h1 className="min-w-0 text-[32px] leading-tight">{t.title}</h1>
       </div>
       <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
+      <p className="mt-1.5 text-sm text-muted-foreground" data-testid="unpack-why">
+        {t.why}
+      </p>
 
       <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
         {t.steps.map((s, i) => {
