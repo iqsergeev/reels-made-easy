@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, spokenText } from "./oki-voice";
+import { readStoredOkiVoiceId, resolveOkiVoiceId } from "./oki-voices";
 
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
@@ -7,6 +8,27 @@ let currentUrl: string | null = null;
 let playGen = 0;
 let forceNextAuto = false;
 let endedHandler: (() => void) | null = null;
+
+type SpeechEvent = { playing: boolean; text: string };
+const speechListeners = new Set<(e: SpeechEvent) => void>();
+let lastSpoken = "";
+
+export function subscribeOkiSpeech(fn: (e: SpeechEvent) => void): () => void {
+  speechListeners.add(fn);
+  return () => {
+    speechListeners.delete(fn);
+  };
+}
+
+function emitSpeech(playing: boolean, text = lastSpoken) {
+  if (playing && text) lastSpoken = text;
+  if (!playing) lastSpoken = "";
+  for (const fn of speechListeners) fn({ playing, text: playing ? text : "" });
+}
+
+export function getOkiAudioElement(): HTMLAudioElement | null {
+  return getAudio();
+}
 
 export function forceNextOkiAutoplay() {
   forceNextAuto = true;
@@ -28,9 +50,15 @@ function getAudio(): HTMLAudioElement | null {
   if (!audio) {
     audio = new Audio();
     audio.preload = "auto";
-    audio.addEventListener("ended", () => endedHandler?.());
+    audio.addEventListener("ended", () => {
+      emitSpeech(false);
+      endedHandler?.();
+    });
     audio.addEventListener("pause", () => {
-      if (audio && audio.currentTime > 0 && audio.currentTime >= (audio.duration || 0) - 0.05) endedHandler?.();
+      if (audio && audio.currentTime > 0 && audio.currentTime >= (audio.duration || 0) - 0.05) {
+        emitSpeech(false);
+        endedHandler?.();
+      }
     });
   }
   return audio;
@@ -84,7 +112,7 @@ export type SpeakResult =
   | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" };
 
 /** Озвучивает текст через сервер. Предыдущее воспроизведение останавливается. */
-export async function speakOkiText(text: string): Promise<SpeakResult> {
+export async function speakOkiText(text: string, voiceId?: string): Promise<SpeakResult> {
   const spoken = spokenText(text);
   if (!spoken) return { ok: false, error: "empty" };
   const el = getAudio();
@@ -98,7 +126,7 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ text: spoken }),
+      body: JSON.stringify({ text: spoken, voiceId: resolveOkiVoiceId(voiceId ?? readStoredOkiVoiceId()) }),
     });
   } catch {
     return { ok: false, error: "unavailable" };
@@ -116,14 +144,17 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
   el.src = url;
   try {
     await el.play();
+    emitSpeech(true, spoken);
     return { ok: true };
   } catch {
+    emitSpeech(false);
     return { ok: false, error: "playback" };
   }
 }
 
 export function stopOkiSpeech() {
   playGen += 1;
+  emitSpeech(false);
   const el = getAudio();
   if (!el) return;
   try {

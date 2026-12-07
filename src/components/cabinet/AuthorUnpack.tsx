@@ -38,6 +38,7 @@ import {
 } from "@/lib/author-unpack.functions";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { OkiAutoplayToggle, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
+import { OkiVoiceBar } from "./OkiVoiceBar";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { UnpackExtraSettings } from "./UnpackExtraSettings";
@@ -428,6 +429,7 @@ export function AuthorUnpack({
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-[760px] pb-10" data-testid="author-unpack">
+      <OkiVoiceBar />
       <div className="flex min-w-0 items-center gap-3">
         <OkiAvatar size={48} />
         <h1 className="min-w-0 text-[32px] leading-tight">{t.title}</h1>

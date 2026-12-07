@@ -1,10 +1,12 @@
 /**
  * Настройки голоса OKI и чистый текст для озвучки.
- * Идентификатор голоса и модель хранятся только здесь (сервер читает их при запросе).
+ * Идентификатор по умолчанию и модель хранятся здесь; список голосов - в oki-voices.ts.
  */
-export const OKI_VOICE_ID = "SAz9YHcvj6GT2YYXdXww";
-/** Premade River: нейтральный спокойный информативный голос, подходит куратору. Русский через Flash v2.5. */
-export const OKI_VOICE_LABEL = "River";
+import { OKI_DEFAULT_VOICE_ID } from "./oki-voices";
+
+export { OKI_DEFAULT_VOICE_ID };
+/** Голос, если у человека нет своего выбора. Совпадает с Adam из черновика нового голоса. */
+export const OKI_VOICE_ID = OKI_DEFAULT_VOICE_ID;
 export const OKI_TTS_MODEL = "eleven_flash_v2_5";
 export const OKI_STT_MODEL = "scribe_v2";
 export const OKI_TTS_LANGUAGE = "ru";

@@ -43,7 +43,7 @@ describe("голос OKI - тексты и лимиты", () => {
 
   it("в истории обновлений нет сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.250");
+    expect(latest?.version).toBe("1.255");
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });

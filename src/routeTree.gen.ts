@@ -15,6 +15,7 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OfertaRouteImport } from './routes/oferta'
+import { Route as OkiIndicatorPreviewRouteImport } from './routes/oki-indicator-preview'
 import { Route as PresentationRouteImport } from './routes/presentation'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -70,6 +71,11 @@ const LoginRoute = LoginRouteImport.update({
 const OfertaRoute = OfertaRouteImport.update({
   id: '/oferta',
   path: '/oferta',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OkiIndicatorPreviewRoute = OkiIndicatorPreviewRouteImport.update({
+  id: '/oki-indicator-preview',
+  path: '/oki-indicator-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PresentationRoute = PresentationRouteImport.update({
@@ -223,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
+  '/oki-indicator-preview': typeof OkiIndicatorPreviewRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -257,6 +264,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
+  '/oki-indicator-preview': typeof OkiIndicatorPreviewRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -293,6 +301,7 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
+  '/oki-indicator-preview': typeof OkiIndicatorPreviewRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -329,6 +338,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/oferta'
+    | '/oki-indicator-preview'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -363,6 +373,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/oferta'
+    | '/oki-indicator-preview'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -398,6 +409,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/oferta'
+    | '/oki-indicator-preview'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -434,6 +446,7 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   OfertaRoute: typeof OfertaRoute
+  OkiIndicatorPreviewRoute: typeof OkiIndicatorPreviewRoute
   PresentationRoute: typeof PresentationRoute
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       path: '/oferta'
       fullPath: '/oferta'
       preLoaderRoute: typeof OfertaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/oki-indicator-preview': {
+      id: '/oki-indicator-preview'
+      path: '/oki-indicator-preview'
+      fullPath: '/oki-indicator-preview'
+      preLoaderRoute: typeof OkiIndicatorPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/presentation': {
@@ -717,6 +737,7 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   OfertaRoute: OfertaRoute,
+  OkiIndicatorPreviewRoute: OkiIndicatorPreviewRoute,
   PresentationRoute: PresentationRoute,
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,

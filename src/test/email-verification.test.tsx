@@ -7,7 +7,16 @@ const srv = vi.hoisted(() => ({
   confirm: vi.fn(async () => ({ status: "verified" as const })),
   request: vi.fn(async () => ({ ok: true })),
 }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@tanstack/react-start", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-start")>();
+  return { ...actual, useServerFn: (fn: unknown) => fn };
+});
+vi.mock("@/lib/oki-voice.functions", () => ({
+  getOkiVoiceStatus: vi.fn(async () => ({ available: false })),
+  getOkiVoicePrefs: vi.fn(async () => ({ voiceId: "pNInz6obpgDQGcFmaJgB" })),
+  saveOkiVoicePrefs: vi.fn(),
+  transcribeOkiSpeech: vi.fn(),
+}));
 vi.mock("@/lib/email-verification.functions", () => ({
   getEmailStatus: vi.fn(async () => ({ status: srv.status })),
   confirmEmailVerification: srv.confirm,

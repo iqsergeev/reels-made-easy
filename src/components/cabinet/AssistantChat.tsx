@@ -23,6 +23,7 @@ import { ChatHelpCard } from "./ChatHelpCard";
 import { TypingDots } from "./OnboardingShell";
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { OkiAutoplayToggle, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
+import { OkiVoiceBar } from "./OkiVoiceBar";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import { OkiSalesCard } from "./OkiSalesCard";
@@ -458,6 +459,7 @@ export function AssistantChat({
         </form>
         <OkiTalkButton className="mt-2" disabled={busy} onTranscript={(msg) => send(msg)} />
       </div>
+      <OkiVoiceBar />
     </div>
   );
 }
