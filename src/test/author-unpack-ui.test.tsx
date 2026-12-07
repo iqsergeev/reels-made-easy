@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { firstQuickQuestion } from "@/lib/author-unpack";
+import { EXPRESS_TOPICS, emptyProfile, firstQuickQuestion } from "@/lib/author-unpack";
 import type { AuthorUnpackState } from "@/lib/author-unpack.functions";
 import { LangProvider } from "@/lib/i18n";
 import { forceOkiVoiceAvailable, resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
@@ -18,6 +18,7 @@ const confirmAuthorProfile = vi.fn();
 const generateAuthorScenarios = vi.fn();
 const startDeepUnpack = vi.fn();
 const restartAuthorUnpack = vi.fn();
+const continueToFullUnpack = vi.fn();
 
 vi.mock("@/lib/author-unpack.functions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/author-unpack.functions")>();
@@ -31,6 +32,7 @@ vi.mock("@/lib/author-unpack.functions", async (importOriginal) => {
     generateAuthorScenarios: (...a: unknown[]) => generateAuthorScenarios(...a),
     startDeepUnpack: (...a: unknown[]) => startDeepUnpack(...a),
     restartAuthorUnpack: (...a: unknown[]) => restartAuthorUnpack(...a),
+    continueToFullUnpack: (...a: unknown[]) => continueToFullUnpack(...a),
   };
 });
 
@@ -56,6 +58,8 @@ function idle(over: Partial<AuthorUnpackState> = {}): AuthorUnpackState {
     available: true,
     started: false,
     stage: "quick",
+    mode: "full",
+    draft: false,
     status: "interview",
     current: null,
     progress: { done: 0, total: 7 },
@@ -86,6 +90,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+async function chooseFull() {
+  fireEvent.click(await screen.findByTestId("unpack-mode-full"));
+}
+
 function renderPage() {
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
@@ -99,6 +107,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     getAuthorUnpack.mockResolvedValue(idle());
     startAuthorUnpack.mockReturnValue(new Promise(() => {}));
     renderPage();
+    await chooseFull();
 
     expect(await screen.findByTestId("oki-hello")).toBeTruthy();
     expect(screen.getByTestId("oki-hello").textContent).toContain("Начнём - ответь на первый вопрос ниже");
@@ -132,6 +141,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     getAuthorUnpack.mockResolvedValue(idle());
     startAuthorUnpack.mockResolvedValue(startedState());
     renderPage();
+    await chooseFull();
     const chip = await screen.findByText("Я только начинаю");
     fireEvent.click(chip);
     expect((screen.getByTestId("unpack-input") as HTMLTextAreaElement).value).toBe("Я только начинаю");
@@ -166,6 +176,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     getAuthorUnpack.mockResolvedValue(idle({ started: true, current: null }));
     startAuthorUnpack.mockReturnValue(new Promise(() => {}));
     renderPage();
+    await chooseFull();
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
     expect(screen.getByTestId("unpack-input")).toBeTruthy();
     expect(screen.queryByTestId("unpack-start")).toBeNull();
@@ -181,6 +192,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     getAuthorUnpack.mockResolvedValueOnce(idle());
     startAuthorUnpack.mockResolvedValue(startedState());
     fireEvent.click(screen.getByTestId("unpack-retry"));
+    await chooseFull();
     expect(await screen.findByTestId("unpack-input")).toBeTruthy();
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
   });
@@ -190,6 +202,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     getAuthorUnpack.mockResolvedValue(idle());
     startAuthorUnpack.mockReturnValue(new Promise(() => {}));
     renderPage();
+    await chooseFull();
     await screen.findByTestId("unpack-input");
     expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/7");
     expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
@@ -201,5 +214,93 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.getByTestId("oki-talk").tagName).toBe("BUTTON");
     expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Поговорить с OKI");
     expect(screen.getByTestId("unpack-composer").textContent).not.toMatch(/—/);
+  });
+});
+
+describe("распаковка: экспресс-режим (1.273)", () => {
+  const expressQ = EXPRESS_TOPICS[0]!.q;
+
+  it("на старте показывает выбор «Быстро, ~5 мин» и «Подробно», пока нет ответов", async () => {
+    getAuthorUnpack.mockResolvedValue(idle());
+    renderPage();
+    expect(await screen.findByTestId("unpack-mode-choice")).toBeTruthy();
+    expect(screen.getByTestId("unpack-mode-express")).toHaveTextContent("Быстро, ~5 мин");
+    expect(screen.getByTestId("unpack-mode-full")).toHaveTextContent("Подробно");
+    expect(screen.queryByTestId("unpack-input")).toBeNull();
+    expect(startAuthorUnpack).not.toHaveBeenCalled();
+    expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—/);
+  });
+
+  it("«Быстро» запускает экспресс: 6 вопросов, поле ответа внизу", async () => {
+    getAuthorUnpack.mockResolvedValue(idle());
+    startAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        mode: "express",
+        progress: { done: 0, total: 6 },
+        current: { topic: "who", text: expressQ, followup: false },
+      }),
+    );
+    renderPage();
+    fireEvent.click(await screen.findByTestId("unpack-mode-express"));
+    expect(await screen.findByTestId("oki-question")).toHaveTextContent(expressQ);
+    expect(startAuthorUnpack).toHaveBeenCalledWith({ data: { lang: "ru", mode: "express" } });
+    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 1 из 6");
+    expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/6");
+    expect(screen.getByTestId("oki-hello").textContent).toContain("6 коротких вопросов");
+    expect(screen.getByTestId("unpack-composer").className).toContain("safe-area-inset-bottom");
+    expect(screen.queryByTestId("unpack-mode-choice")).toBeNull();
+  });
+
+  it("у человека с ответами выбора нет, продолжается как раньше", async () => {
+    getAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        history: [{ topic: "who", question: "Кто ты?", answer: "Тренер", followup: false }],
+        current: { topic: "offer", text: "Что продаёшь?", followup: false },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByTestId("oki-question")).toHaveTextContent("Что продаёшь?");
+    expect(screen.queryByTestId("unpack-mode-choice")).toBeNull();
+  });
+
+  it("после экспресса показывает пометку «черновик» и ведёт к полной распаковке", async () => {
+    const profile = emptyProfile();
+    profile.about = { text: "Тренер", src: [1] };
+    profile.draft = true;
+    getAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        status: "confirmed",
+        mode: "full",
+        draft: true,
+        confirmed: true,
+        profile,
+        history: [{ topic: "who", question: "Кто ты?", answer: "Тренер", followup: false }],
+        scenarios: [],
+      }),
+    );
+    continueToFullUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        draft: true,
+        history: [{ topic: "who", question: "Кто ты?", answer: "Тренер", followup: false }],
+        progress: { done: 5, total: 7 },
+        current: { topic: "now_after", text: "Как выглядит день клиента?", followup: false },
+      }),
+    );
+    renderPage();
+    expect(await screen.findByTestId("unpack-draft-note")).toHaveTextContent(
+      "Это черновик - без полной привязки к твоей нише.",
+    );
+    expect(screen.getByTestId("unpack-draft-badge")).toHaveTextContent("Черновик");
+    expect(screen.queryByTestId("unpack-deep")).toBeNull();
+    expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—/);
+    fireEvent.click(screen.getByTestId("unpack-full"));
+    expect(await screen.findByTestId("oki-question")).toHaveTextContent("Как выглядит день клиента?");
+    expect(continueToFullUnpack).toHaveBeenCalledWith({ data: { lang: "ru" } });
+    expect(screen.getByTestId("oki-hello")).toHaveTextContent("Продолжим с вопроса 6");
+    expect(screen.queryByTestId("unpack-draft-note")).toBeNull();
   });
 });

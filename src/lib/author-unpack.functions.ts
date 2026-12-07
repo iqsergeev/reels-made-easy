@@ -14,6 +14,7 @@ import {
   deepLeft,
   firstToShoot,
   genericFollowup,
+  isExpressMode,
   looksVague,
   maxFollowups,
   mergeEdited,
@@ -27,6 +28,8 @@ import {
   shouldSeedInterviewQuestion,
   stageProgress,
   topicById,
+  topicQuestion,
+  EXPRESS_MARK,
   type AuthorProfile,
   type CurrentQuestion,
   type Scenario,
@@ -39,6 +42,10 @@ export type AuthorUnpackState = {
   available: boolean;
   started: boolean;
   stage: "quick" | "deep";
+  /** express - 6 быстрых вопросов (~5 минут), full - обычная распаковка. */
+  mode: "express" | "full";
+  /** Профиль собран экспрессом: черновик без полной привязки к нише. */
+  draft: boolean;
   status: "interview" | "review" | "confirmed";
   current: CurrentQuestion | null;
   progress: { done: number; total: number };
@@ -71,6 +78,8 @@ async function buildState(userId: string): Promise<AuthorUnpackResult> {
       available: false,
       started: false,
       stage: "quick",
+      mode: "full",
+      draft: false,
       status: "interview",
       current: null,
       progress: { done: 0, total: 7 },
@@ -98,6 +107,8 @@ async function buildState(userId: string): Promise<AuthorUnpackResult> {
     available: true,
     started: Boolean(row),
     stage,
+    mode: isExpressMode(stage, batch) ? "express" : "full",
+    draft: Boolean(profile?.draft),
     status,
     current: status === "interview" ? current : null,
     progress: stageProgress(stage, topics, batch),
@@ -117,10 +128,10 @@ async function buildState(userId: string): Promise<AuthorUnpackResult> {
   };
 }
 
-function questionFor(topicId: string, lang: "ru" | "en"): string {
+function questionFor(topicId: string, lang: "ru" | "en", express = false): string {
   const t = topicById(topicId);
   if (!t) return "";
-  return lang === "en" ? t.qEn : t.q;
+  return topicQuestion(t, lang, express);
 }
 
 export const getAuthorUnpack = createServerFn({ method: "GET" })
@@ -137,7 +148,9 @@ export const getAuthorUnpack = createServerFn({ method: "GET" })
 /** Начать быструю распаковку (или вернуть текущий вопрос, если уже идёт). */
 export const startAuthorUnpack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .inputValidator((d: unknown) =>
+    z.object({ lang: langSchema, mode: z.enum(["express", "full"]).optional() }).parse(d),
+  )
   .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
     try {
       const s = await server();
@@ -147,6 +160,22 @@ export const startAuthorUnpack = createServerFn({ method: "POST" })
       const status = row?.status ?? "interview";
       const current = parseCurrent(row?.current);
       const answers = row ? await s.loadAnswers(context.userId) : [];
+      // Режим выбран на старте и ответов ещё нет: сеем первый вопрос выбранного режима (повторный выбор меняет режим).
+      if (data.mode && status === "interview" && answers.length === 0) {
+        const express = data.mode === "express";
+        const batch = express ? [EXPRESS_MARK] : [];
+        const first = nextTopic("quick", {}, batch);
+        if (first) {
+          await s.saveAuthorRow(context.userId, {
+            stage: "quick",
+            status: "interview",
+            topics: { [first.id]: { status: "asked", followups: 0 } },
+            current: { topic: first.id, text: questionFor(first.id, data.lang, express), followup: false },
+            batch,
+          });
+          return await buildState(context.userId);
+        }
+      }
       // Пустая строка профиля или старт без вопроса раньше оставляли экран на одном приветствии.
       if (shouldSeedInterviewQuestion(status, current, answers.length)) {
         const topics = parseTopics(row?.topics);
@@ -179,13 +208,14 @@ function advance(
 ) {
   const next = nextTopic(stage, topics, batch);
   if (!next) return { topics, current: null };
+  const express = isExpressMode(stage, batch);
   const nextTopics: Topics = {
     ...topics,
     [next.id]: topics[next.id] ?? { status: "asked", followups: 0 },
   };
   const current: CurrentQuestion = {
     topic: next.id,
-    text: questionFor(next.id, lang),
+    text: questionFor(next.id, lang, express),
     followup: false,
     ...(ack ? { ack } : {}),
   };
@@ -237,7 +267,9 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
 
       let followup = "";
       let ack = "";
+      // Экспресс - без уточнений: вопросов минимум, дальше OKI сам достроит профиль.
       if (
+        !isExpressMode(stage, batch) &&
         st.followups < maxFollowups(topic) &&
         answer.length < LONG_ANSWER * (topic.story ? 2 : 1)
       ) {
@@ -291,8 +323,24 @@ export const buildAuthorProfile = createServerFn({ method: "POST" })
       if (!res?.row) return { ok: false, error: FAIL };
       const answers = await s.loadAnswers(context.userId);
       const prev = parseAuthorProfile(res.row.profile);
-      const profile = await s.extractProfile(answers, prev);
-      if (!profile) return { ok: false, error: "Не получилось собрать профиль. Попробуй ещё раз." };
+      const built = await s.extractProfile(answers, prev);
+      if (!built) return { ok: false, error: "Не получилось собрать профиль. Попробуй ещё раз." };
+      if (isExpressMode(res.row.stage, res.row.batch)) {
+        // Экспресс: профиль сразу сохраняется как черновик (без проверки человеком), хуки и заголовки пишутся по нему.
+        const profile: AuthorProfile = { ...built, draft: true };
+        const ok = await s.saveAuthorRow(context.userId, {
+          profile: profile as never,
+          status: "confirmed",
+          confirmed_at: new Date().toISOString(),
+          current: null,
+          batch: [],
+        });
+        if (!ok) return { ok: false, error: FAIL };
+        await syncNiche(context.userId, profile);
+        return await buildState(context.userId);
+      }
+      const profile: AuthorProfile = { ...built };
+      delete profile.draft;
       await s.saveAuthorRow(context.userId, {
         profile: profile as never,
         status: "review",
@@ -341,6 +389,7 @@ const profileSchema = z.object({
   tone: itemSchema,
   taboo: z.array(itemSchema).max(12),
   generatedAt: z.string().max(40).optional(),
+  draft: z.boolean().optional(),
 });
 
 /**
@@ -356,7 +405,11 @@ export const confirmAuthorProfile = createServerFn({ method: "POST" })
       const res = await s.loadAuthorRow(context.userId);
       const prev = parseAuthorProfile(res?.row?.profile);
       if (!res?.row || !prev) return { ok: false, error: FAIL };
-      const edited = parseAuthorProfile({ ...data.profile, generatedAt: prev.generatedAt });
+      const edited = parseAuthorProfile({
+        ...data.profile,
+        generatedAt: prev.generatedAt,
+        ...(prev.draft ? { draft: true } : {}),
+      });
       const profile = edited ? mergeEdited(prev, edited) : prev;
       const ok = await s.saveAuthorRow(context.userId, {
         profile: profile as never,
@@ -427,6 +480,34 @@ export const startDeepUnpack = createServerFn({ method: "POST" })
       return await buildState(context.userId);
     } catch (e) {
       console.error("deep unpack start failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/**
+ * После экспресса: дойти до полной распаковки. Уже данные ответы остаются, спрашиваем только то, чего ещё нет,
+ * потом профиль собирается заново по всем ответам (уже без пометки «черновик»).
+ */
+export const continueToFullUnpack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      if (!res?.row) return { ok: false, error: FAIL };
+      const topics = parseTopics(res.row.topics);
+      const next = advance(topics, "quick", [], data.lang);
+      await s.saveAuthorRow(context.userId, {
+        stage: "quick",
+        status: "interview",
+        batch: [],
+        topics: next.topics,
+        current: next.current,
+      });
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("full unpack continue failed", e instanceof Error ? e.message : "error");
       return { ok: false, error: FAIL };
     }
   });

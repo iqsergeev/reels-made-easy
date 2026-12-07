@@ -100,7 +100,7 @@ export function okiActSelfText(kind: OkiActKind, lang: "ru" | "en"): string {
     if (kind === "publish")
       return "You can publish from the [Media plan](cabinet:mediaplan) or turn on publishing autopilot in your profile. There you pick what goes out and when.";
     if (kind === "unpack")
-      return "Open [Unpacking](cabinet:unpack) and answer a few short questions - you can type or speak. That makes hooks and scripts fit you better.";
+      return "Open [Unpacking](cabinet:unpack) and pick «Quick, ~5 min» (6 short questions and an instant draft of hooks and titles) or «Detailed» for a precise profile. You can type or speak.";
     return "Go to the section you need in the cabinet - [Workshop](cabinet:studio), [Unpacking](cabinet:unpack) or [Media plan](cabinet:mediaplan) - and do the steps there. If you get stuck, ask me.";
   }
   if (kind === "hooks")
@@ -110,7 +110,7 @@ export function okiActSelfText(kind: OkiActKind, lang: "ru" | "en"): string {
   if (kind === "publish")
     return "Публиковать можно в [Медиаплане](cabinet:mediaplan) или через автопилот публикации в профиле. Там ты выбираешь, что выходит и когда.";
   if (kind === "unpack")
-    return "Открой [Распаковку](cabinet:unpack) и ответь на несколько коротких вопросов - текстом или голосом. После этого хуки и сценарии будут точнее под тебя.";
+    return "Открой [Распаковку](cabinet:unpack) и выбери «Быстро, ~5 мин» (6 коротких вопросов и сразу черновик хуков и заголовков) или «Подробно» для точного профиля. Отвечать можно текстом или голосом.";
   return "Зайди в нужный раздел кабинета - [Цех](cabinet:studio), [Распаковку](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
 }
 
@@ -123,7 +123,7 @@ export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
     if (kind === "publish")
       return "Deal, I'll lead. Open the [Media plan](cabinet:mediaplan) - I'll show you what to put in the slots. You can also turn on publishing autopilot in your profile, and I'll keep the queue filled.";
     if (kind === "unpack")
-      return "Deal, I'll lead. Open [Unpacking](cabinet:unpack) - I'll ask a few short questions, you answer, and I'll use that for hooks and scripts.";
+      return "Deal, I'll lead. Open [Unpacking](cabinet:unpack) - pick «Quick, ~5 min» and I'll ask 6 short questions, then sketch hooks and titles right away. Want it precise - pick «Detailed».";
     return "Deal, I'll lead. Tell me what to start with, or open the [Workshop](cabinet:studio) - I'll guide the next step.";
   }
   if (kind === "hooks")
@@ -133,7 +133,7 @@ export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
   if (kind === "publish")
     return "Договорились, веду я. Открой [Медиаплан](cabinet:mediaplan) - покажу, что поставить в слоты. Можно также включить автопилот публикации в профиле, и я буду поддерживать очередь.";
   if (kind === "unpack")
-    return "Договорились, веду я. Открой [Распаковку](cabinet:unpack) - я задам несколько коротких вопросов, ты ответишь, и я учту это в хуках и сценариях.";
+    return "Договорились, веду я. Открой [Распаковку](cabinet:unpack) - выбери «Быстро, ~5 мин»: я задам 6 коротких вопросов и сразу набросаю хуки и заголовки. Нужно точно - выбери «Подробно».";
   return "Договорились, веду я. Напиши, с чего начать, или открой [Цех](cabinet:studio) - я подскажу следующий шаг.";
 }
 

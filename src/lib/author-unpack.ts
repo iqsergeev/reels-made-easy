@@ -41,7 +41,8 @@ export type TopicId =
   | "first_client"
   | "day"
   | "dream"
-  | "words";
+  | "words"
+  | "goal";
 
 export type Topic = { id: TopicId; q: string; qEn: string; story?: boolean };
 
@@ -84,6 +85,70 @@ export const QUICK_TOPICS: Topic[] = [
     qEn: "How do you talk in real life - strict, funny, bold, friendly? And what will you never talk about on camera?",
   },
 ];
+
+/**
+ * Экспресс-распаковка (1.273): 6 коротких вопросов, около 5 минут, без уточнений.
+ * Темы who/client/offer/pain/voice те же, что в быстрой, поэтому при переходе на полную распаковку
+ * уже данные ответы не теряются и не переспрашиваются. Режим помечается значением EXPRESS_MARK в batch
+ * (в этапе quick batch больше ничего не хранит), поэтому миграция не нужна.
+ */
+export const EXPRESS_MARK = "express";
+export const EXPRESS_TOPICS: Topic[] = [
+  {
+    id: "who",
+    q: "Расскажи коротко: кто ты и чем занимаешься?",
+    qEn: "Tell me briefly: who are you and what do you do?",
+  },
+  {
+    id: "client",
+    q: "Для кого твои ролики? Кто твой клиент или зритель?",
+    qEn: "Who are your videos for? Who is your client or viewer?",
+  },
+  {
+    id: "offer",
+    q: "Что ты продаёшь или чем полезен людям? Услуга, товар, курс, консультация - одной-двумя фразами.",
+    qEn: "What do you sell or how are you useful to people? A service, a product, a course, a consultation - in a sentence or two.",
+  },
+  {
+    id: "pain",
+    q: "С какой проблемой к тебе обычно приходят? Напиши так, как это говорит сам клиент.",
+    qEn: "What problem do people usually come to you with? Write it the way the client says it.",
+  },
+  {
+    id: "voice",
+    q: "Какой стиль и тон тебе ближе в роликах - по-дружески, строго, с юмором, дерзко?",
+    qEn: "Which style and tone fit your videos best - friendly, strict, funny, bold?",
+  },
+  {
+    id: "goal",
+    q: "Чего ты хочешь от роликов: заявки, продажи, узнаваемость или подписчики?",
+    qEn: "What do you want from your videos: leads, sales, awareness or followers?",
+  },
+];
+
+/** Приписка к сценарным роликам без профиля ниши: «просто так» и экспресс-черновик. */
+export function scenarioNoNicheNote(lang: "ru" | "en"): string {
+  return lang === "en"
+    ? "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking."
+    : "Сценарии собраны просто так, без привязки к нише. Чтобы ролики были под твою нишу - пройди «Распаковку».";
+}
+
+/** Экспресс-режим включён в этапе quick, если в batch стоит метка. */
+export function isExpressMode(stage: string | null | undefined, batch: unknown): boolean {
+  return stage !== "deep" && Array.isArray(batch) && batch.includes(EXPRESS_MARK);
+}
+
+/** Текст вопроса темы: в экспрессе - короткая формулировка, иначе обычная. */
+export function topicQuestion(topic: Topic, lang: "ru" | "en", express: boolean): string {
+  const t = express ? (EXPRESS_TOPICS.find((x) => x.id === topic.id) ?? topic) : topic;
+  return lang === "en" ? t.qEn : t.q;
+}
+
+/** Первый вопрос экспресса - его можно показать сразу, без ожидания сервера. */
+export function firstExpressQuestion(lang: "ru" | "en" = "ru"): string {
+  const t = EXPRESS_TOPICS[0]!;
+  return lang === "en" ? t.qEn : t.q;
+}
 
 /** Глубокая распаковка: темы порциями по DEEP_BATCH. Вместе с уточнениями - до ~40 вопросов. */
 export const DEEP_TOPICS: Topic[] = [
@@ -163,7 +228,11 @@ export const DEEP_TOPICS: Topic[] = [
 ];
 
 export const DEEP_BATCH = 5;
-export const ALL_TOPICS: Topic[] = [...QUICK_TOPICS, ...DEEP_TOPICS];
+export const ALL_TOPICS: Topic[] = [
+  ...QUICK_TOPICS,
+  ...DEEP_TOPICS,
+  ...EXPRESS_TOPICS.filter((t) => !QUICK_TOPICS.some((q) => q.id === t.id)),
+];
 
 export function topicById(id: string): Topic | undefined {
   return ALL_TOPICS.find((t) => t.id === id);
@@ -231,13 +300,19 @@ export function genericFollowup(topic: Topic, lang: "ru" | "en" = "ru"): string 
     : "А можешь вспомнить один конкретный случай? Кто это был, где, что сказал и чем закончилось.";
 }
 
+/** Темы этапа: экспресс, быстрый (по порядку QUICK_TOPICS) или порция глубокого. */
+function topicPool(stage: "quick" | "deep", batch: readonly string[]): Topic[] {
+  if (stage === "quick") return isExpressMode(stage, batch) ? EXPRESS_TOPICS : QUICK_TOPICS;
+  return DEEP_TOPICS.filter((t) => batch.includes(t.id));
+}
+
 /** Следующая тема этапа: быстрый - по порядку QUICK_TOPICS, глубокий - по текущей порции. */
 export function nextTopic(
   stage: "quick" | "deep",
   topics: Topics,
   batch: readonly string[],
 ): Topic | null {
-  const pool = stage === "quick" ? QUICK_TOPICS : DEEP_TOPICS.filter((t) => batch.includes(t.id));
+  const pool = topicPool(stage, batch);
   return pool.find((t) => !topics[t.id] || topics[t.id]?.status === "asked") ?? null;
 }
 
@@ -253,7 +328,7 @@ export function deepLeft(topics: Topics): number {
 }
 
 export function stageProgress(stage: "quick" | "deep", topics: Topics, batch: readonly string[]) {
-  const pool = stage === "quick" ? QUICK_TOPICS : DEEP_TOPICS.filter((t) => batch.includes(t.id));
+  const pool = topicPool(stage, batch);
   const done = pool.filter(
     (t) => topics[t.id]?.status === "done" || topics[t.id]?.status === "skipped",
   ).length;
@@ -315,6 +390,8 @@ export type AuthorProfile = {
   tone: Item;
   taboo: Item[];
   generatedAt: string;
+  /** Профиль собран экспресс-распаковкой: черновик без полной привязки к нише. */
+  draft?: boolean;
 };
 
 export const PROFILE_LIST_FIELDS = [
@@ -435,6 +512,7 @@ export function parseAuthorProfile(raw: unknown, maxSrc = 999): AuthorProfile | 
     taboo: items(r["taboo"], maxSrc),
     generatedAt:
       typeof r["generatedAt"] === "string" ? r["generatedAt"] : new Date(0).toISOString(),
+    ...(r["draft"] === true ? { draft: true } : {}),
   };
   if (!p.about.text && !p.offer.text && p.pains.length === 0) return null;
   return p;
@@ -648,6 +726,8 @@ export function mergeEdited(prev: AuthorProfile, edited: AuthorProfile): AuthorP
     return { text: cleanText(it.text, 400), src: hit ? hit.src : [0] };
   };
   const out: AuthorProfile = { ...edited, generatedAt: prev.generatedAt };
+  if (prev.draft) out.draft = true;
+  else delete out.draft;
   for (const f of PROFILE_TEXT_FIELDS) out[f] = keepSrc(edited[f], [prev[f]]);
   for (const f of PROFILE_LIST_FIELDS)
     out[f] = edited[f].filter((x) => x.text.trim()).map((x) => keepSrc(x, prev[f]));

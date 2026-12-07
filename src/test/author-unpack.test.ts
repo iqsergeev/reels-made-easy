@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
   DEEP_TOPICS,
+  EXPRESS_MARK,
+  EXPRESS_TOPICS,
   QUICK_TOPICS,
   UNCLEAR,
   applyVerdicts,
@@ -15,6 +17,11 @@ import {
   firstQuickQuestion,
   nextTopic,
   nicheFromAuthor,
+  isExpressMode,
+  parseTopics,
+  scenarioNoNicheNote,
+  topicById,
+  topicQuestion,
   shouldSeedInterviewQuestion,
   parseAuthorProfile,
   parseScenario,
@@ -89,6 +96,46 @@ describe("author unpack: interview", () => {
     ).toBe(false);
     expect(shouldSeedInterviewQuestion("interview", null, 2)).toBe(false);
     expect(shouldSeedInterviewQuestion("review", null, 0)).toBe(false);
+  });
+});
+
+describe("author unpack: express mode (1.273)", () => {
+  it("express has 6 short questions, in order, shared topics with the quick one", () => {
+    expect(EXPRESS_TOPICS.map((t) => t.id)).toEqual(["who", "client", "offer", "pain", "voice", "goal"]);
+    const b = [EXPRESS_MARK];
+    expect(isExpressMode("quick", b)).toBe(true);
+    expect(isExpressMode("deep", b)).toBe(false);
+    expect(isExpressMode("quick", [])).toBe(false);
+    expect(nextTopic("quick", {}, b)?.id).toBe("who");
+    expect(nextTopic("quick", { who: { status: "done", followups: 0 } }, b)?.id).toBe("client");
+    const all = Object.fromEntries(EXPRESS_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]));
+    expect(nextTopic("quick", all, b)).toBeNull();
+    expect(stageProgress("quick", all, b)).toEqual({ done: 6, total: 6 });
+    for (const t of EXPRESS_TOPICS) expect(t.q).not.toMatch(/—|\bвы\b|\bВы\b/);
+  });
+  it("answers given in express are not asked again in the full interview", () => {
+    const done = Object.fromEntries(EXPRESS_TOPICS.map((t) => [t.id, { status: "done", followups: 0 }]));
+    const parsed = parseTopics(done);
+    expect(parsed.goal?.status).toBe("done");
+    expect(nextTopic("quick", parsed, [])?.id).toBe("now_after");
+    expect(stageProgress("quick", parsed, [])).toEqual({ done: 5, total: 7 });
+  });
+  it("question text is the short express wording only in express mode", () => {
+    const who = topicById("who")!;
+    expect(topicQuestion(who, "ru", true)).toBe(EXPRESS_TOPICS[0]!.q);
+    expect(topicQuestion(who, "ru", false)).toBe(who.q);
+    expect(topicById("goal")).toBeTruthy();
+  });
+  it("draft flag survives parsing and editing of the profile", () => {
+    const p = { ...profile(), draft: true };
+    expect(parseAuthorProfile(p)?.draft).toBe(true);
+    expect(parseAuthorProfile(profile())?.draft).toBeUndefined();
+    expect(mergeEdited(p, { ...p })?.draft).toBe(true);
+    expect(mergeEdited(profile(), { ...profile(), draft: true }).draft).toBeUndefined();
+  });
+  it("no-niche note is the same text as for story reels without unpacking", () => {
+    expect(scenarioNoNicheNote("ru")).toContain("без привязки к нише");
+    expect(scenarioNoNicheNote("ru")).not.toMatch(/—/);
   });
 });
 

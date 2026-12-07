@@ -19,6 +19,7 @@ import {
   OKI_NAME,
   SCENARIO_TYPE_LABEL,
   UNCLEAR,
+  firstExpressQuestion,
   firstQuickQuestion,
   type AuthorProfile,
   type Item,
@@ -30,6 +31,7 @@ import {
   answerAuthorUnpack,
   buildAuthorProfile,
   confirmAuthorProfile,
+  continueToFullUnpack,
   generateAuthorScenarios,
   getAuthorUnpack,
   restartAuthorUnpack,
@@ -60,6 +62,21 @@ const RU = {
   steps: ["Интервью", "Профиль", "Сценарии"],
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
+  helloExpress:
+    "Привет! Я OKI. Всего 6 коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я набросаю хуки и заголовки под тебя.",
+  modeTitle: "Как знакомимся?",
+  modeLead: "Выбери, как пройти распаковку. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
+  modeOki: "Привет! Я OKI. Могу познакомиться с тобой быстро - минут за пять, или подробно, чтобы всё получилось точно под тебя. Как удобнее?",
+  modeExpress: "Быстро, ~5 мин",
+  modeExpressHint: "6 коротких вопросов и сразу черновик хуков и заголовков",
+  modeFull: "Подробно",
+  modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и сценарии",
+  draftBadge: "Черновик",
+  draftNote: "Это черновик - без полной привязки к твоей нише.",
+  draftNoteMore: "Хуки и заголовки ниже примерные, по шести быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
+  draftFull: "Пройти полную распаковку",
+  draftScenarios: "Черновик: сценарии написаны без полной привязки к твоей нише.",
+  draftConfirmed: "Черновик профиля сохранён. Хуки и заголовки уже пишутся под тебя, пока примерно.",
   start: "Начать",
   resume: (n: number) => `Продолжим с вопроса ${n}`,
   questionN: (n: number, t: number) => `Вопрос ${Math.min(n, t)} из ${t}`,
@@ -152,6 +169,21 @@ const EN: typeof RU = {
   steps: ["Interview", "Profile", "Scripts"],
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
+  helloExpress:
+    "Hi! I'm OKI. Just 6 short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll sketch hooks and titles for you.",
+  modeTitle: "How do we get acquainted?",
+  modeLead: "Choose how to go through unpacking. You can move from the quick one to the detailed one later, your answers stay.",
+  modeOki: "Hi! I'm OKI. I can get to know you quickly - in about five minutes, or in detail so everything fits you exactly. What suits you?",
+  modeExpress: "Quick, ~5 min",
+  modeExpressHint: "6 short questions and an instant draft of hooks and titles",
+  modeFull: "Detailed",
+  modeFullHint: "A deep interview, profile review and precise hooks, titles and scripts",
+  draftBadge: "Draft",
+  draftNote: "This is a draft - not fully tied to your niche.",
+  draftNoteMore: "The hooks and titles below are approximate, based on six quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
+  draftFull: "Go through full unpacking",
+  draftScenarios: "Draft: the scripts are written without a full tie to your niche.",
+  draftConfirmed: "The profile draft is saved. Hooks and titles are already written for you, roughly for now.",
   start: "Start",
   resume: (n: number) => `Let's continue from question ${n}`,
   questionN: (n: number, t: number) => `Question ${Math.min(n, t)} of ${t}`,
@@ -283,6 +315,7 @@ export function AuthorUnpack({
   const build = useServerFn(buildAuthorProfile);
   const confirm = useServerFn(confirmAuthorProfile);
   const deep = useServerFn(startDeepUnpack);
+  const fullUnpack = useServerFn(continueToFullUnpack);
   const restart = useServerFn(restartAuthorUnpack);
   const generate = useServerFn(generateAuthorScenarios);
 
@@ -297,8 +330,11 @@ export function AuthorUnpack({
   const [editing, setEditing] = useState(false);
   /** Переписка интервью над готовым профилем свёрнута, пока человек сам её не откроет. */
   const [chatOpen, setChatOpen] = useState(false);
+  /** Режим, выбранный на старте (пока ответов нет). */
+  const [chosen, setChosen] = useState<null | "express" | "full">(null);
   const buildTried = useRef(false);
   const startTried = useRef(false);
+  const generateTried = useRef(false);
   /** Ответы были уже при открытии раздела - OKI говорит «продолжаем», а не здоровается заново. */
   const resumed = useRef<boolean | null>(null);
   const feedEnd = useRef<HTMLDivElement>(null);
@@ -367,20 +403,51 @@ export function AuthorUnpack({
   useEffect(() => {
     if (!state?.available || state.status !== "interview" || state.current || state.needsProfile) return;
     if (busy || startTried.current) return;
+    // Ответов ещё нет - сначала человек выбирает режим (быстро или подробно).
+    if (!chosen && state.history.length === 0) return;
     startTried.current = true;
-    void run("start", () => start({ data: { lang } }));
-  }, [state, busy, lang, run, start]);
+    void run("start", () => start({ data: { lang, ...(chosen ? { mode: chosen } : {}) } }));
+  }, [state, busy, lang, run, start, chosen]);
 
+  // Экспресс закончен: профиль-черновик уже сохранён, сразу пишем хуки и заголовки (один раз за заход).
+  useEffect(() => {
+    if (!state?.available || !state.draft || state.status !== "confirmed") return;
+    if (state.scenarios.length > 0 || busy || generateTried.current || !chosen) return;
+    generateTried.current = true;
+    void run("generate", () => generate());
+  }, [state, busy, chosen, generate, run]);
+
+  const expressNow = (state?.mode ?? chosen) === "express" || chosen === "express";
+  /** Новый человек без ответов: показываем выбор «Быстро» или «Подробно». */
+  const needChoice = Boolean(
+    state?.available &&
+      state.status === "interview" &&
+      state.history.length === 0 &&
+      !state.needsProfile &&
+      !chosen,
+  );
   const fallbackQuestion =
-    state?.available && state.status === "interview" && !state.needsProfile
-      ? firstQuickQuestion(lang)
+    state?.available && state.status === "interview" && !state.needsProfile && !needChoice
+      ? expressNow
+        ? firstExpressQuestion(lang)
+        : firstQuickQuestion(lang)
       : "";
   const questionText = state?.current?.text || fallbackQuestion;
   const questionNumber = Math.min((state?.progress.done ?? 0) + 1, state?.progress.total ?? 7);
-  const questionTotal = state?.progress.total ?? 7;
+  const questionTotal = state?.progress.total ?? (expressNow ? 6 : 7);
   const canAnswer = Boolean(
-    state?.available && state.status === "interview" && questionText && !state.needsProfile,
+    state?.available &&
+      state.status === "interview" &&
+      questionText &&
+      !state.needsProfile &&
+      !needChoice,
   );
+
+  const pickMode = (mode: "express" | "full") => {
+    startTried.current = true;
+    setChosen(mode);
+    void run("start", () => start({ data: { lang, mode } }));
+  };
 
   useEffect(() => {
     if (!canAnswer || busy === "answer") return;
@@ -408,7 +475,7 @@ export function AuthorUnpack({
       setBusy("answer");
       try {
         if (!state?.started || !state.current) {
-          const seeded = await start({ data: { lang } });
+          const seeded = await start({ data: { lang, ...(chosen ? { mode: chosen } : {}) } });
           apply(seeded);
           if (!seeded.ok || !("current" in seeded) || !seeded.current) {
             setError(t.error);
@@ -515,6 +582,41 @@ export function AuthorUnpack({
 
       {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
 
+      {/* 0. Выбор режима: «Быстро, ~5 мин» или «Подробно» */}
+      {needChoice && (
+        <section className={cn(card, "mt-5")} data-testid="unpack-mode-choice">
+          <h2 className="text-[20px] font-semibold leading-tight">{t.modeTitle}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t.modeLead}</p>
+          <div className="mt-4">
+            <OkiBubble testId="oki-mode-hello" speech={t.modeOki}>
+              {t.modeOki}
+            </OkiBubble>
+          </div>
+          <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => pickMode("express")}
+              data-testid="unpack-mode-express"
+              className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl bg-foreground p-4 text-left text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span className="text-[17px] font-semibold">{t.modeExpress}</span>
+              <span className="text-[13px] leading-snug opacity-80">{t.modeExpressHint}</span>
+            </button>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => pickMode("full")}
+              data-testid="unpack-mode-full"
+              className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl border border-border bg-background p-4 text-left text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span className="text-[17px] font-semibold">{t.modeFull}</span>
+              <span className="text-[13px] leading-snug text-muted-foreground">{t.modeFullHint}</span>
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* 1. Интервью (над готовым профилем свёрнуто) */}
       {state?.available && collapsed && (
         <section className={cn(card, "mt-5 flex min-w-0 items-center justify-between gap-3")} data-testid="unpack-interview-collapsed">
@@ -530,7 +632,7 @@ export function AuthorUnpack({
           </button>
         </section>
       )}
-      {state?.available && !collapsed && (
+      {state?.available && !collapsed && !needChoice && (
         <section className={cn(card, "mt-5")} data-testid="unpack-interview">
           {state.status !== "interview" && (
             <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
@@ -547,8 +649,11 @@ export function AuthorUnpack({
             </div>
           )}
           <div className="space-y-3">
-            <OkiBubble testId="oki-hello" speech={resumed.current ? t.resume(questionNumber) : t.hello}>
-              {resumed.current ? t.resume(questionNumber) : t.hello}
+            <OkiBubble
+              testId="oki-hello"
+              speech={resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress : t.hello}
+            >
+              {resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress : t.hello}
             </OkiBubble>
             {state.history.map((h, i) => (
               <div key={i} className="space-y-3">
@@ -628,7 +733,17 @@ export function AuthorUnpack({
       {state?.available && draft && state.status !== "interview" && (
         <section className={cn(card, "mt-5")} data-testid="unpack-profile">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[22px] font-semibold leading-tight">{t.profileTitle}</h2>
+            <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-[22px] font-semibold leading-tight">
+              {t.profileTitle}
+              {state.draft && (
+                <span
+                  className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-medium text-amber-700 dark:text-amber-300"
+                  data-testid="unpack-draft-badge"
+                >
+                  {t.draftBadge}
+                </span>
+              )}
+            </h2>
             <button
               type="button"
               className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[14px] hover:bg-muted"
@@ -643,7 +758,29 @@ export function AuthorUnpack({
               {editing ? t.doneEdit : t.edit}
             </button>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{t.profileLead}</p>
+          {state.draft && state.status === "confirmed" && (
+            <div
+              className="mt-3 min-w-0 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[14px]"
+              data-testid="unpack-draft-note"
+            >
+              <p className="font-medium">{t.draftNote}</p>
+              <p className="mt-1 text-muted-foreground">{t.draftNoteMore}</p>
+              <button
+                type="button"
+                className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
+                disabled={busy !== null}
+                onClick={() => {
+                  buildTried.current = false;
+                  resumed.current = true;
+                  void run("start", () => fullUnpack({ data: { lang } }));
+                }}
+                data-testid="unpack-full"
+              >
+                {t.draftFull}
+              </button>
+            </div>
+          )}
+          <p className="mt-2 text-sm text-muted-foreground">{t.profileLead}</p>
           {editing ? (
             <ProfileEditor t={t} value={draft} onChange={setDraft} />
           ) : (
@@ -689,7 +826,7 @@ export function AuthorUnpack({
                 className="rounded-xl bg-muted px-4 py-3 text-[14px]"
                 data-testid="unpack-confirmed"
               >
-                {t.confirmed}
+                {state.draft ? t.draftConfirmed : t.confirmed}
               </p>
               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
                 <button
@@ -706,7 +843,7 @@ export function AuthorUnpack({
                   )}
                   {state.scenarios.length ? t.regenerate : t.generate}
                 </button>
-                {state.deepLeft > 0 && (
+                {state.deepLeft > 0 && !state.draft && (
                   <button
                     type="button"
                     className={greyBtn}
@@ -748,6 +885,11 @@ export function AuthorUnpack({
       {state?.available && state.scenarios.length > 0 && state.status === "confirmed" && (
         <section className="mt-5 min-w-0 space-y-4" data-testid="unpack-scenarios">
           <h2 className="text-[22px] font-semibold leading-tight">{t.scenariosTitle}</h2>
+          {state.draft && (
+            <p className="text-[14px] text-muted-foreground" data-testid="unpack-draft-scenarios">
+              {t.draftScenarios}
+            </p>
+          )}
           {state.scenarios.map((s, i) => (
             <ScenarioCard
               key={`${s.type}-${i}`}

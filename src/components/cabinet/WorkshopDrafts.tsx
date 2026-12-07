@@ -187,6 +187,8 @@ export function WorkshopDrafts({
   const [scenarioUnpacked, setScenarioUnpacked] = useState(false);
   const [scenarioOn, setScenarioOn] = useState(false);
   const [scenarioUnbound, setScenarioUnbound] = useState(false);
+  /** Профиль из экспресс-распаковки - черновик: сценарии идут с припиской про нишу. */
+  const [scenarioDraft, setScenarioDraft] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Подобрать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
 
@@ -199,6 +201,7 @@ export function WorkshopDrafts({
         setScenarioUnbound(unbound && !res.unpacked);
         setScenarioAvailable(res.available || unbound);
         setScenarioUnpacked(res.unpacked);
+        setScenarioDraft(Boolean(res.unpacked && res.draft));
         setScenarioOn((res.available || unbound) && (res.enabled || unbound));
       })
       .catch(() => undefined);
@@ -655,6 +658,24 @@ export function WorkshopDrafts({
               testId="workshop-scenario-toggle"
             />
           </div>
+          {scenarioUnpacked && scenarioDraft && (
+            <div
+              className="mt-2 flex min-w-0 flex-col gap-2"
+              data-testid="workshop-scenario-draft-note"
+            >
+              <p className="min-w-0 text-xs text-muted-foreground">{f.typeScenarioUnbound}</p>
+              {onOpenUnpack ? (
+                <button
+                  type="button"
+                  className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
+                  onClick={onOpenUnpack}
+                  data-testid="workshop-open-unpack"
+                >
+                  {f.toUnpack}
+                </button>
+              ) : null}
+            </div>
+          )}
           {!scenarioUnpacked && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
