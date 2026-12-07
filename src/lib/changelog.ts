@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.332",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["В поле ввода на стартовом экране «Чата» снова печатаются по буквам примеры запросов - подсказка останавливается, когда ты ставишь курсор в поле или начинаешь писать"],
+      en: ["The input on the Chat start screen again types example requests letter by letter - the hint stops when you put the cursor in the field or start typing"],
+    },
+  },
+  {
     version: "1.331",
     date: "2026-12-08",
     bullets: {

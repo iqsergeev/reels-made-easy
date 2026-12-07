@@ -77,6 +77,7 @@ import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { CharCounter } from "./CharCounter";
+import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
@@ -533,6 +534,9 @@ export function AssistantChat({
     if (el) el.scrollTop = 0;
   }, [empty, okiVoiceOpen]);
   const S = A.start;
+  // Подсказка-печатная машинка в пустом поле стартового экрана: примеры печатаются по буквам, пока поле пустое и без фокуса.
+  const animating = empty && !focused && !text;
+  const typed = useTypingPlaceholder(S.examples, animating);
   const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
     / /g,
     "\u00a0",
@@ -612,11 +616,23 @@ export function AssistantChat({
         <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
           <textarea
             {...textareaProps}
-            placeholder={A.placeholder}
+            placeholder={animating ? "" : A.placeholder}
             rows={2}
             className={cn(textareaClass, "min-h-[52px] px-1")}
           />
           <CharCounter length={text.length} className="absolute right-2 top-0" />
+          {animating && (
+            <span
+              aria-hidden="true"
+              data-testid="assistant-typing"
+              className="pointer-events-none absolute inset-x-3 top-2 block overflow-hidden text-ellipsis whitespace-nowrap text-left text-[16px] leading-normal text-muted-foreground"
+            >
+              {typed}
+              <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
+                &nbsp;
+              </span>
+            </span>
+          )}
         </div>
       ) : null}
       <ChatAttachMenu

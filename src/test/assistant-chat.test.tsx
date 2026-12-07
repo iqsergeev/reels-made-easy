@@ -236,11 +236,33 @@ describe("стартовый экран чата", () => {
     expect(screen.queryByTestId("assistant-start-plan")).toBeNull();
   });
 
-  it("в поле ввода стартового экрана статичная подсказка «Опиши идею...»", () => {
+  it("в поле ввода стартового экрана пример печатается по буквам, при фокусе анимация останавливается", () => {
+    vi.useFakeTimers();
+    try {
+      wrap({ initialTurns: [] });
+      expect(screen.getByTestId("assistant-input").getAttribute("placeholder")).toBe("");
+      for (let i = 0; i < 8; i++) {
+        act(() => {
+          vi.advanceTimersByTime(46);
+        });
+      }
+      const part = (screen.getByTestId("assistant-typing").textContent ?? "").replace(/\u00a0/g, "").trim();
+      expect(part.length).toBeGreaterThan(3);
+      expect(ru.assistantChat.start.examples[0]?.startsWith(part.slice(0, 4))).toBe(true);
+      fireEvent.focus(screen.getByTestId("assistant-input"));
+      expect(screen.queryByTestId("assistant-typing")).toBeNull();
+      expect(screen.getByTestId("assistant-input").getAttribute("placeholder")).toBe(ru.assistantChat.placeholder);
+      expect(ru.assistantChat.placeholder).toBe("Опиши идею...");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("при вводе текста в поле стартового экрана подсказка-печатная машинка не показывается", () => {
     wrap({ initialTurns: [] });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "привет" } });
+    fireEvent.blur(screen.getByTestId("assistant-input"));
     expect(screen.queryByTestId("assistant-typing")).toBeNull();
-    expect(screen.getByTestId("assistant-input").getAttribute("placeholder")).toBe(ru.assistantChat.placeholder);
-    expect(ru.assistantChat.placeholder).toBe("Опиши идею...");
   });
 
   it("отказ по тарифу в ответе - карточка тарифа вместо текста ошибки", async () => {
