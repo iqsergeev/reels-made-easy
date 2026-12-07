@@ -27,6 +27,9 @@ import {
   topicQuestion,
   shouldSeedInterviewQuestion,
   parseAuthorProfile,
+  parseExpressKit,
+  kitComplete,
+  kitCaption,
   parseScenario,
   scrubCopy,
   stageProgress,
@@ -310,5 +313,48 @@ describe("author unpack: UI copy rules", () => {
       expect(src).not.toContain("—");
       expect(src).not.toMatch(/Zernio|OpenAI|GPT|Lovable/);
     }
+  });
+});
+
+describe("express kit (1.285)", () => {
+  const good = {
+    hooks: [{ title: "Хук раз", desc: "Описание" }, { title: "Хук два", desc: "" }, { title: "Хук три — тире", desc: "" }],
+    stories: [
+      {
+        paragraphs: [
+          "Я тренер, и каждый день вижу, как люди бросают занятия на второй неделе, потому что ждут быстрого чуда от зала.",
+          "Дело не в зале, а в привычках.",
+          "Покажу, как начать с малого и не бросить, даже если времени почти нет и сил тоже совсем нет...",
+        ],
+      },
+      { paragraphs: ["слишком коротко"] },
+    ],
+    cta: ["Пиши мне слово СТАРТ в директ."],
+  };
+
+  it("оставляет только тексты, которые влезают на подложку, и чистит длинное тире", () => {
+    const k = parseExpressKit(good);
+    expect(k).not.toBeNull();
+    expect(k!.stories).toHaveLength(1);
+    expect(JSON.stringify(k)).not.toContain("—");
+    expect(kitComplete(k)).toBe(true);
+  });
+
+  it("пустой или неполный набор не считается готовым", () => {
+    expect(parseExpressKit(null)).toBeNull();
+    expect(kitComplete(parseExpressKit({ hooks: good.hooks }))).toBe(false);
+  });
+
+  it("описание к ролику собирается из хука, описания и призыва", () => {
+    const k = parseExpressKit(good)!;
+    const c = kitCaption(k, 0);
+    expect(c).toContain("Хук раз");
+    expect(c).toContain("Описание");
+    expect(c).toContain("СТАРТ");
+  });
+
+  it("профиль сохраняет набор при разборе", () => {
+    const p = parseAuthorProfile({ ...emptyProfile(), about: { text: "Тренер", src: [1] }, draft: true, kit: good });
+    expect(p?.kit?.hooks.length).toBe(3);
   });
 });

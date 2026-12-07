@@ -19,6 +19,7 @@ const generateAuthorScenarios = vi.fn();
 const startDeepUnpack = vi.fn();
 const restartAuthorUnpack = vi.fn();
 const continueToFullUnpack = vi.fn();
+const generateAuthorKit = vi.fn();
 
 vi.mock("@/lib/author-unpack.functions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/author-unpack.functions")>();
@@ -33,6 +34,7 @@ vi.mock("@/lib/author-unpack.functions", async (importOriginal) => {
     startDeepUnpack: (...a: unknown[]) => startDeepUnpack(...a),
     restartAuthorUnpack: (...a: unknown[]) => restartAuthorUnpack(...a),
     continueToFullUnpack: (...a: unknown[]) => continueToFullUnpack(...a),
+    generateAuthorKit: (...a: unknown[]) => generateAuthorKit(...a),
   };
 });
 
@@ -73,6 +75,7 @@ function idle(over: Partial<AuthorUnpackState> = {}): AuthorUnpackState {
     scenarios: [],
     firstScenario: 0,
     scenariosAt: null,
+    kit: null,
     ...over,
   };
 }
@@ -345,5 +348,57 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     expect(screen.getByTestId("plan-limit-card")).toBeTruthy();
     expect(screen.queryByTestId("unpack-full")).toBeNull();
     expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—/);
+  });
+
+  it("после экспресса показывает набор (хуки, текст на подложку, призыв) и не показывает сценарии", async () => {
+    const profile = emptyProfile();
+    profile.about = { text: "Тренер", src: [1] };
+    profile.draft = true;
+    const kit = {
+      hooks: [
+        { title: "Почему ты не худеешь", desc: "Про привычки" },
+        { title: "Три ошибки новичка", desc: "Про старт" },
+        { title: "Что я ем на завтрак", desc: "Про питание" },
+      ],
+      stories: [
+        {
+          paragraphs: [
+            "Я тренер и каждый день вижу одно и то же: люди бросают на второй неделе, потому что ждут чуда от зала.",
+            "Но дело не в зале, а в привычках.",
+            "Я покажу, как начать с малого и не бросить, даже если времени почти нет и сил тоже...",
+          ],
+        },
+      ],
+      cta: ["Пиши мне в директ слово СТАРТ, и я пришлю план на неделю."],
+      generatedAt: "2026-12-07T00:00:00Z",
+    };
+    getAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        status: "confirmed",
+        draft: true,
+        canFull: false,
+        confirmed: true,
+        profile,
+        kit,
+        history: [{ topic: "who", question: "Кто ты?", answer: "Тренер", followup: false }],
+        scenarios: [
+          {
+            type: "story",
+            title: "Старый сценарий",
+          } as never,
+        ],
+      }),
+    );
+    renderPage();
+    expect(await screen.findByTestId("unpack-kit")).toBeTruthy();
+    expect(screen.getByTestId("unpack-kit-hooks").textContent).toContain("Почему ты не худеешь");
+    expect(screen.getByTestId("unpack-kit-stories").textContent).toContain("Я тренер");
+    expect(screen.getByTestId("unpack-kit-cta").textContent).toContain("СТАРТ");
+    expect(screen.queryByTestId("unpack-scenarios")).toBeNull();
+    expect(screen.queryByTestId("unpack-generate")).toBeNull();
+    expect(screen.getByTestId("unpack-deep-line")).toBeTruthy();
+    expect(generateAuthorKit).not.toHaveBeenCalled();
+    expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—|5 сценариев/);
   });
 });

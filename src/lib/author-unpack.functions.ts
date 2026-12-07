@@ -32,6 +32,8 @@ import {
   topicQuestion,
   EXPRESS_MARK,
   EXPRESS_TOPICS,
+  DEEP_SCENARIOS_ONLY_FULL_RU,
+  type ExpressKit,
   FULL_UNPACK_NEEDS_PLAN_EN,
   FULL_UNPACK_NEEDS_PLAN_RU,
   type AuthorProfile,
@@ -66,6 +68,8 @@ export type AuthorUnpackState = {
   scenarios: Scenario[];
   firstScenario: number;
   scenariosAt: string | null;
+  /** Результат экспресса: хуки-заголовки, текст на подложку и призыв (пока не собран - null). */
+  kit: ExpressKit | null;
 };
 
 export type AuthorUnpackResult = AuthorUnpackState | { ok: false; error: string };
@@ -102,6 +106,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
       scenarios: [],
       firstScenario: 0,
       scenariosAt: null,
+      kit: null,
     };
   }
   const row = res.row;
@@ -139,6 +144,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
     scenarios,
     firstScenario: firstToShoot(scenarios),
     scenariosAt: row?.scenarios_at ?? null,
+    kit: profile?.draft ? (profile.kit ?? null) : null,
   };
 }
 
@@ -571,6 +577,8 @@ export const generateAuthorScenarios = createServerFn({ method: "POST" })
       const row = res?.row;
       const profile = parseAuthorProfile(row?.profile);
       if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала подтверди профиль." };
+      // Экспресс не выдаёт готовые сценарии роликов: глубокие сценарии - после полной распаковки.
+      if (profile.draft) return { ok: false, error: DEEP_SCENARIOS_ONLY_FULL_RU };
       if (row.scenarios_at && Date.now() - Date.parse(row.scenarios_at) < 30_000)
         return await buildState(context.userId);
       const list = await Promise.all(
@@ -586,6 +594,34 @@ export const generateAuthorScenarios = createServerFn({ method: "POST" })
       return await buildState(context.userId);
     } catch (e) {
       console.error("author scenarios failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/**
+ * Результат экспресса: хуки-заголовки с описанием, текст на подложку из слов человека и призыв.
+ * Только для профиля-черновика; уже сохранённые сценарии не трогаем.
+ */
+export const generateAuthorKit = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ force: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<AuthorUnpackResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      const row = res?.row;
+      const profile = parseAuthorProfile(row?.profile);
+      if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала пройди распаковку." };
+      if (!profile.draft) return { ok: false, error: "Набор нужен только после быстрой распаковки." };
+      if (profile.kit && !data.force) return await buildState(context.userId);
+      const answers = await s.loadAnswers(context.userId);
+      const kit = await s.generateExpressKit(profile, answers);
+      if (!kit) return { ok: false, error: "Не получилось написать хуки и текст. Попробуй ещё раз." };
+      const ok = await s.saveAuthorRow(context.userId, { profile: { ...profile, kit } as never });
+      if (!ok) return { ok: false, error: FAIL };
+      return await buildState(context.userId);
+    } catch (e) {
+      console.error("author kit failed", e instanceof Error ? e.message : "error");
       return { ok: false, error: FAIL };
     }
   });

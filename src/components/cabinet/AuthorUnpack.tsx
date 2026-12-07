@@ -28,6 +28,7 @@ import {
   type Item,
   type ProfileListField,
   type ProfileTextField,
+  type ExpressKit,
   type Scenario,
 } from "@/lib/author-unpack";
 import {
@@ -35,6 +36,7 @@ import {
   buildAuthorProfile,
   confirmAuthorProfile,
   continueToFullUnpack,
+  generateAuthorKit,
   generateAuthorScenarios,
   getAuthorUnpack,
   restartAuthorUnpack,
@@ -66,21 +68,31 @@ const RU = {
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
   helloExpress: (n: number) =>
-    `Привет! Я OKI. Всего ${n} коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я набросаю хуки и заголовки под тебя.`,
+    `Привет! Я OKI. Всего ${n} коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я напишу хуки-заголовки, текст на подложку и призыв к действию под тебя.`,
   modeTitle: "Как знакомимся?",
   modeLead: "Выбери, как пройти распаковку. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
   modeOki: "Привет! Я OKI. Могу познакомиться с тобой быстро - минут за пять, или подробно, чтобы всё получилось точно под тебя. Как удобнее?",
   modeExpress: "Быстро, ~5 мин",
-  modeExpressHint: (n: number) => `${n} коротких вопросов и сразу черновик хуков и заголовков`,
+  modeExpressHint: (n: number) => `${n} коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв`,
   modeFull: "Подробно",
   modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и сценарии",
   draftBadge: "Черновик",
   draftNote: "Это черновик - без полной привязки к твоей нише.",
-  draftNoteMore: "Хуки и заголовки ниже примерные, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
-  draftNoteFree: "Хуки и заголовки ниже примерные, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
+  kitTitle: "Твой набор для роликов",
+  kitLead: "Собрано из твоих ответов. Вставляй в «Цех» на видео с подложкой - текст уже подогнан под подложку.",
+  kitBuilding: "OKI пишет хуки, текст на подложку и призыв. Это до минуты.",
+  kitRetry: "Написать хуки и текст",
+  kitHooks: "Хуки-заголовки",
+  kitStories: "Текст на подложку",
+  kitStoryN: (n: number) => `Вариант ${n}`,
+  kitCta: "Призыв к действию на твою страницу",
+  kitHint: "Хук и текст идут на видео в «Цехе»: тип «Сценарные». Тексты оттуда подставятся сами, а хуки для обычных роликов подбираются из твоего набора.",
+  deepLine: "Глубокие сценарии роликов открываются после полной распаковки.",
+  draftNoteMore: "Набор ниже примерный, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
+  draftNoteFree: "Набор ниже примерный, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
   draftFull: "Пройти полную распаковку",
   draftScenarios: "Черновик: сценарии написаны без полной привязки к твоей нише.",
-  draftConfirmed: "Черновик профиля сохранён. Хуки и заголовки уже пишутся под тебя, пока примерно.",
+  draftConfirmed: "Черновик профиля сохранён. Хуки, текст на подложку и призыв пишутся под тебя, пока примерно.",
   start: "Начать",
   resume: (n: number) => `Продолжим с вопроса ${n}`,
   questionN: (n: number, t: number) => `Вопрос ${Math.min(n, t)} из ${t}`,
@@ -174,21 +186,31 @@ const EN: typeof RU = {
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
   helloExpress: (n: number) =>
-    `Hi! I'm OKI. Just ${n} short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll sketch hooks and titles for you.`,
+    `Hi! I'm OKI. Just ${n} short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll write hook titles, clip text and a call to action for you.`,
   modeTitle: "How do we get acquainted?",
   modeLead: "Choose how to go through unpacking. You can move from the quick one to the detailed one later, your answers stay.",
   modeOki: "Hi! I'm OKI. I can get to know you quickly - in about five minutes, or in detail so everything fits you exactly. What suits you?",
   modeExpress: "Quick, ~5 min",
-  modeExpressHint: (n: number) => `${n} short questions and an instant draft of hooks and titles`,
+  modeExpressHint: (n: number) => `${n} short questions, then hook titles, clip text and a call to action`,
   modeFull: "Detailed",
   modeFullHint: "A deep interview, profile review and precise hooks, titles and scripts",
   draftBadge: "Draft",
   draftNote: "This is a draft - not fully tied to your niche.",
-  draftNoteMore: "The hooks and titles below are approximate, based on quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
-  draftNoteFree: "The hooks and titles below are approximate, based on quick answers. Full unpacking is available with a subscription - it makes the options precise.",
+  draftNoteMore: "The kit below is approximate, based on quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
+  draftNoteFree: "The kit below is approximate, based on quick answers. Full unpacking is available with a subscription - it makes the options precise.",
   draftFull: "Go through full unpacking",
   draftScenarios: "Draft: the scripts are written without a full tie to your niche.",
-  draftConfirmed: "The profile draft is saved. Hooks and titles are already written for you, roughly for now.",
+  draftConfirmed: "The profile draft is saved. Hooks, clip text and a call to action are written for you, roughly for now.",
+  kitTitle: "Your kit for reels",
+  kitLead: "Made from your answers. Paste it into the Workshop on a clip - the text already fits the clip.",
+  kitBuilding: "OKI is writing hooks, clip text and a call to action. Up to a minute.",
+  kitRetry: "Write hooks and text",
+  kitHooks: "Hook titles",
+  kitStories: "Text for the clip",
+  kitStoryN: (n: number) => `Option ${n}`,
+  kitCta: "Call to action for your page",
+  kitHint: "The hook and text go onto a clip in the Workshop: the «Story» type. Its texts fill in on their own, and hooks for regular reels are picked from your kit.",
+  deepLine: "Deep video scripts open after full unpacking.",
   start: "Start",
   resume: (n: number) => `Let's continue from question ${n}`,
   questionN: (n: number, t: number) => `Question ${Math.min(n, t)} of ${t}`,
@@ -323,9 +345,10 @@ export function AuthorUnpack({
   const fullUnpack = useServerFn(continueToFullUnpack);
   const restart = useServerFn(restartAuthorUnpack);
   const generate = useServerFn(generateAuthorScenarios);
+  const makeKit = useServerFn(generateAuthorKit);
 
   const [state, setState] = useState<AuthorUnpackState | null>(null);
-  const [busy, setBusy] = useState<null | "answer" | "build" | "confirm" | "generate" | "start">(
+  const [busy, setBusy] = useState<null | "answer" | "build" | "confirm" | "generate" | "start" | "kit">(
     null,
   );
   const [error, setError] = useState("");
@@ -414,15 +437,16 @@ export function AuthorUnpack({
     void run("start", () => start({ data: { lang, ...(chosen ? { mode: chosen } : {}) } }));
   }, [state, busy, lang, run, start, chosen]);
 
-  // Экспресс закончен: профиль-черновик уже сохранён, сразу пишем хуки и заголовки (один раз за заход).
+  // Экспресс закончен: профиль-черновик сохранён, сразу пишем хуки-заголовки, текст на подложку и призыв (один раз за заход).
+  // Готовые сценарии роликов экспресс не выдаёт, они в полной распаковке.
   useEffect(() => {
     if (!state?.available || !state.draft || state.status !== "confirmed") return;
-    if (state.scenarios.length > 0 || busy || generateTried.current || !chosen) return;
+    if (state.kit || busy || generateTried.current) return;
     generateTried.current = true;
-    void run("generate", () => generate());
-  }, [state, busy, chosen, generate, run]);
+    void run("kit", () => makeKit({ data: {} }));
+  }, [state, busy, makeKit, run]);
 
-  const expressNow = (state?.mode ?? chosen) === "express" || chosen === "express";
+    const expressNow = (state?.mode ?? chosen) === "express" || chosen === "express";
   /** Новый человек без ответов: показываем выбор «Быстро» или «Подробно». */
   const needChoice = Boolean(
     state?.available &&
@@ -504,7 +528,8 @@ export function AuthorUnpack({
     }
   };
 
-  const step = !state || state.status === "interview" ? 0 : state.scenarios.length ? 2 : 1;
+  const step =
+    !state || state.status === "interview" ? 0 : state.scenarios.length && !state.draft ? 2 : 1;
   const interviewing = canAnswer;
   const showFirstHint = Boolean(
     canAnswer && questionNumber === 1 && !state?.current?.followup && (state?.history.length ?? 0) === 0,
@@ -734,6 +759,57 @@ export function AuthorUnpack({
         <UnpackExtraSettings mode="invite" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
       )}
 
+      {/* 1.5 Результат экспресса */}
+      {state?.available && state.draft && state.status === "confirmed" && (
+        <div
+          className="mt-5 min-w-0 rounded-2xl border border-border bg-muted px-4 py-3 text-[14px] sm:px-5"
+          data-testid="unpack-draft-note"
+        >
+          <p className="font-medium">{t.draftNote}</p>
+          <p className="mt-1 text-muted-foreground">
+            {state.canFull ? t.draftNoteMore : t.draftNoteFree}
+          </p>
+          <p className="mt-1 text-muted-foreground" data-testid="unpack-deep-line">
+            {t.deepLine}
+          </p>
+          {state.canFull ? (
+            <button
+              type="button"
+              className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
+              disabled={busy !== null}
+              onClick={() => {
+                buildTried.current = false;
+                resumed.current = true;
+                void run("start", () => fullUnpack({ data: { lang } }));
+              }}
+              data-testid="unpack-full"
+            >
+              {t.draftFull}
+            </button>
+          ) : (
+            <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-3" />
+          )}
+        </div>
+      )}
+      {state?.available && state.draft && state.status === "confirmed" && busy === "kit" && (
+        <div className="mt-5" data-testid="unpack-kit-building">
+          <Thinking label={t.kitBuilding} />
+        </div>
+      )}
+      {state?.available && state.draft && state.status === "confirmed" && state.kit && (
+        <KitSection t={t} kit={state.kit} onOpenStudio={onOpenStudio} />
+      )}
+      {state?.available && state.draft && state.status === "confirmed" && !state.kit && busy !== "kit" && (
+        <button
+          type="button"
+          className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
+          onClick={() => void run("kit", () => makeKit({ data: {} }))}
+          data-testid="unpack-kit-retry"
+        >
+          {t.kitRetry}
+        </button>
+      )}
+
       {/* 2. Профиль */}
       {state?.available && draft && state.status !== "interview" && (
         <section className={cn(card, "mt-5")} data-testid="unpack-profile">
@@ -763,34 +839,6 @@ export function AuthorUnpack({
               {editing ? t.doneEdit : t.edit}
             </button>
           </div>
-          {state.draft && state.status === "confirmed" && (
-            <div
-              className="mt-3 min-w-0 rounded-xl border border-border bg-muted px-4 py-3 text-[14px]"
-              data-testid="unpack-draft-note"
-            >
-              <p className="font-medium">{t.draftNote}</p>
-              <p className="mt-1 text-muted-foreground">
-                {state.canFull ? t.draftNoteMore : t.draftNoteFree}
-              </p>
-              {state.canFull ? (
-                <button
-                  type="button"
-                  className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
-                  disabled={busy !== null}
-                  onClick={() => {
-                    buildTried.current = false;
-                    resumed.current = true;
-                    void run("start", () => fullUnpack({ data: { lang } }));
-                  }}
-                  data-testid="unpack-full"
-                >
-                  {t.draftFull}
-                </button>
-              ) : (
-                <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-3" />
-              )}
-            </div>
-          )}
           <p className="mt-2 text-sm text-muted-foreground">{t.profileLead}</p>
           {editing ? (
             <ProfileEditor t={t} value={draft} onChange={setDraft} />
@@ -840,6 +888,7 @@ export function AuthorUnpack({
                 {state.draft ? t.draftConfirmed : t.confirmed}
               </p>
               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+                {!state.draft && (
                 <button
                   type="button"
                   className={blackBtn}
@@ -854,6 +903,7 @@ export function AuthorUnpack({
                   )}
                   {state.scenarios.length ? t.regenerate : t.generate}
                 </button>
+                )}
                 {state.deepLeft > 0 && !state.draft && (
                   <button
                     type="button"
@@ -893,7 +943,7 @@ export function AuthorUnpack({
       )}
 
       {/* 3. Сценарии */}
-      {state?.available && state.scenarios.length > 0 && state.status === "confirmed" && (
+      {state?.available && state.scenarios.length > 0 && state.status === "confirmed" && !state.draft && (
         <section className="mt-5 min-w-0 space-y-4" data-testid="unpack-scenarios">
           <h2 className="text-[22px] font-semibold leading-tight">{t.scenariosTitle}</h2>
           {state.draft && (
@@ -927,7 +977,7 @@ export function AuthorUnpack({
         <OkiSalesCard
           key="oki-sales"
           className="mt-6"
-          point={state.scenarios.length > 0 ? "scenarios" : "profile"}
+          point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "profile"}
           onOpenSubscription={onOpenSubscription}
         />
       )}
@@ -936,7 +986,7 @@ export function AuthorUnpack({
         <OkiFeedbackCard
           key="oki-feedback"
           className="mt-6"
-          point={state.scenarios.length > 0 ? "scenarios" : "unpack"}
+          point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "unpack"}
         />
       )}
       </div>
@@ -1024,6 +1074,100 @@ function Src({ t, src }: { t: Dict; src: number[] }) {
     <span className="ml-1.5 whitespace-nowrap text-[12px] text-muted-foreground">
       ({t.fromAnswers(src)})
     </span>
+  );
+}
+
+function CopyChip({ t, text, testId }: { t: Dict; text: string; testId?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(
+          () => {
+            setDone(true);
+            window.setTimeout(() => setDone(false), 1500);
+          },
+          () => undefined,
+        );
+      }}
+      className="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] hover:bg-muted"
+    >
+      {done ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+      {done ? t.copied : t.copy}
+    </button>
+  );
+}
+
+/** Результат экспресса: хуки-заголовки, текст на подложку (3 блока) и призыв к действию. */
+function KitSection({
+  t,
+  kit,
+  onOpenStudio,
+}: {
+  t: Dict;
+  kit: ExpressKit;
+  onOpenStudio: (() => void) | undefined;
+}) {
+  return (
+    <section className={cn(card, "mt-5 space-y-5")} data-testid="unpack-kit">
+      <div className="min-w-0">
+        <h2 className="text-[22px] font-semibold leading-tight">{t.kitTitle}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t.kitLead}</p>
+      </div>
+      <div className="min-w-0 space-y-2" data-testid="unpack-kit-hooks">
+        <h3 className="text-[15px] font-semibold">{t.kitHooks}</h3>
+        <ul className="space-y-2">
+          {kit.hooks.map((h, i) => (
+            <li key={i} className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-muted px-3 py-2.5">
+              <div className="min-w-0">
+                <p className="break-words text-[15px] font-medium leading-snug">{h.title}</p>
+                {h.desc && <p className="mt-0.5 break-words text-[13px] text-muted-foreground">{h.desc}</p>}
+              </div>
+              <CopyChip t={t} text={h.title} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="min-w-0 space-y-2" data-testid="unpack-kit-stories">
+        <h3 className="text-[15px] font-semibold">{t.kitStories}</h3>
+        <ul className="space-y-2">
+          {kit.stories.map((st, i) => (
+            <li key={i} className="min-w-0 rounded-xl bg-muted px-3 py-2.5">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <span className="text-[13px] font-medium text-muted-foreground">{t.kitStoryN(i + 1)}</span>
+                <CopyChip t={t} text={st.paragraphs.join("\n\n")} />
+              </div>
+              <div className="mt-1.5 space-y-2">
+                {st.paragraphs.map((p, j) => (
+                  <p key={j} className="break-words text-[15px] leading-snug">
+                    {p}
+                  </p>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="min-w-0 space-y-2" data-testid="unpack-kit-cta">
+        <h3 className="text-[15px] font-semibold">{t.kitCta}</h3>
+        <ul className="space-y-2">
+          {kit.cta.map((c, i) => (
+            <li key={i} className="flex min-w-0 items-start justify-between gap-3 rounded-xl bg-muted px-3 py-2.5">
+              <p className="min-w-0 break-words text-[15px] leading-snug">{c}</p>
+              <CopyChip t={t} text={c} />
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="text-[13px] text-muted-foreground">{t.kitHint}</p>
+      {onOpenStudio && (
+        <button type="button" className={cn(greyBtn, "w-full sm:w-auto")} onClick={onOpenStudio}>
+          {t.toStudio}
+        </button>
+      )}
+    </section>
   );
 }
 

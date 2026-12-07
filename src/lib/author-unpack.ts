@@ -14,6 +14,7 @@
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { sanitizeDashes } from "./hook-text";
 import type { UnpackProfile } from "./unpack";
+import { normalizeScenarioParagraphs, scenarioParagraphProblems } from "./scenario-samples";
 
 export const OKI_NAME = "OKI";
 /** Аватар OKI (арт владельца, голова с постера). */
@@ -132,6 +133,10 @@ export const EXPRESS_TOPICS: Topic[] = [
 ];
 
 /** Приписка к сценарным роликам без профиля ниши: «просто так» и экспресс-черновик. */
+export const DEEP_SCENARIOS_ONLY_FULL_RU =
+  "Глубокие сценарии роликов открываются после полной распаковки.";
+export const DEEP_SCENARIOS_ONLY_FULL_EN = "Deep video scripts open after full unpacking.";
+
 export function scenarioNoNicheNote(lang: "ru" | "en"): string {
   return lang === "en"
     ? "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking."
@@ -406,7 +411,69 @@ export type AuthorProfile = {
   generatedAt: string;
   /** Профиль собран экспресс-распаковкой: черновик без полной привязки к нише. */
   draft?: boolean;
+  /** Результат экспресса: хуки-заголовки, текст на подложку и призыв (вместо готовых сценариев). */
+  kit?: ExpressKit;
 };
+
+/**
+ * Результат экспресса (1.284): вместо готовых сценариев роликов - хуки-заголовки с коротким описанием,
+ * тексты на сценарные подложки (3 абзаца в лимитах «Цеха») и призыв к действию на страницу человека.
+ * Лежит в jsonb профиля (миграция не нужна), не затирает уже сохранённые сценарии.
+ */
+export type ExpressKit = {
+  hooks: { title: string; desc: string }[];
+  stories: { paragraphs: string[] }[];
+  cta: string[];
+  generatedAt: string;
+};
+export const KIT_HOOK_MAX = 110;
+export const KIT_DESC_MAX = 170;
+export const KIT_CTA_MAX = 200;
+
+export function parseExpressKit(raw: unknown): ExpressKit | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const hooks = (Array.isArray(r["hooks"]) ? (r["hooks"] as unknown[]) : [])
+    .map((h) => {
+      const o = h && typeof h === "object" ? (h as Record<string, unknown>) : {};
+      return {
+        title: sanitizeDashes(cleanText(o["title"], KIT_HOOK_MAX + 40)).trim(),
+        desc: sanitizeDashes(cleanText(o["desc"], KIT_DESC_MAX + 40)).trim(),
+      };
+    })
+    .filter((h) => h.title && h.title.length <= KIT_HOOK_MAX + 20)
+    .slice(0, 6);
+  const stories = (Array.isArray(r["stories"]) ? (r["stories"] as unknown[]) : [])
+    .map((s) => {
+      const o = s && typeof s === "object" ? (s as Record<string, unknown>) : {};
+      return { paragraphs: normalizeScenarioParagraphs(o["paragraphs"]) };
+    })
+    .filter((s) => scenarioParagraphProblems(s.paragraphs).length === 0)
+    .slice(0, 4);
+  const cta = (Array.isArray(r["cta"]) ? (r["cta"] as unknown[]) : [])
+    .map((c) => sanitizeDashes(cleanText(c, KIT_CTA_MAX + 40)).trim())
+    .filter((c) => c && c.length <= KIT_CTA_MAX + 20)
+    .slice(0, 3);
+  if (!hooks.length && !stories.length && !cta.length) return null;
+  return {
+    hooks,
+    stories,
+    cta,
+    generatedAt: typeof r["generatedAt"] === "string" ? r["generatedAt"] : new Date(0).toISOString(),
+  };
+}
+
+/** Набор годен, если есть что вставить в «Цех»: хотя бы 3 хука, текст на подложку и призыв. */
+export function kitComplete(k: ExpressKit | null | undefined): k is ExpressKit {
+  return Boolean(k && k.hooks.length >= 3 && k.stories.length >= 1 && k.cta.length >= 1);
+}
+
+/** Описание к ролику из набора: хук, короткое описание и призыв - для заготовки «Цеха» на подложке. */
+export function kitCaption(k: ExpressKit, i: number): string {
+  const h = k.hooks[i % Math.max(1, k.hooks.length)];
+  const c = k.cta[i % Math.max(1, k.cta.length)];
+  return [h?.title, h?.desc, c].filter(Boolean).join("\n\n");
+}
 
 export const PROFILE_LIST_FIELDS = [
   "pains",
@@ -527,6 +594,7 @@ export function parseAuthorProfile(raw: unknown, maxSrc = 999): AuthorProfile | 
     generatedAt:
       typeof r["generatedAt"] === "string" ? r["generatedAt"] : new Date(0).toISOString(),
     ...(r["draft"] === true ? { draft: true } : {}),
+    ...(parseExpressKit(r["kit"]) ? { kit: parseExpressKit(r["kit"])! } : {}),
   };
   if (!p.about.text && !p.offer.text && p.pains.length === 0) return null;
   return p;
@@ -684,7 +752,8 @@ export function authorToUnpackProfile(p: AuthorProfile): UnpackProfile {
     competitors: [],
     differentiators: [],
     voice: { tone: realText(p.tone.text), words: [], avoid: texts(p.taboo) },
-    hookAngles: [],
+    // Хуки из экспресса идут в «Цех» запасом для хуков-заголовков.
+    hookAngles: (p.kit?.hooks ?? []).map((h) => h.title).filter((t) => t.length <= 140),
     assumptions: [],
     stories: p.stories
       .filter((s) => realText(s.title))
@@ -742,6 +811,8 @@ export function mergeEdited(prev: AuthorProfile, edited: AuthorProfile): AuthorP
   const out: AuthorProfile = { ...edited, generatedAt: prev.generatedAt };
   if (prev.draft) out.draft = true;
   else delete out.draft;
+  if (prev.kit) out.kit = prev.kit;
+  else delete out.kit;
   for (const f of PROFILE_TEXT_FIELDS) out[f] = keepSrc(edited[f], [prev[f]]);
   for (const f of PROFILE_LIST_FIELDS)
     out[f] = edited[f].filter((x) => x.text.trim()).map((x) => keepSrc(x, prev[f]));
