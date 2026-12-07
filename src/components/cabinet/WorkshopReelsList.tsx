@@ -81,7 +81,6 @@ export function WorkshopReelsList({
   onSaveCaption,
   captionEditable = true,
   onOpenLibrary,
-  recentApproved = 0,
 }: {
   reels: readonly Reel[];
   /** Подложки, для которых прямо сейчас пишутся тексты (ещё до сборки). */
@@ -92,8 +91,6 @@ export function WorkshopReelsList({
   /** false - колонки caption ещё нет: описание не сохранить. */
   captionEditable?: boolean;
   onOpenLibrary?: (() => void) | undefined;
-  /** Сколько роликов «Цеха» за трое суток уже ушло в «Библиотеку» - строка со ссылкой под списком. */
-  recentApproved?: number;
 }) {
   const t = useT();
   const f = t.workshopFlow;
@@ -266,21 +263,6 @@ export function WorkshopReelsList({
             </li>
           ))}
         </ul>
-      )}
-      {recentApproved > 0 && onOpenLibrary && (
-        <div
-          className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground"
-          data-testid="workshop-recent-approved"
-        >
-          <span className="min-w-0">{f.approvedRecent(recentApproved)}</span>
-          <button
-            type="button"
-            className="inline-flex min-h-11 items-center gap-1 rounded-lg px-1 font-semibold text-foreground underline underline-offset-2"
-            onClick={onOpenLibrary}
-          >
-            <Library className="size-4" aria-hidden="true" /> {f.openLibrary}
-          </button>
-        </div>
       )}
     </section>
   );

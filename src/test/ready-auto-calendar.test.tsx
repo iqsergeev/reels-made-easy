@@ -97,13 +97,12 @@ describe("ready reels go to the calendar on their own", () => {
     expect(onNewBatch).toHaveBeenCalledTimes(1);
   });
 
-  it("reels without a slot keep their preview and «Сохранить», with no media plan message", () => {
+  it("the Workshop has no grid of undated reels: no media plan message and no «Сохранить» (reels live in the Library)", () => {
     renderReady([out(1), out(2, null)]);
     expect(screen.queryByText(/пока без даты/)).toBeNull();
     expect(screen.queryByText(/медиаплан занят/)).toBeNull();
-    const links = screen.getAllByRole("link", { name: /Сохранить/ });
-    expect(links).toHaveLength(1);
-    expect(links[0]!.getAttribute("href")).toMatch(/^https:\/\/example\.test\/2\.mp4\?download=reel.*\.mp4$/);
+    expect(screen.queryByRole("link", { name: /Сохранить/ })).toBeNull();
+    expect(screen.queryByTestId("ready-unslotted")).toBeNull();
   });
 
   it("paid without Instagram: the line still says what is missing", () => {

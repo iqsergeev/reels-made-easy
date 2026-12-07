@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
-import { Download, TriangleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { TriangleAlert } from "lucide-react";
 import { ProfileGate } from "./ProfileGate";
 import type { ProfileTarget } from "@/lib/profile-sections";
-import { ReelPosterPreview } from "./ReelPosterPreview";
-import { SaveVideoLink } from "./SaveVideoLink";
-import { readableReelName } from "@/lib/saved-video";
 import { type Period } from "@/lib/cabinet-content";
 import { useT } from "@/lib/cabinet-i18n";
 import { type CabinetOutput } from "@/lib/cabinet.functions";
@@ -107,8 +103,6 @@ export function BatchReady({
       </div>
     ) : null;
 
-  /** Ролики без слота в медиаплане: превью и «Сохранить» прямо здесь, чтобы не потерять. */
-  const unslotted = outputs.filter((o) => !o.scheduledFor);
 
   return (
     <>
@@ -131,31 +125,6 @@ export function BatchReady({
           {t.ready.noOutputs}
         </p>
       )}
-      {unslotted.length > 0 && (
-        <div className="mt-6 grid max-w-[520px] grid-cols-3 gap-2" data-testid="ready-unslotted">
-          {unslotted.map((o) => (
-            <div key={o.id} className="flex flex-col gap-1.5">
-              <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
-                {o.url ? (
-                  <ReelPosterPreview outputId={o.id} src={o.url} posterUrl={o.posterUrl} />
-                ) : (
-                  <div className="flex size-full items-center justify-center p-2 text-center text-[11px] text-muted-foreground">
-                    {t.ready.noPreview}
-                  </div>
-                )}
-              </div>
-              {(o.downloadUrl || o.url) && (
-                <Button asChild variant="outline" size="sm" className="h-8 text-[12px]">
-                  <SaveVideoLink url={o.downloadUrl || o.url} name={readableReelName(o.hook, `reel-${o.sequence}`)}>
-                    <Download aria-hidden="true" /> {t.ready.download}
-                  </SaveVideoLink>
-                </Button>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
       {!demo && autopostActive && !instagramConnected && !tiktokConnected && (
         <div className="mt-5">
           <ProfileGate

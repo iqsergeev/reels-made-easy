@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.289",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Цехе» главная кнопка - «Сделать черновики» или «Подтвердить и собрать все» - закреплена внизу экрана и всегда под рукой, на телефоне и на компьютере",
+        "Из «Цеха» убрали строку «За 3 дня в «Библиотеку» ушло роликов» и сетку готовых роликов с «Сохранить»: подтверждённые ролики и скачивание - в «Библиотеке»",
+      ],
+      en: [
+        "In the Workshop the main button - «Make drafts» or «Approve and build all» - is pinned to the bottom of the screen and always at hand, on phone and desktop",
+        "The Workshop no longer shows the «Moved to Library in the last 3 days» line and the grid of finished reels with «Save»: approved reels and downloads live in the Library",
+      ],
+    },
+  },
+  {
     version: "1.288",
     date: "2026-12-07",
     bullets: {

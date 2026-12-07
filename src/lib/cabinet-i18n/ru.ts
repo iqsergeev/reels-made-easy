@@ -2076,7 +2076,6 @@ export const ru = {
     autoApprove: "Автоподтверждение",
     autoApproveHint: "Каждый новый готовый ролик сам уходит в «Библиотеку», без проверки здесь.",
     autoApproveError: "Не получилось сохранить. Попробуй ещё раз.",
-    approvedRecent: (n: number) => `За 3 дня в «Библиотеку» ушло роликов: ${n}`,
     openLibrary: "Открыть «Библиотеку»",
     watchAria: (hook: string) => `Смотреть ролик: ${hook}`,
     draftsTitle: (n: number) => `Черновики до сборки: ${n}`,
