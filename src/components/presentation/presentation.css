@@ -453,6 +453,27 @@
   height: 0.28rem;
   background: var(--xp-accent);
 }
+
+.xp-dot--concept > i {
+  width: 0.4rem;
+  height: 0.22rem;
+  border-radius: 2px;
+  background: #5a5a5a;
+}
+.xp-dot--concept:hover > i { background: #d4d4d4; }
+.xp-dot--concept[aria-current="true"] > i {
+  width: 0.62rem;
+  height: 0.28rem;
+  background: var(--xp-accent);
+}
+.xp-slide--concept .xp-points { gap: 0.48rem; }
+@media (max-width: 700px) {
+  .xp-slide--concept { padding: 3.1rem 1.05rem 3.6rem; }
+  .xp-slide--concept .xp-title { font-size: clamp(1.12rem, 6.4vw, 1.65rem); }
+  .xp-slide--concept .xp-lead { font-size: 0.86rem; }
+  .xp-slide--concept .xp-points { margin-top: 0.9rem; gap: 0.4rem; }
+  .xp-slide--concept .xp-point { font-size: 0.82rem; line-height: 1.35; }
+}
 .xp-dot--gap {
   margin-top: 0.4rem;
   position: relative;

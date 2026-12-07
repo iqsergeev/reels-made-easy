@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.245",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В презентации три новых слайда: концепция уникальности, модули и отличие xReels от OKI",
+        "На слайде «Модули» видно: подписка 1 590 ₽ покрывает наш функционал, подключаемые модули клиент оплачивает своим ключом (скоро)",
+      ],
+      en: [
+        "The presentation has three new slides: uniqueness concept, modules, and how xReels differs from OKI",
+        "The Modules slide shows that the 1,590 RUB plan covers our features, while clients pay for connected modules with their own key (coming soon)",
+      ],
+    },
+  },
+  {
     version: "1.244",
     date: "2026-12-07",
     bullets: {
