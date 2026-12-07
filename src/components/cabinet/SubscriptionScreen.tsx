@@ -1,6 +1,7 @@
 import { CreditCard } from "lucide-react";
 import { SubscriptionUntil } from "./SubscriptionUntil";
 import { PaywallCard } from "./PaywallCard";
+import { PromoBanner } from "./PromoBanner";
 import { useT } from "@/lib/cabinet-i18n";
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 import type { Plan } from "@/lib/plan";
@@ -57,6 +58,15 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
               />
             )}
           </div>
+        )}
+        {/* Баннер скидки - только пока нет подписки: платным он не нужен, у них «Продлить». */}
+        {!active && (
+          <PromoBanner
+            className="max-w-[760px]"
+            onGet={() =>
+              document.getElementById("paywall")?.scrollIntoView({ behavior: "smooth", block: "center" })
+            }
+          />
         )}
         {(!active || p.renewing) && <PaywallCard email={p.email} total={p.total} />}
       </section>

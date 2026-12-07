@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.301",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В оплате подписки показана скидка 50%: зачёркнутая цена вдвое выше, текущая крупно, бейдж «скидка 50%» и «Цена действует в декабре»; сверху - яркий баннер «Скидка 50% на подписку xReels» с кнопкой «Получить скидку». Сумма к оплате не меняется, после 31 декабря всё прячется само",
+      ],
+      en: [
+        "Subscription payment now shows a 50% discount: a crossed-out price twice as high, the current price in large type, a «50% off» badge and «Price valid in December»; a bright «50% off the xReels subscription» banner with a «Get the discount» button sits on top. The amount charged does not change, and everything hides itself after December 31",
+      ],
+    },
+  },
+  {
     version: "1.300",
     date: "2026-12-07",
     bullets: {
