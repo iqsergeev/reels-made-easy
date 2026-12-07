@@ -16,7 +16,7 @@ export const Route = createFileRoute("/oauth/authorize")({
   component: AuthorizePage,
 });
 
-const YELLOW = "h-11 w-full rounded-full bg-[#FFF04D] font-semibold text-[#111111] hover:bg-[#f5e53f]";
+const PRIMARY = "h-11 w-full rounded-xl bg-foreground font-semibold text-background hover:bg-foreground/90";
 
 function AuthorizePage() {
   const search = Route.useSearch();
@@ -66,7 +66,7 @@ function AuthorizePage() {
 
   return (
     <main className="flex min-h-dvh w-full items-center justify-center overflow-x-hidden bg-background px-4 py-10 text-foreground">
-      <div className="w-full max-w-[420px] rounded-3xl border border-border bg-card p-6 dark:bg-muted" data-testid="oauth-card">
+      <div className="w-full max-w-[420px] rounded-2xl border border-border bg-card p-6 dark:bg-muted" data-testid="oauth-card">
         <div className="flex justify-center">
           <img src="/favicon.svg" alt="xReels" className="size-14 rounded-2xl" />
         </div>
@@ -95,7 +95,7 @@ function AuthorizePage() {
                 <p className="text-center text-[13px] text-muted-foreground">
                   Ты вошёл как <span className="font-medium text-foreground">{email}</span>
                 </p>
-                <Button type="button" className={YELLOW} disabled={busy !== null} onClick={() => void approve("session")} data-testid="oauth-approve-session">
+                <Button type="button" className={PRIMARY} disabled={busy !== null} onClick={() => void approve("session")} data-testid="oauth-approve-session">
                   {busy === "session" && <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />}
                   Подтвердить и подключить
                 </Button>
@@ -120,13 +120,13 @@ function AuthorizePage() {
                 placeholder="xr_..."
                 autoComplete="off"
                 spellCheck={false}
-                className="h-11 w-full min-w-0 rounded-full border border-border bg-background px-4 font-mono text-[16px] sm:text-[14px]"
+                className="h-11 w-full min-w-0 rounded-xl border border-border bg-background px-4 font-mono text-[16px] sm:text-[14px]"
                 data-testid="oauth-key"
               />
               <Button
                 type="submit"
                 variant={email ? "outline" : "default"}
-                className={email ? "h-11 w-full rounded-full" : YELLOW}
+                className={email ? "h-11 w-full rounded-xl" : PRIMARY}
                 disabled={busy !== null || !key.trim()}
                 data-testid="oauth-approve-key"
               >

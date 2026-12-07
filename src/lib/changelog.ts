@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.297",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Подключить MCP» в новом виде: адрес сервера сверху, сервисы списком, шаги одной лентой",
+        "Для терминала ключ сразу встаёт в команду - остаётся только скопировать",
+      ],
+      en: [
+        "«Connect MCP» redesigned: server address on top, services as a list, steps in one timeline",
+        "For the terminal the key goes straight into the command - just copy it",
+      ],
+    },
+  },
+  {
     version: "1.296",
     date: "2026-12-07",
     bullets: {
