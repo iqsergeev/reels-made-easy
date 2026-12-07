@@ -129,3 +129,25 @@ describe("«Подключить MCP»", () => {
     expect(mcpSnippet("K")).toBe('claude mcp add --transport http xreels https://xreels.one/mcp --header "Authorization: Bearer K"');
   });
 });
+
+describe("кнопки подключения в шагах", () => {
+  it("подключённый Grok - без кнопки создания ключа и ссылки «Открыть Grok»; неподключённые - с кнопками", async () => {
+    const fiveMin = new Date(Date.now() - 5 * 60000).toISOString();
+    list.mockResolvedValue({ ok: true, keys: [{ ...item, lastUsedAt: fiveMin }] });
+    mcpStatus.mockResolvedValue({ ok: true, connected: true, lastUsedAt: fiveMin, client: "Grok", keys: 1, reachable: null, clients: { grok: fiveMin } });
+    wrap();
+    await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
+    for (const id of ["claude", "chatgpt"]) {
+      fireEvent.click(screen.getByTestId(`mcp-tab-${id}`));
+      expect(screen.getByTestId("mcp-create-key")).toBeTruthy();
+      expect(screen.getByTestId("mcp-open-client")).toBeTruthy();
+    }
+    fireEvent.click(screen.getByTestId("mcp-tab-grok"));
+    await waitFor(() => expect(screen.getByTestId("mcp-status-text").textContent).toContain("Подключено"));
+    expect(screen.queryByTestId("mcp-create-key")).toBeNull();
+    expect(screen.queryByTestId("mcp-open-client")).toBeNull();
+    expect(screen.getByTestId("mcp-grok-form")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("mcp-tab-claude"));
+    expect(screen.getByTestId("mcp-create-key")).toBeTruthy();
+  });
+});
