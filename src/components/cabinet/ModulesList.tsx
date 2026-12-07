@@ -71,7 +71,7 @@ export function ModulesList({ compact = false }: { compact?: boolean }) {
             >
               {c.paid}
             </p>
-            <div className="mt-4 min-w-0">
+            <div className="mt-auto min-w-0 pt-4">
               <label
                 htmlFor={inputId}
                 className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"
