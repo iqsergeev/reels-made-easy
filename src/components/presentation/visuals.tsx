@@ -1220,22 +1220,132 @@ function ChannelsVisual() {
   );
 }
 
+
+function UniquenessVisual() {
+  const steps: [number, number, string, ReactNode][] = [
+    [16, 28, "Распаковка", <UserRound x={32} y={44} size={20} stroke={ACC} />],
+    [210, 28, "Цех", <Clapperboard x={226} y={44} size={20} stroke={ACC} />],
+    [16, 176, "OKI", <Bot x={32} y={192} size={20} stroke={ACC} />],
+    [210, 176, "Автопилот", <Calendar x={226} y={192} size={20} stroke={ACC} />],
+  ];
+  return (
+    <Svg label="Цикл: распаковка, цех, автопилот и OKI">
+      <line x1="186" y1="80" x2="214" y2="80" stroke={ACC} strokeWidth={1.5} />
+      <line x1="294" y1="138" x2="294" y2="176" stroke={ACC} strokeWidth={1.5} />
+      <line x1="214" y1="228" x2="186" y2="228" stroke={ACC} strokeWidth={1.5} />
+      <line x1="106" y1="176" x2="106" y2="138" stroke={ACC} strokeWidth={1.5} />
+      {steps.map(([x, y, label, icon], i) => (
+        <g key={label} className="xp-float xp-anim" style={{ ["--i" as string]: i }}>
+          <Box x={x} y={y} w={174} h={116} r={18} />
+          {icon}
+          <Txt x={x + 18} y={y + 90} size={15}>
+            {label}
+          </Txt>
+        </g>
+      ))}
+    </Svg>
+  );
+}
+
+function OkiVisual() {
+  return (
+    <Svg label="xReels производит, OKI ведёт">
+      <g className="xp-float xp-anim" style={{ ["--i" as string]: 0 }}>
+        <Box x={16} y={36} w={168} h={248} r={20} />
+        <Txt x={100} y={68} size={15} anchor="middle">
+          xReels
+        </Txt>
+        <Txt x={100} y={92} size={11} weight={500} fill={MUTED} anchor="middle">
+          производство
+        </Txt>
+        {[
+          [112, "Цех"],
+          [148, "Библиотека"],
+          [184, "Медиаплан"],
+          [220, "Автопилот"],
+          [256, "Статистика"],
+        ].map(([y, label]) => (
+          <g key={String(label)}>
+            <Box x={32} y={Number(y) - 16} w={136} h={30} r={8} fill="#1a1a1a" />
+            <Txt x={100} y={Number(y) + 4} size={11} weight={500} anchor="middle">
+              {label}
+            </Txt>
+          </g>
+        ))}
+      </g>
+      <line x1="184" y1="160" x2="216" y2="160" stroke={ACC} strokeWidth={1.5} />
+      <g className="xp-float xp-anim" style={{ ["--i" as string]: 1 }}>
+        <Box x={216} y={36} w={168} h={248} r={20} />
+        <Bot x={276} y={52} size={22} stroke={ACC} />
+        <Txt x={300} y={68} size={15} anchor="middle">
+          OKI
+        </Txt>
+        <Txt x={300} y={92} size={11} weight={500} fill={MUTED} anchor="middle">
+          общение
+        </Txt>
+        {[
+          [112, "Чат"],
+          [148, "Распаковка"],
+          [184, "Обратная связь"],
+          [220, "Мягкие продажи"],
+          [256, "Голос в планах"],
+        ].map(([y, label]) => (
+          <g key={String(label)}>
+            <Box x={232} y={Number(y) - 16} w={136} h={30} r={8} fill="#1a1a1a" />
+            <Txt x={300} y={Number(y) + 4} size={11} weight={500} anchor="middle">
+              {label}
+            </Txt>
+          </g>
+        ))}
+      </g>
+    </Svg>
+  );
+}
+
+function ModulesVisual() {
+  const cards: [number, number, number, string, string][] = [
+    [16, 16, 368, "Zernio", "2 аккаунта бесплатно"],
+    [16, 114, 176, "ChatGPT", "тексты на своём ключе"],
+    [208, 114, 176, "Claude", "второй движок текстов"],
+    [16, 214, 176, "ElevenLabs", "озвучка и клон голоса"],
+    [208, 214, 176, "HeyGen", "говорящий аватар"],
+  ];
+  return (
+    <Svg label="Пять модулей: Zernio, ChatGPT, Claude, ElevenLabs и HeyGen">
+      {cards.map(([x, y, w, title, detail], i) => (
+        <g key={title} className="xp-float xp-anim" style={{ ["--i" as string]: i }}>
+          <Box x={x} y={y} w={w} h={88} r={16} />
+          <Txt x={x + 16} y={y + 36} size={15}>
+            {title}
+          </Txt>
+          <Txt x={x + 16} y={y + 62} size={12} weight={500} fill={MUTED}>
+            {detail}
+          </Txt>
+        </g>
+      ))}
+    </Svg>
+  );
+}
+
 export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
   title: TitleVisual,
   context: ContextVisual,
   problem: ProblemVisual,
+  uniqueness: UniquenessVisual,
   backing: BackingVisual,
   avatar: AvatarVisual,
   cuts: CutsVisual,
   trends: TrendsVisual,
   codewords: CodewordsVisual,
   weekly: WeeklyVisual,
+  oki: OkiVisual,
   jarvis: JarvisVisual,
   stats: StatsVisual,
   publish: PublishVisual,
   neural: NeuralVisual,
   roadmap: RoadmapVisual,
   monetization: MonetizationVisual,
+  modules: ModulesVisual,
   market: MarketVisual,
   competitors: CompetitorsVisual,
   channels: ChannelsVisual,

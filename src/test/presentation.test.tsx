@@ -23,11 +23,12 @@ beforeEach(() => {
 });
 
 describe("страница /presentation", () => {
-  it("содержит 20 слайдов в заданном порядке", () => {
+  it("содержит 23 слайда в заданном порядке", () => {
     expect(PRESENTATION_SLIDES.map((s) => s.id)).toEqual([
       "title",
       "context",
       "problem",
+      "uniqueness",
       "backing",
       "avatar",
       "cuts",
@@ -35,11 +36,13 @@ describe("страница /presentation", () => {
       "neural",
       "codewords",
       "weekly",
+      "oki",
       "jarvis",
       "stats",
       "publish",
       "roadmap",
       "monetization",
+      "modules",
       "market",
       "competitors",
       "channels",
@@ -63,10 +66,20 @@ describe("страница /presentation", () => {
   });
 
   it("текст без длинных тире и без названий вендоров", () => {
-    const all = JSON.stringify(PRESENTATION_SLIDES);
-    expect(all).not.toMatch(/[—–]/);
-    expect(all).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
-    expect(all).not.toMatch(/ниш/i);
+    const modules = PRESENTATION_SLIDES.find((s) => s.id === "modules")!;
+    expect(modules.soon).toBe(true);
+    expect(modules.points.join(" ")).toMatch(/Zernio/);
+    expect(modules.points.join(" ")).toMatch(/ChatGPT/);
+    expect(modules.points.join(" ")).toMatch(/Claude/);
+    expect(modules.points.join(" ")).toMatch(/ElevenLabs/);
+    expect(modules.points.join(" ")).toMatch(/HeyGen/);
+    expect(modules.lead).toMatch(/1 590/);
+    const rest = JSON.stringify(PRESENTATION_SLIDES.filter((s) => s.id !== "modules"));
+    expect(rest).not.toMatch(/[—–]/);
+    expect(rest).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
+    expect(rest).not.toMatch(/ниш/i);
+    expect(JSON.stringify(PRESENTATION_SLIDES)).not.toMatch(/[—–]/);
+    expect(JSON.stringify(PRESENTATION_SLIDES)).not.toMatch(/ниш/i);
     const consult = JSON.stringify(CONSULT_TOPICS);
     expect(consult).not.toMatch(/[—–]/);
     expect(consult).not.toMatch(/zernio|openai|google|gpt|sora|veo|kling|runway|heygen/i);
@@ -123,13 +136,20 @@ describe("страница /presentation", () => {
     expect(document.querySelectorAll(".xp-dot--plan")).toHaveLength(1);
     expect(document.querySelectorAll(".xp-dot--market")).toHaveLength(2);
     expect(document.querySelectorAll(".xp-dot--business")).toHaveLength(2);
-    expect(document.getElementById("slide-8")?.getAttribute("data-slide")).toBe("neural");
-    expect(document.getElementById("slide-9")?.getAttribute("data-slide")).toBe("codewords");
-    expect(document.getElementById("slide-14")?.getAttribute("data-slide")).toBe("roadmap");
-    expect(document.getElementById("slide-16")?.getAttribute("data-slide")).toBe("market");
-    expect(document.getElementById("slide-19")?.getAttribute("data-slide")).toBe("goal");
-    expect(document.getElementById("slide-20")?.getAttribute("data-slide")).toBe("consult");
-    expect(screen.getAllByTestId("slide-soon")).toHaveLength(1);
+    expect(document.getElementById("slide-4")?.getAttribute("data-slide")).toBe("uniqueness");
+    expect(document.getElementById("slide-9")?.getAttribute("data-slide")).toBe("neural");
+    expect(document.getElementById("slide-10")?.getAttribute("data-slide")).toBe("codewords");
+    expect(document.getElementById("slide-12")?.getAttribute("data-slide")).toBe("oki");
+    expect(document.getElementById("slide-16")?.getAttribute("data-slide")).toBe("roadmap");
+    expect(document.getElementById("slide-18")?.getAttribute("data-slide")).toBe("modules");
+    expect(document.getElementById("slide-19")?.getAttribute("data-slide")).toBe("market");
+    expect(document.getElementById("slide-22")?.getAttribute("data-slide")).toBe("goal");
+    expect(document.getElementById("slide-23")?.getAttribute("data-slide")).toBe("consult");
+    expect(document.querySelectorAll(".xp-dot--concept")).toHaveLength(3);
+    expect(screen.getAllByTestId("slide-soon")).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Концепция уникальности" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Модули/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Уникальность относительно OKI" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Вопросы к консультации" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab")).toHaveLength(CONSULT_TOPICS.length);
   });
@@ -145,10 +165,10 @@ describe("страница /presentation", () => {
     fireEvent.keyDown(window, { key: " " });
     expect(scrollIntoView.mock.contexts[2]).toBe(document.getElementById("slide-2"));
     fireEvent.keyDown(window, { key: "End" });
-    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-20"));
+    expect(scrollIntoView.mock.contexts[3]).toBe(document.getElementById("slide-23"));
 
-    fireEvent.click(screen.getByRole("button", { name: /^Слайд 9: Функционал/ }));
-    expect(scrollIntoView.mock.contexts[4]).toBe(document.getElementById("slide-9"));
+    fireEvent.click(screen.getByRole("button", { name: /^Слайд 10: Функционал/ }));
+    expect(scrollIntoView.mock.contexts[4]).toBe(document.getElementById("slide-10"));
   });
 
   it("форматирует число с неразрывным пробелом", () => {
@@ -163,6 +183,27 @@ describe("страница /presentation", () => {
     expect(screen.getByTestId("consult-list")).not.toHaveTextContent(/юрисдикцию/);
     fireEvent.click(screen.getByRole("tab", { name: "Экспертиза команды" }));
     expect(screen.getByTestId("consult-list")).toHaveTextContent(/нетворк инвесторов/);
+  });
+
+
+  it("новые слайды про уникальность, модули и OKI стоят в логичных местах", () => {
+    const uniqueness = PRESENTATION_SLIDES.find((s) => s.id === "uniqueness")!;
+    expect(uniqueness.title).toBe("Концепция уникальности");
+    expect(uniqueness.points.join(" ")).toMatch(/Распаковка/);
+    expect(uniqueness.points.join(" ")).toMatch(/Цех/);
+    expect(uniqueness.points.join(" ")).toMatch(/Автопилот/);
+    expect(uniqueness.points.join(" ")).toMatch(/OKI/);
+    expect(uniqueness.soon).toBeFalsy();
+    const oki = PRESENTATION_SLIDES.find((s) => s.id === "oki")!;
+    expect(oki.title).toBe("Уникальность относительно OKI");
+    expect(oki.points.join(" ")).toMatch(/платформа производства/);
+    expect(oki.points.join(" ")).toMatch(/слой общения/);
+    expect(oki.points.join(" ")).toMatch(/не заменяет/);
+    const ids = PRESENTATION_SLIDES.map((s) => s.id);
+    expect(ids.indexOf("uniqueness")).toBe(ids.indexOf("problem") + 1);
+    expect(ids.indexOf("oki")).toBe(ids.indexOf("weekly") + 1);
+    expect(ids.indexOf("modules")).toBe(ids.indexOf("monetization") + 1);
+    expect(ids.at(-1)).toBe("consult");
   });
 
   it("плашка «подписка от $20» на слайде цели ведёт на вход", () => {
