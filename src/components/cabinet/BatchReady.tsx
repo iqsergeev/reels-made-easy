@@ -12,6 +12,7 @@ import { type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
 import { SOURCE_ACCEPT } from "@/lib/upload-queue";
 import { readySummary } from "@/lib/ready-summary";
+import { OkiFeedbackCard } from "./OkiFeedbackCard";
 
 /**
  * Готовая сборка. Ролики сами встают в свободные слоты календаря (assignCalendarSlots,
@@ -184,6 +185,9 @@ export function BatchReady({
           onAction={() => onOpenProfile("plan")}
         />
       )}
+
+      {/* OKI после готового ролика изредка спрашивает, что было неудобно (решает сервер, не чаще раза в несколько дней). */}
+      {outputs.length > 0 && <OkiFeedbackCard point="reel" className="mt-8 max-w-[520px]" />}
     </>
   );
 }

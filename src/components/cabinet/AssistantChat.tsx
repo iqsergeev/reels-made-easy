@@ -27,6 +27,8 @@ import { OKI_AVATAR } from "@/lib/author-unpack";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiWelcome } from "./OkiWelcome";
 import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
+import { OkiFeedbackCard } from "./OkiFeedbackCard";
+import { lastVisitedSection } from "@/lib/oki-feedback";
 
 /** Ход разговора: сообщение человека и ответ помощника (сервер хранит их, перезагрузка не теряет). */
 export type AssistantTurn = {
@@ -400,6 +402,10 @@ export function AssistantChat({
         {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
         {!initialTurns && okiReady && hintReady && !oki && !hint && !turns.some((x) => x.pending) && (
           <OkiSalesCard point="chat" onOpenSubscription={() => onOpenSection?.("subscription")} />
+        )}
+        {/* Вопрос про обратную связь: изредка, при тех же условиях, что и продажа; одна инициатива OKI за сессию. Точечно - про раздел, где человек только что был. */}
+        {!initialTurns && okiReady && hintReady && !oki && !hint && !turns.some((x) => x.pending) && (
+          <OkiFeedbackCard point="chat" section={lastVisitedSection()} />
         )}
       </div>
       <div

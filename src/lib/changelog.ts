@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.239",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "OKI изредка спрашивает, что в xReels можно сделать удобнее: после готового ролика, сценариев или распаковки и иногда в «Чате». Коротко, с быстрыми кнопками, можно ответить текстом или голосом",
+        "Не чаще раза в несколько дней, не раньше первого результата. «Не сейчас» - пауза, «Больше не спрашивай» - и OKI замолчит насовсем",
+        "Твои ответы помогают нам решать, что доделывать в первую очередь",
+      ],
+      en: [
+        "OKI occasionally asks what could be easier in xReels: after a finished reel, scripts or unpacking, and sometimes in Chat. Short, with quick buttons, answer by text or voice",
+        "No more than once every few days and never before your first result. “Not now” pauses it, “Don't ask again” silences OKI for good",
+        "Your answers help us decide what to improve first",
+      ],
+    },
+  },
+  {
     version: "1.238",
     date: "2026-12-07",
     bullets: {
