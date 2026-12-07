@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.291",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Закреплённая кнопка «Цеха» стоит вплотную к низу экрана, контент под ней не просвечивает. Из «Цеха» убрали лишнюю кнопку «К готовым роликам»",
+      ],
+      en: [
+        "The pinned Workshop button now sits flush with the bottom of the screen, no content peeks below it. The extra «Back to finished reels» button is gone from the Workshop",
+      ],
+    },
+  },
+  {
     version: "1.290",
     date: "2026-12-07",
     bullets: {
