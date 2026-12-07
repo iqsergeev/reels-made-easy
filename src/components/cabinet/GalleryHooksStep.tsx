@@ -16,28 +16,6 @@ export type GalleryHooksAutopilot = Pick<
 };
 
 /**
- * Строка направления в самом верху «Цеха» (вкладка роликов с заголовками): видна всегда,
- * при любом состоянии подложек, заготовок и сборки. «Изменить профиль» ведёт в «Распаковку» (?section=unpack).
- * Только ссылка, без текста «Хуки напишем под твоё направление: …» (1.167).
- */
-export function NicheLine({
-  onOpenNiche,
-}: {
-  nicheLabel: string;
-  hasNiche: boolean;
-  onOpenNiche: () => void;
-}) {
-  const t = useT();
-  return (
-    <p className="mb-4 min-w-0 max-w-[900px] break-words text-sm" data-testid="niche-line">
-      <button type="button" onClick={onOpenNiche} className="font-semibold text-brand underline-offset-4 hover:underline">
-        {t.gallery.nicheChange}
-      </button>
-    </p>
-  );
-}
-
-/**
  * Вкладка «Ролики с заголовками»: вверху «Студии» подсказка про нишу
  * и выбор из двух действий - включить автопилот или «Создать видео».
  * Подложки берём из общего блока «Ваши подложки» ниже (выбранные галочкой),
