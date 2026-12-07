@@ -355,7 +355,7 @@ export function AssistantChat({
             )}
           </div>
         ))}
-        {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с ниши» не показываем (1.237). */}
+        {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с распаковки» не показываем (1.237). */}
         {hint && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
           <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
             <div className="flex items-start justify-start gap-1">

@@ -41,10 +41,10 @@ export type ProactiveHint = {
 /** Тексты подсказок: на «ты», короткое тире, без обещаний числа роликов. */
 export const PROACTIVE_HINTS: Record<ProactiveHintId, Omit<ProactiveHint, "id">> = {
   direction: {
-    text: "Давай начнём с ниши - расскажи, что продаёшь и кому, и по этому я подберу хуки и заголовки для твоих роликов. Заполним?",
+    text: "Давай начнём с распаковки - OKI задаст несколько вопросов о тебе и твоих клиентах, и по ответам я подберу хуки и заголовки. Пройдём?",
     chips: [
-      { kind: "section", label: "Заполнить нишу", section: "direction" },
-      { kind: "ask", label: "Зачем нужна ниша?", question: "Зачем нужна ниша?" },
+      { kind: "section", label: "Начать распаковку", section: "unpack" },
+      { kind: "ask", label: "Зачем нужна распаковка?", question: "Зачем нужна распаковка?" },
     ],
   },
   backings: {

@@ -126,18 +126,15 @@ describe("страница «Ниша»", () => {
 
 describe("«Ниша» в кабинете", () => {
   const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
-  it("the menu item opens the page, not the popup", () => {
-    expect(cabinet).toMatch(/id: "niche",\s+label: t\.nav\.direction,/);
-    expect(cabinet).toMatch(/onSelect: \(\) => \{\s+go\("niche"\);/);
-    expect(cabinet).toContain("<NicheSection");
+  it("the menu has unpacking and no niche item", () => {
+    expect(cabinet).toMatch(/id: "unpack",\s+label: t\.nav\.unpack,/);
+    expect(cabinet).not.toMatch(/id: "niche",\s+label: t\.nav\.direction,/);
+    expect(cabinet).not.toContain("<NicheSection");
+    expect(cabinet).toContain("onOpenNiche={() => openUnpack()}");
+    expect(cabinet).toContain("if (next === \"niche\") next = \"unpack\"");
   });
-  it("the button depends on the unpacking state", () => {
-    expect(cabinet).toContain("unpackPending={Boolean(unpackGate?.available && !unpackGate.done)}");
-    expect(cabinet).toContain("onUnpack={openUnpack}");
-  });
-  it("menu and drawer say «Ниша», in both languages", async () => {
-    const { cabinetDict } = await import("@/lib/cabinet-i18n");
-    expect(cabinetDict("ru").nav.direction).toBe("Ниша");
-    expect(cabinetDict("en").nav.direction).toBe("Niche");
+  it("old niche links go to unpacking", () => {
+    expect(cabinet).toContain("isLegacyNicheSectionParam");
+    expect(cabinet).toContain("unpackSectionUrl");
   });
 });

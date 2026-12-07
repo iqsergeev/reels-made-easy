@@ -9,7 +9,7 @@ describe("cabinetDocumentTitle", () => {
     expect(cabinetDocumentTitle(ru, "calendar", "ready")).toBe("Библиотека - xReels");
     expect(cabinetDocumentTitle(ru, "calendar", "archive")).toBe("Библиотека - xReels");
     expect(cabinetDocumentTitle(ru, "calendar", "calendar")).toBe("Медиаплан - xReels");
-    expect(cabinetDocumentTitle(ru, "niche")).toBe("Ниша - xReels");
+    expect(cabinetDocumentTitle(ru, "niche")).toBe("Полная распаковка - xReels");
     expect(cabinetDocumentTitle(ru, "chat")).toBe("Чат - xReels");
     expect(cabinetDocumentTitle(en, "start")).toBe("Workshop - xReels");
     expect(cabinetDocumentTitle(en, "calendar", "calendar")).toMatch(/xReels/);

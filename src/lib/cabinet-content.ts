@@ -215,7 +215,7 @@ export type Screen =
   | "done"
   | "memes"
   | "calendar"
-  /** «Ниша»: страница свободного профиля (?section=niche, старый ?section=direction тоже работает). */
+  /** Старый экран «Ниша»: кабинет сразу открывает «Распаковку». */
   | "niche"
   /** «Кодовые слова»: боты по кодовым словам (?section=keywords). */
   | "keywords"

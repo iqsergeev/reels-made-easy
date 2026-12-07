@@ -97,25 +97,26 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("Привет"));
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).toContain("Цех");
-    expect(feed).toMatch(/ниш/i);
+    expect(feed).toMatch(/распаковк/i);
     expect(feed).not.toMatch(/сначала сделай распаковку|потом отвечу на всё/i);
     expect(feed).not.toMatch(/[—–]/);
   });
 
-  it("приветствие и запасной ответ: ниша по желанию, раздел называется «Ниша»", () => {
+  it("приветствие и запасной ответ: распаковка по желанию, раздел называется «Распаковка»", () => {
     expect(isGreeting("Хай")).toBe(true);
     expect(isGreeting("Привет!")).toBe(true);
     expect(isGreeting("Как собрать ролик?")).toBe(false);
     const hi = casualHelpText("Хай", { nicheEmpty: true });
     expect(hi).toContain("Привет");
     expect(hi).toContain("(cabinet:studio)");
-    expect(hi).toContain("(cabinet:niche)");
+    expect(hi).toContain("(cabinet:unpack)");
     expect(hi).toMatch(/по желанию/);
     expect(hi).not.toMatch(/сначала сделай распаковку|потом отвечу|направление/i);
     expect(looksLikeUnpackGate("Сначала сделай распаковку - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
     expect(looksLikeUnpackGate("Начни с Цеха: загрузи видео.")).toBe(false);
-    expect(rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».")).toContain("ниша");
-    expect(rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».")).toContain("«Ниша»");
+    const rewritten = rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».");
+    expect(rewritten).toContain("ниша");
+    expect(rewritten).toContain("«Распаковка»");
     expect(fallbackHelpText("Хай")).toContain("Привет");
   });
 
