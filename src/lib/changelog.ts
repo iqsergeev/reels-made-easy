@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.304",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["«Подключить MCP»: готовые поля формы «Добавить сервер MCP» с копированием, ключ сразу встаёт в «Значение»"],
+      en: ["«Connect MCP»: ready fields of the «Add MCP server» form with copy buttons, the key goes straight into «Value»"],
+    },
+  },
+  {
     version: "1.303",
     date: "2026-12-07",
     bullets: {

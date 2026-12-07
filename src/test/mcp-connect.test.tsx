@@ -50,8 +50,21 @@ describe("«Подключить MCP»", () => {
     expect(screen.getByTestId("mcp-snippet").textContent).toBe(mcpSnippet("ТВОЙ_КЛЮЧ"));
     // Grok
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
-    expect(screen.getAllByTestId("mcp-step")).toHaveLength(3);
+    expect(stepTitles()).toEqual(["Открой Connect Apps - Добавить сервер MCP", "Перенеси поля в форму", "Сохрани сервер"]);
     expect(screen.getByTestId("mcp-open-client").getAttribute("href")).toBe("https://grok.com/connectors");
+    const form = screen.getByTestId("mcp-grok-form");
+    expect([...form.querySelectorAll("label > span:first-child, p")].map((e) => e.textContent)).toEqual([
+      "Название",
+      "URL сервера",
+      "Заголовки",
+      "Ключ",
+      "Значение",
+    ]);
+    expect((screen.getByTestId("mcp-grok-name") as HTMLInputElement).value).toBe("xreels");
+    expect((screen.getByTestId("mcp-grok-url") as HTMLInputElement).value).toBe("https://xreels.one/mcp");
+    expect((screen.getByTestId("mcp-grok-key") as HTMLInputElement).value).toBe("Authorization");
+    expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer ТВОЙ_КЛЮЧ");
+    expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать ключ для Grok");
     expect(screen.getByTestId("mcp-any-client").textContent).toContain("Другой клиент с поддержкой MCP тоже подойдёт");
     await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
     expect(document.body.textContent).not.toContain("—");
@@ -74,6 +87,18 @@ describe("«Подключить MCP»", () => {
     fireEvent.click(screen.getByTestId("api-key-revoke-yes"));
     await waitFor(() => expect(screen.queryAllByTestId("api-key-item")).toHaveLength(0));
     expect(revoke).toHaveBeenCalledWith({ data: { id: item.id } });
+  });
+
+  it("Grok: the new key goes straight into «Значение»", async () => {
+    list.mockResolvedValue({ ok: true, keys: [] });
+    create.mockResolvedValue({ ok: true, key: "xr_" + "g".repeat(43), item });
+    wrap();
+    fireEvent.click(screen.getByTestId("mcp-tab-grok"));
+    fireEvent.click(screen.getByTestId("mcp-create-key"));
+    await waitFor(() => expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer xr_" + "g".repeat(43)));
+    expect(screen.queryByTestId("mcp-create-key")).toBeNull();
+    fireEvent.click(screen.getByText("Готово, я сохранил"));
+    expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer ТВОЙ_КЛЮЧ");
   });
 
   it("Claude Code command uses the server URL and the key", () => {

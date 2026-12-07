@@ -29,7 +29,7 @@ const CLIENT_LINK: Partial<Record<ClientId, string>> = {
   grok: "https://grok.com/connectors",
 };
 
-type StepAction = "url" | "link" | "key" | "command";
+type StepAction = "url" | "link" | "key" | "command" | "grokForm" | "none";
 type StepText = { title: string; text: string; action: StepAction; link?: string };
 type ClientText = { name: string; how: string; time: string; steps: StepText[] };
 
@@ -93,24 +93,25 @@ const COPY = {
       },
       grok: {
         name: "Grok",
-        how: "Коннектор, вход через xReels",
+        how: "Свой MCP-сервер, ключ в заголовке",
         time: "около минуты",
         steps: [
-          { title: "Возьми адрес сервера", text: "Он понадобится в Grok. Копируй кнопкой в поле.", action: "url" },
           {
-            title: "Добавь свой коннектор в Grok",
-            text: "На grok.com: Коннекторы - New Connector - Custom. Имя - xReels, адрес - из прошлого шага.",
+            title: "Открой Connect Apps - Добавить сервер MCP",
+            text: "В Grok зайди в Connect Apps и нажми «Добавить сервер MCP» - откроется форма с тремя полями.",
             action: "link",
-            link: "Открыть коннекторы Grok",
+            link: "Открыть Grok",
           },
           {
-            title: "Разреши доступ в окне xReels",
-            text: "Grok покажет наше окно: вставь ключ или подтверди вход - и управляй xReels из чата Grok.",
-            action: "key",
+            title: "Перенеси поля в форму",
+            text: "Скопируй каждое поле в одноимённое поле Grok. Ключа ещё нет - создай его, он сразу встанет в «Значение».",
+            action: "grokForm",
           },
+          { title: "Сохрани сервер", text: "Нажми «Сохранить» в Grok - и управляй xReels прямо из чата Grok.", action: "none" },
         ],
       },
     } as Record<ClientId, ClientText>,
+    grokForm: { name: "Название", url: "URL сервера", headers: "Заголовки", key: "Ключ", value: "Значение" },
     anyClient: "Другой клиент с поддержкой MCP тоже подойдёт: тот же адрес и заголовок Authorization: Bearer с ключом.",
     createKey: "Создать ключ",
     createKeyFor: "Создать ключ для",
@@ -184,24 +185,25 @@ const COPY = {
       },
       grok: {
         name: "Grok",
-        how: "Connector, sign in via xReels",
+        how: "Custom MCP server, key in a header",
         time: "about a minute",
         steps: [
-          { title: "Grab the server URL", text: "You will need it in Grok. Copy it with the button in the field.", action: "url" },
           {
-            title: "Add a custom connector in Grok",
-            text: "On grok.com: Connectors - New Connector - Custom. Name - xReels, URL - from the previous step.",
+            title: "Open Connect Apps - Add MCP server",
+            text: "In Grok go to Connect Apps and click «Add MCP server» - a form with three fields opens.",
             action: "link",
-            link: "Open Grok connectors",
+            link: "Open Grok",
           },
           {
-            title: "Allow access in the xReels window",
-            text: "Grok shows our window: paste a key or confirm sign-in - and manage xReels from the Grok chat.",
-            action: "key",
+            title: "Copy the fields into the form",
+            text: "Copy each field into the Grok field with the same name. No key yet - create one, it goes straight into «Value».",
+            action: "grokForm",
           },
+          { title: "Save the server", text: "Click «Save» in Grok - and manage xReels right from the Grok chat.", action: "none" },
         ],
       },
     } as Record<ClientId, ClientText>,
+    grokForm: { name: "Name", url: "Server URL", headers: "Headers", key: "Key", value: "Value" },
     anyClient: "Any other MCP client works too: same URL and an Authorization: Bearer header with your key.",
     createKey: "Create key",
     createKeyFor: "Create key for",
@@ -365,7 +367,51 @@ export function McpConnect() {
   const active = c.clients[client];
   const ActiveIcon = CLIENT_ICON[client];
 
+  function keyButton() {
+    return (
+      <Button
+        type="button"
+        variant="hero"
+        onClick={() => void create()}
+        disabled={busy}
+        className="h-11 rounded-xl px-5"
+        data-testid="mcp-create-key"
+      >
+        {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <KeyRound className="size-4" aria-hidden="true" />}
+        {`${c.createKeyFor} ${active.name}`}
+      </Button>
+    );
+  }
+
   function action(step: StepText) {
+    if (step.action === "none") return null;
+    if (step.action === "grokForm") {
+      const f = c.grokForm;
+      const value = `Bearer ${fresh ?? KEY_PLACEHOLDER[lang]}`;
+      return (
+        <div className="min-w-0 space-y-3 rounded-xl border border-border bg-muted/60 p-3 dark:bg-[#2a2a2a]" data-testid="mcp-grok-form">
+          <FormField label={f.name} value={GROK_SERVER_NAME} testId="mcp-grok-name" c={c} />
+          <FormField label={f.url} value={MCP_SERVER_URL} testId="mcp-grok-url" c={c} />
+          <div className="min-w-0">
+            <p className="mb-1 text-[12.5px] font-medium text-muted-foreground">{f.headers}</p>
+            <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <FormField label={f.key} value="Authorization" testId="mcp-grok-key" c={c} small />
+              <FormField label={f.value} value={value} testId="mcp-grok-value" c={c} small dim={!fresh} />
+            </div>
+          </div>
+          {fresh ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-testid="api-key-fresh">
+              <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-muted-foreground">{c.newKeyHint}</p>
+              <Button type="button" variant="ghost" size="sm" className="rounded-full" onClick={() => setFresh(null)}>
+                {c.hide}
+              </Button>
+            </div>
+          ) : (
+            keyButton()
+          )}
+        </div>
+      );
+    }
     if (step.action === "url") {
       return (
         <div className={field}>
@@ -400,19 +446,7 @@ export function McpConnect() {
         </a>
       );
     }
-    return (
-      <Button
-        type="button"
-        variant="hero"
-        onClick={() => void create()}
-        disabled={busy}
-        className="h-11 rounded-xl px-5"
-        data-testid="mcp-create-key"
-      >
-        {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> : <KeyRound className="size-4" aria-hidden="true" />}
-        {`${c.createKeyFor} ${active.name}`}
-      </Button>
-    );
+    return keyButton();
   }
 
   return (
@@ -493,7 +527,7 @@ export function McpConnect() {
                   <div className="min-w-0 flex-1 pt-0.5">
                     <p className="text-[15px] font-semibold leading-snug">{step.title}</p>
                     <p className="mt-1 text-[13.5px] leading-snug text-muted-foreground">{step.text}</p>
-                    <div className="mt-2.5 min-w-0">{action(step)}</div>
+                    {step.action !== "none" && <div className="mt-2.5 min-w-0">{action(step)}</div>}
                     {step.action === "key" && fresh && (
                       <div id="mcp-fresh" className="mt-3 min-w-0 scroll-mt-20 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]" data-testid="api-key-fresh">
                         <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>
@@ -591,3 +625,40 @@ export function McpConnect() {
 
 const field =
   "flex h-11 min-w-0 items-center gap-1 rounded-xl border border-border bg-background pl-3 pr-1 text-foreground dark:border-white/10 dark:bg-[#1f1f1f]";
+
+/** Имя сервера для формы «Добавить сервер MCP» в Grok. */
+export const GROK_SERVER_NAME = "xreels";
+
+/** Поле «как в форме»: подпись и поле ввода только для чтения (можно выделить) с копированием. */
+function FormField({
+  label,
+  value,
+  testId,
+  c,
+  small = false,
+  dim = false,
+}: {
+  label: string;
+  value: string;
+  testId: string;
+  c: { copy: string; copied: string };
+  small?: boolean;
+  dim?: boolean;
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className={cn("mb-1 block font-medium text-muted-foreground", small ? "text-[12px]" : "text-[12.5px]")}>{label}</span>
+      <span className={field}>
+        <input
+          readOnly
+          value={value}
+          onFocus={(e) => e.currentTarget.select()}
+          className={cn("min-w-0 flex-1 bg-transparent font-mono text-[13px] outline-none", dim && "text-muted-foreground")}
+          data-testid={testId}
+          aria-label={label}
+        />
+        <CopyIcon text={value} label={c.copy} done={c.copied} testId={`${testId}-copy`} />
+      </span>
+    </label>
+  );
+}
