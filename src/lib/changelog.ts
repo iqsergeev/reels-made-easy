@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.303",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Обновление страницы кабинета больше не уводит в другой раздел: открывается тот же раздел, где ты был, включая «Цех».",
+        "Если из открытого дня медиаплана перейти в другой раздел, обновление больше не возвращает в «Медиаплан».",
+      ],
+      en: [
+        "Refreshing the cabinet page no longer sends you to another section: the section you were in opens again, including the Workshop.",
+        "If you move from an open media plan day to another section, refreshing no longer takes you back to the Media plan.",
+      ],
+    },
+  },
+  {
     version: "1.302",
     date: "2026-12-07",
     bullets: {

@@ -716,7 +716,8 @@ function CabinetPage() {
   const changeStudioKind = (kind: StudioKind) => {
     const allowed = resolveStudioKind(kind, canSeeTrendAndExpertReels(shown.admin));
     setStudioKind(allowed);
-    const next = studioSearch(window.location.search, allowed);
+    // Вкладка внутри «Цеха»: сам «Цех» тоже записываем в адрес, чтобы обновление вернуло его.
+    const next = cabinetSectionSearch(studioSearch(window.location.search, allowed), "studio");
     window.history.replaceState({}, "", window.location.pathname + next);
   };
 
@@ -1499,13 +1500,18 @@ function CabinetPage() {
           );
           void enterFunnel;
           void funnelStarted;
-          if (openDay && canOpenCabinet) {
+          if (openDay && canOpenCabinet && (!openSectionParam || openSectionParam === "mediaplan")) {
+            // День медиаплана открываем, только если адрес не указывает на другой раздел.
+            // Раньше ?day=, оставшийся от открытого дня, при обновлении перекрывал ?section=chat и т.п. - открывался «Медиаплан».
             setLibraryTab("calendar");
             setScreen("calendar");
           } else if (openSectionParam === "mediaplan" || openSectionParam === "library") {
             // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
+          } else if (openSectionParam === "studio") {
+            // ?section=studio: «Цех» записан в адресе - после обновления открываем его и новому пользователю.
+            setScreen("start");
           } else if (isMovedAdminSection(openSectionParam)) {
             // «Работа агентов» переехала в админ-панель: админу - /admin?tab=agents, остальным «Цех».
             if (st.features?.admin) {
@@ -1516,7 +1522,7 @@ function CabinetPage() {
             window.history.replaceState(
               window.history.state,
               "",
-              window.location.pathname + cabinetSectionSearch(window.location.search, null),
+              window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
             );
           } else if (isRemovedSection(window.location.search)) {
             // Старая ссылка на «Режимы»: раздела нет, открываем «Цех» и убираем параметр из адреса.
@@ -1524,7 +1530,7 @@ function CabinetPage() {
             window.history.replaceState(
               window.history.state,
               "",
-              window.location.pathname + cabinetSectionSearch(window.location.search, null),
+              window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
             );
           } else if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
             // Старый ?section=subscription или якорь #subscription-plan: блок тарифа в «Социальных сетях».
@@ -1790,9 +1796,15 @@ function CabinetPage() {
           ? (tab ?? libraryTab) === "calendar"
             ? "mediaplan"
             : "library"
-          : null;
-    const nextUrl =
-      window.location.pathname + cabinetSectionSearch(window.location.search, section);
+          : isReelsScreen(next)
+            ? "studio"
+            : null;
+    // Уходим из дня медиаплана в другой раздел: ?day= убираем, иначе обновление снова откроет «Медиаплан».
+    const baseSearch =
+      section === "mediaplan"
+        ? window.location.search
+        : calendarDaySearch(window.location.search, null);
+    const nextUrl = window.location.pathname + cabinetSectionSearch(baseSearch, section);
     const current = window.location.pathname + window.location.search;
     if (current !== nextUrl) {
       window.history.pushState({ screen: next }, "", nextUrl);
@@ -2186,11 +2198,13 @@ function CabinetPage() {
         window.history.replaceState(
           window.history.state,
           "",
-          window.location.pathname + cabinetSectionSearch(window.location.search, null),
+          window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
         );
       } else if (section === "mediaplan" || section === "library") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
         setScreen("calendar");
+      } else if (section === "studio") {
+        setScreen("start");
       } else if (isMovedAdminSection(section)) {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
