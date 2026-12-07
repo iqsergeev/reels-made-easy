@@ -332,11 +332,12 @@
   background: #f3f3f3;
 }
 @media (max-width: 639px) {
-  /* Без OKI: высота по тексту и кнопке, мягкий тёмно-серебристый фон. */
+  /* Один блок - один экран: высота вьюпорта, текст и кнопка между шапкой и липкой панелью. */
   .cinematic-hero {
-    justify-content: flex-start;
-    min-height: 0;
-    padding-bottom: 1.75rem;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100svh;
+    padding-bottom: var(--landing-cta-height);
     background-color: #111214;
     background-image:
       radial-gradient(ellipse 130% 90% at 50% -20%, rgb(90 100 115 / 0.28), transparent 58%),
@@ -344,7 +345,7 @@
   }
   .cinematic-hero .hero-inner {
     flex: 0 0 auto;
-    padding-top: 0.35rem;
+    padding-top: 0;
   }
   .cinematic-hero .hero-autopilot {
     margin-top: 0.7rem;
