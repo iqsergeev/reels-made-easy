@@ -17,6 +17,8 @@ import type { UnpackProfile } from "./unpack";
 export const OKI_NAME = "OKI";
 /** Аватар OKI (арт владельца, голова с постера). */
 export const OKI_AVATAR = "/oki-avatar.webp";
+export const OKI_MASCOT = "/oki-mascot.webp";
+export const OKI_MASCOT_PNG = "/oki-mascot.png";
 export const UNCLEAR = "[уточнить]";
 
 export type TopicId =

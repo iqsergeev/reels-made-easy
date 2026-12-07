@@ -661,17 +661,20 @@
 }
 
 
-/* Аватар OKI на главной: лёгкое парение, без движения при reduced-motion. */
-.oki-landing-avatar {
-  box-shadow: 0 10px 28px -8px rgb(0 0 0 / 0.35);
+/* Вырезанный персонаж OKI на главной: тень под фигурой и лёгкое парение.
+   Анимация только translateY, чтобы не сдвигать горизонтальное позиционирование.
+   При prefers-reduced-motion парение выключается. */
+.oki-landing-mascot {
+  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.32));
 }
-.oki-landing-avatar-float {
-  animation: oki-landing-avatar-float 3.6s ease-in-out infinite;
+.oki-landing-mascot-float {
+  animation: oki-landing-mascot-float 4s ease-in-out infinite;
+  transform-origin: center bottom;
 }
-@keyframes oki-landing-avatar-float {
+@keyframes oki-landing-mascot-float {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
+  50% { transform: translateY(-5px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .oki-landing-avatar-float { animation: none; }
+  .oki-landing-mascot-float { animation: none; }
 }
