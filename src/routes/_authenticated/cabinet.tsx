@@ -289,10 +289,6 @@ function CabinetPage() {
   const { lang } = useLang();
   // Главный экран кабинета - «Цех»: после входа и регистрации ролики создаются там.
   const [screen, setScreen] = useState<Screen>("start");
-  // Раздел, где человек был: из «Чата» OKI может точечно спросить про него (1.238).
-  useEffect(() => {
-    rememberVisitedSection(screen);
-  }, [screen]);
   // 1.104: на телефоне чат - обычная прокручиваемая страница (шапка и поле - sticky),
   // Safari сам держит поле над клавиатурой. Остальные разделы - окно во весь экран, как раньше.
   useEffect(() => {
@@ -514,6 +510,11 @@ function CabinetPage() {
   const [buildRetry, setBuildRetry] = useState(0);
   /** Пока не знаем, что в базе, не показываем ни онбординг, ни загрузку. */
   const [loaded, setLoaded] = useState(false);
+  // Раздел, где человек был: из «Чата» OKI может точечно спросить про него (1.239, правка 1.242). Пока кабинет грузится,
+  // экран по умолчанию («Цех») не запоминаем - иначе он затрёт раздел, куда человек реально пришёл.
+  useEffect(() => {
+    if (loaded) rememberVisitedSection(screen);
+  }, [screen, loaded]);
   const [loadError, setLoadError] = useState(false);
   /** Первая лента чата пришла: до этого заставка не снимается. */
   const [chatReady, setChatReady] = useState(false);
