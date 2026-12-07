@@ -25,17 +25,15 @@ function Rich({ text }: { text: string }) {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Высота блока: один экран, контент между закреплённой шапкой и нижней кнопкой. */
-const TOUR_HEIGHT =
-  "box-border h-[100svh] max-h-[100svh] min-h-[100svh] pt-[var(--landing-header-height)] pb-[var(--landing-cta-height)]";
-
 /**
- * Явная ширина телефона на компьютере: половина высоты контентной области (кадр 1/2), не меньше 8rem.
- * Колонка сетки `auto` в Safari иначе схлопывается до нуля: скрин position:absolute, а ширина от
- * height+aspect-ratio в расчёт колонки не идёт, и справа остаётся пустое место.
+ * Высота блока - видимая область между закреплённой шапкой и нижней кнопкой «Начать бесплатно».
+ * Блок прилипает под шапкой (scroll-mt), поэтому высота = экран минус шапка, а снизу отступ под кнопку.
+ * Раньше стояло h-[100svh] вместе с py-4: twMerge не склеивает py с pt/pb, py-4 перебивал отступы,
+ * и низ телефона уходил под кнопку и за край экрана.
  */
-const PHONE_COL_MD =
-  "md:w-[min(100%,max(8rem,calc((100svh-var(--landing-header-height)-var(--landing-cta-height)-2rem)/2)))] md:min-w-[8rem]";
+const TOUR_HEIGHT =
+  "box-border h-[calc(100svh-var(--landing-header-height))] max-h-[calc(100svh-var(--landing-header-height))] min-h-[calc(100svh-var(--landing-header-height))] pt-3 pb-[calc(var(--landing-cta-height)+0.5rem)] sm:pt-4";
+
 
 /**
  * Блок-слайдер «Весь кабинет»: вкладки по разделам, счётчик, описание и скриншот раздела в рамке телефона.
@@ -113,8 +111,8 @@ export function CabinetTour() {
     <section
       id="tour"
       className={cn(
-        "mx-auto grid w-full max-w-6xl scroll-mt-[var(--landing-header-height)] grid-cols-1 grid-rows-[auto_auto_auto_minmax(12rem,1fr)] overflow-hidden px-5 py-3 sm:py-4",
-        "md:grid-cols-[minmax(0,1fr)_auto] md:grid-rows-[auto_auto_minmax(0,1fr)] md:gap-x-8 lg:gap-x-12",
+        "cabinet-tour mx-auto grid w-full max-w-6xl scroll-mt-[var(--landing-header-height)] grid-cols-1 grid-rows-[auto_minmax(10rem,1fr)] gap-y-3 overflow-hidden px-5",
+        "md:grid-cols-[minmax(0,1fr)_minmax(0,40%)] md:grid-rows-[minmax(0,1fr)] md:gap-x-8 lg:gap-x-12",
         TOUR_HEIGHT,
       )}
       aria-roledescription="carousel"
@@ -123,7 +121,9 @@ export function CabinetTour() {
       onPointerUp={onPointerUp}
       onPointerCancel={() => (swipe.current = null)}
     >
-      <div className="md:col-start-1 md:row-start-1">
+      {/* Левая колонка: заголовок, вкладки и текст идут подряд, без пустой дыры между ними. */}
+      <div className="flex min-h-0 min-w-0 flex-col md:justify-center">
+      <div>
         <p className="eyebrow">{c.tourEyebrow}</p>
         <h2 className="mt-2 max-w-xl text-2xl font-bold leading-tight sm:text-3xl lg:text-[2.25rem] lg:leading-tight">
           <span className="text-muted-foreground">{c.tourTitle[0]}</span>
@@ -137,7 +137,7 @@ export function CabinetTour() {
         role="tablist"
         aria-label={c.tourAria}
         onKeyDown={onKeyDown}
-        className="relative -mx-5 mt-3 flex gap-1 overflow-x-auto px-5 [-ms-overflow-style:none] [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-1.25rem),transparent)] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:mt-4 sm:px-0 md:col-start-1 md:row-start-2"
+        className="relative -mx-5 mt-3 flex gap-1 overflow-x-auto px-5 [-ms-overflow-style:none] [scrollbar-width:none] [mask-image:linear-gradient(to_right,#000_calc(100%-1.25rem),transparent)] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:mt-4 sm:px-0 "
       >
         {slides.map((s, i) => {
           const on = i === active;
@@ -187,7 +187,7 @@ export function CabinetTour() {
       </div>
 
       {/* Текст слайда: на телефоне над мокапом, на компьютере под вкладками слева. */}
-      <div className="relative mt-3 min-h-0 touch-pan-y select-none sm:mt-4 md:col-start-1 md:row-start-3 md:mt-4 md:flex md:flex-col md:justify-center">
+      <div className="relative mt-3 min-h-0 touch-pan-y select-none sm:mt-5">
         <div className="grid [&>*]:col-start-1 [&>*]:row-start-1">
           {slides.map((s, i) => {
             const on = i === active;
@@ -228,17 +228,17 @@ export function CabinetTour() {
           })}
         </div>
       </div>
+      </div>
 
       {/* Телефон: на компьютере на всю высоту блока справа, на телефоне - оставшееся место внизу. */}
       <div
         data-testid="tour-phone"
         className={cn(
-          "mt-3 flex min-h-0 w-full touch-pan-y select-none justify-center",
-          "md:col-start-2 md:row-start-1 md:row-span-3 md:mt-0 md:h-full md:justify-end",
-          PHONE_COL_MD,
+          "flex min-h-0 w-full touch-pan-y select-none justify-center [container-type:size]",
+          "md:col-start-2 md:row-start-1 md:mt-0 md:h-full md:justify-end",
         )}
       >
-        <div className="grid h-full min-h-0 w-full max-w-full [&>*]:col-start-1 [&>*]:row-start-1">
+        <div className="grid h-full min-h-0 w-full max-w-full items-center justify-items-center md:justify-items-end [&>*]:col-start-1 [&>*]:row-start-1">
           {slides.map((s, i) => {
             const on = i === active;
             const shot = LANDING_SLIDER_SHOTS[i];
@@ -246,12 +246,12 @@ export function CabinetTour() {
             return (
               <div
                 key={s.tab}
-                className={cn("flex h-full min-h-0 justify-center", slideMotion(i))}
+                className={cn("flex h-full min-h-0 w-full items-center justify-center md:justify-end", slideMotion(i))}
                 aria-hidden={!on}
               >
                 <LandingMedia
                   ratio="1/2"
-                  className="h-full w-auto max-w-full rounded-[1.6rem] border-[5px] border-[#1c1c1e] bg-[#1c1c1e] shadow-soft ring-1 ring-white/15 md:w-full md:rounded-[1.85rem] md:border-[6px]"
+                  className="aspect-[1/2] h-auto w-[min(100cqw,50cqh)] max-h-full max-w-full rounded-[1.6rem] border-[5px] border-[#1c1c1e] bg-[#1c1c1e] shadow-soft ring-1 ring-white/15 md:rounded-[1.85rem] md:border-[6px]"
                 >
                   <img
                     src={landingSliderSrc(shot)}

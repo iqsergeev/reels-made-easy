@@ -7,12 +7,10 @@ describe("cabinet tour phone mockup cannot collapse", () => {
 
   it("gives the phone a definite min width and a viewport-based width, not only an auto grid column", () => {
     expect(src).toContain('data-testid="tour-phone"');
-    expect(src).toContain("md:min-w-[8rem]");
-    expect(src).toContain("max(8rem,");
-    expect(src).toMatch(
-      /100svh-var\(--landing-header-height\)-var\(--landing-cta-height\)-2rem/,
-    );
-    expect(src).toContain("grid-rows-[auto_auto_auto_minmax(12rem,1fr)]");
+    expect(src).toContain("minmax(0,40%)");
+    expect(src).toContain("w-[min(100cqw,50cqh)]");
+    expect(src).toContain("[container-type:size]");
+    expect(src).toContain("grid-rows-[auto_minmax(10rem,1fr)]");
   });
 });
 
@@ -25,5 +23,19 @@ describe("cabinet tour shots use a cache-busting version", () => {
   it("adds the version query so old «Хитрые Reels.» screenshots are not reused", () => {
     expect(LANDING_SLIDER_VERSION).toMatch(/^\d+$/);
     expect(landingSliderSrc("chat")).toBe(`/landing-slider/chat.webp?v=${LANDING_SLIDER_VERSION}`);
+  });
+});
+
+describe("блок «Весь кабинет» помещается между шапкой и нижней кнопкой", () => {
+  it("высота = экран минус шапка, снизу отступ под кнопку, py-4 не перебивает отступы", () => {
+    const src = readFileSync("src/components/landing/CabinetTour.tsx", "utf8");
+    expect(src).toContain("h-[calc(100svh-var(--landing-header-height))]");
+    expect(src).toContain("pb-[calc(var(--landing-cta-height)+0.5rem)]");
+    expect(src).not.toMatch(/px-5 py-3/);
+  });
+
+  it("телефон не шире 40% блока, чтобы вкладки и заголовок не сжимались", () => {
+    const src = readFileSync("src/components/landing/CabinetTour.tsx", "utf8");
+    expect(src).toContain("minmax(0,40%)");
   });
 });
