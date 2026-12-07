@@ -25,7 +25,7 @@ const base: AccountFacts = {
 describe("следующее задание по состоянию аккаунта", () => {
   it("идёт по порядку: направление, подложки, ролик, соцсети, график, автопилот, неделя, охваты", () => {
     expect(nextStep({ ...base, direction: false }).id).toBe("direction");
-    expect(nextStep({ ...base, direction: false }).text).toMatch(/\(cabinet:niche\)/);
+    expect(nextStep({ ...base, direction: false }).text).toMatch(/\(cabinet:unpack\)/);
     expect(nextStep({ ...base, backings: 0 }).id).toBe("backings");
     expect(nextStep({ ...base, reels: 0 }).id).toBe("first_reel");
     expect(nextStep({ ...base, socials: 0 }).id).toBe("socials");
@@ -38,10 +38,12 @@ describe("следующее задание по состоянию аккаун
     expect(nextStep({ ...base, published: 0 }).id).toBe("fresh_backings");
   });
 
-  it("никаких шагов распаковки: задания ведут в Цех, а не в онбординг", () => {
+  it("без профиля первое задание - мягкая распаковка по желанию, дальше Цех, не онбординг", () => {
     expect(nextStep({ ...base, direction: false, backings: 0 }).id).toBe("direction");
-    for (const f of [{ direction: false }, { backings: 0 }, { reels: 0 }])
-      expect(nextStep({ ...base, ...f }).text).not.toMatch(/распаков/i);
+    expect(nextStep({ ...base, direction: false }).text).toMatch(/по желанию/);
+    expect(nextStep({ ...base, direction: false }).text).not.toMatch(/Сначала|пока не/i);
+    expect(nextStep({ ...base, backings: 0 }).text).toMatch(/cabinet:studio/);
+    expect(nextStep({ ...base, reels: 0 }).text).toMatch(/cabinet:studio/);
   });
 
   it("к ответу добавляется задание, пассивный хвост убирается", () => {
@@ -66,8 +68,8 @@ describe("следующее задание по состоянию аккаун
       { published: 0 },
     ])
       all.push(nextStep({ ...base, ...f }).text);
-    expect(all[0]).toMatch(/Нишу.*по желанию/s);
-    expect(all[0]).not.toMatch(/Сначала|распаков/i);
+    expect(all[0]).toMatch(/Распаковку.*по желанию/s);
+    expect(all[0]).not.toMatch(/Сначала|пока не/i);
     for (const t of all) {
       expect(t).not.toMatch(/[—–]|парти[яи]|42/i);
       expect(t).not.toMatch(/\bвы\b|\bвам\b|\bваш/i);

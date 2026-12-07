@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_AGENTS_PATH, cabinetSectionSearch, isMovedAdminSection, isRemovedSection, isSubscriptionSectionParam, parseCabinetSection, subscriptionBlockUrl, wantsSubscriptionBlock } from "@/lib/cabinet-section";
+import { ADMIN_AGENTS_PATH, cabinetSectionSearch, isLegacyNicheSectionParam, isMovedAdminSection, isRemovedSection, isSubscriptionSectionParam, parseCabinetSection, subscriptionBlockUrl, unpackSectionUrl, wantsSubscriptionBlock } from "@/lib/cabinet-section";
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 describe("parseCabinetSection", () => {
@@ -12,9 +12,13 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=chat")).toBe("chat");
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
-    // «Направление» стало «Нишей»: старый адрес остаётся рабочим.
-    expect(parseCabinetSection("?section=direction")).toBe("niche");
-    expect(parseCabinetSection("?section=niche")).toBe("niche");
+    // «Ниша» и старое «Направление» открывают «Распаковку».
+    expect(parseCabinetSection("?section=direction")).toBe("unpack");
+    expect(parseCabinetSection("?section=niche")).toBe("unpack");
+    expect(isLegacyNicheSectionParam("?section=direction")).toBe(true);
+    expect(isLegacyNicheSectionParam("?section=niche")).toBe(true);
+    expect(isLegacyNicheSectionParam("?section=unpack")).toBe(false);
+    expect(unpackSectionUrl("/cabinet", "?section=niche&x=1")).toBe("/cabinet?section=unpack&x=1");
     expect(parseCabinetSection("?section=keywords")).toBe("keywords");
     expect(parseCabinetSection("?section=socials")).toBe("socials");
     // «Режимы» убраны (1.186): такого раздела нет, ссылка открывает «Цех».

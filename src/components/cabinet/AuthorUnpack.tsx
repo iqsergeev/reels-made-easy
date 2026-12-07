@@ -2,7 +2,7 @@
  * «Распаковка» с OKI (?section=unpack, 1.235): три части на одной странице.
  * 1) Интервью - вопрос за вопросом, OKI переспрашивает на общие ответы; прогресс сохраняется после каждого ответа.
  * 2) Профиль - собран только из ответов (у пунктов видно, из какого ответа), можно поправить и подтвердить;
- *    подтверждение заполняет «Нишу».
+ *    подтверждение заполняет данные для генерации (раньше это была «Ниша»).
  * 3) Сценарии - 5 роликов «говорящая голова» с хуками, заголовком, описанием и проверкой законов удержания.
  * Логика - src/lib/author-unpack*.ts.
  */
@@ -38,6 +38,8 @@ import {
 import { VoiceDictationButton } from "./VoiceDictationButton";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
+import { UnpackExtraSettings } from "./UnpackExtraSettings";
+import type { DirectionCard } from "@/lib/direction-card";
 
 
 const RU = {
@@ -63,7 +65,7 @@ const RU = {
   doneEdit: "Готово",
   confirm: "Всё верно - сохранить",
   confirmed:
-    "Профиль сохранён, «Ниша» заполнена. Теперь хуки, заголовки и сценарии пишутся под тебя.",
+    "Профиль сохранён. Теперь хуки, заголовки и сценарии пишутся под тебя.",
   generate: "Сгенерировать 5 сценариев",
   regenerate: "Написать сценарии заново",
   generating: "Пишу 5 сценариев по твоему профилю. Это до полутора минут.",
@@ -146,7 +148,7 @@ const EN: typeof RU = {
   doneEdit: "Done",
   confirm: "Looks right - save",
   confirmed:
-    "Profile saved, your niche is filled in. Hooks, titles and scripts are now written for you.",
+    "Profile saved. Hooks, titles and scripts are now written for you.",
   generate: "Generate 5 scripts",
   regenerate: "Rewrite the scripts",
   generating: "Writing 5 scripts from your profile. Up to a minute and a half.",
@@ -227,9 +229,11 @@ function Unclear({ text }: { text: string }) {
 export function AuthorUnpack({
   onOpenStudio,
   onOpenSubscription,
+  onBriefSaved,
 }: {
   onOpenStudio?: () => void;
   onOpenSubscription?: () => void;
+  onBriefSaved?: (card: DirectionCard) => void;
 }) {
   const { lang } = useLang();
   const t = lang === "en" ? EN : RU;
@@ -370,6 +374,10 @@ export function AuthorUnpack({
       )}
 
       {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
+
+      {state?.available && !state.started && (
+        <UnpackExtraSettings mode="invite" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
+      )}
 
       {/* 1. Интервью (над готовым профилем свёрнуто) */}
       {state?.available && collapsed && (
@@ -630,6 +638,10 @@ export function AuthorUnpack({
             </div>
           )}
         </section>
+      )}
+
+      {state?.available && state.started && state.status !== "interview" && (
+        <UnpackExtraSettings mode="extra" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
       )}
 
       {/* 3. Сценарии */}

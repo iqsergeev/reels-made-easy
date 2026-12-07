@@ -253,7 +253,7 @@ export const inputCls = "h-12 min-w-0 text-base md:h-11 md:text-[15px]";
 export const areaCls = "min-h-[96px] min-w-0 text-base md:text-[15px]";
 
 /** Загрузка карточки, форма и сохранение. active=false - ничего не грузим (закрытое окно). */
-export function useNicheCard(active: boolean, onSaved?: (card: DirectionCard) => void) {
+export function useNicheCard(active: boolean, onSaved?: (card: DirectionCard) => void, opts?: { requireContent?: boolean }) {
   const { lang } = useLang();
   const s: NicheStrings = lang === "en" ? EN : RU;
   const load = useServerFn(getDirectionCard);
@@ -294,7 +294,7 @@ export function useNicheCard(active: boolean, onSaved?: (card: DirectionCard) =>
   /** true - сохранено. */
   const submit = async (): Promise<boolean> => {
     if (!form || saving) return false;
-    if (!legacy.niche && !hasNicheContent(form)) {
+    if (opts?.requireContent !== false && !legacy.niche && !hasNicheContent(form)) {
       toast.error(s.fillSomething);
       return false;
     }

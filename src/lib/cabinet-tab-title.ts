@@ -38,7 +38,7 @@ export function cabinetSectionLabel(
     case "onboard":
       return t.nav.chat;
     case "niche":
-      return t.nav.direction;
+      return t.unpack.title;
     case "keywords":
       return t.nav.keywords;
     case "socials":

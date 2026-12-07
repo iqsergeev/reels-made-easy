@@ -28,7 +28,6 @@ import { CALENDAR_PLAN_CLIENT_MIN_MS } from "@/lib/calendar-plan-throttle";
 import {
   BarChart3,
   CalendarDays,
-  Compass,
   Library,
   LoaderCircle,
   MessageCircle,
@@ -152,7 +151,9 @@ import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/Tele
 import {
   ADMIN_AGENTS_PATH,
   cabinetSectionSearch,
+  isLegacyNicheSectionParam,
   parseCabinetSection,
+  unpackSectionUrl,
   isMovedAdminSection,
   isRemovedSection,
   subscriptionBlockUrl,
@@ -222,7 +223,6 @@ import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
 
 /** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
 const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/CabinetSettingsSheet"), "CabinetSettingsSheet");
-const NicheSection = lazyNamed(() => import("@/components/cabinet/NicheSection"), "NicheSection");
 const KeywordBotsScreen = lazyNamed(() => import("@/components/cabinet/keyword-bots/KeywordBotsScreen"), "KeywordBotsScreen");
 const AutopilotSheet = lazyNamed(() => import("@/components/cabinet/AutopilotSheet"), "AutopilotSheet");
 const AssistantChat = lazyNamed(() => import("@/components/cabinet/AssistantChat"), "AssistantChat");
@@ -236,7 +236,7 @@ const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSett
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
 const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
-const LAZY_SECTIONS = [CabinetSettingsSheet, NicheSection, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
+const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
 function preloadCabinetSections() {
   for (const c of LAZY_SECTIONS) void c.preload();
@@ -1385,7 +1385,18 @@ function CabinetPage() {
               setWorkshopWaitingHint(ws.workshopWaiting ?? 0);
               setLoadError(false);
               applyBriefFrom(ws);
-              setScreen("start");
+              const fresh =
+                !ws.niche && !ws.batch && !ws.readyBatch && ws.activeBatches.length === 0;
+              if (fresh) {
+                setScreen("unpack");
+                window.history.replaceState(
+                  window.history.state,
+                  "",
+                  unpackSectionUrl(window.location.pathname, window.location.search),
+                );
+              } else {
+                setScreen("start");
+              }
               earlyPicked = true;
               setLoaded(true);
             })
@@ -1525,10 +1536,25 @@ function CabinetPage() {
             );
           } else if (openSectionParam) {
             // ?section=chat, ?section=referral - отдельный раздел кабинета.
+            // Старые ?section=niche / direction уже разобраны как unpack.
             setScreen(openSectionParam);
+            if (isLegacyNicheSectionParam(window.location.search)) {
+              window.history.replaceState(
+                window.history.state,
+                "",
+                unpackSectionUrl(window.location.pathname, window.location.search),
+              );
+            }
           }
-          // Главный экран кабинета - «Цех»: и для новых, и для тех, кто уже собирал ролики.
-          else setScreen("start");
+          // Новый человек без ниши и сборок - сразу в «Распаковку». Остальные - в «Цех».
+          else if (!st.niche && !st.batch && !st.readyBatch && !st.activeBatches.length) {
+            setScreen("unpack");
+            window.history.replaceState(
+              window.history.state,
+              "",
+              unpackSectionUrl(window.location.pathname, window.location.search),
+            );
+          } else setScreen("start");
         }
         openSettings.current = false;
         setLoaded(true);
@@ -1744,6 +1770,8 @@ function CabinetPage() {
       if (typeof window !== "undefined") window.location.assign(ADMIN_AGENTS_PATH);
       return;
     }
+    // Старый экран «Ниша» больше не открывается: сразу «Распаковка».
+    if (next === "niche") next = "unpack";
     stopTimer();
     setScreen(next);
     if (typeof window === "undefined") return;
@@ -1752,7 +1780,6 @@ function CabinetPage() {
       next === "stats" ||
       next === "unpack" ||
       next === "chat" ||
-      next === "niche" ||
       next === "keywords" ||
       next === "socials"
         ? next
@@ -1810,8 +1837,7 @@ function CabinetPage() {
       return;
     }
     if (section === "niche") {
-      go("niche");
-      window.scrollTo({ top: 0 });
+      openUnpack();
       return;
     }
     if (section && SOCIAL_SECTIONS.includes(section)) {
@@ -1885,7 +1911,6 @@ function CabinetPage() {
       go("calendar", "calendar");
     } else if (id === "stats") go("stats");
     else if (id === "socials") go("socials");
-    else if (id === "direction") go("niche");
     else if (id === "keywords") go("keywords");
     else if (id === "subscription") {
       openSubscription();
@@ -2145,7 +2170,16 @@ function CabinetPage() {
       } else if (isMovedAdminSection(section)) {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
-      } else if (section) setScreen(section);
+      } else if (section) {
+        setScreen(section);
+        if (isLegacyNicheSectionParam(window.location.search)) {
+          window.history.replaceState(
+            window.history.state,
+            "",
+            unpackSectionUrl(window.location.pathname, window.location.search),
+          );
+        }
+      }
       else if (parseCalendarDay(window.location.search)) {
         // Старая ссылка на день календаря без ?section= - это день медиаплана.
         setLibraryTab("calendar");
@@ -2237,17 +2271,6 @@ function CabinetPage() {
       icon: Sparkles,
       active: screen === "unpack",
       onSelect: () => openUnpack(),
-      group: t.nav.settings,
-    },
-    {
-      id: "niche",
-      label: t.nav.direction,
-      icon: Compass,
-      active: screen === "niche",
-      onSelect: () => {
-        go("niche");
-        window.scrollTo({ top: 0 });
-      },
       group: t.nav.settings,
     },
     {
@@ -2528,7 +2551,7 @@ function CabinetPage() {
                           <NicheLine
                             nicheLabel={nicheLabel}
                             hasNiche={Boolean(brief.niche)}
-                            onOpenNiche={() => go("niche")}
+                            onOpenNiche={() => openUnpack()}
                           />
                         )}
                       {/* Продукты «Цеха»: сетка при входе, внутри продукта - переключатель с «Все продукты». */}
@@ -2556,7 +2579,7 @@ function CabinetPage() {
                             hasNiche={Boolean(brief.niche)}
                             selected={backingStore.selected}
                             demoRemaining={plan === "active" ? undefined : demoRemaining}
-                            onOpenNiche={() => go("niche")}
+                            onOpenNiche={() => openUnpack()}
                             onApply={(next) => {
                               setClips(next);
                               go("hooks");
@@ -3003,25 +3026,6 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}><StatsScreen load={loadStats} /></Suspense>
                       )}
 
-                      {loaded && screen === "niche" && (
-                        <Suspense fallback={<SectionLoading />}><NicheSection
-                          unpackPending={Boolean(unpackGate?.available && !unpackGate.done)}
-                          onUnpack={openUnpack}
-                          onSaved={(card) =>
-                            patchBrief({
-                              niche: card.niche,
-                              nicheSubtype: card.nicheSubtype,
-                              product: card.product,
-                              audience: card.audience,
-                              about: card.about,
-                              site: card.site,
-                              tone: card.tone,
-                              notes: card.notes,
-                            })
-                          }
-                        /></Suspense>
-                      )}
-
                       {loaded && screen === "keywords" && (
                         <div data-testid="keywords-section" className="mx-auto w-full max-w-[760px]">
                           <Suspense fallback={<SectionLoading />}><KeywordBotsScreen
@@ -3096,7 +3100,22 @@ function CabinetPage() {
                       {loaded && screen === "referral" && <ReferralScreen />}
 
                       {loaded && screen === "unpack" && (
-                        <Suspense fallback={<SectionLoading />}><AuthorUnpack onOpenStudio={() => openSection("start")} onOpenSubscription={openSubscription} /></Suspense>
+                        <Suspense fallback={<SectionLoading />}><AuthorUnpack
+                          onOpenStudio={() => openSection("start")}
+                          onOpenSubscription={openSubscription}
+                          onBriefSaved={(card) =>
+                            patchBrief({
+                              niche: card.niche,
+                              nicheSubtype: card.nicheSubtype,
+                              product: card.product,
+                              audience: card.audience,
+                              about: card.about,
+                              site: card.site,
+                              tone: card.tone,
+                              notes: card.notes,
+                            })
+                          }
+                        /></Suspense>
                       )}
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}

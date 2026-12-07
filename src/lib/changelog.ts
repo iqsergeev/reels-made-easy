@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.240",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Раздел «Ниша» убран: всё про тебя теперь в «Распаковке» - интервью, профиль и дополнительные данные (обращение, имя, сайт)",
+        "Старые ссылки на нишу открывают «Распаковку». В «Цехе» ссылка «Изменить профиль» ведёт туда же, а нового человека мы сразу приглашаем пройти интервью",
+        "Если данные о деле уже были заполнены вручную, хуки пишутся как раньше, а в «Распаковке» можно пройти интервью и поправить поля",
+      ],
+      en: [
+        "The Niche section is gone: everything about you now lives in Unpacking - the interview, your profile and extra details (how to address viewers, name, site)",
+        "Old niche links open Unpacking. In the Workshop, “Edit profile” goes there too, and new people are invited to the interview right away",
+        "If you already filled in your details by hand, hooks still use them, and in Unpacking you can take the interview and edit the fields",
+      ],
+    },
+  },
+  {
     version: "1.239",
     date: "2026-12-07",
     bullets: {
