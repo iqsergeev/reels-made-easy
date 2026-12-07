@@ -345,7 +345,7 @@ export function AssistantChat({
       className={cn(
         "min-w-0",
         start
-          ? "relative w-full rounded-[28px] border border-border bg-card/90 p-3 text-left shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur focus-within:border-foreground/30"
+          ? "relative w-full rounded-[28px] border border-border bg-background p-3 text-left shadow-[0_6px_24px_rgba(0,0,0,0.12)] focus-within:border-foreground/30"
           : "flex items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 shadow-sm focus-within:border-foreground/30",
       )}
       onSubmit={(e) => {
@@ -459,17 +459,8 @@ export function AssistantChat({
         {empty && (
           <section
             data-testid="assistant-start"
-            className="relative isolate row-start-2 mx-auto flex w-full min-w-0 flex-col items-center gap-5 py-4 text-center"
+            className="row-start-2 mx-auto flex w-full min-w-0 flex-col items-center gap-5 rounded-3xl bg-muted px-4 py-8 text-center sm:px-8 sm:py-10"
           >
-            <div
-              aria-hidden="true"
-              data-testid="assistant-glow"
-              className="pointer-events-none absolute left-1/2 top-[44%] -z-10 h-[300px] w-[88%] max-w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-90 blur-[56px]"
-              style={{
-                background:
-                  "radial-gradient(ellipse at center, var(--reel-regular) 0%, var(--reel-expert) 42%, transparent 70%)",
-              }}
-            />
             <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">{S.title}</h1>
             <p className="max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground">{S.subtitle}</p>
             {composer(true)}
@@ -491,7 +482,7 @@ export function AssistantChat({
               <button
                 type="button"
                 onClick={() => onOpenSection?.("unpack")}
-                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-[14px] font-medium backdrop-blur transition-colors hover:bg-muted"
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-[14px] font-medium transition-colors hover:bg-card"
               >
                 <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
                 {S.chipUnpack}
@@ -499,7 +490,7 @@ export function AssistantChat({
               <button
                 type="button"
                 onClick={() => onOpenSection?.("mediaplan")}
-                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-[14px] font-medium backdrop-blur transition-colors hover:bg-muted"
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background px-4 text-[14px] font-medium transition-colors hover:bg-card"
               >
                 <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
                 {S.chipCalendar}

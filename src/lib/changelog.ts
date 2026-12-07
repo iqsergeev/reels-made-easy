@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.273",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Стартовый экран «Чата» и карточка тарифа без фиолетового свечения: спокойный серый фон, как в остальном кабинете",
+      ],
+      en: [
+        "The Chat start screen and the plan card no longer have a purple glow: a calm gray background like the rest of the dashboard",
+      ],
+    },
+  },
+  {
     version: "1.272",
     date: "2026-12-07",
     bullets: {

@@ -35,14 +35,9 @@ export function PlanLimitCard({
       <section
         aria-label={p.aria}
         data-testid="plan-limit-card"
-        className="relative min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5"
+        className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card p-4 sm:p-5"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full opacity-40 blur-3xl"
-          style={{ background: "radial-gradient(circle, var(--reel-regular), var(--reel-expert) 60%, transparent 72%)" }}
-        />
-        <div className="relative">
+        <div>
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <h3 className="text-[18px] font-semibold leading-tight">{p.title}</h3>
             <span className="text-[14px] font-medium text-muted-foreground">{p.perMonth(price)}</span>
