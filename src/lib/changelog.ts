@@ -21,10 +21,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-07",
     bullets: {
       ru: [
-        "На главной появился блок про OKI: помощник во всех разделах, голос в «Чате» и «Распаковке», подсказки без давления",
+        "На главной появился блок про OKI: помощник во всех разделах, голос в «Чате» и «Распаковке», подсказки без давления. Рядом с блоком - персонаж OKI",
       ],
       en: [
-        "The home page now has a section about OKI: help in every section, voice in Chat and Unpacking, and hints without pressure",
+        "The home page now has a section about OKI: help in every section, voice in Chat and Unpacking, hints without pressure, and the OKI character beside the block",
       ],
     },
   },

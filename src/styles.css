@@ -659,3 +659,19 @@
 @media (prefers-reduced-motion: reduce) {
   .oki-landing-caret { animation: none; }
 }
+
+
+/* Аватар OKI на главной: лёгкое парение, без движения при reduced-motion. */
+.oki-landing-avatar {
+  box-shadow: 0 10px 28px -8px rgb(0 0 0 / 0.35);
+}
+.oki-landing-avatar-float {
+  animation: oki-landing-avatar-float 3.6s ease-in-out infinite;
+}
+@keyframes oki-landing-avatar-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oki-landing-avatar-float { animation: none; }
+}

@@ -1,10 +1,11 @@
 import { Wordmark } from "@/components/Wordmark";
+import { OKI_AVATAR } from "@/lib/author-unpack";
 import { useContent } from "@/lib/landing-content";
 
 /**
- * Блок про OKI на главной: помощник во всех разделах, голосовой диалог «скоро»
- * и мягкие подсказки. Справа (на телефоне - под текстом) макет экрана загрузки
- * с приветствием OKI.
+ * Блок про OKI на главной: помощник во всех разделах, голос в «Чате» и «Распаковке»,
+ * мягкие подсказки. Справа - персонаж OKI рядом с макетом экрана загрузки
+ * (на телефоне персонаж стоит над приветствием).
  */
 export function OkiSection() {
   const c = useContent();
@@ -36,13 +37,22 @@ export function OkiSection() {
           </ul>
         </div>
 
-        <figure className="mx-auto w-full min-w-0 max-w-sm">
-          <div className="overflow-hidden rounded-[2rem] border-4 border-border bg-ink px-6 py-16 text-center text-ink-foreground shadow-soft">
-            <Wordmark className="text-2xl text-ink-foreground sm:text-3xl" />
-            <p className="mx-auto mt-8 max-w-[22rem] text-base leading-snug text-ink-foreground/75">
-              {c.okiGreeting}
-              <span className="oki-landing-caret" aria-hidden="true" />
-            </p>
+        <figure className="mx-auto w-full min-w-0 max-w-sm md:max-w-none">
+          <div className="flex flex-col items-center gap-4 md:flex-row md:items-end md:justify-center md:gap-5">
+            <img
+              src={OKI_AVATAR}
+              alt={c.okiAvatarAlt}
+              width={192}
+              height={192}
+              className="oki-landing-avatar oki-landing-avatar-float size-24 shrink-0 rounded-3xl border border-border object-cover sm:size-28 md:size-40"
+            />
+            <div className="w-full min-w-0 overflow-hidden rounded-[2rem] border-4 border-border bg-ink px-6 py-12 text-center text-ink-foreground shadow-soft md:flex-1 md:py-16">
+              <Wordmark className="text-2xl text-ink-foreground sm:text-3xl" />
+              <p className="mx-auto mt-8 max-w-[22rem] text-base leading-snug text-ink-foreground/75">
+                {c.okiGreeting}
+                <span className="oki-landing-caret" aria-hidden="true" />
+              </p>
+            </div>
           </div>
           <figcaption className="mt-3 text-center text-sm text-muted-foreground">
             {c.okiGreetingCaption}

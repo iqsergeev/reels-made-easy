@@ -178,6 +178,7 @@ const ru = {
     "OKI - твой личный ассистент внутри xReels. Помогает во всех разделах: в «Чате», «Распаковке», «Цехе», «Библиотеке», «Медиаплане», «Статистике» и «Соцсетях». Отвечает на вопросы, подсказывает следующий шаг и пишет хуки и сценарии под тебя.",
   okiGreeting: "Я OKI. Помогу во всех разделах xReels - пиши мне, когда будет нужно",
   okiGreetingCaption: "Так OKI встречается с тобой на экране загрузки кабинета",
+  okiAvatarAlt: "OKI, ассистент xReels",
   okiItems: [
     {
       t: "Помогает везде",
@@ -546,6 +547,7 @@ const en: Content = {
     "OKI is your personal assistant inside xReels. It helps in every section: Chat, Unpacking, Workshop, Library, Media plan, Stats and Socials. It answers questions, suggests the next step and writes hooks and scripts for you.",
   okiGreeting: "I'm OKI. I'll help in every section of xReels - write to me when you need me",
   okiGreetingCaption: "This is how OKI greets you on the cabinet loading screen",
+  okiAvatarAlt: "OKI, the xReels assistant",
   okiItems: [
     {
       t: "Help everywhere",
