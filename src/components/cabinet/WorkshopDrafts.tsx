@@ -5,8 +5,8 @@ import { useServerFn } from "@tanstack/react-start";
 import {
   Bot,
   Check,
-  ChevronDown,
   Film,
+  FileText,
   Hammer,
   LoaderCircle,
   Minus,
@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -32,7 +33,6 @@ import {
 } from "@/lib/hook-text";
 import { SCENARIO_CAPTION_MAX } from "@/lib/scenario-reels";
 import { SCENARIO_TEXT_MAX, splitScenarioText } from "@/lib/scenario-samples";
-import { ScenarioTextOverlay } from "@/components/cabinet/ScenarioTextOverlay";
 import {
   getWorkshopScenario,
   makeScenarioDrafts,
@@ -40,7 +40,6 @@ import {
   setWorkshopScenario,
 } from "@/lib/scenario-samples.functions";
 import { generateHookPreview } from "@/lib/hook-preview.functions";
-import { HookStatText } from "./HookStatText";
 import type { ReachBacking } from "@/lib/reach-section.functions";
 import {
   addWorkshopDrafts,
@@ -181,7 +180,8 @@ export function WorkshopDrafts({
   const [phase, setPhase] = useState<"idle" | "writing" | "sending">("idle");
   /** Подложки, для которых пишутся тексты: сразу видны в списке как «Производится». */
   const [pendingPicks, setPendingPicks] = useState<ReachBacking[]>([]);
-  const [draftsOpen, setDraftsOpen] = useState(true);
+  /** Панель «Черновики» (1.297): открывается кнопкой в шаге 1, сама - после «Собрать предварительно ролики». */
+  const [draftsOpen, setDraftsOpen] = useState(false);
   /** Сколько черновиков только что сделано и ждут проверки текста (без автопринятия). */
   const [reviewNote, setReviewNote] = useState(0);
   const fillTries = useRef(0);
@@ -304,10 +304,7 @@ export function WorkshopDrafts({
         .filter((d) => d.status === "draft" && d.failed && draftReady(d))
         .map((d) => d.id);
       if (again.length) void runBuild(again);
-      else
-        document
-          .querySelector("[data-testid=workshop-step-3]")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else setDraftsOpen(true);
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retrySignal]);
@@ -350,7 +347,9 @@ export function WorkshopDrafts({
 
   /** Общая кнопка в «Текстах без сборки»: сначала дописываем правки открытых карточек, потом собираем все готовые. */
   const buildAllDrafts = async () => {
-    await Promise.all([...flushers.current.values()].map((flush) => flush().catch(() => undefined)));
+    await Promise.all(
+      [...flushers.current.values()].map((flush) => flush().catch(() => undefined)),
+    );
     let fresh = drafts ?? [];
     try {
       const res = await list();
@@ -427,7 +426,9 @@ export function WorkshopDrafts({
           contentType: b.contentType,
         })),
         brief: scenarioBriefInput(brief, lang),
-        ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound()) ? { allowUnbound: true } : {}),
+        ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
+          ? { allowUnbound: true }
+          : {}),
       },
     });
     if (!res.ok) return { error: res.error, drafts: [] };
@@ -449,15 +450,13 @@ export function WorkshopDrafts({
     }
     setReviewNote(fresh.length);
     setDraftsOpen(true);
-    window.setTimeout(() => {
-      const el = document.querySelector("[data-testid=workshop-step-3]");
-      if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 150);
   };
 
   /** «Подтвердить и собрать» у одного черновика: дописываем его правки и отправляем в сборку. */
   const buildOne = async (id: string) => {
-    await flushers.current.get(id)?.().catch(() => undefined);
+    await flushers.current
+      .get(id)?.()
+      .catch(() => undefined);
     setReviewNote(0);
     await runBuild([id]);
   };
@@ -562,7 +561,6 @@ export function WorkshopDrafts({
     setHookChoices(null);
   }, [pickedKey, scenarioPicked]);
   const failedDrafts = pending.some((d) => d.failed);
-  const showDrafts = draftsOpen || failedDrafts;
   const reels = useMemo(
     () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }),
     [drafts, batches, items, justApproved],
@@ -613,11 +611,7 @@ export function WorkshopDrafts({
           : f.pickHooks;
 
   return (
-    <section
-      className="min-w-0 max-w-[1100px]"
-      aria-label={f.title}
-      data-testid="workshop-drafts"
-    >
+    <section className="min-w-0 max-w-[1100px]" aria-label={f.title} data-testid="workshop-drafts">
       <ol className="min-w-0 space-y-3" aria-label={f.stepsAria}>
         <StepCard
           n={1}
@@ -626,9 +620,14 @@ export function WorkshopDrafts({
           testId="workshop-step-1"
           aside={selected.length > 0 ? f.selected(selected.length) : undefined}
         >
-          <p className="text-sm text-muted-foreground">{useAllBackings ? f.useAllBackingsHint : f.step1Hint}</p>
+          <p className="text-sm text-muted-foreground">
+            {useAllBackings ? f.useAllBackingsHint : f.step1Hint}
+          </p>
           {onUseAllBackings ? (
-            <label className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2" data-testid="workshop-use-all">
+            <label
+              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
+              data-testid="workshop-use-all"
+            >
               <Switch
                 checked={useAllBackings}
                 onCheckedChange={onUseAllBackings}
@@ -638,6 +637,43 @@ export function WorkshopDrafts({
               <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
             </label>
           ) : null}
+          {unbuilt.length > 0 && (
+            <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <Button
+                type="button"
+                variant="outline"
+                className={cn("h-11 min-w-0 gap-2", failedDrafts && "border-destructive/60")}
+                onClick={() => setDraftsOpen(true)}
+                aria-haspopup="dialog"
+                aria-label={f.draftsOpenAria(unbuilt.length, failedDrafts)}
+                data-testid="workshop-drafts-open"
+                data-failed={failedDrafts ? "true" : undefined}
+              >
+                <FileText aria-hidden="true" /> {f.draftsButton}
+                <span
+                  className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums text-foreground"
+                  data-testid="workshop-drafts-count"
+                >
+                  {unbuilt.length}
+                </span>
+                {failedDrafts && (
+                  <span
+                    className="size-2.5 shrink-0 rounded-full bg-destructive ring-2 ring-destructive/25"
+                    aria-hidden="true"
+                    data-testid="workshop-drafts-failed-dot"
+                  />
+                )}
+              </Button>
+              {failedDrafts && (
+                <span
+                  className="min-w-0 text-xs font-medium text-destructive"
+                  data-testid="workshop-drafts-failed"
+                >
+                  {f.draftsFailedMark}
+                </span>
+              )}
+            </div>
+          )}
           <div className="mt-3 min-w-0">{backingsSlot}</div>
         </StepCard>
 
@@ -696,7 +732,10 @@ export function WorkshopDrafts({
               data-testid="workshop-scenario-unpack"
             >
               {scenarioUnbound ? (
-                <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-scenario-unbound-note">
+                <p
+                  className="min-w-0 text-xs text-muted-foreground"
+                  data-testid="workshop-scenario-unbound-note"
+                >
                   {f.typeScenarioUnbound}
                 </p>
               ) : (
@@ -786,15 +825,17 @@ export function WorkshopDrafts({
               disabled={making}
               onPick={(path, index) =>
                 setHookChoices((cur) =>
-                  cur
-                    ? cur.map((c) => (c.path === path ? { ...c, picked: index } : c))
-                    : cur,
+                  cur ? cur.map((c) => (c.path === path ? { ...c, picked: index } : c)) : cur,
                 )
               }
             />
           ) : null}
           <p className="text-xs text-muted-foreground">
-            {selected.length === 0 && !making ? w.pickHint : autoAccept ? f.buildNoteAuto : f.buildNoteReview}
+            {selected.length === 0 && !making
+              ? w.pickHint
+              : autoAccept
+                ? f.buildNoteAuto
+                : f.buildNoteReview}
           </p>
           {makeError && (
             <p role="alert" className="mt-2 text-sm text-destructive">
@@ -802,7 +843,12 @@ export function WorkshopDrafts({
             </p>
           )}
           {error && (needPlan || isPlanLimitError(error)) ? (
-            <PlanErrorNote error={error} force={needPlan} className="mt-2" onOpenPlan={onOpenPlan} />
+            <PlanErrorNote
+              error={error}
+              force={needPlan}
+              className="mt-2"
+              onOpenPlan={onOpenPlan}
+            />
           ) : (
             error && (
               <p role="alert" className="mt-2 min-w-0 text-sm text-destructive">
@@ -818,72 +864,76 @@ export function WorkshopDrafts({
         </StepCard>
       </ol>
 
-      {unbuilt.length > 0 && (
-        <div
-          className="mt-6 min-w-0 scroll-mt-4 rounded-2xl border border-border bg-card"
-          data-testid="workshop-step-3"
+      <Sheet open={draftsOpen && unbuilt.length > 0} onOpenChange={setDraftsOpen}>
+        <SheetContent
+          side="right"
+          className="flex w-full max-w-full flex-col gap-0 p-0 sm:max-w-xl"
+          data-testid="workshop-drafts-sheet"
         >
-          <button
-            type="button"
-            className="flex min-h-12 w-full min-w-0 items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold"
-            aria-expanded={showDrafts}
-            onClick={() => setDraftsOpen((v) => !v)}
-            data-testid="workshop-drafts-toggle"
-          >
-            <span className="min-w-0">{f.draftsTitle(unbuilt.length)}</span>
-            <ChevronDown
-              className={cn("size-4 shrink-0 transition-transform", showDrafts && "rotate-180")}
-              aria-hidden="true"
-            />
-          </button>
-          {showDrafts && (
-            <div className="min-w-0 border-t border-border p-3 sm:p-4">
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-drafts-hint">
-                  {failedDrafts ? f.draftsHint : f.draftsReviewHint}
-                </p>
-              </div>
-              {unbuilt.some((d) => d.style === "scenario") &&
-                (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
-                  <p
-                    className="mt-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground"
-                    data-testid="workshop-drafts-niche-note"
-                  >
-                    {f.typeScenarioUnbound}
-                  </p>
-                )}
-              {reviewNote > 0 && !failedDrafts && (
+          <div className="min-w-0 border-b border-border px-4 pb-3 pt-4 pr-12">
+            <SheetTitle className="text-base font-semibold">
+              {f.draftsTitle(unbuilt.length)}
+            </SheetTitle>
+            <SheetDescription className="mt-1 text-xs" data-testid="workshop-drafts-hint">
+              {failedDrafts ? f.draftsHint : f.draftsReviewHint}
+            </SheetDescription>
+          </div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+            {unbuilt.some((d) => d.style === "scenario") &&
+              (scenarioUnbound || (scenarioDraft && !scenarioKit)) && (
                 <p
-                  className="mt-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"
-                  aria-live="polite"
-                  data-testid="workshop-review-note"
+                  className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground"
+                  data-testid="workshop-drafts-niche-note"
                 >
-                  {f.reviewNote(reviewNote)}
+                  {f.typeScenarioUnbound}
                 </p>
               )}
-              <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2">
-                {unbuilt.map((d) => (
-                  <li key={d.id} className="min-w-0">
-                    <DraftCard
-                      draft={d}
-                      backing={byPath.get(d.path)}
-                      brief={brief}
-                      busy={building !== null && building.includes(d.id)}
-                      filling={filling && d.autofillPending}
-                      registerFlush={registerFlush}
-                      onBuild={building !== null || making ? undefined : () => void buildOne(d.id)}
-                      onChange={(next) =>
-                        setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
-                      }
-                      onRemoved={() => setDrafts((cur) => (cur ?? []).filter((x) => x.id !== d.id))}
-                    />
-                  </li>
-                ))}
-              </ul>
+            {reviewNote > 0 && !failedDrafts && (
+              <p
+                className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"
+                aria-live="polite"
+                data-testid="workshop-review-note"
+              >
+                {f.reviewNote(reviewNote)}
+              </p>
+            )}
+            <ul className="grid min-w-0 gap-3">
+              {unbuilt.map((d) => (
+                <li key={d.id} className="min-w-0">
+                  <DraftCard
+                    draft={d}
+                    backing={byPath.get(d.path)}
+                    brief={brief}
+                    busy={building !== null && building.includes(d.id)}
+                    filling={filling && d.autofillPending}
+                    registerFlush={registerFlush}
+                    onBuild={building !== null || making ? undefined : () => void buildOne(d.id)}
+                    onChange={(next) =>
+                      setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
+                    }
+                    onRemoved={() => setDrafts((cur) => (cur ?? []).filter((x) => x.id !== d.id))}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+          {ready.length > 1 && (
+            <div className="min-w-0 border-t border-border px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
+              <Button
+                variant="hero"
+                size="xl"
+                className="h-12 w-full min-w-0 text-base"
+                disabled={building !== null || making}
+                onClick={() => void buildAllDrafts()}
+                data-testid="workshop-drafts-build-all"
+              >
+                {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
+                {f.confirmAll(ready.length)}
+              </Button>
             </div>
           )}
-        </div>
-      )}
+        </SheetContent>
+      </Sheet>
 
       {state === "load" && drafts === null && (
         <div className="mt-6 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 text-sm">
@@ -910,8 +960,12 @@ export function WorkshopDrafts({
               data-testid="workshop-auto-approve"
             >
               <label htmlFor="workshop-auto-approve-switch" className="min-w-0 cursor-pointer">
-                <span className="block text-[15px] font-semibold leading-tight">{f.autoApprove}</span>
-                <span className="mt-1 block text-[13px] text-muted-foreground">{f.autoApproveHint}</span>
+                <span className="block text-[15px] font-semibold leading-tight">
+                  {f.autoApprove}
+                </span>
+                <span className="mt-1 block text-[13px] text-muted-foreground">
+                  {f.autoApproveHint}
+                </span>
                 {autoError && (
                   <span role="alert" className="mt-1 block text-[13px] text-destructive">
                     {f.autoApproveError}
@@ -960,7 +1014,8 @@ export function WorkshopDrafts({
                 onClick={() => void buildAllDrafts()}
                 data-testid="workshop-build-all"
               >
-                {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />} {f.confirmAll(ready.length)}
+                {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
+                {f.confirmAll(ready.length)}
               </Button>
             )}
             {(ready.length === 0 || selected.length > 0 || making) && (
@@ -974,7 +1029,9 @@ export function WorkshopDrafts({
               >
                 {making ? <LoaderCircle className="animate-spin" /> : <Hammer />} {buildLabel}
                 {!making && pickedCount > 0 ? (
-                  <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">{pickedCount}</span>
+                  <span className="rounded-full bg-black/10 px-2 py-0.5 text-xs">
+                    {pickedCount}
+                  </span>
                 ) : null}
               </Button>
             )}
@@ -993,7 +1050,6 @@ function choicesMatch(choices: HookChoice[] | null, picked: readonly ReachBackin
   if (!choices || choices.length !== picked.length) return false;
   return choices.every((c, i) => c.path === picked[i]?.path && c.variants.length > 0);
 }
-
 
 /** Шаг потока: крупная карточка с номером; пройденный шаг - галочка вместо номера. */
 function StepCard({
@@ -1199,14 +1255,16 @@ function joinBlocks(blocks: readonly string[]): string {
     .join("\n\n");
 }
 
+/**
+ * Превью черновика - чистая подложка (1.297). Текст на видео сюда не накладываем: в черновике подложка и текст
+ * хранятся отдельно, текст правится в полях рядом и вшивается в ролик только при «Подтвердить и собрать».
+ */
 function DraftPreview({
   draft,
   backing,
-  text,
 }: {
   draft: WorkshopDraft;
   backing: ReachBacking | undefined;
-  text: string;
 }) {
   const w = useT().workshop;
   return (
@@ -1214,6 +1272,7 @@ function DraftPreview({
       className="relative aspect-[9/16] w-28 shrink-0 overflow-hidden rounded-md bg-muted sm:w-36"
       aria-label={w.previewAria(draft.name)}
       role="img"
+      data-testid="workshop-draft-preview"
     >
       {backing ? (
         <BackingThumb backing={backing} />
@@ -1222,13 +1281,6 @@ function DraftPreview({
           <Film className="size-6" aria-hidden="true" />
         </span>
       )}
-      {text && draft.style === "scenario" ? (
-        <ScenarioTextOverlay paragraphs={splitScenarioText(text)} />
-      ) : text ? (
-        <div className="absolute inset-x-1 top-1/2 -translate-y-1/2 overflow-hidden rounded bg-black/55 p-1 text-center text-[9px] font-semibold leading-tight text-white shadow-[0_1px_8px_rgba(0,0,0,0.85)] sm:text-[10px]">
-          <HookStatText text={hookForVideo(text)} />
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -1384,7 +1436,7 @@ function DraftCard({
       data-status={draft.status}
     >
       <div className="flex min-w-0 gap-3">
-        <DraftPreview draft={draft} backing={backing} text={writing ? w.writing : hook} />
+        <DraftPreview draft={draft} backing={backing} />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span
@@ -1415,7 +1467,10 @@ function DraftCard({
               <legend className="text-xs text-muted-foreground">{w.scenarioHookLabel}</legend>
               {blocks.map((b, i) => (
                 <div key={i} className="min-w-0">
-                  <label htmlFor={fieldId(`block-${i}`)} className="text-[11px] text-muted-foreground">
+                  <label
+                    htmlFor={fieldId(`block-${i}`)}
+                    className="text-[11px] text-muted-foreground"
+                  >
                     {f.blockLabel(i + 1)}
                   </label>
                   <Textarea
@@ -1425,7 +1480,9 @@ function DraftCard({
                     rows={3}
                     disabled={locked || writing}
                     onChange={(e) => {
-                      const next = blocks.map((x, j) => (j === i ? e.target.value.replace(/\s*\n\s*/g, " ") : x));
+                      const next = blocks.map((x, j) =>
+                        j === i ? e.target.value.replace(/\s*\n\s*/g, " ") : x,
+                      );
                       setBlocks(next);
                       setHook(joinBlocks(next));
                     }}

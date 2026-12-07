@@ -2086,7 +2086,10 @@ export const ru = {
     autoApproveError: "Не получилось сохранить. Попробуй ещё раз.",
     openLibrary: "Открыть «Библиотеку»",
     watchAria: (hook: string) => `Смотреть ролик: ${hook}`,
-    draftsTitle: (n: number) => `Черновики до сборки: ${n}`,
+    draftsTitle: (n: number) => `Черновики: ${n}`,
+    draftsButton: "Черновики",
+    draftsFailedMark: "Есть ошибка сборки",
+    draftsOpenAria: (n: number, failed: boolean) => `Черновики: ${n}${failed ? " - есть ошибка сборки" : ""}`,
     draftsHint: "Сборка не началась или не получилась - поправь текст и собери все вместе одной кнопкой.",
     draftsReviewHint:
       "Текст на видео вшивается при сборке. Поправь его здесь, потом нажми «Подтвердить и собрать» - ролик соберётся уже с твоим текстом.",

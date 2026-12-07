@@ -106,9 +106,11 @@ function wrap(
   );
 }
 
+/** «Черновики» (1.297) - кнопка в шаге 1, список открывается в панели. */
 async function openDrafts() {
-  const toggle = await screen.findByTestId("workshop-drafts-toggle");
-  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
+  const button = await screen.findByTestId("workshop-drafts-open");
+  if (!screen.queryByTestId("workshop-drafts-sheet")) fireEvent.click(button);
+  await screen.findByTestId("workshop-drafts-sheet");
 }
 
 describe("WorkshopDrafts", () => {
@@ -119,7 +121,9 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByRole("heading", { name: "Ролики в цехе" })).toBeNull();
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
-    expect(screen.getByTestId("workshop-step-2").textContent).toContain("Выбери, какие ролики собрать");
+    expect(screen.getByTestId("workshop-step-2").textContent).toContain(
+      "Выбери, какие ролики собрать",
+    );
     // Главная кнопка - в закреплённой снизу панели, а не внутри шага 3.
     const bar = screen.getByTestId("workshop-sticky-build");
     expect(bar.className).toContain("sticky");
@@ -127,9 +131,13 @@ describe("WorkshopDrafts", () => {
     expect(bar.className).toContain("safe-area-inset-bottom");
     expect(bar.className).not.toMatch(/violet|purple|fuchsia/);
     expect(bar.textContent).toContain("Подобрать хуки");
-    expect(screen.getByTestId("workshop-step-build").contains(screen.getByTestId("workshop-make"))).toBe(false);
+    expect(
+      screen.getByTestId("workshop-step-build").contains(screen.getByTestId("workshop-make")),
+    ).toBe(false);
     expect(screen.getByTestId("slot")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /Хуки-заголовки/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: /Хуки-заголовки/ }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
@@ -163,12 +171,18 @@ describe("WorkshopDrafts", () => {
     expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(3);
     expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
     expect(await screen.findByTestId("workshop-hook-variants")).toBeTruthy();
-    expect(screen.getByTestId("workshop-hook-variant-0-0").getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTestId("workshop-hook-variant-0-0").textContent).toContain("Сгенерированный хук");
+    expect(screen.getByTestId("workshop-hook-variant-0-0").getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    expect(screen.getByTestId("workshop-hook-variant-0-0").textContent).toContain(
+      "Сгенерированный хук",
+    );
     expect(screen.getByTestId("workshop-hook-variant-0-1").textContent).toContain("Второй хук");
     expect(screen.getByTestId("workshop-hook-variant-0-2").textContent).toContain("Третий хук");
     fireEvent.click(screen.getByTestId("workshop-hook-variant-0-1"));
-    expect(screen.getByTestId("workshop-hook-variant-0-1").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("workshop-hook-variant-0-1").getAttribute("aria-checked")).toBe(
+      "true",
+    );
     const confirm = screen.getByTestId("workshop-make");
     expect(confirm.textContent).toContain("Собрать предварительно ролики");
     fireEvent.click(confirm);
@@ -181,7 +195,10 @@ describe("WorkshopDrafts", () => {
     expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
     const hook = screen.getByLabelText("Текст на видео") as HTMLTextAreaElement;
     expect(hook.value).toBe("Второй хук");
-    api.updateWorkshopDraft.mockResolvedValue({ ok: true, draft: d({ hookText: "Мой хук", codeWord: "ДОСТУП" }) });
+    api.updateWorkshopDraft.mockResolvedValue({
+      ok: true,
+      draft: d({ hookText: "Мой хук", codeWord: "ДОСТУП" }),
+    });
     fireEvent.change(hook, { target: { value: "Мой хук" } });
     fireEvent.click(screen.getByTestId("workshop-build"));
     await waitFor(() =>
@@ -224,25 +241,68 @@ describe("WorkshopDrafts", () => {
     wrap(onQueued);
     await openDrafts();
     expect(await screen.findByText("Ещё не собран")).toBeTruthy();
-    expect((screen.getByLabelText("Текст на видео") as HTMLTextAreaElement).value).toBe("Три ошибки в рилсах");
+    expect((screen.getByLabelText("Текст на видео") as HTMLTextAreaElement).value).toBe(
+      "Три ошибки в рилсах",
+    );
     expect((screen.getByLabelText("Кодовое слово") as HTMLInputElement).value).toBe("ГАЙД");
-    expect((screen.getByLabelText("Что получит подписчик") as HTMLInputElement).value).toBe("чек-лист");
+    expect((screen.getByLabelText("Что получит подписчик") as HTMLInputElement).value).toBe(
+      "чек-лист",
+    );
     expect(screen.getByLabelText("Описание")).toBeTruthy();
     expect(screen.getByRole("img", { name: /Превью заготовки/ })).toBeTruthy();
     expect(screen.getByTestId("workshop-build").textContent).toContain("Подтвердить и собрать");
-    expect(screen.getByTestId("workshop-build-all").textContent).toContain("Подтвердить и собрать все (1)");
-    expect(screen.getByTestId("workshop-sticky-build").contains(screen.getByTestId("workshop-build-all"))).toBe(true);
+    expect(screen.getByTestId("workshop-build-all").textContent).toContain(
+      "Подтвердить и собрать все (1)",
+    );
+    expect(
+      screen
+        .getByTestId("workshop-sticky-build")
+        .contains(screen.getByTestId("workshop-build-all")),
+    ).toBe(true);
     fireEvent.click(screen.getByTestId("workshop-build-all"));
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
-    expect((await screen.findByTestId("workshop-reel")).getAttribute("data-stage")).toBe("producing");
+    expect((await screen.findByTestId("workshop-reel")).getAttribute("data-stage")).toBe(
+      "producing",
+    );
   });
 
-  it("a failed draft opens «Тексты без сборки» by itself", async () => {
+  it("a failed draft marks the «Черновики» button and is listed in the panel", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ failed: true })] });
     wrap();
-    expect(await screen.findByLabelText("Текст на видео")).toBeTruthy();
+    const button = await screen.findByTestId("workshop-drafts-open");
+    expect(button.getAttribute("data-failed")).toBe("true");
+    expect(screen.getByTestId("workshop-drafts-failed-dot")).toBeTruthy();
+    expect(screen.getByTestId("workshop-drafts-failed").textContent).toBe("Есть ошибка сборки");
+    expect(screen.queryByTestId("workshop-drafts-sheet")).toBeNull();
+    await openDrafts();
+    expect(screen.getByLabelText("Текст на видео")).toBeTruthy();
+  });
+
+  it("«Черновики» sits in step 1 with a counter; the panel lists drafts without text over the video", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      drafts: [d(), d({ id: "22222222-2222-4222-8222-222222222222", hookText: "Второй черновик" })],
+    });
+    wrap();
+    const button = await screen.findByTestId("workshop-drafts-open");
+    expect(screen.getByTestId("workshop-step-1").contains(button)).toBe(true);
+    expect(button.textContent).toContain("Черновики");
+    expect(screen.getByTestId("workshop-drafts-count").textContent).toBe("2");
+    expect(button.getAttribute("data-failed")).toBeNull();
+    expect(screen.queryByTestId("workshop-step-3")).toBeNull();
+    expect(screen.queryAllByTestId("workshop-draft")).toHaveLength(0);
+    await openDrafts();
+    expect(screen.getAllByTestId("workshop-draft")).toHaveLength(2);
+    expect(screen.getByText("Черновики: 2")).toBeTruthy();
+    for (const p of screen.getAllByTestId("workshop-draft-preview")) {
+      expect(p.textContent).toBe("");
+    }
+    expect(screen.getAllByTestId("workshop-build")).toHaveLength(2);
+    expect(screen.getByTestId("workshop-drafts-build-all").textContent).toContain(
+      "Подтвердить и собрать все (2)",
+    );
   });
 
   it("saves an edit on blur", async () => {
@@ -372,10 +432,18 @@ describe("WorkshopDrafts", () => {
 
   it("with «Автоматически принимать подложки без подтверждения» on, «Собрать» builds right away", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
-    api.getWorkshopScenario.mockImplementation(async () => ({ available: true, enabled: true, unpacked: true }));
+    api.getWorkshopScenario.mockImplementation(async () => ({
+      available: true,
+      enabled: true,
+      unpacked: true,
+    }));
     const story = d({ style: "scenario", hookText: "А.\n\nБ.\n\nВ…", codeWord: "", reward: "" });
     api.makeScenarioDrafts.mockResolvedValue({ ok: true, drafts: [story] });
-    api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 1, drafts: [{ ...story, status: "building", batchId: "b" }] });
+    api.buildWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      built: 1,
+      drafts: [{ ...story, status: "building", batchId: "b" }],
+    });
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { autoAccept: true });
     const make = await screen.findByTestId("workshop-make");
     await waitFor(() => expect(make.textContent).toContain("Подтвердить и собрать"));
@@ -389,8 +457,12 @@ describe("WorkshopDrafts", () => {
       ok: true,
       drafts: [d({ style: "scenario", hookText: "А.\n\nБ.\n\nВ…", codeWord: "", reward: "" })],
     });
-    api.updateWorkshopDraft.mockResolvedValue({ ok: true, draft: d({ style: "scenario", hookText: "А.\n\nНовый Б.\n\nВ…" }) });
+    api.updateWorkshopDraft.mockResolvedValue({
+      ok: true,
+      draft: d({ style: "scenario", hookText: "А.\n\nНовый Б.\n\nВ…" }),
+    });
     wrap();
+    await openDrafts();
     const second = (await screen.findByLabelText("Плашка 2 на видео")) as HTMLTextAreaElement;
     expect(second.value).toBe("Б.");
     fireEvent.change(second, { target: { value: "Новый\nБ." } });
@@ -410,7 +482,9 @@ describe("WorkshopDrafts", () => {
     wrap();
     await openDrafts();
     expect(await screen.findByTestId("workshop-scenario-badge")).toBeTruthy();
-    expect(screen.getByTestId("workshop-scenario-blocks").textContent).toContain("Текст на видео - 3 абзаца");
+    expect(screen.getByTestId("workshop-scenario-blocks").textContent).toContain(
+      "Текст на видео - 3 абзаца",
+    );
     expect(screen.getAllByTestId("workshop-scenario-block")).toHaveLength(3);
     expect(screen.queryByLabelText("Кодовое слово")).toBeNull();
   });
@@ -419,7 +493,11 @@ describe("WorkshopDrafts", () => {
   const builtFor = (n: number) => ({
     ok: true,
     drafts: Array.from({ length: n }, (_, i) =>
-      d({ id: `11111111-1111-4111-8111-11111111111${i}`, path: `u/${i}.mp4`, hookText: `Хук ${i}` }),
+      d({
+        id: `11111111-1111-4111-8111-11111111111${i}`,
+        path: `u/${i}.mp4`,
+        hookText: `Хук ${i}`,
+      }),
     ),
   });
 
@@ -469,7 +547,9 @@ describe("WorkshopDrafts", () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap(vi.fn(), vi.fn(), undefined, three, vi.fn(), { demoRemaining: 2 });
     expect((await screen.findByTestId("workshop-count-value")).textContent).toBe("2 из 2");
-    expect(screen.getByTestId("workshop-count").textContent).toContain("В демо осталось роликов: 2.");
+    expect(screen.getByTestId("workshop-count").textContent).toContain(
+      "В демо осталось роликов: 2.",
+    );
     cleanup();
     wrap(vi.fn(), vi.fn(), undefined, [backing]);
     await screen.findByTestId("workshop-make");
@@ -488,7 +568,10 @@ describe("WorkshopDrafts", () => {
   });
 
   it("a building draft keeps the busy flag on (batch build in progress)", async () => {
-    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ status: "building", batchId: "b" })] });
+    api.listWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      drafts: [d({ status: "building", batchId: "b" })],
+    });
     const onBusyChange = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [], vi.fn(), { onBusyChange });
     await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(true));

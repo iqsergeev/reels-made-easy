@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.300",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Цехе» черновики теперь за кнопкой «Черновики» в шаге 1 - со счётчиком и красной отметкой, если сборка не получилась. Список открывается в панели: там можно поправить текст, удалить черновик или «Подтвердить и собрать»",
+        "Превью черновика - чистая подложка без текста поверх: текст хранится отдельно и вшивается в ролик только при сборке",
+      ],
+      en: [
+        "Workshop drafts now sit behind a «Drafts» button in step 1 - with a counter and a red mark when a build failed. The list opens in a panel: edit the text, delete a draft or «Approve and build»",
+        "A draft preview shows the clean backing with no text on top: the text is kept separately and burned in only during the build",
+      ],
+    },
+  },
+  {
     version: "1.299",
     date: "2026-12-07",
     bullets: {

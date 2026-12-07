@@ -2102,7 +2102,10 @@ export const en: CabinetDict = {
     autoApproveError: "Couldn't save. Try again.",
     openLibrary: "Open «Library»",
     watchAria: (hook: string) => `Watch reel: ${hook}`,
-    draftsTitle: (n: number) => `Drafts before the build: ${n}`,
+    draftsTitle: (n: number) => `Drafts: ${n}`,
+    draftsButton: "Drafts",
+    draftsFailedMark: "A build failed",
+    draftsOpenAria: (n: number, failed: boolean) => `Drafts: ${n}${failed ? " - a build failed" : ""}`,
     draftsHint: "The build didn't start or failed - fix the text and build them all together with one button.",
     draftsReviewHint:
       "The on-video text is burned in during the build. Fix it here, then press «Approve and build» - the reel is built with your text.",
