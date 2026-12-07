@@ -110,10 +110,10 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     wrap({ initialTurns: [] });
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Хай" } });
     fireEvent.click(screen.getByTestId("assistant-send"));
-    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toContain("Привет"));
+    await waitFor(() => expect(screen.getByTestId("assistant-feed").textContent).toMatch(/Добр|На связи|Тут/));
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
+    expect(feed).not.toContain("Спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше. Начни");
     expect(feed).toContain("Цех");
-    expect(feed).toMatch(/распаковк/i);
     expect(feed).not.toMatch(/сначала сделай распаковку|потом отвечу на всё/i);
     expect(feed).not.toMatch(/[—–]/);
   });
@@ -123,17 +123,18 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(isGreeting("Привет!")).toBe(true);
     expect(isGreeting("Как собрать ролик?")).toBe(false);
     const hi = casualHelpText("Хай", { nicheEmpty: true });
-    expect(hi).toContain("Привет");
+    expect(hi).toMatch(/Добр|На связи|Тут/);
+    expect(hi).not.toContain("Спрашивай что угодно про платформу");
     expect(hi).toContain("(cabinet:studio)");
-    expect(hi).toContain("(cabinet:unpack)");
-    expect(hi).toMatch(/по желанию/);
+    // Распаковка в приветствии - только в части вариантов и всегда по желанию, без гейта.
+    if (hi.includes("аспаковк")) expect(hi).toMatch(/по желанию|в любой момент/);
     expect(hi).not.toMatch(/сначала сделай распаковку|потом отвечу|направление/i);
     expect(looksLikeUnpackGate("Сначала сделай распаковку - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
     expect(looksLikeUnpackGate("Начни с Цеха: загрузи видео.")).toBe(false);
     const rewritten = rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».");
     expect(rewritten).toContain("ниша");
     expect(rewritten).toContain("«Распаковка»");
-    expect(fallbackHelpText("Хай")).toContain("Привет");
+    expect(fallbackHelpText("Хай")).toMatch(/\(cabinet:(studio|unpack)\)/);
   });
 
   it("кабинет: главный экран - «Цех», чат - отдельный раздел, онбординг-чата нет", () => {
