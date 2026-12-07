@@ -16,6 +16,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.246",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Цехе» на каждую подложку подбираются 3 варианта хука-заголовка: выбираешь лучший и собираешь до 3 роликов за раз",
+        "Сценарные ролики открываются после «Распаковки», а тексты пишутся под твоё направление",
+      ],
+      en: [
+        "In the Workshop each clip gets 3 hook-headline options: you pick the best one and build up to 3 reels at a time",
+        "Story reels unlock after Unpacking, and the texts are written to match your direction",
+      ],
+    },
+  },
+  {
     version: "1.245",
     date: "2026-12-07",
     bullets: {

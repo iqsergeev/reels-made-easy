@@ -39,26 +39,31 @@ async function admin(): Promise<SupabaseClient> {
   return supabaseAdmin as unknown as SupabaseClient;
 }
 
-export type WorkshopScenarioState = { available: boolean; enabled: boolean };
+export type WorkshopScenarioState = { available: boolean; enabled: boolean; unpacked: boolean };
 
-/** Показывать ли галочку (активных образцов не меньше 5) и сохранённый выбор. */
+/** Сценарные открываются после подтверждённого профиля в «Распаковке»; образцы нужны, чтобы тексты можно было написать. */
 export const getWorkshopScenario = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<WorkshopScenarioState> => {
     try {
       const db = await admin();
       const { loadUsableSamples } = await import("./scenario-samples.server");
-      const [samples, profile] = await Promise.all([
+      const [samples, profile, author] = await Promise.all([
         loadUsableSamples(db),
         db.from("profiles").select("workshop_scenario").eq("user_id", context.userId).maybeSingle(),
+        import("./author-unpack.server")
+          .then((m) => m.loadConfirmedAuthorProfile(context.userId, db))
+          .catch(() => null),
       ]);
-      const available = samples.length >= SCENARIO_SAMPLES_MIN;
+      const unpacked = Boolean(author);
+      const samplesOk = samples.length >= SCENARIO_SAMPLES_MIN;
+      const available = unpacked && samplesOk;
       const enabled = Boolean(
         (profile.data as { workshop_scenario?: boolean } | null)?.workshop_scenario,
       );
-      return { available, enabled: available && enabled };
+      return { available, enabled: available && enabled, unpacked };
     } catch {
-      return { available: false, enabled: false };
+      return { available: false, enabled: false, unpacked: false };
     }
   });
 
@@ -135,6 +140,12 @@ export type ScenarioDraftsResult =
 
 const GENERATE_ERROR = "Не получилось написать сценарии. Попробуй ещё раз.";
 
+function unpackScenarioError(lang: "ru" | "en"): string {
+  return lang === "en"
+    ? "Go through Unpacking first - then the story texts will match your direction."
+    : "Сначала пройди «Распаковку» - тогда сценарные тексты подстроятся под твоё направление.";
+}
+
 /** «Сделать сценарные ролики»: на каждую подложку - 3 абзаца по образцам и описание. */
 export const makeScenarioDrafts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -151,6 +162,12 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
     const { requireUnpack } = await import("./unpack.server");
     const blocked = await requireUnpack(userId, data.brief.lang);
     if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
+    const author = await import("./author-unpack.server")
+      .then((m) => m.loadConfirmedAuthorProfile(userId))
+      .catch(() => null);
+    if (!author) {
+      return { ok: false, error: unpackScenarioError(data.brief.lang), unpackRequired: true };
+    }
     const db = await admin();
     const { count } = await db
       .from("workshop_drafts")

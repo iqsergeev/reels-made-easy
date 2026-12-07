@@ -175,6 +175,40 @@ export function buildChunks<T>(items: readonly T[], size: number = WORKSHOP_BUIL
 /** Сколько заготовок дописываем за один вызов генерации. */
 export const WORKSHOP_AUTOFILL_BATCH = 10;
 
+/** Сколько вариантов хука-заголовка показываем на одну подложку: человек выбирает один, ролик остаётся один. */
+export const HOOK_VARIANTS_PER_BACKING = 3;
+
+/**
+ * Режем общий список хуков на группы по подложкам.
+ * Без повторов, сначала по одному на каждую подложку, потом второй и третий вариант - чтобы при нехватке
+ * ни одна подложка не осталась пустой, пока есть хотя бы один уникальный хук.
+ */
+export function splitHookVariants(
+  hooks: readonly string[],
+  backingCount: number,
+  perBacking = HOOK_VARIANTS_PER_BACKING,
+): string[][] {
+  const unique: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of hooks) {
+    const hook = cleanHookText(raw);
+    if (!hook) continue;
+    const key = hook.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(hook);
+  }
+  const n = Math.max(0, backingCount);
+  const out: string[][] = Array.from({ length: n }, () => []);
+  let i = 0;
+  for (let round = 0; round < perBacking; round++) {
+    for (let b = 0; b < n && i < unique.length; b++) {
+      out[b]!.push(unique[i++]!);
+    }
+  }
+  return out;
+}
+
 export type DraftExtras = { codeWord: string; reward: string; caption: string };
 
 /** Описание без призыва: короткие тире, без хвостового «напиши слово», без хэштегов в конце. */

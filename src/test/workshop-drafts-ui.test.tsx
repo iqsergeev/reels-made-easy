@@ -117,41 +117,54 @@ describe("WorkshopDrafts", () => {
     expect(await screen.findByTestId("workshop-list-empty")).toBeTruthy();
     expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
     expect(screen.getByTestId("workshop-step-2").textContent).toContain("Выбери, какие ролики собрать");
-    expect(screen.getByTestId("workshop-step-build").textContent).toContain("Подтвердить и собрать");
+    expect(screen.getByTestId("workshop-step-build").textContent).toContain("Подобрать хуки");
     expect(screen.getByTestId("slot")).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Хуки-заголовки/ }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("«Собрать» writes texts for the ticked backings and sends them straight to the build", async () => {
+  it("«Подобрать хуки» shows 3 options, the first is selected, then «Собрать» builds one reel with the picked hook", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
-      hooks: ["Сгенерированный хук"],
+      hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
       codeWord: "ГАЙД",
       source: "ai",
     });
     api.addWorkshopDrafts.mockResolvedValue({
       ok: true,
-      drafts: [d({ hookText: "Сгенерированный хук", codeWord: "", reward: "", autofillPending: true })],
+      drafts: [d({ hookText: "Второй хук", codeWord: "", reward: "", autofillPending: true })],
     });
     api.fillWorkshopDrafts.mockResolvedValue({
       ok: true,
-      drafts: [d({ hookText: "Сгенерированный хук", codeWord: "ДОСТУП", reward: "чек-лист" })],
+      drafts: [d({ hookText: "Второй хук", codeWord: "ДОСТУП", reward: "чек-лист" })],
     });
     api.buildWorkshopDrafts.mockResolvedValue({
       ok: true,
       built: 1,
-      drafts: [d({ hookText: "Сгенерированный хук", status: "building", batchId: "b" })],
+      drafts: [d({ hookText: "Второй хук", status: "building", batchId: "b" })],
     });
     const onMade = vi.fn();
     const onQueued = vi.fn();
     wrap(onQueued, vi.fn(), undefined, [backing], onMade);
     const make = await screen.findByTestId("workshop-make");
-    expect(make.textContent).toContain("Подтвердить и собрать");
+    expect(make.textContent).toContain("Подобрать хуки");
     fireEvent.click(make);
+    await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalled());
+    expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(3);
+    expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("workshop-hook-variants")).toBeTruthy();
+    expect(screen.getByTestId("workshop-hook-variant-0-0").getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("workshop-hook-variant-0-0").textContent).toContain("Сгенерированный хук");
+    expect(screen.getByTestId("workshop-hook-variant-0-1").textContent).toContain("Второй хук");
+    expect(screen.getByTestId("workshop-hook-variant-0-2").textContent).toContain("Третий хук");
+    fireEvent.click(screen.getByTestId("workshop-hook-variant-0-1"));
+    expect(screen.getByTestId("workshop-hook-variant-0-1").getAttribute("aria-checked")).toBe("true");
+    const confirm = screen.getByTestId("workshop-make");
+    expect(confirm.textContent).toContain("Подтвердить и собрать");
+    fireEvent.click(confirm);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
-    expect(item).toMatchObject({ path: "u/a.mp4", hookText: "Сгенерированный хук", codeWord: "" });
+    expect(item).toMatchObject({ path: "u/a.mp4", hookText: "Второй хук", codeWord: "" });
     await waitFor(() => expect(api.fillWorkshopDrafts).toHaveBeenCalled());
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
@@ -273,15 +286,23 @@ describe("WorkshopDrafts", () => {
     expect(screen.getByText("Ещё не собран")).toBeTruthy();
   });
 
-  it("«Сценарные»: locked without samples, picks story drafts when available", async () => {
+  it("«Сценарные»: locked without unpack, with a link to «Распаковка»; available after unpack", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
-    wrap(vi.fn(), vi.fn(), undefined, [backing]);
+    const onOpenUnpack = vi.fn();
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onOpenUnpack });
     const locked = await screen.findByTestId("workshop-scenario-toggle");
     expect((locked as HTMLButtonElement).disabled).toBe(true);
-    expect(locked.textContent).toContain("Скоро откроется");
+    expect(locked.textContent).toContain("Сначала пройди «Распаковку»");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Распаковку");
+    fireEvent.click(screen.getByTestId("workshop-open-unpack"));
+    expect(onOpenUnpack).toHaveBeenCalled();
     cleanup();
 
-    api.getWorkshopScenario.mockImplementation(async () => ({ available: true, enabled: false }));
+    api.getWorkshopScenario.mockImplementation(async () => ({
+      available: true,
+      enabled: false,
+      unpacked: true,
+    }));
     const story = d({
       style: "scenario",
       hookText: "Абзац один.\n\nАбзац два.\n\nАбзац три…",
@@ -335,23 +356,38 @@ describe("WorkshopDrafts", () => {
 
   it("count picker: ticked clips set the maximum, the stepper lowers it, one run builds exactly that many", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
-    api.generateHookPreview.mockResolvedValue({ hooks: ["Х1", "Х2", "Х3"], codeWord: "ГАЙД", source: "ai" });
+    api.generateHookPreview.mockResolvedValue({
+      hooks: ["Х1", "Х2", "Х3", "Х4", "Х5", "Х6"],
+      codeWord: "ГАЙД",
+      source: "ai",
+    });
     api.addWorkshopDrafts.mockResolvedValue(builtFor(2));
     api.fillWorkshopDrafts.mockResolvedValue(builtFor(2));
     api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 2, drafts: [] });
     const onMade = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, three, onMade);
     expect((await screen.findByTestId("workshop-count-value")).textContent).toBe("3 из 3");
+    expect(screen.getByTestId("workshop-count").textContent).toContain(
+      "На каждую подложку - 3 варианта хука, выбери лучший. За раз - до 3 роликов.",
+    );
     expect((screen.getByTestId("workshop-count-inc") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId("workshop-count-dec"));
     expect(screen.getByTestId("workshop-count-value").textContent).toBe("2 из 3");
+    expect(screen.getByTestId("workshop-make").textContent).toContain("Подобрать хуки");
     expect(screen.getByTestId("workshop-make").textContent).toContain("2");
     fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalled());
+    expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(6);
+    expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
+    expect(await screen.findByTestId("workshop-hook-variants")).toBeTruthy();
+    expect(screen.getByTestId("workshop-hook-backing-0")).toBeTruthy();
+    expect(screen.getByTestId("workshop-hook-backing-1")).toBeTruthy();
+    expect(screen.queryByTestId("workshop-hook-backing-2")).toBeNull();
+    fireEvent.click(screen.getByTestId("workshop-make"));
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
-    expect(api.addWorkshopDrafts.mock.calls[0]![0].data.items.map((x: { path: string }) => x.path)).toEqual([
-      "u/0.mp4",
-      "u/1.mp4",
-    ]);
+    const items = api.addWorkshopDrafts.mock.calls[0]![0].data.items;
+    expect(items.map((x: { path: string }) => x.path)).toEqual(["u/0.mp4", "u/1.mp4"]);
+    expect(items.map((x: { hookText: string }) => x.hookText)).toEqual(["Х1", "Х2"]);
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledTimes(1));
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toHaveLength(2);
     await waitFor(() => expect(onMade).toHaveBeenCalledWith(["u/0.mp4", "u/1.mp4"]));
