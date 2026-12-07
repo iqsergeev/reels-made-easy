@@ -451,6 +451,12 @@ export const en: CabinetDict = {
 
   subscriptionPage: {
     title: "Subscription",
+    renewCard: {
+      title: "Extend your plan by a month",
+      button: "Extend plan",
+      note: "The month is added to your current end date - you can extend anytime.",
+      noteUntil: (date: string) => `The month is added to your current end date: your plan will run until ${date}.`,
+    },
   },
 
   onboard: {

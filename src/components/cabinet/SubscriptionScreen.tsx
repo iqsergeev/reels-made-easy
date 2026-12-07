@@ -21,6 +21,8 @@ export type SubscriptionScreenProps = {
   now?: Date;
   /** Встроен в «Социальные сети»: заголовок - h2, без отдельной страницы. */
   embedded?: boolean;
+  /** МАКЕТ: «Оплата и подписка» - «Продлить» у даты не дублируем, ниже своя карточка «Продлить тариф». */
+  hideInlineRenew?: boolean;
 };
 
 /**
@@ -52,7 +54,7 @@ export function SubscriptionScreen(p: SubscriptionScreenProps) {
             {p.subscriptionExpiresAt && (
               <SubscriptionUntil
                 expiresAt={p.subscriptionExpiresAt}
-                onRenew={p.onRenew}
+                onRenew={p.hideInlineRenew ? undefined : p.onRenew}
                 now={p.now}
                 className="mt-3"
               />
