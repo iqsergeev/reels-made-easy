@@ -103,11 +103,28 @@ function Landing() {
           Отступы оставляют место под закреплённое меню и нижнюю кнопку
           «Начать бесплатно», чтобы контент блока целиком влазил в видимую
           область, а следующий блок не выглядывал. */}
-      <section className="cinematic-hero px-5 text-center">
+      <section className="cinematic-hero px-5">
+        <img
+          src="/oki-hero.webp"
+          alt={c.heroAlt}
+          width={1672}
+          height={941}
+          fetchPriority="high"
+          decoding="async"
+          className="cinematic-hero-scene"
+        />
+        <div aria-hidden="true" className="cinematic-hero-shade" />
         <div className="hero-inner mx-auto max-w-6xl">
-          <p className="eyebrow">{c.eyebrow}</p>
-          <h1 className="mx-auto max-w-4xl font-display font-bold tracking-tight">{c.subtitle}</h1>
-          <HeroAutopilot />
+          <div className="hero-copy">
+            <p className="eyebrow">{c.eyebrow}</p>
+            <h1 className="font-display font-bold tracking-tight">{c.subtitle}</h1>
+            <HeroAutopilot />
+            <div className="hero-cta">
+              <Button asChild className="hero-start-btn">
+                <Link to="/register">{c.grabMagic}</Link>
+              </Button>
+            </div>
+          </div>
         </div>
       </section>
 
