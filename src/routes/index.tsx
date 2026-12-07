@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +73,13 @@ function Landing() {
   const c = useContent();
   const { lang } = useLang();
   const { forWho, steps, results, getItems, faq } = c;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute("data-landing", "");
+    return () => root.removeAttribute("data-landing");
+  }, []);
+
   return (
     <div className="cinematic-site min-h-svh overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: homeJsonLdScript(lang) }} />
@@ -99,10 +107,9 @@ function Landing() {
         </div>
       </header>
 
-      {/* На компьютере герой на всю стабильную svh. На телефоне высота по
-          содержимому: картинка OKI не грузится (только source от 640px).
-          Отступы оставляют место под закреплённое меню; нижняя кнопка
-          «Начать бесплатно» на широком экране учитывается padding-bottom. */}
+      {/* Герой всегда на всю стабильную svh. На телефоне картинка OKI не грузится
+          (только source от 640px). Сверху место под меню; снизу только безопасный
+          отступ, потому что плавающая кнопка на первом экране скрыта. */}
       <section className="cinematic-hero px-5">
         <picture className="cinematic-hero-picture">
           <source media="(min-width: 640px)" srcSet="/oki-hero.webp" type="image/webp" />
@@ -122,7 +129,7 @@ function Landing() {
             <h1 className="font-display font-bold tracking-tight">{c.subtitle}</h1>
             <HeroAutopilot />
             <div className="hero-cta">
-              <Button asChild className="hero-start-btn">
+              <Button asChild className="hero-start-btn" id="hero-start-button">
                 <Link to="/register">{c.grabMagic}</Link>
               </Button>
             </div>
@@ -130,16 +137,11 @@ function Landing() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-5 pb-8 pt-12">
-        <div className="mx-auto max-w-3xl text-center">
-          <h2 className="text-3xl font-bold leading-tight sm:text-4xl">{c.demoHeading}</h2>
-          <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-            {c.demoLead}
-          </p>
-        </div>
-      </section>
-
       <section className="assembly-screen" data-assembly-screen="1">
+        <div className="assembly-intro">
+          <h2>{c.demoHeading}</h2>
+          <p>{c.demoLead}</p>
+        </div>
         <AssemblyDemo />
       </section>
 
@@ -493,7 +495,7 @@ function Landing() {
         </Accordion>
       </section>
 
-      {/* Buy */}
+      {/* Финальный CTA прищёлкивается к началу экрана, подвал идёт следом без своего snap. */}
       <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16">
         <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
           <div className="min-w-0">

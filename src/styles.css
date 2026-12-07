@@ -242,6 +242,27 @@
 @media (min-width: 640px) {
   .cinematic-site { --landing-header-height: 4rem; }
 }
+/* Главная: пролистывание секций как на /presentation (CSS scroll-snap, proximity).
+   Скролл остаётся у документа, не во внутреннем fixed-контейнере: так в iPhone
+   Safari нет скачков и не ломается вертикальная прокрутка.
+   На весь экран тянем только герой, сборку и «Весь кабинет». Остальные блоки
+   своей высоты: короткие не оставляют пустоту, высокие (галерея, OKI, FAQ,
+   форма) не обрезаются. Подвал без snap - идёт следом за финальным CTA. */
+html[data-landing] {
+  scroll-snap-type: y proximity;
+  scroll-behavior: auto;
+}
+.cinematic-site > section:not(#buy) {
+  scroll-snap-align: start;
+  box-sizing: border-box;
+}
+.cinematic-site > #buy {
+  scroll-snap-align: start;
+  box-sizing: border-box;
+}
+.cinematic-site > footer {
+  scroll-snap-align: none;
+}
 .cinematic-hero {
   --foreground: oklch(0.97 0.004 80);
   --muted-foreground: oklch(0.84 0.007 260);
@@ -257,7 +278,8 @@
   /* Только маленькая вьюпорт-высота: динамическая растёт и сжимается вместе с панелью Safari и сдвигает всю страницу. */
   min-height: 100svh;
   padding-top: var(--landing-header-height);
-  padding-bottom: var(--landing-cta-height);
+  /* На первом экране плавающая кнопка скрыта: место под неё не резервируем, чтобы герой оставался по центру. */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 /* Сцена всегда тёмно-серебристая, поэтому и в светлой теме текст героя остаётся светлым. */
 :root[data-theme="light"] .cinematic-hero {
@@ -332,12 +354,12 @@
   background: #f3f3f3;
 }
 @media (max-width: 639px) {
-  /* Один блок - один экран: высота вьюпорта, текст и кнопка между шапкой и липкой панелью. */
+  /* Один блок - один экран: высота вьюпорта, текст и кнопка под шапкой. Плавающей кнопки на первом экране нет. */
   .cinematic-hero {
     justify-content: center;
     min-height: 100vh;
     min-height: 100svh;
-    padding-bottom: var(--landing-cta-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     background-color: #111214;
     background-image:
       radial-gradient(ellipse 130% 90% at 50% -20%, rgb(90 100 115 / 0.28), transparent 58%),
@@ -379,7 +401,15 @@
     margin-top: 1.75rem;
   }
 }
-.sticky-payment-bar { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.sticky-payment-bar {
+  padding-bottom: calc(8px + env(safe-area-inset-bottom));
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.sticky-payment-bar.is-hidden {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+}
 
 /* Блок сборки на главной: на весь экран, без рамки и боковых отступов. */
 .assembly-screen {
@@ -387,11 +417,47 @@
   width: 100%;
   max-width: 100%;
   min-height: 100svh;
+  height: 100svh;
+  max-height: 100svh;
   padding-top: var(--landing-header-height);
   padding-bottom: var(--landing-cta-height);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   overflow-x: hidden;
+}
+.assembly-screen .assembly-intro {
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0.35rem 1.25rem 0.4rem;
+  text-align: center;
+}
+.assembly-screen .assembly-intro h2 {
+  font-size: clamp(1.15rem, 1.6vw + 0.7rem, 1.85rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.assembly-screen .assembly-intro p {
+  margin: 0.3rem auto 0;
+  max-width: 40rem;
+  font-size: clamp(0.8rem, 0.4vw + 0.7rem, 0.95rem);
+  line-height: 1.35;
+  color: var(--muted-foreground);
+}
+@media (max-width: 639px) {
+  .assembly-screen .assembly-intro {
+    padding: 0.2rem 1rem 0.3rem;
+  }
+  .assembly-screen .assembly-intro h2 {
+    font-size: 1.15rem;
+  }
+  .assembly-screen .assembly-intro p {
+    font-size: 0.8rem;
+    line-height: 1.3;
+  }
 }
 .assembly-screen .assembly-demo {
   flex: 1 1 auto;

@@ -25,9 +25,9 @@ function Rich({ text }: { text: string }) {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Высота блока: ровно видимая область между закреплённой шапкой и кнопкой «Начать бесплатно». */
+/** Высота блока: один экран, контент между закреплённой шапкой и нижней кнопкой. */
 const TOUR_HEIGHT =
-  "h-[calc(100svh-var(--landing-header-height)-var(--landing-cta-height))] max-h-[calc(100svh-var(--landing-header-height)-var(--landing-cta-height))]";
+  "box-border h-[100svh] max-h-[100svh] min-h-[100svh] pt-[var(--landing-header-height)] pb-[var(--landing-cta-height)]";
 
 /**
  * Явная ширина телефона на компьютере: половина высоты контентной области (кадр 1/2), не меньше 8rem.
