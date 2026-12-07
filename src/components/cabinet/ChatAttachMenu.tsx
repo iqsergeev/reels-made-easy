@@ -285,7 +285,7 @@ export function ChatAttachMenu({
       ))}
       {(pending.length > 0 || error) && (
         <div
-          className="chat-attach-status pointer-events-none absolute bottom-full left-3 right-3 mb-2 flex flex-wrap gap-2"
+          className="chat-attach-status pointer-events-none order-first flex w-full basis-full flex-wrap gap-2 px-1 pb-1 pt-0.5"
           data-testid="chat-attach-status"
         >
           {pending.map((p) => (

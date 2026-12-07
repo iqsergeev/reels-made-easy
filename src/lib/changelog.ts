@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.318",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["«Чат»: карточки вложений и статус загрузки теперь внутри капсулы поля ввода и не закрывают текст над ней"],
+      en: ["Chat: attachment cards and upload status now sit inside the input capsule and no longer cover the text above it"],
+    },
+  },
+  {
     version: "1.317",
     date: "2026-12-07",
     bullets: {
