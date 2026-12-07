@@ -9,7 +9,6 @@ vi.mock("@/lib/cabinet.functions", () => ({ publishOutputs: vi.fn() }));
 vi.mock("@/lib/calendar-caption.functions", () => ({ saveCalendarReelCaption: vi.fn() }));
 
 import { BatchReady } from "@/components/cabinet/BatchReady";
-import { readySummary } from "@/lib/ready-summary";
 import { CalendarReelCard, type CalendarDeleteResult } from "@/components/cabinet/CalendarReelCard";
 import type { CabinetCalendarItem, CabinetOutput } from "@/lib/cabinet.functions";
 import { calendarDeleteBlock } from "@/lib/calendar-reel-delete";
@@ -98,13 +97,13 @@ describe("ready reels go to the calendar on their own", () => {
     expect(onNewBatch).toHaveBeenCalledTimes(1);
   });
 
-  it("reels without a slot get a message and a download, not a silent loss", () => {
+  it("reels without a slot keep their preview and «Сохранить», with no media plan message", () => {
     renderReady([out(1), out(2, null)]);
-    expect(screen.getByText(/1 ролик пока без даты/)).toBeInTheDocument();
+    expect(screen.queryByText(/пока без даты/)).toBeNull();
+    expect(screen.queryByText(/медиаплан занят/)).toBeNull();
     const links = screen.getAllByRole("link", { name: /Сохранить/ });
     expect(links).toHaveLength(1);
     expect(links[0]!.getAttribute("href")).toMatch(/^https:\/\/example\.test\/2\.mp4\?download=reel.*\.mp4$/);
-    expect(readySummary([out(1), out(2, null)]).unslotted.map((o) => o.id)).toEqual(["o2"]);
   });
 
   it("paid without Instagram: the line still says what is missing", () => {
@@ -122,8 +121,6 @@ describe("ready reels go to the calendar on their own", () => {
   it("new copy has no long dash", () => {
     const texts = [ru, en].flatMap((d) => [
       d.ready.addedToCalendar(5),
-      d.ready.noSlot(1),
-      d.ready.noSlot(3),
       d.ready.openCalendar,
       d.ready.calendarHint,
       d.ready.needInstagram,

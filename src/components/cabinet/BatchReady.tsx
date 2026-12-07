@@ -11,7 +11,6 @@ import { useT } from "@/lib/cabinet-i18n";
 import { type CabinetOutput } from "@/lib/cabinet.functions";
 import { type Plan } from "@/lib/plan";
 import { SOURCE_ACCEPT } from "@/lib/upload-queue";
-import { readySummary } from "@/lib/ready-summary";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 
 /**
@@ -108,7 +107,8 @@ export function BatchReady({
       </div>
     ) : null;
 
-  const summary = readySummary(outputs);
+  /** Ролики без слота в медиаплане: превью и «Сохранить» прямо здесь, чтобы не потерять. */
+  const unslotted = outputs.filter((o) => !o.scheduledFor);
 
   return (
     <>
@@ -131,17 +131,9 @@ export function BatchReady({
           {t.ready.noOutputs}
         </p>
       )}
-      {/* Ролики без даты (календарь занят на 90 вперёд) - важно не потерять: строка и превью со «Скачать». */}
-      {summary.unslotted.length > 0 && (
-        <p className="mt-6 max-w-[520px] text-sm leading-snug text-muted-foreground" role="status">
-          {t.ready.noSlot(summary.unslotted.length)}
-        </p>
-      )}
-
-      {/* Без слота (календарь заполнен на 90 роликов вперёд) — ролики не теряем: превью и «Скачать». */}
-      {summary.unslotted.length > 0 && (
-        <div className="mt-4 grid max-w-[520px] grid-cols-3 gap-2">
-          {summary.unslotted.map((o) => (
+      {unslotted.length > 0 && (
+        <div className="mt-6 grid max-w-[520px] grid-cols-3 gap-2" data-testid="ready-unslotted">
+          {unslotted.map((o) => (
             <div key={o.id} className="flex flex-col gap-1.5">
               <div className="relative aspect-[9/16] overflow-hidden rounded-md bg-muted">
                 {o.url ? (

@@ -2605,6 +2605,22 @@ function CabinetPage() {
                             batches={activeBatches}
                             statuses={batchStatuses}
                             failedOnly={workshopOn}
+                            autoApprove={!approvalPersistable || autoApproveOn}
+                            reviewPending={
+                              approvalPersistable
+                                ? calendarItems.filter(
+                                    (it) => it.approved === false && it.kind === "regular" && Boolean(it.url),
+                                  ).length
+                                : 0
+                            }
+                            onOpenReview={() => {
+                              if (screen !== "start" && screen !== "done") go("start");
+                              window.setTimeout(() => {
+                                const el = document.querySelector("[data-testid=workshop-list]");
+                                if (el && typeof el.scrollIntoView === "function")
+                                  el.scrollIntoView({ behavior: "smooth", block: "start" });
+                              }, 400);
+                            }}
                             onRetry={() => {
                               if (screen !== "start" && screen !== "done") go("start");
                               setBuildRetry((n) => n + 1);
@@ -2655,6 +2671,7 @@ function CabinetPage() {
                         <WorkshopDrafts
                           active={workshopOn}
                           onBusyChange={setWorkshopWorking}
+                          autoAccept={autopilotFlags.acceptBackings}
                           demoRemaining={plan === "active" ? undefined : demoRemaining}
                           backings={backingStore.backings}
                           backingsSlot={<SharedBackings store={backingStore} className="mb-0" />}

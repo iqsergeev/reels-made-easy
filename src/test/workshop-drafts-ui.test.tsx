@@ -107,7 +107,8 @@ function wrap(
 }
 
 async function openDrafts() {
-  fireEvent.click(await screen.findByTestId("workshop-drafts-toggle"));
+  const toggle = await screen.findByTestId("workshop-drafts-toggle");
+  if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
 }
 
 describe("WorkshopDrafts", () => {
@@ -124,7 +125,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("«Подобрать хуки» shows 3 options, the first is selected, then «Собрать» builds one reel with the picked hook", async () => {
+  it("«Подобрать хуки» shows 3 options, then «Сделать черновики» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
@@ -161,13 +162,30 @@ describe("WorkshopDrafts", () => {
     fireEvent.click(screen.getByTestId("workshop-hook-variant-0-1"));
     expect(screen.getByTestId("workshop-hook-variant-0-1").getAttribute("aria-checked")).toBe("true");
     const confirm = screen.getByTestId("workshop-make");
-    expect(confirm.textContent).toContain("Подтвердить и собрать");
+    expect(confirm.textContent).toContain("Сделать черновики");
     fireEvent.click(confirm);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
     expect(item).toMatchObject({ path: "u/a.mp4", hookText: "Второй хук", codeWord: "" });
     await waitFor(() => expect(api.fillWorkshopDrafts).toHaveBeenCalled());
+    // Сборки ещё нет: черновик открыт, текст на видео можно править.
+    expect(await screen.findByTestId("workshop-review-note")).toBeTruthy();
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    const hook = screen.getByLabelText("Текст на видео") as HTMLTextAreaElement;
+    expect(hook.value).toBe("Второй хук");
+    api.updateWorkshopDraft.mockResolvedValue({ ok: true, draft: d({ hookText: "Мой хук", codeWord: "ДОСТУП" }) });
+    fireEvent.change(hook, { target: { value: "Мой хук" } });
+    fireEvent.click(screen.getByTestId("workshop-build"));
+    await waitFor(() =>
+      expect(api.updateWorkshopDraft).toHaveBeenCalledWith({
+        data: expect.objectContaining({ id: d().id, hookText: "Мой хук" }),
+      }),
+    );
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
+    // Правка ушла в базу раньше, чем началась сборка.
+    expect(api.updateWorkshopDraft.mock.invocationCallOrder[0]!).toBeLessThan(
+      api.buildWorkshopDrafts.mock.invocationCallOrder[0]!,
+    );
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
     expect(onMade).toHaveBeenCalledWith(["u/a.mp4"]);
@@ -187,7 +205,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.getByText("Отметь подложки галочкой в шаге 1")).toBeTruthy();
   });
 
-  it("an unbuilt draft lives in «Тексты без сборки»: editable, one common button queues it (no per-card build button)", async () => {
+  it("an unbuilt draft lives in «Черновики до сборки»: editable, the common button queues it", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d()] });
     api.buildWorkshopDrafts.mockResolvedValue({
       ok: true,
@@ -203,7 +221,8 @@ describe("WorkshopDrafts", () => {
     expect((screen.getByLabelText("Что получит подписчик") as HTMLInputElement).value).toBe("чек-лист");
     expect(screen.getByLabelText("Описание")).toBeTruthy();
     expect(screen.getByRole("img", { name: /Превью заготовки/ })).toBeTruthy();
-    expect(screen.queryByTestId("workshop-build")).toBeNull();
+    expect(screen.getByTestId("workshop-build").textContent).toContain("Подтвердить и собрать");
+    expect(screen.getByTestId("workshop-build-all").textContent).toContain("Подтвердить и собрать все (1)");
     fireEvent.click(screen.getByTestId("workshop-build-all"));
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
@@ -333,7 +352,44 @@ describe("WorkshopDrafts", () => {
     expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
     expect(api.makeScenarioDrafts.mock.calls[0]![0].data.items[0].path).toBe("u/a.mp4");
     await waitFor(() => expect(onMade).toHaveBeenCalled());
+    // Без автопринятия сценарный черновик ждёт правки: три плашки как поля, сборки нет.
+    expect(await screen.findAllByTestId("workshop-scenario-block")).toHaveLength(3);
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [story] });
+    fireEvent.click(screen.getByTestId("workshop-build-all"));
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
+  });
+
+  it("with «Автоматически принимать подложки без подтверждения» on, «Собрать» builds right away", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.getWorkshopScenario.mockImplementation(async () => ({ available: true, enabled: true, unpacked: true }));
+    const story = d({ style: "scenario", hookText: "А.\n\nБ.\n\nВ…", codeWord: "", reward: "" });
+    api.makeScenarioDrafts.mockResolvedValue({ ok: true, drafts: [story] });
+    api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 1, drafts: [{ ...story, status: "building", batchId: "b" }] });
+    wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { autoAccept: true });
+    const make = await screen.findByTestId("workshop-make");
+    await waitFor(() => expect(make.textContent).toContain("Подтвердить и собрать"));
+    fireEvent.click(make);
+    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
+    expect(screen.queryByTestId("workshop-review-note")).toBeNull();
+  });
+
+  it("story text is edited plate by plate and saved as 3 paragraphs", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({
+      ok: true,
+      drafts: [d({ style: "scenario", hookText: "А.\n\nБ.\n\nВ…", codeWord: "", reward: "" })],
+    });
+    api.updateWorkshopDraft.mockResolvedValue({ ok: true, draft: d({ style: "scenario", hookText: "А.\n\nНовый Б.\n\nВ…" }) });
+    wrap();
+    const second = (await screen.findByLabelText("Плашка 2 на видео")) as HTMLTextAreaElement;
+    expect(second.value).toBe("Б.");
+    fireEvent.change(second, { target: { value: "Новый\nБ." } });
+    fireEvent.blur(second);
+    await waitFor(() =>
+      expect(api.updateWorkshopDraft).toHaveBeenCalledWith({
+        data: { id: d().id, hookText: "А.\n\nНовый Б.\n\nВ…" },
+      }),
+    );
   });
 
   it("story drafts keep their badge and 3-paragraph editor in «Тексты без сборки»", async () => {
@@ -344,7 +400,8 @@ describe("WorkshopDrafts", () => {
     wrap();
     await openDrafts();
     expect(await screen.findByTestId("workshop-scenario-badge")).toBeTruthy();
-    expect(screen.getByLabelText("Текст на видео - 3 абзаца")).toBeTruthy();
+    expect(screen.getByTestId("workshop-scenario-blocks").textContent).toContain("Текст на видео - 3 абзаца");
+    expect(screen.getAllByTestId("workshop-scenario-block")).toHaveLength(3);
     expect(screen.queryByLabelText("Кодовое слово")).toBeNull();
   });
 
@@ -390,6 +447,9 @@ describe("WorkshopDrafts", () => {
     const items = api.addWorkshopDrafts.mock.calls[0]![0].data.items;
     expect(items.map((x: { path: string }) => x.path)).toEqual(["u/0.mp4", "u/1.mp4"]);
     expect(items.map((x: { hookText: string }) => x.hookText)).toEqual(["Х1", "Х2"]);
+    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
+    api.listWorkshopDrafts.mockResolvedValue(builtFor(2));
+    fireEvent.click(await screen.findByTestId("workshop-build-all"));
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledTimes(1));
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toHaveLength(2);
     await waitFor(() => expect(onMade).toHaveBeenCalledWith(["u/0.mp4", "u/1.mp4"]));

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.278",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В «Цехе» сначала черновик: текст на видео - хук или каждую из трёх плашек сценарного ролика - можно поправить до сборки, описание тоже",
+        "Сборка начинается только после «Подтвердить и собрать» и берёт уже исправленный текст. С включённым «Автоматически принимать подложки без подтверждения» ролики собираются сразу, как раньше",
+        "Плашка готовой сборки зовёт проверить и подтвердить ролики, если они ждут в «Цехе», а про «Библиотеку» пишет, только когда ролики правда там. Убрали лишнюю строку про занятый медиаплан под готовыми роликами",
+      ],
+      en: [
+        "The Workshop now starts with a draft: the on-video text - the hook or each of the three plates of a story reel - and the description can be edited before the build",
+        "The build starts only after «Approve and build» and uses the edited text. With «Accept backings without approval» on, reels are built right away, as before",
+        "The finished-build banner asks you to check and approve reels waiting in the Workshop, and mentions the Library only when they are really there. The extra media plan line under finished reels is gone",
+      ],
+    },
+  },
+  {
     version: "1.277",
     date: "2026-12-07",
     bullets: {

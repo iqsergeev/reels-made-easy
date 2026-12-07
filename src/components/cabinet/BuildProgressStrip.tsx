@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Check, Library, LoaderCircle, RotateCcw, X } from "lucide-react";
+import { AlertCircle, Check, Library, ListChecks, LoaderCircle, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { CabinetBatch } from "@/lib/cabinet.functions";
 import { useT } from "@/lib/cabinet-i18n";
@@ -15,7 +15,8 @@ function batchTime(iso: string, locale: string) {
 /**
  * Сборка роликов идёт отдельно от работы в «Цехе»: компактная плашка сверху, а заготовки,
  * подложки и новые сборки остаются доступны. По реальным статусам партий: «в очереди» или «монтаж».
- * Сборка закончилась - строка «Готово» со ссылкой в «Библиотеку», сбой - понятная строка с «Повторить».
+ * Сборка закончилась: есть неподтверждённые ролики - «проверь и подтверди» с кнопкой к «Ждут проверки» в «Цехе»,
+ * всё подтверждено - «ролики в «Библиотеке»» со ссылкой туда. Сбой - понятная строка с «Повторить».
  */
 export function BuildProgressStrip({
   batches,
@@ -23,6 +24,9 @@ export function BuildProgressStrip({
   onOpenLibrary,
   onRetry,
   failedOnly = false,
+  reviewPending = 0,
+  autoApprove = true,
+  onOpenReview,
 }: {
   batches: readonly CabinetBatch[];
   /** Статусы последних партий (id → status): ушедшая из работы партия - «ready» или «failed». */
@@ -32,6 +36,12 @@ export function BuildProgressStrip({
   onRetry?: (() => void) | undefined;
   /** «Цех» 2.0: ход сборки и готовые ролики видны карточками в самом «Цехе», здесь - только строка сбоя. */
   failedOnly?: boolean;
+  /** Сколько собранных роликов ждут «Подтвердить» в «Цехе» (approved_at пустой). */
+  reviewPending?: number;
+  /** Автоподтверждение: готовое само уходит в «Библиотеку». Выключено - готовое ждёт проверки в «Цехе». */
+  autoApprove?: boolean;
+  /** Кнопка к списку «Ждут проверки» в «Цехе». */
+  onOpenReview?: (() => void) | undefined;
 }) {
   const t = useT();
   const s = t.buildStrip;
@@ -59,6 +69,8 @@ export function BuildProgressStrip({
   const rows = batches.slice(0, BUILD_STRIP_ROWS);
   const more = batches.length - rows.length;
   const reels = batches.reduce((n, b) => n + Math.max(1, b.sourceCount), 0);
+  // «В Библиотеке» - только когда ролики правда подтверждены; иначе зовём проверить их в «Цехе».
+  const toReview = reviewPending > 0 && Boolean(onOpenReview);
 
   return (
     <div
@@ -73,7 +85,7 @@ export function BuildProgressStrip({
             <LoaderCircle className="size-4 shrink-0 animate-spin text-brand" aria-hidden="true" />
             <span className="min-w-0 font-semibold">{s.title(reels)}</span>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">{s.note}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{autoApprove ? s.note : s.noteReview}</p>
           <ul className="mt-2 space-y-2">
             {rows.map((b, i) => {
               const position = batches.slice(0, i).filter((x) => x.status === "queued").length + 1;
@@ -155,18 +167,30 @@ export function BuildProgressStrip({
         >
           <span className="flex min-w-0 items-center gap-2">
             <Check className="size-4 shrink-0 text-brand" aria-hidden="true" />
-            <span className="min-w-0">{s.done(finished)}</span>
+            <span className="min-w-0">{toReview ? s.doneReview(finished) : s.done(finished)}</span>
           </span>
           <div className="flex shrink-0 gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1 sm:flex-none"
-              onClick={onOpenLibrary}
-              data-testid="build-strip-library"
-            >
-              <Library /> {s.openLibrary}
-            </Button>
+            {toReview ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                onClick={onOpenReview}
+                data-testid="build-strip-review"
+              >
+                <ListChecks /> {s.openReview(reviewPending)}
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 sm:flex-none"
+                onClick={onOpenLibrary}
+                data-testid="build-strip-library"
+              >
+                <Library /> {s.openLibrary}
+              </Button>
+            )}
             <Button variant="ghost" size="sm" aria-label={s.dismiss} onClick={() => setFinished(0)}>
               <X />
             </Button>
