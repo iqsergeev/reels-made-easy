@@ -42,6 +42,67 @@ function readServerSecret(name: string): string | undefined {
   return undefined;
 }
 
+export type OkiVoiceKeyPresence = {
+  present: boolean;
+  startsWithSk: boolean;
+  lengthBucket: "empty" | "short" | "ok";
+};
+
+function keyPresence(value: string | undefined): OkiVoiceKeyPresence {
+  const v = typeof value === "string" ? value.trim() : "";
+  return {
+    present: v.length > 0,
+    startsWithSk: v.startsWith("sk_"),
+    lengthBucket: v.length >= 20 ? "ok" : v.length > 0 ? "short" : "empty",
+  };
+}
+
+function peekProcessSecret(name: string): string | undefined {
+  const value = process.env[name];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function peekWorkerSecret(name: string): string | undefined {
+  const workerEnv = (globalThis as { __env__?: Record<string, unknown> }).__env__;
+  const value = workerEnv?.[name];
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function peekDenoSecret(name: string): string | undefined {
+  try {
+    const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
+    const value = deno?.env?.get?.(name);
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Только флаги наличия ключа, без значения. Временная диагностика, не для клиента. */
+export function inspectOkiVoiceKeySources(): {
+  process: OkiVoiceKeyPresence;
+  worker: OkiVoiceKeyPresence;
+  deno: OkiVoiceKeyPresence;
+  merged: OkiVoiceKeyPresence;
+  workerEnvPresent: boolean;
+  configured: boolean;
+} {
+  const name = "ELEVENLABS_API_KEY";
+  const fromProcess = peekProcessSecret(name);
+  const fromWorker = peekWorkerSecret(name);
+  const fromDeno = peekDenoSecret(name);
+  const merged = fromProcess ?? fromWorker ?? fromDeno;
+  const workerEnv = (globalThis as { __env__?: unknown }).__env__;
+  return {
+    process: keyPresence(fromProcess),
+    worker: keyPresence(fromWorker),
+    deno: keyPresence(fromDeno),
+    merged: keyPresence(merged),
+    workerEnvPresent: typeof workerEnv === "object" && workerEnv != null,
+    configured: Boolean(merged && merged.startsWith("sk_") && merged.length >= 20),
+  };
+}
+
 export function isOkiVoiceConfigured(): boolean {
   const key = readServerSecret("ELEVENLABS_API_KEY");
   return Boolean(key && key.startsWith("sk_") && key.length >= 20);
