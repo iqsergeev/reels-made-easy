@@ -9,6 +9,7 @@ import { parseAuthorProfile, parseScenarios } from "./author-unpack";
 import { sanitizeDashes } from "./hook-text";
 import {
   EMPTY_SALES_CONTEXT,
+  hasSalesResult,
   planFallbackText,
   salesContextFrom,
   salesFactsRu,
@@ -41,11 +42,19 @@ export async function loadSalesContext(userId: string): Promise<SalesContext> {
       (data as { subscription_status: string; subscription_expires_at: string | null } | null) ?? null,
     );
     if (paid) return { ...EMPTY_SALES_CONTEXT, known: true, userId, paid: true };
-    const res = await loadAuthorRow(userId, db);
+    const [res, reelsRes] = await Promise.all([
+      loadAuthorRow(userId, db),
+      db
+        .from("reel_batches")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("status", "ready"),
+    ]);
+    const reels = reelsRes.error ? 0 : (reelsRes.count ?? 0);
     const row = res?.row;
     const profile = row?.confirmed_at ? parseAuthorProfile(row.profile) : null;
     const scenarios = profile ? parseScenarios(row?.scenarios) : [];
-    return salesContextFrom({ userId, paid: false }, profile, scenarios);
+    return salesContextFrom({ userId, paid: false, reels }, profile, scenarios);
   } catch (e) {
     console.error("oki sales context failed", e instanceof Error ? e.message : "error");
     return { ...EMPTY_SALES_CONTEXT, userId };
@@ -57,6 +66,7 @@ export function salesStateLine(c: SalesContext): string {
   if (!c.known) return "тариф не удалось проверить - про платное не говори";
   if (c.paid) return "тариф: подписка активна - ничего не продавай";
   const parts = ["тариф: бесплатный"];
+  if (!hasSalesResult(c)) parts.push("OKI ещё ничего для него не сделал - про платное не заговаривай вообще");
   if (c.hasProfile) {
     parts.push("профиль из распаковки подтверждён");
     if (c.pain) parts.push(`боль клиента его словами: «${c.pain}»`);

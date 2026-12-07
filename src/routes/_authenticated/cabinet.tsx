@@ -233,6 +233,7 @@ const VideoCutsStudio = lazyNamed(() => import("@/components/cabinet/VideoCutsSt
 const AutopostCalendar = lazyNamed(() => import("@/components/cabinet/AutopostCalendar"), "AutopostCalendar");
 const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSettings"), "ProfileSettings");
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
+const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
 const LAZY_SECTIONS = [CabinetSettingsSheet, NicheSection, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
@@ -2503,6 +2504,17 @@ function CabinetPage() {
                           </Button>
                         </div>
                       )}
+                      {/* Первое знакомство: OKI пишет первым новому человеку (до первой сборки), один раз (1.238). */}
+                      {effectiveStudioKind === "regular" &&
+                        loaded &&
+                        screen === "start" &&
+                        !batch &&
+                        !latest &&
+                        activeBatches.length === 0 && (
+                          <Suspense fallback={null}>
+                            <OkiWelcomeGate onOpenSection={openChatSection} />
+                          </Suspense>
+                        )}
                       {/* Направление всегда в самом верху «Цеха» (вкладка роликов с заголовками), при любом состоянии. */}
                       {effectiveStudioKind === "regular" &&
                         loaded &&

@@ -7,7 +7,9 @@ import {
   SALES_INTERVAL_MS,
   SALES_SNOOZE_MS,
   canShowSales,
+  hasSalesResult,
   isPlanQuestion,
+  salesMade,
   markShown,
   parseSalesMemory,
   planFallbackText,
@@ -37,6 +39,7 @@ const ctx: SalesContext = {
   pain: "я лежу до трёх ночи и кручу мысли",
   hook: "Я не спал три ночи подряд",
   scenarios: 5,
+  reels: 0,
 };
 const T0 = 1_800_000_000_000;
 const POINTS: SalesPoint[] = ["profile", "scenarios", "chat", "limit"];
@@ -63,6 +66,7 @@ describe("мягкая продажа OKI: факты", () => {
     expect(guide).toContain("Правила мягкой продажи");
     expect(guide).toContain("Про платное сам не заговаривай");
     expect(guide).toContain("Никаких «купи»");
+    expect(guide).toContain("только после того, как ты уже что-то реально сделал");
     expect(guide).not.toContain("необязательный раздел для подписчиков");
   });
 });
@@ -76,6 +80,10 @@ describe("мягкая продажа OKI: тексты", () => {
       expect(text).not.toContain(OKI_PRICE);
       expect(text).not.toMatch(/\bвы\b|оформи/i);
       expect(text).toMatch(/\?$/);
+      if (point !== "limit") {
+        expect(text).toContain("Смотри, что я");
+        expect(text).toContain("нужна подписка");
+      }
     }
   });
 
@@ -155,7 +163,20 @@ describe("мягкая продажа OKI: частота", () => {
     const mem = snoozeSales(markShown(EMPTY_SALES_MEMORY, "profile", T0), T0);
     expect(canShowSales(ctx, mem, "limit", T0 + 1000)).toBe(true);
     expect(markShown(EMPTY_SALES_MEMORY, "limit", T0).lastShownAt).toBe(0);
-    expect(canShowSales({ ...ctx, hasProfile: false }, EMPTY_SALES_MEMORY, "chat", T0)).toBe(false);
+    expect(canShowSales({ ...ctx, hasProfile: false, scenarios: 0 }, EMPTY_SALES_MEMORY, "chat", T0)).toBe(false);
+  });
+
+  it("до первого результата OKI про платное молчит; первый результат - профиль, сценарии или ролик", () => {
+    const empty = { ...ctx, hasProfile: false, scenarios: 0, reels: 0 };
+    for (const p of ["profile", "scenarios", "chat"] as const) {
+      expect(canShowSales(empty, EMPTY_SALES_MEMORY, p, T0)).toBe(false);
+      expect(canShowSales({ ...empty, reels: 1 }, EMPTY_SALES_MEMORY, p, T0)).toBe(true);
+      expect(canShowSales({ ...empty, scenarios: 5 }, EMPTY_SALES_MEMORY, p, T0)).toBe(true);
+      expect(canShowSales({ ...empty, hasProfile: true }, EMPTY_SALES_MEMORY, p, T0)).toBe(true);
+    }
+    expect(hasSalesResult(empty)).toBe(false);
+    expect(salesMade({ ...empty, hasProfile: true, scenarios: 5, reels: 2 })).toBe("собрал твой профиль и пишу по нему хуки, написал 5 сценариев и помог собрать первые ролики");
+    expect(salesMade({ ...empty, scenarios: 2 })).toBe("написал 2 сценария");
   });
 
   it("повреждённая память - пустая", () => {
@@ -199,6 +220,11 @@ describe("карточка OKI: путь человека", () => {
     expect(screen.queryByTestId("oki-sales")).toBeNull();
   });
 
+  it("пока OKI ничего не сделал, карточки нет", () => {
+    renderCard({ ...ctx, hasProfile: false, scenarios: 0, reels: 0 }, "chat");
+    expect(screen.queryByTestId("oki-sales")).toBeNull();
+  });
+
   it("платному не показывается", () => {
     renderCard({ ...ctx, paid: true });
     expect(screen.queryByTestId("oki-sales")).toBeNull();
@@ -224,6 +250,6 @@ describe("карточка OKI: путь человека", () => {
         <OkiSalesCard point="scenarios" initialContext={ctx} />
       </LangProvider>,
     );
-    expect(screen.getByTestId("oki-sales-text").textContent).toMatch(/5 сценариев готовы/);
+    expect(screen.getByTestId("oki-sales-text").textContent).toMatch(/Снимать сценарии придётся самому/);
   });
 });

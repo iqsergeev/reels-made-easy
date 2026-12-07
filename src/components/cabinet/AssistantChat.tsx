@@ -25,6 +25,8 @@ import { VoiceDictationButton } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import { OkiSalesCard } from "./OkiSalesCard";
+import { OkiWelcome } from "./OkiWelcome";
+import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
 
 /** Ход разговора: сообщение человека и ответ помощника (сервер хранит их, перезагрузка не теряет). */
 export type AssistantTurn = {
@@ -84,7 +86,7 @@ export function AssistantChat({
   const readyRef = useRef(false);
   const [hint, setHint] = useState<ProactiveHint | null>(null);
   /** OKI сам зовёт на «Распаковку», пока профиль автора не подтверждён (1.235). */
-  const [oki, setOki] = useState<{ started: boolean } | null>(null);
+  const [oki, setOki] = useState<{ started: boolean; userId: string; welcome: boolean } | null>(null);
   /** Приглашение OKI и проактивная подсказка уже решили, показываться ли: только потом можно мягко говорить про платное. */
   const [okiReady, setOkiReady] = useState(false);
   const [hintReady, setHintReady] = useState(false);
@@ -94,7 +96,14 @@ export function AssistantChat({
     void Promise.resolve()
       .then(() => getAuthorUnpackBrief())
       .then((r) => {
-        if (alive && r?.show) setOki({ started: r.started });
+        if (!alive || !r?.show) return;
+        let mem = parseWelcome(null);
+        try {
+          mem = parseWelcome(window.localStorage.getItem(welcomeStorageKey(r.userId)));
+        } catch {
+          // Приватный режим: память только на эту вкладку.
+        }
+        setOki({ started: r.started, userId: r.userId, welcome: shouldWelcome(mem, r, Date.now()) });
       })
       .catch(() => {})
       .finally(() => {
@@ -267,14 +276,17 @@ export function AssistantChat({
         className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
         aria-live="polite"
       >
-        {oki && (
+        {oki && oki.welcome && (
+          <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
+        )}
+        {oki && !oki.welcome && (
           <div className="space-y-2" data-testid="assistant-oki">
             <div className="flex min-w-0 items-end gap-2">
               <img src={OKI_AVATAR} alt="OKI" width={32} height={32} className="size-8 shrink-0 rounded-full border border-border object-cover" />
               <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>
                 {oki.started
                   ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я начну писать хуки и сценарии прямо под тебя."
-                  : "Привет, я OKI! Давай за 5 минут познакомимся: я задам 7 простых вопросов о тебе и твоих клиентах, а потом сам напишу хуки и сценарии роликов под тебя."}
+                  : "Если захочешь, познакомимся: я задам 7 простых вопросов о тебе и твоих клиентах, а потом напишу хуки и сценарии роликов под тебя."}
               </div>
             </div>
             <div className="flex min-w-0 flex-wrap gap-2 pl-10">
@@ -296,11 +308,14 @@ export function AssistantChat({
             </div>
           </div>
         )}
-        <BotBubble>
-          <span data-testid="assistant-greeting">
-            <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
-          </span>
-        </BotBubble>
+        {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
+        {!oki && (
+          <BotBubble>
+            <span data-testid="assistant-greeting">
+              <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
+            </span>
+          </BotBubble>
+        )}
         {empty && (
           <div className="flex flex-wrap gap-2" role="group" aria-label={A.suggestionsLabel} data-testid="assistant-suggestions">
             {A.suggestions.map((s) => (

@@ -474,16 +474,18 @@ export const generateAuthorScenarios = createServerFn({ method: "POST" })
     }
   });
 
-/** Для «Чата»: показать приглашение OKI, пока профиль не подтверждён. Сбой - не показываем. */
+/** Для «Чата» и первого экрана: показать приглашение OKI, пока профиль не подтверждён. Сбой - не показываем. */
 export const getAuthorUnpackBrief = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ show: boolean; started: boolean }> => {
-    try {
-      const s = await server();
-      const res = await s.loadAuthorRow(context.userId);
-      if (!res) return { show: false, started: false };
-      return { show: !res.row?.confirmed_at, started: Boolean(res.row) };
-    } catch {
-      return { show: false, started: false };
-    }
-  });
+  .handler(
+    async ({ context }): Promise<{ show: boolean; started: boolean; userId: string }> => {
+      try {
+        const s = await server();
+        const res = await s.loadAuthorRow(context.userId);
+        if (!res) return { show: false, started: false, userId: context.userId };
+        return { show: !res.row?.confirmed_at, started: Boolean(res.row), userId: context.userId };
+      } catch {
+        return { show: false, started: false, userId: context.userId };
+      }
+    },
+  );
