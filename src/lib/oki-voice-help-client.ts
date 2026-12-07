@@ -14,6 +14,8 @@ type AskArgs = {
   turn?: { id: string; at: number; section?: string; keep?: boolean };
   voice?: boolean;
   autoPlayToken?: string;
+  /** Озвучивать ответ. По умолчанию - да, если вопрос голосовой. */
+  speak?: boolean;
 };
 
 /**
@@ -21,13 +23,14 @@ type AskArgs = {
  * Если поток недоступен - обычный быстрый голосовой запрос.
  */
 export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> {
+  const speak = args.speak ?? true;
   if (!args.voice) {
     return askCabinetHelp({
       data: { question: args.question, context: args.context as never, turn: args.turn },
     });
   }
   try {
-    const streamed = await streamVoiceHelp(args);
+    const streamed = await streamVoiceHelp(args, speak);
     if (streamed) return streamed;
   } catch {
     /* ниже запасной путь */
@@ -35,14 +38,14 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
   const res = await askCabinetHelp({
     data: { question: args.question, context: args.context as never, turn: args.turn, voice: true },
   });
-  if (res.ok && res.answer.kind === "text" && args.autoPlayToken) {
+  if (speak && res.ok && res.answer.kind === "text" && args.autoPlayToken) {
     markOkiAutoplayToken(args.autoPlayToken);
     void speakOkiText(res.answer.text);
   }
   return res;
 }
 
-async function streamVoiceHelp(args: AskArgs): Promise<HelpRes | null> {
+async function streamVoiceHelp(args: AskArgs, speak: boolean): Promise<HelpRes | null> {
   const headers = await authHeaders();
   okiLatencyMark("answer_sent");
   const res = await fetch("/api/oki-voice-answer", {
@@ -62,7 +65,7 @@ async function streamVoiceHelp(args: AskArgs): Promise<HelpRes | null> {
   let startedSpeech = false;
   let done: HelpRes | null = null;
   const maybeSpeak = (text: string) => {
-    if (startedSpeech || !text.trim()) return;
+    if (!speak || startedSpeech || !text.trim()) return;
     startedSpeech = true;
     okiLatencyMark("first_sentence");
     if (args.autoPlayToken) markOkiAutoplayToken(args.autoPlayToken);

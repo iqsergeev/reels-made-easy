@@ -19,6 +19,7 @@ import {
 } from "./oki-voice";
 import { resolveOkiVoiceId } from "./oki-voices";
 import { loadUserFeatures } from "./user-features";
+import { keepAlive } from "./keep-alive.server";
 
 function ttsUrl(voiceId?: string): string {
   const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
@@ -160,7 +161,19 @@ function todayRow(userId: string, prev: UsageRow | null): UsageRow {
 }
 
 
+const adminCache = new Map<string, { at: number; admin: Promise<boolean> }>();
+const ADMIN_TTL_MS = 10 * 60_000;
+
 async function isVoiceAdmin(userId: string): Promise<boolean> {
+  const hit = adminCache.get(userId);
+  if (hit && Date.now() - hit.at < ADMIN_TTL_MS) return hit.admin;
+  const admin = isVoiceAdminUncached(userId);
+  adminCache.set(userId, { at: Date.now(), admin });
+  if (adminCache.size > 500) adminCache.delete(adminCache.keys().next().value as string);
+  return admin;
+}
+
+async function isVoiceAdminUncached(userId: string): Promise<boolean> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     return (await loadUserFeatures(supabaseAdmin, userId)).admin;
@@ -191,11 +204,10 @@ export async function consumeTtsChars(
   chars: number,
   text?: string,
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
-  const prev = await loadUsage(userId);
+  const [prev, admin] = await Promise.all([loadUsage(userId), isVoiceAdmin(userId)]);
   const row = todayRow(userId, prev);
   const key = text ? ttsChargeKey(userId, row.day, text) : "";
   const alreadyCharged = Boolean(key && chargedTtsKeys.has(key));
-  const admin = await isVoiceAdmin(userId);
   const decision = allowDailyVoiceUse({
     admin,
     used: row.tts_chars,
@@ -206,7 +218,7 @@ export async function consumeTtsChars(
   if (decision === "limit") return { ok: false, reason: "limit" };
   if (decision === "replay") return { ok: true };
   row.tts_chars += chars;
-  await saveUsage(row);
+  keepAlive(saveUsage(row));
   if (key) rememberChargedTts(key);
   return { ok: true };
 }
@@ -214,9 +226,8 @@ export async function consumeTtsChars(
 export async function consumeSttCall(
   userId: string,
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
-  const prev = await loadUsage(userId);
+  const [prev, admin] = await Promise.all([loadUsage(userId), isVoiceAdmin(userId)]);
   const row = todayRow(userId, prev);
-  const admin = await isVoiceAdmin(userId);
   const decision = allowDailyVoiceUse({
     admin,
     used: row.stt_calls,
@@ -225,7 +236,7 @@ export async function consumeSttCall(
   });
   if (decision === "limit") return { ok: false, reason: "limit" };
   row.stt_calls += 1;
-  await saveUsage(row);
+  keepAlive(saveUsage(row));
   return { ok: true };
 }
 
