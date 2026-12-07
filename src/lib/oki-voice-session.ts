@@ -15,6 +15,8 @@ export type OkiVoiceTurn = {
   recording?: boolean;
 };
 
+export type OkiVoiceSource = "chat" | "unpack";
+
 export type OkiVoiceSession = {
   open: boolean;
   state: OkiCallState;
@@ -23,6 +25,7 @@ export type OkiVoiceSession = {
   settingsOpen: boolean;
   level: number;
   turns: OkiVoiceTurn[];
+  source: OkiVoiceSource;
 };
 
 const INITIAL: OkiVoiceSession = {
@@ -33,6 +36,7 @@ const INITIAL: OkiVoiceSession = {
   settingsOpen: false,
   level: 0,
   turns: [],
+  source: "chat",
 };
 
 let session: OkiVoiceSession = { ...INITIAL, turns: [] };
@@ -80,7 +84,7 @@ function patch(partial: Partial<OkiVoiceSession>) {
   emit();
 }
 
-export function startOkiVoiceSession(handler: (text: string) => void) {
+export function startOkiVoiceSession(handler: (text: string) => void, source: OkiVoiceSource = "chat") {
   onTranscript = handler;
   preview = null;
   session = {
@@ -91,6 +95,7 @@ export function startOkiVoiceSession(handler: (text: string) => void) {
     settingsOpen: false,
     level: 0,
     turns: [],
+    source,
   };
   emit();
 }

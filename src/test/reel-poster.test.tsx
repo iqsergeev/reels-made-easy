@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { POSTER_MAX_BYTES, parsePosterDataUrl, pixelsLookBlack, posterPath, posterSize } from "@/lib/reel-poster";
+import { POSTER_MAX_BYTES, nextPosterPath, parsePosterDataUrl, pixelsLookBlack, posterPath, posterSize } from "@/lib/reel-poster";
 import { ReadyReelPreview } from "@/components/cabinet/ReadyReelPreview";
 
 afterEach(cleanup);
@@ -23,6 +23,15 @@ describe("reel poster helpers", () => {
     expect(posterPath(U, O)).toBe(`${U}/${O}.jpg`);
     expect(posterPath("../x", O)).toBeNull();
     expect(posterPath(U, "nope")).toBeNull();
+  });
+
+  it("uses a new file name when replacing an existing cover, so caches keep the old black frame out", () => {
+    expect(nextPosterPath(U, O)).toBe(`${U}/${O}.jpg`);
+    expect(nextPosterPath(U, O, `${U}/${O}.jpg`)).toBe(`${U}/${O}-2.jpg`);
+    expect(nextPosterPath(U, O, `${U}/${O}-2.jpg`)).toBe(`${U}/${O}-3.jpg`);
+    const digits = "aaaaaaaa-bbbb-cccc-dddd-123456789012";
+    expect(nextPosterPath(U, digits, `${U}/${digits}.jpg`)).toBe(`${U}/${digits}-2.jpg`);
+    expect(nextPosterPath("../x", O)).toBeNull();
   });
 
   it("accepts only small real JPEGs", () => {
@@ -53,6 +62,14 @@ describe("pixelsLookBlack", () => {
       light[i + 3] = 255;
     }
     expect(pixelsLookBlack(light)).toBe(false);
+    const almostBlack = new Uint8ClampedArray(16 * 16 * 4);
+    for (let i = 0; i < almostBlack.length; i += 4) {
+      almostBlack[i] = 20;
+      almostBlack[i + 1] = 20;
+      almostBlack[i + 2] = 20;
+      almostBlack[i + 3] = 255;
+    }
+    expect(pixelsLookBlack(almostBlack)).toBe(true);
   });
 });
 
@@ -79,9 +96,11 @@ describe("ReadyReelPreview", () => {
     expect(video.getAttribute("crossorigin")).toBeNull();
     expect(video.getAttribute("src")).toContain("#t=");
     expect(video.className).toMatch(/animate-pulse/);
+    expect(video.className).toMatch(/opacity-0/);
     expect(container.querySelector("[data-reel-fallback]")?.textContent).toContain("Квартира нравится?");
     fireEvent.loadedData(video);
     expect(video.className).not.toMatch(/animate-pulse/);
+    expect(video.className).not.toMatch(/opacity-0/);
     expect(video).toHaveAttribute("data-loaded", "1");
     expect(container.querySelector("[data-reel-fallback]")).toBeNull();
   });

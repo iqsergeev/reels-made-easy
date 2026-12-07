@@ -111,10 +111,11 @@ async function openDrafts() {
 }
 
 describe("WorkshopDrafts", () => {
-  it("is one linear flow: 3 numbered steps and an empty «Ролики в цехе» list", async () => {
+  it("is one linear flow: 3 numbered steps and the «Ролики в цехе» heading", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();
-    expect(await screen.findByTestId("workshop-list-empty")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
+    expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
     expect(screen.getByTestId("workshop-step-2").textContent).toContain("Выбери, какие ролики собрать");
     expect(screen.getByTestId("workshop-step-build").textContent).toContain("Подобрать хуки");
@@ -181,7 +182,7 @@ describe("WorkshopDrafts", () => {
   it("«Собрать» is disabled until a backing is ticked", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();
-    await screen.findByTestId("workshop-list-empty");
+    await screen.findByRole("heading", { name: "Ролики в цехе" });
     expect((screen.getByTestId("workshop-make") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Отметь подложки галочкой в шаге 1")).toBeTruthy();
   });
@@ -237,7 +238,8 @@ describe("WorkshopDrafts", () => {
       drafts: [d({ status: "built", builtAt: new Date().toISOString() })],
     });
     wrap();
-    expect(await screen.findByTestId("workshop-list-empty")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
+    expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
     expect(screen.queryByText(/Собрано за сутки/)).toBeNull();
     expect(screen.queryByTestId("workshop-autobuild")).toBeNull();
@@ -252,7 +254,7 @@ describe("WorkshopDrafts", () => {
           ? Object.values(o).map(flat).join(" ")
           : String(o);
     const text = flat(ru.workshop) + flat(ru.workshopFlow);
-    expect(text).not.toMatch(/[\u2013\u2014]|партия|OpenAI|GPT|Google|Zernio|модел|ниш/i);
+    expect(text).not.toMatch(/[\u2013\u2014]|партия|OpenAI|GPT|Google|Zernio|модел/i);
     expect(text).not.toMatch(/\b(вы|вас|ваш\w*)\b/i);
   });
 

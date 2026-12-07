@@ -100,9 +100,12 @@ describe("WorkshopReelsList", () => {
     expect(onOpenLibrary).toHaveBeenCalled();
   });
 
-  it("empty list explains the three stages", () => {
+  it("empty list hides the explanation card and keeps the recent-library line when there is one", () => {
     wrap([]);
-    expect(screen.getByTestId("workshop-list-empty").textContent).toContain("после «Собрать»");
+    expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Ролики в цехе" })).toBeTruthy();
+    wrap([], { recentApproved: 2, onOpenLibrary: vi.fn() });
+    expect(screen.getByTestId("workshop-recent-approved").textContent).toContain("2");
   });
 
   it("filters hook and scenario reels of the same product and labels the scenario text", () => {

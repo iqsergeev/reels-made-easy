@@ -497,18 +497,20 @@ export function MediaPlan({
                   const planned = isInPlan(it, nowMs);
                   return (
                     <div key={it.id} className="relative aspect-[3/4] overflow-hidden bg-muted">
-                      {it.posterUrl ? (
+                      {it.url ? (
+                        <ReelPosterPreview
+                          outputId={it.id}
+                          src={it.url}
+                          posterUrl={it.posterUrl}
+                          controls={false}
+                          fallbackTitle={it.hook}
+                          className="absolute inset-0 size-full object-cover"
+                        />
+                      ) : it.posterUrl ? (
                         <img
                           src={it.posterUrl}
                           alt=""
                           loading="lazy"
-                          className="absolute inset-0 size-full object-cover"
-                        />
-                      ) : it.url ? (
-                        <ReelPosterPreview
-                          outputId={it.id}
-                          src={it.url}
-                          controls={false}
                           className="absolute inset-0 size-full object-cover"
                         />
                       ) : null}

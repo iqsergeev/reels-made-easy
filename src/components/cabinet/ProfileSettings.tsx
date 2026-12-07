@@ -107,21 +107,6 @@ export function ProfileSettings(p: ProfileSettingsProps) {
   return (
     <>
       <h1 className="text-[32px] leading-tight">{t.profile.title}</h1>
-      {p.autopilot?.available && (
-        <section
-          id={profileAnchor("autopilot")}
-          aria-label={t.backings.autopilot}
-          className="mt-5 max-w-[760px] scroll-mt-20 rounded-2xl border border-border bg-card p-4"
-          data-testid="profile-autopilot"
-        >
-          <AutopilotPanel
-            state={p.autopilot}
-            onToggle={p.autopilot.onToggle}
-            onUploadMore={p.autopilot.onUploadMore}
-            onOpenPlan={p.onOpenPlan}
-          />
-        </section>
-      )}
       <Lead>{t.profile.lead}</Lead>
 
       <div id={profileAnchor("niche")} className="mt-7 scroll-mt-20">

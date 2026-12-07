@@ -1220,6 +1220,9 @@ export const en: CabinetDict = {
       "Reels will be taken off the media plan publish queue. You can publish them yourself.",
     autopilotOffConfirmAction: "Turn off",
     autopilotOffConfirmCancel: "Cancel",
+    autopilotAcceptBackings: "Automatically accept backings without confirmation",
+    autopilotAutoPublish: "Automatically add to the calendar and socials without confirmation",
+    autopilotMenuAria: "Autopilot settings",
     autopilotMusic: {
       title: "Publishing autopilot music",
       trending: "Trending music",
@@ -2016,6 +2019,8 @@ export const en: CabinetDict = {
     stepsAria: "Build steps",
     step1Title: "Upload clips",
     step1Hint: "Tick the videos we should build reels from.",
+    useAllBackings: "Use all backings",
+    useAllBackingsHint: "OKI will build reels from every uploaded backing, without picking them by hand.",
     selected: (n: number) => `Selected: ${n}`,
     step2Title: "Choose which reels to build",
     typeAria: "Reel type",
@@ -2027,6 +2032,9 @@ export const en: CabinetDict = {
       "Go through Unpacking first - then the story texts will match your direction.",
     typeScenarioLater: "Story reels can't be built just yet. Try again a bit later.",
     toUnpack: "Go to Unpacking",
+    typeScenarioUnbound:
+      "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking.",
+    assembleUnbound: "Build story reels without unpacking",
     step3Title: "Build",
     build: "Approve and build",
     pickHooks: "Pick hooks",

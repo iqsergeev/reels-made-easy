@@ -111,12 +111,23 @@ export function readAutoplay(): boolean {
   }
 }
 
+const autoplayListeners = new Set<() => void>();
+
 export function writeAutoplay(on: boolean) {
   try {
     window.localStorage.setItem(OKI_VOICE_AUTOPLAY_KEY, on ? "1" : "0");
   } catch {
     /* приватный режим */
   }
+  for (const fn of autoplayListeners) fn();
+}
+
+/** Подписка на смену «Озвучивать ответы OKI», чтобы кнопки в панели и в настройках не расходились. */
+export function subscribeAutoplay(fn: () => void) {
+  autoplayListeners.add(fn);
+  return () => {
+    autoplayListeners.delete(fn);
+  };
 }
 
 export async function authHeaders(): Promise<HeadersInit> {

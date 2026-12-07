@@ -5,6 +5,8 @@ export const VIDEO_PREVIEW_TIME = 0.1;
 export const BACKING_POSTER_TIME = 0.5;
 /** Если кадр на 0.1 с ещё чёрный - пробуем этот момент. */
 export const VIDEO_PREVIEW_RETRY_TIME = 0.5;
+/** Моменты, с которых снимаем обложку: если ранний кадр чёрный (fade-in), берём следующий. */
+export const VIDEO_POSTER_TIMES = [0.1, 0.5, 1, 2] as const;
 
 /**
  * Appends `#t=0.1` to a video URL so a painted frame shows as a preview.

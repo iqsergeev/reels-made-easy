@@ -1,12 +1,13 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { POSTER_BUCKET, POSTER_MAX_BYTES, parsePosterDataUrl, posterPath } from "./reel-poster";
+import { POSTER_BUCKET, POSTER_MAX_BYTES, nextPosterPath, parsePosterDataUrl } from "./reel-poster";
 
 /**
  * Сохраняет превью готового ролика (0026). Кадр снимает браузер при первом показе ролика;
- * сервер проверяет, что ролик этого пользователя и превью ещё нет, кладёт JPEG в приватный
- * бакет reel-posters и записывает путь. Повторный вызов для того же ролика ничего не меняет.
+ * сервер проверяет, что ролик этого пользователя, кладёт JPEG в приватный бакет reel-posters
+ * и записывает путь. Если обложка уже была (например, чёрный кадр), пишем новый файл
+ * (uuid-2.jpg и дальше), чтобы кэш не показывал старый чёрный прямоугольник.
  */
 export const saveReelPoster = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -22,8 +23,6 @@ export const saveReelPoster = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const userId = context.userId;
     const bytes = parsePosterDataUrl(data.dataUrl);
-    const path = posterPath(userId, data.outputId);
-    if (!bytes || !path) return { ok: false as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: row, error } = await supabaseAdmin
       .from("reel_batch_outputs")
@@ -33,7 +32,8 @@ export const saveReelPoster = createServerFn({ method: "POST" })
     if (error || !row) return { ok: false as const };
     const batch = (row as unknown as { reel_batches: { user_id: string; status: string } | null }).reel_batches;
     if (!batch || batch.user_id !== userId || batch.status !== "ready") return { ok: false as const };
-    if (row.poster_path) return { ok: true as const, already: true };
+    const path = nextPosterPath(userId, data.outputId, row.poster_path);
+    if (!bytes || !path) return { ok: false as const };
     const up = await supabaseAdmin.storage
       .from(POSTER_BUCKET)
       .upload(path, bytes, { contentType: "image/jpeg", upsert: true, cacheControl: "31536000" });
@@ -44,8 +44,7 @@ export const saveReelPoster = createServerFn({ method: "POST" })
     const { error: updateError } = await supabaseAdmin
       .from("reel_batch_outputs")
       .update({ poster_path: path })
-      .eq("id", data.outputId)
-      .is("poster_path", null);
+      .eq("id", data.outputId);
     if (updateError) {
       console.error("poster save failed", updateError);
       return { ok: false as const };

@@ -4,11 +4,11 @@ import { useCallback } from "react";
 const sent = new Set<string>();
 
 /**
- * Сохранить превью ролика на сервере (0026): только если постера ещё нет.
+ * Сохранить превью ролика на сервере (0026).
+ * Вызывается, когда браузер снял хороший кадр: постера ещё не было или старый оказался чёрным.
  * Серверная функция грузится лениво - карточкам без нужды в сохранении она не нужна.
- * Возвращает обработчик для ReadyReelPreview.onPoster или undefined.
  */
-export function useReelPosterSaver(outputId: string | undefined, posterUrl: string | undefined) {
+export function useReelPosterSaver(outputId: string | undefined, _posterUrl?: string | undefined) {
   const handler = useCallback(
     (dataUrl: string) => {
       if (!outputId || sent.has(outputId)) return;
@@ -19,5 +19,5 @@ export function useReelPosterSaver(outputId: string | undefined, posterUrl: stri
     },
     [outputId],
   );
-  return outputId && !posterUrl ? handler : undefined;
+  return outputId ? handler : undefined;
 }

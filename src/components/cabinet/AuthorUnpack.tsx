@@ -841,7 +841,7 @@ export function AuthorUnpack({
             />
             <OkiAutoplayToggle variant="icon" />
             <VoiceDictationButton value={text} onChange={setText} compact />
-            <OkiTalkButton variant="icon" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
+            <OkiTalkButton variant="icon" source="unpack" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
             <button
               type="submit"
               aria-label={t.send}

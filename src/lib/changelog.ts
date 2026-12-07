@@ -17,6 +17,48 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.270",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Новый стартовый экран «Чата»: по центру xReels, поле ввода с примерами запросов, которые печатаются по буквам, кнопки «Закинь своё видео», «Пройти распаковку», «Открыть календарь» и плашка подписки. Прошлую переписку можно спрятать кнопкой «Новый чат»",
+        "Когда действие не входит в тариф или бесплатные подложки закончились, вместо красной ошибки показываем карточку тарифа: что откроет подписка и кнопка оплаты",
+      ],
+      en: [
+        "A new start screen for Chat: xReels in the center, an input with example prompts typed out letter by letter, buttons to drop your video, start unpacking and open the calendar, and a subscription card. Hide earlier messages with the New chat button",
+        "When an action is not in your plan or the free clips are used up, you see a plan card instead of a red error: what the subscription unlocks and a pay button",
+      ],
+    },
+  },
+  {
+    version: "1.269",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В разговоре с OKI панель как пилюля сверху: капля и волны по голосу, динамик, чат вниз под панелью, завершение с анимацией. Пока помощник выключен, ответы в рабочем чате не озвучиваются и кнопок-динамиков нет",
+        "В «Цехе» можно собрать сразу со всеми подложками, пустую карточку-пояснение убрали, а сценарные без распаковки OKI предлагает с пометкой, что они без привязки к нише",
+        "Автопилот открывается маленьким меню, как профиль: тумблер вкл/выкл и два пункта - принимать подложки и выкладывать в календарь и соцсеть без подтверждения",
+      ],
+      en: [
+        "The OKI call bar is a pill at the top: a drop and waves follow your voice, a speaker, chat opening downward, and a short hang-up animation. While the assistant is off, work-chat replies are not spoken and speaker buttons stay hidden",
+        "In the workshop you can build from every backing at once, the empty explanation card is gone, and OKI may offer story reels without unpacking - with a note that they are not tied to your niche",
+        "Autopilot opens a compact menu like the profile: an on/off switch and two flags - accept backings and add to the calendar and socials without confirmation",
+      ],
+    },
+  },
+  {
+    version: "1.268",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "В библиотеке у роликов сразу видна обложка: кадр видео, а не чёрный прямоугольник",
+      ],
+      en: [
+        "Library reels now show a cover right away: a video frame, not a black rectangle",
+      ],
+    },
+  },
+  {
     version: "1.267",
     date: "2026-12-07",
     bullets: {

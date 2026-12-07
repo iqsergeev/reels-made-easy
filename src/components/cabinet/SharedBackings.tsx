@@ -101,6 +101,9 @@ export type BackingLibrary = {
   /** Выбранные подложки по порядку выбора: из них «Создать видео» собирает ролики из галереи. */
   selectedPaths: string[];
   selected: ReachBacking[];
+  /** «Сделать со всеми подложками»: выбранными считаются все загруженные, без ручных галочек. */
+  useAllBackings: boolean;
+  setUseAllBackings: (on: boolean) => void;
   /** Главная подложка: первая выбранная или «Последняя» - по умолчанию для охватных. */
   primary: ReachBacking | null;
   toggle: (path: string) => void;
@@ -146,6 +149,26 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
   const [library, setLibrary] = useState(false);
   const [backings, setBackings] = useState<ReachBacking[]>([]);
   const [selectedPaths, setSelectedPaths] = useState<string[]>([]);
+  const [useAllBackings, setUseAllState] = useState(false);
+  useEffect(() => {
+    try {
+      setUseAllState(window.localStorage.getItem("xreels:use-all-backings") === "1");
+    } catch {
+      /* ignore */
+    }
+  }, []);
+  const setUseAllBackings = useCallback((on: boolean) => {
+    setUseAllState(on);
+    try {
+      window.localStorage.setItem("xreels:use-all-backings", on ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+    if (on) {
+      touched.current = true;
+      setSelectedPaths(backingsRef.current.map((b) => b.path));
+    }
+  }, []);
   const touched = useRef(false);
   const userId = useRef<string | null>(null);
   const backingsRef = useRef<ReachBacking[]>([]);
@@ -372,7 +395,8 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
   }, []);
 
   const byPath = new Map(backings.map((b) => [b.path, b]));
-  const selected = selectedPaths.map((p) => byPath.get(p)).filter((b): b is ReachBacking => Boolean(b));
+  const effectivePaths = useAllBackings ? backings.map((b) => b.path) : selectedPaths;
+  const selected = effectivePaths.map((p) => byPath.get(p)).filter((b): b is ReachBacking => Boolean(b));
   const primary = selected[0] ?? backings.find((b) => b.path === lastUsedBackingPath(backings)) ?? backings[0] ?? null;
   const dismissInterrupted = useCallback(() => setInterrupted([]), []);
   return {
@@ -380,10 +404,12 @@ export function useBackingLibrary(enabled: boolean, opts?: { lang?: "ru" | "en" 
     failed,
     library,
     backings,
-    selectedPaths,
+    selectedPaths: useAllBackings ? backings.map((b) => b.path) : selectedPaths,
     selected,
+    useAllBackings,
+    setUseAllBackings,
     primary,
-    toggle,
+    toggle: useAllBackings ? () => undefined : toggle,
     reload,
     upload,
     remove,

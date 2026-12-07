@@ -202,7 +202,8 @@ describe("голос OKI в чате", () => {
     voiceStatus.mockResolvedValue({ available: true });
     wrap({ initialTurns: [] });
     expect(await screen.findByTestId("oki-talk")).toBeTruthy();
-    expect(screen.getByTestId("oki-autoplay")).toBeTruthy();
+    expect(screen.queryByTestId("oki-autoplay")).toBeNull();
+    expect(screen.queryByTestId("oki-speak")).toBeNull();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
     expect(all).not.toMatch(/elevenlabs|zernio/i);
   });
