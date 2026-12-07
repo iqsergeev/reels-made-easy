@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowUp, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { ArrowUp, CalendarDays, Plus, ScanSearch, Upload, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
@@ -32,6 +32,23 @@ import { OkiWelcome } from "./OkiWelcome";
 import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcome";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { lastVisitedSection } from "@/lib/oki-feedback";
+import { PlanLimitCard } from "./PlanLimitCard";
+import { planLimitReason } from "@/lib/plan-limit";
+import { useTypingPlaceholder } from "@/lib/typing-placeholder";
+import { useLang } from "@/lib/i18n";
+import { getPayMethod } from "@/lib/lava-methods";
+import { DEMO_VIDEOS } from "@/lib/demo-limit";
+
+const SINCE_KEY = "xreels-chat-since";
+
+function readSince(): number {
+  try {
+    const n = Number(window.localStorage.getItem(SINCE_KEY));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** Ход разговора: сообщение человека и ответ помощника (сервер хранит их, перезагрузка не теряет). */
 export type AssistantTurn = {
@@ -89,6 +106,7 @@ export function AssistantChat({
   onReady,
   initialTurns,
   initialProactive,
+  plan,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -97,10 +115,17 @@ export function AssistantChat({
   initialTurns?: AssistantTurn[];
   /** Тесты: состояние для проактивной подсказки без сервера (null - без подсказки). */
   initialProactive?: ChatProactiveState;
+  /** Тариф: плашка подписки на стартовом экране - только без активной подписки. */
+  plan?: "active" | "demo" | undefined;
 }) {
   const t = useT();
+  const { lang } = useLang();
   const A = t.assistantChat;
-  const [turns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
+  const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
+  /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
+  const [since, setSince] = useState(readSince);
+  const turns = useMemo(() => (since ? allTurns.filter((x) => x.at >= since) : allTurns), [allTurns, since]);
+  const [focused, setFocused] = useState(false);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
@@ -298,15 +323,210 @@ export function AssistantChat({
 
 
   const empty = turns.length === 0;
+  const S = A.start;
+  const animating = empty && !focused && !text;
+  const typed = useTypingPlaceholder(S.examples, animating);
+  const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(/ /g, "\u00a0");
+  const startNewChat = () => {
+    const now = Date.now();
+    setSince(now);
+    setFocused(false);
+    setText("");
+    try {
+      window.localStorage.setItem(SINCE_KEY, String(now));
+    } catch {
+      // Без localStorage - только до перезагрузки.
+    }
+  };
+
+  const composer = (start: boolean) => (
+    <form
+      data-testid={start ? "assistant-start-form" : undefined}
+      className={cn(
+        "min-w-0",
+        start
+          ? "relative w-full rounded-[28px] border border-border bg-card/90 p-3 text-left shadow-[0_8px_40px_rgba(0,0,0,0.35)] backdrop-blur focus-within:border-foreground/30"
+          : "flex items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 shadow-sm focus-within:border-foreground/30",
+      )}
+      onSubmit={(e) => {
+        e.preventDefault();
+        send();
+      }}
+    >
+      <div className={cn("relative min-w-0", !start && "flex-1")}>
+        <textarea
+          ref={inputRef}
+          data-testid="assistant-input"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            resizeComposerInput(e.currentTarget);
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onKeyDown={onKey}
+          rows={1}
+          maxLength={MAX_LEN}
+          placeholder={start && animating ? "" : A.placeholder}
+          aria-label={A.placeholder}
+          className={cn(
+            "min-w-0 resize-none overflow-y-auto bg-transparent text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground",
+            start ? "block max-h-32 min-h-[68px] w-full px-2 py-2" : "max-h-32 min-h-11 w-full py-2.5",
+          )}
+        />
+        {start && animating && (
+          <span
+            aria-hidden="true"
+            data-testid="assistant-typing"
+            className="pointer-events-none absolute inset-x-2 top-2 block overflow-hidden break-words text-[16px] leading-snug text-muted-foreground"
+          >
+            {typed}
+            <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">&nbsp;</span>
+          </span>
+        )}
+      </div>
+      {start ? (
+        <div className="mt-1 flex min-w-0 items-center gap-1">
+          <button
+            type="button"
+            data-testid="assistant-start-plus"
+            aria-label={S.plus}
+            title={S.plus}
+            onClick={() => onOpenSection?.("studio")}
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-foreground transition-colors hover:bg-muted"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+          </button>
+          <div className="ml-auto flex min-w-0 items-center gap-0.5">
+            <OkiAutoplayToggle variant="icon" />
+            <VoiceDictationButton value={text} onChange={setText} compact />
+            <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
+            <button
+              type="submit"
+              aria-label={A.send}
+              data-testid="assistant-send"
+              disabled={busy || !text.trim()}
+              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ArrowUp className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <OkiAutoplayToggle variant="icon" />
+          <VoiceDictationButton value={text} onChange={setText} compact />
+          <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
+          <button
+            type="submit"
+            aria-label={A.send}
+            data-testid="assistant-send"
+            disabled={busy || !text.trim()}
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            <ArrowUp className="size-4" aria-hidden="true" />
+          </button>
+        </>
+      )}
+    </form>
+  );
 
   return (
-    <div className="mx-auto flex h-full min-h-0 w-full max-w-[680px] flex-1 flex-col" data-testid="assistant-chat">
+    <div
+      className={cn("mx-auto flex h-full min-h-0 w-full flex-1 flex-col", empty ? "max-w-[860px]" : "max-w-[680px]")}
+      data-testid="assistant-chat"
+    >
+      {!empty && (
+        <div className="flex shrink-0 justify-end px-4 pt-2">
+          <button
+            type="button"
+            data-testid="assistant-new-chat"
+            onClick={startNewChat}
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <Plus className="size-3.5" aria-hidden="true" />
+            {A.newChat}
+          </button>
+        </div>
+      )}
       <div
         ref={feedRef}
         data-testid="assistant-feed"
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4"
         aria-live="polite"
       >
+        <div className={cn("w-full min-w-0 space-y-4", empty && "my-auto")}>
+        {empty && (
+          <section
+            data-testid="assistant-start"
+            className="relative isolate mx-auto flex w-full min-w-0 flex-col items-center gap-5 py-4 text-center"
+          >
+            <div
+              aria-hidden="true"
+              data-testid="assistant-glow"
+              className="pointer-events-none absolute left-1/2 top-[44%] -z-10 h-[340px] w-full max-w-[820px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-90 blur-[60px]"
+              style={{
+                background:
+                  "radial-gradient(ellipse at center, var(--reel-regular) 0%, var(--reel-expert) 42%, transparent 70%)",
+              }}
+            />
+            <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">{S.title}</h1>
+            <p className="max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground">{S.subtitle}</p>
+            {composer(true)}
+            <div
+              className="flex w-full min-w-0 flex-wrap justify-center gap-2"
+              role="group"
+              aria-label={S.chipsLabel}
+              data-testid="assistant-start-chips"
+            >
+              <button
+                type="button"
+                data-testid="assistant-start-video"
+                onClick={() => onOpenSection?.("studio")}
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full bg-foreground px-4 text-[14px] font-semibold text-background transition-opacity hover:opacity-90"
+              >
+                <Upload className="size-4 shrink-0" aria-hidden="true" />
+                {S.chipVideo}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenSection?.("unpack")}
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-[14px] font-medium backdrop-blur transition-colors hover:bg-muted"
+              >
+                <ScanSearch className="size-4 shrink-0" aria-hidden="true" />
+                {S.chipUnpack}
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenSection?.("mediaplan")}
+                className="inline-flex min-h-10 max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-background/60 px-4 text-[14px] font-medium backdrop-blur transition-colors hover:bg-muted"
+              >
+                <CalendarDays className="size-4 shrink-0" aria-hidden="true" />
+                {S.chipCalendar}
+              </button>
+            </div>
+            {plan === "demo" && (
+              <div
+                data-testid="assistant-start-plan"
+                className="mt-1 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black px-4 py-3 text-left text-white"
+              >
+                <div className="min-w-0">
+                  <p className="text-[14px] font-semibold leading-snug">{S.planTitle(price)}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-white/60">{S.planText(DEMO_VIDEOS)}</p>
+                </div>
+                <button
+                  type="button"
+                  data-testid="assistant-start-plan-pay"
+                  onClick={() => onOpenSection?.("subscription")}
+                  className="inline-flex h-10 shrink-0 cursor-pointer items-center rounded-full bg-white px-4 text-[14px] font-semibold text-black transition-opacity hover:opacity-90"
+                >
+                  {S.planButton}
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+        <div className="mx-auto w-full min-w-0 max-w-[640px] space-y-4">
         {oki && oki.welcome && (
           <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
         )}
@@ -340,42 +560,34 @@ export function AssistantChat({
           </div>
         )}
         {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
-        {!oki && (
+        {!oki && !empty && (
           <BotBubble speech={A.greeting}>
             <span data-testid="assistant-greeting">
               <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
             </span>
           </BotBubble>
         )}
-        {empty && (
-          <div className="flex flex-wrap gap-2" role="group" aria-label={A.suggestionsLabel} data-testid="assistant-suggestions">
-            {A.suggestions.map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => send(s)}
-                disabled={busy}
-                className="min-h-10 max-w-full cursor-pointer rounded-full border border-border bg-background px-3.5 py-1.5 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
         {turns.map((turn) => (
           <div key={turn.id} className="space-y-2" data-testid="assistant-turn">
             <UserBubble>{turn.user}</UserBubble>
             {turn.answer ? (
               <>
-                <BotBubble
-                  speech={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
-                  autoPlayToken={turn.id}
-                >
-                  <ChatSectionText
-                    text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
-                    onOpen={onOpenSection}
+                {turn.answer.kind !== "cards" && planLimitReason(turn.answer.text) ? (
+                  <PlanLimitCard
+                    reason={planLimitReason(turn.answer.text) ?? "plan"}
+                    onOpenPlan={() => onOpenSection?.("subscription")}
                   />
-                </BotBubble>
+                ) : (
+                  <BotBubble
+                    speech={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                    autoPlayToken={turn.id}
+                  >
+                    <ChatSectionText
+                      text={turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text}
+                      onOpen={onOpenSection}
+                    />
+                  </BotBubble>
+                )}
                 {turn.answer.kind === "cards" && (
                   <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
                 )}
@@ -461,47 +673,17 @@ export function AssistantChat({
         {!initialTurns && okiReady && hintReady && !oki && !hint && !turns.some((x) => x.pending) && (
           <OkiFeedbackCard point="chat" section={lastVisitedSection()} />
         )}
+        </div>
+        </div>
       </div>
-      <div
-        data-testid="assistant-composer"
-        className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
-      >
-        <form
-          className="flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 shadow-sm focus-within:border-foreground/30"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send();
-          }}
+      {!empty && (
+        <div
+          data-testid="assistant-composer"
+          className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
         >
-          <textarea
-            ref={inputRef}
-            data-testid="assistant-input"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              resizeComposerInput(e.currentTarget);
-            }}
-            onKeyDown={onKey}
-            rows={1}
-            maxLength={MAX_LEN}
-            placeholder={A.placeholder}
-            aria-label={A.placeholder}
-            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
-          />
-          <OkiAutoplayToggle variant="icon" />
-          <VoiceDictationButton value={text} onChange={setText} compact />
-          <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
-          <button
-            type="submit"
-            aria-label={A.send}
-            data-testid="assistant-send"
-            disabled={busy || !text.trim()}
-            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-          >
-            <ArrowUp className="size-4" aria-hidden="true" />
-          </button>
-        </form>
-      </div>
+          {composer(false)}
+        </div>
+      )}
       <OkiVoiceBar />
     </div>
   );

@@ -6,6 +6,8 @@
  * 3) Сценарии - 5 роликов «говорящая голова» с хуками, заголовком, описанием и проверкой законов удержания.
  * Логика - src/lib/author-unpack*.ts.
  */
+import { PlanLimitCard } from "./PlanLimitCard";
+import { isPlanLimitError } from "@/lib/plan-limit";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp, Check, Copy, LoaderCircle, Lock, Pencil, RotateCcw, Sparkles } from "lucide-react";
@@ -490,7 +492,10 @@ export function AuthorUnpack({
         </p>
       )}
 
-      {error && (
+      {error && isPlanLimitError(error) && (
+        <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-4" />
+      )}
+      {error && !isPlanLimitError(error) && (
         <div
           className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
           role="alert"

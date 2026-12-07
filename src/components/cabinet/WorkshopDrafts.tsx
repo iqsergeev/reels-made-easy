@@ -1,3 +1,5 @@
+import { isPlanLimitError } from "@/lib/plan-limit";
+import { PlanErrorNote } from "./PlanLimitCard";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -735,22 +737,14 @@ export function WorkshopDrafts({
               {makeError}
             </p>
           )}
-          {error && (
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
-              <p role="alert" className="min-w-0 text-sm text-destructive">
+          {error && (needPlan || isPlanLimitError(error)) ? (
+            <PlanErrorNote error={error} force={needPlan} className="mt-2" onOpenPlan={onOpenPlan} />
+          ) : (
+            error && (
+              <p role="alert" className="mt-2 min-w-0 text-sm text-destructive">
                 {error}
               </p>
-              {needPlan && onOpenPlan && (
-                <Button
-                  variant="hero"
-                  className="h-12 w-full shrink-0 sm:w-auto"
-                  onClick={onOpenPlan}
-                  data-testid="workshop-open-plan"
-                >
-                  {t.subscribeBar.button}
-                </Button>
-              )}
-            </div>
+            )
           )}
           {queuedNote > 0 && !error && (
             <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">

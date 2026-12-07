@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const ask = vi.fn();
 vi.mock("@/lib/cabinet-help.functions", () => ({ askCabinetHelp: (a: unknown) => ask(a) }));
@@ -50,11 +50,12 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
   it("пустой чат: приветствие, частые вопросы и поле ввода, без шагов распаковки", async () => {
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
-    expect(screen.getByTestId("assistant-greeting").textContent).toContain("Я помощник");
-    expect(screen.getByTestId("assistant-suggestions")).toBeTruthy();
+    // Стартовый экран: заголовок-бренд, поле с примерами и «Закинь своё видео» вместо приветствия-пузыря.
+    expect(screen.getByTestId("assistant-start").textContent).toContain("xReels");
+    expect(screen.getByTestId("assistant-start-video").textContent).toContain("Закинь своё видео");
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
-    expect(all).not.toMatch(/распаков|Шаг \d|чем занимаешься/i);
+    expect(all).not.toMatch(/Шаг \d|чем занимаешься/i);
   });
 
   it("вопрос уходит помощнику с разделом «чат», ответ появляется в ленте", async () => {
@@ -174,7 +175,7 @@ describe("«Чат» - проактивные подсказки", () => {
     expect(screen.queryByTestId("assistant-proactive")).toBeNull();
     cleanup();
     wrap({ initialTurns: [], initialProactive: { userId: "u2", facts } });
-    await waitFor(() => expect(screen.getByTestId("assistant-greeting")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("assistant-start")).toBeTruthy());
     expect(screen.queryByTestId("assistant-proactive")).toBeNull();
   });
 
@@ -202,8 +203,55 @@ describe("голос OKI в чате", () => {
     wrap({ initialTurns: [] });
     expect(await screen.findByTestId("oki-talk")).toBeTruthy();
     expect(screen.getByTestId("oki-autoplay")).toBeTruthy();
-    expect(screen.getByTestId("oki-speak")).toBeTruthy();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
     expect(all).not.toMatch(/elevenlabs|zernio/i);
+  });
+});
+
+describe("стартовый экран чата", () => {
+  it("«+» и чип «Закинь своё видео» открывают загрузку, плашка тарифа - оплату", async () => {
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], plan: "demo", onOpenSection });
+    fireEvent.click(screen.getByTestId("assistant-start-plus"));
+    fireEvent.click(screen.getByTestId("assistant-start-video"));
+    expect(onOpenSection).toHaveBeenNthCalledWith(1, "studio");
+    expect(onOpenSection).toHaveBeenNthCalledWith(2, "studio");
+    expect(screen.getByTestId("assistant-start-plan").textContent).toContain("1\u00a0590\u00a0₽");
+    fireEvent.click(screen.getByTestId("assistant-start-plan-pay"));
+    expect(onOpenSection).toHaveBeenLastCalledWith("subscription");
+  });
+
+  it("с активной подпиской плашки тарифа нет", () => {
+    wrap({ initialTurns: [], plan: "active" });
+    expect(screen.queryByTestId("assistant-start-plan")).toBeNull();
+  });
+
+  it("пример печатается по буквам, а при фокусе анимация останавливается", () => {
+    vi.useFakeTimers();
+    try {
+      wrap({ initialTurns: [] });
+      for (let i = 0; i < 8; i++) {
+        act(() => {
+          vi.advanceTimersByTime(46);
+        });
+      }
+      const part = screen.getByTestId("assistant-typing").textContent ?? "";
+      expect(part.length).toBeGreaterThan(3);
+      expect(ru.assistantChat.start.examples[0]?.startsWith(part.replace(/\u00a0/g, "").trim().slice(0, 4))).toBe(true);
+      fireEvent.focus(screen.getByTestId("assistant-input"));
+      expect(screen.queryByTestId("assistant-typing")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("отказ по тарифу в ответе - карточка тарифа вместо текста ошибки", async () => {
+    ask.mockResolvedValue({ ok: false, error: "Полная распаковка доступна с подпиской. Оформи её." });
+    const onOpenSection = vi.fn();
+    wrap({ initialTurns: [], onOpenSection });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "начнём распаковку" } });
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    fireEvent.click(await screen.findByTestId("plan-limit-pay"));
+    expect(onOpenSection).toHaveBeenCalledWith("subscription");
   });
 });

@@ -1,0 +1,36 @@
+/**
+ * Упёрся в тариф: серверные тексты отказа («демо закончилось», «доступно с подпиской»).
+ * Вместо красной ошибки интерфейс показывает карточку тарифа (PlanLimitCard).
+ * Баланса денег в продукте нет: дальше по тарифу всё упирается в подписку.
+ */
+import { DEMO_LIMIT_MESSAGE } from "./demo-limit";
+import { AUTOPILOT_LOCKED_EN, AUTOPILOT_LOCKED_RU } from "./autopilot-gate";
+
+/** Событие «открой экран подписки»: его слушает кабинет (карточка живёт глубоко и не знает про навигацию). */
+export const OPEN_PLAN_EVENT = "xreels:open-plan";
+
+export type PlanLimitReason = "demo" | "plan";
+
+const DEMO_RE = /демо закончилось|demo is over|demo has ended/i;
+const PLAN_RE =
+  /доступн[а-яё]* (?:с|в) подписк|только с активной подписк|по подписке|оформи(?:ть)? подписк|subscription_required|reach_subscription_required|available with a subscription|requires? a subscription|subscribe to|come with a subscription/i;
+
+/** Какой это отказ по тарифу; null - обычная ошибка. */
+export function planLimitReason(message: string | null | undefined): PlanLimitReason | null {
+  const m = (message ?? "").trim();
+  if (!m) return null;
+  if (m === DEMO_LIMIT_MESSAGE || DEMO_RE.test(m)) return "demo";
+  if (m === AUTOPILOT_LOCKED_RU || m === AUTOPILOT_LOCKED_EN) return "plan";
+  if (PLAN_RE.test(m)) return "plan";
+  return null;
+}
+
+export function isPlanLimitError(message: string | null | undefined): boolean {
+  return planLimitReason(message) !== null;
+}
+
+/** Просим кабинет открыть «Подписку». false - слушателя нет (тесты, предпросмотр). */
+export function requestOpenPlan(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.dispatchEvent(new CustomEvent(OPEN_PLAN_EVENT, { cancelable: true })) === false;
+}
