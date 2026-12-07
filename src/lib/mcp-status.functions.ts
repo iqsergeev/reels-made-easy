@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { MCP_SERVER_URL } from "./api-keys";
+import { MCP_CLIENT_LABEL, type McpUsageClient } from "./mcp-client-detect";
 
 /**
  * Статус MCP для бейджа в чате и раздела «Подключить MCP».
@@ -18,6 +19,8 @@ export type McpStatus = {
   client: string | null;
   keys: number;
   reachable: boolean | null;
+  /** Последнее обращение каждого клиента (mcp_client_usage, 0074). Нет записи - клиент не подключён. */
+  clients: Partial<Record<McpUsageClient, string>>;
 };
 
 type KeyRow = { id: string; name: string | null; last_used_at: string | null };
@@ -48,11 +51,13 @@ export const getMcpStatus = createServerFn({ method: "POST" })
       .is("revoked_at", null)
       .order("last_used_at", { ascending: false, nullsFirst: false })
       .limit(20);
-    if (error) return { ok: false, connected: false, lastUsedAt: null, client: null, keys: 0, reachable: await reachableP };
+    if (error) return { ok: false, connected: false, lastUsedAt: null, client: null, keys: 0, reachable: await reachableP, clients: {} };
     const keys = (rows ?? []) as KeyRow[];
     const used = keys.find((k) => k.last_used_at);
     let client: string | null = null;
-    if (used) {
+    // Нет ни одного живого ключа - подключаться нечем: статусы клиентов не показываем.
+    const clients = keys.length ? await loadClientUsage(context.supabase as unknown as SupabaseClient, context.userId) : {};
+    if (used && !Object.keys(clients).length) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const db = supabaseAdmin as unknown as SupabaseClient;
@@ -73,6 +78,22 @@ export const getMcpStatus = createServerFn({ method: "POST" })
       }
       if (!client && used.name && used.name !== "MCP") client = used.name;
     }
+    const perClient = Object.entries(clients) as [McpUsageClient, string][];
+    if (perClient.length && used) {
+      // Есть учёт по клиентам: бейдж называет того, кто обращался последним.
+      perClient.sort((a, b) => b[1].localeCompare(a[1]));
+      const [top, at] = perClient[0]!;
+      client = MCP_CLIENT_LABEL[top];
+      return {
+        ok: true,
+        connected: true,
+        lastUsedAt: at,
+        client,
+        keys: keys.length,
+        reachable: await reachableP,
+        clients,
+      };
+    }
     return {
       ok: true,
       connected: Boolean(used),
@@ -80,5 +101,22 @@ export const getMcpStatus = createServerFn({ method: "POST" })
       client,
       keys: keys.length,
       reachable: await reachableP,
+      clients,
     };
   });
+
+/** Строки mcp_client_usage пользователя (RLS: только свои). Таблицы ещё нет - пусто. */
+async function loadClientUsage(db: SupabaseClient, userId: string): Promise<Partial<Record<McpUsageClient, string>>> {
+  try {
+    const { data, error } = await db
+      .from("mcp_client_usage")
+      .select("client, last_seen_at")
+      .eq("user_id", userId);
+    if (error) return {};
+    const out: Partial<Record<McpUsageClient, string>> = {};
+    for (const r of (data ?? []) as { client: McpUsageClient; last_seen_at: string }[]) out[r.client] = r.last_seen_at;
+    return out;
+  } catch {
+    return {};
+  }
+}

@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.325",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["«Подключить MCP»: у каждого ассистента свой статус - «Подключено» только если этот ассистент реально обращался"],
+      en: ["Connect MCP: each assistant has its own status - Connected only if that assistant actually made requests"],
+    },
+  },
+  {
     version: "1.324",
     date: "2026-12-08",
     bullets: {

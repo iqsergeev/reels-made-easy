@@ -519,6 +519,13 @@
       "when": 1795034000073,
       "tag": "0073_chat_attachments",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1795034000074,
+      "tag": "0074_mcp_client_usage",
+      "breakpoints": true
     }
   ]
 }
