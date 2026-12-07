@@ -36,7 +36,7 @@ type ClientText = { name: string; how: string; time: string; steps: StepText[] }
 
 const COPY = {
   ru: {
-    title: "Подключи xReels к своему ассистенту",
+    title: "Подключи к xReels свою нейросетку",
     lead: "Ролики, подложки и медиаплан - прямо из чата. Выбери сервис, и мы покажем, что нажать.",
     urlLabel: "Адрес сервера",
     listLabel: "Сервисы",
