@@ -266,6 +266,9 @@
   background-color: var(--ink);
   color: var(--foreground);
 }
+.cinematic-hero-picture {
+  display: contents;
+}
 .cinematic-hero-scene {
   position: absolute;
   inset: 0;
@@ -329,40 +332,31 @@
   background: #f3f3f3;
 }
 @media (max-width: 639px) {
-  /* Текст сверху, OKI в нижней половине первого экрана, не за липкой кнопкой. */
+  /* Без OKI: высота по тексту и кнопке, мягкий тёмно-серебристый фон. */
   .cinematic-hero {
     justify-content: flex-start;
+    min-height: 0;
+    padding-bottom: 1.75rem;
+    background-color: #111214;
+    background-image:
+      radial-gradient(ellipse 130% 90% at 50% -20%, rgb(90 100 115 / 0.28), transparent 58%),
+      linear-gradient(180deg, #1a1d24 0%, #14161c 48%, #101216 100%);
   }
   .cinematic-hero .hero-inner {
     flex: 0 0 auto;
-    padding-top: 0.15rem;
+    padding-top: 0.35rem;
   }
   .cinematic-hero .hero-autopilot {
     margin-top: 0.7rem;
   }
   .cinematic-hero .hero-cta {
-    margin-top: 0.7rem;
-    margin-bottom: 0.35rem;
+    margin-top: 0.85rem;
+    margin-bottom: 0;
   }
-  .cinematic-hero-scene {
-    inset: auto 0 0 0;
-    width: 100%;
-    height: 58%;
-    object-fit: cover;
-    object-position: 88% 26%;
-    transform: scale(1.22);
-    transform-origin: 90% 20%;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 100%);
-  }
+  .cinematic-hero-picture,
+  .cinematic-hero-scene,
   .cinematic-hero-shade {
-    background: linear-gradient(
-      180deg,
-      rgb(8 10 14 / 0.7) 0%,
-      rgb(8 10 14 / 0.58) 36%,
-      rgb(8 10 14 / 0.22) 50%,
-      rgb(8 10 14 / 0) 64%
-    );
+    display: none;
   }
 }
 @media (min-width: 640px) {

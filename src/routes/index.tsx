@@ -98,21 +98,22 @@ function Landing() {
         </div>
       </header>
 
-      {/* Hero занимает первый экран по стабильной svh, не по динамической
-          высоте: панель Safari не должна менять высоту блока и сдвигать всё ниже.
-          Отступы оставляют место под закреплённое меню и нижнюю кнопку
-          «Начать бесплатно», чтобы контент блока целиком влазил в видимую
-          область, а следующий блок не выглядывал. */}
+      {/* На компьютере герой на всю стабильную svh. На телефоне высота по
+          содержимому: картинка OKI не грузится (только source от 640px).
+          Отступы оставляют место под закреплённое меню; нижняя кнопка
+          «Начать бесплатно» на широком экране учитывается padding-bottom. */}
       <section className="cinematic-hero px-5">
-        <img
-          src="/oki-hero.webp"
-          alt={c.heroAlt}
-          width={1672}
-          height={941}
-          fetchPriority="high"
-          decoding="async"
-          className="cinematic-hero-scene"
-        />
+        <picture className="cinematic-hero-picture">
+          <source media="(min-width: 640px)" srcSet="/oki-hero.webp" type="image/webp" />
+          <img
+            alt={c.heroAlt}
+            width={1672}
+            height={941}
+            fetchPriority="high"
+            decoding="async"
+            className="cinematic-hero-scene"
+          />
+        </picture>
         <div aria-hidden="true" className="cinematic-hero-shade" />
         <div className="hero-inner mx-auto max-w-6xl">
           <div className="hero-copy">
