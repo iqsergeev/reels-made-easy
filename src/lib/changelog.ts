@@ -21,11 +21,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-07",
     bullets: {
       ru: [
-        "Новый раздел «Модули» в меню, рядом с «Подключить MCP»: Zernio (публикация), ElevenLabs (голос) и HeyGen (аватар). Подключение своим ключом, оплата сервиса отдельно, пока «Скоро»",
+        "Новый раздел «Модули» в меню, рядом с «Подключить MCP»: публикация, голос и аватар. Подключение своим ключом, оплата отдельно, пока «Скоро»",
         "Те же модули есть в настройках кабинета",
       ],
       en: [
-        "New «Modules» section in the menu, next to «Connect MCP»: Zernio (publishing), ElevenLabs (voice) and HeyGen (avatar). Connect with your own key, the service is billed separately, «Soon» for now",
+        "New «Modules» section in the menu, next to «Connect MCP»: publishing, voice and avatar. Connect with your own key, billed separately, «Soon» for now",
         "The same modules are in the cabinet settings",
       ],
     },
