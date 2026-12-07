@@ -25,7 +25,7 @@ describe("client text has no Zernio", () => {
       };
       const { adminAnalytics: _a, adminInbox: _i, ...statsRest } = stats;
       // Исключение владельца: в разделе «Модули» (и его блоке в настройках) три сервиса названы по его просьбе.
-      delete (rest as Record<string, unknown>).modules;
+      delete (rest as Record<string, unknown>)['modules'];
       expect(strings({ rest, statsRest }).filter((s) => /zernio/i.test(s))).toEqual([]);
     }
     expect(strings(CHANGELOG).filter((s) => /zernio/i.test(s))).toEqual([]);

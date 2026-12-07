@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { ModulesSection, SettingsModulesBlock, MODULE_IDS } from "@/components/cabinet/ModulesList";
+import { ModulesSection, SettingsModulesBlock } from "@/components/cabinet/ModulesList";
 import { parseCabinetSection } from "@/lib/cabinet-section";
 import { resolveChatSectionId } from "@/lib/cabinet-chat-links";
 
@@ -22,18 +22,23 @@ describe("раздел «Модули»", () => {
         <SettingsModulesBlock />
       </LangProvider>,
     );
-    expect(MODULE_IDS).toEqual(["zernio", "elevenlabs", "heygen"]);
     const section = screen.getByTestId("modules-section");
     const settings = screen.getByTestId("settings-modules");
     for (const root of [section, settings]) {
       const cards = within(root).getAllByTestId(/^module-card-/);
       expect(cards).toHaveLength(3);
-      expect(cards.map((c) => c.getAttribute("data-module"))).toEqual(["zernio", "elevenlabs", "heygen"]);
+      expect(cards.map((c) => c.getAttribute("data-module"))).toEqual([
+        "zernio",
+        "elevenlabs",
+        "heygen",
+      ]);
       for (const name of NAMES) expect(within(root).getByText(name)).toBeInTheDocument();
       expect(within(root).getAllByText("Скоро")).toHaveLength(3);
       expect(within(root).getAllByText("Оплата сервиса отдельно")).toHaveLength(3);
-      for (const input of within(root).getAllByPlaceholderText("Вставь сюда свой ключ")) expect(input).toBeDisabled();
-      for (const btn of within(root).getAllByRole("button", { name: "Подключить" })) expect(btn).toBeDisabled();
+      for (const input of within(root).getAllByPlaceholderText("Вставь сюда свой ключ"))
+        expect(input).toBeDisabled();
+      for (const btn of within(root).getAllByRole("button", { name: "Подключить" }))
+        expect(btn).toBeDisabled();
     }
   });
 

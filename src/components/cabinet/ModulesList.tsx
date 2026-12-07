@@ -7,9 +7,9 @@ import { useT } from "@/lib/cabinet-i18n";
  * и для блока «Модули» в настройках кабинета. Владелец разрешил называть здесь эти три сервиса.
  * Подключение пока закрыто: статус «Скоро», поле ключа и кнопка неактивны, ничего не сохраняется.
  */
-export type ModuleId = "zernio" | "elevenlabs" | "heygen";
+type ModuleId = "zernio" | "elevenlabs" | "heygen";
 
-export const MODULE_IDS: readonly ModuleId[] = ["zernio", "elevenlabs", "heygen"];
+const MODULE_IDS: readonly ModuleId[] = ["zernio", "elevenlabs", "heygen"];
 
 const MODULE_NAME: Record<ModuleId, string> = {
   zernio: "Zernio",
@@ -23,13 +23,14 @@ const MODULE_ICON: Record<ModuleId, typeof Send> = {
   heygen: ScanFace,
 };
 
-
 /** Карточки трёх модулей: раздел «Модули» и настройки кабинета. */
 export function ModulesList({ compact = false }: { compact?: boolean }) {
   const c = useT().modules;
   return (
     <ul
-      className={compact ? "grid min-w-0 grid-cols-1 gap-3" : "grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3"}
+      className={
+        compact ? "grid min-w-0 grid-cols-1 gap-3" : "grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3"
+      }
       data-testid="modules-list"
     >
       {MODULE_IDS.map((id) => {
@@ -51,7 +52,9 @@ export function ModulesList({ compact = false }: { compact?: boolean }) {
                 <Icon className="size-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[16px] font-semibold leading-tight">{MODULE_NAME[id]}</p>
+                <p className="truncate text-[16px] font-semibold leading-tight">
+                  {MODULE_NAME[id]}
+                </p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">{item.role}</p>
               </div>
               <span
@@ -62,11 +65,17 @@ export function ModulesList({ compact = false }: { compact?: boolean }) {
               </span>
             </div>
             <p className="mt-3 text-[14px] leading-snug">{item.text}</p>
-            <p className="mt-1.5 text-[12.5px] leading-snug text-muted-foreground" data-testid={`module-paid-${id}`}>
+            <p
+              className="mt-1.5 text-[12.5px] leading-snug text-muted-foreground"
+              data-testid={`module-paid-${id}`}
+            >
               {c.paid}
             </p>
             <div className="mt-4 min-w-0">
-              <label htmlFor={inputId} className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground">
+              <label
+                htmlFor={inputId}
+                className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"
+              >
                 <KeyRound className="size-3.5" aria-hidden="true" />
                 {c.keyLabel}
               </label>
@@ -108,10 +117,15 @@ export function ModulesSection() {
       data-testid="modules-section"
     >
       <header className="min-w-0">
-        <h2 id="modules-title" className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]">
+        <h2
+          id="modules-title"
+          className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]"
+        >
           {c.title}
         </h2>
-        <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
+        <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">
+          {c.lead}
+        </p>
       </header>
       <div className="mt-4">
         <ModulesList />
