@@ -17,7 +17,7 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.255",
+    version: "1.260",
     date: "2026-12-07",
     bullets: {
       ru: [
@@ -27,6 +27,44 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "In Chat and Unpacking, talking to OKI by voice now feels like a call: a bar at the bottom shows the sound wave, you can open the transcript and pick OKI's voice",
         "You can also pick a voice and listen to it in cabinet settings",
+      ],
+    },
+  },
+  {
+    version: "1.259",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "OKI говорит мужским энергичным голосом",
+        "Перед тем как что-то сделать, OKI спрашивает: сделать сам или сделать ему. Можно включить «Делать без спроса» в настройках - тогда он действует сразу",
+      ],
+      en: [
+        "OKI now speaks in an energetic male voice",
+        "Before doing something, OKI asks whether you want to do it yourself or have him do it. Turn on Act without asking in settings if he should just go ahead",
+      ],
+    },
+  },
+  {
+    version: "1.258",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Голосовые ответы OKI в «Чате» начинаются быстрее: первую фразу слышно через пару секунд после вопроса, не дожидаясь всего ответа",
+      ],
+      en: [
+        "OKI's voice replies in Chat start sooner: you hear the first sentence a couple of seconds after your question, without waiting for the whole answer",
+      ],
+    },
+  },
+  {
+    version: "1.257",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "У голоса OKI больше запас на день: можно слушать ответы и говорить с ним, не упираясь в короткий лимит. Если снова включаешь ту же реплику, повторно это не считается",
+      ],
+      en: [
+        "OKI's voice has a larger daily allowance, so you can listen and talk without hitting a tight cap. Playing the same line again does not count twice",
       ],
     },
   },

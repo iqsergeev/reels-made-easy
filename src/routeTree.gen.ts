@@ -15,7 +15,6 @@ import { Route as FaqRouteImport } from './routes/faq'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OfertaRouteImport } from './routes/oferta'
-import { Route as OkiIndicatorPreviewRouteImport } from './routes/oki-indicator-preview'
 import { Route as PresentationRouteImport } from './routes/presentation'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RegisterRouteImport } from './routes/register'
@@ -23,6 +22,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
+import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-answer'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
@@ -73,11 +73,6 @@ const OfertaRoute = OfertaRouteImport.update({
   path: '/oferta',
   getParentRoute: () => rootRouteImport,
 } as any)
-const OkiIndicatorPreviewRoute = OkiIndicatorPreviewRouteImport.update({
-  id: '/oki-indicator-preview',
-  path: '/oki-indicator-preview',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const PresentationRoute = PresentationRouteImport.update({
   id: '/presentation',
   path: '/presentation',
@@ -111,6 +106,11 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
 const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
   id: '/api/oki-speech',
   path: '/api/oki-speech',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOkiVoiceAnswerRoute = ApiOkiVoiceAnswerRouteImport.update({
+  id: '/api/oki-voice-answer',
+  path: '/api/oki-voice-answer',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnFaqRoute = EnFaqRouteImport.update({
@@ -229,7 +229,6 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
-  '/oki-indicator-preview': typeof OkiIndicatorPreviewRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -237,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -264,7 +264,6 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
-  '/oki-indicator-preview': typeof OkiIndicatorPreviewRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -272,6 +271,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides': typeof GuidesIndexRoute
@@ -301,7 +301,6 @@ export interface FileRoutesById {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/oferta': typeof OfertaRoute
-  '/oki-indicator-preview': typeof OkiIndicatorPreviewRoute
   '/presentation': typeof PresentationRoute
   '/privacy': typeof PrivacyRoute
   '/register': typeof RegisterRoute
@@ -309,6 +308,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -338,7 +338,6 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/oferta'
-    | '/oki-indicator-preview'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -346,6 +345,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-voice-answer'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides/'
@@ -373,7 +373,6 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/oferta'
-    | '/oki-indicator-preview'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -381,6 +380,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-voice-answer'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides'
@@ -409,7 +409,6 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/oferta'
-    | '/oki-indicator-preview'
     | '/presentation'
     | '/privacy'
     | '/register'
@@ -417,6 +416,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-voice-answer'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides/'
@@ -446,12 +446,12 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   LoginRoute: typeof LoginRoute
   OfertaRoute: typeof OfertaRoute
-  OkiIndicatorPreviewRoute: typeof OkiIndicatorPreviewRoute
   PresentationRoute: typeof PresentationRoute
   PrivacyRoute: typeof PrivacyRoute
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
+  ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
   EnFaqRoute: typeof EnFaqRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
@@ -518,13 +518,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OfertaRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/oki-indicator-preview': {
-      id: '/oki-indicator-preview'
-      path: '/oki-indicator-preview'
-      fullPath: '/oki-indicator-preview'
-      preLoaderRoute: typeof OkiIndicatorPreviewRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/presentation': {
       id: '/presentation'
       path: '/presentation'
@@ -572,6 +565,13 @@ declare module '@tanstack/react-router' {
       path: '/api/oki-speech'
       fullPath: '/api/oki-speech'
       preLoaderRoute: typeof ApiOkiSpeechRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oki-voice-answer': {
+      id: '/api/oki-voice-answer'
+      path: '/api/oki-voice-answer'
+      fullPath: '/api/oki-voice-answer'
+      preLoaderRoute: typeof ApiOkiVoiceAnswerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/faq': {
@@ -737,12 +737,12 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   LoginRoute: LoginRoute,
   OfertaRoute: OfertaRoute,
-  OkiIndicatorPreviewRoute: OkiIndicatorPreviewRoute,
   PresentationRoute: PresentationRoute,
   PrivacyRoute: PrivacyRoute,
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
+  ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
   EnFaqRoute: EnFaqRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   GuidesIndexRoute: GuidesIndexRoute,

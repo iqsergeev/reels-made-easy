@@ -432,6 +432,7 @@ export type Database = {
           facebook_page_name: string | null
           first_name: string | null
           gallery_autopilot: boolean
+          oki_act_without_asking: boolean
           gallery_autopilot_cursor: string | null
           instagram_connected_at: string | null
           instagram_reels_mode: string
@@ -484,6 +485,7 @@ export type Database = {
           facebook_page_name?: string | null
           first_name?: string | null
           gallery_autopilot?: boolean
+          oki_act_without_asking?: boolean
           gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
@@ -535,6 +537,7 @@ export type Database = {
           facebook_page_name?: string | null
           first_name?: string | null
           gallery_autopilot?: boolean
+          oki_act_without_asking?: boolean
           gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
@@ -1748,6 +1751,10 @@ export type Database = {
         Returns: undefined
       }
       set_profile_gallery_autopilot: {
+        Args: { p_enabled: boolean }
+        Returns: undefined
+      }
+      set_profile_oki_act_without_asking: {
         Args: { p_enabled: boolean }
         Returns: undefined
       }

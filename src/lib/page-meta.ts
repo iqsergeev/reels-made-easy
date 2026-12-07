@@ -26,7 +26,6 @@ const NOINDEX_PREFIXES = [
   "/forgot-password",
   "/reset-password",
   "/presentation",
-  "/oki-indicator-preview",
   "/api",
 ] as const;
 

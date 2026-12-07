@@ -40,6 +40,11 @@ vi.mock("@/lib/auth", () => ({
   requestPasswordReset: vi.fn(async () => ({ ok: true })),
 }));
 
+vi.mock("@/lib/oki-act.functions", () => ({
+  getOkiActWithoutAsking: vi.fn(async () => ({ enabled: false })),
+  setOkiActWithoutAsking: vi.fn(async () => ({ ok: true })),
+}));
+
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { LangProvider } from "@/lib/i18n";

@@ -6,7 +6,6 @@ Disallow: /register
 Disallow: /forgot-password
 Disallow: /reset-password
 Disallow: /presentation
-Disallow: /oki-indicator-preview
 Disallow: /api/
 
 Sitemap: https://xreels.one/sitemap.xml

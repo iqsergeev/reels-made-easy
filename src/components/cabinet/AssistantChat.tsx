@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "re
 import { ArrowUp, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
-import { askCabinetHelp } from "@/lib/cabinet-help.functions";
+import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
+import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
@@ -258,8 +259,13 @@ export function AssistantChat({
       setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer } : x)));
     void (async () => {
       try {
-        const res = await askCabinetHelp({
-          data: { question: v, context: { section: "chat" }, turn: { id, at, section: "chat", keep: true } },
+        const voice = isPendingOkiVoiceTurn();
+        const res = await askCabinetHelpMaybeVoice({
+          question: v,
+          context: { section: "chat" },
+          turn: { id, at, section: "chat", keep: true },
+          voice,
+          autoPlayToken: id,
         });
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {
@@ -360,6 +366,28 @@ export function AssistantChat({
                 </BotBubble>
                 {turn.answer.kind === "cards" && (
                   <ChatHelpCard answer={turn.answer} {...(onOpenCalendarDay ? { onOpenCalendar: onOpenCalendarDay } : {})} />
+                )}
+                {turn.answer.kind === "ask_act" && turns[turns.length - 1]?.id === turn.id && (
+                  <div className="flex min-w-0 flex-wrap gap-2 pl-10" role="group" aria-label={t.okiAct.question} data-testid="oki-act-choices">
+                    <button
+                      type="button"
+                      data-testid="oki-act-self"
+                      disabled={busy}
+                      onClick={() => send(t.okiAct.self)}
+                      className="min-h-11 max-w-full cursor-pointer rounded-full border border-border bg-background px-4 py-2 text-left text-[14px] font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+                    >
+                      {t.okiAct.self}
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="oki-act-oki"
+                      disabled={busy}
+                      onClick={() => send(t.okiAct.oki)}
+                      className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-colors hover:opacity-90 disabled:opacity-50"
+                    >
+                      {t.okiAct.oki}
+                    </button>
+                  </div>
                 )}
               </>
             ) : turn.pending ? (

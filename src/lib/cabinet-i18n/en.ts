@@ -594,6 +594,13 @@ export const en: CabinetDict = {
     voicePicked: "This voice is selected",
   },
 
+  okiAct: {
+    question: "Want to do it yourself, or should I do it?",
+    self: "I'll do it",
+    oki: "You do it",
+  },
+
+
   onboardingChat: {
     title: "Let's get to know you",
     lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
@@ -1725,10 +1732,13 @@ export const en: CabinetDict = {
     themeNote:
       "One setting for the whole site and the chat. System follows your phone or computer.",
     title: "Settings",
-    lead: "Language, sign-in email, password and documents.",
+    lead: "Language, OKI, sign-in email, password and documents.",
     back: "Back",
     language: "Язык / Language",
     languageNote: "Applies to the whole dashboard and is saved to your account.",
+    okiTitle: "OKI",
+    okiActWithoutAsking: "Act without asking",
+    okiActWithoutAskingNote: "If this is on, OKI goes ahead with the action. If it is off, he asks first whether you want to do it yourself or have him do it.",
     russian: "Русский",
     english: "English",
     emailTitle: "Sign-in email",

@@ -130,7 +130,6 @@ describe("json-ld and paths", () => {
     expect(isNoIndexPath("/login")).toBe(true);
     expect(isNoIndexPath("/register")).toBe(true);
     expect(isNoIndexPath("/presentation")).toBe(true);
-    expect(isNoIndexPath("/oki-indicator-preview")).toBe(true);
     expect(isNoIndexPath("/api/public/worker/claim")).toBe(true);
     expect(isNoIndexPath("/")).toBe(false);
     expect(isNoIndexPath("/privacy")).toBe(false);
@@ -153,7 +152,6 @@ describe("robots.txt and sitemap.xml", () => {
     expect(robots).toMatch(/Disallow: \/forgot-password/);
     expect(robots).toMatch(/Disallow: \/reset-password/);
     expect(robots).toMatch(/Disallow: \/presentation/);
-    expect(robots).toMatch(/Disallow: \/oki-indicator-preview/);
     expect(robots).toMatch(/Disallow: \/api\//);
     expect(robots).toMatch(/Sitemap: https:\/\/xreels\.one\/sitemap\.xml/);
     expect(robots).not.toMatch(/Disallow: \/privacy/);

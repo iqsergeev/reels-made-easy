@@ -89,9 +89,9 @@ describe("тексты панели голоса", () => {
     }
   });
 
-  it("в истории 1.255 нет сторонних сервисов", () => {
-    const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.255");
+  it("в истории 1.260 нет сторонних сервисов", () => {
+    const latest = CHANGELOG.find((e) => e.version === "1.260");
+    expect(latest).toBeTruthy();
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
     expect(lines).not.toMatch(/[—–]/);

@@ -9,6 +9,7 @@ import {
   stopOkiSpeech,
   takeForceNextOkiAutoplay,
   unlockOkiAudio,
+  wasOkiAutoplayHandled,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
 import { getOkiVoiceSession, startOkiVoiceSession, subscribeOkiVoiceSession } from "@/lib/oki-voice-session";
@@ -86,6 +87,10 @@ export function OkiSpeakButton({
 
   useEffect(() => {
     if (!available || !autoPlayToken || autoPlayToken === lastAuto.current) return;
+    if (wasOkiAutoplayHandled(autoPlayToken)) {
+      lastAuto.current = autoPlayToken;
+      return;
+    }
     const forced = takeForceNextOkiAutoplay();
     if (!forced && !readAutoplay()) return;
     lastAuto.current = autoPlayToken;

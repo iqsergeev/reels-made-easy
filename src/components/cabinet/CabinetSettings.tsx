@@ -9,6 +9,7 @@ import { settingsAnchor } from "@/lib/profile-sections";
 import { ThemePicker } from "./ThemePicker";
 import { OkiAutoplayToggle, useOkiVoiceAvailable } from "./OkiVoiceControls";
 import { OkiVoicePicker } from "./OkiVoicePicker";
+import { OkiActSettings } from "./OkiActSettings";
 
 /**
  * «Настройки аккаунта»: язык, почта для входа, пароль и документы.
@@ -75,6 +76,7 @@ export function CabinetSettings({
       <div id={settingsAnchor("language")} className="scroll-mt-20">
         <LanguageSettings />
       </div>
+      <OkiActSettings />
       <AccountSettings passwordReset={passwordReset} verifyToken={verifyToken} />
       <VersionRow onOpen={() => setShowChangelog(true)} />
     </>
