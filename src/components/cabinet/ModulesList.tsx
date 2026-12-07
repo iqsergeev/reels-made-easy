@@ -1,5 +1,7 @@
 import { AudioLines, KeyRound, ScanFace, Send } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
+import { ZernioConnectCard, parseZernioMock, type ZernioMockState } from "./ZernioConnectMock";
 
 /**
  * «Модули»: внешние сервисы, которые подключаются ключом клиента.
@@ -24,7 +26,14 @@ const MODULE_ICON: Record<ModuleId, typeof Send> = {
 };
 
 /** Карточки трёх модулей: раздел «Модули» и настройки кабинета. */
-export function ModulesList({ compact = false }: { compact?: boolean }) {
+export function ModulesList({
+  compact = false,
+  zernioMock = null,
+}: {
+  compact?: boolean;
+  /** Макет Zernio (?mock=zernio-<состояние>): только раздел «Модули», настройки без изменений. */
+  zernioMock?: ZernioMockState | null;
+}) {
   const c = useT().modules;
   return (
     <ul
@@ -37,6 +46,7 @@ export function ModulesList({ compact = false }: { compact?: boolean }) {
         const Icon = MODULE_ICON[id];
         const item = c.items[id];
         const inputId = `module-key-${compact ? "settings" : "section"}-${id}`;
+        if (id === "zernio" && zernioMock) return <ZernioConnectCard key={id} initial={zernioMock} />;
         return (
           <li
             key={id}
@@ -110,6 +120,11 @@ export function ModulesList({ compact = false }: { compact?: boolean }) {
 /** Отдельный раздел кабинета «Модули» (?section=modules). */
 export function ModulesSection() {
   const c = useT().modules;
+  // Макет Zernio: читаем ?mock= после загрузки в браузере, чтобы не было расхождения с сервером.
+  const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
+  useEffect(() => {
+    setZernioMock(parseZernioMock(window.location.search));
+  }, []);
   return (
     <section
       aria-labelledby="modules-title"
@@ -128,7 +143,7 @@ export function ModulesSection() {
         </p>
       </header>
       <div className="mt-4">
-        <ModulesList />
+        <ModulesList zernioMock={zernioMock} />
       </div>
     </section>
   );
