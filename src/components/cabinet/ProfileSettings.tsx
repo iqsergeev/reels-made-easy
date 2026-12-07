@@ -6,6 +6,8 @@ import { SocialNetworksCard } from "./SocialNetworksCard";
 import { SubscriptionScreen, type SubscriptionScreenProps } from "./SubscriptionScreen";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
+import { useLang } from "@/lib/i18n";
+import { addonPrice } from "@/lib/account-addons";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
 import type { MultiAccountsUi, SocialAccountState, SocialAddonState } from "@/lib/social-networks";
@@ -49,6 +51,11 @@ export type ProfileSettingsProps = {
   part?: "profile" | "socials";
   /** Тариф и оплата под карточкой сетей на экране «Социальные сети». */
   subscription?: SubscriptionScreenProps;
+  /**
+   * «Оплата и подписка» из меню профиля: только блок подписки и строка про цену публикации в аккаунт,
+   * без блока «Социальные сети» (он живёт в разделе «Соцсети»).
+   */
+  billingOnly?: boolean;
   autopilot?:
     | (AutopilotPanelState & { onToggle: (enabled: boolean) => void; onUploadMore?: () => void })
     | undefined;
@@ -61,7 +68,25 @@ export type ProfileSettingsProps = {
  */
 export function ProfileSettings(p: ProfileSettingsProps) {
   const t = useT();
+  const { lang } = useLang();
   const part = p.part ?? "profile";
+
+  // «Оплата и подписка»: без соцсетей. Строка про 600 ₽/мес за публикацию в аккаунт остаётся здесь.
+  if (part === "socials" && p.billingOnly) {
+    return (
+      <div data-testid="billing-screen">
+        {p.subscription && <SubscriptionScreen {...p.subscription} />}
+        {p.addonsEnforced && (
+          <p
+            className="-mt-4 max-w-[720px] text-[12px] leading-snug text-muted-foreground"
+            data-testid="billing-addon-hint"
+          >
+            {t.addons.hint(addonPrice(lang))}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   const socials = (
     <SocialNetworksCard
