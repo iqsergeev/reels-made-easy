@@ -2087,7 +2087,7 @@ export const en: CabinetDict = {
     assembleUnbound: "Build story reels without unpacking",
     step3Title: "Build",
     build: "Approve and build",
-    pickHooks: "Pick hooks",
+    pickHooks: "Generate hooks",
     hookVariantsLead: "The first option is selected on each clip. Choose the one that goes on the reel.",
     hookVariantsAria: (name: string) => `Hook options for ${name}`,
     hookVariantN: (n: number) => `Option ${n}`,

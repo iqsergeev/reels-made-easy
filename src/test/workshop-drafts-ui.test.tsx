@@ -130,7 +130,7 @@ describe("WorkshopDrafts", () => {
     expect(bar.className).toContain("bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))]");
     expect(bar.className).toContain("safe-area-inset-bottom");
     expect(bar.className).not.toMatch(/violet|purple|fuchsia/);
-    expect(bar.textContent).toContain("Подобрать хуки");
+    expect(bar.textContent).toContain("Сгенерировать хуки");
     expect(
       screen.getByTestId("workshop-step-build").contains(screen.getByTestId("workshop-make")),
     ).toBe(false);
@@ -141,7 +141,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("«Подобрать хуки» shows 3 options, then «Собрать предварительно ролики» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
+  it("«Сгенерировать хуки» shows 3 options, then «Собрать предварительно ролики» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
@@ -165,7 +165,7 @@ describe("WorkshopDrafts", () => {
     const onQueued = vi.fn();
     wrap(onQueued, vi.fn(), undefined, [backing], onMade);
     const make = await screen.findByTestId("workshop-make");
-    expect(make.textContent).toContain("Подобрать хуки");
+    expect(make.textContent).toContain("Сгенерировать хуки");
     fireEvent.click(make);
     await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalled());
     expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(3);
@@ -516,7 +516,7 @@ describe("WorkshopDrafts", () => {
     expect((screen.getByTestId("workshop-count-inc") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByTestId("workshop-count-dec"));
     expect(screen.getByTestId("workshop-count-value").textContent).toBe("2 из 3");
-    expect(screen.getByTestId("workshop-make").textContent).toContain("Подобрать хуки");
+    expect(screen.getByTestId("workshop-make").textContent).toContain("Сгенерировать хуки");
     expect(screen.getByTestId("workshop-make").textContent).toContain("2");
     fireEvent.click(screen.getByTestId("workshop-make"));
     await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalled());

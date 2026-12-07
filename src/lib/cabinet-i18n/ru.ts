@@ -2071,7 +2071,7 @@ export const ru = {
     assembleUnbound: "Собрать сценарные без распаковки",
     step3Title: "Собери",
     build: "Подтвердить и собрать",
-    pickHooks: "Подобрать хуки",
+    pickHooks: "Сгенерировать хуки",
     hookVariantsLead: "На каждой подложке отмечен первый вариант. Выбери, какой пойдёт в ролик.",
     hookVariantsAria: (name: string) => `Варианты хука для ${name}`,
     hookVariantN: (n: number) => `Вариант ${n}`,
