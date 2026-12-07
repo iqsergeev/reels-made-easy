@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.283",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Черновики в «Цехе» на компьютере стали шире - две карточки в ряд, плашки текста на видео удобнее читать и править",
+      ],
+      en: [
+        "Workshop drafts are wider on desktop - two cards per row, so the on-video text plates are easier to read and edit",
+      ],
+    },
+  },
+  {
     version: "1.282",
     date: "2026-12-07",
     bullets: {

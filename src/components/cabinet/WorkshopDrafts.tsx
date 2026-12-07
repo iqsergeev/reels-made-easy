@@ -895,7 +895,7 @@ export function WorkshopDrafts({
                   {f.reviewNote(reviewNote)}
                 </p>
               )}
-              <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <ul className="mt-3 grid min-w-0 gap-3 md:grid-cols-2">
                 {unbuilt.map((d) => (
                   <li key={d.id} className="min-w-0">
                     <DraftCard
