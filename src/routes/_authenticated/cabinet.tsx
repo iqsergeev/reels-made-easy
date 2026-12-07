@@ -360,6 +360,8 @@ function CabinetPage() {
   const [renewing, setRenewing] = useState(false);
   /** Прокрутить к блоку тарифа в «Социальных сетях» (старый ?section=subscription или кнопка оплаты). */
   const [subscriptionFocus, setSubscriptionFocus] = useState(false);
+  /** Экран «socials» открыт как «Оплата и подписка»: показываем только подписку, без блока соцсетей. */
+  const [billingView, setBillingView] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Число роликов на проверке из лёгкого состояния: метка на карточке «Цеха», пока полное состояние не пришло. */
   const [workshopWaitingHint, setWorkshopWaitingHint] = useState<number | null>(null);
@@ -385,7 +387,10 @@ function CabinetPage() {
   const [profileFocus, setProfileFocus] = useState<ProfileSection | null>(null);
   const SOCIAL_SECTIONS: readonly ProfileSection[] = ["instagram", "tiktok", "facebook"];
   useEffect(() => {
-    if (profileFocus && SOCIAL_SECTIONS.includes(profileFocus)) setScreen("socials");
+    if (profileFocus && SOCIAL_SECTIONS.includes(profileFocus)) {
+      setBillingView(false);
+      setScreen("socials");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -761,6 +766,7 @@ function CabinetPage() {
     if (pick) {
       connectPickRef.current = pick;
       setConnectPick(pick);
+      setBillingView(false);
       setScreen("socials");
       setProfileFocus(pick.platform === "facebook" ? "facebook" : "instagram");
       setConnectPages([]);
@@ -1469,6 +1475,7 @@ function CabinetPage() {
           igReturnRef.current = null;
           const selecting = Boolean(connectPickRef.current);
           void selecting;
+          setBillingView(false);
           setScreen("socials");
           setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
         } else if (pickScreen && !openSettings.current && !earlyPicked) {
@@ -1522,6 +1529,7 @@ function CabinetPage() {
           } else if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
             // Старый ?section=subscription или якорь #subscription-plan: блок тарифа в «Социальных сетях».
             setScreen("socials");
+            setBillingView(true);
             setSubscriptionFocus(true);
             window.history.replaceState(
               window.history.state,
@@ -1813,6 +1821,7 @@ function CabinetPage() {
 
   /** «Подписка» (тариф и оплата): блок в «Социальных сетях», старый ?section=subscription ведёт сюда. */
   const openSubscription = () => {
+    setBillingView(true);
     setSubscriptionFocus(true);
     go("socials");
     if (typeof window !== "undefined") {
@@ -1849,6 +1858,7 @@ function CabinetPage() {
     }
     if (section && SOCIAL_SECTIONS.includes(section)) {
       setProfileFocus(section);
+      setBillingView(false);
       go("socials");
       return;
     }
@@ -1917,7 +1927,10 @@ function CabinetPage() {
       setLibraryTab("calendar");
       go("calendar", "calendar");
     } else if (id === "stats") go("stats");
-    else if (id === "socials") go("socials");
+    else if (id === "socials") {
+      setBillingView(false);
+      go("socials");
+    }
     else if (id === "keywords") go("keywords");
     else if (id === "mcp") go("mcp");
     else if (id === "subscription") {
@@ -2161,6 +2174,7 @@ function CabinetPage() {
       const section = parseCabinetSection(window.location.search);
       if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
         setScreen("socials");
+        setBillingView(true);
         setSubscriptionFocus(true);
         window.history.replaceState(
           window.history.state,
@@ -2181,6 +2195,7 @@ function CabinetPage() {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
       } else if (section) {
+        if (section === "socials") setBillingView(false);
         setScreen(section);
         if (isLegacyNicheSectionParam(window.location.search)) {
           window.history.replaceState(
@@ -2299,9 +2314,14 @@ function CabinetPage() {
       id: "socials",
       label: t.nav.socials,
       icon: Share2,
-      active: screen === "socials",
+      active: screen === "socials" && !billingView,
       onSelect: () => {
+        setBillingView(false);
         go("socials");
+        // Уйти из «Оплаты» в «Соцсети»: убираем якорь блока подписки, чтобы после перезагрузки открылись соцсети.
+        if (typeof window !== "undefined" && window.location.hash) {
+          window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        }
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,
@@ -3061,6 +3081,7 @@ function CabinetPage() {
                       {loaded && screen === "socials" && (
                         <Suspense fallback={<SectionLoading />}><ProfileSettings
                           part="socials"
+                          billingOnly={billingView}
                           {...(autopilotPanel
                             ? {
                                 autopilot: {

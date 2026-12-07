@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.302",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["«Оплата и подписка» в меню профиля: только подписка и строка про цену публикации в аккаунт. Блок «Социальные сети» остался в разделе «Соцсети»."],
+      en: ["«Payment and subscription» in the profile menu shows only the subscription and the per-account publishing price line. The «Social networks» block stays in the Socials section."],
+    },
+  },
+  {
     version: "1.301",
     date: "2026-12-07",
     bullets: {
