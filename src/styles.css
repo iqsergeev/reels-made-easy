@@ -641,40 +641,14 @@
 }
 
 
-/* Макет приветствия OKI на главной: мигающий курсор, как на экране загрузки. */
-.oki-landing-caret {
-  display: inline-block;
-  width: 2px;
-  height: 1em;
-  margin-left: 2px;
-  vertical-align: -0.12em;
-  background: currentColor;
-  border-radius: 1px;
-  animation: oki-landing-caret-blink 1s steps(1) infinite;
+/* Сцена OKI на главной: растворение в фон страницы слева (компьютер)
+   и слева+снизу (телефон). Без анимации движения, чтобы не конфликтовать
+   с object-position. */
+.oki-scene-desktop {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 22%);
 }
-@keyframes oki-landing-caret-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .oki-landing-caret { animation: none; }
-}
-
-
-/* Вырезанный персонаж OKI на главной: тень под фигурой и лёгкое парение.
-   Анимация только translateY, чтобы не сдвигать горизонтальное позиционирование.
-   При prefers-reduced-motion парение выключается. */
-.oki-landing-mascot {
-  filter: drop-shadow(0 14px 22px rgb(0 0 0 / 0.32));
-}
-.oki-landing-mascot-float {
-  animation: oki-landing-mascot-float 4s ease-in-out infinite;
-  transform-origin: center bottom;
-}
-@keyframes oki-landing-mascot-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .oki-landing-mascot-float { animation: none; }
+.oki-scene-mobile {
+  -webkit-mask-image: linear-gradient(to left, #000 36%, transparent 92%);
+  mask-image: linear-gradient(to left, #000 36%, transparent 92%);
 }
