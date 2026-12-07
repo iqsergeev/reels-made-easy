@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { lazyNamed } from "@/lib/lazy-named";
+import { useEverTrue } from "@/lib/use-ever-true";
 import { SectionLoading } from "@/components/cabinet/SectionLoading";
 import type { PublishNetwork } from "@/lib/publish-targets";
 import type { MusicChoice } from "@/lib/instagram-music";
@@ -1273,6 +1274,10 @@ function CabinetPage() {
     };
   }, [bootContentReady]);
 
+  // Листы и диалог монтируем после первого открытия: их чанки не грузятся вместе с «Цехом».
+  const settingsSeen = useEverTrue(settingsOpen);
+  const autopilotSheetSeen = useEverTrue(autopilotSheet);
+  const directionSeen = useEverTrue(directionOpen);
   /** Когда кабинет последний раз просил расстановку календаря (браузер; сервер ограничивает частоту сам). */
   const lastPlanAt = useRef(0);
   const runCalendarPlanRef = useRef<((force: boolean) => Promise<void>) | null>(null);
@@ -3083,7 +3088,8 @@ function CabinetPage() {
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
-                    <Suspense fallback={null}><CabinetSettingsSheet
+                    {settingsSeen && (
+<Suspense fallback={null}><CabinetSettingsSheet
                       open={settingsOpen}
                       onClose={() => {
                         setSettingsOpen(false);
@@ -3097,8 +3103,9 @@ function CabinetPage() {
                       focus={settingsFocus}
                       openChangelog={changelogOpen}
                     /></Suspense>
-                    {autopilotPanel && (
-                      <Suspense fallback={null}><AutopilotSheet
+)}
+                    {autopilotPanel && autopilotSheetSeen && (
+<Suspense fallback={null}><AutopilotSheet
                         open={autopilotSheet}
                         onClose={() => setAutopilotSheet(false)}
                         state={{
@@ -3117,8 +3124,9 @@ function CabinetPage() {
                         }}
                         onOpenPlan={openSubscription}
                       /></Suspense>
-                    )}
-                    <Suspense fallback={null}><DirectionDialog
+)}
+                    {directionSeen && (
+<Suspense fallback={null}><DirectionDialog
                       open={directionOpen}
                       onOpenChange={setDirectionOpen}
                       onSaved={(card) =>
@@ -3134,6 +3142,7 @@ function CabinetPage() {
                         })
                       }
                     /></Suspense>
+)}
                   </div>
                 </div>
               </AutopilotReelTypeApiContext.Provider>

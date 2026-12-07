@@ -189,7 +189,7 @@ export async function recoverySessionReady(): Promise<boolean> {
 
 /** Язык кабинета, сохранённый в аккаунте (user_metadata.locale). null — ещё не выбирали. */
 export async function savedLocale(): Promise<Lang | null> {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await getAuthUser(supabase);
   const value: unknown = data.user?.user_metadata?.["locale"];
   return value === "ru" || value === "en" ? value : null;
 }

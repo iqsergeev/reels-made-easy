@@ -145,7 +145,7 @@ export function ProfileMenu({
   onChangelog?: () => void;
 }) {
   const t = useT();
-  const version = useCurrentVersion();
+  const [version, loadVersion] = useCurrentVersion();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const narrow = useNarrow();
@@ -170,7 +170,7 @@ export function ProfileMenu({
   const subItemClass = "min-h-10 cursor-pointer gap-3 rounded-lg px-3 py-2 text-[14px] [&_svg]:size-4";
 
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu modal={false} onOpenChange={(open) => open && loadVersion()}>
       <DropdownMenuTrigger
         data-testid="profile-menu-trigger"
         aria-label={t.profileMenu.trigger}

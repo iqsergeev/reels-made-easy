@@ -129,6 +129,12 @@ describe("один запрос «кто вошёл»", () => {
     expect(getUser).toHaveBeenCalledTimes(4);
   });
 
+  it("язык из аккаунта берёт тот же ответ, что защита маршрута", () => {
+    const auth = read("src/lib/auth.ts");
+    const fn = auth.slice(auth.indexOf("export async function savedLocale"));
+    expect(fn.slice(0, 200)).toMatch(/getAuthUser\(supabase\)/);
+  });
+
   it("неудачный ответ не кэшируется", async () => {
     const getUser = vi
       .fn()
