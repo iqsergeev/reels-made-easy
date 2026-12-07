@@ -1953,7 +1953,7 @@ function CabinetPage() {
     unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
   /** «Цех» с шагами 1-2-3: подложки → заготовки → сборка. Подложки тогда живут внутри блока, не сверху. */
   /** Вход в «Цех»: сетка продуктов вместо шагов, пока продукт не выбран (1.166). */
-  /** Сколько роликов ждут проверки: метка на вкладке «Видео с подложкой». */
+  /** Сколько роликов ждут проверки: метка на вкладке «С подложкой». */
   const workshopWaitingCount =
     workshopWaitingHint ??
     calendarItems.filter((it) => it.approved === false && it.kind === "regular" && Boolean(it.url)).length;
@@ -2574,7 +2574,7 @@ function CabinetPage() {
                             <OkiWelcomeGate onOpenSection={openChatSection} />
                           </Suspense>
                         )}
-                      {/* Верх «Цеха»: «Возможности xReels» и вкладки продуктов, закрытые - под замком «Скоро». */}
+                      {/* Верх «Цеха»: заголовок «Цех», название раздела и вкладки продуктов, закрытые - под замком «Скоро». */}
                       {workshopEntry && (
                         <WorkshopProductSwitcher
                           value="backing"

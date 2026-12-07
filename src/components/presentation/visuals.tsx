@@ -173,51 +173,7 @@ function Svg({ children, label }: { children: ReactNode; label: string }) {
   );
 }
 
-/* 1. Титул: веер из экранов-роликов и орбиты */
-function TitleVisual() {
-  const phone = (x: number, y: number, rot: number, cls: string, delay: string) => (
-    <g transform={`rotate(${rot} ${x + 48} ${y + 84})`}>
-      <g className={cls} style={{ animationDelay: delay }}>
-        <Phone x={x} y={y}>
-          <rect
-            x={x + 10}
-            y={y + 20}
-            width={76}
-            height={92}
-            rx={10}
-            fill={`color-mix(in srgb, ${ACC} 14%, #141414)`}
-          />
-          <circle cx={x + 48} cy={y + 66} r={14} fill={ACC} />
-          <Play x={x + 41} y={y + 59} size={14} fill="#0a0a0a" stroke="#0a0a0a" />
-          <Bar x={x + 12} y={y + 124} w={60} />
-          <Bar x={x + 12} y={y + 138} w={38} />
-        </Phone>
-      </g>
-    </g>
-  );
-  return (
-    <Svg label="Три экрана с роликами и орбиты вокруг них">
-      <circle
-        cx={200}
-        cy={165}
-        r={140}
-        fill="none"
-        stroke="#2f2f2f"
-        strokeWidth={1.5}
-        strokeDasharray="6 8"
-        className="xp-spin xp-anim"
-      />
-      <circle cx={200} cy={165} r={100} fill="none" stroke="#262626" strokeWidth={1.5} />
-      <g className="xp-spin" style={{ animationDuration: "26s" }}>
-        <circle cx={340} cy={165} r={7} fill={ACC} />
-        <circle cx={60} cy={165} r={4} fill={MUTED} />
-      </g>
-      {phone(70, 90, -14, "xp-float2 xp-anim", "0s")}
-      {phone(256, 90, 14, "xp-float2 xp-anim", "-1.4s")}
-      {phone(152, 62, 0, "xp-float xp-anim", "0s")}
-    </Svg>
-  );
-}
+/* 1. Титульный слайд убран: презентация начинается с контекста. */
 
 /* 2. Контекст: реклама выключена, контент растёт */
 function ContextVisual() {
@@ -733,7 +689,7 @@ function WeeklyVisual() {
   );
 }
 
-/* 10. Нейросети: запрос, фото и описание сходятся в видеокадр */
+/* 10. Видео: запрос, фото и описание сходятся в видеокадр */
 function NeuralVisual() {
   return (
     <Svg label="Запрос, фото и описание превращаются в видео">
@@ -1273,8 +1229,35 @@ function ModulesVisual() {
   );
 }
 
+
+/* 6. Карусели: набор кадров с текстом, формат в планах */
+function CarouselsVisual() {
+  const cards: Array<[number, number, string, string]> = [
+    [36, 70, "Кадр 1", "Подпись к кадру"],
+    [148, 46, "Кадр 2", "Короткий текст"],
+    [260, 70, "Кадр 3", "Призыв к действию"],
+  ];
+  return (
+    <Svg label="Три карточки карусели из изображения и текста">
+      {cards.map(([x, y, title, detail], i) => (
+        <g key={title} className="xp-float xp-anim" style={{ ["--i" as string]: i }}>
+          <Box x={x} y={y} w={104} h={200} r={18} />
+          <rect x={x + 10} y={y + 12} width={84} height={96} rx={12} fill={`color-mix(in srgb, ${ACC} 16%, #141414)`} />
+          <Txt x={x + 52} y={y + 132} size={13} anchor="middle">
+            {title}
+          </Txt>
+          <Bar x={x + 16} y={y + 148} w={72} />
+          <Bar x={x + 16} y={y + 164} w={50} />
+          <Txt x={x + 52} y={y + 188} size={11} weight={500} fill={MUTED} anchor="middle">
+            {detail}
+          </Txt>
+        </g>
+      ))}
+    </Svg>
+  );
+}
+
 export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
-  title: TitleVisual,
   context: ContextVisual,
   problem: ProblemVisual,
   uniqueness: UniquenessVisual,
@@ -1288,6 +1271,7 @@ export const SLIDE_VISUALS: Record<SlideId, () => ReactNode> = {
   stats: StatsVisual,
   publish: PublishVisual,
   neural: NeuralVisual,
+  carousels: CarouselsVisual,
   roadmap: RoadmapVisual,
   monetization: MonetizationVisual,
   modules: ModulesVisual,

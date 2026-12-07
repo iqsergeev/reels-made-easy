@@ -16,29 +16,41 @@ afterEach(() => {
 const wrap = (node: React.ReactNode) => render(<LangProvider initialLang="ru" initialSource="saved">{node}</LangProvider>);
 
 describe("workshop products row", () => {
-  it("title «Возможности xReels» and 5 chips in order, no «Все продукты»", () => {
+  it("title «Цех», section «С подложкой» and 6 chips in order, no «Все продукты»", () => {
     wrap(<WorkshopProductSwitcher value="backing" />);
-    expect(screen.getByRole("heading", { name: "Возможности xReels" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Цех" })).toBeTruthy();
+    expect(screen.getByTestId("workshop-section-name").textContent).toBe("С подложкой");
     const ids = screen.getAllByRole("button").map((b) => b.getAttribute("data-testid"));
     expect(ids).toEqual(WORKSHOP_PRODUCTS.map((p) => `workshop-chip-${p}`));
-    expect(screen.getByTestId("workshop-chip-backing").textContent).toContain("Видео с подложкой");
+    expect(ids).toEqual([
+      "workshop-chip-backing",
+      "workshop-chip-expert",
+      "workshop-chip-cuts",
+      "workshop-chip-trend",
+      "workshop-chip-neural",
+      "workshop-chip-carousels",
+    ]);
+    expect(screen.getByTestId("workshop-chip-backing").textContent).toContain("С подложкой");
+    expect(screen.getByTestId("workshop-chip-trend").textContent).toContain("Тренды");
+    expect(screen.getByTestId("workshop-chip-neural").textContent).toContain("Видео");
+    expect(screen.getByTestId("workshop-chip-carousels").textContent).toContain("Карусели");
     expect(screen.getByTestId("workshop-chip-backing").getAttribute("aria-current")).toBe("page");
-    expect(screen.queryByText(/Все продукты|Изменить профиль/)).toBeNull();
+    expect(screen.queryByText(/Все продукты|Изменить профиль|Возможности xReels|Видео с подложкой/)).toBeNull();
   });
 
-  it("only «Видео с подложкой» is open, the others are locked and show a hint", () => {
+  it("only «С подложкой» is open, the others are locked and show a hint", () => {
     expect(WORKSHOP_PRODUCTS.filter(isWorkshopProductActive)).toEqual(["backing"]);
     wrap(<WorkshopProductSwitcher value="backing" />);
-    for (const p of ["expert", "cuts", "trend", "neural"]) {
+    for (const p of ["expert", "cuts", "trend", "neural", "carousels"]) {
       const b = screen.getByTestId(`workshop-chip-${p}`);
       expect(b.getAttribute("aria-disabled")).toBe("true");
       expect(b.getAttribute("data-locked")).toBe("true");
       fireEvent.click(b);
     }
-    expect(toastMock).toHaveBeenCalledTimes(4);
+    expect(toastMock).toHaveBeenCalledTimes(5);
     expect(toastMock).toHaveBeenCalledWith("Этот формат скоро откроется", expect.anything());
     fireEvent.click(screen.getByTestId("workshop-chip-backing"));
-    expect(toastMock).toHaveBeenCalledTimes(4);
+    expect(toastMock).toHaveBeenCalledTimes(5);
   });
 
   it("keeps the «Ждут проверки» badge on the open chip", () => {

@@ -12,7 +12,7 @@ function renderWith(api: InstagramReelsModeApi | null) {
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <ReelsModeApiContext.Provider value={api}>
-        <ReelsModeToggle />
+        <ReelsModeToggle idPrefix="test" />
       </ReelsModeApiContext.Provider>
     </LangProvider>,
   );
