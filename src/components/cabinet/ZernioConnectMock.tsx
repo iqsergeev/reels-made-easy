@@ -187,7 +187,9 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
         ? [...MOCK_ACCOUNTS, mockNewAccount("instagram")]
         : [],
   );
-  const [activeId, setActiveId] = useState<string | null>(MOCK_ACCOUNTS[0]?.id ?? null);
+  const [activeId, setActiveId] = useState<string | null>(() =>
+    initial === "connected" || initial === "success" ? (MOCK_ACCOUNTS[0]?.id ?? null) : null,
+  );
   const [step, setStep] = useState<Step | null>(isFlowStep(initial) ? initial : null);
   const [platform, setPlatform] = useState<ZernioPlatform>("instagram");
   const [pending, setPending] = useState<ZernioAccount | null>(null);
@@ -214,7 +216,15 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
     setStep("waiting");
     if (frozen.current === "waiting") return;
     timer.current = setTimeout(() => {
-      setPending(mockNewAccount(platform));
+      const acc = mockNewAccount(platform);
+      setPending(acc);
+      // Аккаунт появляется в списке сразу на экране успеха - за окном уже «Подключено».
+      setAccounts((prev) =>
+        prev.some((a) => a.platform === acc.platform && a.username === acc.username)
+          ? prev
+          : [...prev, acc],
+      );
+      setActiveId((cur) => cur ?? acc.id);
       setStep("success");
     }, 2500);
   };
@@ -381,14 +391,14 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
       data-module="zernio"
       data-zernio-mock={connected ? "connected" : "off"}
     >
-      <div className="flex min-w-0 flex-wrap items-start gap-3">
+      <div className="flex min-w-0 items-start gap-3">
         <span
           aria-hidden="true"
           className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
         >
           <Send className="size-5" />
         </span>
-        <div className="min-w-0 flex-1 basis-[120px]">
+        <div className="min-w-0 flex-1">
           <p className="truncate text-[16px] font-semibold leading-tight">Zernio</p>
           <p className="mt-0.5 text-[13px] text-muted-foreground">{c.role}</p>
         </div>
