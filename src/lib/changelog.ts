@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.277",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Быстрая «Распаковка» на бесплатном тарифе - 5 вопросов, после них сразу черновик хуков и заголовков; полная распаковка открывается с подпиской",
+      ],
+      en: [
+        "Quick Unpacking on the free plan is 5 questions, followed by an instant draft of hooks and titles; full unpacking comes with a subscription",
+      ],
+    },
+  },
+  {
     version: "1.276",
     date: "2026-12-07",
     bullets: {

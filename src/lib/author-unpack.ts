@@ -93,6 +93,10 @@ export const QUICK_TOPICS: Topic[] = [
  * (в этапе quick batch больше ничего не хранит), поэтому миграция не нужна.
  */
 export const EXPRESS_MARK = "express";
+/** На бесплатном тарифе экспресс - максимум 5 вопросов (проверка на сервере); у подписчика и владельца - все 6. */
+export const EXPRESS_FREE_LIMIT = 5;
+export const FULL_UNPACK_NEEDS_PLAN_RU = "Полная распаковка доступна с подпиской.";
+export const FULL_UNPACK_NEEDS_PLAN_EN = "Full unpacking is available with a subscription.";
 export const EXPRESS_TOPICS: Topic[] = [
   {
     id: "who",
@@ -301,8 +305,11 @@ export function genericFollowup(topic: Topic, lang: "ru" | "en" = "ru"): string 
 }
 
 /** Темы этапа: экспресс, быстрый (по порядку QUICK_TOPICS) или порция глубокого. */
-function topicPool(stage: "quick" | "deep", batch: readonly string[]): Topic[] {
-  if (stage === "quick") return isExpressMode(stage, batch) ? EXPRESS_TOPICS : QUICK_TOPICS;
+function topicPool(stage: "quick" | "deep", batch: readonly string[], limit?: number): Topic[] {
+  if (stage === "quick")
+    return isExpressMode(stage, batch)
+      ? EXPRESS_TOPICS.slice(0, limit && limit > 0 ? limit : EXPRESS_TOPICS.length)
+      : QUICK_TOPICS;
   return DEEP_TOPICS.filter((t) => batch.includes(t.id));
 }
 
@@ -311,8 +318,9 @@ export function nextTopic(
   stage: "quick" | "deep",
   topics: Topics,
   batch: readonly string[],
+  limit?: number,
 ): Topic | null {
-  const pool = topicPool(stage, batch);
+  const pool = topicPool(stage, batch, limit);
   return pool.find((t) => !topics[t.id] || topics[t.id]?.status === "asked") ?? null;
 }
 
@@ -327,8 +335,13 @@ export function deepLeft(topics: Topics): number {
   return DEEP_TOPICS.filter((t) => !topics[t.id] || topics[t.id]?.status === "asked").length;
 }
 
-export function stageProgress(stage: "quick" | "deep", topics: Topics, batch: readonly string[]) {
-  const pool = topicPool(stage, batch);
+export function stageProgress(
+  stage: "quick" | "deep",
+  topics: Topics,
+  batch: readonly string[],
+  limit?: number,
+) {
+  const pool = topicPool(stage, batch, limit);
   const done = pool.filter(
     (t) => topics[t.id]?.status === "done" || topics[t.id]?.status === "skipped",
   ).length;
