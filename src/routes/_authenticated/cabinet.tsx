@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazyNamed } from "@/lib/lazy-named";
+import { SectionLoading } from "@/components/cabinet/SectionLoading";
 import type { PublishNetwork } from "@/lib/publish-targets";
 import type { MusicChoice } from "@/lib/instagram-music";
 import { useServerFn } from "@tanstack/react-start";
@@ -7,6 +9,8 @@ import { useHeldFlag } from "@/lib/use-held-flag";
 import {
   getBatchStatuses,
   getCabinetState,
+  getWorkshopState,
+  planCabinetCalendar,
   syncCabinetPublications,
   publishOutputs,
   type CabinetBatch,
@@ -15,9 +19,11 @@ import {
   type CabinetQueue,
 } from "@/lib/cabinet.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { getAuthUser } from "@/lib/auth-user";
 import { batchStatusesChanged } from "@/lib/batch-status-diff";
 import { isPendingPublishState } from "@/lib/publish-status";
 import { usePublicationSync } from "@/lib/use-publication-sync";
+import { CALENDAR_PLAN_CLIENT_MIN_MS } from "@/lib/calendar-plan-throttle";
 import {
   BarChart3,
   CalendarDays,
@@ -37,13 +43,8 @@ import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/cha
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
 import { Wordmark } from "@/components/Wordmark";
-import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
-import { NicheSection } from "@/components/cabinet/NicheSection";
-import { KeywordBotsScreen } from "@/components/cabinet/keyword-bots/KeywordBotsScreen";
 import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
-import { AutopilotSheet } from "@/components/cabinet/AutopilotSheet";
 import { uniqueHandles, type HandleAccount } from "@/components/cabinet/AccountHandle";
-import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { PaymentBanner, type PaymentState } from "@/components/cabinet/PaymentBanner";
 import { isReelsScreen } from "@/components/cabinet/CabinetNav";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
@@ -110,20 +111,15 @@ import {
   type ConnectSelectReturn,
   type ConnectChoice,
 } from "@/lib/instagram-connect";
-import { ConnectAccountPicker } from "@/components/cabinet/ConnectAccountPicker";
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
-import { ReachStudio } from "@/components/cabinet/ReachStudio";
 import { StudioTypeTabs } from "@/components/cabinet/StudioTypeTabs";
 import { AutopilotHeaderToggle } from "@/components/cabinet/AutopilotHeaderToggle";
 import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBackings";
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { NicheLine, GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
-import { DirectionDialog } from "@/components/cabinet/DirectionDialog";
-import { ExpertReelsStub } from "@/components/cabinet/ExpertReelsStub";
-import { VideoCutsStudio } from "@/components/cabinet/VideoCutsStudio";
 import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
 import {
   NO_FEATURES,
@@ -138,9 +134,7 @@ import { DemoPaywall } from "@/components/cabinet/DemoEnded";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
 import { resumeGalleryAutopilot, setGalleryAutopilot } from "@/lib/gallery-autopilot.functions";
-import { AutopostCalendar, type LibraryTab } from "@/components/cabinet/AutopostCalendar";
-import { ProfileSettings } from "@/components/cabinet/ProfileSettings";
-import { StatsScreen } from "@/components/cabinet/StatsScreen";
+import type { LibraryTab } from "@/components/cabinet/AutopostCalendar";
 import { getStats } from "@/lib/stats.functions";
 import type { StatsPeriod } from "@/lib/stats";
 import {
@@ -203,8 +197,7 @@ import {
   type Screen,
 } from "@/lib/cabinet-content";
 import { nicheDisplayLabel } from "@/lib/niche-label";
-import { UnpackScreen } from "@/components/cabinet/UnpackScreen";
-import { getUnpack } from "@/lib/unpack.functions";
+import { getUnpackGate } from "@/lib/unpack.functions";
 import { cabinetLocked, unpackBlocks, type UnpackGate } from "@/lib/unpack";
 import {
   KeywordBotWordsContext,
@@ -224,6 +217,27 @@ import {
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
+
+/** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
+const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/CabinetSettingsSheet"), "CabinetSettingsSheet");
+const NicheSection = lazyNamed(() => import("@/components/cabinet/NicheSection"), "NicheSection");
+const KeywordBotsScreen = lazyNamed(() => import("@/components/cabinet/keyword-bots/KeywordBotsScreen"), "KeywordBotsScreen");
+const AutopilotSheet = lazyNamed(() => import("@/components/cabinet/AutopilotSheet"), "AutopilotSheet");
+const AssistantChat = lazyNamed(() => import("@/components/cabinet/AssistantChat"), "AssistantChat");
+const ConnectAccountPicker = lazyNamed(() => import("@/components/cabinet/ConnectAccountPicker"), "ConnectAccountPicker");
+const ReachStudio = lazyNamed(() => import("@/components/cabinet/ReachStudio"), "ReachStudio");
+const DirectionDialog = lazyNamed(() => import("@/components/cabinet/DirectionDialog"), "DirectionDialog");
+const ExpertReelsStub = lazyNamed(() => import("@/components/cabinet/ExpertReelsStub"), "ExpertReelsStub");
+const VideoCutsStudio = lazyNamed(() => import("@/components/cabinet/VideoCutsStudio"), "VideoCutsStudio");
+const AutopostCalendar = lazyNamed(() => import("@/components/cabinet/AutopostCalendar"), "AutopostCalendar");
+const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSettings"), "ProfileSettings");
+const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
+const UnpackScreen = lazyNamed(() => import("@/components/cabinet/UnpackScreen"), "UnpackScreen");
+const LAZY_SECTIONS = [CabinetSettingsSheet, NicheSection, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, UnpackScreen];
+/** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
+function preloadCabinetSections() {
+  for (const c of LAZY_SECTIONS) void c.preload();
+}
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -346,6 +360,8 @@ function CabinetPage() {
   /** Прокрутить к блоку тарифа в «Социальных сетях» (старый ?section=subscription или кнопка оплаты). */
   const [subscriptionFocus, setSubscriptionFocus] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
+  /** Число роликов на проверке из лёгкого состояния: метка на карточке «Цеха», пока полное состояние не пришло. */
+  const [workshopWaitingHint, setWorkshopWaitingHint] = useState<number | null>(null);
   /** Три времени публикации по Москве: свои из «Настроек» или по умолчанию. */
   const [postingSlots, setPostingSlots] = useState<string[]>([...DEFAULT_SLOT_TIMES]);
   const [postingSlotsEditable, setPostingSlotsEditable] = useState(false);
@@ -393,7 +409,7 @@ function CabinetPage() {
   const igBusy = Boolean(socialStatus.instagram?.busy);
   const igError = socialStatus.instagram?.error ?? null;
   const startConnect = useServerFn(startInstagramConnect);
-  const loadUnpack = useServerFn(getUnpack);
+  const loadUnpack = useServerFn(getUnpackGate);
   /** Перечитать распаковку: после завершения чата и первого ролика кабинет открывается без перезагрузки. */
   const refreshUnpackGate = useCallback(() => {
     void loadUnpack()
@@ -504,6 +520,8 @@ function CabinetPage() {
   /** Сколько подложек ещё можно добавить в демо. */
   const [demoRemaining, setDemoRemaining] = useState(DEMO_REELS);
   const loadState = useServerFn(getCabinetState);
+  const loadWorkshopState = useServerFn(getWorkshopState);
+  const planCalendar = useServerFn(planCabinetCalendar);
   const loadBatchStatuses = useServerFn(getBatchStatuses);
   const syncPublications = useServerFn(syncCabinetPublications);
   const saveAutopilot = useServerFn(setGalleryAutopilot);
@@ -1255,6 +1273,58 @@ function CabinetPage() {
     };
   }, [bootContentReady]);
 
+  /** Когда кабинет последний раз просил расстановку календаря (браузер; сервер ограничивает частоту сам). */
+  const lastPlanAt = useRef(0);
+  const runCalendarPlanRef = useRef<((force: boolean) => Promise<void>) | null>(null);
+  runCalendarPlanRef.current = async (force: boolean) => {
+    const now = Date.now();
+    if (!force && now - lastPlanAt.current < CALENDAR_PLAN_CLIENT_MIN_MS) return;
+    lastPlanAt.current = now;
+    try {
+      const res = await planCalendar({ data: { force } });
+      if (res.changed) void refreshRef.current?.(false);
+    } catch {
+      // Сбой расстановки не мешает кабинету: воркер повторит её сам (autopilot-refill).
+    }
+  };
+  /** После «Подтвердить» и «В план»: сначала расстановка и постановка в публикацию, потом свежее состояние. */
+  const planThenRefresh = async () => {
+    await runCalendarPlanRef.current?.(true);
+    await refreshRef.current?.(false);
+  };
+  const loadedRef = useRef(false);
+  loadedRef.current = loaded;
+  /** Ниша, кодовое слово и бриф из состояния кабинета: то, что уже есть в кабинете, не перетираем. */
+  const applyBriefFrom = (st: {
+    niche: string | null;
+    nicheSubtype: string | null;
+    codeWord: string | null;
+    codeWordReward: string;
+    codeWordMode: Brief["codeWordMode"];
+    brief: { about: string; site: string; product: string; audience: string; tone: "ty" | "vy"; notes: string[] };
+  }) => {
+    if (isNicheId(st.niche)) {
+      const savedNiche = st.niche;
+      setBrief((b) =>
+        b.niche ? b : { ...b, niche: savedNiche, nicheSubtype: st.nicheSubtype ?? "" },
+      );
+    }
+    if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
+    if (st.codeWordReward)
+      setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
+    // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
+    setBrief((b) => ({
+      ...b,
+      codeWordMode: st.codeWordMode,
+      about: b.about || st.brief.about,
+      site: b.site || st.brief.site,
+      product: b.product || st.brief.product,
+      audience: b.audience || st.brief.audience,
+      tone: b.about || b.product ? b.tone : st.brief.tone,
+      notes: b.notes.length ? b.notes : st.brief.notes,
+    }));
+  };
+
   /**
    * Ниша, статусы партий и готовые ролики из базы. pickScreen — выбрать экран по
    * статусу: в работе → «queued», есть готовая → «done», иначе загрузка или онбординг.
@@ -1262,9 +1332,66 @@ function CabinetPage() {
   const refresh = useCallback(
     async (pickScreen: boolean) => {
       setRefreshing(true);
+      const fullPromise = loadState();
+      const sessionPromise = supabase.auth.getSession();
+      let fullDone = false;
+      let earlyPicked = false;
+      // Первый показ «Цеха» - по лёгкому состоянию (профиль, тариф, партии), полное догружается следом.
+      // Только для обычного входа: прямые ссылки на разделы, возврат из соцсети и настройки ждут полное состояние.
+      const search = window.location.search;
+      const plainEntry =
+        pickScreen &&
+        !loadedRef.current &&
+        !igReturnRef.current &&
+        !connectPickRef.current &&
+        !openSettings.current &&
+        !parseCalendarDay(search) &&
+        !parseCabinetSection(search) &&
+        !isRemovedSection(search) &&
+        !wantsSubscriptionBlock(search, window.location.hash);
+      const earlyPromise = plainEntry
+        ? loadWorkshopState()
+            .then(async (ws) => {
+              if (fullDone) return;
+              const session = await sessionPromise;
+              if (fullDone) return;
+              userIdRef.current = session.data.session?.user.id ?? null;
+              setPlan(ws.plan);
+              setFeatures(ws.features ?? NO_FEATURES);
+              setBatch(ws.readyBatch);
+              setLatest(ws.batch);
+              setPaymentRequired(ws.paymentRequired);
+              setDemoRemaining(ws.remainingDemoVideos);
+              setQueue(ws.queue);
+              setActiveBatches(ws.activeBatches);
+              setBatchStatuses(ws.batchStatuses ?? {});
+              setAutopostActive(ws.autopostActive);
+              setSubscriptionExpiresAt(ws.subscriptionExpiresAt);
+              setPostingSlots(ws.postingSlots);
+              setPostingSlotsEditable(ws.postingSlotsEditable);
+              setApprovalPersistable(Boolean(ws.approvalPersistable));
+              setAutoApproveOn(Boolean(ws.autoApprove));
+              setWorkshopWaitingHint(ws.workshopWaiting ?? 0);
+              setLoadError(false);
+              applyBriefFrom(ws);
+              setScreen("start");
+              earlyPicked = true;
+              setLoaded(true);
+            })
+            .catch(() => undefined)
+        : null;
       try {
-        const [st, session] = await Promise.all([loadState(), supabase.auth.getSession()]);
+        let st: Awaited<typeof fullPromise>;
+        let session: Awaited<typeof sessionPromise>;
+        try {
+          [st, session] = await Promise.all([fullPromise, sessionPromise]);
+        } finally {
+          fullDone = true;
+        }
+        // Лёгкое состояние, пришедшее позже полного, уже ничего не применит (fullDone).
+        void earlyPromise;
         userIdRef.current = session.data.session?.user.id ?? null;
+        setWorkshopWaitingHint(null);
         setPlan(st.plan);
         setFeatures(st.features ?? NO_FEATURES);
         setBatch(st.readyBatch);
@@ -1301,26 +1428,7 @@ function CabinetPage() {
         setAutopilotFunnelOnly(Boolean(st.autopilotFunnelOnly));
         setAutopilotPending(Boolean(st.autopilotPending));
         setLoadError(false);
-        if (isNicheId(st.niche)) {
-          const savedNiche = st.niche;
-          setBrief((b) =>
-            b.niche ? b : { ...b, niche: savedNiche, nicheSubtype: st.nicheSubtype ?? "" },
-          );
-        }
-        if (st.codeWord) setBrief((b) => ({ ...b, codeWord: b.codeWord || st.codeWord! }));
-        if (st.codeWordReward)
-          setBrief((b) => ({ ...b, codeWordReward: b.codeWordReward || st.codeWordReward }));
-        // Бриф из онбординга (0013): то, что уже есть в кабинете, не перетираем.
-        setBrief((b) => ({
-          ...b,
-          codeWordMode: st.codeWordMode,
-          about: b.about || st.brief.about,
-          site: b.site || st.brief.site,
-          product: b.product || st.brief.product,
-          audience: b.audience || st.brief.audience,
-          tone: b.about || b.product ? b.tone : st.brief.tone,
-          notes: b.notes.length ? b.notes : st.brief.notes,
-        }));
+        applyBriefFrom(st);
         const ig =
           igReturnRef.current ??
           (connectPickRef.current
@@ -1347,7 +1455,7 @@ function CabinetPage() {
           void selecting;
           setScreen("socials");
           setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
-        } else if (pickScreen && !openSettings.current) {
+        } else if (pickScreen && !openSettings.current && !earlyPicked) {
           // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
           const openDay = parseCalendarDay(window.location.search);
           const openSectionParam = parseCabinetSection(window.location.search);
@@ -1413,15 +1521,34 @@ function CabinetPage() {
         }
         openSettings.current = false;
         setLoaded(true);
+        // Слоты, перенос пропущенных и постановку в публикацию загрузка больше не делает: просим их в фоне.
+        void runCalendarPlanRef.current?.(false);
       } catch (e) {
+        // Цех уже показан по лёгкому состоянию: ошибку полного покажем так же, как раньше.
         console.error("cabinet state failed", e);
         setLoadError(true);
       } finally {
         setRefreshing(false);
       }
     },
-    [loadState],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [loadState, loadWorkshopState],
   );
+
+  /** «Цех» показан: остальные разделы подгружаем заранее, когда браузер свободен. */
+  useEffect(() => {
+    if (!loaded) return;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(preloadCabinetSections, { timeout: 4000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const id = window.setTimeout(preloadCabinetSections, 2000);
+    return () => window.clearTimeout(id);
+  }, [loaded]);
 
   /** Ролики чата: читаем один раз после входа, дальше пишем при каждом изменении. */
   useEffect(() => {
@@ -1543,7 +1670,7 @@ function CabinetPage() {
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let alive = true;
-    void supabase.auth.getUser().then(({ data }) => {
+    void getAuthUser(supabase).then(({ data }) => {
       if (!alive || !data.user) return;
       channel = supabase
         .channel(`reel-batches-${data.user.id}`)
@@ -2243,7 +2370,7 @@ function CabinetPage() {
                         />
                       )}
                       {connectPick && (
-                        <ConnectAccountPicker
+                        <Suspense fallback={null}><ConnectAccountPicker
                           platform={connectPick.platform}
                           pages={connectPages}
                           loading={connectPagesLoading}
@@ -2334,7 +2461,7 @@ function CabinetPage() {
                                 setConnectSubmittingId(null);
                               });
                           }}
-                        />
+                        /></Suspense>
                       )}
                       {loaded && (
                         <ReachBuildProgress
@@ -2443,9 +2570,11 @@ function CabinetPage() {
                         <WorkshopProductGrid
                           onOpen={chooseWorkshopProduct}
                           waiting={{
-                            backing: calendarItems.filter(
-                              (it) => it.approved === false && it.kind === "regular" && Boolean(it.url),
-                            ).length,
+                            backing:
+                              workshopWaitingHint ??
+                              calendarItems.filter(
+                                (it) => it.approved === false && it.kind === "regular" && Boolean(it.url),
+                              ).length,
                           }}
                         />
                       )}
@@ -2504,7 +2633,7 @@ function CabinetPage() {
                               setCalendarItems((list) =>
                                 list.map((it) => (it.id === id ? { ...it, approved: true } : it)),
                               );
-                              void refresh(false);
+                              void planThenRefresh();
                             }
                             return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
                           }}
@@ -2684,7 +2813,7 @@ function CabinetPage() {
                         isReelsScreen(screen) &&
                         showTrendExpert &&
                         shown.reach && (
-                          <ReachStudio
+                          <Suspense fallback={<SectionLoading />}><ReachStudio
                             // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
                             key={plan === "active" ? "reach-active" : "reach-locked"}
                             niche={brief.niche || null}
@@ -2707,17 +2836,17 @@ function CabinetPage() {
                               go("calendar", "calendar");
                             }}
                             onOpenPlan={() => openProfile("plan")}
-                          />
+                          /></Suspense>
                         )}
 
                       {effectiveStudioKind === "expert" &&
                         loaded &&
                         isReelsScreen(screen) &&
-                        showTrendExpert && <ExpertReelsStub />}
+                        showTrendExpert && <Suspense fallback={<SectionLoading />}><ExpertReelsStub /></Suspense>}
 
                       {effectiveStudioKind === "cuts" && loaded && isReelsScreen(screen) && (
                         // Только по подписке; владелец/админ - без неё (в режиме «как пользователь без подписки» - замок).
-                        <VideoCutsStudio
+                        <Suspense fallback={<SectionLoading />}><VideoCutsStudio
                           locked={plan !== "active" && !(features.admin && !viewAsActive)}
                           onOpenPlan={() => openProfile("plan")}
                           connected={{
@@ -2733,13 +2862,13 @@ function CabinetPage() {
                             go("calendar", "calendar");
                           }}
                           onCalendarChanged={() => void refresh(false)}
-                        />
+                        /></Suspense>
                       )}
 
                       {/* Ниша и Instagram переехали в «Настройки профиля»: в «Студии» только сборка роликов. */}
 
                       {loaded && screen === "calendar" && (
-                        <AutopostCalendar
+                        <Suspense fallback={<SectionLoading />}><AutopostCalendar
                           tab={libraryTab}
                           loadViews={loadReelViews}
                           onTab={(next) => {
@@ -2763,7 +2892,7 @@ function CabinetPage() {
                             setCalendarItems((list) =>
                               list.map((it) => (when.has(it.id) ? { ...it, scheduledFor: when.get(it.id)! } : it)),
                             );
-                            void refresh(false);
+                            void planThenRefresh();
                             return { ok: true as const };
                           }}
                           onVideoOptionsSaved={(id, options) =>
@@ -2829,23 +2958,23 @@ function CabinetPage() {
                               }
                             : {})}
                           onPublish={publishOne}
-                        />
+                        /></Suspense>
                       )}
 
                       {loaded && screen === "chat" && (
-                        <AssistantChat
+                        <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
                           onOpenCalendarDay={openCalendarDay}
-                        />
+                        /></Suspense>
                       )}
 
                       {loaded && screen === "stats" && (
-                        <StatsScreen load={loadStats} />
+                        <Suspense fallback={<SectionLoading />}><StatsScreen load={loadStats} /></Suspense>
                       )}
 
                       {loaded && screen === "niche" && (
-                        <NicheSection
+                        <Suspense fallback={<SectionLoading />}><NicheSection
                           unpackPending={Boolean(unpackGate?.available && !unpackGate.done)}
                           onUnpack={openUnpack}
                           onSaved={(card) =>
@@ -2860,20 +2989,20 @@ function CabinetPage() {
                               notes: card.notes,
                             })
                           }
-                        />
+                        /></Suspense>
                       )}
 
                       {loaded && screen === "keywords" && (
                         <div data-testid="keywords-section" className="mx-auto w-full max-w-[760px]">
-                          <KeywordBotsScreen
+                          <Suspense fallback={<SectionLoading />}><KeywordBotsScreen
                             onConnectInstagram={autopostActive ? () => void connectInstagram("profile") : openSubscription}
                             onConnectFacebook={autopostActive ? () => void connectNetwork("facebook") : openSubscription}
-                          />
+                          /></Suspense>
                         </div>
                       )}
 
                       {loaded && screen === "socials" && (
-                        <ProfileSettings
+                        <Suspense fallback={<SectionLoading />}><ProfileSettings
                           part="socials"
                           {...(autopilotPanel
                             ? {
@@ -2931,13 +3060,13 @@ function CabinetPage() {
                             email,
                             total,
                           }}
-                        />
+                        /></Suspense>
                       )}
 
                       {loaded && screen === "referral" && <ReferralScreen />}
 
                       {loaded && screen === "unpack" && (
-                        <UnpackScreen
+                        <Suspense fallback={<SectionLoading />}><UnpackScreen
                           onChange={(st) =>
                             setUnpackGate({
                               available: st.available,
@@ -2949,12 +3078,12 @@ function CabinetPage() {
                           }
                           onStudio={() => openSection("start")}
                           onSubscribe={openSubscription}
-                        />
+                        /></Suspense>
                       )}
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
-                    <CabinetSettingsSheet
+                    <Suspense fallback={null}><CabinetSettingsSheet
                       open={settingsOpen}
                       onClose={() => {
                         setSettingsOpen(false);
@@ -2967,9 +3096,9 @@ function CabinetPage() {
                       verifyToken={verifyToken}
                       focus={settingsFocus}
                       openChangelog={changelogOpen}
-                    />
+                    /></Suspense>
                     {autopilotPanel && (
-                      <AutopilotSheet
+                      <Suspense fallback={null}><AutopilotSheet
                         open={autopilotSheet}
                         onClose={() => setAutopilotSheet(false)}
                         state={{
@@ -2987,9 +3116,9 @@ function CabinetPage() {
                           setAutopilotSheet(false);
                         }}
                         onOpenPlan={openSubscription}
-                      />
+                      /></Suspense>
                     )}
-                    <DirectionDialog
+                    <Suspense fallback={null}><DirectionDialog
                       open={directionOpen}
                       onOpenChange={setDirectionOpen}
                       onSaved={(card) =>
@@ -3004,7 +3133,7 @@ function CabinetPage() {
                           notes: card.notes,
                         })
                       }
-                    />
+                    /></Suspense>
                   </div>
                 </div>
               </AutopilotReelTypeApiContext.Provider>

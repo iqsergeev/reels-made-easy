@@ -171,6 +171,24 @@ export const getUnpack = createServerFn({ method: "GET" })
     }
   });
 
+export type UnpackGateResult =
+  | { ok: true; available: boolean; express: boolean; done: boolean; paid: boolean; complete: boolean }
+  | { ok: false; error: string };
+
+/** Только флаги распаковки (для загрузки кабинета): без анкеты и подсказок, один параллельный заход. */
+export const getUnpackGate = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<UnpackGateResult> => {
+    try {
+      const { loadUnpackGateFast } = await import("./unpack.server");
+      const gate = await loadUnpackGateFast(context.userId);
+      return { ok: true, ...gate, complete: gate.complete !== false };
+    } catch (e) {
+      console.error("unpack gate failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: "failed" };
+    }
+  });
+
 /** Черновик ответов: шаги анкеты не теряются при перезагрузке. Отметку «пройдено» не трогает. */
 export const saveUnpackDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -27,15 +27,16 @@ describe("slotted reels without a Zernio post", () => {
     const refill = readFileSync("src/lib/autopilot-refill.server.ts", "utf8");
     expect(refill).toMatch(/movedMissed = await applyReslotChanges\(missed\)/);
     expect(refill).toMatch(/\[\.\.\.wroteFresh, \.\.\.movedMissed\]/);
-    const cabinet = readFileSync("src/lib/cabinet.functions.ts", "utf8");
-    expect(cabinet).toMatch(/\.\.\.\[\.\.\.movedMissed\]\.filter\(\(id\) => !cutOutputs\.has\(id\)\)/);
+    // Расстановка календаря из кабинета (1.233) живёт в cabinet-plan.server.ts, загрузка только читает.
+    const plan = readFileSync("src/lib/cabinet-plan.server.ts", "utf8");
+    expect(plan).toMatch(/\.\.\.\[\.\.\.movedMissed\]\.filter\(\(id\) => !cutOutputs\.has\(id\)\)/);
   });
 
-  it("refill and cabinet load retry slotted reels that never got a Zernio post", () => {
+  it("refill and the cabinet calendar plan retry slotted reels that never got a Zernio post", () => {
     const refill = readFileSync("src/lib/autopilot-refill.server.ts", "utf8");
     expect(refill).toMatch(/scheduleSlottedAutopilotOutputs/);
-    const cabinet = readFileSync("src/lib/cabinet.functions.ts", "utf8");
-    expect(cabinet).toMatch(/scheduleSlottedAutopilotOutputs/);
+    const plan = readFileSync("src/lib/cabinet-plan.server.ts", "utf8");
+    expect(plan).toMatch(/scheduleSlottedAutopilotOutputs/);
     const enable = readFileSync("src/lib/gallery-autopilot.functions.ts", "utf8");
     const enableHandler = enable.split("if (!data.enabled)")[1] ?? "";
     const scheduleIdx = enableHandler.indexOf("scheduleSlottedAutopilotOutputs");

@@ -1,5 +1,6 @@
 /** Аккаунты кабинета: весь контакт с бэкендом (Lovable Cloud) собран здесь. */
 import { supabase } from "@/integrations/supabase/client";
+import { forgetAuthUser, getAuthUser } from "@/lib/auth-user";
 import { cabinetDict } from "./cabinet-i18n";
 import { authCopy } from "./auth-copy";
 import type { Lang } from "./i18n";
@@ -52,7 +53,7 @@ export async function signIn(
 
 /** Почта вошедшего — ею подписан кабинет. null, если сессии нет. */
 export async function currentEmail(): Promise<string | null> {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await getAuthUser(supabase);
   return data.user?.email ?? null;
 }
 
@@ -67,6 +68,7 @@ export async function hasSession(): Promise<boolean> {
 }
 
 export async function signOut(): Promise<void> {
+  forgetAuthUser(supabase);
   await supabase.auth.signOut();
 }
 

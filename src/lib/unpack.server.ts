@@ -166,6 +166,60 @@ export async function loadUnpackGate(userId: string, db?: Db): Promise<UnpackGat
   return { available: row.available, express, done: row.done, paid, complete };
 }
 
+/**
+ * То же, что loadUnpackGate, но за один параллельный заход (профиль, онбординг-чат, число партий),
+ * без повторных чтений профиля. Для загрузки кабинета: ему нужны только флаги, не ответы анкеты.
+ * Сбои трактуются так же: экспресс и «кабинет открыт» при ошибке чтения - true.
+ */
+export async function loadUnpackGateFast(userId: string, db?: Db): Promise<UnpackGate> {
+  const client = db ?? (await admin());
+  const [profileRes, chat, batches] = await Promise.all([
+    client
+      .from("profiles")
+      .select("unpack_completed_at, unpack_profile, subscription_status, subscription_expires_at" as never)
+      .eq("user_id", userId)
+      .maybeSingle(),
+    client
+      .from("onboarding_chats" as never)
+      .select("state, completed_at")
+      .eq("user_id", userId)
+      .maybeSingle(),
+    client.from("reel_batches").select("id", { count: "exact", head: true }).eq("user_id", userId),
+  ]);
+  let available = true;
+  let done = false;
+  let paid = false;
+  if (profileRes.error) {
+    // Нет колонок распаковки (до 0050) или сбой - как loadUnpackRow (раздел недоступен) и loadUnpackPaid отдельно.
+    if (!isMissingColumn(profileRes.error)) console.error("unpack load failed", profileRes.error.message);
+    available = false;
+    paid = await loadUnpackPaid(userId, client);
+  } else {
+    const row = profileRes.data as {
+      unpack_completed_at?: string | null;
+      unpack_profile?: unknown;
+      subscription_status?: string | null;
+      subscription_expires_at?: string | null;
+    } | null;
+    done = unpackDone(row);
+    const { hasActiveSubscription } = await import("./subscription");
+    paid = hasActiveSubscription(
+      row ? { subscription_status: row.subscription_status ?? "", subscription_expires_at: row.subscription_expires_at ?? null } : null,
+    );
+  }
+  const chatRow = chat.data as { state?: unknown; completed_at?: string | null } | null;
+  const chatInput = { chatCompletedAt: chatRow?.completed_at ?? null, chatState: chatRow?.state };
+  const count = batches.count ?? 0;
+  const express =
+    done ||
+    Boolean(chat.error) ||
+    expressDone(chatInput) ||
+    Boolean(batches.error) ||
+    expressDone({ batches: count });
+  const complete = done || Boolean(chat.error || batches.error) || expressComplete({ ...chatInput, batches: count });
+  return { available, express, done, paid, complete };
+}
+
 type GateBlock = { ok: false; unpackRequired: true; error: string };
 
 /**

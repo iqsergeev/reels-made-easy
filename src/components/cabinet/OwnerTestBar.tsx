@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { getAuthUser } from "@/lib/auth-user";
 import { isOwnerTestUser } from "@/lib/owner-test";
 import { ownerResetCabinet, ownerSetTestSubscription } from "@/lib/owner-test.functions";
 import { useT } from "@/lib/cabinet-i18n";
@@ -49,7 +50,7 @@ export function OwnerTestBar({
 
   useEffect(() => {
     let alive = true;
-    void supabase.auth.getUser().then(({ data }) => {
+    void getAuthUser(supabase).then(({ data }) => {
       if (alive) setOwner(isOwnerTestUser(data.user));
     });
     return () => {
