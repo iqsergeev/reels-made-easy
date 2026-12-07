@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LoaderCircle, Mic, Volume2, VolumeX } from "lucide-react";
+import { AudioLines, LoaderCircle, Mic, Volume2, VolumeX } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { getOkiVoiceStatus } from "@/lib/oki-voice.functions";
 import {
@@ -158,7 +158,14 @@ export function OkiSpeakButton({
   );
 }
 
-export function OkiAutoplayToggle({ className }: { className?: string }) {
+export function OkiAutoplayToggle({
+  className,
+  variant = "row",
+}: {
+  className?: string;
+  /** row - подпись с галочкой в настройках; icon - кнопка-динамик в поле ввода. */
+  variant?: "row" | "icon";
+}) {
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
   const [on, setOn] = useState(false);
@@ -170,6 +177,27 @@ export function OkiAutoplayToggle({ className }: { className?: string }) {
     void unlockOkiAudio();
     writeAutoplay(next);
     setOn(next);
+  }
+
+  if (variant === "icon") {
+    return (
+      <button
+        type="button"
+        data-testid="oki-autoplay"
+        onClick={toggle}
+        aria-pressed={on}
+        aria-label={t.autoplay}
+        className={cn(
+          "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors",
+          on
+            ? "bg-muted text-foreground"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          className,
+        )}
+      >
+        {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+      </button>
+    );
   }
 
   return (
@@ -190,10 +218,13 @@ export function OkiTalkButton({
   disabled,
   onTranscript,
   className,
+  variant = "row",
 }: {
   disabled?: boolean;
   onTranscript: (text: string) => void;
   className?: string;
+  /** row - широкая кнопка с подписью; icon - компактная иконка в поле ввода. */
+  variant?: "row" | "icon";
 }) {
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
@@ -206,6 +237,24 @@ export function OkiTalkButton({
     if (disabled) return;
     void unlockOkiAudio();
     startOkiVoiceSession(onTranscript);
+  }
+
+  if (variant === "icon") {
+    return (
+      <button
+        type="button"
+        data-testid="oki-talk"
+        disabled={disabled}
+        onClick={start}
+        aria-label={t.talk}
+        className={cn(
+          "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40",
+          className,
+        )}
+      >
+        <AudioLines className="size-4" aria-hidden="true" />
+      </button>
+    );
   }
 
   return (
