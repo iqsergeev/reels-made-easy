@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.257",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "У голоса OKI больше запас на день: можно слушать ответы и говорить с ним, не упираясь в короткий лимит. Если снова включаешь ту же реплику, повторно это не считается",
+      ],
+      en: [
+        "OKI's voice has a larger daily allowance, so you can listen and talk without hitting a tight cap. Playing the same line again does not count twice",
+      ],
+    },
+  },
+  {
     version: "1.250",
     date: "2026-12-07",
     bullets: {

@@ -5,6 +5,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { moscowDateKey } from "./calendar-slots";
 import {
+  allowDailyVoiceUse,
   OKI_STT_AUDIO_MAX_BYTES,
   OKI_STT_DAILY_CALL_CAP,
   OKI_STT_MODEL,
@@ -15,6 +16,7 @@ import {
   OKI_VOICE_ID,
   spokenText,
 } from "./oki-voice";
+import { loadUserFeatures } from "./user-features";
 
 const TTS_URL = `https://api.elevenlabs.io/v1/text-to-speech/${OKI_VOICE_ID}/stream`;
 const STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
@@ -152,15 +154,55 @@ function todayRow(userId: string, prev: UsageRow | null): UsageRow {
   return { user_id: userId, day, tts_chars: 0, stt_calls: 0 };
 }
 
+
+async function isVoiceAdmin(userId: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return (await loadUserFeatures(supabaseAdmin, userId)).admin;
+  } catch (e) {
+    console.error("oki voice admin check failed", e);
+    return false;
+  }
+}
+
+/** Лучшая попытка не списывать повтор той же реплики в этом изоляте. */
+const chargedTtsKeys = new Set<string>();
+const CHARGED_TTS_MAX = 400;
+
+function ttsChargeKey(userId: string, day: string, text: string): string {
+  return `${userId}:${day}:${text}`;
+}
+
+function rememberChargedTts(key: string) {
+  chargedTtsKeys.add(key);
+  if (chargedTtsKeys.size > CHARGED_TTS_MAX) {
+    const first = chargedTtsKeys.values().next().value;
+    if (first !== undefined) chargedTtsKeys.delete(first);
+  }
+}
+
 export async function consumeTtsChars(
   userId: string,
   chars: number,
+  text?: string,
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
   const prev = await loadUsage(userId);
   const row = todayRow(userId, prev);
-  if (row.tts_chars + chars > OKI_TTS_DAILY_CHAR_CAP) return { ok: false, reason: "limit" };
+  const key = text ? ttsChargeKey(userId, row.day, text) : "";
+  const alreadyCharged = Boolean(key && chargedTtsKeys.has(key));
+  const admin = await isVoiceAdmin(userId);
+  const decision = allowDailyVoiceUse({
+    admin,
+    used: row.tts_chars,
+    add: chars,
+    cap: OKI_TTS_DAILY_CHAR_CAP,
+    alreadyCharged,
+  });
+  if (decision === "limit") return { ok: false, reason: "limit" };
+  if (decision === "replay") return { ok: true };
   row.tts_chars += chars;
   await saveUsage(row);
+  if (key) rememberChargedTts(key);
   return { ok: true };
 }
 
@@ -169,7 +211,14 @@ export async function consumeSttCall(
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
   const prev = await loadUsage(userId);
   const row = todayRow(userId, prev);
-  if (row.stt_calls + 1 > OKI_STT_DAILY_CALL_CAP) return { ok: false, reason: "limit" };
+  const admin = await isVoiceAdmin(userId);
+  const decision = allowDailyVoiceUse({
+    admin,
+    used: row.stt_calls,
+    add: 1,
+    cap: OKI_STT_DAILY_CALL_CAP,
+  });
+  if (decision === "limit") return { ok: false, reason: "limit" };
   row.stt_calls += 1;
   await saveUsage(row);
   return { ok: true };

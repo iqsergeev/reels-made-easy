@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, spokenText } from "./oki-voice";
+import { createSpeechAudioCache, OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, spokenText } from "./oki-voice";
 
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
@@ -7,6 +7,7 @@ let currentUrl: string | null = null;
 let playGen = 0;
 let forceNextAuto = false;
 let endedHandler: (() => void) | null = null;
+const speechCache = createSpeechAudioCache(10);
 
 export function forceNextOkiAutoplay() {
   forceNextAuto = true;
@@ -91,27 +92,35 @@ export async function speakOkiText(text: string): Promise<SpeakResult> {
   if (!el) return { ok: false, error: "playback" };
   await unlockOkiAudio();
   const gen = ++playGen;
-  const headers = await authHeaders();
-  let res: Response;
-  try {
-    res = await fetch("/api/oki-speech", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...headers },
-      body: JSON.stringify({ text: spoken }),
-    });
-  } catch {
-    return { ok: false, error: "unavailable" };
+  let buf: ArrayBuffer | null = speechCache.get(spoken);
+  let contentType = "audio/mpeg";
+  if (!buf) {
+    const headers = await authHeaders();
+    let res: Response;
+    try {
+      res = await fetch("/api/oki-speech", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", ...headers },
+        body: JSON.stringify({ text: spoken }),
+      });
+    } catch {
+      return { ok: false, error: "unavailable" };
+    }
+    if (gen !== playGen) return { ok: true };
+    if (res.status === 401) return { ok: false, error: "unauthorized" };
+    if (res.status === 429) return { ok: false, error: "limit" };
+    if (!res.ok) return { ok: false, error: "unavailable" };
+    buf = await res.arrayBuffer();
+    if (gen !== playGen) return { ok: true };
+    if (buf.byteLength === 0) return { ok: false, error: "empty" };
+    contentType = res.headers.get("Content-Type") || "audio/mpeg";
+    speechCache.set(spoken, buf);
+  } else if (gen !== playGen) {
+    return { ok: true };
   }
-  if (gen !== playGen) return { ok: true };
-  if (res.status === 401) return { ok: false, error: "unauthorized" };
-  if (res.status === 429) return { ok: false, error: "limit" };
-  if (!res.ok) return { ok: false, error: "unavailable" };
-  const buf = await res.arrayBuffer();
-  if (gen !== playGen) return { ok: true };
-  if (buf.byteLength === 0) return { ok: false, error: "empty" };
   if (currentUrl) URL.revokeObjectURL(currentUrl);
-  const url = URL.createObjectURL(new Blob([buf], { type: res.headers.get("Content-Type") || "audio/mpeg" }));
+  const url = URL.createObjectURL(new Blob([buf], { type: contentType }));
   currentUrl = url;
   el.src = url;
   try {
