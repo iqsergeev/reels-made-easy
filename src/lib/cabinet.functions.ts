@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { ADDON_REQUIRED_ERROR, accountCovered, type PublishAccess } from "./account-addons";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { pickPublishAccounts, splitIntoPosts, type SocialAccountItem } from "./social-accounts";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -239,9 +240,15 @@ async function loadCabinetBatches(
  * Готовые ролики берутся отдельно от последней партии: если человек уже загрузил
  * новую партию (она в очереди или упала), прошлые ролики не пропадают из кабинета.
  */
+/** Кто читает: клиент Supabase (RLS из кабинета или сервисный из MCP) и id владельца. Все выборки ниже фильтруют по userId. */
+export type UserScope = { supabase: SupabaseClient<Database>; userId: string };
+
 export const getCabinetState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => cabinetStateFor(context));
+
+/** Полное состояние кабинета: его же читает MCP-сервер (src/lib/mcp.server.ts), логика одна. */
+export async function cabinetStateFor(context: UserScope) {
     const db = context.supabase;
     // Профиль и партии не зависят друг от друга: читаем одновременно.
     const [parts, batchesResult] = await Promise.all([
@@ -797,7 +804,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
       /** Статусы последних партий: полоса сборки отличает «готово» от сбоя, когда партия уходит из работы. */
       batchStatuses: Object.fromEntries(studioBatches.map((b) => [b.id, b.status])) as Record<string, string>,
     };
-  });
+}
 
 /**
  * Лёгкое состояние для первого показа «Цеха»: профиль, тариф, партии и счётчики - без календаря, подписи ссылок,
@@ -806,7 +813,10 @@ export const getCabinetState = createServerFn({ method: "GET" })
  */
 export const getWorkshopState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context }) => workshopStateFor(context));
+
+/** Лёгкое состояние «Цеха»: его же читает MCP-сервер. */
+export async function workshopStateFor(context: UserScope) {
     const db = context.supabase;
     const [parts, batchesResult, features] = await Promise.all([
       loadProfileParts(db, context.userId),
@@ -915,7 +925,7 @@ export const getWorkshopState = createServerFn({ method: "GET" })
         .map(toBatch),
       batchStatuses: Object.fromEntries(studioBatches.map((b) => [b.id, b.status])) as Record<string, string>,
     };
-  });
+}
 
 export type WorkshopState = Awaited<ReturnType<typeof getWorkshopState>>;
 
@@ -982,7 +992,10 @@ export const syncCabinetPublications = createServerFn({ method: "POST" })
  */
 export const getBatchStatuses = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ ok: boolean; statuses: Record<string, string> }> => {
+  .handler(async ({ context }) => batchStatusesFor(context));
+
+/** Статусы последних партий: их же читает MCP-сервер. */
+export async function batchStatusesFor(context: UserScope): Promise<{ ok: boolean; statuses: Record<string, string> }> {
     const db = context.supabase;
     let { data, error } = await db
       .from("reel_batches")
@@ -1010,7 +1023,7 @@ export const getBatchStatuses = createServerFn({ method: "GET" })
       if (b.kind !== "cuts") statuses[b.id] = b.status;
     }
     return { ok: true, statuses };
-  });
+}
 
 /** Публикация через Zernio: сразу или по уже записанным слотам календаря. Только с активной подпиской 1 590 ₽ и своими подключёнными аккаунтами. */
 export const publishOutputs = createServerFn({ method: "POST" })

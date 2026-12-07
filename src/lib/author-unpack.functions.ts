@@ -77,7 +77,8 @@ async function server() {
   return import("./author-unpack.server");
 }
 
-async function buildState(userId: string): Promise<AuthorUnpackResult> {
+/** Состояние распаковки: его же читает MCP-сервер. */
+export async function buildState(userId: string): Promise<AuthorUnpackResult> {
   const s = await server();
   const res = await s.loadAuthorRow(userId);
   if (!res) {

@@ -10,6 +10,7 @@ export const CHAT_SECTION_IDS = [
   "subscription",
   "referral",
   "unpack",
+  "mcp",
 ] as const;
 
 export type ChatSectionId = (typeof CHAT_SECTION_IDS)[number];
@@ -36,6 +37,8 @@ const SECTION_ALIASES: Record<string, ChatSectionId> = {
   // «Режимы» убраны (1.186): режим и музыка выбираются у каждого ролика в «Цехе».
   profile: "studio",
   modes: "studio",
+  api: "mcp",
+  "api-keys": "mcp",
 };
 
 export function isChatSectionId(value: unknown): value is ChatSectionId {

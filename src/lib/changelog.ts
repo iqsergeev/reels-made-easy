@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.282",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Новый раздел «Подключить MCP» в «Настройках»: подключи xReels к своему ассистенту по адресу и ключу доступа - пошаговая инструкция для популярных клиентов",
+        "Ключи доступа: создай ключ (он показывается один раз), смотри список и отзывай ненужные",
+        "Через MCP ассистент читает профиль, подложки, библиотеку и медиаплан, генерирует хуки и запускает сборку роликов - с теми же лимитами тарифа",
+      ],
+      en: [
+        "New «Connect MCP» section in Settings: connect xReels to your assistant with a URL and an access key - step-by-step guide for popular clients",
+        "Access keys: create a key (shown only once), see the list and revoke the ones you no longer need",
+        "Over MCP your assistant reads your profile, clips, library and media plan, generates hooks and starts reel builds - with the same plan limits",
+      ],
+    },
+  },
+  {
     version: "1.281",
     date: "2026-12-07",
     bullets: {

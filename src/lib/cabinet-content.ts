@@ -232,7 +232,9 @@ export type Screen =
   /** «Полная распаковка»: анкета и разбор (?section=unpack). */
   | "unpack"
   /** Старый раздел «Работа агентов»: кабинет уводит на /admin?tab=agents. */
-  | "agent";
+  | "agent"
+  /** «Подключить MCP»: xReels в ИИ-ассистенте по URL и API-ключу, список ключей (?section=mcp). */
+  | "mcp";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {
