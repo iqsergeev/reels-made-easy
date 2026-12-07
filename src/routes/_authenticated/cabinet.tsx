@@ -2386,14 +2386,14 @@ function CabinetPage() {
                       data-testid="cabinet-main"
                       className={cn(
                         "min-w-0 flex-1",
-                        screen === "chat"
-                          ? // Чат занимает оставшуюся высоту колонки: поле «Напиши тут» только здесь.
+                        screen === "chat" || screen === "unpack"
+                          ? // Чат и распаковка: поле ввода стыкуется с низом видимой области (--vvh / 100dvh).
                             "flex h-full min-h-0 w-full flex-col overflow-hidden"
                           : cn(
-                              // Поля чата на других экранах нет - контент идёт до низа, с учётом safe-area.
+                              // На остальных экранах контент идёт до низа, с учётом safe-area.
                               "mx-auto w-full min-w-0 max-w-[1080px] overflow-x-hidden px-4 pb-[max(2rem,env(safe-area-inset-bottom))] pt-8 sm:px-6",
                             ),
-                        screen !== "chat" && "min-h-0 flex-1 overflow-y-auto",
+                        screen !== "chat" && screen !== "unpack" && "min-h-0 flex-1 overflow-y-auto",
                       )}
                     >
                       <div
@@ -3102,7 +3102,9 @@ function CabinetPage() {
                       {loaded && screen === "referral" && <ReferralScreen />}
 
                       {loaded && screen === "unpack" && (
-                        <Suspense fallback={<SectionLoading />}><AuthorUnpack
+                        <Suspense fallback={<SectionLoading />}>
+                          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                            <AuthorUnpack
                           onOpenStudio={() => openSection("start")}
                           onOpenSubscription={openSubscription}
                           onBriefSaved={(card) =>
@@ -3117,7 +3119,9 @@ function CabinetPage() {
                               notes: card.notes,
                             })
                           }
-                        /></Suspense>
+                            />
+                          </div>
+                        </Suspense>
                       )}
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}

@@ -464,7 +464,7 @@ export function AssistantChat({
       </div>
       <div
         data-testid="assistant-composer"
-        className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
+        className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
       >
         <form
           className="flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 shadow-sm focus-within:border-foreground/30"

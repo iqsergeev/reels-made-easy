@@ -113,7 +113,9 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(input.placeholder).toBe("Напиши ответ…");
     expect(screen.getByTestId("unpack-mic")).toBeTruthy();
     expect(screen.getByTestId("unpack-send")).toBeTruthy();
-    expect(screen.getByTestId("unpack-composer").className).toContain("sticky");
+    expect(screen.getByTestId("unpack-composer").className).not.toContain("sticky");
+    expect(screen.getByTestId("author-unpack").className).toContain("flex-col");
+    expect(screen.getByTestId("unpack-composer").className).toContain("safe-area-inset-bottom");
     expect(screen.queryByTestId("unpack-start")).toBeNull();
     expect(screen.getByTestId("unpack-progress")).toHaveTextContent("1/7");
     expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
