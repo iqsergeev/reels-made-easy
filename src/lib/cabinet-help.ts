@@ -1,6 +1,7 @@
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 import type { OkiActKind } from "@/lib/oki-act";
 import { PASSIVE_EXAMPLES } from "./next-step";
+import { casualKind, fallbackGreeting, greetingLang, moscowDayPart } from "./chat-greeting";
 import { salesFactsRu } from "./oki-sales";
 
 /** Разделы, из которых можно написать помощнику, и короткое описание кабинета после 1.64. */
@@ -179,33 +180,36 @@ export function isAck(text: string): boolean {
   return /^(да\s+)?(спасибо|благодарю|thanks|thank you|ок|огонь|лол|ага|угу|ясн[оа]|понял[а]?|хорошо|ладно)$/.test(t);
 }
 
-const SOFT_NICHE_RU =
-  "Если хочешь, чтобы хуки были точнее, можешь пройти [Распаковку](cabinet:unpack) - OKI задаст несколько вопросов о тебе и твоих клиентах. Это по желанию.";
-const SOFT_NICHE_EN =
-  "If you want sharper hooks, you can go through [Unpacking](cabinet:unpack) - OKI will ask a few questions about you and your clients. It's optional.";
-
-/** Ответ на приветствие или короткое «ок/спасибо»: по сути, без гейта по распаковке. */
+/**
+ * Ответ на приветствие или короткое «ок/спасибо» без данных аккаунта: случайный вариант
+ * из пула (время суток по Москве учитывается). С контекстом отвечает сервер (chat-greeting.server).
+ */
 export function casualHelpText(question: string, opts?: { nicheEmpty?: boolean }): string {
-  const ru = /[а-яё]/i.test(question) || !/[a-z]/i.test(question);
-  const niche = opts?.nicheEmpty ? (ru ? SOFT_NICHE_RU : SOFT_NICHE_EN) : "";
-  if (isGreeting(question)) {
-    const start = ru
-      ? "Привет! Спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше. Начни с [Цеха](cabinet:studio): загрузи видео, где ты в кадре, отметь их, выбери «Хуки-заголовки» или «Сценарные» и нажми «Собрать»."
-      : "Hi! Ask anything about the platform - I'll show you where things are and what to do next. Start in the [Workshop](cabinet:studio): upload videos where you are on camera, mark them, pick a product and press Build.";
-    return niche ? `${start}\n\n${niche}` : start;
-  }
-  const thanks = /спасибо|благодар|thanks|thank you/i.test(question);
-  const base = thanks
-    ? ru
-      ? "Пожалуйста. Если что-то будет непонятно - напиши, подскажу."
-      : "You're welcome. If anything is unclear, just write and I'll help."
-    : ru
-      ? "Хорошо. Если что-то будет непонятно - напиши, подскажу."
-      : "Okay. If anything is unclear, just write and I'll help.";
-  const next = ru
-    ? "Начать можно с [Цеха](cabinet:studio): загрузи видео, где ты в кадре, и собери первый ролик."
-    : "You can start in the [Workshop](cabinet:studio): upload a video where you are on camera and build your first reel.";
-  return [base, next, niche].filter(Boolean).join("\n\n");
+  const { dayPart, moscowTime } = moscowDayPart();
+  return fallbackGreeting({
+    lang: greetingLang(question),
+    kind: casualKind(question) ?? "greeting",
+    question,
+    dayPart,
+    moscowTime,
+    name: null,
+    facts:
+      opts?.nicheEmpty === undefined
+        ? null
+        : {
+            unpack: !opts.nicheEmpty,
+            unpackStarted: !opts.nicheEmpty,
+            backings: 0,
+            reels: 0,
+            toApprove: 0,
+            socials: 0,
+            planned: 0,
+            published: 0,
+            keywordBots: 0,
+          },
+    nextPost: null,
+    previous: [],
+  });
 }
 
 /** Модель снова ставит распаковку или нишу условием для ответа. */

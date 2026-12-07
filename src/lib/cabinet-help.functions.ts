@@ -8,7 +8,7 @@ import { moscowDateKey } from "./calendar-slots";
 import { loadPublications } from "./publish-status.server";
 import { loadSocialAccounts } from "./social-accounts.server";
 import { formatSlotTime } from "./calendar-slots";
-import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, casualHelpText, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
+import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, fallbackHelpText, isAck, isGreeting, isHelpSection, looksLikeUnpackGate, rewriteDirectionToNiche, isIdentityQuestion, mentionsProvider, type HelpAnswer, type HelpCardItem, type HelpContext } from "./cabinet-help";
 import { detectOkiAction, okiActPerformText, okiActQuestion, okiActSelfText, parseOkiActChoice, questionLang } from "./oki-act";
 import { loadLastAskAct, loadOkiActWithoutAsking } from "./oki-act.server";
 import type { AccountFacts } from "./next-step";
@@ -110,14 +110,12 @@ export async function answerHelp(
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
     if (isIdentityQuestion(data.question))
       return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
-    // Приветствие и короткое «ок/спасибо» - сразу по сути, без ИИ и без гейта по распаковке.
+    // Приветствие и короткое «ок/спасибо» - живой ответ по контексту (модель, при сбое - пул вариантов), без гейта по распаковке.
     if (isGreeting(data.question) || isAck(data.question)) {
-      const facts = await loadFacts(context.userId);
-      return {
-        ok: true,
-        intent: "help",
-        answer: { kind: "text", text: casualHelpText(data.question, { nicheEmpty: !facts?.direction }) },
-      };
+      const { answerCasual } = await import("./chat-greeting.server");
+      const kind = isGreeting(data.question) ? "greeting" : "ack";
+      const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId);
+      return { ok: true, intent: "help", answer: { kind: "text", text: res.text } };
     }
     const acted = await resolveOkiAction(context.userId, data.question);
     if (acted) return acted;
@@ -256,14 +254,10 @@ async function answerHelpVoice(
 ): Promise<HelpResult> {
   if (isIdentityQuestion(data.question))
     return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
+  // Голос: «Тут?» / «Привет» - сразу вариант из пула под шаг человека, без ожидания модели (важна скорость озвучки).
   if (isGreeting(data.question) || isAck(data.question)) {
-    const facts = peekCachedFacts(userId) ? await peekCachedFacts(userId)! : null;
-    void loadFacts(userId);
-    return {
-      ok: true,
-      intent: "help",
-      answer: { kind: "text", text: casualHelpText(data.question, { nicheEmpty: !facts?.direction }) },
-    };
+    const text = await voiceCasualText(data.question, userId);
+    return { ok: true, intent: "help", answer: { kind: "text", text } };
   }
   const quota = await consumeOnboardingAiCall(userId, /[а-яё]/i.test(data.question) ? "ru" : "en");
   if (!quota.ok && "transient" in quota && quota.transient)
@@ -302,9 +296,7 @@ export async function streamAnswerHelpVoice(
     return;
   }
   if (isGreeting(data.question) || isAck(data.question)) {
-    const facts = peekCachedFacts(userId) ? await peekCachedFacts(userId)! : null;
-    void loadFacts(userId);
-    const text = casualHelpText(data.question, { nicheEmpty: !facts?.direction });
+    const text = await voiceCasualText(data.question, userId);
     emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
     return;
@@ -351,6 +343,39 @@ export async function streamAnswerHelpVoice(
     emit({ type: "sentence", text });
     emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
   }
+}
+
+/** Голос: пул приветствий под шаг человека, без ожидания модели. */
+async function voiceCasualText(question: string, userId: string): Promise<string> {
+  const [{ fallbackGreeting, greetingLang, moscowDayPart, casualKind }, facts] = await Promise.all([
+    import("./chat-greeting"),
+    peekCachedFacts(userId) ?? Promise.resolve(null),
+  ]);
+  void loadFacts(userId);
+  const { dayPart, moscowTime } = moscowDayPart();
+  return fallbackGreeting({
+    lang: greetingLang(question),
+    kind: casualKind(question) ?? "greeting",
+    question,
+    dayPart,
+    moscowTime,
+    name: null,
+    facts: facts
+      ? {
+          unpack: facts.direction,
+          unpackStarted: facts.direction,
+          backings: facts.backings,
+          reels: facts.reels,
+          toApprove: facts.toApprove ?? 0,
+          socials: facts.socials,
+          planned: facts.planned,
+          published: facts.published,
+          keywordBots: facts.keywordBots ?? 0,
+        }
+      : null,
+    nextPost: null,
+    previous: [],
+  });
 }
 
 function peekCachedFacts(userId: string): Promise<AccountFacts | null> | null {
