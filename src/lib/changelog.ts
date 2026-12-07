@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.274",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "У «Распаковки» теперь два режима: «Быстро, ~5 мин» - 6 коротких вопросов, и OKI сразу набрасывает хуки и заголовки под тебя, и «Подробно» - глубокое интервью, как раньше",
+        "После быстрого режима профиль помечен как черновик без полной привязки к нише, а одной кнопкой можно дойти до полной распаковки - уже данные ответы сохранятся",
+      ],
+      en: [
+        "Unpacking now has two modes: «Quick, ~5 min» - 6 short questions and OKI instantly sketches hooks and titles for you, and «Detailed» - the deep interview, as before",
+        "After the quick mode the profile is marked as a draft not fully tied to your niche, and one button takes you to full unpacking - the answers you already gave stay",
+      ],
+    },
+  },
+  {
     version: "1.273",
     date: "2026-12-07",
     bullets: {

@@ -18,6 +18,7 @@ import {
   type WorkshopDraftRow,
 } from "./workshop-drafts";
 import { joinScenarioText, SCENARIO_SAMPLES_MIN } from "./scenario-samples";
+import { scenarioNoNicheNote } from "./author-unpack";
 
 const briefSchema = z.object({
   niche: z.enum(NICHE_IDS).nullable(),
@@ -39,7 +40,14 @@ async function admin(): Promise<SupabaseClient> {
   return supabaseAdmin as unknown as SupabaseClient;
 }
 
-export type WorkshopScenarioState = { available: boolean; enabled: boolean; unpacked: boolean; samplesOk: boolean };
+export type WorkshopScenarioState = {
+  available: boolean;
+  enabled: boolean;
+  unpacked: boolean;
+  samplesOk: boolean;
+  /** Профиль собран экспресс-распаковкой: сценарии идут с припиской про нишу. */
+  draft?: boolean;
+};
 
 /** Сценарные открываются после подтверждённого профиля в «Распаковке»; образцы нужны, чтобы тексты можно было написать. */
 export const getWorkshopScenario = createServerFn({ method: "POST" })
@@ -61,7 +69,7 @@ export const getWorkshopScenario = createServerFn({ method: "POST" })
       const enabled = Boolean(
         (profile.data as { workshop_scenario?: boolean } | null)?.workshop_scenario,
       );
-      return { available, enabled: available && enabled, unpacked, samplesOk };
+      return { available, enabled: available && enabled, unpacked, samplesOk, draft: Boolean(author?.draft) };
     } catch {
       return { available: false, enabled: false, unpacked: false, samplesOk: false };
     }
@@ -164,6 +172,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       return { ok: false, error: "Не удалось подтвердить владельца подложки." };
     }
     const unbound = data.allowUnbound === true;
+    let authorDraft = false;
     if (!unbound) {
       const { requireUnpack } = await import("./unpack.server");
       const blocked = await requireUnpack(userId, data.brief.lang);
@@ -174,6 +183,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       if (!author) {
         return { ok: false, error: unpackScenarioError(data.brief.lang), unpackRequired: true };
       }
+      authorDraft = Boolean(author.draft);
     }
     const db = await admin();
     const { count } = await db
@@ -201,11 +211,7 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       );
       return { ok: false, error: GENERATE_ERROR };
     }
-    const disclaimer = unbound
-      ? data.brief.lang === "en"
-        ? "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking."
-        : "Сценарии собраны просто так, без привязки к нише. Чтобы ролики были под твою нишу - пройди «Распаковку»."
-      : "";
+    const disclaimer = unbound || authorDraft ? scenarioNoNicheNote(data.brief.lang) : "";
     const rows = data.items.map((it, i) => ({
       user_id: userId,
       object_path: it.path,
@@ -247,11 +253,16 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
       const db = await admin();
       const { data: row } = await db
         .from("workshop_drafts")
-        .select("hook_text, reel_style, status")
+        .select("hook_text, reel_style, status, caption")
         .eq("id", data.id)
         .eq("user_id", context.userId)
         .maybeSingle();
-      const current = row as { hook_text?: string; reel_style?: string; status?: string } | null;
+      const current = row as {
+        hook_text?: string;
+        reel_style?: string;
+        status?: string;
+        caption?: string;
+      } | null;
       if (!current || current.reel_style !== "scenario" || current.status !== "draft") {
         return { ok: false, error: "Заготовка уже собирается или её нет." };
       }
@@ -265,11 +276,22 @@ export const regenerateScenarioDraft = createServerFn({ method: "POST" })
       } catch {
         return { ok: false, error: GENERATE_ERROR };
       }
+      // Приписка про нишу (профиль-черновик или сборка без распаковки) остаётся и у нового текста.
+      const note = scenarioNoNicheNote(data.brief.lang);
+      const noteRu = scenarioNoNicheNote("ru");
+      const hadNote = Boolean(current.caption && (current.caption.startsWith(note) || current.caption.startsWith(noteRu)));
+      const draftProfile = hadNote
+        ? true
+        : await import("./author-unpack.server")
+            .then((m) => m.loadConfirmedAuthorProfile(context.userId, db))
+            .then((a) => Boolean(a?.draft))
+            .catch(() => false);
+      const noteLead = hadNote || draftProfile ? note : "";
       const { data: updated, error } = await db
         .from("workshop_drafts")
         .update({
           hook_text: joinScenarioText(item.paragraphs),
-          caption: item.caption,
+          caption: noteLead ? `${noteLead} ${item.caption}`.trim() : item.caption,
           last_error: null,
           updated_at: new Date().toISOString(),
         })

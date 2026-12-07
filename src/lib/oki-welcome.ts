@@ -43,7 +43,7 @@ export const WELCOME_RU = {
   later: "Позже",
   replies: {
     forme:
-      "Договорились, веду тебя я. Начнём со знакомства: 7 коротких вопросов, по ним я сам напишу хуки, заголовки и 5 сценариев. Видео для роликов загрузишь в «Цехе», и я подскажу каждый шаг.",
+      "Договорились, веду тебя я. Начнём со знакомства: быстро, за ~5 минут (6 вопросов), и я сразу набросаю хуки и заголовки, или подробно, чтобы сценарии были точными. Видео для роликов загрузишь в «Цехе», и я подскажу каждый шаг.",
     self: "Отлично, делай по-своему. Застрянешь - спроси меня в «Чате», подскажу, где что нажать. Начать можно с «Цеха»: загрузи видео, где ты в кадре.",
   },
   go: { forme: "Начать знакомство", chat: "Спросить в «Чате»", studio: "Открыть «Цех»" },
@@ -59,7 +59,7 @@ export const WELCOME_EN = {
   later: "Later",
   replies: {
     forme:
-      "Deal, I'll lead. We start with getting to know you: 7 short questions, then I'll write hooks, titles and 5 scripts from your answers. You'll upload videos for the reels in the Workshop and I'll guide every step.",
+      "Deal, I'll lead. We start with getting to know you: quick, in ~5 minutes (6 questions) and I'll sketch hooks and titles right away, or detailed so the scripts are precise. You'll upload videos for the reels in the Workshop and I'll guide every step.",
     self: "Great, do it your way. If you get stuck, ask me in Chat and I'll show you where to click. You can start in the Workshop: upload videos where you are on camera.",
   },
   go: { forme: "Start getting acquainted", chat: "Ask in Chat", studio: "Open the Workshop" },
