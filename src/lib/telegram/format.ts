@@ -51,6 +51,9 @@ const PLATFORM: Record<string, string> = {
 
 export function helpAnswerMessage(answer: HelpAnswer): TgMessage {
   if (answer.kind === "text") return assistantMessage(answer.text);
+  if (answer.kind === "ask_act") {
+    return assistantMessage(`${answer.text}\n\n«Сделаю сам» / «Сделай ты»`);
+  }
   const lines = [answer.summary];
   for (const item of answer.items) {
     const where = [
