@@ -272,6 +272,22 @@ function useVoiceCallEngine() {
     finishingRef.current = true;
     const rec = recRef.current;
     const chunks = chunksRef.current;
+    // Сначала останавливаем запись и ждём последний кусок, и только потом гасим микрофон:
+    // иначе запись успевает закончиться до подписки на onstop и уходит пустой.
+    recRef.current = null;
+    const blobReady = new Promise<Blob>((resolve) => {
+      const type = rec?.mimeType || "audio/webm";
+      if (!rec || rec.state === "inactive") {
+        resolve(new Blob(chunks, { type }));
+        return;
+      }
+      rec.onstop = () => resolve(new Blob(chunks, { type }));
+      try {
+        rec.stop();
+      } catch {
+        resolve(new Blob(chunks, { type }));
+      }
+    });
     stopMic();
     clearRecordingTurn();
     setOkiVoiceLevel(0);
@@ -281,18 +297,7 @@ function useVoiceCallEngine() {
       return;
     }
     setOkiCallState("thinking");
-    const blob = await new Promise<Blob>((resolve) => {
-      if (!rec || rec.state === "inactive") {
-        resolve(new Blob(chunks));
-        return;
-      }
-      rec.onstop = () => resolve(new Blob(chunks, { type: rec.mimeType || "audio/webm" }));
-      try {
-        rec.stop();
-      } catch {
-        resolve(new Blob(chunks));
-      }
-    });
+    const blob = await blobReady;
     if (blob.size < 200) {
       finishingRef.current = false;
       if (getOkiVoiceSession().open && !getOkiVoiceSession().muted) setOkiCallState("idle");
