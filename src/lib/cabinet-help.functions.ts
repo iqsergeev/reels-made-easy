@@ -11,7 +11,9 @@ import { ASSISTANT_IDENTITY_EN, ASSISTANT_IDENTITY_RU, casualHelpText, fallbackH
 import type { AccountFacts } from "./next-step";
 import { describeStateRu } from "./chat-proactive";
 import { isPlanQuestion } from "./oki-sales";
-import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, resolveDay } from "./cabinet-help.server";
+import { capVoiceReply } from "./oki-voice";
+import { sanitizeDashes } from "./hook-text";
+import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 
 const POSTER_BUCKET = "reel-posters";
 const SIGNED_URL_TTL = 3600;
@@ -44,6 +46,8 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
             keep: z.boolean().optional(),
           })
           .optional(),
+        /** Голосовой вопрос: короткий быстрый ответ, без полного гида кабинета. */
+        voice: z.boolean().optional(),
       })
       .parse(data),
   )
@@ -72,9 +76,10 @@ const HOOKS_IN_STUDIO =
   "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Распаковку](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
 
 export async function answerHelp(
-  data: { question: string; context: z.infer<typeof contextSchema> },
+  data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined },
   userId: string,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> {
+  if (data.voice) return answerHelpVoice(data, userId);
   const context = { userId };
   {
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
@@ -184,6 +189,135 @@ async function withTask(userId: string, text: string): Promise<string> {
   const [facts, { nextStep, withNextTask }] = await Promise.all([loadFacts(userId), import("./next-step")]);
   return withNextTask(text, facts ? nextStep(facts) : null);
 }
+
+
+type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string };
+
+async function voiceInstructions(userId: string): Promise<string> {
+  const cached = peekCachedFacts(userId);
+  const facts = cached ? await cached : null;
+  if (!facts) {
+    // Не ждём загрузку фактов: первый ответ должен начаться сразу. Подгружаем для следующих ходов.
+    void loadFacts(userId);
+  }
+  let next: string | null = null;
+  let state: string | null = null;
+  if (facts) {
+    state = stateLine(facts);
+    const { nextStep } = await import("./next-step");
+    next = nextStep(facts)?.text ?? null;
+  }
+  return voiceGuideRu(state, next);
+}
+
+function finalizeVoiceText(question: string, raw: string): string {
+  const cleaned = rewriteDirectionToNiche(mentionsProvider(raw) ? ASSISTANT_IDENTITY_RU : raw);
+  const text = sanitizeDashes(cleaned || fallbackHelpText(question));
+  return capVoiceReply(text);
+}
+
+async function answerHelpVoice(
+  data: { question: string; context: z.infer<typeof contextSchema> },
+  userId: string,
+): Promise<HelpResult> {
+  if (isIdentityQuestion(data.question))
+    return { ok: true, intent: "help", answer: { kind: "text", text: /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN } };
+  if (isGreeting(data.question) || isAck(data.question)) {
+    const facts = peekCachedFacts(userId) ? await peekCachedFacts(userId)! : null;
+    void loadFacts(userId);
+    return {
+      ok: true,
+      intent: "help",
+      answer: { kind: "text", text: casualHelpText(data.question, { nicheEmpty: !facts?.direction }) },
+    };
+  }
+  const quota = await consumeOnboardingAiCall(userId);
+  if (!quota.ok && "transient" in quota && quota.transient)
+    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question) } };
+  if (!quota.ok) return { ok: false, error: quota.error };
+  try {
+    const instructions = await voiceInstructions(userId);
+    const started = Date.now();
+    const raw = await generateVoiceHelpText(data.question, instructions);
+    console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice", ms: Date.now() - started, chars: raw.length }));
+    const text = finalizeVoiceText(data.question, raw);
+    return { ok: true, intent: "help", answer: { kind: "text", text } };
+  } catch (e) {
+    console.error("cabinet help voice failed", e instanceof Error ? e.message : "error");
+    return { ok: true, intent: "help", answer: { kind: "text", text: fallbackHelpText(data.question) } };
+  }
+}
+
+export type VoiceHelpEvent =
+  | { type: "delta"; text: string }
+  | { type: "sentence"; text: string }
+  | { type: "done"; ok: true; intent: "help"; answer: HelpAnswer }
+  | { type: "done"; ok: false; error: string };
+
+/** Поток голосового ответа: первая законченная фраза уходит отдельно, чтобы сразу начать озвучку. */
+export async function streamAnswerHelpVoice(
+  data: { question: string; context: z.infer<typeof contextSchema> },
+  userId: string,
+  emit: (ev: VoiceHelpEvent) => void,
+): Promise<void> {
+  const { firstReadySentence } = await import("./oki-voice");
+  if (isIdentityQuestion(data.question)) {
+    const text = /[а-яё]/i.test(data.question) ? ASSISTANT_IDENTITY_RU : ASSISTANT_IDENTITY_EN;
+    emit({ type: "sentence", text });
+    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+    return;
+  }
+  if (isGreeting(data.question) || isAck(data.question)) {
+    const facts = peekCachedFacts(userId) ? await peekCachedFacts(userId)! : null;
+    void loadFacts(userId);
+    const text = casualHelpText(data.question, { nicheEmpty: !facts?.direction });
+    emit({ type: "sentence", text });
+    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+    return;
+  }
+  const quota = await consumeOnboardingAiCall(userId);
+  if (!quota.ok && !("transient" in quota && quota.transient)) {
+    emit({ type: "done", ok: false, error: quota.error });
+    return;
+  }
+  if (!quota.ok) {
+    const text = fallbackHelpText(data.question);
+    emit({ type: "sentence", text });
+    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+    return;
+  }
+  try {
+    const instructions = await voiceInstructions(userId);
+    const started = Date.now();
+    let sentFirst = false;
+    const raw = await streamVoiceHelpText(data.question, instructions, async (_delta, full) => {
+      emit({ type: "delta", text: full });
+      if (sentFirst) return;
+      const first = firstReadySentence(full);
+      if (first) {
+        sentFirst = true;
+        emit({ type: "sentence", text: first });
+        console.info("[oki-voice]", JSON.stringify({ stage: "llm-first-sentence", ms: Date.now() - started, chars: first.length }));
+      }
+    });
+    console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice-stream", ms: Date.now() - started, chars: raw.length }));
+    const text = finalizeVoiceText(data.question, raw || fallbackHelpText(data.question));
+    if (!sentFirst) emit({ type: "sentence", text });
+    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+  } catch (e) {
+    console.error("cabinet help voice stream failed", e instanceof Error ? e.message : "error");
+    const text = fallbackHelpText(data.question);
+    emit({ type: "sentence", text });
+    emit({ type: "done", ok: true, intent: "help", answer: { kind: "text", text } });
+  }
+}
+
+function peekCachedFacts(userId: string): Promise<AccountFacts | null> | null {
+  const hit = factsCache.get(userId);
+  if (hit && Date.now() - hit.at < 10_000) return hit.facts;
+  return null;
+}
+
 
 /** Состояние аккаунта читаем один раз на вопрос: и для промпта, и для следующего задания. */
 const factsCache = new Map<string, { at: number; facts: Promise<AccountFacts | null> }>();

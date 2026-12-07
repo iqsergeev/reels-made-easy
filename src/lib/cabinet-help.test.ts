@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { voiceGuideRu, OKI_VOICE_HELP_MODEL } from "./cabinet-help.server";
 import { appGuideRu, isCasualChat, isHelpIntent, isIdentityQuestion, isOffTopicStepMessage } from "./cabinet-help";
 import { buildPublishedAnswer, buildScheduleAnswer, resolveDay } from "./cabinet-help.server";
 
@@ -112,5 +113,16 @@ describe("chat section links in the guide", () => {
     expect(g).toMatch(/Поле «Напиши тут» есть только в этом разделе/);
     expect(g).not.toMatch(/с других экранов в него ведёт поле/);
     expect(g).not.toMatch(/нижней панели разделов/);
+  });
+});
+
+describe("голосовой ответ OKI", () => {
+  it("короткий промпт без длинного тире и без сторонних имён, короче полного гида", () => {
+    const g = voiceGuideRu("подложек нет", "Загрузи подложку в Цехе");
+    expect(g.length).toBeLessThan(appGuideRu().length / 2);
+    expect(g).not.toMatch(/[—–]/);
+    expect(g).not.toMatch(/zernio|elevenlabs|openai|whisper|lovable/i);
+    expect(g).toMatch(/Распаковка/);
+    expect(OKI_VOICE_HELP_MODEL).toMatch(/mini/);
   });
 });

@@ -11,6 +11,7 @@ import {
   stopOkiSpeech,
   takeForceNextOkiAutoplay,
   unlockOkiAudio,
+  wasOkiAutoplayHandled,
   writeAutoplay,
   type SpeakResult,
 } from "@/lib/oki-voice-client";
@@ -82,6 +83,10 @@ export function OkiSpeakButton({
 
   useEffect(() => {
     if (!available || !autoPlayToken || autoPlayToken === lastAuto.current) return;
+    if (wasOkiAutoplayHandled(autoPlayToken)) {
+      lastAuto.current = autoPlayToken;
+      return;
+    }
     const forced = takeForceNextOkiAutoplay();
     if (!forced && !readAutoplay()) return;
     lastAuto.current = autoPlayToken;

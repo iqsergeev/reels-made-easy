@@ -1,6 +1,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseAutoplay, spokenText, allowDailyVoiceUse, createSpeechAudioCache, OKI_STT_DAILY_CALL_CAP, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
+import {
+  allowDailyVoiceUse,
+  capVoiceReply,
+  createSpeechAudioCache,
+  firstReadySentence,
+  parseAutoplay,
+  speakChunks,
+  spokenText,
+  OKI_STT_DAILY_CALL_CAP,
+  OKI_TTS_DAILY_CHAR_CAP,
+  OKI_VOICE_ID,
+} from "@/lib/oki-voice";
 import { isOkiVoiceConfigured } from "@/lib/oki-voice.server";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
@@ -44,7 +55,7 @@ describe("голос OKI - тексты и лимиты", () => {
 
   it("в истории обновлений нет сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.257");
+    expect(CHANGELOG.some((e) => e.version === "1.257")).toBe(true);
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });
@@ -110,6 +121,24 @@ describe("isOkiVoiceConfigured - обёртка ключа", () => {
   });
 });
 
+describe("speakChunks и первая фраза", () => {
+  it("первым куском отдаёт первое предложение", () => {
+    const chunks = speakChunks("Привет! Открой Цех и загрузи подложку. Потом нажми Собрать.");
+    expect(chunks[0]).toBe("Привет!");
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.join(" ")).toContain("Открой Цех");
+  });
+
+  it("firstReadySentence ждёт законченную фразу", () => {
+    expect(firstReadySentence("Привет")).toBeNull();
+    expect(firstReadySentence("Привет! Дальше ещё пишем")).toBe("Привет!");
+  });
+
+  it("capVoiceReply обрезает по предложению и убирает ссылки для озвучки", () => {
+    const long = "Первое предложение здесь. " + "Дальше очень длинный текст про кабинет. ".repeat(20);
+    const capped = capVoiceReply(long, 80);
+    expect(capped.length).toBeLessThanOrEqual(80);
+    expect(capped.endsWith(".")).toBe(true);
 describe("allowDailyVoiceUse", () => {
   it("обычный пользователь упирается в суточный лимит", () => {
     expect(allowDailyVoiceUse({ admin: false, used: 0, add: 1100, cap: 4000 })).toBe("ok");
