@@ -43,6 +43,7 @@ vi.mock("@/components/cabinet/UnpackExtraSettings", () => ({
 }));
 vi.mock("@/components/cabinet/VoiceDictationButton", () => ({
   VoiceDictationButton: () => <button type="button" data-testid="unpack-mic" aria-label="Голос" />,
+  cancelVoiceDictation: () => {},
 }));
 vi.mock("@/components/cabinet/OkiSalesCard", () => ({ OkiSalesCard: () => null }));
 vi.mock("@/components/cabinet/OkiFeedbackCard", () => ({ OkiFeedbackCard: () => null }));
