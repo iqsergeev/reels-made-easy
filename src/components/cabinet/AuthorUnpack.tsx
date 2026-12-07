@@ -47,6 +47,7 @@ import {
 } from "@/lib/author-unpack.functions";
 import { OkiAutoplayToggle, OkiComposerDictation, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
+import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { OkiSalesCard } from "./OkiSalesCard";
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { UnpackExtraSettings } from "./UnpackExtraSettings";
@@ -497,6 +498,7 @@ export function AuthorUnpack({
   const send = (skip = false, spoken?: string) => {
     const v = (spoken ?? text).trim().slice(0, OKI_INPUT_MAX);
     if (busy || (!skip && !v)) return;
+    cancelVoiceDictation();
     setText("");
     setPendingAnswer(skip ? "" : v);
     void (async () => {

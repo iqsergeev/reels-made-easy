@@ -26,7 +26,7 @@ import {
   type FeedbackSection,
 } from "@/lib/oki-feedback";
 import { claimInitiative } from "@/lib/oki-initiative";
-import { VoiceDictationButton } from "./VoiceDictationButton";
+import { VoiceDictationButton, cancelVoiceDictation } from "./VoiceDictationButton";
 
 type Phase = "off" | "ask" | "write" | "details" | "thanks" | "snoozed" | "never";
 
@@ -121,6 +121,7 @@ export function OkiFeedbackCard({
   const sendText = () => {
     const v = text.trim();
     if (!v || busy) return;
+    cancelVoiceDictation();
     setBusy(true);
     void Promise.resolve()
       .then(async () => {

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const ask = vi.fn();
@@ -334,5 +334,79 @@ describe("кнопки OKI в поле ввода: помощник выкл/в�
     wrap({ initialTurns: [] });
     expect(await screen.findByTestId("voice-mic")).toBeTruthy();
     expect(screen.queryByTestId("oki-talk")).toBeNull();
+  });
+});
+
+describe("диктовка: после отправки поле пустое", () => {
+  type FakeRec = {
+    onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+    onend: (() => void) | null;
+    aborted: boolean;
+    stopped: boolean;
+  };
+  const instances: FakeRec[] = [];
+  class FakeRecognition {
+    lang = "";
+    interimResults = false;
+    continuous = false;
+    onresult: FakeRec["onresult"] = null;
+    onerror = null;
+    onend: FakeRec["onend"] = null;
+    aborted = false;
+    stopped = false;
+    constructor() {
+      instances.push(this);
+    }
+    start() {}
+    stop() {
+      this.stopped = true;
+    }
+    abort() {
+      this.aborted = true;
+    }
+  }
+  const w = window as Window & { webkitSpeechRecognition?: unknown };
+  const result = (text: string, isFinal: boolean) => ({
+    results: [Object.assign([{ transcript: text }], { isFinal })] as unknown as ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>,
+  });
+  beforeAll(() => {
+    w.webkitSpeechRecognition = FakeRecognition;
+  });
+  afterAll(() => {
+    delete w.webkitSpeechRecognition;
+  });
+  beforeEach(() => {
+    instances.length = 0;
+    ask.mockReset();
+    ask.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Ответ" } });
+  });
+
+  const input = () => screen.getByTestId("assistant-input") as HTMLTextAreaElement;
+
+  it("рабочий чат: надиктовал и отправил - поле пустое, поздний результат не возвращает текст", async () => {
+    wrap({ initialTurns: [{ id: "t1", at: Date.now(), user: "Привет", answer: { kind: "text", text: "Здравствуй" } }] });
+    fireEvent.click(await screen.findByTestId("voice-mic"));
+    const rec = instances[0]!;
+    act(() => rec.onresult?.(result("сделай мне хуки", false)));
+    expect(input().value).toBe("сделай мне хуки");
+    fireEvent.click(screen.getByTestId("assistant-send"));
+    expect(input().value).toBe("");
+    expect(rec.aborted).toBe(true);
+    // Запоздалые события распознавания после отправки.
+    act(() => rec.onresult?.(result("сделай мне хуки про кофе", true)));
+    act(() => rec.onend?.());
+    expect(input().value).toBe("");
+  });
+
+  it("стартовый экран: надиктовал и отправил - в рабочем чате поле пустое даже после позднего результата", async () => {
+    wrap({ initialTurns: [] });
+    fireEvent.click(await screen.findByTestId("voice-mic"));
+    const rec = instances[0]!;
+    act(() => rec.onresult?.(result("собери рилс", true)));
+    expect(input().value).toBe("собери рилс");
+    fireEvent.submit(screen.getByTestId("assistant-start-form"));
+    expect(await screen.findByTestId("assistant-composer")).toBeTruthy();
+    act(() => rec.onresult?.(result("собери рилс про кофе", true)));
+    expect(input().value).toBe("");
   });
 });

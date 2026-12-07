@@ -25,6 +25,7 @@ import { ChatHelpCard } from "./ChatHelpCard";
 import { TypingDots } from "./OnboardingShell";
 import { OkiAutoplayToggle, OkiComposerDictation, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
+import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import { OkiSalesCard } from "./OkiSalesCard";
@@ -286,6 +287,8 @@ export function AssistantChat({
   const send = (value?: string) => {
     const v = (value ?? text).trim().slice(0, MAX_LEN);
     if (!v || busy) return;
+    // Надиктованный текст: останавливаем распознавание до очистки, чтобы поздний результат не вернул текст в поле.
+    cancelVoiceDictation();
     setText("");
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = Date.now();

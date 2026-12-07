@@ -35,6 +35,7 @@ const fns = vi.hoisted(() => ({
 vi.mock("@/lib/oki-feedback.functions", () => fns);
 vi.mock("@/components/cabinet/VoiceDictationButton", () => ({
   VoiceDictationButton: () => <button type="button" data-testid="voice-stub" />,
+  cancelVoiceDictation: () => {},
 }));
 
 const T0 = 1_800_000_000_000;

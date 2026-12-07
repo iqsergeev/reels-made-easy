@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.294",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Поле ввода в «Чате» и «Распаковке»: пока голосовой помощник OKI выключен, там одна кнопка «Включить OKI» с подписью и подсказкой. Звук и микрофон появляются только при включённом помощнике.",
+        "Надиктовал текст микрофоном и отправил: поле ввода сразу пустое для следующего сообщения, запоздалый результат распознавания его не возвращает",
+      ],
+      en: [
+        "Chat and Unpack input: while the OKI voice assistant is off, there is a single «Turn on OKI» button with a label and tooltip. Sound and microphone appear only while the assistant is on.",
+        "Dictate with the mic and send: the input is cleared right away for the next message, and a late recognition result does not bring the text back",
+      ],
+    },
+  },
+  {
     version: "1.293",
     date: "2026-12-07",
     bullets: {
