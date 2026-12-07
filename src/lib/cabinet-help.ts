@@ -32,6 +32,7 @@ export type HelpContext = {
   socials?: string[];
   autopilotOn?: boolean;
   autopilotMode?: string | null;
+  chatAccount?: { platform: string; username: string } | null;
 };
 
 export type HelpIntent = "help" | "hooks" | "schedule" | "published" | "library";

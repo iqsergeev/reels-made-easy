@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowUp,
+  AudioLines,
   CalendarDays,
+  Check,
+  ChevronDown,
   FileText,
   Image as ImageIcon,
+  MessageSquare,
   Plus,
   ScanSearch,
+  Sparkles,
   Upload,
   Video,
   X,
@@ -14,7 +19,8 @@ import { cn } from "@/lib/utils";
 import { Wordmark } from "@/components/Wordmark";
 import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
-import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
+import { isPendingOkiVoiceTurn, unlockOkiAudio } from "@/lib/oki-voice-client";
+import { primeOkiVoiceMic, startOkiVoiceSession } from "@/lib/oki-voice-session";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
@@ -41,6 +47,19 @@ import {
 } from "@/lib/chat-attachments";
 import { McpStatusBadge } from "./McpStatusBadge";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ChatAccountSwitcher } from "./ChatAccountSwitcher";
+import {
+  readChatAccountChoice,
+  resolveChatAccount,
+  saveChatAccountChoice,
+  type ChatAccount,
+} from "@/lib/chat-account";
+import {
   OkiAutoplayToggle,
   OkiComposerDictation,
   OkiSpeakButton,
@@ -60,7 +79,6 @@ import { CharCounter } from "./CharCounter";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { isDailyLimitMessage } from "@/lib/daily-limit";
-import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useLang } from "@/lib/i18n";
 import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
@@ -235,6 +253,7 @@ export function AssistantChat({
   initialTurns,
   initialProactive,
   plan,
+  socialAccounts,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -245,6 +264,8 @@ export function AssistantChat({
   initialProactive?: ChatProactiveState;
   /** Тариф: плашка подписки на стартовом экране - только без активной подписки. */
   plan?: "active" | "demo" | undefined;
+  /** Подключённые аккаунты соцсетей - для переключателя аккаунта в шапке «Чата». */
+  socialAccounts?: ChatAccount[] | undefined;
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -450,7 +471,15 @@ export function AssistantChat({
         const voice = isPendingOkiVoiceTurn();
         const res = await askCabinetHelpMaybeVoice({
           question: v,
-          context: { section: "chat" },
+          context: {
+            section: "chat",
+            chatAccount: activeAccountRef.current
+              ? {
+                  platform: activeAccountRef.current.platform,
+                  username: activeAccountRef.current.username,
+                }
+              : null,
+          },
           turn: { id, at, section: "chat", keep: true },
           voice,
           autoPlayToken: id,
@@ -476,10 +505,25 @@ export function AssistantChat({
     resizeComposerInput(inputRef.current);
   }, [text]);
 
+  // Активный аккаунт в контексте чата: выбор на клиенте (localStorage), уходит в запрос помощника.
+  const accounts = useMemo(() => socialAccounts ?? [], [socialAccounts]);
+  const [accountChoice, setAccountChoice] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    setAccountChoice(readChatAccountChoice());
+  }, []);
+  const activeAccount = useMemo(
+    () => resolveChatAccount(accounts, accountChoice),
+    [accounts, accountChoice],
+  );
+  const activeAccountRef = useRef<ChatAccount | null>(null);
+  activeAccountRef.current = activeAccount;
+  const selectAccount = (id: string | null) => {
+    setAccountChoice(id);
+    saveChatAccountChoice(id);
+  };
+
   const empty = turns.length === 0;
   const S = A.start;
-  const animating = empty && !focused && !text;
-  const typed = useTypingPlaceholder(S.examples, animating);
   const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
     / /g,
     "\u00a0",
@@ -525,12 +569,29 @@ export function AssistantChat({
       </div>
     ) : null;
 
+  const textareaProps = {
+    ref: inputRef,
+    "data-testid": "assistant-input",
+    value: text,
+    onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setText(e.target.value);
+      resizeComposerInput(e.currentTarget);
+    },
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+    onKeyDown: onKey,
+    maxLength: MAX_LEN,
+    "aria-label": A.placeholder,
+  };
+  const textareaClass =
+    "block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[16px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground";
+
   const composer = (start: boolean) => (
     <form
       data-testid={start ? "assistant-start-form" : undefined}
       className={cn(
         "chat-capsule relative flex min-h-[68px] min-w-0 flex-wrap items-end gap-1 p-2.5 text-left",
-        start && "w-full",
+        start && "chat-input-card w-full",
       )}
       onSubmit={(e) => {
         e.preventDefault();
@@ -538,6 +599,17 @@ export function AssistantChat({
       }}
     >
       {attachStrip}
+      {start ? (
+        <div className="relative w-full min-w-0 basis-full px-2 pb-1 pt-1.5">
+          <textarea
+            {...textareaProps}
+            placeholder={A.placeholder}
+            rows={2}
+            className={cn(textareaClass, "min-h-[52px] px-1")}
+          />
+          <CharCounter length={text.length} className="absolute right-2 top-0" />
+        </div>
+      ) : null}
       <ChatAttachMenu
         labels={A.attach}
         onInsert={insertLine}
@@ -545,38 +617,68 @@ export function AssistantChat({
         onUploadingChange={setUploadingAttachment}
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
-      <div className="relative min-w-0 flex-1 self-center">
-        <textarea
-          ref={inputRef}
-          data-testid="assistant-input"
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            resizeComposerInput(e.currentTarget);
-          }}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
-          onKeyDown={onKey}
-          rows={1}
-          maxLength={MAX_LEN}
-          placeholder={start && animating ? "" : A.placeholder}
-          aria-label={A.placeholder}
-          className="block max-h-32 min-h-7 w-full min-w-0 resize-none overflow-y-auto bg-transparent px-2 py-0.5 text-[16px] leading-normal text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
-        />
-        <CharCounter length={text.length} className="absolute -top-6 right-2" />
-        {start && animating && (
-          <span
-            aria-hidden="true"
-            data-testid="assistant-typing"
-            className="pointer-events-none absolute inset-x-2 top-0.5 block overflow-hidden text-ellipsis whitespace-nowrap text-[16px] leading-normal text-muted-foreground"
+      {start && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              data-testid="chat-mode-trigger"
+              aria-label={A.mode.label}
+              className="chat-mode-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 transition-colors"
+            >
+              <Sparkles className="size-5" aria-hidden="true" />
+              <ChevronDown className="size-4 opacity-70" aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            sideOffset={8}
+            collisionPadding={12}
+            data-testid="chat-mode-menu"
+            className="chat-menu w-[min(300px,calc(100vw-24px))] rounded-2xl p-1.5"
           >
-            {typed}
-            <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
-              &nbsp;
-            </span>
-          </span>
-        )}
-      </div>
+            <DropdownMenuItem
+              data-testid="chat-mode-text"
+              className="chat-menu-item flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3"
+            >
+              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[15px] font-semibold">{A.mode.text}</span>
+                <span className="text-[13px] text-muted-foreground">{A.mode.textHint}</span>
+              </span>
+              <Check className="size-4 shrink-0" aria-hidden="true" />
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="chat-mode-oki"
+              disabled={busy}
+              onSelect={() => {
+                primeOkiVoiceMic();
+                void unlockOkiAudio();
+                startOkiVoiceSession((msg) => send(msg), "chat");
+              }}
+              className="chat-menu-item flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3"
+            >
+              <AudioLines className="size-5 shrink-0" aria-hidden="true" />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-[15px] font-semibold">{A.mode.voice}</span>
+                <span className="text-[13px] text-muted-foreground">{A.mode.voiceHint}</span>
+              </span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
+      {!start && (
+        <div className="relative min-w-0 flex-1 self-center">
+          <textarea
+            {...textareaProps}
+            placeholder={A.placeholder}
+            rows={1}
+            className={textareaClass}
+          />
+          <CharCounter length={text.length} className="absolute -top-6 right-2" />
+        </div>
+      )}
       <div className="flex shrink-0 items-center gap-0.5">
         <OkiAutoplayToggle variant="icon" className="chat-icon-btn !size-11 !bg-transparent" />
         <OkiComposerDictation
@@ -617,6 +719,13 @@ export function AssistantChat({
       )}
       data-testid="assistant-chat"
     >
+      <ChatAccountSwitcher
+        accounts={accounts}
+        active={activeAccount}
+        labels={A.account}
+        onSelect={selectAccount}
+        onConnect={() => onOpenSection?.("socials")}
+      />
       {!empty && (
         <div className="flex shrink-0 justify-end px-4 pt-2">
           <button
@@ -666,8 +775,14 @@ export function AssistantChat({
                 >
                   {S.subtitle}
                 </p>
-                <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
-                {composer(true)}
+                <div className="relative flex w-full min-w-0 flex-col items-center">
+                  <div className="relative z-10 w-full min-w-0">{composer(true)}</div>
+                  <McpStatusBadge
+                    variant="tab"
+                    className="-mt-2"
+                    onOpen={() => onOpenSection?.("mcp")}
+                  />
+                </div>
                 <div
                   className="flex w-full min-w-0 flex-wrap justify-center gap-2"
                   role="group"

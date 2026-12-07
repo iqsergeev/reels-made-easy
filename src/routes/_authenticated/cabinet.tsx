@@ -3081,6 +3081,7 @@ function CabinetPage() {
                           onOpenSection={openChatSection}
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}
+                          socialAccounts={socialAccounts}
                         /></Suspense>
                       )}
 
