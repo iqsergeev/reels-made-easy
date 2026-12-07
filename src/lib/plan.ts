@@ -8,6 +8,7 @@
  *  подписка не открывает доступ, даже если дата окончания ещё в будущем.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { getAuthUser } from "@/lib/auth-user";
 import { hasActiveSubscription } from "./subscription";
 import { getPayMethod } from "./lava-methods";
 import type { Lang } from "./i18n";
@@ -26,7 +27,7 @@ export function subscriptionPrice(lang: Lang): string {
 }
 
 export async function currentPlan(): Promise<Plan> {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await getAuthUser(supabase);
   if (!data.user) return "demo";
   const { data: profile, error } = await supabase
     .from("profiles")

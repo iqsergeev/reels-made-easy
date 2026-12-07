@@ -16,6 +16,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.233",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "«Цех» показывается раньше: сначала грузится только нужное для него, остальное - следом",
+        "Кабинет стал легче: разделы вроде «Библиотеки», «Статистики» и настроек подгружаются отдельно",
+        "Расстановка роликов по расписанию идёт в фоне и не задерживает открытие кабинета",
+      ],
+      en: [
+        "The workshop appears sooner: only what it needs loads first, the rest follows",
+        "The cabinet is lighter: sections like the Library, Stats and settings load separately",
+        "Placing reels on the schedule runs in the background and no longer delays opening the cabinet",
+      ],
+    },
+  },
+  {
     version: "1.232",
     date: "2026-12-06",
     bullets: {

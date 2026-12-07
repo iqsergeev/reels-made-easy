@@ -5,7 +5,7 @@ import { pickPublishAccounts, splitIntoPosts, type SocialAccountItem } from "./s
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
-import { CALENDAR_MAX_REELS, DEFAULT_SLOT_TIMES, LEGACY_SLOT_TIMES, assignCalendarSlots, parsePostingSlots, reslotCalendar } from "./calendar-slots";
+import { parsePostingSlots } from "./calendar-slots";
 import { COUNTED_BATCH_STATUSES, needsPayment, remainingDemoVideos, usedVideosFromBatches } from "./demo-limit";
 import { parseCodeWordMode } from "./code-words";
 import { assetRewardAt, assetWordAt, displayReelCaption, groupAssetsByBatch, reelCaptionFallback } from "./calendar-caption";
@@ -209,6 +209,31 @@ export async function loadProfileParts(
   return out as unknown as ProfileParts;
 }
 
+type BatchRow = { id: string; status: string; created_at: string; source_count: number; lang?: string | null; kind?: string | null };
+
+/** Последние партии человека (BATCH_WINDOW). До миграции 0042 колонки kind нет - читаем без неё. */
+async function loadCabinetBatches(
+  db: Pick<SupabaseClient, "from">,
+  userId: string,
+): Promise<{ data: BatchRow[] | null; error: { code?: string; message?: string } | null }> {
+  const withKind = await db
+    .from("reel_batches")
+    .select("id, status, created_at, source_count, lang, kind")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(BATCH_WINDOW);
+  if (!withKind.error || !isMissingColumn(withKind.error)) {
+    return { data: (withKind.data ?? null) as BatchRow[] | null, error: withKind.error };
+  }
+  const plain = await db
+    .from("reel_batches")
+    .select("id, status, created_at, source_count, lang")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(BATCH_WINDOW);
+  return { data: (plain.data ?? null) as BatchRow[] | null, error: plain.error };
+}
+
 /**
  * Направление, тариф, последняя партия и ролики последней ГОТОВОЙ партии.
  * Готовые ролики берутся отдельно от последней партии: если человек уже загрузил
@@ -218,7 +243,11 @@ export const getCabinetState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const db = context.supabase;
-    const parts = await loadProfileParts(db, context.userId);
+    // Профиль и партии не зависят друг от друга: читаем одновременно.
+    const [parts, batchesResult] = await Promise.all([
+      loadProfileParts(db, context.userId),
+      loadCabinetBatches(db, context.userId),
+    ]);
     const { data: profile, error: profileError } = parts.core;
     if (profileError) {
       console.error("cabinet profile failed", profileError);
@@ -300,27 +329,9 @@ export const getCabinetState = createServerFn({ method: "GET" })
     // Ошибку библиотеки покажет await ниже; пока он не дошёл, отказ не должен стать необработанным.
     libraryPromise?.catch(() => undefined);
     unlockedPromise.catch(() => undefined);
-    /** Автопилот включён: флаг в профиле и условия открытия (то же, что loadAutopilotFlag, без повторных запросов). */
-    const autopilotEnabled = async () => parts.autopilot.data?.gallery_autopilot === true && (await unlockedPromise);
     // Своё время слотов (0015): до миграции колонки нет — слоты по умолчанию, сохранять нельзя.
     const { data: slotRow, error: slotError } = parts.slots;
-    const customSlots = !slotError && Array.isArray(slotRow?.posting_slots);
     const postingSlots = parsePostingSlots(slotError ? null : slotRow?.posting_slots);
-    type BatchRow = { id: string; status: string; created_at: string; source_count: number; lang?: string | null; kind?: string | null };
-    const withKind = await db
-      .from("reel_batches")
-      .select("id, status, created_at, source_count, lang, kind")
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false })
-      .limit(BATCH_WINDOW);
-    const batchesResult = withKind.error && isMissingColumn(withKind.error)
-      ? await db
-          .from("reel_batches")
-          .select("id, status, created_at, source_count, lang")
-          .eq("user_id", context.userId)
-          .order("created_at", { ascending: false })
-          .limit(BATCH_WINDOW)
-      : withKind;
     const batches = (batchesResult.data ?? null) as BatchRow[] | null;
     const batchError = batchesResult.error;
     if (batchError) {
@@ -406,6 +417,7 @@ export const getCabinetState = createServerFn({ method: "GET" })
         caption?: string | null;
         created_at?: string;
         approved_at?: string | null;
+        poster_path?: string | null;
       };
       const outputCols = "id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, caption, created_at";
       type AssetWordRow = { batch_id: string; code_word: string | null; code_word_reward?: string | null };
@@ -435,28 +447,43 @@ export const getCabinetState = createServerFn({ method: "GET" })
         return { rows, assetError, rewardMissing };
       })();
       assetsPromise.catch(() => undefined);
+      // Ролики, подтверждение (0061) и превью (0026) - одним запросом. Если какой-то колонки ещё нет,
+      // откатываемся к прежнему чтению: ролики без них, подтверждение и превью - отдельно.
       let allRows: OutputRow[] | null = null;
+      let mergedColumns = true;
       let { data: firstRows, error: allRowsError } = await db
         .from("reel_batch_outputs")
-        .select(outputCols)
+        .select(`${outputCols}, approved_at, poster_path`)
         .in("batch_id", readyIds);
       let captionColumn = true;
+      if (allRowsError && isMissingColumn(allRowsError)) {
+        mergedColumns = false;
+        const plain = await db.from("reel_batch_outputs").select(outputCols).in("batch_id", readyIds);
+        firstRows = plain.data as typeof firstRows;
+        allRowsError = plain.error;
+      }
       if (allRowsError && isMissingColumn(allRowsError)) {
         captionColumn = false;
         const retry = await db
           .from("reel_batch_outputs")
           .select("id, batch_id, sequence, hook_text, object_path, publish_status, scheduled_for, zernio_post_id, created_at")
           .in("batch_id", readyIds);
-        allRows = retry.data;
+        allRows = retry.data as OutputRow[] | null;
         allRowsError = retry.error;
       } else {
-        allRows = firstRows;
+        allRows = firstRows as OutputRow[] | null;
       }
       if (allRowsError) console.error("cabinet all outputs failed", allRowsError);
       // Подтверждение в «Цехе» (0061): до миграции колонки нет - все ролики считаются подтверждёнными.
-      const approval = await loadOutputApproval(db, (allRows ?? []).map((r) => r.id));
+      let approval: { persistable: boolean };
+      if (mergedColumns && !allRowsError) {
+        approval = { persistable: true };
+      } else {
+        const loaded = await loadOutputApproval(db, (allRows ?? []).map((r) => r.id));
+        approval = { persistable: loaded.persistable };
+        for (const r of allRows ?? []) r.approved_at = loaded.approvedAt.get(r.id) ?? null;
+      }
       approvalPersistable = approval.persistable;
-      for (const r of allRows ?? []) r.approved_at = approval.approvedAt.get(r.id) ?? null;
       const isApproved = (r: OutputRow) => !approval.persistable || Boolean(r.approved_at) || Boolean(r.scheduled_for);
       const cutsIds = new Set(
         (readyChrono as { id: string; kind?: string | null }[]).filter((b) => b.kind === "cuts").map((b) => b.id),
@@ -488,136 +515,38 @@ export const getCabinetState = createServerFn({ method: "GET" })
           reelCaptionFallback(kindByBatch.get(r.batch_id), r.hook_text),
         );
       const batchOrder = new Map(readyIds.map((id, i) => [id, i]));
-      const ordered = [...(allRows ?? [])].sort((a, b) => {
+      const withSlots = [...(allRows ?? [])].sort((a, b) => {
         const da = batchOrder.get(a.batch_id) ?? 0;
         const dbn = batchOrder.get(b.batch_id) ?? 0;
         return da - dbn || a.sequence - b.sequence;
       });
-      // scheduled_for пишет только service_role (у пользователя на outputs — SELECT).
+      // Кабинет только читает: слоты, перенос пропущенных и постановку в публикацию делает planCabinetCalendar
+      // (в фоне после загрузки и после «Подтвердить») и воркер через autopilot-refill. См. cabinet-plan.server.ts.
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      // Слоты по умолчанию сменились с 07:00/14:00/19:00 на 09:00/13:00/18:00: будущие,
-      // ещё не отправленные ролики со старой сетки переносим (день и порядок те же).
-      if (!customSlots) {
-        const legacy = reslotCalendar(
-          ordered.map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
-          LEGACY_SLOT_TIMES,
-          DEFAULT_SLOT_TIMES,
-        );
-        const { applyReslotChanges } = await import("./posting-slots.server");
-        const moved = await applyReslotChanges(legacy);
-        for (const c of legacy) {
-          if (!moved.has(c.id)) continue;
-          const row = ordered.find((r) => r.id === c.id);
-          if (row) row.scheduled_for = c.to;
-        }
-      }
-      // Новые ролики и пропущенные (время прошло, в Instagram не ушли) — на ближайшие
-      // свободные слоты пользователя (profiles.posting_slots, по умолчанию 09:00/13:00/18:00).
-      // Ролик без файла в хранилище (сборка оборвалась, файл удалён) не ставим в календарь: карточка без видео
-      // в расписании бесполезна. Проверяем только тех, кому слот ещё не назначен.
-      // Подтверждённый ролик сам встаёт на слот, только если включён «Автопилот публикации» (T-80).
-      // Иначе он лежит в «Библиотеке» как «Ещё не в плане», в план его ставят кнопкой в «Медиаплане».
-      // Уже стоящие слоты не трогаем. До миграции 0061 - как раньше: слот получают все.
-      let autoPlan = !approval.persistable;
-      if (!autoPlan) {
-        try {
-          autoPlan = await autopilotEnabled();
-        } catch (err) {
-          console.error("cabinet autopilot flag failed", err instanceof Error ? err.message : "error");
-        }
-      }
-      const unslotted = ordered.filter((r) => !r.scheduled_for && isApproved(r));
-      const noFile = new Set<string>();
-      if (unslotted.length) {
-        const probe = await supabaseAdmin.storage
-          .from(READY_BUCKET)
-          .createSignedUrls([...new Set(unslotted.map((r) => r.object_path))], 60);
-        if (probe.error) console.error("cabinet file probe failed", probe.error);
-        else {
-          const gone = new Set((probe.data ?? []).filter((x) => !x.signedUrl).map((x) => x.path));
-          for (const r of unslotted) if (gone.has(r.object_path)) noFile.add(r.id);
-        }
-      }
-      // Неподтверждённые ролики ждут в «Цехе»: слот им не нужен, автопилот их не берёт.
-      const assigned = assignCalendarSlots(
-        ordered.filter((r) => !noFile.has(r.id) && isApproved(r) && (autoPlan || Boolean(r.scheduled_for))).map((r) => ({ id: r.id, scheduledFor: r.scheduled_for, publishStatus: r.publish_status })),
-        new Date(),
-        CALENDAR_MAX_REELS,
-        postingSlots,
-      );
-      // Клипы из «Нарезки видео» (0042) встают в календарь только по нажатию человека.
-      const cutOutputs = new Set(ordered.filter((r) => kindByBatch.get(r.batch_id) === "cuts").map((r) => r.id));
-      const fresh = assigned.filter((s) => s.assigned && !s.movedFrom && !cutOutputs.has(s.id));
-      const wroteFresh = new Set<string>();
-      if (fresh.length) {
-        const results = await Promise.all(
-          fresh.map((s) =>
-            supabaseAdmin
-              .from("reel_batch_outputs")
-              .update({ scheduled_for: s.scheduledFor })
-              .eq("id", s.id)
-              .is("scheduled_for", null)
-              .select("id"),
-          ),
-        );
-        results.forEach((res, i) => {
-          if (res.error) console.error("calendar assign failed", res.error);
-          else if (res.data?.length) wroteFresh.add(fresh[i]!.id);
-        });
-      }
-      // Перенос пропущенных — условный: если ролик тем временем ушёл в Zernio, не трогаем.
-      const missed = assigned.filter((s) => s.movedFrom).map((s) => ({ id: s.id, from: s.movedFrom!, to: s.scheduledFor }));
-      const { applyReslotChanges: applyMissed } = await import("./posting-slots.server");
-      const movedMissed = await applyMissed(missed);
-      const slotById = new Map(
-        assigned.filter((s) => !s.movedFrom || movedMissed.has(s.id)).map((s) => [s.id, s.scheduledFor]),
-      );
-      const withSlots = ordered.map((r) => ({ ...r, scheduled_for: slotById.get(r.id) ?? r.scheduled_for }));
-      // Только впервые назначенные слоты. Уже лежащие в календаре ролики не трогаем.
-      // Переехавшие пропущенные ролики тоже ставим, иначе они кочуют по календарю без публикации.
-      const toSchedule = [...new Set([...wroteFresh, ...[...movedMissed].filter((id) => !cutOutputs.has(id))])];
-      if (active) {
-        try {
-          if (await autopilotEnabled()) {
-            const { autoScheduleFreshOutputs, scheduleSlottedAutopilotOutputs } = await import("./auto-schedule.server");
-            if (toSchedule.length) {
-              await autoScheduleFreshOutputs({
-                admin: supabaseAdmin,
-                userId: context.userId,
-                outputIds: toSchedule,
-              });
-            }
-            // Повтор для слотов, которые уже были в календаре, но пост в Zernio не создался.
-            await scheduleSlottedAutopilotOutputs({ admin: supabaseAdmin, userId: context.userId });
-          }
-        } catch (err) {
-          console.error("auto-schedule failed", err);
-        }
-      }
-
       const ready = readyBatches.find((b) => b.kind !== "cuts") ?? null;
       const studioRows = ready ? withSlots.filter((r) => r.batch_id === ready.id) : [];
       totalOutputs = studioRows.length;
       const visible = studioRows.slice(0, active ? undefined : DEMO_REELS);
       // «Цех» видит неподтверждённые, «Библиотека» - подтверждённые без слота («Ещё не в плане»).
       const pendingRows = approval.persistable
-        ? withSlots.filter((r) => !isApproved(r) && !noFile.has(r.id) && !cutsIds.has(r.batch_id))
+        ? withSlots.filter((r) => !isApproved(r) && !cutsIds.has(r.batch_id))
         : [];
-      const unplannedRows = approval.persistable
+      // Кандидаты в «Ещё не в плане»: ролики без файла (сборка оборвалась) отсеем по подписи ссылок ниже.
+      const unplannedCandidates = approval.persistable
         ? withSlots
-            .filter((r) => !r.scheduled_for && isApproved(r) && !noFile.has(r.id))
+            .filter((r) => !r.scheduled_for && isApproved(r))
             .sort((a, b) => Date.parse(b.created_at ?? "") - Date.parse(a.created_at ?? ""))
-            .slice(0, UNPLANNED_MAX)
         : [];
-      const calendarRows = [
+      const candidateRows = [
         ...withSlots.filter((r) => r.scheduled_for),
-        ...unplannedRows,
+        ...unplannedCandidates,
         ...pendingRows.slice(-PENDING_MAX),
       ];
-      const signPaths = [...new Set([...visible, ...calendarRows].map((r) => r.object_path))];
-      const shownIds = [...new Set([...visible, ...calendarRows].map((r) => r.id))];
+      const signPaths = [...new Set([...visible, ...candidateRows].map((r) => r.object_path))];
       const bucket = supabaseAdmin.storage.from(READY_BUCKET);
       const styleByBatch = await stylesPromise;
+      // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
+      const candidateIds = [...new Set([...visible, ...candidateRows].map((r) => r.id))];
       // Подпись ссылок, превью, статусы публикаций и параметры видео не зависят друг от друга: один параллельный заход.
       const [view, download, posterUrl, publicationsByOutput, videoOptionsById] = await Promise.all([
         signPaths.length ? bucket.createSignedUrls(signPaths, SIGNED_URL_TTL) : Promise.resolve({ data: [], error: null }),
@@ -629,17 +558,24 @@ export const getCabinetState = createServerFn({ method: "GET" })
         // До миграции колонки нет - превью просто пустые, карточки грузят видео как раньше.
         (async () => {
           const posters = new Map<string, string>();
-          if (!shownIds.length) return posters;
-          const { data: posterRows, error: posterError } = await db
-            .from("reel_batch_outputs")
-            .select("id, poster_path")
-            .in("id", shownIds);
-          if (posterError && !isMissingColumn(posterError)) console.error("cabinet posters failed", posterError);
-          const posterPaths = (posterRows ?? []).filter((r) => r.poster_path).map((r) => [r.id, r.poster_path!] as const);
+          if (!candidateIds.length) return posters;
+          let posterRows: { id: string; poster_path?: string | null }[] = [];
+          if (mergedColumns && !allRowsError) {
+            const wanted = new Set(candidateIds);
+            posterRows = (allRows ?? []).filter((r) => wanted.has(r.id));
+          } else {
+            const { data, error: posterError } = await db
+              .from("reel_batch_outputs")
+              .select("id, poster_path")
+              .in("id", candidateIds);
+            if (posterError && !isMissingColumn(posterError)) console.error("cabinet posters failed", posterError);
+            posterRows = (data ?? []) as typeof posterRows;
+          }
+          const posterPaths = posterRows.filter((r) => r.poster_path).map((r) => [r.id, r.poster_path!] as const);
           if (posterPaths.length) {
             const signedPosters = await supabaseAdmin.storage
               .from(POSTER_BUCKET)
-              .createSignedUrls(posterPaths.map(([, p]) => p), SIGNED_URL_TTL);
+              .createSignedUrls([...new Set(posterPaths.map(([, p]) => p))], SIGNED_URL_TTL);
             if (signedPosters.error) console.error("cabinet poster sign failed", signedPosters.error);
             const byPath = new Map((signedPosters.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
             for (const [id, path] of posterPaths) {
@@ -652,16 +588,16 @@ export const getCabinetState = createServerFn({ method: "GET" })
         // Статусы публикаций читаем из базы. Сверка с внешним сервисом вынесена в syncCabinetPublications (в фоне).
         (async () => {
           const { loadPublications } = await import("./publish-status.server");
-          return (await loadPublications(db, shownIds)).byOutput;
+          return (await loadPublications(db, candidateIds)).byOutput;
         })(),
         (async () => {
           let byId = new Map<string, VideoOptions | null>();
-          if (!calendarRows.length) return byId;
+          if (!candidateRows.length) return byId;
           try {
             const { loadVideoOptions } = await import("./video-options.server");
             byId = await loadVideoOptions(
               supabaseAdmin as unknown as SupabaseClient,
-              calendarRows.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
+              candidateRows.map((r) => ({ id: r.id, batch_id: r.batch_id, sequence: r.sequence })),
             );
           } catch (err) {
             console.error("cabinet video options failed", err instanceof Error ? err.message : "error");
@@ -673,6 +609,16 @@ export const getCabinetState = createServerFn({ method: "GET" })
       const viewUrl = new Map((view.data ?? []).map((s) => [s.path, s.signedUrl]));
       if (download.error) console.error("cabinet sign failed", download.error);
       const downloadUrl = new Map((download.data ?? []).map((s) => [s.path, s.signedUrl]));
+      // Ролик без файла в хранилище в «Ещё не в плане» не показываем (раньше это проверял отдельный запрос).
+      // Если подпись целиком не удалась, ничего не отсеиваем.
+      const unplannedRows = unplannedCandidates
+        .filter((r) => view.error || Boolean(viewUrl.get(r.object_path)))
+        .slice(0, UNPLANNED_MAX);
+      const calendarRows = [
+        ...withSlots.filter((r) => r.scheduled_for),
+        ...unplannedRows,
+        ...pendingRows.slice(-PENDING_MAX),
+      ];
 
       if (visible.length) {
         outputs = visible.map((r) => {
@@ -851,6 +797,155 @@ export const getCabinetState = createServerFn({ method: "GET" })
       /** Статусы последних партий: полоса сборки отличает «готово» от сбоя, когда партия уходит из работы. */
       batchStatuses: Object.fromEntries(studioBatches.map((b) => [b.id, b.status])) as Record<string, string>,
     };
+  });
+
+/**
+ * Лёгкое состояние для первого показа «Цеха»: профиль, тариф, партии и счётчики - без календаря, подписи ссылок,
+ * соцсетей, доплат и автопилота. Кабинет показывает «Цех» по нему, а полное getCabinetState догружает следом.
+ * Поля и их смысл - те же, что в getCabinetState (одни и те же функции разбора).
+ */
+export const getWorkshopState = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = context.supabase;
+    const [parts, batchesResult, features] = await Promise.all([
+      loadProfileParts(db, context.userId),
+      loadCabinetBatches(db, context.userId),
+      loadUserFeatures(db, context.userId),
+    ]);
+    const { data: profile, error: profileError } = parts.core;
+    if (profileError) {
+      console.error("workshop profile failed", profileError);
+      throw new Error("Не удалось загрузить профиль.");
+    }
+    if (batchesResult.error) {
+      console.error("workshop batches failed", batchesResult.error);
+      throw new Error("Не удалось загрузить ролики.");
+    }
+    const active = hasActiveSubscription(profile);
+    const batches = batchesResult.data ?? [];
+    const studioBatches = batches.filter((b) => b.kind !== "cuts");
+    const latest = studioBatches[0] ?? null;
+    const ready = studioBatches.find((b) => b.status === "ready") ?? null;
+    const regularReadyIds = studioBatches
+      .filter((b) => b.status === "ready" && parseCalendarReelKind(b.kind) === "regular")
+      .map((b) => b.id);
+    const [usedDemoVideos, readySkipped, workshopWaiting] = await Promise.all([
+      (async () => {
+        if (active) return 0;
+        const { data: counted, error } = await db
+          .from("reel_batches")
+          .select("source_count, status, kind")
+          .eq("user_id", context.userId)
+          .in("status", [...COUNTED_BATCH_STATUSES]);
+        if (error) console.error("workshop demo usage failed", error);
+        return usedVideosFromBatches(counted);
+      })(),
+      (async () => {
+        if (!ready) return 0;
+        const { data, error } = await db.from("reel_batches").select("skipped_sources").eq("id", ready.id).maybeSingle();
+        if (error && !isMissingColumn(error)) console.error("workshop skipped sources failed", error);
+        return parseSkippedSources(error ? null : data?.skipped_sources);
+      })(),
+      // Сколько роликов ждут проверки в «Цехе» (метка на карточке продукта). До 0061 - 0.
+      (async () => {
+        if (!regularReadyIds.length) return 0;
+        const { count, error } = await db
+          .from("reel_batch_outputs")
+          .select("id", { count: "exact", head: true })
+          .in("batch_id", regularReadyIds)
+          .is("approved_at", null)
+          .is("scheduled_for", null);
+        if (error) {
+          if (!isMissingColumn(error)) console.error("workshop waiting failed", error);
+          return 0;
+        }
+        return Math.min(count ?? 0, PENDING_MAX);
+      })(),
+    ]);
+    const { data: rewardRow, error: rewardError } = parts.reward;
+    const saved = parts.saved.data;
+    const { data: slotRow, error: slotError } = parts.slots;
+    const { data: approveRow, error: approveError } = parts.approve;
+    const toBatch = (b: BatchRow): CabinetBatch => ({
+      id: b.id,
+      status: b.status,
+      createdAt: b.created_at,
+      sourceCount: b.source_count,
+      kind: parseCalendarReelKind(b.kind),
+    });
+    const queue: CabinetQueue = { queued: 0, processing: 0, ready: 0, failed: 0 };
+    for (const b of studioBatches) {
+      if (b.status in queue) queue[b.status as keyof CabinetQueue] += 1;
+    }
+    return {
+      niche: normalizeNicheId(profile?.niche),
+      nicheSubtype: cleanSubtype(normalizeNicheId(profile?.niche), profile?.niche_subtype),
+      codeWord: parts.word.data?.code_word ?? null,
+      codeWordMode: parseCodeWordMode(saved?.code_word_mode),
+      codeWordReward: rewardError ? "" : (rewardRow?.code_word_reward ?? ""),
+      autopostActive: active,
+      subscriptionExpiresAt: active ? (profile?.subscription_expires_at ?? null) : null,
+      postingSlots: parsePostingSlots(slotError ? null : slotRow?.posting_slots),
+      postingSlotsEditable: !slotError,
+      approvalPersistable: !approveError,
+      autoApprove: !approveError && (approveRow as { auto_approve?: boolean } | null)?.auto_approve === true,
+      brief: {
+        about: saved?.about ?? "",
+        site: saved?.site_url ?? "",
+        product: saved?.brief_product ?? "",
+        audience: saved?.brief_audience ?? "",
+        tone: saved?.brief_tone === "vy" ? ("vy" as const) : ("ty" as const),
+        notes: saved?.brief_notes ?? [],
+      },
+      plan: active ? ("active" as const) : ("demo" as const),
+      features,
+      batch: latest ? toBatch(latest) : null,
+      readyBatch: ready ? { ...toBatch(ready), skippedSources: readySkipped } : null,
+      /** Есть готовые партии (и «Нарезка» тоже): календарь не пустой. Для выбора стартового экрана. */
+      hasReady: batches.some((b) => b.status === "ready"),
+      workshopWaiting,
+      paymentRequired: needsPayment({ active, usedVideos: usedDemoVideos }),
+      usedDemoVideos,
+      remainingDemoVideos: active ? 0 : remainingDemoVideos(usedDemoVideos),
+      queue,
+      activeBatches: studioBatches
+        .filter((b) => b.status === "queued" || b.status === "processing")
+        .reverse()
+        .map(toBatch),
+      batchStatuses: Object.fromEntries(studioBatches.map((b) => [b.id, b.status])) as Record<string, string>,
+    };
+  });
+
+export type WorkshopState = Awaited<ReturnType<typeof getWorkshopState>>;
+
+const lastCalendarPlan = new Map<string, number>();
+/** Расстановка календаря из кабинета - не чаще раза в 20 с на человека; после «Подтвердить» (force) - раз в 2 с. */
+export const CALENDAR_PLAN_MIN_MS = 20_000;
+export const CALENDAR_PLAN_FORCE_MIN_MS = 2_000;
+
+/**
+ * Слоты, перенос пропущенных и постановка в публикацию (раньше - внутри каждого getCabinetState).
+ * Кабинет зовёт её в фоне после загрузки и после «Подтвердить»; changed - перечитать состояние.
+ */
+export const planCabinetCalendar = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ force: z.boolean().default(false) }).default({ force: false }).parse(d ?? {}))
+  .handler(async ({ data, context }): Promise<{ ran: boolean; changed: boolean }> => {
+    const minMs = data.force ? CALENDAR_PLAN_FORCE_MIN_MS : CALENDAR_PLAN_MIN_MS;
+    if (!claimPublicationSync(lastCalendarPlan, context.userId, Date.now(), minMs)) return { ran: false, changed: false };
+    try {
+      const { planUserCalendar } = await import("./cabinet-plan.server");
+      const res = await planUserCalendar({
+        db: context.supabase as unknown as SupabaseClient,
+        userId: context.userId,
+        forceSlotted: data.force,
+      });
+      return { ran: true, changed: res.changed };
+    } catch (e) {
+      console.error("cabinet calendar plan failed", e instanceof Error ? e.message : "error");
+      return { ran: true, changed: false };
+    }
   });
 
 const lastPublicationSync = new Map<string, number>();

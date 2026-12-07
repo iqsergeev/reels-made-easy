@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { currentEmail, signOut } from "@/lib/auth";
 import { SUPPORT_TELEGRAM_URL } from "@/lib/cabinet-content";
-import { CURRENT_VERSION } from "@/lib/changelog";
+import { useCurrentVersion } from "@/lib/use-current-version";
 import { useT } from "@/lib/cabinet-i18n";
 import { cn } from "@/lib/utils";
 
@@ -145,6 +145,7 @@ export function ProfileMenu({
   onChangelog?: () => void;
 }) {
   const t = useT();
+  const version = useCurrentVersion();
   const navigate = useNavigate();
   const [email, setEmail] = useState<string | null>(null);
   const narrow = useNarrow();
@@ -261,7 +262,8 @@ export function ProfileMenu({
             data-testid="profile-menu-about"
           >
             <Info aria-hidden="true" />
-            {t.profileMenu.about} · v{CURRENT_VERSION.version}
+            {t.profileMenu.about}
+            {version ? ` · v${version}` : ""}
           </DropdownMenuItem>
         </MenuGroup>
         <DropdownMenuSeparator className="mx-1 my-1.5" />

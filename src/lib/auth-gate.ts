@@ -20,6 +20,8 @@ import {
   type User,
 } from "@supabase/supabase-js";
 
+import { getAuthUser } from "./auth-user";
+
 export type AuthGate = "in" | "out";
 
 /** Минимум клиента Supabase, нужный защите (удобно подменять в тестах). */
@@ -75,7 +77,7 @@ export async function resolveAuthGate(client: AuthGateClient): Promise<AuthGate>
   }
 
   try {
-    const { data, error } = await client.auth.getUser();
+    const { data, error } = await getAuthUser(client);
     if (data.user) return "in";
     return isDefinitiveSignOut(error) ? "out" : "in";
   } catch {

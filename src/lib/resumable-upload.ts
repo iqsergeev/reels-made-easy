@@ -2,7 +2,17 @@
 // Основной путь — TUS (/storage/v1/upload/resumable): при обрыве связи загрузка
 // продолжается с того же места. Если сервер не поддерживает TUS, грузим одним PUT
 // на подписанный URL через XMLHttpRequest, чтобы всё равно видеть прогресс.
-import * as tus from "tus-js-client";
+import type * as Tus from "tus-js-client";
+
+/** Библиотеку докачки (~50 КБ) грузим только при первой загрузке файла, не вместе с кабинетом. */
+let tusModule: Promise<typeof Tus> | null = null;
+function loadTus(): Promise<typeof Tus> {
+  tusModule ??= import("tus-js-client").catch((e) => {
+    tusModule = null;
+    throw e;
+  });
+  return tusModule;
+}
 import { supabase } from "@/integrations/supabase/client";
 
 /** Supabase требует для TUS чанки ровно 6 МБ. */
@@ -99,12 +109,12 @@ function xhrUpload(
 
 export function createVideoUpload(options: VideoUploadOptions): VideoUpload {
   const { bucket, path, file, contentType, onProgress } = options;
-  let upload: tus.Upload | undefined;
-  let useFallback = !tus.isSupported;
+  let upload: Tus.Upload | undefined;
+  let useFallback = false;
   const xhrSignal: { xhr?: XMLHttpRequest; aborted: boolean } = { aborted: false };
   let rejectCurrent: ((error: unknown) => void) | undefined;
 
-  function tusUpload() {
+  function tusUpload(tus: typeof Tus) {
     const { url, key } = storageConfig();
     return new Promise<void>((resolve, reject) => {
       rejectCurrent = reject;
@@ -145,8 +155,21 @@ export function createVideoUpload(options: VideoUploadOptions): VideoUpload {
   async function start() {
     xhrSignal.aborted = false;
     if (useFallback) return xhrUpload(options, xhrSignal);
+    let tus: typeof Tus;
     try {
-      await tusUpload();
+      tus = await loadTus();
+    } catch {
+      // Чанк библиотеки не загрузился (сеть) - обычная загрузка с прогрессом.
+      useFallback = true;
+      return xhrUpload(options, xhrSignal);
+    }
+    if (xhrSignal.aborted) throw new AbortedError();
+    if (!tus.isSupported) {
+      useFallback = true;
+      return xhrUpload(options, xhrSignal);
+    }
+    try {
+      await tusUpload(tus);
     } catch (error) {
       if (isAbortedUpload(error)) throw error;
       const status = responseStatus(error);
