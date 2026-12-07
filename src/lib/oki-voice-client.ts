@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { createSpeechAudioCache, OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, speakChunks, spokenText } from "./oki-voice";
 import { readStoredOkiVoiceId, resolveOkiVoiceId } from "./oki-voices";
+import { okiLatencyFinish, okiLatencyMark, okiLatencyServer, parseServerTiming } from "./oki-latency";
 
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
@@ -68,6 +69,10 @@ function getAudio(): HTMLAudioElement | null {
   if (!audio) {
     audio = new Audio();
     audio.preload = "auto";
+    audio.addEventListener("playing", () => {
+      okiLatencyMark("playback_started");
+      okiLatencyFinish();
+    });
     audio.addEventListener("ended", () => {
       if (!suppressEndedEmit) emitSpeech(false);
       endedHandler?.();
@@ -143,6 +148,7 @@ export type SpeakResult =
 async function fetchOkiSpeech(text: string, voiceId: string): Promise<Response | SpeakResult> {
   const headers = await authHeaders();
   let res: Response;
+  okiLatencyMark("tts_sent");
   try {
     res = await fetch("/api/oki-speech", {
       method: "POST",
@@ -153,6 +159,7 @@ async function fetchOkiSpeech(text: string, voiceId: string): Promise<Response |
   } catch {
     return { ok: false, error: "unavailable" };
   }
+  okiLatencyServer(Object.fromEntries(Object.entries(parseServerTiming(res.headers.get("Server-Timing"))).map(([k, v]) => [`tts_${k}`, v])));
   if (res.status === 401) return { ok: false, error: "unauthorized" };
   if (res.status === 429) return { ok: false, error: "limit" };
   if (!res.ok) return { ok: false, error: "unavailable" };
@@ -248,6 +255,7 @@ async function playViaMediaSource(res: Response, gen: number): Promise<boolean> 
         break;
       }
       if (value && value.byteLength) {
+        okiLatencyMark("tts_first_byte");
         const copy = new Uint8Array(value.byteLength);
         copy.set(value);
         queue.push(copy);
@@ -270,6 +278,7 @@ async function playViaMediaSource(res: Response, gen: number): Promise<boolean> 
 
 async function playViaBlob(res: Response, gen: number, cacheKey?: string): Promise<SpeakResult> {
   const buf = await res.arrayBuffer();
+  okiLatencyMark("tts_first_byte");
   if (gen !== playGen) return { ok: true };
   if (buf.byteLength === 0) return { ok: false, error: "empty" };
   if (cacheKey) speechCache.set(cacheKey, buf);

@@ -31,6 +31,7 @@ import {
   type OkiVoiceTurn,
 } from "@/lib/oki-voice-session";
 import { cn } from "@/lib/utils";
+import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
 const WAVE_BARS = 22;
 const SILENCE_MS = 1300;
@@ -350,6 +351,7 @@ function useVoiceCallEngine() {
     }
     setOkiCallState("thinking");
     const blob = await blobReady;
+    okiLatencyMark("recorder_stopped");
     if (blob.size < 200) {
       finishingRef.current = false;
       if (getOkiVoiceSession().open && !getOkiVoiceSession().muted) setOkiCallState("idle");
@@ -358,7 +360,10 @@ function useVoiceCallEngine() {
     }
     try {
       const b64 = await blobToBase64(blob);
+      okiLatencyMark("audio_encoded");
       const res = await transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" } });
+      okiLatencyMark("stt_done");
+      if (res.ok) okiLatencyServer(res.timing);
       if (!res.ok || !res.text.trim()) {
         finishingRef.current = false;
         if (getOkiVoiceSession().open) setOkiCallState("idle");
@@ -489,6 +494,8 @@ function useVoiceCallEngine() {
         } else if (speechAtRef.current && now - speechAtRef.current > MIN_SPEECH_MS) {
           if (!silentAtRef.current) silentAtRef.current = now;
           if (now - silentAtRef.current > SILENCE_MS) {
+            okiLatencyStartTurn(silentAtRef.current);
+            okiLatencyMark("silence_detected");
             void finish(true);
             return;
           }

@@ -9,7 +9,10 @@ export const Route = createFileRoute("/api/oki-speech")({
           await import("@/lib/oki-voice.server");
         const { resolveOkiVoiceId } = await import("@/lib/oki-voices");
         if (!isOkiVoiceConfigured()) return Response.json({ error: "unavailable" }, { status: 503 });
+        const { createServerStageTimer } = await import("@/lib/oki-latency");
+        const timer = createServerStageTimer();
         const auth = await authorizeOkiVoiceRequest(request);
+        timer.mark("auth");
         if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
 
         let text = "";
@@ -26,13 +29,18 @@ export const Route = createFileRoute("/api/oki-speech")({
 
         const toSpeak = spokenText(text);
         const quota = await consumeTtsChars(auth.userId, toSpeak.length, toSpeak);
+        timer.mark("quota");
         if (!quota.ok) return Response.json({ error: "limit" }, { status: 429 });
 
         const saved = await readProfileOkiVoiceId(auth.userId);
+        timer.mark("voice_prefs");
         const voiceId = resolveOkiVoiceId(requestedVoice ?? saved);
         const spoken = await streamOkiSpeech(text, voiceId);
+        timer.mark("tts_headers");
         if (!spoken.ok) return Response.json({ error: spoken.error }, { status: spoken.status });
-        return spoken.response;
+        const headers = new Headers(spoken.response.headers);
+        headers.set("Server-Timing", timer.header());
+        return new Response(spoken.response.body, { status: spoken.response.status, headers });
       },
     },
   },

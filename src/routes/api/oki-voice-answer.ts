@@ -30,7 +30,9 @@ export const Route = createFileRoute("/api/oki-voice-answer")({
       POST: async ({ request }) => {
         const { authorizeOkiVoiceRequest, isOkiVoiceConfigured } = await import("@/lib/oki-voice.server");
         if (!isOkiVoiceConfigured()) return Response.json({ error: "unavailable" }, { status: 503 });
+        const authAt = Date.now();
         const auth = await authorizeOkiVoiceRequest(request);
+        const authMs = Date.now() - authAt;
         if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
 
         let parsed: z.infer<typeof bodySchema>;
@@ -59,7 +61,11 @@ export const Route = createFileRoute("/api/oki-voice-answer")({
         const stream = new ReadableStream({
           async start(controller) {
             const send = (ev: unknown) => {
-              controller.enqueue(encoder.encode(`${JSON.stringify(ev)}\n`));
+              const out =
+                ev && typeof ev === "object" && (ev as { type?: string }).type === "timing"
+                  ? { type: "timing", timing: { auth: authMs, ...((ev as { timing?: Record<string, number> }).timing ?? {}) } }
+                  : ev;
+              controller.enqueue(encoder.encode(`${JSON.stringify(out)}\n`));
             };
             try {
               await streamAnswerHelpVoice(
