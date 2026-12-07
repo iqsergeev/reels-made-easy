@@ -139,6 +139,9 @@ describe("speakChunks и первая фраза", () => {
     const capped = capVoiceReply(long, 80);
     expect(capped.length).toBeLessThanOrEqual(80);
     expect(capped.endsWith(".")).toBe(true);
+  });
+});
+
 describe("allowDailyVoiceUse", () => {
   it("обычный пользователь упирается в суточный лимит", () => {
     expect(allowDailyVoiceUse({ admin: false, used: 0, add: 1100, cap: 4000 })).toBe("ok");
