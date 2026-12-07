@@ -1,13 +1,13 @@
-/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | library | stats | unpack | studio («Цех») | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | keywords | socials | mcp. Старые ?section=niche и ?section=direction открывают «Распаковку». Старый ?section=subscription открывает «Социальные сети» и блок тарифа. */
+/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | library | stats | unpack | studio («Цех») | billing («Оплата и подписка») | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | keywords | socials | mcp. Старые ?section=niche и ?section=direction открывают «Распаковку». Старый ?section=subscription открывает «Социальные сети» и блок тарифа. */
 
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "library", "stats", "unpack", "studio", "chat", "agent", "keywords", "socials", "mcp"] as const;
+export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "library", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "socials", "mcp"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
-/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - блок в «Социальных сетях». */
-const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", subscription: "socials" };
+/** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - экран «Оплата и подписка» (billing). */
+const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", subscription: "billing" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -
@@ -57,12 +57,17 @@ export function isSubscriptionSectionParam(search: string): boolean {
 }
 
 /**
- * Нужно открыть блок тарифа и оплаты в «Социальных сетях»:
- * старый ?section=subscription или якорь #subscription-plan.
+ * Нужно открыть «Оплату и подписку»: ?section=billing, старый ?section=subscription
+ * или якорь #subscription-plan (старые ссылки вида ?section=socials#subscription-plan).
  */
 export function wantsSubscriptionBlock(search: string, hash = ""): boolean {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
   const id = hash.startsWith("#") ? hash.slice(1) : hash;
-  return isSubscriptionSectionParam(search) || id === SUBSCRIPTION_ANCHOR;
+  return (
+    new URLSearchParams(raw).get(CABINET_SECTION_PARAM) === "billing" ||
+    isSubscriptionSectionParam(search) ||
+    id === SUBSCRIPTION_ANCHOR
+  );
 }
 
 
@@ -77,7 +82,8 @@ export function unpackSectionUrl(pathname: string, search: string): string {
   return `${pathname}${cabinetSectionSearch(search, "unpack")}`;
 }
 
-/** Канонический адрес блока: ?section=socials#subscription-plan, остальные параметры сохраняем. */
+/** Канонический адрес «Оплаты и подписки»: ?section=billing без якоря, остальные параметры сохраняем. */
 export function subscriptionBlockUrl(pathname: string, search: string): string {
-  return `${pathname}${cabinetSectionSearch(search, "socials")}#${SUBSCRIPTION_ANCHOR}`;
+  const search2 = cabinetSectionSearch(search, "billing");
+  return `${pathname}${search2}`;
 }
