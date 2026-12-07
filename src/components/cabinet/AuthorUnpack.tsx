@@ -438,8 +438,17 @@ export function AuthorUnpack({
   const collapsed = Boolean(state?.available && state.status !== "interview" && state.history.length > 0 && !chatOpen);
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[760px] pb-10" data-testid="author-unpack">
+    <div
+      className="mx-auto flex h-full min-h-0 w-full max-w-[760px] flex-1 flex-col overflow-x-hidden"
+      data-testid="author-unpack"
+    >
       <OkiVoiceBar />
+      <div
+        className={cn(
+          "min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-8 sm:px-6",
+          interviewing ? "pb-4" : "pb-[max(1rem,env(safe-area-inset-bottom))]",
+        )}
+      >
       <div className="flex min-w-0 items-center gap-3">
         <OkiAvatar size={48} />
         <h1 className="min-w-0 text-[32px] leading-tight">{t.title}</h1>
@@ -587,74 +596,6 @@ export function AuthorUnpack({
             )}
             <div ref={feedEnd} />
           </div>
-
-          {interviewing && (
-            <div
-              className="sticky bottom-0 z-10 -mx-4 mt-4 overflow-x-hidden border-t border-border bg-card px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 sm:-mx-5 sm:px-5"
-              data-testid="unpack-composer"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  data-testid="unpack-progress"
-                  className="shrink-0 text-[12px] tabular-nums leading-none text-muted-foreground"
-                >
-                  {t.progressShort(questionNumber, questionTotal)}
-                </span>
-                <div className="h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" data-testid="unpack-progress-bar">
-                  <div
-                    className="h-full rounded-full bg-foreground transition-all"
-                    style={{
-                      width: `${Math.round((questionNumber / Math.max(1, questionTotal)) * 100)}%`,
-                    }}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => send(true)}
-                  disabled={busy !== null}
-                  className="shrink-0 cursor-pointer text-[12px] leading-none text-muted-foreground hover:text-foreground disabled:opacity-40"
-                  data-testid="unpack-skip"
-                >
-                  {t.skip}
-                </button>
-              </div>
-              <form
-                className="mt-2 flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-background py-0.5 pl-3 pr-0.5 focus-within:border-foreground/30"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  send();
-                }}
-              >
-                <textarea
-                  ref={inputRef}
-                  data-testid="unpack-input"
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    resizeComposerInput(e.currentTarget);
-                  }}
-                  onKeyDown={onKey}
-                  rows={1}
-                  maxLength={2000}
-                  placeholder={t.placeholder}
-                  aria-label={t.placeholder}
-                  className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
-                />
-                <OkiAutoplayToggle variant="icon" />
-                <VoiceDictationButton value={text} onChange={setText} compact />
-                <OkiTalkButton variant="icon" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
-                <button
-                  type="submit"
-                  aria-label={t.send}
-                  data-testid="unpack-send"
-                  disabled={busy !== null || !text.trim()}
-                  className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
-                >
-                  <ArrowUp className="size-4" aria-hidden="true" />
-                </button>
-              </form>
-            </div>
-          )}
 
           {busy === "build" && (
             <div className="mt-4">
@@ -839,6 +780,74 @@ export function AuthorUnpack({
           className="mt-6"
           point={state.scenarios.length > 0 ? "scenarios" : "unpack"}
         />
+      )}
+      </div>
+      {interviewing && (
+        <div
+          className="shrink-0 overflow-x-hidden border-t border-border bg-background px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-6"
+          data-testid="unpack-composer"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              data-testid="unpack-progress"
+              className="shrink-0 text-[12px] tabular-nums leading-none text-muted-foreground"
+            >
+              {t.progressShort(questionNumber, questionTotal)}
+            </span>
+            <div className="h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" data-testid="unpack-progress-bar">
+              <div
+                className="h-full rounded-full bg-foreground transition-all"
+                style={{
+                  width: `${Math.round((questionNumber / Math.max(1, questionTotal)) * 100)}%`,
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => send(true)}
+              disabled={busy !== null}
+              className="shrink-0 cursor-pointer text-[12px] leading-none text-muted-foreground hover:text-foreground disabled:opacity-40"
+              data-testid="unpack-skip"
+            >
+              {t.skip}
+            </button>
+          </div>
+          <form
+            className="mt-2 flex min-w-0 items-end gap-0.5 rounded-2xl border border-border bg-card py-0.5 pl-3 pr-0.5 focus-within:border-foreground/30"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+          >
+            <textarea
+              ref={inputRef}
+              data-testid="unpack-input"
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                resizeComposerInput(e.currentTarget);
+              }}
+              onKeyDown={onKey}
+              rows={1}
+              maxLength={2000}
+              placeholder={t.placeholder}
+              aria-label={t.placeholder}
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
+            />
+            <OkiAutoplayToggle variant="icon" />
+            <VoiceDictationButton value={text} onChange={setText} compact />
+            <OkiTalkButton variant="icon" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
+            <button
+              type="submit"
+              aria-label={t.send}
+              data-testid="unpack-send"
+              disabled={busy !== null || !text.trim()}
+              className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              <ArrowUp className="size-4" aria-hidden="true" />
+            </button>
+          </form>
+        </div>
       )}
     </div>
   );
