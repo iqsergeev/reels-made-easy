@@ -43,6 +43,7 @@ import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useLang } from "@/lib/i18n";
 import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
+import { McpStatusBadge } from "./McpStatusBadge";
 
 const SINCE_KEY = "xreels-chat-since";
 
@@ -483,6 +484,7 @@ export function AssistantChat({
           >
             <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"><Wordmark /></h1>
             <p className="max-w-[560px] text-balance text-[16px] leading-snug text-foreground" data-testid="assistant-start-subtitle">{S.subtitle}</p>
+            <McpStatusBadge onOpen={() => onOpenSection?.("mcp")} />
             {composer(true)}
             <div
               className="flex w-full min-w-0 flex-wrap justify-center gap-2"
@@ -706,6 +708,7 @@ export function AssistantChat({
           data-testid="assistant-composer"
           className="shrink-0 overflow-x-hidden bg-background px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
         >
+          <McpStatusBadge className="mb-1.5" onOpen={() => onOpenSection?.("mcp")} />
           {composer(false)}
         </div>
       )}

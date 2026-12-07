@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.306",
+    date: "2026-12-07",
+    bullets: {
+      ru: ["Статус MCP в «Подключить MCP» и в чате: время последнего запроса и кнопка «Проверить подключение»"],
+      en: ["MCP status in «Connect MCP» and in the chat: time of the last request and a «Check connection» button"],
+    },
+  },
+  {
     version: "1.305",
     date: "2026-12-07",
     bullets: {
