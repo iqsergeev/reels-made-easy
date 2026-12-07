@@ -2,7 +2,8 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LandingMedia } from "@/components/landing/LandingMedia";
-import { LANDING_SLIDER_SHOTS, landingSliderSrc } from "@/lib/landing-slider";
+import { LANDING_SLIDER_SHOTS, landingSliderShotForLang, landingSliderSrc } from "@/lib/landing-slider";
+import { useLang } from "@/lib/i18n";
 import { useContent, visibleTourSlides } from "@/lib/landing-content";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ const TOUR_HEIGHT =
  */
 export function CabinetTour() {
   const c = useContent();
+  const { lang } = useLang();
   const slides = visibleTourSlides(c);
   const total = slides.length;
   const [active, setActive] = useState(0);
@@ -254,7 +256,7 @@ export function CabinetTour() {
                   className="aspect-[1/2] h-auto w-[min(100cqw,50cqh)] max-h-full max-w-full rounded-[1.6rem] border-[5px] border-[#1c1c1e] bg-[#1c1c1e] shadow-soft ring-1 ring-white/15 md:rounded-[1.85rem] md:border-[6px]"
                 >
                   <img
-                    src={landingSliderSrc(shot)}
+                    src={landingSliderSrc(landingSliderShotForLang(shot, lang))}
                     alt={c.tourShotAlt(s.tab)}
                     width={480}
                     height={960}
