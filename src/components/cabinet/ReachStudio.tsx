@@ -1,3 +1,4 @@
+import { PlanErrorNote } from "./PlanLimitCard";
 import { useCallback, useEffect, useState } from "react";
 import { mediaPathKey } from "@/lib/saved-video";
 import { useServerFn } from "@tanstack/react-start";
@@ -474,7 +475,7 @@ export function ReachStudioView({
             <p className="mt-1.5 truncate px-1 text-xs text-muted-foreground" aria-live="polite">
               {backing ? t.reach.backingChosen(backing.name) : t.reach.needBacking}
             </p>
-            {error && <p className="mt-1.5 px-1 text-sm text-destructive" role="alert">{error}</p>}
+            <PlanErrorNote error={error} className="mt-1.5 px-1" onOpenPlan={onOpenPlan} />
           </div>
         </>
       )}

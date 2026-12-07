@@ -561,6 +561,28 @@ export const en: CabinetDict = {
     send: "Send",
     typing: "Typing…",
     error: "Couldn't answer. Try again.",
+    newChat: "New chat",
+    start: {
+      title: "xReels",
+      subtitle:
+        "Builds reels from your videos, writes hooks and scripts, runs your posting calendar and helps you find your niche",
+      examples: [
+        "Build 5 reels with catchy hooks from my videos",
+        "Which videos work as backings for reels?",
+        "Walk me through unpacking and find my strong side",
+        "Help me pick a niche and topics for my reels",
+        "Show which reels are in my calendar this week",
+      ],
+      plus: "Add a video",
+      chipsLabel: "Quick actions",
+      chipVideo: "Drop your video",
+      chipUnpack: "Start unpacking",
+      chipCalendar: "Open the calendar",
+      planTitle: (price: string) => `xReels subscription - ${price} a month`,
+      planText: (n: number) =>
+        `Unlimited builds, autopilot and calendar publishing. Without a subscription - up to ${n} clips free.`,
+      planButton: "Subscribe",
+    },
   },
 
   okiVoice: {
@@ -1690,6 +1712,21 @@ export const en: CabinetDict = {
   demoEnded: {
     eyebrow: "Demo is over",
     title: "Your next reels come with a subscription",
+  },
+
+  planLimit: {
+    aria: "Plan",
+    leadPlan: "This isn't included in your plan.",
+    leadDemo: "Your free clips are used up.",
+    leadSub: "A subscription unlocks all of this:",
+    title: "xReels subscription",
+    perMonth: (price: string) => `${price} a month`,
+    items: [
+      { title: "Unlimited builds", text: "Build reels from your clips with no cap on the number of builds" },
+      { title: "Calendar publishing", text: "Reels go out on your media plan, autopilot builds the approved ones" },
+      { title: "Full unpacking", text: "A breakdown of your socials, niche, hooks and tone, made for you" },
+    ],
+    button: "Subscribe",
   },
 
   subscribeBar: {

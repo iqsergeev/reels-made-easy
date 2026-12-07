@@ -1,3 +1,4 @@
+import { PlanErrorNote } from "./PlanLimitCard";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
@@ -344,11 +345,7 @@ export function HookPreview({
         ))}
       </div>
 
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <PlanErrorNote error={error} />
 
       {/* «Собрать готовые ролики» прилипает к низу экрана, как «Собрать» в охватных. */}
       <div className={stickyBarClassName ?? cabinetStickyBarClass} data-sticky-cta="">

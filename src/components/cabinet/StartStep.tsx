@@ -1,3 +1,4 @@
+import { PlanErrorNote } from "./PlanLimitCard";
 import { prepareBackingFile } from "@/lib/backing-trim";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -434,11 +435,7 @@ export function StartStep({
         </div>
       )}
 
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <PlanErrorNote error={error} className="mt-3" />
 
       {/* Какое видео нужно: примеры подложек рядом с загрузкой, пока файлы не выбраны. */}
       {!inline && files.length === 0 && <BackingExamples className="mt-6" />}

@@ -39,6 +39,7 @@ import {
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
+import { OPEN_PLAN_EVENT } from "@/lib/plan-limit";
 import { newChatJob, readChatJobs, writeChatJobs, type ChatJob } from "@/lib/chat-jobs";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import { currentEmail } from "@/lib/auth";
@@ -1838,6 +1839,19 @@ function CabinetPage() {
     }
   };
 
+  // Карточка тарифа вместо ошибки просит открыть «Подписку» (событие, чтобы не тащить колбэк через все экраны).
+  const openSubscriptionRef = useRef(openSubscription);
+  openSubscriptionRef.current = openSubscription;
+  useEffect(() => {
+    const onOpenPlan = (e: Event) => {
+      e.preventDefault();
+      openSubscriptionRef.current();
+      window.scrollTo({ top: 0 });
+    };
+    window.addEventListener(OPEN_PLAN_EVENT, onOpenPlan);
+    return () => window.removeEventListener(OPEN_PLAN_EVENT, onOpenPlan);
+  }, []);
+
   /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
   const openProfile = (section: ProfileTarget | null = null) => {
     if (section === "plan") return openSubscription();
@@ -3040,6 +3054,7 @@ function CabinetPage() {
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
                           onOpenCalendarDay={openCalendarDay}
+                          plan={plan === "active" ? "active" : "demo"}
                         /></Suspense>
                       )}
 

@@ -282,8 +282,8 @@ describe("WorkshopDrafts", () => {
     );
     await openDrafts();
     fireEvent.click(await screen.findByTestId("workshop-build-all"));
-    expect(await screen.findByText("Демо закончилось")).toBeTruthy();
-    fireEvent.click(screen.getByTestId("workshop-open-plan"));
+    expect(await screen.findByTestId("plan-limit-card")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("plan-limit-pay"));
     expect(onOpenPlan).toHaveBeenCalled();
     expect(screen.getByText("Ещё не собран")).toBeTruthy();
   });

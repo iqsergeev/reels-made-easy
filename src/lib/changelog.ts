@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.270",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Новый стартовый экран «Чата»: по центру xReels, поле ввода с примерами запросов, которые печатаются по буквам, кнопки «Закинь своё видео», «Пройти распаковку», «Открыть календарь» и плашка подписки. Прошлую переписку можно спрятать кнопкой «Новый чат»",
+        "Когда действие не входит в тариф или бесплатные подложки закончились, вместо красной ошибки показываем карточку тарифа: что откроет подписка и кнопка оплаты",
+      ],
+      en: [
+        "A new start screen for Chat: xReels in the center, an input with example prompts typed out letter by letter, buttons to drop your video, start unpacking and open the calendar, and a subscription card. Hide earlier messages with the New chat button",
+        "When an action is not in your plan or the free clips are used up, you see a plan card instead of a red error: what the subscription unlocks and a pay button",
+      ],
+    },
+  },
+  {
     version: "1.269",
     date: "2026-12-07",
     bullets: {

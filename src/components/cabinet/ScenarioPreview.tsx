@@ -1,3 +1,4 @@
+import { PlanErrorNote } from "./PlanLimitCard";
 import { useCallback, useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { LoaderCircle, RefreshCw, Sparkles } from "lucide-react";
@@ -193,11 +194,7 @@ export function ScenarioPreview({
         })}
       </div>
 
-      {error && (
-        <p role="alert" className="mt-4 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <PlanErrorNote error={error} />
 
       <div className={stickyBarClassName ?? cabinetStickyBarClass} data-sticky-cta="">
         <Button
