@@ -16,6 +16,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.234",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Кабинет при открытии делает ещё меньше лишних запросов: настройки и диалоги подгружаются, когда ты их открываешь",
+      ],
+      en: [
+        "The cabinet makes even fewer extra requests on open: settings and dialogs load when you open them",
+      ],
+    },
+  },
+  {
     version: "1.233",
     date: "2026-12-07",
     bullets: {

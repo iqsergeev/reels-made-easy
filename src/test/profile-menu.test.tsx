@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const saveLocale = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -104,7 +104,8 @@ describe("ProfileMenu", () => {
     fireEvent.click(screen.getByTestId("profile-menu-support"));
     expect(await screen.findByTestId("profile-menu-support-list")).toBeTruthy();
     expect(screen.getByTestId("profile-menu-support-chat").getAttribute("href")).toMatch(/^https:\/\/t\.me\//);
-    expect(screen.getByTestId("profile-menu-about").textContent).toMatch(/ · v1\.\d+$/);
+    // Номер версии подгружается отдельно (список изменений не в первом чанке кабинета).
+    await waitFor(() => expect(screen.getByTestId("profile-menu-about").textContent).toMatch(/ · v1\.\d+$/));
     fireEvent.click(screen.getByTestId("profile-menu-documents"));
     expect(screen.getByTestId("profile-menu-offer").getAttribute("href")).toBe("/oferta");
     expect(screen.getByTestId("profile-menu-privacy").getAttribute("href")).toBe("/privacy");
@@ -117,7 +118,7 @@ describe("ProfileMenu does not lock page scroll", () => {
   const src = readFileSync("src/components/cabinet/ProfileMenu.tsx", "utf8");
 
   it("opens without a modal scroll lock and focuses without shifting the page", () => {
-    expect(src).toContain("<DropdownMenu modal={false}>");
+    expect(src).toMatch(/<DropdownMenu modal=\{false\}[ >]/);
     expect(src).toContain("onCloseAutoFocus");
     expect(src).toContain("event.preventDefault()");
   });
