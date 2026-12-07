@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseAutoplay, spokenText, OKI_TTS_DAILY_CHAR_CAP, OKI_VOICE_ID } from "@/lib/oki-voice";
-import { inspectOkiVoiceKeySources, isOkiVoiceConfigured } from "@/lib/oki-voice.server";
+import { isOkiVoiceConfigured } from "@/lib/oki-voice.server";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 import { CHANGELOG } from "@/lib/changelog";
@@ -43,7 +43,7 @@ describe("голос OKI - тексты и лимиты", () => {
 
   it("в истории обновлений нет сторонних сервисов", () => {
     const latest = CHANGELOG[0];
-    expect(latest?.version).toBe("1.248");
+    expect(latest?.version).toBe("1.250");
     const lines = [...(latest?.bullets.ru ?? []), ...(latest?.bullets.en ?? [])].join(" ");
     expect(lines).not.toMatch(/elevenlabs|zernio|openai|whisper|\bAPI\b|\bИИ\b|\bAI\b/i);
   });
@@ -79,26 +79,32 @@ describe("isOkiVoiceConfigured", () => {
   });
 });
 
-describe("inspectOkiVoiceKeySources", () => {
-  it("возвращает только флаги и корзину длины, без значения ключа", () => {
+describe("isOkiVoiceConfigured - обёртка ключа", () => {
+  function withKey(value: string | undefined, fn: () => void) {
     const prev = process.env["ELEVENLABS_API_KEY"];
     const bag = globalThis as { __env__?: Record<string, unknown> };
     const prevEnv = bag.__env__;
     delete process.env["ELEVENLABS_API_KEY"];
+    delete bag.__env__;
     try {
-      bag.__env__ = { ELEVENLABS_API_KEY: `sk_${"x".repeat(20)}` };
-      const report = inspectOkiVoiceKeySources();
-      expect(report.worker).toEqual({ present: true, startsWithSk: true, lengthBucket: "ok" });
-      expect(report.process.present).toBe(false);
-      expect(report.configured).toBe(true);
-      const blob = JSON.stringify(report);
-      expect(blob).not.toMatch(/sk_/);
-      expect(blob).not.toContain("xxxxx");
+      if (value === undefined) delete process.env["ELEVENLABS_API_KEY"];
+      else process.env["ELEVENLABS_API_KEY"] = value;
+      fn();
     } finally {
       if (prev === undefined) delete process.env["ELEVENLABS_API_KEY"];
       else process.env["ELEVENLABS_API_KEY"] = prev;
       if (prevEnv === undefined) delete bag.__env__;
       else bag.__env__ = prevEnv;
     }
+  }
+
+  it("принимает ключ в кавычках или с подписью xi-api-key", () => {
+    const raw = `sk_${"x".repeat(20)}`;
+    withKey(`"${raw}"`, () => expect(isOkiVoiceConfigured()).toBe(true));
+    withKey(`xi-api-key: ${raw}`, () => expect(isOkiVoiceConfigured()).toBe(true));
+  });
+
+  it("отклоняет значение без нужного префикса", () => {
+    withKey("x".repeat(40), () => expect(isOkiVoiceConfigured()).toBe(false));
   });
 });

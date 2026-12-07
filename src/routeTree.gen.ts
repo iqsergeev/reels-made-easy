@@ -22,7 +22,6 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
-import { Route as ApiOkiVoiceHealthRouteImport } from './routes/api/oki-voice-health'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
@@ -106,11 +105,6 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
 const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
   id: '/api/oki-speech',
   path: '/api/oki-speech',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiOkiVoiceHealthRoute = ApiOkiVoiceHealthRouteImport.update({
-  id: '/api/oki-voice-health',
-  path: '/api/oki-voice-health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnFaqRoute = EnFaqRouteImport.update({
@@ -236,7 +230,6 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
-  '/api/oki-voice-health': typeof ApiOkiVoiceHealthRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -271,7 +264,6 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
-  '/api/oki-voice-health': typeof ApiOkiVoiceHealthRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides': typeof GuidesIndexRoute
@@ -308,7 +300,6 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
-  '/api/oki-voice-health': typeof ApiOkiVoiceHealthRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/guides/': typeof GuidesIndexRoute
@@ -345,7 +336,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
-    | '/api/oki-voice-health'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides/'
@@ -380,7 +370,6 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
-    | '/api/oki-voice-health'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides'
@@ -416,7 +405,6 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
     | '/api/oki-speech'
-    | '/api/oki-voice-health'
     | '/en/faq'
     | '/guides/$slug'
     | '/guides/'
@@ -451,7 +439,6 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
-  ApiOkiVoiceHealthRoute: typeof ApiOkiVoiceHealthRoute
   EnFaqRoute: typeof EnFaqRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   GuidesIndexRoute: typeof GuidesIndexRoute
@@ -565,13 +552,6 @@ declare module '@tanstack/react-router' {
       path: '/api/oki-speech'
       fullPath: '/api/oki-speech'
       preLoaderRoute: typeof ApiOkiSpeechRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/oki-voice-health': {
-      id: '/api/oki-voice-health'
-      path: '/api/oki-voice-health'
-      fullPath: '/api/oki-voice-health'
-      preLoaderRoute: typeof ApiOkiVoiceHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/faq': {
@@ -742,7 +722,6 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
-  ApiOkiVoiceHealthRoute: ApiOkiVoiceHealthRoute,
   EnFaqRoute: EnFaqRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   GuidesIndexRoute: GuidesIndexRoute,

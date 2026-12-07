@@ -22,85 +22,44 @@ const STT_URL = "https://api.elevenlabs.io/v1/speech-to-text";
 /**
  * Ключ лежит в секретах платформы. На Cloudflare/Nitro он приходит в bindings
  * (`globalThis.__env__`), а `process.env` его иногда не видит.
- * Значение в логи не пишем.
+ * Значение в логи не пишем. Снимаем частую обёртку (кавычки, префикс), не ослабляя проверку sk_.
  */
+function normalizeSecret(raw: string): string {
+  let v = raw.replace(/^﻿/, "").trim();
+  if (v.length >= 2) {
+    const a = v[0];
+    const b = v[v.length - 1];
+    if ((a === '"' && b === '"') || (a === "'" && b === "'") || (a === "`" && b === "`")) {
+      v = v.slice(1, -1).trim();
+    }
+  }
+  v = v.replace(/^(xi-api-key|authorization|bearer|api[_-]?key)\s*[:=]\s*/i, "").trim();
+  if (v.toLowerCase().startsWith("bearer ")) v = v.slice(7).trim();
+  return v;
+}
+
+function asSecret(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const v = normalizeSecret(value);
+  return v ? v : undefined;
+}
+
 function readServerSecret(name: string): string | undefined {
-  const fromProcess = process.env[name];
-  if (typeof fromProcess === "string" && fromProcess.trim()) return fromProcess.trim();
+  const fromProcess = asSecret(process.env[name]);
+  if (fromProcess) return fromProcess;
 
   const workerEnv = (globalThis as { __env__?: Record<string, unknown> }).__env__;
-  const fromWorker = workerEnv?.[name];
-  if (typeof fromWorker === "string" && fromWorker.trim()) return fromWorker.trim();
+  const fromWorker = asSecret(workerEnv?.[name]);
+  if (fromWorker) return fromWorker;
 
   try {
     const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
-    const fromDeno = deno?.env?.get?.(name);
-    if (typeof fromDeno === "string" && fromDeno.trim()) return fromDeno.trim();
+    const fromDeno = asSecret(deno?.env?.get?.(name));
+    if (fromDeno) return fromDeno;
   } catch {
     /* среда без Deno */
   }
   return undefined;
-}
-
-export type OkiVoiceKeyPresence = {
-  present: boolean;
-  startsWithSk: boolean;
-  lengthBucket: "empty" | "short" | "ok";
-};
-
-function keyPresence(value: string | undefined): OkiVoiceKeyPresence {
-  const v = typeof value === "string" ? value.trim() : "";
-  return {
-    present: v.length > 0,
-    startsWithSk: v.startsWith("sk_"),
-    lengthBucket: v.length >= 20 ? "ok" : v.length > 0 ? "short" : "empty",
-  };
-}
-
-function peekProcessSecret(name: string): string | undefined {
-  const value = process.env[name];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function peekWorkerSecret(name: string): string | undefined {
-  const workerEnv = (globalThis as { __env__?: Record<string, unknown> }).__env__;
-  const value = workerEnv?.[name];
-  return typeof value === "string" && value.trim() ? value.trim() : undefined;
-}
-
-function peekDenoSecret(name: string): string | undefined {
-  try {
-    const deno = (globalThis as { Deno?: { env?: { get?: (key: string) => string | undefined } } }).Deno;
-    const value = deno?.env?.get?.(name);
-    return typeof value === "string" && value.trim() ? value.trim() : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** Только флаги наличия ключа, без значения. Временная диагностика, не для клиента. */
-export function inspectOkiVoiceKeySources(): {
-  process: OkiVoiceKeyPresence;
-  worker: OkiVoiceKeyPresence;
-  deno: OkiVoiceKeyPresence;
-  merged: OkiVoiceKeyPresence;
-  workerEnvPresent: boolean;
-  configured: boolean;
-} {
-  const name = "ELEVENLABS_API_KEY";
-  const fromProcess = peekProcessSecret(name);
-  const fromWorker = peekWorkerSecret(name);
-  const fromDeno = peekDenoSecret(name);
-  const merged = fromProcess ?? fromWorker ?? fromDeno;
-  const workerEnv = (globalThis as { __env__?: unknown }).__env__;
-  return {
-    process: keyPresence(fromProcess),
-    worker: keyPresence(fromWorker),
-    deno: keyPresence(fromDeno),
-    merged: keyPresence(merged),
-    workerEnvPresent: typeof workerEnv === "object" && workerEnv != null,
-    configured: Boolean(merged && merged.startsWith("sk_") && merged.length >= 20),
-  };
 }
 
 export function isOkiVoiceConfigured(): boolean {
