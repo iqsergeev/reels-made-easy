@@ -331,12 +331,12 @@ export async function streamAnswerHelpVoice(
     const started = Date.now();
     let sentFirst = false;
     const raw = await streamVoiceHelpText(data.question, instructions, async (_delta, full) => {
-      emit({ type: "delta", text: full });
+      emit({ type: "delta", text: sanitizeDashes(full) });
       if (sentFirst) return;
       const first = firstReadySentence(full);
       if (first) {
         sentFirst = true;
-        emit({ type: "sentence", text: first });
+        emit({ type: "sentence", text: sanitizeDashes(first) });
         console.info("[oki-voice]", JSON.stringify({ stage: "llm-first-sentence", ms: Date.now() - started, chars: first.length }));
       }
     });
