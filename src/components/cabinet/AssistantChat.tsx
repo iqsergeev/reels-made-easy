@@ -33,6 +33,8 @@ import { parseWelcome, shouldWelcome, welcomeStorageKey } from "@/lib/oki-welcom
 import { OkiFeedbackCard } from "./OkiFeedbackCard";
 import { lastVisitedSection } from "@/lib/oki-feedback";
 import { PlanLimitCard } from "./PlanLimitCard";
+import { CharCounter } from "./CharCounter";
+import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { planLimitReason } from "@/lib/plan-limit";
 import { useTypingPlaceholder } from "@/lib/typing-placeholder";
 import { useLang } from "@/lib/i18n";
@@ -59,7 +61,7 @@ export type AssistantTurn = {
   pending?: boolean;
 };
 
-const MAX_LEN = 500;
+const MAX_LEN = OKI_INPUT_MAX;
 
 const bubble = "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed";
 
@@ -374,11 +376,12 @@ export function AssistantChat({
             start ? "block max-h-32 min-h-[68px] w-full px-2 py-2" : "max-h-32 min-h-11 w-full py-2.5",
           )}
         />
+        <CharCounter length={text.length} className={start ? "absolute bottom-0 right-2" : "absolute -top-5 right-2"} />
         {start && animating && (
           <span
             aria-hidden="true"
             data-testid="assistant-typing"
-            className="pointer-events-none absolute inset-x-2 top-2 block overflow-hidden break-words text-[16px] leading-snug text-muted-foreground"
+            className="pointer-events-none absolute inset-x-2 top-2 block overflow-hidden break-words text-[16px] leading-snug text-foreground/70"
           >
             {typed}
             <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">&nbsp;</span>
@@ -399,13 +402,13 @@ export function AssistantChat({
           </button>
           <div className="ml-auto flex min-w-0 items-center gap-0.5">
             <OkiAutoplayToggle variant="icon" />
-            <VoiceDictationButton value={text} onChange={setText} compact />
+            <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
             <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
             <button
               type="submit"
               aria-label={A.send}
               data-testid="assistant-send"
-              disabled={busy || !text.trim()}
+              disabled={busy || !text.trim() || text.length > MAX_LEN}
               className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <ArrowUp className="size-4" aria-hidden="true" />
@@ -415,13 +418,13 @@ export function AssistantChat({
       ) : (
         <>
           <OkiAutoplayToggle variant="icon" />
-          <VoiceDictationButton value={text} onChange={setText} compact />
+          <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
           <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
           <button
             type="submit"
             aria-label={A.send}
             data-testid="assistant-send"
-            disabled={busy || !text.trim()}
+            disabled={busy || !text.trim() || text.length > MAX_LEN}
             className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
           >
             <ArrowUp className="size-4" aria-hidden="true" />
@@ -433,7 +436,7 @@ export function AssistantChat({
 
   return (
     <div
-      className={cn("mx-auto flex h-full min-h-0 w-full flex-1 flex-col", empty ? "max-w-[860px]" : "max-w-[680px]")}
+      className={cn("mx-auto flex h-full min-h-0 w-full flex-1 flex-col", empty ? "max-w-none" : "max-w-[680px]")}
       data-testid="assistant-chat"
     >
       {!empty && (
@@ -453,7 +456,8 @@ export function AssistantChat({
         ref={feedRef}
         data-testid="assistant-feed"
         className={cn(
-          "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4 pt-4",
+          "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
+          empty ? "px-0 pt-0" : "px-4 pt-4",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
         )}
@@ -461,13 +465,13 @@ export function AssistantChat({
       >
         <div className={cn("w-full min-w-0", empty ? "flex flex-col" : "space-y-4")}>
         {empty && (
-          <div className="flex min-h-[100cqh] w-full min-w-0 items-center" data-testid="assistant-start-wrap">
+          <div className="flex min-h-[100cqh] w-full min-w-0 items-center bg-muted px-4" data-testid="assistant-start-wrap">
           <section
             data-testid="assistant-start"
-            className="mx-auto flex w-full min-w-0 flex-col items-center gap-5 rounded-3xl bg-muted px-4 py-8 text-center sm:px-8 sm:py-10"
+            className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
           >
             <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">{S.title}</h1>
-            <p className="max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground">{S.subtitle}</p>
+            <p className="max-w-[560px] text-balance text-[16px] leading-snug text-foreground" data-testid="assistant-start-subtitle">{S.subtitle}</p>
             {composer(true)}
             <div
               className="flex w-full min-w-0 flex-wrap justify-center gap-2"
@@ -508,7 +512,7 @@ export function AssistantChat({
               >
                 <div className="min-w-0">
                   <p className="text-[14px] font-semibold leading-snug">{S.planTitle(price)}</p>
-                  <p className="mt-0.5 text-[13px] leading-snug text-white/60">{S.planText(DEMO_VIDEOS)}</p>
+                  <p className="mt-0.5 text-[13px] leading-snug text-white/75">{S.planText(DEMO_VIDEOS)}</p>
                 </div>
                 <button
                   type="button"
@@ -523,7 +527,7 @@ export function AssistantChat({
           </section>
           </div>
         )}
-        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "pt-6")}>
+        <div className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}>
         {oki && oki.welcome && (
           <OkiWelcome userId={oki.userId} variant="chat" onOpenSection={onOpenSection} onHide={() => setOki(null)} />
         )}

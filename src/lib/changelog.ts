@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.280",
+    date: "2026-12-07",
+    bullets: {
+      ru: [
+        "Бесплатно - пять подложек, на каждую один заголовок или один сценарий; дальше показываем карточку подписки с кнопкой оплаты.",
+        "Стартовый экран «Чата» - на всю ширину, на сером фоне, текст контрастнее.",
+        "Запрос к OKI теперь до 2000 символов: у лимита появляется счётчик, длиннее отправить нельзя.",
+      ],
+      en: [
+        "Free plan: five backings, one hook or one scenario per backing; after that you see the subscription card with a pay button.",
+        "The Chat start screen is full width on a gray background with higher text contrast.",
+        "Requests to OKI are limited to 2000 characters: a counter appears near the limit and longer text cannot be sent.",
+      ],
+    },
+  },
+  {
     version: "1.279",
     date: "2026-12-07",
     bullets: {

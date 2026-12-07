@@ -9,6 +9,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { hasActiveSubscription } from "./subscription";
 import {
   COUNTED_BATCH_STATUSES,
+  DEMO_HOOK_LIMIT_MESSAGE,
   DEMO_LIMIT_MESSAGE,
   canCreateBatch,
   remainingDemoVideos,
@@ -656,10 +657,12 @@ export async function runGalleryAutopilot(args: {
     };
   }
   let remainingDemo = 0;
+  /** Бесплатно: на каждую подложку один заголовок или сценарий - подложки с уже собранным роликом пропускаем. */
+  let usedFreePaths = new Set<string>();
   if (!active) {
     const { data: counted, error: countError } = await args.db
       .from("reel_batches")
-      .select("source_count, status, kind")
+      .select("id, source_count, status, kind")
       .eq("user_id", args.userId)
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {
@@ -673,6 +676,16 @@ export async function runGalleryAutopilot(args: {
       };
     }
     remainingDemo = remainingDemoVideos(usedVideosFromBatches(counted));
+    const countedIds = (counted ?? [])
+      .filter((row: { kind?: string | null }) => row.kind !== "cuts")
+      .map((row: { id: string }) => row.id);
+    if (countedIds.length) {
+      const { data: usedAssets } = await args.db
+        .from("reel_batch_assets")
+        .select("object_path")
+        .in("batch_id", countedIds);
+      usedFreePaths = new Set((usedAssets ?? []).map((row: { object_path: string }) => row.object_path));
+    }
     if (!canCreateBatch({ active, usedVideos: usedVideosFromBatches(counted) })) {
       return {
         available: true,
@@ -690,11 +703,12 @@ export async function runGalleryAutopilot(args: {
 
   const buffer = await loadTomorrowBuffer(args.db, args.userId);
   const want = buffer.assemble;
-  const room = Math.min(autopilotRoom({ active, remainingDemo }), want);
+  const pool = active ? eligible : eligible.filter((item) => !usedFreePaths.has(item.path));
+  const room = Math.min(autopilotRoom({ active, remainingDemo }), want, active ? Infinity : pool.length);
   const cursorPath =
     (profile as { gallery_autopilot_cursor?: string | null } | null)?.gallery_autopilot_cursor ??
     (await loadCursor(args.db, args.userId));
-  const rotated = rotateAutopilotItems({ items: eligible, cursorPath, need: room });
+  const rotated = rotateAutopilotItems({ items: pool, cursorPath, need: room });
   const take = rotated.take;
   const leftover = eligible.length && want > take.length ? want - take.length : 0;
   if (!take.length) {
@@ -704,8 +718,14 @@ export async function runGalleryAutopilot(args: {
       queued: 0,
       leftover,
       pendingLeft: leftover,
-      paymentRequired: !active && remainingDemo <= 0,
-      error: !active && remainingDemo <= 0 ? DEMO_LIMIT_MESSAGE : undefined,
+      paymentRequired: !active && (remainingDemo <= 0 || pool.length === 0),
+      error: !active
+        ? remainingDemo <= 0
+          ? DEMO_LIMIT_MESSAGE
+          : pool.length === 0
+            ? DEMO_HOOK_LIMIT_MESSAGE
+            : undefined
+        : undefined,
       buffer,
       freeBackings: eligible.length,
       shortage,

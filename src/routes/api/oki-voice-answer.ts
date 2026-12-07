@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { z } from "zod";
 
 const bodySchema = z.object({
-  question: z.string().trim().min(1).max(500),
+  question: z.string().trim().min(1).max(OKI_INPUT_MAX),
   context: z.object({
     section: z.string().min(1).max(40),
     calendarDay: z.string().nullable().optional(),

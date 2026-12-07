@@ -1,7 +1,7 @@
 /** Cabinet texts in English. Typed as CabinetDict: a missing or extra key fails tsc. */
 import type { CabinetDict } from "./ru";
 import type { NicheId } from "../cabinet-content";
-import { DEMO_LIMIT_MESSAGE, parseDemoOverflowMessage } from "../demo-limit";
+import { DEMO_HOOK_LIMIT_MESSAGE, DEMO_LIMIT_MESSAGE, FREE_EXPRESS_LIMIT_MESSAGE, parseDemoOverflowMessage } from "../demo-limit";
 import { AUTOPILOT_LOCKED_EN, AUTOPILOT_LOCKED_RU } from "../autopilot-gate";
 
 const plural = (n: number, one: string, many: string) => (Math.abs(n) === 1 ? one : many);
@@ -35,7 +35,11 @@ const SERVER_ERRORS: Record<string, string> = {
   "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.":
     "Videos are uploaded, but the build couldn't be started. Please try again.",
   [DEMO_LIMIT_MESSAGE]:
-    "Your demo is over: the three free clips have been used. Subscribe to keep making reels.",
+    "Your demo is over: the five free clips have been used. Subscribe to keep making reels.",
+  [DEMO_HOOK_LIMIT_MESSAGE]:
+    "On the free plan each clip gets one headline or one scenario reel per clip. Another one on the same clip comes with a subscription.",
+  [FREE_EXPRESS_LIMIT_MESSAGE]:
+    "On the free plan express unpacking is up to five questions. The rest come with a subscription.",
   [AUTOPILOT_LOCKED_RU]: AUTOPILOT_LOCKED_EN,
   "Оплата временно недоступна": "Payments are temporarily unavailable",
   "Оплата скоро откроется": "Payments will open soon",
@@ -580,7 +584,7 @@ export const en: CabinetDict = {
       chipCalendar: "Open the calendar",
       planTitle: (price: string) => `xReels subscription - ${price} a month`,
       planText: (n: number) =>
-        `Unlimited builds, autopilot and calendar publishing. Without a subscription - up to ${n} clips free.`,
+        `Unlimited builds, autopilot and calendar publishing. Without a subscription - up to ${n} clips, one headline or scenario per clip.`,
       planButton: "Subscribe",
     },
   },
@@ -1690,9 +1694,9 @@ export const en: CabinetDict = {
       "Autoposting to a connected account is extra - $7.32/mo per account",
     ],
     includesNote:
-      "Without a subscription you get up to 3 backing clips in total. Publishing, publishing autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
+      "Without a subscription you get up to 5 backing clips in total, one headline or scenario per clip. Publishing, publishing autopilot, reach reels, YouTube cuts and connecting socials stay locked.",
     includesNoteNoCuts:
-      "Without a subscription you get up to 3 backing clips in total. Publishing, publishing autopilot, reach reels and connecting socials stay locked.",
+      "Without a subscription you get up to 5 backing clips in total, one headline or scenario per clip. Publishing, publishing autopilot, reach reels and connecting socials stay locked.",
     perMonth: "a month",
     agree: (price) => `I agree to a monthly charge of ${price}. Cancel any time.`,
     errAgree: "Please agree to the monthly charge",
@@ -1716,13 +1720,15 @@ export const en: CabinetDict = {
     aria: "Plan",
     leadPlan: "This isn't included in your plan.",
     leadDemo: "Your free clips are used up.",
+    leadHook: "On the free plan each clip gets one headline or one scenario reel.",
+    leadExpress: "On the free plan express unpacking is up to five questions.",
     leadSub: "A subscription unlocks all of this:",
     title: "xReels subscription",
     perMonth: (price: string) => `${price} a month`,
-    items: [
-      { title: "Unlimited builds", text: "Build reels from your clips with no cap on the number of builds" },
+    items: (n: number) => [
+      { title: "Unlimited builds", text: `More than ${n} clips and as many headlines and scenarios per clip as you like` },
       { title: "Calendar publishing", text: "Reels go out on your media plan, autopilot builds the approved ones" },
-      { title: "Full unpacking", text: "A breakdown of your socials, niche, hooks and tone, made for you" },
+      { title: "Full unpacking", text: "All questions with no cap, a breakdown of your socials, niche, hooks and tone, made for you" },
     ],
     button: "Subscribe",
   },

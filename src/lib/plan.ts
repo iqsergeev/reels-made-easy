@@ -1,3 +1,4 @@
+import { DEMO_VIDEOS } from "./demo-limit";
 /** Тариф аккаунта.
  *
  *  Демо открыто всем, кто зарегистрировался: человек проходит весь путь
@@ -16,7 +17,7 @@ import type { Lang } from "./i18n";
 export type Plan = "demo" | "active";
 
 /** Сколько роликов отдаём в демо. */
-export const DEMO_REELS = 3;
+export const DEMO_REELS = DEMO_VIDEOS;
 
 /** Цена подписки. Держать в соответствии с офертой в lava.top. */
 export const SUBSCRIPTION_PRICE = "1 590 ₽";

@@ -1,6 +1,7 @@
-/** Лимит демо: до трёх бесплатных подложек суммарно, в одной или нескольких партиях.
+/** Лимит бесплатного тарифа: до пяти подложек суммарно, на каждую - один заголовок ИЛИ один сценарный ролик.
+ *  Подложки можно загружать в одной или нескольких партиях.
  *
- *  Можно начать с одного видео и позже добавить оставшиеся. Когда три подложки
+ *  Можно начать с одного видео и позже добавить оставшиеся. Когда пять подложек
  *  уже ушли в работу (queued / processing / ready), следующую можно создать
  *  только с активной подпиской. Упавшая партия не считается: человек не получил ролики.
  *
@@ -11,7 +12,20 @@
  */
 
 /** Сколько подложек даём без подписки, суммарно по всем партиям. */
-export const DEMO_VIDEOS = 3;
+export const DEMO_VIDEOS = 5;
+
+/** На одну подложку бесплатно: один хук-заголовок ИЛИ один сценарный ролик (подложка = один ролик). */
+export const FREE_HOOKS_PER_BACKING = 1;
+
+/** Экспресс-распаковка в бесплатном тарифе: максимум столько вопросов. */
+export const FREE_EXPRESS_QUESTIONS = 5;
+
+/** Все числа бесплатного тарифа в одном месте: сервер, интерфейс и соседние разделы берут их отсюда. */
+export const FREE_LIMITS = {
+  backings: DEMO_VIDEOS,
+  hooksPerBacking: FREE_HOOKS_PER_BACKING,
+  expressQuestions: FREE_EXPRESS_QUESTIONS,
+} as const;
 
 /** Партии с этими статусами считаются израсходованным демо.
  *  Упавшая партия (failed) не считается: человек не получил ролики. */
@@ -21,7 +35,15 @@ export const COUNTED_BATCH_STATUSES = ["queued", "processing", "ready"] as const
 export const DEMO_LIMIT_DB_ERROR = "demo_limit_reached";
 
 export const DEMO_LIMIT_MESSAGE =
-  "Демо закончилось: бесплатные три подложки уже использованы. Оформи подписку, чтобы собирать дальше.";
+  "Демо закончилось: бесплатные пять подложек уже использованы. Оформи подписку, чтобы собирать дальше.";
+
+/** Вторая сборка на ту же подложку (второй заголовок или сценарий) - только по подписке. */
+export const DEMO_HOOK_LIMIT_MESSAGE =
+  "В бесплатном тарифе на одну подложку - один заголовок или один сценарный ролик. Ещё один на ту же подложку - по подписке.";
+
+/** Шестой вопрос экспресс-распаковки - только по подписке. */
+export const FREE_EXPRESS_LIMIT_MESSAGE =
+  "В бесплатном тарифе экспресс-распаковка - до пяти вопросов. Остальные вопросы - по подписке.";
 
 export function countsTowardDemo(status: string): boolean {
   return (COUNTED_BATCH_STATUSES as readonly string[]).includes(status);
@@ -86,4 +108,46 @@ export function isDemoLimitError(error: { message?: string | null } | null | und
 export function parseDemoOverflowMessage(message: string): number | null {
   const match = /^В демо можно загрузить ещё (\d+) подложк[уи]\.$/.exec(message);
   return match ? Number(match[1]) : null;
+}
+
+export type FreeCheck =
+  | { ok: true }
+  | { ok: false; paymentRequired: true; code: "backings" | "hooks" | "express"; error: string };
+
+/** Подложки из этого набора, на которые уже была сборка (или которые повторяются внутри набора). */
+export function reusedBackingPaths(usedPaths: Iterable<string>, incoming: readonly string[]): string[] {
+  const used = new Set(usedPaths);
+  const seen = new Set<string>();
+  const reused: string[] = [];
+  for (const path of incoming) {
+    if (used.has(path) || seen.has(path)) reused.push(path);
+    seen.add(path);
+  }
+  return reused;
+}
+
+/**
+ * Общая проверка бесплатного тарифа для сборки (чат, «Цех», автопилот): активная подписка - без ограничений.
+ * Иначе не больше FREE_LIMITS.backings подложек суммарно и по одному заголовку или сценарию на подложку.
+ */
+export function checkFreeBatch(args: {
+  active: boolean;
+  usedVideos: number;
+  usedPaths: Iterable<string>;
+  incomingPaths: readonly string[];
+}): FreeCheck {
+  if (args.active) return { ok: true };
+  if (!canCreateBatch({ active: false, usedVideos: args.usedVideos })) {
+    return { ok: false, paymentRequired: true, code: "backings", error: DEMO_LIMIT_MESSAGE };
+  }
+  if (reusedBackingPaths(args.usedPaths, args.incomingPaths).length > 0) {
+    return { ok: false, paymentRequired: true, code: "hooks", error: DEMO_HOOK_LIMIT_MESSAGE };
+  }
+  return { ok: true };
+}
+
+/** Экспресс-распаковка: можно ли задать ещё вопрос (answered - сколько уже отвечено). */
+export function checkFreeExpressQuestion(args: { active: boolean; answered: number }): FreeCheck {
+  if (args.active || args.answered < FREE_EXPRESS_QUESTIONS) return { ok: true };
+  return { ok: false, paymentRequired: true, code: "express", error: FREE_EXPRESS_LIMIT_MESSAGE };
 }

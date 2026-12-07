@@ -183,8 +183,8 @@ describe("localized helpers", () => {
     expect(ru.paywall.includes(3).join(" ")).not.toMatch(/42 ролик|14 подлож/);
     expect(en.paywall.includes(3).join(" ")).not.toMatch(/up to 42|14 clips, 3 hooks/i);
     expect(ru.paywall.includes(3).join(" ")).not.toContain("без лимита - до");
-    expect(ru.paywall.includesNote).toContain("до 3 подложек суммарно");
-    expect(en.paywall.includesNote).toContain("up to 3 backing clips in total");
+    expect(ru.paywall.includesNote).toContain("до 5 подложек суммарно");
+    expect(en.paywall.includesNote).toContain("up to 5 backing clips in total");
     expect(ru.paywall.includes(3).join(" ")).not.toMatch(/[—–]/);
   });
   it("server errors are shown in the selected language", () => {
