@@ -10,6 +10,9 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?studio=reach")).toBeNull();
     // С 1.169 главный экран - «Цех», а «Чат» - отдельный раздел со своим адресом.
     expect(parseCabinetSection("?section=chat")).toBe("chat");
+    // «Цех» тоже пишется в адрес (?section=studio), чтобы обновление страницы вернуло его.
+    expect(parseCabinetSection("?section=studio")).toBe("studio");
+    expect(cabinetSectionSearch("?studio=reach", "studio")).toBe("?studio=reach&section=studio");
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
     // «Ниша» и старое «Направление» открывают «Распаковку».
