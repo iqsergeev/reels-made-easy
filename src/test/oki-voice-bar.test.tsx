@@ -137,7 +137,9 @@ describe("панель голоса OKI", () => {
     const root = screen.getByTestId("oki-voice-bar-root");
     expect(root.getAttribute("data-docked")).toBe("true");
     expect(root.className).not.toMatch(/bottom-/);
-    expect(root.className).toContain("relative");
+    expect(root.className).toContain("absolute");
+    expect(root.className).toContain("top-0");
+    expect(root.className).not.toMatch(/\brelative\b/);
     expect(slot.contains(root)).toBe(true);
     expect(screen.getByTestId("oki-voice-transcript")).toBeTruthy();
     // пузыри идут после строки кнопок
@@ -147,6 +149,30 @@ describe("панель голоса OKI", () => {
     expect(bar.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chatBtn.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     slot.remove();
+  });
+
+  it("в слоте панель плавает поверх и не занимает место в потоке", () => {
+    const column = document.createElement("div");
+    column.setAttribute("data-testid", "cabinet-column");
+    column.className = "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden";
+    column.style.height = "600px";
+    const slot = document.createElement("div");
+    slot.id = "oki-voice-bar-slot";
+    slot.className = "pointer-events-none h-0 overflow-visible";
+    const feed = document.createElement("div");
+    feed.setAttribute("data-testid", "cabinet-feed-stub");
+    feed.style.minHeight = "200px";
+    column.append(slot, feed);
+    document.body.appendChild(column);
+    applyOkiVoicePreview({ open: true, state: "listening", transcriptOpen: true, settingsOpen: false, level: 0.4, turns: [{ id: "u1", role: "user", text: "Принял" }] });
+    wrap();
+    const root = screen.getByTestId("oki-voice-bar-root");
+    expect(root.className).toContain("absolute");
+    expect(slot.getBoundingClientRect().height).toBe(0);
+    // лента начинается там же, где колонка, панель её не сдвигает
+    expect(Math.round(feed.getBoundingClientRect().top)).toBe(Math.round(column.getBoundingClientRect().top));
+    expect(screen.getByTestId("oki-voice-transcript")).toBeTruthy();
+    column.remove();
   });
 
   it("без слота запасной режим тоже сверху, не снизу", () => {
