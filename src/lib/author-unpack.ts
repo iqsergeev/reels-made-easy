@@ -52,8 +52,8 @@ export type Topic = { id: TopicId; q: string; qEn: string; story?: boolean };
 export const QUICK_TOPICS: Topic[] = [
   {
     id: "who",
-    q: "Расскажи о себе, как новому знакомому: чем ты занимаешься, сколько лет уже в этом и как вообще в это пришёл?",
-    qEn: "Tell me about yourself like you would a new friend: what do you do, for how many years, and how did you get into it?",
+    q: "Расскажи о себе, как новому знакомому: чем ты занимаешься, как давно ты в этом деле и с чего всё началось?",
+    qEn: "Tell me about yourself like you would a new friend: what do you do, how long have you been doing it, and how did you get into it?",
   },
   {
     id: "offer",

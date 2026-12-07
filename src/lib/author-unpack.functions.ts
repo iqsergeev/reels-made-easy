@@ -115,7 +115,12 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
   const batch = Array.isArray(row?.batch) ? (row?.batch as string[]) : [];
   const stage = row?.stage === "deep" ? "deep" : "quick";
   const status = row?.status ?? "interview";
-  const current = parseCurrent(row?.current);
+  // Защита правила «без возраста и веса»: сохранённый вопрос с таким вопросом заменяем безопасным.
+  const current = s.guardCurrentQuestion(
+    parseCurrent(row?.current),
+    undefined,
+    isExpressMode(stage, batch),
+  );
   const profile = parseAuthorProfile(row?.profile);
   const scenarios = parseScenarios(row?.scenarios);
   const plan = await s.loadExpressPlan(userId);
@@ -261,7 +266,12 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
       const res = await s.loadAuthorRow(context.userId);
       const row = res?.row;
       if (!row || row.status !== "interview") return await buildState(context.userId);
-      const current = parseCurrent(row.current);
+      const batchBefore = Array.isArray(row.batch) ? (row.batch as string[]) : [];
+      const current = s.guardCurrentQuestion(
+        parseCurrent(row.current),
+        data.lang,
+        isExpressMode(row.stage === "deep" ? "deep" : "quick", batchBefore),
+      );
       if (!current) return await buildState(context.userId);
       const topic = topicById(current.topic);
       if (!topic) return await buildState(context.userId);
@@ -305,13 +315,13 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
               .join(" / ")
               .slice(0, 1500)
           : "";
-        const j = await s.judgeAnswer({
+        const j = s.guardJudge(await s.judgeAnswer({
           topic,
           question: current.text,
           answer,
           previous,
           missingForStory: st.followups + 1 >= maxFollowups(topic),
-        });
+        }));
         if (j) {
           ack = j.ack;
           if (!j.enough && j.followup) followup = j.followup;
