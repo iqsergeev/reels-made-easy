@@ -66,21 +66,34 @@ export function useOkiVoiceAvailable(): boolean {
 
 /** Голосовой помощник OKI включён (идёт разговор, панель сверху открыта). */
 export function useOkiVoiceSessionOpen(): boolean {
-  return useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
+  return useSyncExternalStore(
+    subscribeOkiVoiceSession,
+    () => getOkiVoiceSession().open,
+    () => false,
+  );
 }
 
 /**
  * Кнопка диктовки в поле ввода: это микрофон помощника, поэтому она видна только при включённом OKI.
  * Если голос OKI на сервере недоступен, включить помощника нельзя - тогда диктовка остаётся как раньше.
  */
-export function OkiComposerDictation(props: ComponentProps<typeof VoiceDictationButton>) {
+export function OkiComposerDictation({
+  always,
+  ...props
+}: ComponentProps<typeof VoiceDictationButton> & {
+  /** Показывать микрофон всегда (новое поле ввода чата: микрофон рядом с кнопкой волны, как в референсе). */
+  always?: boolean;
+}) {
   const available = useOkiVoiceAvailable();
   const open = useOkiVoiceSessionOpen();
-  if (available && !open) return null;
+  if (!always && available && !open) return null;
   return <VoiceDictationButton {...props} />;
 }
 
-function errorText(t: ReturnType<typeof useT>["okiVoice"], err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio"): string {
+function errorText(
+  t: ReturnType<typeof useT>["okiVoice"],
+  err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio",
+): string {
   if (err === "limit") return t.limit;
   if (err === "playback") return t.playback;
   if (err === "empty") return t.empty;
@@ -99,7 +112,11 @@ export function OkiSpeakButton({
 }) {
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
-  const sessionOpen = useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
+  const sessionOpen = useSyncExternalStore(
+    subscribeOkiVoiceSession,
+    () => getOkiVoiceSession().open,
+    () => false,
+  );
   const [playing, setPlaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -194,7 +211,11 @@ export function OkiAutoplayToggle({
     sync();
     return subscribeAutoplay(sync);
   }, []);
-  const sessionOpen = useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
+  const sessionOpen = useSyncExternalStore(
+    subscribeOkiVoiceSession,
+    () => getOkiVoiceSession().open,
+    () => false,
+  );
   if (!available) return null;
   if (variant === "icon" && !sessionOpen) return null;
 
@@ -214,19 +235,24 @@ export function OkiAutoplayToggle({
         aria-pressed={on}
         aria-label={on ? t.autoplayOff : t.autoplayOn}
         title={on ? t.autoplayOff : t.autoplayOn}
-        className={cn(
-          COMPOSER_BTN,
-          on && COMPOSER_BTN_ON,
-          className,
-        )}
+        className={cn(COMPOSER_BTN, on && COMPOSER_BTN_ON, className)}
       >
-        {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+        {on ? (
+          <Volume2 className="size-4" aria-hidden="true" />
+        ) : (
+          <VolumeX className="size-4" aria-hidden="true" />
+        )}
       </button>
     );
   }
 
   return (
-    <label className={cn("flex min-h-10 min-w-0 cursor-pointer items-center gap-2 text-[13px] text-muted-foreground", className)}>
+    <label
+      className={cn(
+        "flex min-h-10 min-w-0 cursor-pointer items-center gap-2 text-[13px] text-muted-foreground",
+        className,
+      )}
+    >
       <input
         type="checkbox"
         data-testid="oki-autoplay"
@@ -245,18 +271,25 @@ export function OkiTalkButton({
   className,
   variant = "row",
   source = "chat",
+  iconOnly,
 }: {
   disabled?: boolean;
   onTranscript: (text: string) => void;
   className?: string;
   /** row - широкая кнопка с подписью; icon - компактная иконка в поле ввода. */
   variant?: "row" | "icon";
+  /** icon: только круглая иконка волны без подписи «Включить OKI» (подпись остаётся для экранных дикторов). */
+  iconOnly?: boolean;
   /** unpack - сказанное идёт в рабочий чат распаковки; chat - разговор остаётся в панели. */
   source?: OkiVoiceSource;
 }) {
   const t = useT().okiVoice;
   const available = useOkiVoiceAvailable();
-  const open = useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
+  const open = useSyncExternalStore(
+    subscribeOkiVoiceSession,
+    () => getOkiVoiceSession().open,
+    () => false,
+  );
 
   if (!available) return null;
   if (open) return null;
@@ -281,12 +314,14 @@ export function OkiTalkButton({
         title={t.enable}
         className={cn(
           COMPOSER_BTN,
-          "w-auto gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium leading-none",
+          iconOnly
+            ? "shrink-0"
+            : "w-auto gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium leading-none",
           className,
         )}
       >
-        <AudioLines className="size-4 shrink-0" aria-hidden="true" />
-        <span>{t.enableShort}</span>
+        <AudioLines className={cn("shrink-0", iconOnly ? "size-5" : "size-4")} aria-hidden="true" />
+        <span className={iconOnly ? "sr-only" : undefined}>{t.enableShort}</span>
       </button>
     );
   }

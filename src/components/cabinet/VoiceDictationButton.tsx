@@ -8,7 +8,11 @@ type Recog = {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
-  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
+  onresult:
+    | ((ev: {
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>;
+      }) => void)
+    | null;
   onerror: ((ev: { error?: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -30,7 +34,10 @@ export function cancelVoiceDictation() {
 
 function SpeechCtor(): (new () => Recog) | null {
   if (typeof window === "undefined") return null;
-  const w = window as Window & { SpeechRecognition?: new () => Recog; webkitSpeechRecognition?: new () => Recog };
+  const w = window as Window & {
+    SpeechRecognition?: new () => Recog;
+    webkitSpeechRecognition?: new () => Recog;
+  };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
@@ -40,7 +47,11 @@ function SpeechCtor(): (new () => Recog) | null {
  * Громкость берём с микрофона через AnalyserNode только на компьютере; на телефоне второй доступ к
  * микрофону может мешать распознаванию, поэтому там громкость - всплески на каждом новом слове.
  */
-function useJarvisVoice(listening: boolean, textRef: React.MutableRefObject<string>, bumpRef: React.MutableRefObject<number>) {
+function useJarvisVoice(
+  listening: boolean,
+  textRef: React.MutableRefObject<string>,
+  bumpRef: React.MutableRefObject<number>,
+) {
   const wasListening = useRef(false);
   useEffect(() => {
     if (!isJarvisBroadcasting()) return;
@@ -48,7 +59,10 @@ function useJarvisVoice(listening: boolean, textRef: React.MutableRefObject<stri
       if (!wasListening.current) return;
       wasListening.current = false;
       emitJarvis({ phase: "processing", level: 0, text: textRef.current, source: "chat" });
-      const t = setTimeout(() => emitJarvis({ phase: "idle", source: "chat" }), JARVIS_PROCESSING_MS);
+      const t = setTimeout(
+        () => emitJarvis({ phase: "idle", source: "chat" }),
+        JARVIS_PROCESSING_MS,
+      );
       return () => clearTimeout(t);
     }
     wasListening.current = true;
@@ -58,7 +72,8 @@ function useJarvisVoice(listening: boolean, textRef: React.MutableRefObject<stri
     let analyser: AnalyserNode | null = null;
     let buf: Uint8Array<ArrayBuffer> | null = null;
     let level = 0;
-    const coarse = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+    const coarse =
+      typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
     if (!coarse && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia) {
       navigator.mediaDevices
         .getUserMedia({ audio: true })
@@ -68,7 +83,9 @@ function useJarvisVoice(listening: boolean, textRef: React.MutableRefObject<stri
             return;
           }
           stream = st;
-          const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          const Ctx =
+            window.AudioContext ??
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
           if (!Ctx) return;
           ctx = new Ctx();
           analyser = ctx.createAnalyser();
@@ -112,6 +129,7 @@ export function VoiceDictationButton({
   disabled,
   onListeningChange,
   compact,
+  className,
 }: {
   value: string;
   onChange: (next: string) => void;
@@ -120,6 +138,8 @@ export function VoiceDictationButton({
   onListeningChange?: (listening: boolean) => void;
   /** Кнопка в ряду поля ввода: 36px, без отступа снизу. */
   compact?: boolean;
+  /** Доп. классы кнопки в ряду поля ввода (новый вид чата). */
+  className?: string;
 }) {
   const t = useT();
   const [supported, setSupported] = useState(false);
@@ -245,13 +265,19 @@ export function VoiceDictationButton({
         aria-label={listening ? t.chatFlow.voiceStop : t.chatFlow.voiceStart}
         className={
           compact
-            ? `${COMPOSER_BTN} ${listening ? "!bg-red-600 !text-white" : ""}`
+            ? `${COMPOSER_BTN} ${className ?? ""} ${listening ? "!bg-red-600 !text-white" : ""}`
             : `mb-0.5 size-10 inline-flex items-center justify-center rounded-full transition-colors ${
-                listening ? "bg-red-600 text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                listening
+                  ? "bg-red-600 text-white"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
               } disabled:opacity-40`
         }
       >
-        {listening ? <MicOff className={compact ? "size-4" : "size-5"} aria-hidden="true" /> : <Mic className={compact ? "size-4" : "size-5"} aria-hidden="true" />}
+        {listening ? (
+          <MicOff className={compact ? "size-4" : "size-5"} aria-hidden="true" />
+        ) : (
+          <Mic className={compact ? "size-4" : "size-5"} aria-hidden="true" />
+        )}
       </button>
       {denied && (
         <p className="absolute bottom-full right-0 z-20 mb-1 w-56 rounded-lg border border-border bg-background px-2 py-1.5 text-[12px] leading-snug text-foreground shadow-md">

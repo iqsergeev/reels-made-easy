@@ -855,3 +855,93 @@ html[data-landing] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
 }
+
+/* Чат и поле ввода в стиле референса владельца (1.305): пузыри ответов, индикатор «Работает», капсула поля ввода, меню «+». */
+.chat-surface {
+  --chat-bg: #1f1f1f;
+  --chat-bot: #2b2b2b;
+  --chat-user: #303030;
+  --chat-code: #1a1a1a;
+  --chat-capsule: #2a2a2a;
+  --chat-capsule-border: rgba(255, 255, 255, 0.16);
+  --chat-btn: #3a3a3a;
+  --chat-btn-hover: #454545;
+  --chat-menu: #2a2a2a;
+  --chat-menu-border: rgba(255, 255, 255, 0.12);
+  --chat-menu-hover: #383838;
+  --chat-wave: #3b82f6;
+  --chat-send-bg: #ffffff;
+  --chat-send-fg: #111111;
+  --chat-shimmer-base: #8a8a8a;
+  --chat-shimmer-hi: #ffffff;
+  background-color: var(--chat-bg);
+}
+:root[data-theme="light"] .chat-surface {
+  --chat-bg: #ffffff;
+  --chat-bot: #f1f1f1;
+  --chat-user: #ececec;
+  --chat-code: #e6e6e6;
+  --chat-capsule: #ffffff;
+  --chat-capsule-border: rgba(0, 0, 0, 0.14);
+  --chat-btn: #f0f0f0;
+  --chat-btn-hover: #e4e4e4;
+  --chat-menu: #ffffff;
+  --chat-menu-border: rgba(0, 0, 0, 0.1);
+  --chat-menu-hover: #f3f3f3;
+  --chat-wave: #2563eb;
+  --chat-send-bg: #111111;
+  --chat-send-fg: #ffffff;
+  --chat-shimmer-base: #8a8a8a;
+  --chat-shimmer-hi: #111111;
+}
+.chat-bot-bubble { background-color: var(--chat-bot); }
+.chat-user-bubble { background-color: var(--chat-user); color: var(--foreground); }
+.chat-inline-code { background-color: var(--chat-code); }
+.chat-capsule {
+  background-color: var(--chat-capsule);
+  border: 1px solid var(--chat-capsule-border);
+  border-radius: 34px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.18);
+}
+.chat-capsule:focus-within { border-color: color-mix(in oklab, var(--foreground) 32%, transparent); }
+.chat-round-btn {
+  background-color: var(--chat-btn);
+  color: var(--foreground);
+}
+.chat-round-btn:hover { background-color: var(--chat-btn-hover); }
+.chat-icon-btn { color: var(--foreground); }
+.chat-icon-btn:hover { background-color: var(--chat-btn); }
+.chat-wave-btn { background-color: var(--chat-wave); color: #ffffff; }
+.chat-wave-btn:hover { filter: brightness(1.08); }
+.chat-send-btn { background-color: var(--chat-send-bg); color: var(--chat-send-fg); }
+.chat-menu {
+  background-color: var(--chat-menu);
+  border: 1px solid var(--chat-menu-border);
+  color: var(--foreground);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.chat-menu-item:hover,
+.chat-menu-item:focus-visible,
+.chat-menu-item[data-highlighted] { background-color: var(--chat-menu-hover); }
+.chat-working-text {
+  background: linear-gradient(90deg, var(--chat-shimmer-base) 0%, var(--chat-shimmer-base) 35%, var(--chat-shimmer-hi) 50%, var(--chat-shimmer-base) 65%, var(--chat-shimmer-base) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chat-shimmer 1.8s linear infinite;
+}
+@keyframes chat-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-working-text { animation: none; color: var(--muted-foreground); background: none; }
+}
+.chat-working-avatar { filter: invert(1); }
+:root[data-theme="light"] .chat-working-avatar { filter: none; }
+/* Фон раздела «Чат» целиком (вокруг колонки ленты) - как у ленты. */
+[data-testid="cabinet-main"]:has([data-testid="assistant-chat"]) { background-color: #1f1f1f; }
+:root[data-theme="light"] [data-testid="cabinet-main"]:has([data-testid="assistant-chat"]) { background-color: #ffffff; }
+[data-testid="cabinet-main"]:has([data-testid="author-unpack"]) { background-color: #1f1f1f; }
+:root[data-theme="light"] [data-testid="cabinet-main"]:has([data-testid="author-unpack"]) { background-color: #ffffff; }

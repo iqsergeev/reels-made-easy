@@ -8,12 +8,20 @@
  */
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { CharCounter } from "./CharCounter";
-import { COMPOSER_FRAME_PAD, COMPOSER_SEND } from "@/lib/composer-buttons";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowUp, Check, Copy, LoaderCircle, Lock, Pencil, RotateCcw, Sparkles } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  Copy,
+  LoaderCircle,
+  Lock,
+  Pencil,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import {
@@ -45,7 +53,12 @@ import {
   type AuthorUnpackResult,
   type AuthorUnpackState,
 } from "@/lib/author-unpack.functions";
-import { OkiAutoplayToggle, OkiComposerDictation, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
+import {
+  OkiAutoplayToggle,
+  OkiComposerDictation,
+  OkiSpeakButton,
+  OkiTalkButton,
+} from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { OkiSalesCard } from "./OkiSalesCard";
@@ -71,25 +84,33 @@ const RU = {
   helloExpress: (n: number) =>
     `Привет! Я OKI. Всего ${n} коротких вопросов, по одному - минут пять. Отвечай как другу, можно голосом. Сразу после них я напишу хуки-заголовки, текст на подложку и призыв к действию под тебя.`,
   modeTitle: "Как знакомимся?",
-  modeLead: "Выбери, как пройти распаковку. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
-  modeOki: "Привет! Я OKI. Могу познакомиться с тобой быстро - минут за пять, или подробно, чтобы всё получилось точно под тебя. Как удобнее?",
+  modeLead:
+    "Выбери, как пройти распаковку. Позже из быстрого варианта можно дойти до подробного, ответы сохранятся.",
+  modeOki:
+    "Привет! Я OKI. Могу познакомиться с тобой быстро - минут за пять, или подробно, чтобы всё получилось точно под тебя. Как удобнее?",
   modeExpress: "Быстро, ~5 мин",
-  modeExpressHint: (n: number) => `${n} коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв`,
+  modeExpressHint: (n: number) =>
+    `${n} коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв`,
   modeFull: "Подробно",
   modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и сценарии",
   draftBadge: "Черновик",
   draftNote: "Это черновик - без полной привязки к твоей нише.",
   kitTitle: "Хуки и тексты готовы",
-  kitLead: "Хуки, тексты на подложку и призыв к действию подготовлены из твоих ответов. Они сами подставятся в ролики, когда будешь собирать их в «Цехе».",
+  kitLead:
+    "Хуки, тексты на подложку и призыв к действию подготовлены из твоих ответов. Они сами подставятся в ролики, когда будешь собирать их в «Цехе».",
   kitBuilding: "OKI пишет хуки, текст на подложку и призыв. Это до минуты.",
   kitRetry: "Написать хуки и текст",
-  kitHint: "Призыв попадёт в описание постов для твоей страницы, а всё, что ты уже вписал сам, остаётся как есть.",
+  kitHint:
+    "Призыв попадёт в описание постов для твоей страницы, а всё, что ты уже вписал сам, остаётся как есть.",
   deepLine: "Глубокие сценарии роликов открываются после полной распаковки.",
-  draftNoteMore: "Набор ниже примерный, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
-  draftNoteFree: "Набор ниже примерный, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
+  draftNoteMore:
+    "Набор ниже примерный, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
+  draftNoteFree:
+    "Набор ниже примерный, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
   draftFull: "Пройти полную распаковку",
   draftScenarios: "Черновик: сценарии написаны без полной привязки к твоей нише.",
-  draftConfirmed: "Черновик профиля сохранён. Хуки, текст на подложку и призыв пишутся под тебя, пока примерно.",
+  draftConfirmed:
+    "Черновик профиля сохранён. Хуки, текст на подложку и призыв пишутся под тебя, пока примерно.",
   start: "Начать",
   resume: (n: number) => `Продолжим с вопроса ${n}`,
   questionN: (n: number, t: number) => `Вопрос ${Math.min(n, t)} из ${t}`,
@@ -114,8 +135,7 @@ const RU = {
   edit: "Поправить",
   doneEdit: "Готово",
   confirm: "Всё верно - сохранить",
-  confirmed:
-    "Профиль сохранён. Теперь хуки, заголовки и сценарии пишутся под тебя.",
+  confirmed: "Профиль сохранён. Теперь хуки, заголовки и сценарии пишутся под тебя.",
   generate: "Сгенерировать 5 сценариев",
   regenerate: "Написать сценарии заново",
   generating: "Пишу 5 сценариев по твоему профилю. Это до полутора минут.",
@@ -170,7 +190,8 @@ const RU = {
   onePerLine: "Каждый пункт с новой строки",
   empty: "Пока пусто",
   toStudio: "Перейти в «Цех»",
-  chatShow: (n: number) => `Переписка с OKI: ${n} ${n === 1 ? "ответ" : n >= 2 && n <= 4 ? "ответа" : "ответов"}`,
+  chatShow: (n: number) =>
+    `Переписка с OKI: ${n} ${n === 1 ? "ответ" : n >= 2 && n <= 4 ? "ответа" : "ответов"}`,
   chatOpen: "Показать",
   chatClose: "Свернуть",
 };
@@ -187,24 +208,32 @@ const EN: typeof RU = {
   helloExpress: (n: number) =>
     `Hi! I'm OKI. Just ${n} short questions, one at a time - about five minutes. Answer like you would a friend, voice is fine. Right after, I'll write hook titles, clip text and a call to action for you.`,
   modeTitle: "How do we get acquainted?",
-  modeLead: "Choose how to go through unpacking. You can move from the quick one to the detailed one later, your answers stay.",
-  modeOki: "Hi! I'm OKI. I can get to know you quickly - in about five minutes, or in detail so everything fits you exactly. What suits you?",
+  modeLead:
+    "Choose how to go through unpacking. You can move from the quick one to the detailed one later, your answers stay.",
+  modeOki:
+    "Hi! I'm OKI. I can get to know you quickly - in about five minutes, or in detail so everything fits you exactly. What suits you?",
   modeExpress: "Quick, ~5 min",
-  modeExpressHint: (n: number) => `${n} short questions, then hook titles, clip text and a call to action`,
+  modeExpressHint: (n: number) =>
+    `${n} short questions, then hook titles, clip text and a call to action`,
   modeFull: "Detailed",
   modeFullHint: "A deep interview, profile review and precise hooks, titles and scripts",
   draftBadge: "Draft",
   draftNote: "This is a draft - not fully tied to your niche.",
-  draftNoteMore: "The kit below is approximate, based on quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
-  draftNoteFree: "The kit below is approximate, based on quick answers. Full unpacking is available with a subscription - it makes the options precise.",
+  draftNoteMore:
+    "The kit below is approximate, based on quick answers. Go through full unpacking - I'll only ask what I don't know yet, and the options will become precise.",
+  draftNoteFree:
+    "The kit below is approximate, based on quick answers. Full unpacking is available with a subscription - it makes the options precise.",
   draftFull: "Go through full unpacking",
   draftScenarios: "Draft: the scripts are written without a full tie to your niche.",
-  draftConfirmed: "The profile draft is saved. Hooks, clip text and a call to action are written for you, roughly for now.",
+  draftConfirmed:
+    "The profile draft is saved. Hooks, clip text and a call to action are written for you, roughly for now.",
   kitTitle: "Hooks and texts are ready",
-  kitLead: "Hooks, clip texts and a call to action are prepared from your answers. They fill into your reels on their own when you build them in the Workshop.",
+  kitLead:
+    "Hooks, clip texts and a call to action are prepared from your answers. They fill into your reels on their own when you build them in the Workshop.",
   kitBuilding: "OKI is writing hooks, clip text and a call to action. Up to a minute.",
   kitRetry: "Write hooks and text",
-  kitHint: "The call to action goes into the captions of posts for your page, and anything you wrote yourself stays as is.",
+  kitHint:
+    "The call to action goes into the captions of posts for your page, and anything you wrote yourself stays as is.",
   deepLine: "Deep video scripts open after full unpacking.",
   start: "Start",
   resume: (n: number) => `Let's continue from question ${n}`,
@@ -230,8 +259,7 @@ const EN: typeof RU = {
   edit: "Edit",
   doneEdit: "Done",
   confirm: "Looks right - save",
-  confirmed:
-    "Profile saved. Hooks, titles and scripts are now written for you.",
+  confirmed: "Profile saved. Hooks, titles and scripts are now written for you.",
   generate: "Generate 5 scripts",
   regenerate: "Rewrite the scripts",
   generating: "Writing 5 scripts from your profile. Up to a minute and a half.",
@@ -256,7 +284,7 @@ const blackBtn =
 const greyBtn =
   "inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-2 text-center text-[15px] font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40";
 const bubble =
-  "max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed";
+  "max-w-[88%] whitespace-pre-wrap break-words rounded-[20px] px-4 py-3 text-[17px] leading-[1.6]";
 
 function OkiAvatar({ size = 36 }: { size?: number }) {
   return (
@@ -285,8 +313,10 @@ function OkiBubble({
   return (
     <div className="flex min-w-0 items-end justify-start gap-2" data-testid={testId}>
       <OkiAvatar size={32} />
-      <div className={cn(bubble, "rounded-bl-md bg-muted text-foreground")}>{children}</div>
-      {speech ? <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} /> : null}
+      <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{children}</div>
+      {speech ? (
+        <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
+      ) : null}
     </div>
   );
 }
@@ -294,7 +324,7 @@ function OkiBubble({
 function UserBubble({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-w-0 justify-end">
-      <div className={cn(bubble, "rounded-br-md bg-foreground text-background")}>{children}</div>
+      <div className={cn(bubble, "chat-user-bubble")}>{children}</div>
     </div>
   );
 }
@@ -344,9 +374,9 @@ export function AuthorUnpack({
   const makeKit = useServerFn(generateAuthorKit);
 
   const [state, setState] = useState<AuthorUnpackState | null>(null);
-  const [busy, setBusy] = useState<null | "answer" | "build" | "confirm" | "generate" | "start" | "kit">(
-    null,
-  );
+  const [busy, setBusy] = useState<
+    null | "answer" | "build" | "confirm" | "generate" | "start" | "kit"
+  >(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [pendingAnswer, setPendingAnswer] = useState("");
@@ -425,7 +455,8 @@ export function AuthorUnpack({
 
   // Не ждём кнопку «Начать»: если вопроса ещё нет, сеем его на сервере, а на экране уже запасной первый вопрос.
   useEffect(() => {
-    if (!state?.available || state.status !== "interview" || state.current || state.needsProfile) return;
+    if (!state?.available || state.status !== "interview" || state.current || state.needsProfile)
+      return;
     if (busy || startTried.current) return;
     // Ответов ещё нет - сначала человек выбирает режим (быстро или подробно).
     if (!chosen && state.history.length === 0) return;
@@ -442,14 +473,14 @@ export function AuthorUnpack({
     void run("kit", () => makeKit({ data: {} }));
   }, [state, busy, makeKit, run]);
 
-    const expressNow = (state?.mode ?? chosen) === "express" || chosen === "express";
+  const expressNow = (state?.mode ?? chosen) === "express" || chosen === "express";
   /** Новый человек без ответов: показываем выбор «Быстро» или «Подробно». */
   const needChoice = Boolean(
     state?.available &&
-      state.status === "interview" &&
-      state.history.length === 0 &&
-      !state.needsProfile &&
-      !chosen,
+    state.status === "interview" &&
+    state.history.length === 0 &&
+    !state.needsProfile &&
+    !chosen,
   );
   const fallbackQuestion =
     state?.available && state.status === "interview" && !state.needsProfile && !needChoice
@@ -462,10 +493,10 @@ export function AuthorUnpack({
   const questionTotal = state?.progress.total ?? (expressNow ? (state?.expressLimit ?? 6) : 7);
   const canAnswer = Boolean(
     state?.available &&
-      state.status === "interview" &&
-      questionText &&
-      !state.needsProfile &&
-      !needChoice,
+    state.status === "interview" &&
+    questionText &&
+    !state.needsProfile &&
+    !needChoice,
   );
 
   const pickMode = (mode: "express" | "full") => {
@@ -529,13 +560,18 @@ export function AuthorUnpack({
     !state || state.status === "interview" ? 0 : state.scenarios.length && !state.draft ? 2 : 1;
   const interviewing = canAnswer;
   const showFirstHint = Boolean(
-    canAnswer && questionNumber === 1 && !state?.current?.followup && (state?.history.length ?? 0) === 0,
+    canAnswer &&
+    questionNumber === 1 &&
+    !state?.current?.followup &&
+    (state?.history.length ?? 0) === 0,
   );
-  const collapsed = Boolean(state?.available && state.status !== "interview" && state.history.length > 0 && !chatOpen);
+  const collapsed = Boolean(
+    state?.available && state.status !== "interview" && state.history.length > 0 && !chatOpen,
+  );
 
   return (
     <div
-      className="mx-auto flex h-full min-h-0 w-full max-w-[760px] flex-1 flex-col overflow-x-hidden"
+      className="chat-surface mx-auto flex h-full min-h-0 w-full max-w-[760px] flex-1 flex-col overflow-x-hidden"
       data-testid="author-unpack"
     >
       <OkiVoiceBar />
@@ -545,451 +581,494 @@ export function AuthorUnpack({
           interviewing ? "pb-4" : "pb-[max(1rem,env(safe-area-inset-bottom))]",
         )}
       >
-      <div className="flex min-w-0 items-center gap-3">
-        <OkiAvatar size={48} />
-        <h1 className="min-w-0 text-[32px] leading-tight">{t.title}</h1>
-      </div>
-      <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
-      <p className="mt-1.5 text-sm text-muted-foreground" data-testid="unpack-why">
-        {t.why}
-      </p>
-
-      <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
-        {(state?.draft || state?.mode === "express" ? t.stepsExpress : t.steps).map((s, i) => {
-          const locked = step === 0 && i > 0;
-          return (
-            <li
-              key={s}
-              data-testid={locked ? "unpack-step-locked" : i === step ? "unpack-step-active" : "unpack-step"}
-              aria-disabled={locked || undefined}
-              title={locked ? t.stepsLocked : undefined}
-              className={cn(
-                "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-medium",
-                i === step
-                  ? "bg-foreground text-background"
-                  : locked
-                    ? "cursor-not-allowed border border-border text-muted-foreground opacity-60"
-                    : i < step
-                      ? "bg-muted text-foreground"
-                      : "border border-border text-muted-foreground",
-              )}
-            >
-              {locked && <Lock className="size-3.5" aria-hidden="true" />}
-              {i + 1}. {s}
-            </li>
-          );
-        })}
-      </ol>
-      {step === 0 && (
-        <p className="mt-2 text-[13px] text-muted-foreground" data-testid="unpack-steps-locked-hint">
-          {state?.draft || state?.mode === "express" ? t.stepsLockedHintExpress : t.stepsLockedHint}
-        </p>
-      )}
-
-      {error && isPlanLimitError(error) && (
-        <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-4" />
-      )}
-      {error && !isPlanLimitError(error) && (
-        <div
-          className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
-          role="alert"
-          data-testid="unpack-error"
-        >
-          <p>{error}</p>
-          <button
-            type="button"
-            className={cn(greyBtn, "mt-3")}
-            onClick={reload}
-            data-testid="unpack-retry"
-          >
-            {t.retry}
-          </button>
+        <div className="flex min-w-0 items-center gap-3">
+          <OkiAvatar size={48} />
+          <h1 className="min-w-0 text-[32px] leading-tight">{t.title}</h1>
         </div>
-      )}
+        <p className="mt-2 text-sm text-muted-foreground">{t.lead}</p>
+        <p className="mt-1.5 text-sm text-muted-foreground" data-testid="unpack-why">
+          {t.why}
+        </p>
 
-      {state && !state.available && <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>}
-
-      {/* 0. Выбор режима: «Быстро, ~5 мин» или «Подробно» */}
-      {needChoice && (
-        <section className={cn(card, "mt-5")} data-testid="unpack-mode-choice">
-          <h2 className="text-[20px] font-semibold leading-tight">{t.modeTitle}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t.modeLead}</p>
-          <div className="mt-4">
-            <OkiBubble testId="oki-mode-hello" speech={t.modeOki}>
-              {t.modeOki}
-            </OkiBubble>
-          </div>
-          <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => pickMode("express")}
-              data-testid="unpack-mode-express"
-              className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl bg-foreground p-4 text-left text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <span className="text-[17px] font-semibold">{t.modeExpress}</span>
-              <span className="text-[13px] leading-snug opacity-80">{t.modeExpressHint(state?.expressLimit ?? 6)}</span>
-            </button>
-            <button
-              type="button"
-              disabled={busy !== null}
-              onClick={() => pickMode("full")}
-              data-testid="unpack-mode-full"
-              className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl border border-border bg-background p-4 text-left text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <span className="text-[17px] font-semibold">{t.modeFull}</span>
-              <span className="text-[13px] leading-snug text-muted-foreground">{t.modeFullHint}</span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* 1. Интервью (над готовым профилем свёрнуто) */}
-      {state?.available && collapsed && (
-        <section className={cn(card, "mt-5 flex min-w-0 items-center justify-between gap-3")} data-testid="unpack-interview-collapsed">
-          <span className="min-w-0 text-[14px] text-muted-foreground">{t.chatShow(state.history.length)}</span>
-          <button
-            type="button"
-            aria-expanded="false"
-            onClick={() => setChatOpen(true)}
-            data-testid="unpack-chat-toggle"
-            className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border px-3 text-[14px] hover:bg-muted"
+        <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
+          {(state?.draft || state?.mode === "express" ? t.stepsExpress : t.steps).map((s, i) => {
+            const locked = step === 0 && i > 0;
+            return (
+              <li
+                key={s}
+                data-testid={
+                  locked ? "unpack-step-locked" : i === step ? "unpack-step-active" : "unpack-step"
+                }
+                aria-disabled={locked || undefined}
+                title={locked ? t.stepsLocked : undefined}
+                className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-3 py-1 text-[13px] font-medium",
+                  i === step
+                    ? "bg-foreground text-background"
+                    : locked
+                      ? "cursor-not-allowed border border-border text-muted-foreground opacity-60"
+                      : i < step
+                        ? "bg-muted text-foreground"
+                        : "border border-border text-muted-foreground",
+                )}
+              >
+                {locked && <Lock className="size-3.5" aria-hidden="true" />}
+                {i + 1}. {s}
+              </li>
+            );
+          })}
+        </ol>
+        {step === 0 && (
+          <p
+            className="mt-2 text-[13px] text-muted-foreground"
+            data-testid="unpack-steps-locked-hint"
           >
-            {t.chatOpen}
-          </button>
-        </section>
-      )}
-      {state?.available && !collapsed && !needChoice && (
-        <section className={cn(card, "mt-5")} data-testid="unpack-interview">
-          {state.status !== "interview" && (
-            <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
-              <span className="min-w-0 text-[14px] text-muted-foreground">{t.chatShow(state.history.length)}</span>
+            {state?.draft || state?.mode === "express"
+              ? t.stepsLockedHintExpress
+              : t.stepsLockedHint}
+          </p>
+        )}
+
+        {error && isPlanLimitError(error) && (
+          <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-4" />
+        )}
+        {error && !isPlanLimitError(error) && (
+          <div
+            className="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            role="alert"
+            data-testid="unpack-error"
+          >
+            <p>{error}</p>
+            <button
+              type="button"
+              className={cn(greyBtn, "mt-3")}
+              onClick={reload}
+              data-testid="unpack-retry"
+            >
+              {t.retry}
+            </button>
+          </div>
+        )}
+
+        {state && !state.available && (
+          <p className="mt-6 text-sm text-muted-foreground">{t.soon}</p>
+        )}
+
+        {/* 0. Выбор режима: «Быстро, ~5 мин» или «Подробно» */}
+        {needChoice && (
+          <section className={cn(card, "mt-5")} data-testid="unpack-mode-choice">
+            <h2 className="text-[20px] font-semibold leading-tight">{t.modeTitle}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{t.modeLead}</p>
+            <div className="mt-4">
+              <OkiBubble testId="oki-mode-hello" speech={t.modeOki}>
+                {t.modeOki}
+              </OkiBubble>
+            </div>
+            <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                aria-expanded="true"
-                onClick={() => setChatOpen(false)}
-                data-testid="unpack-chat-toggle"
-                className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border px-3 text-[14px] hover:bg-muted"
+                disabled={busy !== null}
+                onClick={() => pickMode("express")}
+                data-testid="unpack-mode-express"
+                className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl bg-foreground p-4 text-left text-background transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {t.chatClose}
+                <span className="text-[17px] font-semibold">{t.modeExpress}</span>
+                <span className="text-[13px] leading-snug opacity-80">
+                  {t.modeExpressHint(state?.expressLimit ?? 6)}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => pickMode("full")}
+                data-testid="unpack-mode-full"
+                className="flex min-h-24 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-2xl border border-border bg-background p-4 text-left text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <span className="text-[17px] font-semibold">{t.modeFull}</span>
+                <span className="text-[13px] leading-snug text-muted-foreground">
+                  {t.modeFullHint}
+                </span>
               </button>
             </div>
-          )}
-          <div className="space-y-3">
-            <OkiBubble
-              testId="oki-hello"
-              speech={resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress(questionTotal) : t.hello}
-            >
-              {resumed.current ? t.resume(questionNumber) : expressNow ? t.helloExpress(questionTotal) : t.hello}
-            </OkiBubble>
-            {state.history.map((h, i) => (
-              <div key={i} className="space-y-3">
-                <OkiBubble speech={h.question}>{h.question}</OkiBubble>
-                <UserBubble>{h.answer}</UserBubble>
-              </div>
-            ))}
-            {pendingAnswer && questionText && (
-              <div className="space-y-3">
-                <OkiBubble speech={questionText}>{questionText}</OkiBubble>
-                <UserBubble>{pendingAnswer}</UserBubble>
-              </div>
-            )}
-            {busy === "answer" && <Thinking label={t.thinking} />}
-            {interviewing && !pendingAnswer && busy !== "answer" && questionText && (
-              <div className="space-y-2" data-testid="unpack-current-question">
-                <p className="text-[13px] font-medium text-muted-foreground" data-testid="unpack-question-label">
-                  {t.questionN(questionNumber, questionTotal)}
-                </p>
-                <OkiBubble
-                  testId="oki-question"
-                  speech={`${state.current?.ack ? `${state.current.ack}\n\n` : ""}${questionText}`}
-                  autoPlayToken={`q-${questionNumber}-${questionText.slice(0, 24)}`}
-                >
-                  {state.current?.ack ? `${state.current.ack}\n\n` : ""}
-                  {questionText}
-                </OkiBubble>
-                {showFirstHint && (
-                  <div className="space-y-2 pl-11" data-testid="unpack-q1-hint">
-                    <p className="text-[13px] text-muted-foreground">{t.q1Hint}</p>
-                    <div className="flex min-w-0 flex-wrap gap-2">
-                      {t.q1Chips.map((chip) => (
-                        <button
-                          key={chip}
-                          type="button"
-                          data-testid="unpack-chip"
-                          className="min-h-10 max-w-full cursor-pointer truncate rounded-full border border-border px-3 text-[13px] hover:bg-muted"
-                          onClick={() => {
-                            setText(chip);
-                            requestAnimationFrame(() => inputRef.current?.focus());
-                          }}
-                        >
-                          {chip}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-            <div ref={feedEnd} />
-          </div>
+          </section>
+        )}
 
-          {busy === "build" && (
-            <div className="mt-4">
-              <Thinking label={t.building} />
-            </div>
-          )}
-          {state.needsProfile && busy !== "build" && (
+        {/* 1. Интервью (над готовым профилем свёрнуто) */}
+        {state?.available && collapsed && (
+          <section
+            className={cn(card, "mt-5 flex min-w-0 items-center justify-between gap-3")}
+            data-testid="unpack-interview-collapsed"
+          >
+            <span className="min-w-0 text-[14px] text-muted-foreground">
+              {t.chatShow(state.history.length)}
+            </span>
             <button
               type="button"
-              className={cn(blackBtn, "mt-4 w-full sm:w-auto")}
-              onClick={() => void run("build", () => build())}
-              data-testid="unpack-build"
+              aria-expanded="false"
+              onClick={() => setChatOpen(true)}
+              data-testid="unpack-chat-toggle"
+              className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border px-3 text-[14px] hover:bg-muted"
             >
-              {t.buildRetry}
+              {t.chatOpen}
             </button>
-          )}
-        </section>
-      )}
-
-      {state?.available && !state.started && (
-        <UnpackExtraSettings mode="invite" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
-      )}
-
-      {/* 1.5 Результат экспресса */}
-      {state?.available && state.draft && state.status === "confirmed" && (
-        <div
-          className="mt-5 min-w-0 rounded-2xl border border-border bg-muted px-4 py-3 text-[14px] sm:px-5"
-          data-testid="unpack-draft-note"
-        >
-          <p className="font-medium">{t.draftNote}</p>
-          <p className="mt-1 text-muted-foreground">
-            {state.canFull ? t.draftNoteMore : t.draftNoteFree}
-          </p>
-          <p className="mt-1 text-muted-foreground" data-testid="unpack-deep-line">
-            {t.deepLine}
-          </p>
-          {state.canFull ? (
-            <button
-              type="button"
-              className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
-              disabled={busy !== null}
-              onClick={() => {
-                buildTried.current = false;
-                resumed.current = true;
-                void run("start", () => fullUnpack({ data: { lang } }));
-              }}
-              data-testid="unpack-full"
-            >
-              {t.draftFull}
-            </button>
-          ) : (
-            <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-3" />
-          )}
-        </div>
-      )}
-      {state?.available && state.draft && state.status === "confirmed" && busy === "kit" && (
-        <div className="mt-5" data-testid="unpack-kit-building">
-          <Thinking label={t.kitBuilding} />
-        </div>
-      )}
-      {state?.available && state.draft && state.status === "confirmed" && state.kit && (
-        <KitSection t={t} onOpenStudio={onOpenStudio} />
-      )}
-      {state?.available && state.draft && state.status === "confirmed" && !state.kit && busy !== "kit" && (
-        <button
-          type="button"
-          className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
-          onClick={() => void run("kit", () => makeKit({ data: {} }))}
-          data-testid="unpack-kit-retry"
-        >
-          {t.kitRetry}
-        </button>
-      )}
-
-      {/* 2. Профиль */}
-      {state?.available && draft && state.status !== "interview" && (
-        <section className={cn(card, "mt-5")} data-testid="unpack-profile">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-[22px] font-semibold leading-tight">
-              {t.profileTitle}
-              {state.draft && (
-                <span
-                  className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground"
-                  data-testid="unpack-draft-badge"
-                >
-                  {t.draftBadge}
+          </section>
+        )}
+        {state?.available && !collapsed && !needChoice && (
+          <section className={cn(card, "mt-5")} data-testid="unpack-interview">
+            {state.status !== "interview" && (
+              <div className="mb-3 flex min-w-0 items-center justify-between gap-3">
+                <span className="min-w-0 text-[14px] text-muted-foreground">
+                  {t.chatShow(state.history.length)}
                 </span>
-              )}
-            </h2>
-            <button
-              type="button"
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[14px] hover:bg-muted"
-              onClick={() => setEditing((v) => !v)}
-              data-testid="unpack-edit"
-            >
-              {editing ? (
-                <Check className="size-4" aria-hidden="true" />
-              ) : (
-                <Pencil className="size-4" aria-hidden="true" />
-              )}
-              {editing ? t.doneEdit : t.edit}
-            </button>
-          </div>
-          <p className="mt-2 text-sm text-muted-foreground">{t.profileLead}</p>
-          {editing ? (
-            <ProfileEditor t={t} value={draft} onChange={setDraft} />
-          ) : (
-            <ProfileView t={t} p={draft} />
-          )}
-
-          {state.status === "review" && (
-            <button
-              type="button"
-              className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
-              disabled={busy !== null}
-              onClick={() => {
-                setEditing(false);
-                void run("confirm", () => confirm({ data: { profile: draft } }));
-              }}
-              data-testid="unpack-confirm"
-            >
-              {busy === "confirm" ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Check className="size-4" aria-hidden="true" />
-              )}
-              {t.confirm}
-            </button>
-          )}
-          {state.status === "confirmed" && editing && (
-            <button
-              type="button"
-              className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
-              disabled={busy !== null}
-              onClick={() => {
-                setEditing(false);
-                void run("confirm", () => confirm({ data: { profile: draft } }));
-              }}
-              data-testid="unpack-save"
-            >
-              {t.confirm}
-            </button>
-          )}
-          {state.status === "confirmed" && !editing && (
-            <div className="mt-5 space-y-3">
-              <p
-                className="rounded-xl bg-muted px-4 py-3 text-[14px]"
-                data-testid="unpack-confirmed"
-              >
-                {state.draft ? t.draftConfirmed : t.confirmed}
-              </p>
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                {!state.draft && (
                 <button
                   type="button"
-                  className={blackBtn}
-                  disabled={busy !== null}
-                  onClick={() => void run("generate", () => generate())}
-                  data-testid="unpack-generate"
+                  aria-expanded="true"
+                  onClick={() => setChatOpen(false)}
+                  data-testid="unpack-chat-toggle"
+                  className="min-h-10 shrink-0 cursor-pointer rounded-full border border-border px-3 text-[14px] hover:bg-muted"
                 >
-                  {busy === "generate" ? (
-                    <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Sparkles className="size-4" aria-hidden="true" />
-                  )}
-                  {state.scenarios.length ? t.regenerate : t.generate}
+                  {t.chatClose}
                 </button>
+              </div>
+            )}
+            <div className="space-y-3">
+              <OkiBubble
+                testId="oki-hello"
+                speech={
+                  resumed.current
+                    ? t.resume(questionNumber)
+                    : expressNow
+                      ? t.helloExpress(questionTotal)
+                      : t.hello
+                }
+              >
+                {resumed.current
+                  ? t.resume(questionNumber)
+                  : expressNow
+                    ? t.helloExpress(questionTotal)
+                    : t.hello}
+              </OkiBubble>
+              {state.history.map((h, i) => (
+                <div key={i} className="space-y-3">
+                  <OkiBubble speech={h.question}>{h.question}</OkiBubble>
+                  <UserBubble>{h.answer}</UserBubble>
+                </div>
+              ))}
+              {pendingAnswer && questionText && (
+                <div className="space-y-3">
+                  <OkiBubble speech={questionText}>{questionText}</OkiBubble>
+                  <UserBubble>{pendingAnswer}</UserBubble>
+                </div>
+              )}
+              {busy === "answer" && <Thinking label={t.thinking} />}
+              {interviewing && !pendingAnswer && busy !== "answer" && questionText && (
+                <div className="space-y-2" data-testid="unpack-current-question">
+                  <p
+                    className="text-[13px] font-medium text-muted-foreground"
+                    data-testid="unpack-question-label"
+                  >
+                    {t.questionN(questionNumber, questionTotal)}
+                  </p>
+                  <OkiBubble
+                    testId="oki-question"
+                    speech={`${state.current?.ack ? `${state.current.ack}\n\n` : ""}${questionText}`}
+                    autoPlayToken={`q-${questionNumber}-${questionText.slice(0, 24)}`}
+                  >
+                    {state.current?.ack ? `${state.current.ack}\n\n` : ""}
+                    {questionText}
+                  </OkiBubble>
+                  {showFirstHint && (
+                    <div className="space-y-2 pl-11" data-testid="unpack-q1-hint">
+                      <p className="text-[13px] text-muted-foreground">{t.q1Hint}</p>
+                      <div className="flex min-w-0 flex-wrap gap-2">
+                        {t.q1Chips.map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            data-testid="unpack-chip"
+                            className="min-h-10 max-w-full cursor-pointer truncate rounded-full border border-border px-3 text-[13px] hover:bg-muted"
+                            onClick={() => {
+                              setText(chip);
+                              requestAnimationFrame(() => inputRef.current?.focus());
+                            }}
+                          >
+                            {chip}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div ref={feedEnd} />
+            </div>
+
+            {busy === "build" && (
+              <div className="mt-4">
+                <Thinking label={t.building} />
+              </div>
+            )}
+            {state.needsProfile && busy !== "build" && (
+              <button
+                type="button"
+                className={cn(blackBtn, "mt-4 w-full sm:w-auto")}
+                onClick={() => void run("build", () => build())}
+                data-testid="unpack-build"
+              >
+                {t.buildRetry}
+              </button>
+            )}
+          </section>
+        )}
+
+        {state?.available && !state.started && (
+          <UnpackExtraSettings mode="invite" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
+        )}
+
+        {/* 1.5 Результат экспресса */}
+        {state?.available && state.draft && state.status === "confirmed" && (
+          <div
+            className="mt-5 min-w-0 rounded-2xl border border-border bg-muted px-4 py-3 text-[14px] sm:px-5"
+            data-testid="unpack-draft-note"
+          >
+            <p className="font-medium">{t.draftNote}</p>
+            <p className="mt-1 text-muted-foreground">
+              {state.canFull ? t.draftNoteMore : t.draftNoteFree}
+            </p>
+            <p className="mt-1 text-muted-foreground" data-testid="unpack-deep-line">
+              {t.deepLine}
+            </p>
+            {state.canFull ? (
+              <button
+                type="button"
+                className={cn(blackBtn, "mt-3 w-full sm:w-auto")}
+                disabled={busy !== null}
+                onClick={() => {
+                  buildTried.current = false;
+                  resumed.current = true;
+                  void run("start", () => fullUnpack({ data: { lang } }));
+                }}
+                data-testid="unpack-full"
+              >
+                {t.draftFull}
+              </button>
+            ) : (
+              <PlanLimitCard reason="plan" onOpenPlan={onOpenSubscription} className="mt-3" />
+            )}
+          </div>
+        )}
+        {state?.available && state.draft && state.status === "confirmed" && busy === "kit" && (
+          <div className="mt-5" data-testid="unpack-kit-building">
+            <Thinking label={t.kitBuilding} />
+          </div>
+        )}
+        {state?.available && state.draft && state.status === "confirmed" && state.kit && (
+          <KitSection t={t} onOpenStudio={onOpenStudio} />
+        )}
+        {state?.available &&
+          state.draft &&
+          state.status === "confirmed" &&
+          !state.kit &&
+          busy !== "kit" && (
+            <button
+              type="button"
+              className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
+              onClick={() => void run("kit", () => makeKit({ data: {} }))}
+              data-testid="unpack-kit-retry"
+            >
+              {t.kitRetry}
+            </button>
+          )}
+
+        {/* 2. Профиль */}
+        {state?.available && draft && state.status !== "interview" && (
+          <section className={cn(card, "mt-5")} data-testid="unpack-profile">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <h2 className="flex min-w-0 flex-wrap items-center gap-2 text-[22px] font-semibold leading-tight">
+                {t.profileTitle}
+                {state.draft && (
+                  <span
+                    className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[12px] font-medium text-foreground"
+                    data-testid="unpack-draft-badge"
+                  >
+                    {t.draftBadge}
+                  </span>
                 )}
-                {state.deepLeft > 0 && !state.draft && (
+              </h2>
+              <button
+                type="button"
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[14px] hover:bg-muted"
+                onClick={() => setEditing((v) => !v)}
+                data-testid="unpack-edit"
+              >
+                {editing ? (
+                  <Check className="size-4" aria-hidden="true" />
+                ) : (
+                  <Pencil className="size-4" aria-hidden="true" />
+                )}
+                {editing ? t.doneEdit : t.edit}
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">{t.profileLead}</p>
+            {editing ? (
+              <ProfileEditor t={t} value={draft} onChange={setDraft} />
+            ) : (
+              <ProfileView t={t} p={draft} />
+            )}
+
+            {state.status === "review" && (
+              <button
+                type="button"
+                className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
+                disabled={busy !== null}
+                onClick={() => {
+                  setEditing(false);
+                  void run("confirm", () => confirm({ data: { profile: draft } }));
+                }}
+                data-testid="unpack-confirm"
+              >
+                {busy === "confirm" ? (
+                  <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Check className="size-4" aria-hidden="true" />
+                )}
+                {t.confirm}
+              </button>
+            )}
+            {state.status === "confirmed" && editing && (
+              <button
+                type="button"
+                className={cn(blackBtn, "mt-5 w-full sm:w-auto")}
+                disabled={busy !== null}
+                onClick={() => {
+                  setEditing(false);
+                  void run("confirm", () => confirm({ data: { profile: draft } }));
+                }}
+                data-testid="unpack-save"
+              >
+                {t.confirm}
+              </button>
+            )}
+            {state.status === "confirmed" && !editing && (
+              <div className="mt-5 space-y-3">
+                <p
+                  className="rounded-xl bg-muted px-4 py-3 text-[14px]"
+                  data-testid="unpack-confirmed"
+                >
+                  {state.draft ? t.draftConfirmed : t.confirmed}
+                </p>
+                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
+                  {!state.draft && (
+                    <button
+                      type="button"
+                      className={blackBtn}
+                      disabled={busy !== null}
+                      onClick={() => void run("generate", () => generate())}
+                      data-testid="unpack-generate"
+                    >
+                      {busy === "generate" ? (
+                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Sparkles className="size-4" aria-hidden="true" />
+                      )}
+                      {state.scenarios.length ? t.regenerate : t.generate}
+                    </button>
+                  )}
+                  {state.deepLeft > 0 && !state.draft && (
+                    <button
+                      type="button"
+                      className={greyBtn}
+                      disabled={busy !== null}
+                      onClick={() => {
+                        buildTried.current = false;
+                        void run("start", () => deep({ data: { lang } }));
+                      }}
+                      data-testid="unpack-deep"
+                    >
+                      {t.deep(state.deepLeft)}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={greyBtn}
                     disabled={busy !== null}
                     onClick={() => {
                       buildTried.current = false;
-                      void run("start", () => deep({ data: { lang } }));
+                      void run("start", () => restart({ data: { lang } }));
                     }}
-                    data-testid="unpack-deep"
+                    data-testid="unpack-restart"
                   >
-                    {t.deep(state.deepLeft)}
+                    <RotateCcw className="size-4" aria-hidden="true" />
+                    {t.restart}
                   </button>
-                )}
+                </div>
+                {busy === "generate" && <Thinking label={t.generating} />}
+              </div>
+            )}
+          </section>
+        )}
+
+        {state?.available && state.started && state.status !== "interview" && (
+          <UnpackExtraSettings mode="extra" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
+        )}
+
+        {/* 3. Сценарии */}
+        {state?.available &&
+          state.scenarios.length > 0 &&
+          state.status === "confirmed" &&
+          !state.draft && (
+            <section className="mt-5 min-w-0 space-y-4" data-testid="unpack-scenarios">
+              <h2 className="text-[22px] font-semibold leading-tight">{t.scenariosTitle}</h2>
+              {state.draft && (
+                <p
+                  className="text-[14px] text-muted-foreground"
+                  data-testid="unpack-draft-scenarios"
+                >
+                  {t.draftScenarios}
+                </p>
+              )}
+              {state.scenarios.map((s, i) => (
+                <ScenarioCard
+                  key={`${s.type}-${i}`}
+                  t={t}
+                  s={s}
+                  n={i + 1}
+                  first={i === state.firstScenario}
+                />
+              ))}
+              {onOpenStudio && (
                 <button
                   type="button"
-                  className={greyBtn}
-                  disabled={busy !== null}
-                  onClick={() => {
-                    buildTried.current = false;
-                    void run("start", () => restart({ data: { lang } }));
-                  }}
-                  data-testid="unpack-restart"
+                  className={cn(greyBtn, "w-full sm:w-auto")}
+                  onClick={onOpenStudio}
                 >
-                  <RotateCcw className="size-4" aria-hidden="true" />
-                  {t.restart}
+                  {t.toStudio}
                 </button>
-              </div>
-              {busy === "generate" && <Thinking label={t.generating} />}
-            </div>
+              )}
+            </section>
           )}
-        </section>
-      )}
 
-      {state?.available && state.started && state.status !== "interview" && (
-        <UnpackExtraSettings mode="extra" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
-      )}
-
-      {/* 3. Сценарии */}
-      {state?.available && state.scenarios.length > 0 && state.status === "confirmed" && !state.draft && (
-        <section className="mt-5 min-w-0 space-y-4" data-testid="unpack-scenarios">
-          <h2 className="text-[22px] font-semibold leading-tight">{t.scenariosTitle}</h2>
-          {state.draft && (
-            <p className="text-[14px] text-muted-foreground" data-testid="unpack-draft-scenarios">
-              {t.draftScenarios}
-            </p>
-          )}
-          {state.scenarios.map((s, i) => (
-            <ScenarioCard
-              key={`${s.type}-${i}`}
-              t={t}
-              s={s}
-              n={i + 1}
-              first={i === state.firstScenario}
-            />
-          ))}
-          {onOpenStudio && (
-            <button
-              type="button"
-              className={cn(greyBtn, "w-full sm:w-auto")}
-              onClick={onOpenStudio}
-            >
-              {t.toStudio}
-            </button>
-          )}
-        </section>
-      )}
-
-      {/* Мягкая продажа платной: после подтверждённого профиля, потом после 5 сценариев (один и тот же блок). */}
-      {state?.available && state.status === "confirmed" && !editing && (
-        <OkiSalesCard
-          key="oki-sales"
-          className="mt-6"
-          point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "profile"}
-          onOpenSubscription={onOpenSubscription}
-        />
-      )}
-      {/* Вопрос про обратную связь: после профиля и после сценариев; одна инициатива OKI за сессию (с продажей). */}
-      {state?.available && state.status === "confirmed" && !editing && (
-        <OkiFeedbackCard
-          key="oki-feedback"
-          className="mt-6"
-          point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "unpack"}
-        />
-      )}
+        {/* Мягкая продажа платной: после подтверждённого профиля, потом после 5 сценариев (один и тот же блок). */}
+        {state?.available && state.status === "confirmed" && !editing && (
+          <OkiSalesCard
+            key="oki-sales"
+            className="mt-6"
+            point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "profile"}
+            onOpenSubscription={onOpenSubscription}
+          />
+        )}
+        {/* Вопрос про обратную связь: после профиля и после сценариев; одна инициатива OKI за сессию (с продажей). */}
+        {state?.available && state.status === "confirmed" && !editing && (
+          <OkiFeedbackCard
+            key="oki-feedback"
+            className="mt-6"
+            point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "unpack"}
+          />
+        )}
       </div>
       {interviewing && (
         <div
-          className="shrink-0 overflow-x-hidden border-t border-border bg-background px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-2 sm:px-6"
+          className="chat-surface shrink-0 overflow-x-hidden px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-6"
           data-testid="unpack-composer"
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -999,7 +1078,10 @@ export function AuthorUnpack({
             >
               {t.progressShort(questionNumber, questionTotal)}
             </span>
-            <div className="h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" data-testid="unpack-progress-bar">
+            <div
+              className="h-0.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted"
+              data-testid="unpack-progress-bar"
+            >
               <div
                 className="h-full rounded-full bg-foreground transition-all"
                 style={{
@@ -1021,7 +1103,7 @@ export function AuthorUnpack({
             <CharCounter length={text.length} />
           </div>
           <form
-            className={`flex min-w-0 items-end gap-1.5 border border-border bg-card focus-within:border-foreground/30 ${COMPOSER_FRAME_PAD}`}
+            className="chat-capsule flex min-h-[68px] min-w-0 items-end gap-1 p-2.5"
             onSubmit={(e) => {
               e.preventDefault();
               send();
@@ -1040,21 +1122,40 @@ export function AuthorUnpack({
               maxLength={OKI_INPUT_MAX}
               placeholder={t.placeholder}
               aria-label={t.placeholder}
-              className="max-h-32 min-h-9 min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-2 py-[7px] text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
+              className="max-h-32 min-h-11 min-w-0 flex-1 resize-none self-center overflow-y-auto bg-transparent px-2 py-2.5 text-[16px] leading-snug text-foreground outline-none placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap placeholder:text-muted-foreground"
             />
-            <div className="flex shrink-0 items-center gap-1.5">
-            <OkiAutoplayToggle variant="icon" />
-            <OkiComposerDictation value={text} onChange={(v) => setText(v.slice(0, OKI_INPUT_MAX))} compact />
-            <OkiTalkButton variant="icon" source="unpack" disabled={busy !== null} onTranscript={(msg) => send(false, msg)} />
-            <button
-              type="submit"
-              aria-label={t.send}
-              data-testid="unpack-send"
-              disabled={busy !== null || !text.trim() || text.length > OKI_INPUT_MAX}
-              className={COMPOSER_SEND}
-            >
-              <ArrowUp className="size-4" aria-hidden="true" />
-            </button>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <OkiAutoplayToggle
+                variant="icon"
+                className="chat-icon-btn !size-11 !bg-transparent"
+              />
+              <OkiComposerDictation
+                value={text}
+                onChange={(v) => setText(v.slice(0, OKI_INPUT_MAX))}
+                compact
+                always
+                className="chat-icon-btn !size-11 !bg-transparent"
+              />
+              {text.trim() ? (
+                <button
+                  type="submit"
+                  aria-label={t.send}
+                  data-testid="unpack-send"
+                  disabled={busy !== null || text.length > OKI_INPUT_MAX}
+                  className="chat-send-btn inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ArrowUp className="size-5" aria-hidden="true" />
+                </button>
+              ) : (
+                <OkiTalkButton
+                  variant="icon"
+                  iconOnly
+                  source="unpack"
+                  disabled={busy !== null}
+                  onTranscript={(msg) => send(false, msg)}
+                  className="chat-wave-btn !size-11"
+                />
+              )}
             </div>
           </form>
         </div>
@@ -1075,13 +1176,7 @@ function Src({ t, src }: { t: Dict; src: number[] }) {
 }
 
 /** Результат экспресса: коротко, без списков - хуки, текст на подложку и призыв сами идут в ролики. */
-function KitSection({
-  t,
-  onOpenStudio,
-}: {
-  t: Dict;
-  onOpenStudio: (() => void) | undefined;
-}) {
+function KitSection({ t, onOpenStudio }: { t: Dict; onOpenStudio: (() => void) | undefined }) {
   return (
     <section className={cn(card, "mt-5 space-y-3")} data-testid="unpack-kit">
       <h2 className="text-[22px] font-semibold leading-tight">{t.kitTitle}</h2>

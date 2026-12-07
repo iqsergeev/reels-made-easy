@@ -512,6 +512,13 @@
       "when": 1795034000072,
       "tag": "0072_workshop_confirmed_approve",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1795034000073,
+      "tag": "0073_chat_attachments",
+      "breakpoints": true
     }
   ]
 }

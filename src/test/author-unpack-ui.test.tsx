@@ -127,6 +127,9 @@ describe("распаковка: старт интервью (1.243)", () => {
     const input = screen.getByTestId("unpack-input") as HTMLTextAreaElement;
     expect(input.placeholder).toBe("Напиши ответ…");
     expect(screen.getByTestId("unpack-mic")).toBeTruthy();
+    // Пустое поле: вместо «Отправить» круглая кнопка волны OKI; «Отправить» - когда есть текст.
+    expect(screen.queryByTestId("unpack-send")).toBeNull();
+    fireEvent.change(input, { target: { value: "Я тренер" } });
     expect(screen.getByTestId("unpack-send")).toBeTruthy();
     expect(screen.getByTestId("unpack-composer").className).not.toContain("sticky");
     expect(screen.getByTestId("author-unpack").className).toContain("flex-col");
