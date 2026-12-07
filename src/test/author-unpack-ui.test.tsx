@@ -217,7 +217,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.queryByTestId("oki-autoplay")).toBeNull();
     expect(screen.queryByTestId("oki-speak")).toBeNull();
     expect(screen.getByTestId("oki-talk").tagName).toBe("BUTTON");
-    expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Поговорить с OKI");
+    expect(screen.getByTestId("oki-talk").getAttribute("aria-label")).toBe("Включить голосового помощника OKI");
     expect(screen.getByTestId("unpack-composer").textContent).not.toMatch(/—/);
   });
 });

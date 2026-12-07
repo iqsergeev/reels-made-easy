@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 const ask = vi.fn();
@@ -22,6 +22,7 @@ vi.mock("@/lib/oki-voice.functions", () => ({
 
 import { AssistantChat } from "@/components/cabinet/AssistantChat";
 import { resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
+import { endOkiVoiceSession, resetOkiVoiceSession } from "@/lib/oki-voice-session";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { casualHelpText, fallbackHelpText, isGreeting, looksLikeUnpackGate, mentionsProvider, rewriteDirectionToNiche } from "@/lib/cabinet-help";
@@ -287,5 +288,51 @@ describe("кнопки поля ввода", () => {
     const send = screen.getByTestId("assistant-send");
     expect(send.className).toContain("size-9");
     expect(screen.getByTestId("assistant-start-plus").className).toContain("bg-accent");
+  });
+});
+
+describe("кнопки OKI в поле ввода: помощник выкл/вкл", () => {
+  const w = window as Window & { webkitSpeechRecognition?: unknown };
+  beforeAll(() => {
+    w.webkitSpeechRecognition = class {};
+  });
+  afterAll(() => {
+    delete w.webkitSpeechRecognition;
+  });
+  afterEach(() => {
+    resetOkiVoiceSession();
+  });
+
+  it("OKI выключен: одна кнопка «Включить OKI» с подсказкой, без звука и микрофона", async () => {
+    voiceStatus.mockResolvedValue({ available: true });
+    wrap({ initialTurns: [] });
+    const talk = await screen.findByTestId("oki-talk");
+    expect(talk.textContent).toContain("Включить OKI");
+    expect(talk.getAttribute("title")).toBe("Включить голосового помощника OKI");
+    expect(talk.getAttribute("aria-label")).toBe("Включить голосового помощника OKI");
+    expect(screen.queryByTestId("voice-mic")).toBeNull();
+    expect(screen.queryByTestId("oki-autoplay")).toBeNull();
+    expect(talk.textContent).not.toContain("—");
+  });
+
+  it("включаем OKI: появляются звук и микрофон, кнопка включения уходит; выключаем - обратно", async () => {
+    voiceStatus.mockResolvedValue({ available: true });
+    wrap({ initialTurns: [] });
+    fireEvent.click(await screen.findByTestId("oki-talk"));
+    expect(await screen.findByTestId("oki-autoplay")).toBeTruthy();
+    expect(screen.getByTestId("voice-mic")).toBeTruthy();
+    expect(screen.queryByTestId("oki-talk")).toBeNull();
+    act(() => endOkiVoiceSession());
+    const talk = await screen.findByTestId("oki-talk");
+    expect(talk.textContent).toContain("Включить OKI");
+    expect(screen.queryByTestId("voice-mic")).toBeNull();
+    expect(screen.queryByTestId("oki-autoplay")).toBeNull();
+  });
+
+  it("голос OKI недоступен: диктовка остаётся, кнопки включения нет", async () => {
+    voiceStatus.mockResolvedValue({ available: false });
+    wrap({ initialTurns: [] });
+    expect(await screen.findByTestId("voice-mic")).toBeTruthy();
+    expect(screen.queryByTestId("oki-talk")).toBeNull();
   });
 });

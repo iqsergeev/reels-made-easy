@@ -23,8 +23,7 @@ import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
 import { ChatHelpCard } from "./ChatHelpCard";
 import { TypingDots } from "./OnboardingShell";
-import { VoiceDictationButton } from "./VoiceDictationButton";
-import { OkiAutoplayToggle, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
+import { OkiAutoplayToggle, OkiComposerDictation, OkiSpeakButton, OkiTalkButton } from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
@@ -404,7 +403,7 @@ export function AssistantChat({
           </button>
           <div className="ml-auto flex min-w-0 items-center gap-1.5">
             <OkiAutoplayToggle variant="icon" />
-            <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
+            <OkiComposerDictation value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
             <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
             <button
               type="submit"
@@ -420,7 +419,7 @@ export function AssistantChat({
       ) : (
         <div className="flex shrink-0 items-center gap-1.5">
           <OkiAutoplayToggle variant="icon" />
-          <VoiceDictationButton value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
+          <OkiComposerDictation value={text} onChange={(v) => setText(v.slice(0, MAX_LEN))} compact />
           <OkiTalkButton variant="icon" disabled={busy} onTranscript={(msg) => send(msg)} />
           <button
             type="submit"

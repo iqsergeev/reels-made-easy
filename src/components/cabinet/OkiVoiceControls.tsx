@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { VoiceDictationButton } from "./VoiceDictationButton";
 import { COMPOSER_BTN, COMPOSER_BTN_ON } from "@/lib/composer-buttons";
 import { AudioLines, LoaderCircle, Mic, Volume2, VolumeX } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
@@ -61,6 +62,22 @@ export function useOkiVoiceAvailable(): boolean {
     };
   }, []);
   return avail === "on";
+}
+
+/** Голосовой помощник OKI включён (идёт разговор, панель сверху открыта). */
+export function useOkiVoiceSessionOpen(): boolean {
+  return useSyncExternalStore(subscribeOkiVoiceSession, () => getOkiVoiceSession().open, () => false);
+}
+
+/**
+ * Кнопка диктовки в поле ввода: это микрофон помощника, поэтому она видна только при включённом OKI.
+ * Если голос OKI на сервере недоступен, включить помощника нельзя - тогда диктовка остаётся как раньше.
+ */
+export function OkiComposerDictation(props: ComponentProps<typeof VoiceDictationButton>) {
+  const available = useOkiVoiceAvailable();
+  const open = useOkiVoiceSessionOpen();
+  if (available && !open) return null;
+  return <VoiceDictationButton {...props} />;
 }
 
 function errorText(t: ReturnType<typeof useT>["okiVoice"], err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio"): string {
@@ -195,7 +212,8 @@ export function OkiAutoplayToggle({
         data-testid="oki-autoplay"
         onClick={toggle}
         aria-pressed={on}
-        aria-label={t.autoplay}
+        aria-label={on ? t.autoplayOff : t.autoplayOn}
+        title={on ? t.autoplayOff : t.autoplayOn}
         className={cn(
           COMPOSER_BTN,
           on && COMPOSER_BTN_ON,
@@ -250,19 +268,23 @@ export function OkiTalkButton({
   }
 
   if (variant === "icon") {
+    // Помощник выключен: одна понятная кнопка включения с подписью и подсказкой.
     return (
       <button
         type="button"
         data-testid="oki-talk"
         disabled={disabled}
         onClick={start}
-        aria-label={t.talk}
+        aria-label={t.enable}
+        title={t.enable}
         className={cn(
           COMPOSER_BTN,
+          "w-auto gap-1.5 whitespace-nowrap px-3 text-[13px] font-medium leading-none",
           className,
         )}
       >
-        <AudioLines className="size-4" aria-hidden="true" />
+        <AudioLines className="size-4 shrink-0" aria-hidden="true" />
+        <span>{t.enableShort}</span>
       </button>
     );
   }
