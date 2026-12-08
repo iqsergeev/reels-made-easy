@@ -112,6 +112,14 @@ import {
   type ConnectSelectReturn,
   type ConnectChoice,
 } from "@/lib/instagram-connect";
+import {
+  ZernioModuleLiveContext,
+  buildZernioLiveAccounts,
+  type ZernioLiveAccount,
+  type ZernioLivePlatform,
+  type ZernioLiveResult,
+  type ZernioModuleLive,
+} from "@/lib/zernio-module-live";
 import { normalizeCodeWord } from "@/lib/hook-text";
 import { BatchQueued } from "@/components/cabinet/BatchQueued";
 import { MagicStep } from "@/components/cabinet/MagicStep";
@@ -376,6 +384,14 @@ function CabinetPage() {
   const [calendarRewardEditable, setCalendarRewardEditable] = useState(false);
   /** Вернулись с OAuth Instagram: из онбординга или «Настроек профиля». */
   const [igReturn, setIgReturn] = useState<ConnectReturn | null>(null);
+  /** Возврат из входа, начатого в «Модули» (?ig=modules): модуль Zernio покажет успех или ошибку. */
+  const [modulesReturn, setModulesReturn] = useState<{
+    platform: ZernioLivePlatform;
+    username: string;
+    ok: boolean;
+    token: object;
+    error: string | null;
+  } | null>(null);
   const igReturnRef = useRef<ConnectReturn | null>(null);
   /** Headless: нужно выбрать страницу Facebook или аккаунт Instagram на нашем экране. */
   const [connectPick, setConnectPick] = useState<ConnectSelectReturn | null>(null);
@@ -764,12 +780,28 @@ function CabinetPage() {
     const pick = parseConnectSelect(search);
     const ret = parseConnectReturn(search);
     if (!pick && !ret) return;
-    window.history.replaceState({}, "", window.location.pathname + stripConnectParams(search));
+    const cleaned = stripConnectParams(search);
+    // Вход начат в «Модули» (?ig=modules): возвращаем в «Модули», а не в «Социальные сети».
+    const fromModules = (pick?.from ?? ret?.from) === "modules";
+    window.history.replaceState(
+      {},
+      "",
+      window.location.pathname + (fromModules ? cabinetSectionSearch(cleaned, "modules") : cleaned),
+    );
+    if (ret && fromModules) {
+      setModulesReturn({
+        platform: ret.platform as ZernioLivePlatform,
+        username: ret.ok ? ret.username : "",
+        ok: ret.ok,
+        token: {},
+        error: ret.ok ? null : connectErrorText(ret.platform, ret.error),
+      });
+    }
     if (pick) {
       connectPickRef.current = pick;
       setConnectPick(pick);
       setBillingView(false);
-      setScreen("socials");
+      setScreen(pick.from === "modules" ? "modules" : "socials");
       setProfileFocus(pick.platform === "facebook" ? "facebook" : "instagram");
       setConnectPages([]);
       setConnectPagesError(null);
@@ -1174,6 +1206,94 @@ function CabinetPage() {
     }
   };
 
+  const applySocialLinks = (links: {
+    instagram: { username: string } | null;
+    tiktok: { username: string } | null;
+    facebook: { pageName: string } | null;
+    accounts?: SocialAccountItem[];
+  }) => {
+    setInstagram(links.instagram);
+    setTiktok(links.tiktok);
+    setFacebook(links.facebook);
+    setSocialAccounts(links.accounts ?? []);
+  };
+
+  /** Модуль Zernio в «Модули»: те же аккаунты и те же серверные подключение и отключение, что в «Социальных сетях». */
+  const zernioModuleConnect = async (
+    platform: ZernioLivePlatform,
+    another: boolean,
+  ): Promise<ZernioLiveResult> => {
+    if (platform !== "instagram" && !autopostActive) {
+      openSubscription();
+      return { ok: false, error: null };
+    }
+    try {
+      const mode = await openConnectTab(async () => {
+        const res = await startConnect({
+          data: {
+            origin: window.location.origin,
+            from: "modules",
+            loginMethod: "instagram",
+            platform,
+            another,
+          },
+        });
+        if (!res.ok) throw new Error(res.error);
+        return res.url;
+      }, window);
+      if (mode === "tab") connectPendingRef.current = true;
+      return { ok: true };
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      if (code === "multi_paid") return { ok: false, error: t.socials.multiPaid };
+      if (code === "limit") return { ok: false, error: t.socials.connectErrors.limit };
+      return { ok: false, error: null };
+    }
+  };
+
+  const zernioModuleDisconnect = async (account: ZernioLiveAccount): Promise<ZernioLiveResult> => {
+    const legacy = account.id.startsWith("legacy:");
+    try {
+      const res = await stopSocial({
+        data: {
+          platform: account.platform,
+          ...(account.platform !== "facebook" && !legacy ? { accountId: account.id } : {}),
+        },
+      });
+      if (!res.ok) return { ok: false, error: res.error };
+      applySocialLinks(await readSocialLinks());
+      return { ok: true };
+    } catch {
+      return { ok: false, error: null };
+    }
+  };
+
+  const zernioModuleLive: ZernioModuleLive = {
+    accounts: buildZernioLiveAccounts(socialAccounts, { instagram, tiktok, facebook }),
+    connect: zernioModuleConnect,
+    disconnect: zernioModuleDisconnect,
+    refresh: async () => applySocialLinks(await readSocialLinks()),
+    locked: { tiktok: !autopostActive, facebook: !autopostActive },
+    onUpgrade: () => openSubscription(),
+    returned: modulesReturn
+      ? {
+          platform: modulesReturn.platform,
+          username: modulesReturn.username,
+          ok: modulesReturn.ok,
+          token: modulesReturn.token,
+        }
+      : null,
+    returnError:
+      modulesReturn?.error ??
+      (modulesReturn?.ok && socialStatus[modulesReturn.platform]?.error === "connect"
+        ? (socialStatus[modulesReturn.platform]?.errorText ?? null)
+        : null),
+    busy:
+      Boolean(socialStatus.instagram?.busy) ||
+      Boolean(socialStatus.tiktok?.busy) ||
+      Boolean(socialStatus.facebook?.busy),
+  };
+
   /** Автопилот публикует (или нет) в этот аккаунт. */
   const toggleAccountAutopilot = async (accountId: string, on: boolean) => {
     const before = socialAccounts;
@@ -1478,8 +1598,12 @@ function CabinetPage() {
           const selecting = Boolean(connectPickRef.current);
           void selecting;
           setBillingView(false);
-          setScreen("socials");
-          setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
+          if (ig.from === "modules") {
+            setScreen("modules");
+          } else {
+            setScreen("socials");
+            setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
+          }
         } else if (pickScreen && !openSettings.current && !earlyPicked) {
           // Прямая ссылка на день календаря: открываем «Календарь», если кабинет уже не пустой.
           const openDay = parseCalendarDay(window.location.search);
@@ -2388,6 +2512,7 @@ function CabinetPage() {
   }, [loaded, screen]);
 
   return (
+    <ZernioModuleLiveContext.Provider value={zernioModuleLive}>
     <KeywordBotWordsContext.Provider value={botWords}>
       <PublishAccessContext.Provider value={publishAccessUi}>
         <ReelsModeDefaultContext.Provider value={reelsEditable ? reelsSetting : null}>
@@ -2547,6 +2672,14 @@ function CabinetPage() {
                                         (done) => {
                                           if (!done.ok) throw new Error("finish");
                                           setFacebook({ pageName: done.pageName });
+                                          if (pick.from === "modules")
+                                            setModulesReturn({
+                                              platform: "facebook",
+                                              username: done.pageName,
+                                              ok: true,
+                                              token: {},
+                                              error: null,
+                                            });
                                         },
                                       )
                                     : finishConnect({
@@ -2554,6 +2687,15 @@ function CabinetPage() {
                                       }).then((done) => {
                                         if (!done.ok) throw new Error("finish");
                                         setInstagram({ username: done.username });
+                                        if (pick.from === "modules")
+                                          setModulesReturn({
+                                            platform: "instagram",
+                                            username: done.username,
+                                            ok: true,
+                                            token: {},
+                                            error: null,
+                                          });
+                                        void readSocialLinks().then(applySocialLinks).catch(() => undefined);
                                       });
                                 return finish.then(() => {
                                   setConnectPick(null);
@@ -3259,5 +3401,6 @@ function CabinetPage() {
         </ReelsModeDefaultContext.Provider>
       </PublishAccessContext.Provider>
     </KeywordBotWordsContext.Provider>
+    </ZernioModuleLiveContext.Provider>
   );
 }

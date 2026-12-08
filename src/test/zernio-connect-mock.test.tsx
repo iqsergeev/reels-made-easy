@@ -26,11 +26,12 @@ describe("макет модуля Zernio (?mock=zernio-<состояние>)", (
     expect(parseZernioMock("?section=modules")).toBeNull();
   });
 
-  it("без параметра - карточка Zernio как на сайте («Скоро», ключ, неактивная кнопка)", async () => {
+  it("без параметра и без кабинета - боевая карточка «Не подключено» (не «Скоро»)", async () => {
     renderAt("?section=modules");
     await new Promise((r) => setTimeout(r, 0));
-    expect(screen.getByTestId("module-soon-zernio")).toHaveTextContent("Скоро");
-    expect(screen.queryByTestId("zernio-connect-account")).toBeNull();
+    expect(screen.queryByTestId("module-soon-zernio")).toBeNull();
+    expect(screen.getByTestId("zernio-status")).toHaveTextContent("Не подключено");
+    expect(screen.getByTestId("zernio-connect-account")).toBeInTheDocument();
   });
 
   it("не подключено: статус «Не подключено» и кнопка «Подключить аккаунт»", async () => {
@@ -63,6 +64,8 @@ describe("макет модуля Zernio (?mock=zernio-<состояние>)", (
     const picker = await screen.findByTestId("zernio-step-picker");
     for (const p of ["instagram", "tiktok", "facebook", "youtube"])
       expect(within(picker).getByTestId(`zernio-platform-${p}`)).toBeInTheDocument();
+    expect(within(picker).getByTestId("zernio-platform-youtube")).toBeDisabled();
+    expect(within(picker).getByTestId("zernio-platform-badge-youtube")).toHaveTextContent("Скоро");
     fireEvent.click(within(picker).getByTestId("zernio-platform-tiktok"));
     const explain = await screen.findByTestId("zernio-step-explain");
     expect(explain).toHaveTextContent("откроется в новом окне");

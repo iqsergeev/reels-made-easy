@@ -15,7 +15,7 @@ describe("раздел «Модули»", () => {
     expect(resolveChatSectionId("modules")).toBe("modules");
   });
 
-  it("раздел и настройки показывают одни и те же три модуля «Скоро» с неактивными ключом и кнопкой", () => {
+  it("раздел и настройки показывают одни и те же три модуля: Zernio подключается, ElevenLabs и HeyGen - «Скоро»", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <ModulesSection />
@@ -33,8 +33,9 @@ describe("раздел «Модули»", () => {
         "heygen",
       ]);
       for (const name of NAMES) expect(within(root).getByText(name)).toBeInTheDocument();
-      expect(within(root).getAllByText("Скоро")).toHaveLength(3);
-      expect(within(root).getAllByText("Оплата сервиса отдельно")).toHaveLength(3);
+      expect(within(root).getAllByText("Скоро")).toHaveLength(2);
+      expect(within(root).getByTestId("zernio-connect-account")).toBeEnabled();
+      expect(within(root).getAllByText("Оплата сервиса отдельно")).toHaveLength(2);
       for (const input of within(root).getAllByPlaceholderText("Вставь сюда свой ключ"))
         expect(input).toBeDisabled();
       for (const btn of within(root).getAllByRole("button", { name: "Подключить" }))

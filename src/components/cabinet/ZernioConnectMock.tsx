@@ -27,18 +27,22 @@ import {
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLang } from "@/lib/i18n";
-import { parseZernioMock } from "@/lib/zernio-mock";
+import {
+  useZernioModuleLive,
+  zernioAccountKey,
+  type ZernioLiveAccount,
+} from "@/lib/zernio-module-live";
 
 /**
- * Макет подключения аккаунта в модуле Zernio (раздел «Модули»). Только черновик, не выкатывается.
- * Включается параметром ?mock=zernio-<состояние>:
- *   zernio-off        - не подключено: статус «Не подключено», кнопка «Подключить аккаунт»;
- *   zernio-connected  - подключено: список аккаунтов, активный с галочкой, «+ Добавить аккаунт», «Отключить»;
- *   zernio-picker     - шаг 1: выбор соцсети;
- *   zernio-explain    - шаг 2: вход откроется в новом окне, кнопка «Продолжить»;
- *   zernio-waiting    - «Ждём подтверждения…»;
- *   zernio-success    - «Аккаунт подключён».
- * Без параметра раздел «Модули» как на сайте. Настоящего входа и запросов к Zernio нет: всё на моках.
+ * Модуль Zernio в разделе «Модули» (макет подключения аккаунта, одобрен владельцем 08.12 - внедрён как есть).
+ * Боевой режим (без параметра, для всех пользователей):
+ *   - список аккаунтов - настоящие подключённые соцсети кабинета (social_accounts + profiles), те же, что в «Социальных сетях»;
+ *   - «Продолжить» - вход в соцсеть в новой вкладке (startInstagramConnect + openConnectTab, возврат ?ig=modules);
+ *   - «Ждём подтверждения…» - опрос статусов и обновление при возврате на вкладку; появился новый аккаунт - «Аккаунт подключён»;
+ *   - «Отключить» - серверная функция отключения из «Социальных сетей»;
+ *   - YouTube - «Скоро», без серверной части.
+ * Для разработки остаётся ?mock=zernio-<состояние> (только показ, без запросов):
+ *   zernio-off | zernio-connected | zernio-picker | zernio-explain | zernio-waiting | zernio-success.
  */
 
 export type ZernioMockState = "off" | "connected" | "picker" | "explain" | "waiting" | "success";
@@ -47,7 +51,10 @@ export type ZernioPlatform = "instagram" | "tiktok" | "facebook" | "youtube";
 
 const PLATFORMS: ZernioPlatform[] = ["instagram", "tiktok", "facebook", "youtube"];
 
-type ZernioAccount = { id: string; platform: ZernioPlatform; username: string };
+type ZernioAccount = { id: string; platform: ZernioPlatform; username: string; primary?: boolean };
+
+/** Возврат из входа уже показан (один показ на одно возвращение). */
+const SHOWN_RETURNS = new WeakSet<object>();
 
 /** Мок подключённых аккаунтов (не данные владельца). */
 const MOCK_ACCOUNTS: ZernioAccount[] = [
@@ -111,8 +118,17 @@ const COPY = {
       `Заверши вход в ${p} в новом окне. Как только подтвердишь, аккаунт появится здесь.`,
     openAgain: "Открыть окно ещё раз",
     successTitle: "Аккаунт подключён",
-    successText: (h: string, p: string) => `${h} (${p}) теперь в модуле Zernio.`,
+    successText: (h: string, p: string) =>
+      h ? `${h} (${p}) теперь в модуле Zernio.` : `${p} теперь в модуле Zernio.`,
     done: "Готово",
+    soon: "Скоро",
+    byPlan: "По подписке",
+    disconnectError: "Не получилось отключить. Попробуй ещё раз.",
+    connectError: (p: string) => `Не получилось подключить ${p}. Попробуй ещё раз.`,
+    confirmTitle: (h: string) => `Отключить ${h}?`,
+    confirmText:
+      "Автопубликация в этот аккаунт остановится. Подключить его снова можно в любой момент.",
+    confirmYes: "Отключить",
   },
   en: {
     role: "Social media autoposting",
@@ -138,8 +154,16 @@ const COPY = {
       `Finish logging in to ${p} in the new window. Once you confirm, the account shows up here.`,
     openAgain: "Open the window again",
     successTitle: "Account connected",
-    successText: (h: string, p: string) => `${h} (${p}) is now in the Zernio module.`,
+    successText: (h: string, p: string) =>
+      h ? `${h} (${p}) is now in the Zernio module.` : `${p} is now in the Zernio module.`,
     done: "Done",
+    soon: "Soon",
+    byPlan: "With a plan",
+    disconnectError: "Could not disconnect. Try again.",
+    connectError: (p: string) => `Could not connect ${p}. Try again.`,
+    confirmTitle: (h: string) => `Disconnect ${h}?`,
+    confirmText: "Autoposting to this account will stop. You can connect it again at any time.",
+    confirmYes: "Disconnect",
   },
 };
 
@@ -165,35 +189,93 @@ function AccountAvatar({ platform }: { platform: ZernioPlatform }) {
   );
 }
 
-type Step = "picker" | "explain" | "waiting" | "success";
+type Step = "picker" | "explain" | "waiting" | "success" | "disconnect";
 
 function mockNewAccount(platform: ZernioPlatform): ZernioAccount {
   return { id: `new-${platform}`, platform, username: MOCK_NEW_ACCOUNT[platform] };
 }
 
-function isFlowStep(s: ZernioMockState): s is Step {
+function isFlowStep(s: ZernioMockState): s is Exclude<Step, "disconnect"> {
   return s === "picker" || s === "explain" || s === "waiting" || s === "success";
 }
 
-/** Состояния, которые закреплены параметром для скринов: сами не переключаются по таймеру. */
-export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
+/**
+ * Карточка Zernio. initial = null - боевая (аккаунты и вход через кабинет);
+ * иначе показ состояния по ?mock= (для разработки): сами не переключаются по таймеру, запросов нет.
+ */
+export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockState | null }) {
   const c = useCopy();
   const isMobile = useIsMobile();
-  const frozen = useRef(initial);
-  const [accounts, setAccounts] = useState<ZernioAccount[]>(() =>
+  const liveCtx = useZernioModuleLive();
+  const live = initial ? null : liveCtx;
+  const frozen = useRef<ZernioMockState | null>(initial);
+  const [mockAccounts, setAccounts] = useState<ZernioAccount[]>(() =>
     initial === "connected"
       ? MOCK_ACCOUNTS
       : initial === "success"
         ? [...MOCK_ACCOUNTS, mockNewAccount("instagram")]
         : [],
   );
+  const accounts: ZernioAccount[] = live ? live.accounts : mockAccounts;
   const [activeId, setActiveId] = useState<string | null>(() =>
     initial === "connected" || initial === "success" ? (MOCK_ACCOUNTS[0]?.id ?? null) : null,
   );
-  const [step, setStep] = useState<Step | null>(isFlowStep(initial) ? initial : null);
+  const [step, setStep] = useState<Step | null>(initial && isFlowStep(initial) ? initial : null);
   const [platform, setPlatform] = useState<ZernioPlatform>("instagram");
   const [pending, setPending] = useState<ZernioAccount | null>(null);
+  const [flowError, setFlowError] = useState<string | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [toDisconnect, setToDisconnect] = useState<ZernioAccount | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const baseline = useRef<Set<string>>(new Set());
+  const accountsRef = useRef(accounts);
+  accountsRef.current = accounts;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Ждём подтверждения: входим в новой вкладке, здесь раз в 3 секунды перечитываем аккаунты.
+  const liveRefresh = live?.refresh;
+  useEffect(() => {
+    if (!live || step !== "waiting" || !liveRefresh) return;
+    let ticks = 0;
+    const id = setInterval(() => {
+      ticks += 1;
+      if (ticks > 200) return clearInterval(id);
+      void liveRefresh().catch(() => undefined);
+    }, 3000);
+    return () => clearInterval(id);
+    // live меняется на каждый рендер кабинета, нужен только факт «боевой режим».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(live), step, liveRefresh]);
+
+  // Появился аккаунт, которого не было до входа: «Аккаунт подключён».
+  useEffect(() => {
+    if (!live || step !== "waiting") return;
+    const fresh = live.accounts.find((a) => !baseline.current.has(zernioAccountKey(a)));
+    if (fresh) {
+      setPending(fresh);
+      setPlatform(fresh.platform);
+      setStep("success");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live?.accounts, step]);
+
+  // Вернулись с входа в этой же вкладке (?ig=modules): успех или понятная ошибка.
+  const returned = live?.returned ?? null;
+  const returnError = live?.returnError ?? null;
+  const returnBusy = live?.busy ?? false;
+  useEffect(() => {
+    if (!returned || SHOWN_RETURNS.has(returned.token) || returnBusy) return;
+    SHOWN_RETURNS.add(returned.token);
+    setPlatform(returned.platform);
+    if (!returned.ok || returnError) {
+      setListError(returnError ?? c.connectError(PLATFORM_NAME[returned.platform]));
+      return;
+    }
+    setListError(null);
+    setPending({ id: "returned", platform: returned.platform, username: returned.username });
+    setStep("success");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returned, returnError, returnBusy]);
 
   useEffect(
     () => () => {
@@ -203,15 +285,55 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
   );
 
   const connected = accounts.length > 0;
+  const activeKey =
+    activeId && accounts.some((a) => a.id === activeId)
+      ? activeId
+      : (accounts.find((a) => a.primary)?.id ?? accounts[0]?.id ?? null);
 
-  const openPicker = () => setStep("picker");
+  /** «Открыть окно ещё раз»: тот же вход, без сброса того, что было до подключения. */
+  const reopenLive = async () => {
+    if (!live || platform === "youtube") return;
+    const another =
+      platform !== "facebook" && accountsRef.current.some((a) => a.platform === platform);
+    const res = await live.connect(platform, another);
+    if (!res.ok) setFlowError(res.error ?? c.connectError(PLATFORM_NAME[platform]));
+  };
+
+  const openPicker = () => {
+    setFlowError(null);
+    setStep("picker");
+  };
 
   const pick = (p: ZernioPlatform) => {
+    if (p === "youtube") return;
+    if (live && p !== "instagram" && live.locked[p]) {
+      setStep(null);
+      live.onUpgrade();
+      return;
+    }
     setPlatform(p);
+    setFlowError(null);
     setStep("explain");
   };
 
+  /** Боевой вход: новая вкладка открывается сразу по клику, дальше ждём аккаунт в списке. */
+  const proceedLive = async () => {
+    if (!live || platform === "youtube") return;
+    baseline.current = new Set(accountsRef.current.map(zernioAccountKey));
+    setFlowError(null);
+    const another =
+      platform !== "facebook" && accountsRef.current.some((a) => a.platform === platform);
+    const pr = live.connect(platform, another);
+    setStep("waiting");
+    const res = await pr;
+    if (!res.ok) {
+      setFlowError(res.error ?? c.connectError(PLATFORM_NAME[platform]));
+      setStep("explain");
+    }
+  };
+
   const proceed = () => {
+    if (live) return void proceedLive();
     // Макет: новое окно входа не открываем. Через пару секунд «подтверждение» приходит само.
     setStep("waiting");
     if (frozen.current === "waiting") return;
@@ -230,7 +352,9 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
   };
 
   const finish = () => {
-    const acc = pending ?? (frozen.current === "success" ? mockNewAccount(platform) : null);
+    const acc = live
+      ? null
+      : (pending ?? (frozen.current === "success" ? mockNewAccount(platform) : null));
     if (acc) {
       setAccounts((prev) =>
         prev.some((a) => a.platform === acc.platform && a.username === acc.username)
@@ -249,6 +373,25 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
     else setStep(null);
   };
 
+  const askDisconnect = (a: ZernioAccount) => {
+    if (!live) return disconnect(a.id);
+    setListError(null);
+    setToDisconnect(a);
+    setStep("disconnect");
+  };
+
+  const confirmDisconnect = async () => {
+    if (!live || !toDisconnect) return;
+    setDisconnecting(true);
+    const res = await live
+      .disconnect(toDisconnect as ZernioLiveAccount)
+      .catch(() => ({ ok: false as const, error: null }));
+    setDisconnecting(false);
+    setToDisconnect(null);
+    setStep(null);
+    if (!res.ok) setListError(res.error ?? c.disconnectError);
+  };
+
   const disconnect = (id: string) => {
     setAccounts((prev) => {
       const next = prev.filter((a) => a.id !== id);
@@ -259,6 +402,7 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
 
   // Успех: новый аккаунт (после «Продолжить» или для скрина ?mock=zernio-success).
   const successAccount: ZernioAccount = pending ?? mockNewAccount(platform);
+  const successHandle = live && !successAccount.username ? "" : handleOf(successAccount);
 
   const body: ReactNode = (
     <>
@@ -266,19 +410,34 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
         <div data-testid="zernio-step-picker">
           <FlowHeader title={c.pickerTitle} lead={c.pickerLead} mobile={isMobile} />
           <ul className="mt-4 space-y-2">
-            {PLATFORMS.map((p) => (
-              <li key={p}>
-                <button
-                  type="button"
-                  onClick={() => pick(p)}
-                  data-testid={`zernio-platform-${p}`}
-                  className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 text-left text-[15px] font-semibold hover:bg-muted dark:bg-muted dark:hover:bg-background"
-                >
-                  <AccountAvatar platform={p} />
-                  <span className="min-w-0 flex-1 truncate">{PLATFORM_NAME[p]}</span>
-                </button>
-              </li>
-            ))}
+            {PLATFORMS.map((p) => {
+              const soon = p === "youtube";
+              const byPlan = Boolean(
+                live && p !== "instagram" && p !== "youtube" && live.locked[p],
+              );
+              return (
+                <li key={p}>
+                  <button
+                    type="button"
+                    onClick={() => pick(p)}
+                    disabled={soon}
+                    data-testid={`zernio-platform-${p}`}
+                    className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-3 text-left text-[15px] font-semibold hover:bg-muted disabled:cursor-not-allowed disabled:opacity-60 dark:bg-muted dark:hover:bg-background"
+                  >
+                    <AccountAvatar platform={p} />
+                    <span className="min-w-0 flex-1 truncate">{PLATFORM_NAME[p]}</span>
+                    {(soon || byPlan) && (
+                      <span
+                        className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground dark:bg-background"
+                        data-testid={`zernio-platform-badge-${p}`}
+                      >
+                        {soon ? c.soon : c.byPlan}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
@@ -299,6 +458,15 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
             </span>
             <ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </div>
+          {flowError && (
+            <p
+              role="alert"
+              className="mt-3 text-[13px] leading-snug text-destructive"
+              data-testid="zernio-flow-error"
+            >
+              {flowError}
+            </p>
+          )}
           <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
               type="button"
@@ -340,6 +508,7 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <button
               type="button"
+              onClick={() => live && platform !== "youtube" && void reopenLive()}
               className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 text-[15px] font-semibold hover:bg-muted"
             >
               <ExternalLink className="size-4" aria-hidden="true" />
@@ -356,6 +525,37 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
         </div>
       )}
 
+      {step === "disconnect" && toDisconnect && (
+        <div data-testid="zernio-step-disconnect">
+          <FlowHeader
+            title={c.confirmTitle(handleOf(toDisconnect))}
+            lead={c.confirmText}
+            mobile={isMobile}
+          />
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => {
+                setToDisconnect(null);
+                setStep(null);
+              }}
+              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl border border-border px-4 text-[15px] font-semibold hover:bg-muted"
+            >
+              {c.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={disconnecting}
+              onClick={() => void confirmDisconnect()}
+              data-testid="zernio-disconnect-confirm"
+              className="inline-flex h-11 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+            >
+              {c.confirmYes}
+            </button>
+          </div>
+        </div>
+      )}
+
       {step === "success" && (
         <div data-testid="zernio-step-success" role="status" aria-live="polite">
           <div className="flex justify-center">
@@ -365,7 +565,7 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
           </div>
           <FlowHeader
             title={c.successTitle}
-            lead={c.successText(handleOf(successAccount), PLATFORM_NAME[successAccount.platform])}
+            lead={c.successText(successHandle, PLATFORM_NAME[successAccount.platform])}
             mobile={isMobile}
             center
           />
@@ -438,11 +638,11 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
               </button>
             </li>
             {accounts.map((a) => {
-              const on = a.id === activeId;
+              const on = a.id === activeKey;
               const h = handleOf(a);
               return (
                 <li
-                  key={a.id}
+                  key={`${a.platform}:${a.id}`}
                   className={`flex min-h-12 min-w-0 items-center gap-1 border-t border-border pr-2 ${on ? "bg-muted" : ""}`}
                   data-testid="zernio-account-row"
                   data-active={on ? "true" : undefined}
@@ -465,7 +665,7 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => disconnect(a.id)}
+                    onClick={() => askDisconnect(a)}
                     data-testid="zernio-disconnect"
                     className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-lg px-2 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
@@ -475,6 +675,15 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
               );
             })}
           </ul>
+          {listError && (
+            <p
+              role="alert"
+              className="mt-2 text-[13px] leading-snug text-destructive"
+              data-testid="zernio-list-error"
+            >
+              {listError}
+            </p>
+          )}
         </div>
       ) : (
         <div className="mt-auto min-w-0 pt-4">
@@ -486,6 +695,15 @@ export function ZernioConnectCard({ initial }: { initial: ZernioMockState }) {
           >
             {c.connectAccount}
           </button>
+          {listError && (
+            <p
+              role="alert"
+              className="mt-2 text-[13px] leading-snug text-destructive"
+              data-testid="zernio-list-error"
+            >
+              {listError}
+            </p>
+          )}
         </div>
       )}
 

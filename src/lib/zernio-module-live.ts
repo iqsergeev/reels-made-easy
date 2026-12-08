@@ -1,0 +1,88 @@
+import { createContext, useContext } from "react";
+
+/**
+ * Модуль Zernio в «Модули» (для всех пользователей): связь карточки модуля с уже существующим
+ * подключением соцсетей кабинета (social_accounts + profiles, startInstagramConnect, disconnectSocial).
+ * Кабинет отдаёт список аккаунтов и обработчики, карточка ничего не хранит сама.
+ */
+export type ZernioLivePlatform = "instagram" | "tiktok" | "facebook";
+
+export type ZernioLiveAccount = {
+  /** id аккаунта; у основного аккаунта без записи в social_accounts и у Facebook - "legacy:<сеть>". */
+  id: string;
+  platform: ZernioLivePlatform;
+  username: string;
+  /** Основной аккаунт сети. */
+  primary: boolean;
+};
+
+export type ZernioLiveResult = { ok: true } | { ok: false; error: string | null };
+
+export type ZernioModuleLive = {
+  accounts: ZernioLiveAccount[];
+  /** Открыть вход в соцсеть в новой вкладке (тот же поток, что в «Социальных сетях»). Ошибка - текст для клиента. */
+  connect: (platform: ZernioLivePlatform, another: boolean) => Promise<ZernioLiveResult>;
+  /** «Отключить» - серверная функция отключения из «Социальных сетей». */
+  disconnect: (account: ZernioLiveAccount) => Promise<ZernioLiveResult>;
+  /** Перечитать подключённые аккаунты (опрос после входа в новой вкладке). */
+  refresh: () => Promise<void>;
+  /** TikTok и Facebook подключаются по подписке - без неё ведём в оформление. */
+  locked: Partial<Record<ZernioLivePlatform, boolean>>;
+  onUpgrade: () => void;
+  /** Возврат из входа (?ig=modules) в этой вкладке: чем закончился. */
+  returned: { platform: ZernioLivePlatform; username: string; ok: boolean; token: object } | null;
+  returnError: string | null;
+  busy: boolean;
+};
+
+export const ZernioModuleLiveContext = createContext<ZernioModuleLive | null>(null);
+
+export function useZernioModuleLive(): ZernioModuleLive | null {
+  return useContext(ZernioModuleLiveContext);
+}
+
+type LinkItem = { id: string; platform: string; username: string; primary: boolean };
+
+/** Все подключённые аккаунты: social_accounts плюс основные из профиля, если их там ещё нет. */
+export function buildZernioLiveAccounts(
+  socialAccounts: LinkItem[],
+  primary: {
+    instagram?: { username: string } | null;
+    tiktok?: { username: string } | null;
+    facebook?: { pageName: string } | null;
+  },
+): ZernioLiveAccount[] {
+  const list: ZernioLiveAccount[] = socialAccounts
+    .filter((a) => a.platform === "instagram" || a.platform === "tiktok")
+    .map((a) => ({
+      id: a.id,
+      platform: a.platform as ZernioLivePlatform,
+      username: a.username,
+      primary: a.primary,
+    }));
+  for (const platform of ["instagram", "tiktok"] as const) {
+    const p = primary[platform];
+    if (!p) continue;
+    const name = p.username.trim().toLowerCase();
+    if (
+      list.some(
+        (a) => a.platform === platform && (a.primary || a.username.trim().toLowerCase() === name),
+      )
+    )
+      continue;
+    list.unshift({ id: `legacy:${platform}`, platform, username: p.username, primary: true });
+  }
+  if (primary.facebook) {
+    list.push({
+      id: "legacy:facebook",
+      platform: "facebook",
+      username: primary.facebook.pageName,
+      primary: true,
+    });
+  }
+  return list;
+}
+
+export function zernioAccountKey(a: { platform: string; id: string }): string {
+  return `${a.platform}:${a.id}`;
+}
