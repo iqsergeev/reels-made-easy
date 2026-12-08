@@ -1303,3 +1303,24 @@ export function clarifyReply(args: {
   const m = cleanText(args.modelReply ?? "", 200);
   return m || fixed;
 }
+
+/**
+ * Реакция OKI над следующим вопросом (1.356). Когда интервью идёт дальше, реакция - одна короткая фраза
+ * без вопроса, чтобы спрашивал только следующий нумерованный вопрос. Когда остаёмся на теме с уточнением,
+ * единственный вопрос - само уточнение. Поэтому из реакции убираем вопросительные предложения.
+ * Если после этого ничего не осталось - короткая нейтральная реакция.
+ */
+export function reactionOnly(reply: string, lang: "ru" | "en" = "ru", neutral = true): string {
+  const text = cleanText(reply, 300);
+  if (!text) return "";
+  const neutralAck = neutral ? (lang === "en" ? "Got it." : "Понял.") : "";
+  const sentences = text.match(/[^.!?…]+(?:[.!?…]+|$)/g) ?? [text];
+  const kept = sentences
+    .map((x) => x.trim())
+    .filter((x) => x && !x.includes("?"));
+  const first = kept[0] ?? "";
+  // «Идём дальше:» в конце без вопроса - тоже лишнее, следующий вопрос и так ниже.
+  const cleaned = first.replace(/[\s,:-]*(идём|идем|давай|переходим)\s+дальше\s*[:.]?\s*$/i, "").trim();
+  if (!cleaned) return neutralAck;
+  return sanitizeDashes(/[.!…]$/.test(cleaned) ? cleaned : `${cleaned}.`);
+}
