@@ -85,6 +85,21 @@ export async function loadAuthorRow(
   }
 }
 
+/** Сколько подложек у человека (user_backings). null - не удалось посчитать. */
+export async function countUserBackings(userId: string): Promise<number | null> {
+  try {
+    const db = await admin();
+    const { count, error } = await db
+      .from("user_backings")
+      .select("object_path", { count: "exact", head: true })
+      .eq("user_id", userId);
+    if (error) return null;
+    return count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveAuthorRow(userId: string, patch: Partial<AuthorRow>): Promise<boolean> {
   const db = await admin();
   const { error } = await db

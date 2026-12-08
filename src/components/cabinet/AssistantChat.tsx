@@ -28,6 +28,15 @@ import {
   type ProactiveChip,
   type ProactiveHint,
 } from "@/lib/chat-proactive";
+import {
+  BACKINGS_NUDGE_RU,
+  BACKINGS_NUDGE_SECTION,
+  EMPTY_NUDGE_MEMORY,
+  nudgeStorageKey,
+  parseNudgeMemory,
+  shouldShowBackingsNudge,
+  type BackingsNudgeMemory,
+} from "@/lib/backings-nudge";
 import { fallbackHelpText, type HelpAnswer } from "@/lib/cabinet-help";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { ChatSectionText } from "./ChatSectionText";
@@ -287,6 +296,9 @@ export function AssistantChat({
   /** Приглашение OKI и проактивная подсказка уже решили, показываться ли: только потом можно мягко говорить про платное. */
   const [okiReady, setOkiReady] = useState(false);
   const [hintReady, setHintReady] = useState(false);
+  /** Мягкое напоминание про подложки: распаковка пройдена больше суток назад, подложек нет (1.336). */
+  const [nudge, setNudge] = useState(false);
+  const nudgeMemRef = useRef<{ key: string; mem: BackingsNudgeMemory } | null>(null);
   useEffect(() => {
     if (initialTurns) return;
     let alive = true;
@@ -333,6 +345,27 @@ export function AssistantChat({
       hintMemRef.current = { key, mem: res.memory };
       saveHintMemory(key, res.memory);
       setHint(res.hint);
+      // Напоминание про подложки: показываем, только если сейчас нет другой проактивной подсказки.
+      if (!res.hint) {
+        const nKey = nudgeStorageKey(state.userId);
+        let nMem: BackingsNudgeMemory = EMPTY_NUDGE_MEMORY;
+        try {
+          nMem = parseNudgeMemory(window.localStorage.getItem(nKey));
+        } catch {
+          // Приватный режим без localStorage - память только на эту вкладку.
+        }
+        const show = shouldShowBackingsNudge(
+          { unpackConfirmedAt: state.unpackConfirmedAt ?? null, backings: state.facts.backings },
+          nMem,
+          Date.now(),
+        );
+        if (show) nMem = { ...nMem, lastShownAt: Date.now() };
+        nudgeMemRef.current = { key: nKey, mem: nMem };
+        if (show) saveNudgeMemory(nKey, nMem);
+        setNudge(show);
+      } else {
+        setNudge(false);
+      }
     };
     if (initialProactive !== undefined) apply(initialProactive);
     else
@@ -348,6 +381,16 @@ export function AssistantChat({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const closeNudge = (dismissed: boolean) => {
+    const cur = nudgeMemRef.current;
+    if (cur && dismissed) {
+      const mem = { ...cur.mem, dismissedAt: Date.now() };
+      nudgeMemRef.current = { key: cur.key, mem };
+      saveNudgeMemory(cur.key, mem);
+    }
+    setNudge(false);
+  };
 
   const closeHint = () => {
     const cur = hintMemRef.current;
@@ -790,6 +833,15 @@ export function AssistantChat({
                     {S.chipCalendar}
                   </button>
                 </div>
+                {/* Мягко ведём по порядку: сначала распаковка, потом подложки (1.336). Только пока распаковка не пройдена. */}
+                {oki && (
+                  <p
+                    className="max-w-[520px] text-balance text-[14px] leading-snug text-muted-foreground"
+                    data-testid="assistant-start-path"
+                  >
+                    {S.pathHint}
+                  </p>
+                )}
                 {plan === "demo" && (
                   <div
                     data-testid="assistant-start-plan"
@@ -837,8 +889,8 @@ export function AssistantChat({
                   />
                   <div className={cn(bubble, "chat-bot-bubble text-foreground")}>
                     {oki.started
-                      ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я начну писать хуки и сценарии прямо под тебя."
-                      : "Если захочешь, познакомимся: я задам 7 простых вопросов о тебе и твоих клиентах, а потом напишу хуки и сценарии роликов под тебя."}
+                      ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Цехе»: на них собираются ролики."
+                      : "Если захочешь, познакомимся: сначала распаковка - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Цехе». Так ролики получаются под тебя."}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-2 pl-10">
@@ -996,12 +1048,60 @@ export function AssistantChat({
                 </div>
               </div>
             )}
+            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.336). */}
+            {nudge && !hint && !oki && !turns.some((x) => x.pending) && (
+              <div className="space-y-2" data-testid="assistant-backings-nudge">
+                <div className="flex min-w-0 items-end gap-2">
+                  <img
+                    src={OKI_AVATAR}
+                    alt="OKI"
+                    width={32}
+                    height={32}
+                    className="size-8 shrink-0 rounded-full border border-border object-cover"
+                  />
+                  <div className={cn(bubble, "chat-bot-bubble min-w-0 text-foreground")}>
+                    {BACKINGS_NUDGE_RU.text}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => closeNudge(true)}
+                    aria-label={BACKINGS_NUDGE_RU.dismiss}
+                    title={BACKINGS_NUDGE_RU.dismiss}
+                    data-testid="assistant-backings-nudge-dismiss"
+                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2 pl-10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeNudge(false);
+                      onOpenSection?.(BACKINGS_NUDGE_SECTION);
+                    }}
+                    data-testid="assistant-backings-nudge-add"
+                    className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+                  >
+                    {BACKINGS_NUDGE_RU.add}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => closeNudge(true)}
+                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    {BACKINGS_NUDGE_RU.later}
+                  </button>
+                </div>
+              </div>
+            )}
             {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
             {!initialTurns &&
               okiReady &&
               hintReady &&
               !oki &&
               !hint &&
+              !nudge &&
               !turns.some((x) => x.pending) && (
                 <OkiSalesCard
                   point="chat"
@@ -1014,6 +1114,7 @@ export function AssistantChat({
               hintReady &&
               !oki &&
               !hint &&
+              !nudge &&
               !turns.some((x) => x.pending) && (
                 <OkiFeedbackCard point="chat" section={lastVisitedSection()} />
               )}
@@ -1032,6 +1133,14 @@ export function AssistantChat({
       <OkiVoiceBar />
     </div>
   );
+}
+
+function saveNudgeMemory(key: string, mem: BackingsNudgeMemory) {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(mem));
+  } catch {
+    // Нет localStorage - не страшно, напоминание просто не запомнится.
+  }
 }
 
 function saveHintMemory(key: string, mem: HintMemory) {
