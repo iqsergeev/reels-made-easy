@@ -58,13 +58,24 @@ describe("звуки начала и конца голосового режим�
     }
   });
 
-  it("звук выключен в настройках OKI: ни стартовый, ни конечный не играют", async () => {
+  it("переключатель «Звук» выключен: сигналы начала и конца всё равно играют", async () => {
+    localStorage.setItem(AUTOPLAY_KEY, "0");
     const sfx = await load();
     sfx.playOkiStartSfx();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(started).toHaveLength(1);
+    expect(sfx.okiStartSfxRemainingMs()).toBeGreaterThan(300);
+    started.length = 0;
     sfx.playOkiEndSfx();
     await new Promise((r) => setTimeout(r, 10));
-    expect(started).toHaveLength(0);
-    expect(sfx.okiStartSfxRemainingMs()).toBe(0);
+    expect(started).toHaveLength(1);
+  });
+
+  it("настройки «Звук» нет вовсе: сигналы играют", async () => {
+    const sfx = await load();
+    sfx.playOkiStartSfx();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(started).toHaveLength(1);
   });
 
   it("звук включён: стартовый играет и держит микрофон выключенным около 0,46 с", async () => {
