@@ -248,8 +248,14 @@
    На телефоне блок ровно 100svh без внутренней прокрутки: что выше экрана - сжимает LandingSlides (zoom).
    Подвал без snap - идёт следом за финальным блоком. */
 html[data-landing] {
-  scroll-snap-type: y mandatory;
+  scroll-snap-type: y proximity;
   scroll-behavior: auto;
+}
+.cinematic-site > #buy {
+  scroll-snap-align: start;
+}
+.cinematic-site > footer {
+  scroll-snap-align: none;
 }
 .cinematic-site > [data-landing-slide] {
   scroll-snap-align: start;
@@ -260,25 +266,6 @@ html[data-landing] {
   border-top: 0;
 }
 /* Герой: в тёмной теме как раньше - светлый текст, в светлой теме как стартовый экран «Чата». */
-:root:not([data-theme="light"]) .cinematic-hero {
-  --foreground: oklch(0.97 0.004 80);
-  --muted-foreground: oklch(0.84 0.007 260);
-  color: var(--foreground);
-}
-:root:not([data-theme="light"]) .cinematic-hero::before {
-  background-image: radial-gradient(circle, rgb(255 255 255 / 0.16) 1px, transparent 1.3px);
-}
-:root:not([data-theme="light"]) .cinematic-hero::after {
-  background: linear-gradient(to bottom, transparent 0%, rgb(255 255 255 / 0.07) 100%);
-}
-:root:not([data-theme="light"]) .cinematic-hero [data-testid="assistant-glow"] {
-  background: radial-gradient(
-    ellipse 60% 52% at 50% 46%,
-    rgb(255 255 255 / 0.15) 0%,
-    rgb(255 255 255 / 0.08) 40%,
-    transparent 100%
-  );
-}
 .cinematic-site > [data-landing-slide]:not(.cinematic-hero):not(.assembly-screen):not(.cabinet-tour) {
   padding-top: calc(var(--landing-header-height) + 0.75rem);
   padding-bottom: calc(var(--landing-cta-height) + 0.75rem);
@@ -620,6 +607,26 @@ html[data-landing] {
 .cinematic-site .rounded-2xl,
 .cinematic-site .rounded-xl,
 .cinematic-site .rounded-\[2rem\] { border-radius: 8px; }
+/* Герой: в тёмной теме светлый текст, в светлой теме как стартовый экран «Чата». */
+:root:not([data-theme="light"]) .cinematic-hero {
+  --foreground: oklch(0.97 0.004 80);
+  --muted-foreground: oklch(0.84 0.007 260);
+  color: var(--foreground);
+}
+:root:not([data-theme="light"]) .cinematic-hero::before {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.16) 1px, transparent 1.3px);
+}
+:root:not([data-theme="light"]) .cinematic-hero::after {
+  background: linear-gradient(to bottom, transparent 0%, rgb(255 255 255 / 0.07) 100%);
+}
+:root:not([data-theme="light"]) .cinematic-hero [data-testid="assistant-glow"] {
+  background: radial-gradient(
+    ellipse 60% 52% at 50% 46%,
+    rgb(255 255 255 / 0.15) 0%,
+    rgb(255 255 255 / 0.08) 40%,
+    transparent 100%
+  );
+}
 .cinematic-site .eyebrow { color: var(--brand); }
 @keyframes hero-autopilot-on {
   from { translate: 0 0; }

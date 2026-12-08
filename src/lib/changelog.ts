@@ -21,10 +21,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-08",
     bullets: {
       ru: [
-        "Лендинг теперь листается как презентация: сбоку полоски-индикаторы, пробел переходит к следующему блоку, на телефоне один блок - один экран. Первый экран получил ту же подложку, что у стартового экрана «Чата»",
+        "Главная страница теперь листается по блокам: сбоку полоски-индикаторы, пробел переходит к следующему блоку, на телефоне один блок - один экран. Первый экран получил ту же подложку, что у стартового экрана «Чата»",
       ],
       en: [
-        "The landing page now flips like a presentation: side indicator bars, Space jumps to the next section, and on a phone one section is one screen. The first screen uses the same background as the Chat start screen",
+        "The home page now flips block by block: side indicator bars, Space jumps to the next section, and on a phone one section is one screen. The first screen uses the same background as the Chat start screen",
       ],
     },
   },
