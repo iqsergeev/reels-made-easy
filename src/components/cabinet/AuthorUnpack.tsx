@@ -12,14 +12,7 @@ import { PlanLimitCard } from "./PlanLimitCard";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowUp,
-  Check,
-  LoaderCircle,
-  Lock,
-  Pencil,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowUp, Check, LoaderCircle, Lock, Pencil, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import {
@@ -345,9 +338,7 @@ export function AuthorUnpack({
   const makeKit = useServerFn(generateAuthorKit);
 
   const [state, setState] = useState<AuthorUnpackState | null>(null);
-  const [busy, setBusy] = useState<
-    null | "answer" | "build" | "confirm" | "start" | "kit"
-  >(null);
+  const [busy, setBusy] = useState<null | "answer" | "build" | "confirm" | "start" | "kit">(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [pendingAnswer, setPendingAnswer] = useState("");
@@ -436,7 +427,7 @@ export function AuthorUnpack({
   }, [state, busy, lang, run, start, chosen]);
 
   // Экспресс закончен: профиль-черновик сохранён, сразу пишем хуки-заголовки, текст на подложку и призыв (один раз за заход).
-  // Готовые сценарии роликов экспресс не выдаёт, они в полной распаковке.
+  // Экспресс сразу пишет хуки-заголовки, текст на подложку и призыв; готовые ролики собираются в «Цехе».
   useEffect(() => {
     if (!state?.available || !state.draft || state.status !== "confirmed") return;
     if (state.kit || busy || generateTried.current) return;
@@ -960,12 +951,12 @@ export function AuthorUnpack({
           <UnpackExtraSettings mode="extra" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
         )}
 
-        {/* После профиля - переход в «Цех»: там на подложках пишутся сценарии и собираются ролики. */}
+        {/* После профиля - переход в «Цех»: там на подложках пишутся тексты и собираются ролики. */}
         {state?.available && state.status === "confirmed" && !editing && (
           <NextInStudio t={t} backings={state.backings} onOpenStudio={onOpenStudio} />
         )}
 
-        {/* Мягкая продажа платной: после подтверждённого профиля, потом после 5 сценариев (один и тот же блок). */}
+        {/* Мягкая продажа платной: после подтверждённого профиля. */}
         {state?.available && state.status === "confirmed" && !editing && (
           <OkiSalesCard
             key="oki-sales"
@@ -974,13 +965,9 @@ export function AuthorUnpack({
             onOpenSubscription={onOpenSubscription}
           />
         )}
-        {/* Вопрос про обратную связь: после профиля и после сценариев; одна инициатива OKI за сессию (с продажей). */}
+        {/* Вопрос про обратную связь: после профиля; одна инициатива OKI за сессию (с продажей). */}
         {state?.available && state.status === "confirmed" && !editing && (
-          <OkiFeedbackCard
-            key="oki-feedback"
-            className="mt-6"
-            point="unpack"
-          />
+          <OkiFeedbackCard key="oki-feedback" className="mt-6" point="unpack" />
         )}
       </div>
       {interviewing && (
@@ -1118,7 +1105,11 @@ function NextInStudio({
   if (!onOpenStudio) return null;
   const none = backings === 0;
   return (
-    <section className={cn(card, "mt-5 space-y-3")} data-testid="unpack-next-studio" data-backings={none ? "none" : "some"}>
+    <section
+      className={cn(card, "mt-5 space-y-3")}
+      data-testid="unpack-next-studio"
+      data-backings={none ? "none" : backings === null ? "unknown" : "some"}
+    >
       <h2 className="text-[22px] font-semibold leading-tight">{t.nextTitle}</h2>
       <p className="text-[15px] leading-snug">
         {none ? t.nextNoBackings : backings === null ? t.nextUnknown : t.nextHasBackings}

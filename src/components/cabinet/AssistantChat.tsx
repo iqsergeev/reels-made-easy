@@ -845,6 +845,18 @@ export function AssistantChat({
                     {S.pathHint}
                   </p>
                 )}
+                {/* Стартовый экран занимает весь экран, поэтому напоминание про подложки показываем прямо в нём (1.336). */}
+                {nudge && !hint && !oki && (
+                  <div className="w-full min-w-0 max-w-[560px] text-left">
+                    <BackingsNudgeCard
+                      onAdd={() => {
+                        closeNudge(false);
+                        onOpenSection?.(BACKINGS_NUDGE_SECTION);
+                      }}
+                      onClose={() => closeNudge(true)}
+                    />
+                  </div>
+                )}
                 {plan === "demo" && (
                   <div
                     data-testid="assistant-start-plan"
@@ -1051,52 +1063,15 @@ export function AssistantChat({
                 </div>
               </div>
             )}
-            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.336). */}
-            {nudge && !hint && !oki && !turns.some((x) => x.pending) && (
-              <div className="space-y-2" data-testid="assistant-backings-nudge">
-                <div className="flex min-w-0 items-end gap-2">
-                  <img
-                    src={OKI_AVATAR}
-                    alt="OKI"
-                    width={32}
-                    height={32}
-                    className="size-8 shrink-0 rounded-full border border-border object-cover"
-                  />
-                  <div className={cn(bubble, "chat-bot-bubble min-w-0 text-foreground")}>
-                    {BACKINGS_NUDGE_RU.text}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => closeNudge(true)}
-                    aria-label={BACKINGS_NUDGE_RU.dismiss}
-                    title={BACKINGS_NUDGE_RU.dismiss}
-                    data-testid="assistant-backings-nudge-dismiss"
-                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <div className="flex min-w-0 flex-wrap gap-2 pl-10">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      closeNudge(false);
-                      onOpenSection?.(BACKINGS_NUDGE_SECTION);
-                    }}
-                    data-testid="assistant-backings-nudge-add"
-                    className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
-                  >
-                    {BACKINGS_NUDGE_RU.add}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => closeNudge(true)}
-                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    {BACKINGS_NUDGE_RU.later}
-                  </button>
-                </div>
-              </div>
+            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.336). На стартовом экране оно стоит внутри стартового блока. */}
+            {!empty && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
+              <BackingsNudgeCard
+                onAdd={() => {
+                  closeNudge(false);
+                  onOpenSection?.(BACKINGS_NUDGE_SECTION);
+                }}
+                onClose={() => closeNudge(true)}
+              />
             )}
             {/* Мягкая продажа платной: только после подтверждённого профиля, не вместе с другой подсказкой, не чаще раза в сутки. */}
             {!initialTurns &&
@@ -1134,6 +1109,53 @@ export function AssistantChat({
         </div>
       )}
       <OkiVoiceBar />
+    </div>
+  );
+}
+
+/** Мягкое напоминание про подложки (1.336): на стартовом экране «Чата» и в ленте разговора. */
+function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () => void }) {
+  return (
+    <div className="space-y-2" data-testid="assistant-backings-nudge">
+      <div className="flex min-w-0 items-end gap-2">
+        <img
+          src={OKI_AVATAR}
+          alt="OKI"
+          width={32}
+          height={32}
+          className="size-8 shrink-0 rounded-full border border-border object-cover"
+        />
+        <div className={cn(bubble, "chat-bot-bubble min-w-0 text-foreground")}>
+          {BACKINGS_NUDGE_RU.text}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={BACKINGS_NUDGE_RU.dismiss}
+          title={BACKINGS_NUDGE_RU.dismiss}
+          data-testid="assistant-backings-nudge-dismiss"
+          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="size-4" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="flex min-w-0 flex-wrap gap-2 pl-10">
+        <button
+          type="button"
+          onClick={onAdd}
+          data-testid="assistant-backings-nudge-add"
+          className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
+        >
+          {BACKINGS_NUDGE_RU.add}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+        >
+          {BACKINGS_NUDGE_RU.later}
+        </button>
+      </div>
     </div>
   );
 }
