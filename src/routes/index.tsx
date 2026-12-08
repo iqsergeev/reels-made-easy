@@ -139,23 +139,6 @@ function Landing() {
         <AssemblyDemo />
       </section>
 
-      <div className="landing-loan-cta px-5 py-8 text-center" data-landing-slide="cta">
-        <Button asChild variant="hero" className={landingCtaClass}>
-          <Link to="/register">{c.grabMagic}</Link>
-        </Button>
-      </div>
-
-      {/* Marquee */}
-      <div className="landing-loan-marquee overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground" data-landing-slide="marquee" data-landing-loan="marquee">
-        <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
-          {Array.from({ length: 16 }).map((_, i) => (
-            <span key={i}>
-              {c.codeWord} <b className="text-brand">{c.codeValue}</b>
-            </span>
-          ))}
-        </div>
-      </div>
-
       {/* Gallery */}
       <section className="gallery-wall relative isolate overflow-hidden px-5 py-16 text-center" data-landing-slide="gallery">
         <div
@@ -165,6 +148,11 @@ function Landing() {
           style={{ backgroundImage: `url(${mosaic.url})` }}
         />
         <div aria-hidden="true" data-landing-loan="bg" className="absolute inset-0 -z-10 bg-ink/70" />
+        <div className="relative mb-6 text-center">
+          <Button asChild variant="hero" className={landingCtaClass}>
+            <Link to="/register">{c.grabMagic}</Link>
+          </Button>
+        </div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">
           {c.galleryEyebrow}
         </p>
@@ -228,6 +216,16 @@ function Landing() {
               />
             </LandingMedia>
           ))}
+        </div>
+        {/* Marquee */}
+        <div className="relative -mx-5 mt-6 overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">
+          <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
+            {Array.from({ length: 16 }).map((_, i) => (
+              <span key={i}>
+                {c.codeWord} <b className="text-brand">{c.codeValue}</b>
+              </span>
+            ))}
+          </div>
         </div>
       </section>
 

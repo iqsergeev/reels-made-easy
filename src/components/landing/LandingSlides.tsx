@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const SLIDE_SELECTOR = "[data-landing-slide]";
 const MIN_SCALE = 0.45;
 const PHONE = "(max-width: 639px)";
-/** Кнопка и полоса с кодовым словом - части соседних блоков, а не отдельные слайды на телефоне. */
 
 function prefersReducedMotion() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function"
@@ -33,17 +32,14 @@ function isPhone() {
   return typeof window !== "undefined" && window.matchMedia(PHONE).matches;
 }
 
-/** Слайды, между которыми листают: на телефоне кнопка и полоса с кодовым словом - части соседних блоков. */
 function navSlides(): HTMLElement[] {
-  const phone = isPhone();
-  return allSlides().filter((el) => !(phone && PHONE_PARTS.has(kindOf(el))));
+  return allSlides();
 }
-const PHONE_PARTS = new Set(["cta", "marquee"]);
 
 
 const INNER_SELECTOR = ".landing-slide-inner";
 
-const DISPLAY_CLASSES = ["flex", "grid", "hidden", "contents", "inline-flex", "inline-grid"];
+const DISPLAY_CLASSES = ["hidden", "contents"];
 
 /** Содержимое блока - один внутренний контейнер на всю ширину, его можно сжать и растянуть обратно. */
 function ensureInner(slide: HTMLElement): HTMLElement {
@@ -86,10 +82,7 @@ function fitSlide(slide: HTMLElement) {
   const cs = getComputedStyle(slide);
   const padTop = parseFloat(cs.paddingTop) || 0;
   const padBottom = parseFloat(cs.paddingBottom) || 0;
-  let room = slide.clientHeight - padTop - padBottom;
-  // Полоса с кодовым словом внизу галереи занимает место - не залезаем под неё.
-  const loan = slide.parentElement?.querySelector<HTMLElement>(":scope > [data-landing-loan='marquee']");
-  if (loan && kindOf(slide) === "gallery" && isPhone()) room -= loan.getBoundingClientRect().height + 12;
+  const room = slide.clientHeight - padTop - padBottom;
   if (room <= 0) return;
   let s = 1;
   while (s > MIN_SCALE) {
@@ -218,7 +211,7 @@ export function LandingSlides() {
       const phone = isPhone();
       for (const slide of allSlides()) {
         const kind = kindOf(slide);
-        if (!phone || kind === "hero" || kind === "assembly" || kind === "tour" || PHONE_PARTS.has(kind)) {
+        if (!phone || kind === "hero" || kind === "assembly" || kind === "tour") {
           clearFit(slide);
           continue;
         }

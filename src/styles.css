@@ -288,28 +288,6 @@ html[data-landing] {
 .cinematic-site > [data-landing-slide] > * {
   max-width: 100%;
 }
-/* Телефон: отдельная кнопка после сборки - внизу экрана сборки, полоса с кодовым словом - внизу экрана галереи
-   (подтянуты отрицательным отступом снизу, поэтому не добавляют высоты и не сдвигают соседей).
-   На компьютере - как было, подряд. */
-@media (max-width: 639px) {
-  .landing-grid > .landing-loan-cta,
-  .landing-grid > .landing-loan-marquee {
-    scroll-snap-align: none;
-    min-height: 0;
-    height: auto;
-    max-height: none;
-    position: relative;
-    z-index: 3;
-  }
-  .landing-grid > .landing-loan-cta {
-    margin-bottom: calc(-1 * var(--loan-cta-h, 0px));
-    top: calc(-1 * (var(--landing-cta-height) + 1.5rem));
-  }
-  .landing-grid > .landing-loan-marquee {
-    margin-bottom: calc(-1 * var(--loan-marquee-h, 0px));
-    top: calc(100svh - 100% - var(--landing-cta-height) - 0.75rem);
-  }
-}
 /* Полоски-индикаторы сбоку: текущий блок длиннее и ярче, каждая полоска - кнопка перехода. */
 .landing-dots {
   position: fixed;
@@ -946,6 +924,21 @@ html[data-landing] {
 .oki-scene-desktop {
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22%);
   mask-image: linear-gradient(to right, transparent 0%, #000 22%);
+}
+/* Телефон: контейнер с содержимым блока не сжимается по высоте (иначе overflow-hidden схлопывает его) и не дублирует отступы блока. */
+.landing-slide-inner {
+  flex: none;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+/* Телефон: картинка OKI в одном экране с текстом - ниже, чем в обычной вёрстке. */
+@media (max-width: 639px) {
+  [data-landing-slide="oki"] .oki-scene-mobile {
+    aspect-ratio: 1 / 1;
+    object-position: center 25%;
+  }
 }
 .oki-scene-mobile {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
