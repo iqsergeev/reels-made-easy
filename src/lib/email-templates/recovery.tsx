@@ -1,36 +1,23 @@
-import * as React from 'react'
-import { Button, Heading, Text } from '@react-email/components'
-import {
-  AuthEmailLayout,
-  authButtonStyle,
-  authFooterStyle,
-  authHeadingStyle,
-  authTextStyle,
-} from './auth-email-layout'
+import { BrandEmail, EmailBody } from "./brand";
 
 interface RecoveryEmailProps {
-  siteName: string
-  confirmationUrl: string
+  siteName: string;
+  confirmationUrl: string;
 }
 
-export const RecoveryEmail = ({
-  siteName,
-  confirmationUrl,
-}: RecoveryEmailProps) => (
-  <AuthEmailLayout preview={`Reset your password for ${siteName}`}>
-    <Heading style={authHeadingStyle}>Reset your password</Heading>
-    <Text style={authTextStyle}>
-      We received a request to reset your password for {siteName}. Click the button below to
-      choose a new password.
-    </Text>
-    <Button className="dm-btn" style={authButtonStyle} href={confirmationUrl}>
-      Reset Password
-    </Button>
-    <Text style={authFooterStyle}>
-      If you didn't request a password reset, you can safely ignore this email. Your password will
-      not be changed.
-    </Text>
-  </AuthEmailLayout>
-)
+export const RecoveryEmail = ({ confirmationUrl }: RecoveryEmailProps) => (
+  <BrandEmail
+    preview="Сброс пароля - xReels"
+    title="Сброс пароля"
+    buttonLabel="Сбросить пароль"
+    href={confirmationUrl}
+    ignore="Если ты этого не просил, просто пропусти это письмо. Пароль останется прежним."
+  >
+    <EmailBody>
+      Мы получили запрос на сброс пароля в xReels. Нажми кнопку ниже и придумай новый пароль. Ссылка
+      одноразовая и скоро перестанет работать.
+    </EmailBody>
+  </BrandEmail>
+);
 
-export default RecoveryEmail
+export default RecoveryEmail;
