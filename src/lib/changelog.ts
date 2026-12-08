@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.349",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Исправлена ошибка: при подключённых соцсетях кабинет мог не открываться на экране «Что-то пошло не так»",
+      ],
+      en: [
+        "Fixed a bug: with connected social accounts the cabinet could show a generic error screen instead of opening",
+      ],
+    },
+  },
+  {
     version: "1.348",
     date: "2026-12-08",
     bullets: {
