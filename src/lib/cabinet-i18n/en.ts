@@ -2122,7 +2122,7 @@ export const en: CabinetDict = {
     buildSending: "Sending to build…",
     buildPick: "First tick clips in step 1",
     buildNote: "Reels will show up below, in «Reels in the workshop».",
-    makeDrafts: "Make drafts",
+    makeDrafts: "Generate hooks",
     buildNoteReview:
       "Drafts come first: fix the on-video text and the description, then press «Approve and build».",
     buildNoteAuto:

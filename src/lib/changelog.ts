@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.345",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "В «Цехе» кнопка «Собрать предварительно ролики» (в том числе в сценарном режиме) теперь называется «Сгенерировать хуки»",
+      ],
+      en: [
+        "In the Workshop the «Make drafts» button (including story mode) is now called «Generate hooks»",
+      ],
+    },
+  },
+  {
     version: "1.344",
     date: "2026-12-08",
     bullets: {

@@ -141,7 +141,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("«Сгенерировать хуки» shows 3 options, then «Собрать предварительно ролики» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
+  it("first «Сгенерировать хуки» shows 3 options, then second «Сгенерировать хуки» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
@@ -184,7 +184,7 @@ describe("WorkshopDrafts", () => {
       "true",
     );
     const confirm = screen.getByTestId("workshop-make");
-    expect(confirm.textContent).toContain("Собрать предварительно ролики");
+    expect(confirm.textContent).toContain("Сгенерировать хуки");
     fireEvent.click(confirm);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
