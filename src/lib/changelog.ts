@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.357",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Распаковка: когда идём к следующему вопросу, OKI коротко реагирует на ответ без своего вопроса - спрашивает только следующий вопрос"],
+      en: ["Unpacking: when moving to the next question, OKI reacts briefly without asking its own question - only the next question asks something"],
+    },
+  },
+  {
     version: "1.356",
     date: "2026-12-08",
     bullets: {

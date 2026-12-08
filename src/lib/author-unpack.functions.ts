@@ -33,6 +33,7 @@ import {
   heuristicReplyCheck,
   decideTurnAction,
   clarifyReply,
+  reactionOnly,
   looksLikeSkip,
   EXPRESS_MARK,
   EXPRESS_TOPICS,
@@ -358,7 +359,8 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
       });
 
       let followup = "";
-      const ack = turn?.reply ?? "";
+      // Реакция без вопроса: спрашивает только следующий вопрос или уточнение (1.356).
+      const ack = reactionOnly(turn?.reply ?? "", data.lang);
       if (allowFollowup && saved.length < LONG_ANSWER * (topic.story ? 2 : 1)) {
         if (turn) {
           if (!turn.enough && turn.followup) followup = turn.followup;
