@@ -15,6 +15,35 @@ let handledAutoplayToken: string | null = null;
 const speechCache = createSpeechAudioCache(20);
 /** Между фразами одного ответа «ended» наружу не шлём, чтобы панель голоса не мигала. */
 let suppressEndedEmit = false;
+/** Номер «разговора»: растёт на каждом отбое. Всё, что стартовало раньше, после отбоя не играет и не отвечает. */
+let voiceEpoch = 0;
+/** Запросы голоса, которые сейчас в полёте (озвучка, ответ потоком): на отбое обрываются разом. */
+const inflight = new Set<AbortController>();
+
+export function getOkiVoiceEpoch(): number {
+  return voiceEpoch;
+}
+
+/** Контроллер запроса, который оборвётся на отбое. release() - когда запрос закончился. */
+export function trackOkiAbort(): { signal: AbortSignal; release: () => void } {
+  const ctrl = new AbortController();
+  inflight.add(ctrl);
+  return { signal: ctrl.signal, release: () => inflight.delete(ctrl) };
+}
+
+/** Отбой: обрывает запросы в полёте, гасит очередь фраз и звук, и ничего нового после этого не стартует. */
+export function cancelOkiVoice() {
+  voiceEpoch += 1;
+  for (const c of inflight) {
+    try {
+      c.abort();
+    } catch {
+      /* ignore */
+    }
+  }
+  inflight.clear();
+  stopOkiSpeech();
+}
 
 type SpeechEvent = { playing: boolean; text: string };
 const speechListeners = new Set<(e: SpeechEvent) => void>();
@@ -145,16 +174,26 @@ export type SpeakResult =
   | { ok: true }
   | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" };
 
-async function fetchOkiSpeech(text: string, voiceId: string): Promise<Response | SpeakResult> {
+async function fetchOkiSpeech(
+  text: string,
+  voiceId: string,
+  epoch: number,
+  tracks: Array<{ release: () => void }>,
+): Promise<Response | SpeakResult> {
   const headers = await authHeaders();
+  if (epoch !== voiceEpoch) return { ok: false, error: "empty" };
   let res: Response;
   okiLatencyMark("tts_sent");
+  // Контроллер живёт, пока играет ответ: отбой обрывает и ожидание заголовков, и чтение тела потока.
+  const track = trackOkiAbort();
+  tracks.push(track);
   try {
     res = await fetch("/api/oki-speech", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify({ text, voiceId }),
+      signal: track.signal,
     });
   } catch {
     return { ok: false, error: "unavailable" };
@@ -277,7 +316,13 @@ async function playViaMediaSource(res: Response, gen: number): Promise<boolean> 
 }
 
 async function playViaBlob(res: Response, gen: number, cacheKey?: string): Promise<SpeakResult> {
-  const buf = await res.arrayBuffer();
+  let buf: ArrayBuffer;
+  try {
+    buf = await res.arrayBuffer();
+  } catch {
+    // Поток оборван (отбой) - не ошибка; иначе озвучка не получилась.
+    return gen !== playGen ? { ok: true } : { ok: false, error: "unavailable" };
+  }
   okiLatencyMark("tts_first_byte");
   if (gen !== playGen) return { ok: true };
   if (buf.byteLength === 0) return { ok: false, error: "empty" };
@@ -322,7 +367,11 @@ function waitChunkEnded(gen: number): Promise<void> {
 }
 
 /** Озвучивает текст через сервер. Предыдущее воспроизведение останавливается. */
-export async function speakOkiText(text: string, voiceId?: string): Promise<SpeakResult> {
+export async function speakOkiText(text: string, voiceId?: string, opts?: { epoch?: number }): Promise<SpeakResult> {
+  // Вызов из запроса, начатого до отбоя (ответ потоком, фоновая озвучка), после отбоя не стартует.
+  const epoch = opts?.epoch ?? voiceEpoch;
+  if (epoch !== voiceEpoch) return { ok: true };
+  const tracks: Array<{ release: () => void }> = [];
   const chunks = speakChunks(text);
   const voice = resolveOkiVoiceId(voiceId ?? readStoredOkiVoiceId());
   const fullSpoken = spokenText(text);
@@ -331,6 +380,7 @@ export async function speakOkiText(text: string, voiceId?: string): Promise<Spea
   const el = getAudio();
   if (!el) return { ok: false, error: "playback" };
   await unlockOkiAudio();
+  if (epoch !== voiceEpoch) return { ok: true };
   const gen = ++playGen;
   const prevEnded = endedHandler;
   // «ended» наружу - только когда доиграли все фразы.
@@ -338,17 +388,17 @@ export async function speakOkiText(text: string, voiceId?: string): Promise<Spea
 
   const load = (chunk: string): Promise<Response | SpeakResult | ArrayBuffer> => {
     const hit = speechCache.get(`${voice}:${chunk}`);
-    return hit ? Promise.resolve(hit) : fetchOkiSpeech(chunk, voice);
+    return hit ? Promise.resolve(hit) : fetchOkiSpeech(chunk, voice, epoch, tracks);
   };
   let prefetch: Promise<Response | SpeakResult | ArrayBuffer> | null = null;
   let last: SpeakResult = { ok: true };
   try {
     for (let i = 0; i < chunks.length; i++) {
-      if (gen !== playGen) return { ok: true };
+      if (gen !== playGen || epoch !== voiceEpoch) return { ok: true };
       const incoming = prefetch ?? load(chunks[i]!);
       prefetch = i + 1 < chunks.length ? load(chunks[i + 1]!) : null;
       const res = await incoming;
-      if (gen !== playGen) return { ok: true };
+      if (gen !== playGen || epoch !== voiceEpoch) return { ok: true };
       suppressEndedEmit = i + 1 < chunks.length;
       if (res instanceof ArrayBuffer) {
         const played = await playBuffer(res, "audio/mpeg", gen);
@@ -380,6 +430,7 @@ export async function speakOkiText(text: string, voiceId?: string): Promise<Spea
       if (i + 1 < chunks.length) await waitChunkEnded(gen);
     }
   } finally {
+    for (const t of tracks) t.release();
     suppressEndedEmit = false;
     if (!last.ok && gen === playGen) emitSpeech(false);
     endedHandler = prevEnded;
@@ -402,6 +453,7 @@ async function playChunk(res: Response, gen: number, cacheKey: string): Promise<
         .catch(() => {});
       return { ok: true };
     }
+    if (gen !== playGen) return { ok: true };
     return playViaBlob(cloned, gen, cacheKey);
   }
   return playViaBlob(res, gen, cacheKey);

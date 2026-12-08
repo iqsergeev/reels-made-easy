@@ -572,16 +572,10 @@ export function AssistantChat({
 
   const empty = turns.length === 0;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
-  // Пустой чат со стартовым экраном при открытой панели OKI: лента вверху, иначе стартовый блок (и его свечение)
-  // уезжает вверх, панель OKI ложится на логотип «xReels.», а свечение обрезается ровной горизонтальной линией.
-  useEffect(() => {
-    if (!empty || !okiVoiceOpen) return;
-    const el = feedRef.current;
-    if (el) el.scrollTop = 0;
-  }, [empty, okiVoiceOpen]);
   const S = A.start;
   // Подсказка-печатная машинка в пустом поле стартового экрана: примеры печатаются по буквам, пока поле пустое и без фокуса.
-  const animating = empty && !focused && !text;
+  // Пока открыта панель разговора с OKI, подсказка стоит на месте (под панелью ничего не двигается).
+  const animating = empty && !focused && !text && !okiVoiceOpen;
   const typed = useTypingPlaceholder(S.examples, animating);
   const price = getPayMethod(lang === "en" ? "card_foreign" : "card_ru").price.replace(
     / /g,
@@ -774,8 +768,6 @@ export function AssistantChat({
         className={cn(
           "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden overscroll-contain pb-4",
           empty ? "px-0 pt-0" : "px-4 pt-4",
-          // Панель OKI открыта: лента освобождает под неё место (панель стоит под строкой аккаунта и не закрывает её).
-          okiVoiceOpen && "pt-[var(--oki-voice-panel-space,0px)]",
           // Пустой чат: стартовый блок занимает ровно высоту окна (cqh), приглашения OKI уходят ниже и не сдвигают его.
           empty && "[container-type:size]",
         )}

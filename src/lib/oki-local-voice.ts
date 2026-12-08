@@ -20,12 +20,15 @@ export const LOCAL_STT_TIMEOUT_MS = 10_000;
 export const LOCAL_BREAKER_FAILS = 3;
 export const LOCAL_BREAKER_OPEN_MS = 60_000;
 
-/** Каждый из 6 голосов OKI - свой диктор локального движка. */
+/**
+ * Каждый из 6 голосов OKI - свой диктор локального движка. Голос по умолчанию - ru_igor: темп 110% и высокий тон
+ * (SSML-просодия и сжатые паузы между предложениями задаются на самом сервере голоса, voice-server/app.py).
+ */
 export const OKI_LOCAL_SPEAKERS: Readonly<Record<string, string>> = {
-  [OKI_VOICES[0]!.id]: "ru_alexandr",
+  [OKI_VOICES[0]!.id]: "ru_igor",
   [OKI_VOICES[1]!.id]: "ru_eduard",
   [OKI_VOICES[2]!.id]: "ru_marat",
-  [OKI_VOICES[3]!.id]: "ru_igor",
+  [OKI_VOICES[3]!.id]: "ru_alexandr",
   [OKI_VOICES[4]!.id]: "ru_ekaterina",
   [OKI_VOICES[5]!.id]: "ru_albina",
 };

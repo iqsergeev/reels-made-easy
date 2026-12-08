@@ -8,7 +8,6 @@ import { createPortal } from "react-dom";
 import {
   Check,
   ChevronRight,
-  LoaderCircle,
   MessageCircle,
   Mic,
   MicOff,
@@ -19,10 +18,10 @@ import {
   VolumeX,
 } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
-import { OKI_STT_MAX_SECONDS } from "@/lib/oki-voice";
+import { OKI_STT_MAX_SECONDS, isUsableUtterance } from "@/lib/oki-voice";
 import { createMicAnalyser, hookTtsAnalyser, readAnalyserLevel, resumeAudioContext } from "@/lib/oki-voice-analyser";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
-import { getOkiAudioElement, readAutoplay, stopOkiSpeech, subscribeAutoplay, subscribeOkiSpeech, unlockOkiAudio, writeAutoplay } from "@/lib/oki-voice-client";
+import { cancelOkiVoice, getOkiAudioElement, getOkiVoiceEpoch, readAutoplay, stopOkiSpeech, subscribeAutoplay, subscribeOkiSpeech, unlockOkiAudio, writeAutoplay } from "@/lib/oki-voice-client";
 import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
 import {
   appendOkiTurn,
@@ -56,8 +55,10 @@ import { cn } from "@/lib/utils";
 import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
 const WAVE_BARS = 22;
-/** Пауза после речи, по которой считаем, что человек договорил. */
-const SILENCE_MS = 800;
+/** Пауза после речи, по которой считаем, что человек договорил (дольше, чтобы не рубить фразу на вдохе). */
+const SILENCE_MS = 1100;
+/** Меньше такого звучания (сумма кадров громче порога) - это щелчок или вдох, а не фраза: не отправляем. */
+const MIN_VOICED_MS = 400;
 
 function streamAlive(stream: MediaStream | null): stream is MediaStream {
   if (!stream) return false;
@@ -208,6 +209,7 @@ function RoundBtn({
   expanded,
   onClick,
   danger,
+  inverted,
   testId,
   children,
 }: {
@@ -216,6 +218,8 @@ function RoundBtn({
   expanded?: boolean;
   onClick: () => void;
   danger?: boolean;
+  /** Выключенное состояние переключателя: светлая кнопка, видно издалека. */
+  inverted?: boolean;
   testId: string;
   children: ReactNode;
 }) {
@@ -229,8 +233,8 @@ function RoundBtn({
       onClick={onClick}
       className={cn(
         "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors",
-        danger ? "bg-[#e23b3b] hover:bg-[#d13232]" : "bg-white/10 hover:bg-white/16",
-        pressed && !danger && "bg-white/22",
+        danger ? "bg-[#e23b3b] hover:bg-[#d13232]" : inverted ? "bg-white text-black hover:bg-white/90" : "bg-white/10 hover:bg-white/16",
+        pressed && !danger && !inverted && "bg-white/22",
       )}
     >
       {children}
@@ -291,6 +295,9 @@ function useVoiceCallEngine() {
   const micAnalyserRef = useRef<ReturnType<typeof createMicAnalyser>>(null);
   const timerRef = useRef(0);
   const speechAtRef = useRef(0);
+  /** Сколько миллисекунд в текущей записи было громче порога, и время прошлого кадра. */
+  const voicedMsRef = useRef(0);
+  const lastTickRef = useRef(0);
   const silentAtRef = useRef(0);
   const rafRef = useRef(0);
   const finishingRef = useRef(false);
@@ -348,6 +355,9 @@ function useVoiceCallEngine() {
   const finish = async (send: boolean) => {
     if (finishingRef.current) return;
     finishingRef.current = true;
+    const epoch = getOkiVoiceEpoch();
+    /** Отбой пришёл, пока ждали распознавание или ответ: дальше не идём, ничего не озвучиваем. */
+    const hungUp = () => getOkiVoiceEpoch() !== epoch;
     const rec = recRef.current;
     const chunks = chunksRef.current;
     // Сначала останавливаем запись и ждём последний кусок, и только потом гасим микрофон:
@@ -377,6 +387,10 @@ function useVoiceCallEngine() {
     }
     setOkiCallState("thinking");
     const blob = await blobReady;
+    if (hungUp()) {
+      finishingRef.current = false;
+      return;
+    }
     okiLatencyMark("recorder_stopped");
     if (blob.size < 200) {
       finishingRef.current = false;
@@ -388,11 +402,17 @@ function useVoiceCallEngine() {
       const b64 = await blobToBase64(blob);
       okiLatencyMark("audio_encoded");
       const res = await transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" } });
+      if (hungUp()) {
+        clearRecordingTurn();
+        finishingRef.current = false;
+        return;
+      }
       okiLatencyMark("stt_done");
       if (res.ok) okiLatencyServer(res.timing);
       // Шумовые пометки («[щелчки]», «[музыка]», «(кашель)») убираем: пустая после очистки реплика не показывается и не уходит модели.
       const heard = res.ok ? stripOkiNoiseTags(res.text) : "";
-      if (!heard) {
+      // Обрывок («А?», «Ак.») - не реплика: не показываем, не отвечаем, слушаем дальше.
+      if (!heard || !isUsableUtterance(heard)) {
         clearRecordingTurn();
         finishingRef.current = false;
         if (getOkiVoiceSession().open) setOkiCallState("idle");
@@ -415,6 +435,10 @@ function useVoiceCallEngine() {
             speak: spoken,
             autoPlayToken: token,
           });
+          if (hungUp()) {
+            finishingRef.current = false;
+            return;
+          }
           if (help.ok) {
             const answer = help.answer;
             const speech =
@@ -433,6 +457,14 @@ function useVoiceCallEngine() {
     }
     finishingRef.current = false;
     if (getOkiVoiceSession().open && getOkiVoiceSession().state === "thinking") setOkiCallState("idle");
+  };
+
+  /** Микрофон выключен кнопкой: запись и поток гасим, начатую фразу выбрасываем, на распознавание ничего не уходит. */
+  const discardRecording = () => {
+    if (!recRef.current && !streamRef.current && !timerRef.current) return;
+    stopMic(false);
+    clearRecordingTurn();
+    setOkiVoiceLevel(0);
   };
 
   const start = async () => {
@@ -484,6 +516,8 @@ function useVoiceCallEngine() {
       rec.start();
       speechAtRef.current = 0;
       silentAtRef.current = 0;
+      voicedMsRef.current = 0;
+      lastTickRef.current = 0;
       upsertRecordingTurn();
       setOkiCallState("listening");
       startingRef.current = false;
@@ -496,17 +530,23 @@ function useVoiceCallEngine() {
     }
   };
 
+  const wasOpenRef = useRef(false);
   useEffect(() => {
     if (isOkiVoicePreview()) return;
+    // Сессия закрылась любым путём (кнопка, меню, уход со страницы): озвучка и запросы разговора обрываются.
+    if (wasOpenRef.current && !session.open) cancelOkiVoice();
+    wasOpenRef.current = session.open;
     if (!session.open) {
       stopMic();
       setOkiVoiceLevel(0);
       return;
     }
-    if (session.muted || session.state === "speaking" || session.state === "thinking") {
-      if (session.state === "listening") void finish(chunksRef.current.length > 0);
+    // Микрофон выключен: ничего не слушаем и не отправляем, пока его не включат снова.
+    if (session.muted) {
+      discardRecording();
       return;
     }
+    if (session.state === "speaking" || session.state === "thinking") return;
     if (!session.muted && (session.state === "idle" || session.state === "listening")) void start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.open, session.muted, session.state]);
@@ -520,12 +560,20 @@ function useVoiceCallEngine() {
       if (cur.state === "listening" && micAnalyserRef.current) {
         level = readAnalyserLevel(micAnalyserRef.current.analyser);
         const now = performance.now();
+        const dt = lastTickRef.current ? Math.min(100, now - lastTickRef.current) : 0;
+        lastTickRef.current = now;
         if (level > 0.12) {
           if (!speechAtRef.current) speechAtRef.current = now;
           silentAtRef.current = 0;
+          voicedMsRef.current += dt;
         } else if (speechAtRef.current && now - speechAtRef.current > MIN_SPEECH_MS) {
           if (!silentAtRef.current) silentAtRef.current = now;
           if (now - silentAtRef.current > SILENCE_MS) {
+            // Слишком коротко для фразы: выбрасываем запись и слушаем дальше, на распознавание ничего не уходит.
+            if (voicedMsRef.current < MIN_VOICED_MS) {
+              void finish(false);
+              return;
+            }
             okiLatencyStartTurn(silentAtRef.current);
             okiLatencyMark("silence_detected");
             void finish(true);
@@ -563,17 +611,16 @@ function useVoiceCallEngine() {
 
   return {
     hangup: () => {
+      // Сначала отбой: обрывает озвучку и запросы в полёте и гасит всё, что стартовало раньше.
+      cancelOkiVoice();
       void finish(false);
-      stopOkiSpeech();
       endOkiVoiceSession();
     },
+    // Кнопка микрофона - чистый переключатель: выключил - OKI не слышит, включил - снова слушает.
+    // Разговор не завершается и озвучка ответа не прерывается.
     toggleMic: () => {
       const cur = getOkiVoiceSession();
-      if (cur.state === "listening") {
-        void finish(true);
-        setOkiMuted(false);
-        return;
-      }
+      if (!cur.muted) discardRecording();
       setOkiMuted(!cur.muted);
     },
   };
@@ -668,19 +715,13 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const [leaving, setLeaving] = useState(false);
   const hangupTimerRef = useRef(0);
   const panelRef = useRef<HTMLDivElement>(null);
-  // Высота панели OKI (от верха колонки до низа панели + зазор) - стартовый экран чата освобождает под неё место,
-  // чтобы панель не закрывала логотип «xReels.».
   const rootRef = useRef<HTMLDivElement>(null);
-  // Панель OKI встаёт сразу под строкой аккаунта чата (шапка «Чата»), а не поверх неё.
-  // Лента чата освобождает место под панелью (--oki-voice-panel-space), чтобы панель не закрывала логотип и сообщения.
+  // Панель OKI - накладка поверх содержимого: стоит сразу под строкой аккаунта чата (шапка «Чата»), а не поверх неё.
+  // Она ничего не сдвигает и не меняет размеров у элементов под ней: ни при открытии, ни при росте, ни при закрытии.
   useLayoutEffect(() => {
-    const docRoot = document.documentElement;
     const panel = panelRef.current;
     const rootEl = rootRef.current;
-    if (!session.open || !panel || !rootEl) {
-      docRoot.style.removeProperty("--oki-voice-panel-space");
-      return;
-    }
+    if (!session.open || !panel || !rootEl) return;
     const update = () => {
       const slot = document.getElementById("oki-voice-bar-slot");
       const column = slot?.parentElement ?? null;
@@ -697,12 +738,6 @@ function CallBarInner({ docked }: { docked: boolean }) {
       } else {
         rootEl.style.removeProperty("top");
       }
-      const feed = document.querySelector<HTMLElement>("[data-testid=assistant-feed]");
-      const chat = document.querySelector<HTMLElement>("[data-testid=assistant-chat]");
-      const anchor = feed ?? chat;
-      const anchorTop = anchor ? anchor.getBoundingClientRect().top : base;
-      const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - anchorTop + 12));
-      docRoot.style.setProperty("--oki-voice-panel-space", `${space}px`);
     };
     update();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
@@ -713,10 +748,17 @@ function CallBarInner({ docked }: { docked: boolean }) {
     return () => {
       ro?.disconnect();
       window.removeEventListener("resize", update);
-      docRoot.style.removeProperty("--oki-voice-panel-space");
       rootEl.style.removeProperty("top");
     };
   }, [session.open, session.transcriptOpen, session.settingsOpen]);
+  // Пока панель открыта, под ней замирает всё, что двигается (подсказка-печатная машинка, свечение, переходы размеров):
+  // страница держит метку, стили гасят анимации и переходы в рабочей области.
+  useLayoutEffect(() => {
+    if (!session.open) return;
+    const docRoot = document.documentElement;
+    docRoot.setAttribute("data-oki-voice-open", "true");
+    return () => docRoot.removeAttribute("data-oki-voice-open");
+  }, [session.open]);
   // Новое включение OKI: сбрасываем анимацию ухода от прошлого «Завершить», иначе панель
   // остаётся прозрачной (leaving так и оставался true) и кажется, что OKI сам выключился.
   // useLayoutEffect: сброс до отрисовки, чтобы панель не мелькала прозрачной.
@@ -748,6 +790,8 @@ function CallBarInner({ docked }: { docked: boolean }) {
 
   const requestHangup = () => {
     if (leaving) return;
+    // Звук и запросы гасим сразу по нажатию, не дожидаясь анимации ухода панели.
+    cancelOkiVoice();
     if (reduce) {
       hangup();
       return;
@@ -815,13 +859,12 @@ function CallBarInner({ docked }: { docked: boolean }) {
             </RoundBtn>
             <RoundBtn
               testId="oki-voice-mic"
-              label={session.state === "listening" ? t.talkStop : muted ? t.micUnmute : t.micMute}
-              pressed={session.state === "listening"}
+              label={muted ? t.micUnmute : t.micMute}
+              pressed={muted}
+              inverted={muted}
               onClick={() => toggleMic()}
             >
-              {session.state === "thinking" ? (
-                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-              ) : muted ? (
+              {muted ? (
                 <MicOff className="size-4" aria-hidden="true" />
               ) : (
                 <Mic className="size-4" aria-hidden="true" />
