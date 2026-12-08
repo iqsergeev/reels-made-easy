@@ -261,7 +261,14 @@ export function maxFollowups(topic: Topic): number {
 
 export type TopicState = { status: "asked" | "done" | "skipped"; followups: number };
 export type Topics = Partial<Record<TopicId, TopicState>>;
-export type CurrentQuestion = { topic: TopicId; text: string; followup: boolean; ack?: string };
+export type CurrentQuestion = {
+  topic: TopicId;
+  text: string;
+  followup: boolean;
+  ack?: string;
+  /** Реплика человека, которая не ответ на вопрос (вопрос к OKI, «что делаем?»). В чате, но не в ответах. */
+  aside?: string;
+};
 
 /** Интервью открыто, ответа ещё нет, а текущего вопроса нет - нужно посеять первый вопрос. */
 export function shouldSeedInterviewQuestion(
@@ -375,8 +382,15 @@ export function parseCurrent(raw: unknown): CurrentQuestion | null {
   const topic = typeof o["topic"] === "string" ? topicById(o["topic"]) : undefined;
   const text = cleanText(o["text"], 600);
   if (!topic || !text) return null;
-  const ack = cleanText(o["ack"], 200);
-  return { topic: topic.id, text, followup: o["followup"] === true, ...(ack ? { ack } : {}) };
+  const ack = cleanText(o["ack"], 300);
+  const aside = cleanAnswer(o["aside"]);
+  return {
+    topic: topic.id,
+    text,
+    followup: o["followup"] === true,
+    ...(ack ? { ack } : {}),
+    ...(aside ? { aside } : {}),
+  };
 }
 
 // ───────────────────────── Профиль автора ─────────────────────────
@@ -1047,4 +1061,245 @@ export function parseScenarios(raw: unknown): Scenario[] {
       return parseScenario(o, type);
     })
     .filter((x): x is Scenario => x !== null);
+}
+
+// ───────────────────────── Реплика не по вопросу (1.355) ─────────────────────────
+
+/**
+ * Человек в интервью иногда пишет не ответ, а вопрос к OKI или растерянность:
+ * «Что делаем?», «чё делаем», «зачем это?», «не понял». Раньше такая реплика сохранялась
+ * как ответ и интервью шло дальше. Теперь её распознаём ДО сохранения: не записываем,
+ * не двигаем счётчик, коротко объясняем, что делаем сейчас, и повторяем тот же вопрос.
+ */
+export type ReplyCheck = "answer" | "not_answer" | "unsure";
+
+/** Короткая тема вопроса для фразы «вопрос N из M - про ...». */
+export const TOPIC_ABOUT: Record<TopicId, { ru: string; en: string }> = {
+  who: { ru: "тебя и чем ты занимаешься", en: "you and what you do" },
+  offer: { ru: "то, что ты продаёшь", en: "what you sell" },
+  client: { ru: "твоего клиента", en: "your client" },
+  pain: { ru: "то, с чем к тебе приходят клиенты", en: "the problem clients come to you with" },
+  now_after: { ru: "день клиента сейчас и после", en: "your client's day now and after" },
+  story: { ru: "одну историю, где сначала не получалось", en: "one story where things didn't work at first" },
+  voice: { ru: "то, как ты говоришь", en: "how you talk" },
+  tried: { ru: "то, что клиент уже пробовал", en: "what the client already tried" },
+  fears: { ru: "страхи и сомнения клиента", en: "the client's fears and doubts" },
+  faq: { ru: "частые вопросы клиентов", en: "frequent client questions" },
+  results: { ru: "твои сильные результаты", en: "your strongest results" },
+  myths: { ru: "мифы в твоей сфере", en: "myths in your field" },
+  story_client: { ru: "историю клиента, которой ты гордишься", en: "a client story you're proud of" },
+  story_fail: { ru: "провал и что из него вышло", en: "a failure and what came out of it" },
+  why_you: { ru: "то, почему выбирают тебя", en: "why clients choose you" },
+  price: { ru: "то, что говорят про цену", en: "what people say about the price" },
+  first_client: { ru: "твоего первого клиента", en: "your first client" },
+  day: { ru: "твой обычный рабочий день", en: "your normal workday" },
+  dream: { ru: "твоего идеального клиента", en: "your ideal client" },
+  words: { ru: "твои слова и фразы", en: "your words and phrases" },
+  taboo: { ru: "темы, которые нельзя показывать", en: "topics you can't show" },
+  goal: { ru: "то, чего ты хочешь от роликов", en: "what you want from your videos" },
+};
+
+function normReply(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[«»"'`()]/g, " ")
+    .replace(/[!.,;:…]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Реплики, которые целиком являются вопросом к OKI или растерянностью. */
+const META_EXACT = new Set([
+  "что делаем",
+  "че делаем",
+  "чо делаем",
+  "шо делаем",
+  "что мы делаем",
+  "че мы делаем",
+  "что делаем дальше",
+  "че делаем дальше",
+  "что делаем сейчас",
+  "что делать",
+  "че делать",
+  "что делать дальше",
+  "что мне делать",
+  "что тут делать",
+  "что здесь делать",
+  "и что дальше",
+  "что дальше",
+  "дальше что",
+  "а дальше что",
+  "ну и что",
+  "и что",
+  "что",
+  "че",
+  "чо",
+  "а",
+  "ну",
+  "хм",
+  "что это",
+  "а что это",
+  "что это такое",
+  "это что",
+  "че это",
+  "что происходит",
+  "зачем",
+  "зачем это",
+  "а зачем",
+  "а зачем это",
+  "это зачем",
+  "а это зачем",
+  "зачем все это",
+  "зачем мы это делаем",
+  "для чего это",
+  "для чего",
+  "не понял",
+  "не поняла",
+  "не понимаю",
+  "я не понял",
+  "я не поняла",
+  "я не понимаю",
+  "ничего не понял",
+  "ничего не поняла",
+  "непонятно",
+  "не ясно",
+  "неясно",
+  "что писать",
+  "че писать",
+  "что мне писать",
+  "что тут писать",
+  "что здесь писать",
+  "что написать",
+  "что мне написать",
+  "что отвечать",
+  "что ответить",
+  "что мне ответить",
+  "как отвечать",
+  "как ответить",
+  "какой вопрос",
+  "повтори",
+  "повтори вопрос",
+  "объясни",
+  "поясни",
+  "привет",
+  "здравствуйте",
+  "здравствуй",
+  "хай",
+  // en
+  "what are we doing",
+  "what do we do",
+  "what now",
+  "what's next",
+  "whats next",
+  "what",
+  "huh",
+  "why",
+  "why is this",
+  "what's this",
+  "whats this",
+  "what is this",
+  "i don't understand",
+  "i dont understand",
+  "don't understand",
+  "dont understand",
+  "what should i write",
+  "what do i write",
+  "what should i say",
+  "hello",
+  "hi",
+]);
+
+/** Начало реплики - явный вопрос к OKI о процессе («что делаем, не пойму зачем это»). */
+const META_START =
+  /^(а |ну |и )?(что|че|чо|шо) (мы |тут |здесь )?(делаем|делать)\b|^(а |ну )?(зачем|для чего) (это|мы|тут|все это|вообще)\b|^(я )?(ничего )?не (понял|поняла|понимаю)\b|^(что|че) (мне |тут |здесь )?(писать|написать|отвечать|ответить)\b|^(what are we doing|what do we do|i don'?t understand)\b/;
+
+/** Слова вопроса к собеседнику в начале фразы - повод проверить моделью. */
+const INTERROGATIVE_START =
+  /^(а |ну |и )?(что|че|чо|как|зачем|почему|кто|где|когда|куда|сколько|можно|можешь|какой|какая|какие|это|what|why|how|who|can|could)\b/;
+
+/**
+ * Быстрая проверка без модели: "not_answer" - явный вопрос к OKI / растерянность,
+ * "unsure" - похоже на вопрос (есть «?»), пусть решит модель, "answer" - обычный ответ.
+ * Вопрос внутри ответа (слова клиента: «пишут: почему я не худею?») - это ответ.
+ */
+export function heuristicReplyCheck(raw: string): ReplyCheck {
+  const n = normReply(raw);
+  const core = n.replace(/\?/g, " ").replace(/\s+/g, " ").trim();
+  if (!core) return "not_answer";
+  if (META_EXACT.has(core)) return "not_answer";
+  const words = core.split(" ").length;
+  if (words <= 9 && META_START.test(core)) return "not_answer";
+  if (n.includes("?") && words <= 14 && INTERROGATIVE_START.test(core)) return "unsure";
+  if (n.includes("?") && words <= 4) return "unsure";
+  return "answer";
+}
+
+/** Объяснение «что делаем сейчас» + что дальше. Строго про текущий вопрос, без советов. */
+export function unpackTaskReply(args: {
+  topic: TopicId;
+  n: number;
+  total: number;
+  lang?: "ru" | "en";
+}): string {
+  const about = TOPIC_ABOUT[args.topic] ?? TOPIC_ABOUT.who;
+  if (args.lang === "en")
+    return sanitizeDashes(
+      `We're building your unpacking: question ${args.n} of ${args.total} - about ${about.en}. Answer in your own words and we'll move on.`,
+    );
+  return sanitizeDashes(
+    `Собираем твою распаковку: вопрос ${args.n} из ${args.total} - про ${about.ru}. Ответь своими словами, и идём дальше.`,
+  );
+}
+
+/** Решение по ходу интервью, которое принимает код (порядок тем и счётчик - только код). */
+export type TurnAction = "save" | "clarify" | "skip";
+
+const SKIP_RE =
+  /^(пропусти|пропустить|пропускаем|пропустим|дальше|следующий|skip|next|pass)( вопрос| this| it)?$/;
+
+export function looksLikeSkip(raw: string): boolean {
+  const core = raw
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[!?.,…]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return SKIP_RE.test(core);
+}
+
+/**
+ * Сводим подсказку быстрой проверки и ответ модели.
+ * - Явный «пропустить» текстом -> skip.
+ * - Быстрая проверка уверена, что это вопрос к OKI («чё делаем») -> clarify, даже если модель считает иначе.
+ * - Модель не ответила -> решаем по подсказке (unsure считаем ответом, чтобы не потерять ответ).
+ * - Иначе - по модели: skip / is_answer=false -> clarify / иначе save.
+ */
+export function decideTurnAction(
+  reply: string,
+  hint: ReplyCheck,
+  turn: { intent: string; is_answer: boolean } | null,
+): TurnAction {
+  if (looksLikeSkip(reply)) return "skip";
+  if (hint === "not_answer") return "clarify";
+  if (!turn) return "save";
+  if (turn.intent === "skip") return "skip";
+  if (!turn.is_answer || turn.intent === "question" || turn.intent === "offtopic" || turn.intent === "smalltalk")
+    return "clarify";
+  return "save";
+}
+
+/** Реплика OKI для «не ответа»: для явных «что делаем/чё делаем/зачем» - строгий текст кода; иначе живой ответ модели, если он есть. */
+export function clarifyReply(args: {
+  reply: string;
+  modelReply?: string | undefined;
+  topic: TopicId;
+  n: number;
+  total: number;
+  lang?: "ru" | "en";
+}): string {
+  const fixed = unpackTaskReply(args);
+  if (heuristicReplyCheck(args.reply) === "not_answer") return fixed;
+  const m = cleanText(args.modelReply ?? "", 200);
+  return m || fixed;
 }

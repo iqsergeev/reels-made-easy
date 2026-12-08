@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.355",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Распаковка: если вместо ответа спросить OKI «что делаем?», он объяснит, что делаем сейчас, и повторит тот же вопрос - реплика не засчитается ответом"],
+      en: ["Unpacking: if you ask OKI \"what are we doing?\" instead of answering, it explains the current step and repeats the same question - the message is not counted as an answer"],
+    },
+  },
+  {
     version: "1.354",
     date: "2026-12-08",
     bullets: {

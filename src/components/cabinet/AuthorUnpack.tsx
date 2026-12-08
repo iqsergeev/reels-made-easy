@@ -713,6 +713,12 @@ export function AuthorUnpack({
                   <UserBubble>{h.answer}</UserBubble>
                 </div>
               ))}
+              {state.current?.aside && interviewing && !pendingAnswer && questionText && (
+                <div className="space-y-3" data-testid="unpack-aside">
+                  <OkiBubble speech={questionText}>{questionText}</OkiBubble>
+                  <UserBubble>{state.current.aside}</UserBubble>
+                </div>
+              )}
               {pendingAnswer && questionText && (
                 <div className="space-y-3">
                   <OkiBubble speech={questionText}>{questionText}</OkiBubble>
