@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.344",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Главная, листание по блокам: на телефоне плотные блоки (OKI, галерея, шаги, мемы и другие) помещаются в один экран без мелкого текста, в блоке галереи убран дубль кнопки «Начать бесплатно» сверху, на компьютере галерея - ровно один экран; быстрые повторные нажатия пробела листают по одному блоку за нажатие",
+      ],
+      en: [
+        "Home page, block-by-block scrolling: on a phone, dense sections (OKI, gallery, steps, memes and others) fit one screen without tiny text, the duplicate top Start free button in the gallery is removed, on desktop the gallery is exactly one screen; fast repeated Space presses move one section per press",
+      ],
+    },
+  },
+  {
     version: "1.343",
     date: "2026-12-08",
     bullets: {

@@ -16,7 +16,6 @@ import {
   ThemeToggle,
   TELEGRAM_CHANNEL_URL,
   StickyPaymentButton,
-  landingCtaClass,
 } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
 import { HOME_OG_IMAGE, homeJsonLdScript, langFromHeadMatches, pageHead } from "@/lib/page-meta";
@@ -148,11 +147,6 @@ function Landing() {
           style={{ backgroundImage: `url(${mosaic.url})` }}
         />
         <div aria-hidden="true" data-landing-loan="bg" className="absolute inset-0 -z-10 bg-ink/70" />
-        <div className="relative mb-6 text-center">
-          <Button asChild variant="hero" className={landingCtaClass}>
-            <Link to="/register">{c.grabMagic}</Link>
-          </Button>
-        </div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">
           {c.galleryEyebrow}
         </p>
