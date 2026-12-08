@@ -21,6 +21,7 @@ import { useT } from "@/lib/cabinet-i18n";
 import { OKI_STT_MAX_SECONDS, isUsableUtterance } from "@/lib/oki-voice";
 import { createMicAnalyser, hookTtsAnalyser, readAnalyserLevel, resumeAudioContext } from "@/lib/oki-voice-analyser";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
+import { okiStartSfxRemainingMs } from "@/lib/oki-sfx";
 import { cancelOkiVoice, getOkiAudioElement, getOkiVoiceEpoch, readAutoplay, stopOkiSpeech, subscribeAutoplay, subscribeOkiSpeech, unlockOkiAudio, writeAutoplay } from "@/lib/oki-voice-client";
 import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
 import {
@@ -29,6 +30,7 @@ import {
   deliverOkiTranscript,
   acquireOkiVoiceMic,
   endOkiVoiceSession,
+  gateOkiVoiceMic,
   finalizeRecordingTurn,
   getOkiVoiceSession,
   isOkiVoicePreview,
@@ -498,6 +500,8 @@ function useVoiceCallEngine() {
         streamRef.current?.getTracks().forEach((tr) => tr.stop());
         micAnalyserRef.current?.stop();
         streamRef.current = stream;
+        // Пока звучит стартовый «пип-пип», микрофон OKI выключен: сигнал не попадёт в распознавание.
+        gateOkiVoiceMic(stream, okiStartSfxRemainingMs());
         micAnalyserRef.current = createMicAnalyser(stream);
       } else if (!micAnalyserRef.current) {
         micAnalyserRef.current = createMicAnalyser(stream);

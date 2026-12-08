@@ -15,6 +15,7 @@ import {
   wasOkiAutoplayHandled,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
+import { playOkiStartSfx } from "@/lib/oki-sfx";
 import { getOkiVoiceSession, primeOkiVoiceMic, startOkiVoiceSession, subscribeOkiVoiceSession, type OkiVoiceSource } from "@/lib/oki-voice-session";
 import { cn } from "@/lib/utils";
 
@@ -297,6 +298,8 @@ export function OkiTalkButton({
   function start() {
     if (disabled) return;
     // Доступ к микрофону спрашиваем прямо в нажатии (жест пользователя), движок панели заберёт поток.
+    // Стартовый звук - прямо в нажатии (жест пользователя).
+    playOkiStartSfx();
     primeOkiVoiceMic();
     void unlockOkiAudio();
     startOkiVoiceSession(onTranscript, source);

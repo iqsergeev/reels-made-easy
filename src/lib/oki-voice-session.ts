@@ -1,3 +1,4 @@
+import { scheduleOkiEndSfx } from "./oki-sfx";
 /**
  * Состояние голосового режима OKI: общий стор, чтобы панель, аватар и волна
  * на любом экране кабинета показывали одно и то же.
@@ -98,6 +99,26 @@ const OKI_MIC_CONSTRAINTS: MediaTrackConstraints = {
   autoGainControl: true,
 };
 
+/**
+ * Микрофон OKI на время стартового звука («пип-пип»): дорожки выключены (enabled = false - в запись идёт тишина),
+ * чтобы сигнал не попал в распознавание. Дорожки, выключенные не нами, не трогаем.
+ */
+const gatedTracks = new WeakSet<MediaStreamTrack>();
+
+export function gateOkiVoiceMic(stream: MediaStream | null | undefined, ms: number) {
+  if (!stream || ms <= 0) return;
+  for (const track of stream.getAudioTracks()) {
+    if (!track.enabled) continue;
+    track.enabled = false;
+    gatedTracks.add(track);
+    window.setTimeout(() => {
+      if (!gatedTracks.has(track)) return;
+      gatedTracks.delete(track);
+      if (track.readyState === "live") track.enabled = true;
+    }, ms);
+  }
+}
+
 function streamAlive(stream: MediaStream): boolean {
   const tracks = stream.getAudioTracks();
   return tracks.length > 0 && tracks.some((t) => t.readyState === "live");
@@ -154,6 +175,7 @@ export function startOkiVoiceSession(handler: (text: string) => void, source: Ok
 }
 
 export function endOkiVoiceSession() {
+  if (session.open) scheduleOkiEndSfx();
   releasePrimedOkiVoiceMic();
   onTranscript = null;
   preview = null;
