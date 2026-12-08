@@ -17,11 +17,19 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.339",
+    version: "1.340",
     date: "2026-12-08",
     bullets: {
       ru: ["Новая иконка сайта: логотип «xReels.» вместо «Хитрые Reels.» на ярлыке «На экран Домой» и в приложении"],
       en: ["New site icon: the «xReels.» logo instead of «Хитрые Reels.» on the home-screen shortcut and in the app"],
+    },
+  },
+  {
+    version: "1.339",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["На стартовом экране «Чата» в чёрном блоке «Подписка xReels» теперь тоже видна скидка 50%: зачёркнутая цена 3 180 ₽, бейдж «скидка 50%» и «Цена действует в декабре»"],
+      en: ["On the Chat start screen, the black «xReels subscription» block now shows the 50% discount too: a crossed-out price, a «50% off» badge and «Price valid in December»"],
     },
   },
   {

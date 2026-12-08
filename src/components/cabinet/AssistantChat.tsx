@@ -83,6 +83,8 @@ import { isDailyLimitMessage } from "@/lib/daily-limit";
 import { useLang } from "@/lib/i18n";
 import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
+import { DiscountBadge, useDiscountActive } from "./PriceTag";
+import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
 
 const SINCE_KEY = "xreels-chat-since";
 
@@ -579,6 +581,10 @@ export function AssistantChat({
     / /g,
     "\u00a0",
   );
+  // Скидка 50% - только показ, как в карточке оплаты; прячется сама после PRICE_DISCOUNT.endsAt.
+  const discount = useDiscountActive();
+  const planTitle = S.planTitle(price);
+  const priceAt = planTitle.indexOf(price);
   const startNewChat = () => {
     const now = Date.now();
     setSince(now);
@@ -863,7 +869,37 @@ export function AssistantChat({
                     className="mt-1 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black px-4 py-3 text-left text-white"
                   >
                     <div className="min-w-0">
-                      <p className="text-[14px] font-semibold leading-snug">{S.planTitle(price)}</p>
+                      <p className="text-[14px] font-semibold leading-snug">
+                        {discount && priceAt >= 0 ? (
+                          <>
+                            {planTitle.slice(0, priceAt)}
+                            <span className="whitespace-nowrap">
+                              <del
+                                data-testid="assistant-start-plan-old"
+                                aria-label={lang === "en" ? "Old price" : "Старая цена"}
+                                className="font-medium text-white/55"
+                              >
+                                {oldPrice(price).replace(/ /g, "\u00a0")}
+                              </del>{" "}
+                              {price}
+                            </span>
+                            {planTitle.slice(priceAt + price.length)}
+                          </>
+                        ) : (
+                          planTitle
+                        )}
+                      </p>
+                      {discount && (
+                        <div
+                          data-testid="assistant-start-plan-discount"
+                          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
+                        >
+                          <DiscountBadge className="border-white/25 bg-white/10 px-2 text-[11px] text-white" />
+                          <span className="text-[12px] text-white/60">
+                            {PRICE_DISCOUNT.note[lang === "en" ? "en" : "ru"]}
+                          </span>
+                        </div>
+                      )}
                       <p className="mt-0.5 text-[13px] leading-snug text-white/75">
                         {S.planText(DEMO_VIDEOS)}
                       </p>
