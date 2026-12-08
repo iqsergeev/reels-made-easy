@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.358",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Распаковка: уточняющий вопрос OKI теперь всегда заканчивается знаком вопроса"],
+      en: ["Unpacking: OKI's follow-up question now always ends with a question mark"],
+    },
+  },
+  {
     version: "1.357",
     date: "2026-12-08",
     bullets: {

@@ -1324,3 +1324,11 @@ export function reactionOnly(reply: string, lang: "ru" | "en" = "ru", neutral = 
   if (!cleaned) return neutralAck;
   return sanitizeDashes(/[.!…]$/.test(cleaned) ? cleaned : `${cleaned}.`);
 }
+
+/** Уточнение OKI - это вопрос: если модель не поставила знак в конце, добавляем «?» (1.358). */
+export function ensureQuestionMark(text: string): string {
+  const t = text.trim();
+  if (!t) return t;
+  if (/[.!?…]$/.test(t)) return t;
+  return `${t.replace(/[,;:]+$/, "")}?`;
+}
