@@ -466,3 +466,52 @@ describe("стартовый экран по образцу: шапка акка
     expect(screen.getByTestId("chat-mode-trigger")).toBeTruthy();
   });
 });
+
+describe("стартовый экран «Чата» - скидка в чёрном блоке «Подписка xReels»", () => {
+  it("зачёркнутая 3 180 ₽ перед 1 590 ₽, бейдж «скидка 50%» и «Цена действует в декабре»", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T12:00:00+03:00"));
+    try {
+      wrap({ initialTurns: [], plan: "demo" });
+      const block = screen.getByTestId("assistant-start-plan");
+      expect(screen.getByTestId("assistant-start-plan-old").textContent).toBe("3\u00a0180\u00a0₽");
+      expect(block.textContent).toContain("Подписка xReels - 3\u00a0180\u00a0₽ 1\u00a0590\u00a0₽ в месяц");
+      const d = screen.getByTestId("assistant-start-plan-discount");
+      expect(d.textContent).toContain("скидка 50%");
+      expect(d.textContent).toContain("Цена действует в декабре");
+      expect(block.textContent).not.toMatch(/—/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("в 31.12.2026 23:59 МСК скидка в блоке ещё видна, через секунду - уже нет", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-31T23:59:00+03:00"));
+      wrap({ initialTurns: [], plan: "demo" });
+      expect(screen.getByTestId("assistant-start-plan-old")).toBeTruthy();
+      expect(screen.getByTestId("assistant-start-plan-discount")).toBeTruthy();
+      cleanup();
+      vi.setSystemTime(new Date("2026-12-31T23:59:01+03:00"));
+      wrap({ initialTurns: [], plan: "demo" });
+      expect(screen.queryByTestId("assistant-start-plan-old")).toBeNull();
+      expect(screen.queryByTestId("assistant-start-plan-discount")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("после 31.12.2026 23:59 МСК скидка в блоке прячется", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-01T00:05:00+03:00"));
+    try {
+      wrap({ initialTurns: [], plan: "demo" });
+      expect(screen.queryByTestId("assistant-start-plan-old")).toBeNull();
+      expect(screen.queryByTestId("assistant-start-plan-discount")).toBeNull();
+      expect(screen.getByTestId("assistant-start-plan").textContent).toContain("Подписка xReels - 1\u00a0590\u00a0₽ в месяц");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
