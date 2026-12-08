@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.360",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Исправлена ошибка загрузки сайта и кабинета"],
+      en: ["Fixed a loading error affecting the website and cabinet"],
+    },
+  },
+  {
     version: "1.359",
     date: "2026-12-08",
     bullets: {
