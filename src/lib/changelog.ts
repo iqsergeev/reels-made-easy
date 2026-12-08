@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.354",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Подготовлен блок отзывов для статей (пока выключен)"],
+      en: ["Prepared a reviews block for articles (currently turned off)"],
+    },
+  },
+  {
     version: "1.353",
     date: "2026-12-08",
     bullets: {
