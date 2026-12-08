@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { SocialAddonState } from "@/lib/social-networks";
 
 /**
  * Модуль Zernio в «Модули» (для всех пользователей): связь карточки модуля с уже существующим
@@ -14,6 +15,12 @@ export type ZernioLiveAccount = {
   username: string;
   /** Основной аккаунт сети. */
   primary: boolean;
+  /** Когда аккаунт подключён (ISO, social_accounts.connected_at). Пусто - даты нет (старое подключение из профиля, Facebook). */
+  connectedAt?: string;
+  /** Автопилот ставит ролики в этот аккаунт; у аккаунтов без записи в social_accounts переключателя нет. */
+  autopilot?: boolean;
+  /** Доплата за аккаунт (если включена): статус и «Оплатить». */
+  addon?: SocialAddonState;
 };
 
 export type ZernioLiveResult = { ok: true } | { ok: false; error: string | null };
@@ -24,6 +31,12 @@ export type ZernioModuleLive = {
   connect: (platform: ZernioLivePlatform, another: boolean) => Promise<ZernioLiveResult>;
   /** «Отключить» - серверная функция отключения из «Социальных сетей». */
   disconnect: (account: ZernioLiveAccount) => Promise<ZernioLiveResult>;
+  /** Открыть вкладку Zernio в кабинете (клик по карточке модуля). */
+  openTab?: () => void;
+  /** Автопилот в аккаунт: включить или выключить (серверная функция из «Социальных сетей»). */
+  toggleAutopilot?: (account: ZernioLiveAccount, on: boolean) => void;
+  /** Аккаунт, у которого сейчас идёт переключение автопилота. */
+  busyAccountId?: string | null;
   /** Перечитать подключённые аккаунты (опрос после входа в новой вкладке). */
   refresh: () => Promise<void>;
   /** TikTok и Facebook подключаются по подписке - без неё ведём в оформление. */
@@ -41,7 +54,14 @@ export function useZernioModuleLive(): ZernioModuleLive | null {
   return useContext(ZernioModuleLiveContext);
 }
 
-type LinkItem = { id: string; platform: string; username: string; primary: boolean };
+type LinkItem = {
+  id: string;
+  platform: string;
+  username: string;
+  primary: boolean;
+  connectedAt?: string;
+  autopilot?: boolean;
+};
 
 /** Все подключённые аккаунты: social_accounts плюс основные из профиля, если их там ещё нет. */
 export function buildZernioLiveAccounts(
@@ -59,6 +79,8 @@ export function buildZernioLiveAccounts(
       platform: a.platform as ZernioLivePlatform,
       username: a.username,
       primary: a.primary,
+      ...(a.connectedAt ? { connectedAt: a.connectedAt } : {}),
+      ...(a.autopilot !== undefined ? { autopilot: a.autopilot } : {}),
     }));
   for (const platform of ["instagram", "tiktok"] as const) {
     const p = primary[platform];

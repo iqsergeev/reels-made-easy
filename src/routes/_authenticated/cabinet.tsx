@@ -241,6 +241,7 @@ const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), 
 const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "McpConnect");
 const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
+const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
 const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
@@ -406,7 +407,7 @@ function CabinetPage() {
   useEffect(() => {
     if (profileFocus && SOCIAL_SECTIONS.includes(profileFocus)) {
       setBillingView(false);
-      setScreen("socials");
+      setScreen("zernio");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileFocus]);
@@ -781,12 +782,12 @@ function CabinetPage() {
     const ret = parseConnectReturn(search);
     if (!pick && !ret) return;
     const cleaned = stripConnectParams(search);
-    // Вход начат в «Модули» (?ig=modules): возвращаем в «Модули», а не в «Социальные сети».
+    // Вход начат во вкладке Zernio (?ig=modules): возвращаем в неё. Раздела «Социальные сети» больше нет.
     const fromModules = (pick?.from ?? ret?.from) === "modules";
     window.history.replaceState(
       {},
       "",
-      window.location.pathname + (fromModules ? cabinetSectionSearch(cleaned, "modules") : cleaned),
+      window.location.pathname + cabinetSectionSearch(cleaned, "zernio"),
     );
     if (ret && fromModules) {
       setModulesReturn({
@@ -801,7 +802,7 @@ function CabinetPage() {
       connectPickRef.current = pick;
       setConnectPick(pick);
       setBillingView(false);
-      setScreen(pick.from === "modules" ? "modules" : "socials");
+      setScreen("zernio");
       setProfileFocus(pick.platform === "facebook" ? "facebook" : "instagram");
       setConnectPages([]);
       setConnectPagesError(null);
@@ -1269,7 +1270,18 @@ function CabinetPage() {
   };
 
   const zernioModuleLive: ZernioModuleLive = {
-    accounts: buildZernioLiveAccounts(socialAccounts, { instagram, tiktok, facebook }),
+    accounts: buildZernioLiveAccounts(socialAccounts, { instagram, tiktok, facebook }).map((a) => {
+      if (a.platform === "facebook") return a;
+      const addon = a.id.startsWith("legacy:") ? addonState(a.platform) : addonFor(a.platform, a.id);
+      return addon ? { ...a, addon } : a;
+    }),
+    openTab: () => {
+      setSettingsOpen(false);
+      go("zernio");
+      window.scrollTo({ top: 0 });
+    },
+    toggleAutopilot: (account, on) => void toggleAccountAutopilot(account.id, on),
+    busyAccountId: accountBusy,
     connect: zernioModuleConnect,
     disconnect: zernioModuleDisconnect,
     refresh: async () => applySocialLinks(await readSocialLinks()),
@@ -1599,9 +1611,9 @@ function CabinetPage() {
           void selecting;
           setBillingView(false);
           if (ig.from === "modules") {
-            setScreen("modules");
+            setScreen("zernio");
           } else {
-            setScreen("socials");
+            setScreen("zernio");
             setProfileFocus(ig.platform === "facebook" ? "facebook" : "instagram");
           }
         } else if (pickScreen && !openSettings.current && !earlyPicked) {
@@ -1761,10 +1773,9 @@ function CabinetPage() {
 
   /** Открыли «Настройки профиля» на разделе (Instagram, тариф, аккаунт) — прокручиваем к нему. */
   useEffect(() => {
-    if (!loaded || screen !== "socials" || !profileFocus) return;
-    const id = profileAnchor(profileFocus);
+    if (!loaded || screen !== "zernio" || !profileFocus) return;
     setProfileFocus(null);
-    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
+    requestAnimationFrame(() => window.scrollTo({ top: 0 }));
   }, [loaded, screen, profileFocus]);
 
   /** Старый адрес «Подписка» или кнопка оплаты: прокручиваем к блоку тарифа в «Социальных сетях». */
@@ -1905,6 +1916,8 @@ function CabinetPage() {
     }
     // Старый экран «Ниша» больше не открывается: сразу «Распаковка».
     if (next === "niche") next = "unpack";
+    // «Социальные сети» из настроек убраны: подключение сетей - во вкладке Zernio. «socials» остался только как экран «Оплата и подписка».
+    if (next === "socials" && !opts?.billing) next = "zernio";
     stopTimer();
     setScreen(next);
     if (typeof window === "undefined") return;
@@ -1916,8 +1929,9 @@ function CabinetPage() {
       next === "keywords" ||
       next === "socials" ||
       next === "mcp" ||
-      next === "modules"
-        ? next === "socials" && opts?.billing
+      next === "modules" ||
+      next === "zernio"
+        ? next === "socials"
           ? "billing"
           : next
         : next === "calendar"
@@ -1994,7 +2008,7 @@ function CabinetPage() {
     if (section && SOCIAL_SECTIONS.includes(section)) {
       setProfileFocus(section);
       setBillingView(false);
-      go("socials");
+      go("zernio");
       return;
     }
     setSettingsFocus(null);
@@ -2063,8 +2077,9 @@ function CabinetPage() {
       go("calendar", "calendar");
     } else if (id === "stats") go("stats");
     else if (id === "socials") {
+      // Старая ссылка на «Социальные сети»: подключение сетей теперь во вкладке Zernio.
       setBillingView(false);
-      go("socials");
+      go("zernio");
     }
     else if (id === "keywords") go("keywords");
     else if (id === "mcp") go("mcp");
@@ -2333,7 +2348,7 @@ function CabinetPage() {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
       } else if (section) {
-        if (section === "socials") setBillingView(false);
+        if (section === "zernio") setBillingView(false);
         if (section !== "billing") setScreen(section);
         if (isLegacyNicheSectionParam(window.location.search)) {
           window.history.replaceState(
@@ -2360,7 +2375,8 @@ function CabinetPage() {
           cur === "keywords" ||
           cur === "socials" ||
           cur === "mcp" ||
-          cur === "modules"
+          cur === "modules" ||
+          cur === "zernio"
             ? "start"
             : cur,
         );
@@ -2450,19 +2466,6 @@ function CabinetPage() {
       group: t.nav.settings,
     },
     {
-      id: "socials",
-      label: t.nav.socials,
-      icon: Share2,
-      active: screen === "socials" && !billingView,
-      onSelect: () => {
-        setBillingView(false);
-        // Уйти из «Оплаты» в «Соцсети»: адрес становится ?section=socials, после перезагрузки открываются соцсети.
-        go("socials");
-        window.scrollTo({ top: 0 });
-      },
-      group: t.nav.settings,
-    },
-    {
       id: "mcp",
       label: t.nav.mcp,
       icon: Plug,
@@ -2477,7 +2480,7 @@ function CabinetPage() {
       id: "modules",
       label: t.nav.modules,
       icon: Blocks,
-      active: screen === "modules",
+      active: screen === "modules" || screen === "zernio",
       onSelect: () => {
         go("modules");
         window.scrollTo({ top: 0 });
@@ -3237,6 +3240,15 @@ function CabinetPage() {
 
                       {loaded && screen === "modules" && (
                         <Suspense fallback={<SectionLoading />}><ModulesSection /></Suspense>
+                      )}
+
+                      {loaded && screen === "zernio" && (
+                        <Suspense fallback={<SectionLoading />}><ZernioSection
+                          onBack={() => {
+                            go("modules");
+                            window.scrollTo({ top: 0 });
+                          }}
+                        /></Suspense>
                       )}
 
                       {loaded && screen === "keywords" && (

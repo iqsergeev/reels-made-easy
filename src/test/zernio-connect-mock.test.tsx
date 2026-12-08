@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { ModulesSection } from "@/components/cabinet/ModulesList";
+import { ModulesSection, ZernioSection } from "@/components/cabinet/ModulesList";
 import { parseZernioMock } from "@/lib/zernio-mock";
 
 afterEach(() => {
@@ -9,11 +9,11 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-function renderAt(search: string) {
+function renderAt(search: string, tab = true) {
   window.history.replaceState(null, "", `/cabinet${search}`);
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
-      <ModulesSection />
+      {tab ? <ZernioSection /> : <ModulesSection />}
     </LangProvider>,
   );
 }
@@ -27,7 +27,7 @@ describe("макет модуля Zernio (?mock=zernio-<состояние>)", (
   });
 
   it("без параметра и без кабинета - боевая карточка «Не подключено» (не «Скоро»)", async () => {
-    renderAt("?section=modules");
+    renderAt("?section=modules", false);
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByTestId("module-soon-zernio")).toBeNull();
     expect(screen.getByTestId("zernio-status")).toHaveTextContent("Не подключено");
@@ -40,13 +40,22 @@ describe("макет модуля Zernio (?mock=zernio-<состояние>)", (
     expect(screen.getByTestId("zernio-connect-account")).toHaveTextContent("Подключить аккаунт");
   });
 
-  it("подключено: список аккаунтов, активный с галочкой, «Добавить аккаунт», «Отключить», без «Подключить»", async () => {
+  it("карточка в «Модулях»: кружки подключённых сетей вместо списка аккаунтов", async () => {
+    renderAt("?section=modules&mock=zernio-connected", false);
+    await screen.findByTestId("zernio-circles");
+    expect(screen.getByTestId("zernio-circle-instagram")).toBeInTheDocument();
+    expect(screen.getByTestId("zernio-circle-tiktok")).toBeInTheDocument();
+    expect(screen.queryByTestId("zernio-account-row")).toBeNull();
+    expect(screen.queryByText("@my.brand")).toBeNull();
+  });
+
+  it("подключено: список аккаунтов с датами, «Подключить дополнительный аккаунт», «Отключить»", async () => {
     renderAt("?section=modules&mock=zernio-connected");
     expect(await screen.findByTestId("zernio-status")).toHaveTextContent("Подключено");
     const rows = screen.getAllByTestId("zernio-account-row");
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveAttribute("data-active", "true");
-    expect(screen.getByTestId("zernio-add-account")).toHaveTextContent("Добавить аккаунт");
+    expect(screen.getAllByTestId("zernio-account-date")[0]).toHaveTextContent("Подключён: 5 декабря 2026");
+    expect(screen.getByTestId("zernio-add-account")).toHaveTextContent("Подключить дополнительный аккаунт");
     expect(screen.getAllByTestId("zernio-disconnect")).toHaveLength(2);
     expect(screen.queryByTestId("zernio-connect-account")).toBeNull();
   });

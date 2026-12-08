@@ -52,7 +52,8 @@ describe("раздела «Режимы» больше нет", () => {
     expect(cabinet).not.toContain("CabinetProfile");
     expect(cabinet).toMatch(/id:\s*"unpack"/);
     expect(cabinet).toMatch(/id:\s*"keywords"/);
-    expect(cabinet).toMatch(/id:\s*"socials"/);
+    expect(cabinet).not.toMatch(/id:\s*"socials"/);
+    expect(cabinet).toMatch(/id:\s*"modules"/);
     expect(JSON.stringify(ru.nav)).not.toContain("Режимы");
     expect(JSON.stringify(en.nav)).not.toContain("Modes");
   });

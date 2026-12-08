@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.348",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Модуль автопостинга в «Модулях»: на карточке - кружки подключённых соцсетей, по клику открывается вкладка с аккаунтами (полные имена, дата подключения, «Отключить») и кнопкой «Подключить дополнительный аккаунт»",
+        "Раздел «Социальные сети» убран из настроек: подключение и отключение аккаунтов теперь в модуле автопостинга, старые ссылки ведут туда же",
+      ],
+      en: [
+        "Autoposting module: the card shows circles of connected social networks, a click opens a tab with accounts (full names, connection date, Disconnect) and a Connect another account button",
+        "The Social networks section is removed from settings: connecting and disconnecting accounts now lives in the autoposting module, old links lead there",
+      ],
+    },
+  },
+  {
     version: "1.347",
     date: "2026-12-08",
     bullets: {

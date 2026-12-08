@@ -49,9 +49,9 @@ describe("«Кодовые слова» - отдельный раздел", () =
     expect(screen.getByTestId("keywords-section")).toBeTruthy();
     expect(screen.getByTestId("keyword-bots-screen")).toBeTruthy();
   });
-  it("Socials has no Modes block", () => {
+  it("Billing screen has no Modes block and no socials block", () => {
     render(<ProfileSettings {...base} part="socials" />);
-    expect(screen.getByTestId("socials-screen")).toBeTruthy();
+    expect(screen.queryByTestId("socials-screen")).toBeNull();
     expect(screen.queryByTestId("kw-card")).toBeNull();
   });
 });

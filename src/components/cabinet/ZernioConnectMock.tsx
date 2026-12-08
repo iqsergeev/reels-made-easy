@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   Check,
+  ChevronRight,
   CircleCheck,
   ExternalLink,
   Facebook,
@@ -25,8 +26,11 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLang } from "@/lib/i18n";
+import { useT } from "@/lib/cabinet-i18n";
+import { addonPrice, type AccountAccess } from "@/lib/account-addons";
 import {
   useZernioModuleLive,
   zernioAccountKey,
@@ -35,8 +39,11 @@ import {
 
 /**
  * Модуль Zernio в разделе «Модули» (макет подключения аккаунта, одобрен владельцем 08.12 - внедрён как есть).
+ * С 1.346: на карточке в «Модулях» - только кружки подключённых сетей, по клику открывается вкладка Zernio
+ * (?section=zernio, ZernioAccountsTab): полные имена аккаунтов, дата подключения, «Отключить», «Подключить дополнительный аккаунт».
+ * Раздела «Социальные сети» в настройках больше нет, его функции здесь.
  * Боевой режим (без параметра, для всех пользователей):
- *   - список аккаунтов - настоящие подключённые соцсети кабинета (social_accounts + profiles), те же, что в «Социальных сетях»;
+ *   - список аккаунтов - настоящие подключённые соцсети кабинета (social_accounts + profiles);
  *   - «Продолжить» - вход в соцсеть в новой вкладке (startInstagramConnect + openConnectTab, возврат ?ig=modules);
  *   - «Ждём подтверждения…» - опрос статусов и обновление при возврате на вкладку; появился новый аккаунт - «Аккаунт подключён»;
  *   - «Отключить» - серверная функция отключения из «Социальных сетей»;
@@ -51,15 +58,23 @@ export type ZernioPlatform = "instagram" | "tiktok" | "facebook" | "youtube";
 
 const PLATFORMS: ZernioPlatform[] = ["instagram", "tiktok", "facebook", "youtube"];
 
-type ZernioAccount = { id: string; platform: ZernioPlatform; username: string; primary?: boolean };
+type ZernioAccount = {
+  id: string;
+  platform: ZernioPlatform;
+  username: string;
+  primary?: boolean;
+  connectedAt?: string;
+  autopilot?: boolean;
+  addon?: ZernioLiveAccount["addon"];
+};
 
 /** Возврат из входа уже показан (один показ на одно возвращение). */
 const SHOWN_RETURNS = new WeakSet<object>();
 
 /** Мок подключённых аккаунтов (не данные владельца). */
 const MOCK_ACCOUNTS: ZernioAccount[] = [
-  { id: "ig-my-brand", platform: "instagram", username: "my.brand" },
-  { id: "tt-my-brand", platform: "tiktok", username: "my.brand.tt" },
+  { id: "ig-my-brand", platform: "instagram", username: "my.brand", connectedAt: "2026-12-05T10:00:00Z" },
+  { id: "tt-my-brand", platform: "tiktok", username: "my.brand.tt", connectedAt: "2026-12-06T10:00:00Z" },
 ];
 
 /** Мок аккаунта, который «подключается» в потоке. */
@@ -100,9 +115,15 @@ const COPY = {
     notConnected: "Не подключено",
     connected: "Подключено",
     connectAccount: "Подключить аккаунт",
+    connectMore: "Подключить дополнительный аккаунт",
+    open: "Открыть",
+    accountsCount: (n: number) => `Аккаунтов: ${n}`,
+    toModules: "Модули",
+    emptyTab: "Пока нет подключённых аккаунтов. Подключи соцсеть, и ролики из медиаплана будут выходить в неё по расписанию.",
+    connectedOn: (d: string) => `Подключён: ${d}`,
+    noDate: "Дата подключения не указана",
+    primary: "основной",
     accounts: "Аккаунты",
-    active: "Активный",
-    makeActive: (h: string) => `Сделать активным ${h}`,
     addAccount: "Добавить аккаунт",
     disconnect: "Отключить",
     pickerTitle: "Какую соцсеть подключить?",
@@ -136,9 +157,15 @@ const COPY = {
     notConnected: "Not connected",
     connected: "Connected",
     connectAccount: "Connect account",
+    connectMore: "Connect another account",
+    open: "Open",
+    accountsCount: (n: number) => `Accounts: ${n}`,
+    toModules: "Modules",
+    emptyTab: "No connected accounts yet. Connect a social network and reels from the media plan will go out there on schedule.",
+    connectedOn: (d: string) => `Connected: ${d}`,
+    noDate: "Connection date not available",
+    primary: "primary",
     accounts: "Accounts",
-    active: "Active",
-    makeActive: (h: string) => `Make ${h} active`,
     addAccount: "Add account",
     disconnect: "Disconnect",
     pickerTitle: "Which social network to connect?",
@@ -203,8 +230,19 @@ function isFlowStep(s: ZernioMockState): s is Exclude<Step, "disconnect"> {
  * Карточка Zernio. initial = null - боевая (аккаунты и вход через кабинет);
  * иначе показ состояния по ?mock= (для разработки): сами не переключаются по таймеру, запросов нет.
  */
-export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockState | null }) {
+function ZernioConnect({
+  initial = null,
+  variant,
+  onBack,
+}: {
+  initial?: ZernioMockState | null;
+  variant: "card" | "tab";
+  onBack?: (() => void) | undefined;
+}) {
   const c = useCopy();
+  const { lang } = useLang();
+  const t = useT();
+  const isTab = variant === "tab";
   const isMobile = useIsMobile();
   const liveCtx = useZernioModuleLive();
   const live = initial ? null : liveCtx;
@@ -217,9 +255,6 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
         : [],
   );
   const accounts: ZernioAccount[] = live ? live.accounts : mockAccounts;
-  const [activeId, setActiveId] = useState<string | null>(() =>
-    initial === "connected" || initial === "success" ? (MOCK_ACCOUNTS[0]?.id ?? null) : null,
-  );
   const [step, setStep] = useState<Step | null>(initial && isFlowStep(initial) ? initial : null);
   const [platform, setPlatform] = useState<ZernioPlatform>("instagram");
   const [pending, setPending] = useState<ZernioAccount | null>(null);
@@ -235,7 +270,7 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
   // Ждём подтверждения: входим в новой вкладке, здесь раз в 3 секунды перечитываем аккаунты.
   const liveRefresh = live?.refresh;
   useEffect(() => {
-    if (!live || step !== "waiting" || !liveRefresh) return;
+    if (!isTab || !live || step !== "waiting" || !liveRefresh) return;
     let ticks = 0;
     const id = setInterval(() => {
       ticks += 1;
@@ -249,7 +284,7 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
 
   // Появился аккаунт, которого не было до входа: «Аккаунт подключён».
   useEffect(() => {
-    if (!live || step !== "waiting") return;
+    if (!isTab || !live || step !== "waiting") return;
     const fresh = live.accounts.find((a) => !baseline.current.has(zernioAccountKey(a)));
     if (fresh) {
       setPending(fresh);
@@ -264,7 +299,7 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
   const returnError = live?.returnError ?? null;
   const returnBusy = live?.busy ?? false;
   useEffect(() => {
-    if (!returned || SHOWN_RETURNS.has(returned.token) || returnBusy) return;
+    if (!isTab || !returned || SHOWN_RETURNS.has(returned.token) || returnBusy) return;
     SHOWN_RETURNS.add(returned.token);
     setPlatform(returned.platform);
     if (!returned.ok || returnError) {
@@ -285,10 +320,6 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
   );
 
   const connected = accounts.length > 0;
-  const activeKey =
-    activeId && accounts.some((a) => a.id === activeId)
-      ? activeId
-      : (accounts.find((a) => a.primary)?.id ?? accounts[0]?.id ?? null);
 
   /** «Открыть окно ещё раз»: тот же вход, без сброса того, что было до подключения. */
   const reopenLive = async () => {
@@ -346,7 +377,6 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
           ? prev
           : [...prev, acc],
       );
-      setActiveId((cur) => cur ?? acc.id);
       setStep("success");
     }, 2500);
   };
@@ -361,7 +391,6 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
           ? prev
           : [...prev, acc],
       );
-      if (!activeId) setActiveId(acc.id);
     }
     setPending(null);
     setStep(null);
@@ -393,11 +422,7 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
   };
 
   const disconnect = (id: string) => {
-    setAccounts((prev) => {
-      const next = prev.filter((a) => a.id !== id);
-      if (activeId === id) setActiveId(next[0]?.id ?? null);
-      return next;
-    });
+    setAccounts((prev) => prev.filter((a) => a.id !== id));
   };
 
   // Успех: новый аккаунт (после «Продолжить» или для скрина ?mock=zernio-success).
@@ -584,128 +609,295 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
 
   const open = step !== null;
 
-  return (
-    <li
-      className="flex min-w-0 flex-col rounded-2xl border border-border bg-card p-4 dark:bg-muted"
-      data-testid="module-card-zernio"
-      data-module="zernio"
-      data-zernio-mock={connected ? "connected" : "off"}
+  const statusBadge = (
+    <span
+      className={`inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold ${
+        connected
+          ? "bg-foreground text-background"
+          : "border border-border bg-muted text-muted-foreground dark:bg-background"
+      }`}
+      data-testid="zernio-status"
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
-        >
-          <Send className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[16px] font-semibold leading-tight">Zernio</p>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">{c.role}</p>
+      {connected && <Check className="size-3" aria-hidden="true" />}
+      {connected ? c.connected : c.notConnected}
+    </span>
+  );
+
+  const head = (
+    <div className="flex min-w-0 items-start gap-3">
+      <span
+        aria-hidden="true"
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-border bg-background text-foreground"
+      >
+        <Send className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[16px] font-semibold leading-tight">Zernio</p>
+        <p className="mt-0.5 text-[13px] text-muted-foreground">{c.role}</p>
+      </div>
+      {statusBadge}
+    </div>
+  );
+
+  // Карточка в «Модулях»: только кружки подключённых сетей, весь список - во вкладке Zernio.
+  if (!isTab) {
+    const nets = PLATFORMS.filter((p) => accounts.some((a) => a.platform === p));
+    const inner = (
+      <>
+        {head}
+        <p className="mt-3 text-[14px] leading-snug">{c.text}</p>
+        {connected && (
+          <div
+            className="mt-4 flex min-w-0 flex-wrap items-center gap-2"
+            data-testid="zernio-circles"
+          >
+            {nets.map((p) => {
+              const n = accounts.filter((a) => a.platform === p).length;
+              return (
+                <span
+                  key={p}
+                  title={PLATFORM_NAME[p]}
+                  role="img"
+                  aria-label={n > 1 ? `${PLATFORM_NAME[p]}: ${n}` : PLATFORM_NAME[p]}
+                  data-testid={`zernio-circle-${p}`}
+                  className="chat-account-avatar relative grid size-8 shrink-0 place-items-center rounded-full"
+                >
+                  <PlatformGlyph platform={p} className="size-4" />
+                  {n > 1 && (
+                    <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-foreground px-1 text-[10px] font-bold leading-none text-background">
+                      {n}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+            <span className="ml-1 text-[12.5px] text-muted-foreground">
+              {c.accountsCount(accounts.length)}
+            </span>
+          </div>
+        )}
+        <div className="mt-auto min-w-0 pt-4">
+          {connected ? (
+            <span className="inline-flex items-center gap-1 text-[13px] font-semibold">
+              {c.open}
+              <ChevronRight className="size-4" aria-hidden="true" />
+            </span>
+          ) : (
+            <span
+              data-testid="zernio-connect-account"
+              className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground"
+            >
+              {c.connectAccount}
+            </span>
+          )}
         </div>
-        <span
-          className={`inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2 text-[11px] font-semibold ${
-            connected
-              ? "bg-foreground text-background"
-              : "border border-border bg-muted text-muted-foreground dark:bg-background"
-          }`}
-          data-testid="zernio-status"
+      </>
+    );
+    return (
+      <li
+        className="flex min-w-0 flex-col rounded-2xl border border-border bg-card dark:bg-muted"
+        data-testid="module-card-zernio"
+        data-module="zernio"
+        data-zernio-mock={connected ? "connected" : "off"}
+      >
+        {live?.openTab ? (
+          <button
+            type="button"
+            onClick={live.openTab}
+            data-testid="zernio-open"
+            className="flex min-w-0 flex-1 cursor-pointer flex-col rounded-2xl p-4 text-left hover:bg-muted/60 dark:hover:bg-background/40"
+          >
+            {inner}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 flex-col p-4">{inner}</div>
+        )}
+      </li>
+    );
+  }
+
+  const fmtDate = (iso: string | undefined): string | null => {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    return d.toLocaleDateString(lang === "en" ? "en-US" : "ru-RU", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  };
+  const price = addonPrice(lang);
+  const day = (iso: string) =>
+    new Date(iso).toLocaleDateString(t.locale, { day: "numeric", month: "long" });
+  const coveredLine = (access: AccountAccess): string | null => {
+    if (!access.covered || !("until" in access)) return null;
+    if (access.reason === "grandfathered")
+      return t.addons.grandfatheredUntil(day(access.until), price);
+    return access.cancelled
+      ? t.addons.cancelledUntil(day(access.until))
+      : t.addons.paidUntil(day(access.until));
+  };
+
+  return (
+    <section
+      className="mx-auto w-full min-w-0 max-w-[720px]"
+      data-testid="zernio-tab"
+      aria-label="Zernio"
+    >
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          data-testid="zernio-back"
+          className="-ml-1 mb-3 inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg px-1 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
         >
-          {connected && <Check className="size-3" aria-hidden="true" />}
-          {connected ? c.connected : c.notConnected}
-        </span>
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {c.toModules}
+        </button>
+      )}
+      <div
+        className="min-w-0 rounded-2xl border border-border bg-card p-4 dark:bg-muted"
+        data-testid="module-card-zernio"
+        data-module="zernio"
+        data-zernio-mock={connected ? "connected" : "off"}
+      >
+        {head}
+        <p className="mt-3 text-[14px] leading-snug">{c.text}</p>
       </div>
 
-      <p className="mt-3 text-[14px] leading-snug">{c.text}</p>
-
-      {connected ? (
-        <div className="mt-4 min-w-0" data-testid="zernio-accounts">
-          <p className="mb-1.5 text-[12px] font-medium text-muted-foreground">{c.accounts}</p>
-          <ul className="overflow-hidden rounded-xl border border-border bg-background">
-            <li>
-              <button
-                type="button"
-                onClick={openPicker}
-                data-testid="zernio-add-account"
-                className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 px-3 text-left text-[15px] font-semibold hover:bg-muted"
-              >
-                <span
-                  aria-hidden="true"
-                  className="grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-border"
-                >
-                  <Plus className="size-4" />
-                </span>
-                <span className="min-w-0 flex-1 truncate">{c.addAccount}</span>
-              </button>
-            </li>
+      <div className="mt-5 min-w-0" data-testid="zernio-accounts">
+        <h2 className="mb-2 text-[15px] font-semibold">{c.accounts}</h2>
+        {connected ? (
+          <ul className="overflow-hidden rounded-2xl border border-border bg-card dark:bg-muted">
             {accounts.map((a) => {
-              const on = a.id === activeKey;
               const h = handleOf(a);
+              const date = fmtDate(a.connectedAt);
+              const addon = a.addon;
+              const showAddon =
+                addon && addon.access.reason !== "free" && addon.access.reason !== "owner";
+              const canToggle =
+                Boolean(live?.toggleAutopilot) &&
+                a.autopilot !== undefined &&
+                a.platform !== "facebook";
+              const busyRow = live?.busyAccountId === a.id;
               return (
                 <li
                   key={`${a.platform}:${a.id}`}
-                  className={`flex min-h-12 min-w-0 items-center gap-1 border-t border-border pr-2 ${on ? "bg-muted" : ""}`}
+                  className="min-w-0 border-t border-border px-3 py-3 first:border-t-0"
                   data-testid="zernio-account-row"
-                  data-active={on ? "true" : undefined}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setActiveId(a.id)}
-                    aria-pressed={on}
-                    aria-label={on ? `${h} - ${c.active}` : c.makeActive(h)}
-                    className="flex min-h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 px-3 text-left"
-                  >
+                  <div className="flex min-w-0 items-start gap-3">
                     <AccountAvatar platform={a.platform} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium">{h}</span>
-                      <span className="block truncate text-[12px] text-muted-foreground">
+                    <div className="min-w-0 flex-1">
+                      <p
+                        className="break-all text-[15px] font-medium leading-snug"
+                        data-testid="zernio-account-handle"
+                      >
+                        {h}
+                      </p>
+                      <p className="mt-0.5 text-[12px] text-muted-foreground">
                         {PLATFORM_NAME[a.platform]}
-                      </span>
-                    </span>
-                    {on && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => askDisconnect(a)}
-                    data-testid="zernio-disconnect"
-                    className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-lg px-2 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    {c.disconnect}
-                  </button>
+                        {a.primary && accounts.filter((x) => x.platform === a.platform).length > 1
+                          ? `, ${c.primary}`
+                          : ""}
+                      </p>
+                      <p
+                        className="mt-0.5 text-[12px] text-muted-foreground"
+                        data-testid="zernio-account-date"
+                      >
+                        {date ? c.connectedOn(date) : c.noDate}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => askDisconnect(a)}
+                      disabled={busyRow}
+                      data-testid="zernio-disconnect"
+                      aria-label={`${c.disconnect} ${h}`}
+                      className="inline-flex h-9 shrink-0 cursor-pointer items-center rounded-lg px-2 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-60 dark:hover:bg-background"
+                    >
+                      {c.disconnect}
+                    </button>
+                  </div>
+                  {canToggle && (
+                    <label className="mt-2 flex items-center gap-2 pl-11 text-[12px] text-muted-foreground">
+                      <Switch
+                        checked={a.autopilot ?? false}
+                        disabled={busyRow}
+                        aria-label={t.socials.autopilotAria(h)}
+                        onCheckedChange={(on) => live?.toggleAutopilot?.(a as ZernioLiveAccount, on)}
+                        className="scale-75"
+                      />
+                      {t.socials.autopilot}
+                    </label>
+                  )}
+                  {showAddon && addon && (
+                    <div
+                      className="mt-2 pl-11 text-[12px] leading-snug"
+                      data-testid={`addon-${a.platform}`}
+                    >
+                      {addon.access.covered ? (
+                        <p className="text-muted-foreground">{coveredLine(addon.access)}</p>
+                      ) : (
+                        <>
+                          <p className="text-muted-foreground">{t.addons.unpaid}</p>
+                          {addon.onPay ? (
+                            <button
+                              type="button"
+                              disabled={Boolean(addon.busy)}
+                              onClick={addon.onPay}
+                              data-testid={`addon-pay-${a.platform}`}
+                              className="mt-1.5 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-3 text-[12px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+                            >
+                              {addon.busy && (
+                                <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+                              )}
+                              {addon.busy ? t.addons.opening : t.addons.payCta(price)}
+                            </button>
+                          ) : null}
+                        </>
+                      )}
+                      {addon.notice ? (
+                        <p
+                          role={addon.notice.kind === "error" ? "alert" : "status"}
+                          className={`mt-1 ${addon.notice.kind === "error" ? "text-destructive" : "text-muted-foreground"}`}
+                        >
+                          {addon.notice.text}
+                        </p>
+                      ) : null}
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
-          {listError && (
-            <p
-              role="alert"
-              className="mt-2 text-[13px] leading-snug text-destructive"
-              data-testid="zernio-list-error"
-            >
-              {listError}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="mt-auto min-w-0 pt-4">
-          <button
-            type="button"
-            onClick={openPicker}
-            data-testid="zernio-connect-account"
-            className="inline-flex h-10 w-full cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground hover:opacity-90"
+        ) : (
+          <p
+            className="rounded-2xl border border-dashed border-border px-4 py-5 text-[14px] leading-snug text-muted-foreground"
+            data-testid="zernio-empty"
           >
-            {c.connectAccount}
-          </button>
-          {listError && (
-            <p
-              role="alert"
-              className="mt-2 text-[13px] leading-snug text-destructive"
-              data-testid="zernio-list-error"
-            >
-              {listError}
-            </p>
-          )}
-        </div>
-      )}
+            {c.emptyTab}
+          </p>
+        )}
+        {listError && (
+          <p
+            role="alert"
+            className="mt-2 text-[13px] leading-snug text-destructive"
+            data-testid="zernio-list-error"
+          >
+            {listError}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={openPicker}
+          data-testid={connected ? "zernio-add-account" : "zernio-connect-account"}
+          className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:opacity-90 sm:w-auto"
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          {connected ? c.connectMore : c.connectAccount}
+        </button>
+      </div>
 
       {isMobile ? (
         <Drawer open={open} onOpenChange={(o) => !o && closeFlow()}>
@@ -726,8 +918,24 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
           </DialogContent>
         </Dialog>
       )}
-    </li>
+    </section>
   );
+}
+
+/** Карточка модуля Zernio в «Модулях»: кружки подключённых соцсетей, по клику открывается вкладка Zernio. */
+export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockState | null }) {
+  return <ZernioConnect initial={initial} variant="card" />;
+}
+
+/** Вкладка Zernio (?section=zernio): подключённые аккаунты с датами, подключение и отключение. */
+export function ZernioAccountsTab({
+  initial = null,
+  onBack,
+}: {
+  initial?: ZernioMockState | null;
+  onBack?: () => void;
+}) {
+  return <ZernioConnect initial={initial} variant="tab" onBack={onBack} />;
 }
 
 function FlowHeader({

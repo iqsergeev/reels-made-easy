@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { ModulesSection } from "@/components/cabinet/ModulesList";
+import { ModulesSection, ZernioSection } from "@/components/cabinet/ModulesList";
 import {
   ZernioModuleLiveContext,
   buildZernioLiveAccounts,
@@ -22,7 +22,11 @@ const IG: ZernioLiveAccount = {
   primary: true,
 };
 
-function make(overrides: Partial<ZernioModuleLive> = {}, accounts: ZernioLiveAccount[] = []) {
+function make(
+  overrides: Partial<ZernioModuleLive> = {},
+  accounts: ZernioLiveAccount[] = [],
+  card = false,
+) {
   let list = accounts;
   const live: ZernioModuleLive = {
     accounts: list,
@@ -39,7 +43,7 @@ function make(overrides: Partial<ZernioModuleLive> = {}, accounts: ZernioLiveAcc
   const ui = (l: ZernioModuleLive) => (
     <LangProvider initialLang="ru" initialSource="saved">
       <ZernioModuleLiveContext.Provider value={l}>
-        <ModulesSection />
+        {card ? <ModulesSection /> : <ZernioSection />}
       </ZernioModuleLiveContext.Provider>
     </LangProvider>
   );
@@ -85,6 +89,31 @@ describe("модуль Zernio в «Модулях» (боевой, для все
     expect(screen.getAllByTestId("zernio-account-row")).toHaveLength(1);
     expect(screen.getByText("@my.brand")).toBeInTheDocument();
     expect(screen.queryByText("@my.brand.tt")).toBeNull();
+  });
+
+  it("карточка в «Модулях»: кружки сетей, клик открывает вкладку (openTab), списка аккаунтов на карточке нет", () => {
+    const openTab = vi.fn();
+    make({ openTab }, [IG, { id: "t1", platform: "tiktok", username: "tt.me", primary: true }], true);
+    const circles = screen.getByTestId("zernio-circles");
+    expect(circles).toContainElement(screen.getByTestId("zernio-circle-instagram"));
+    expect(circles).toContainElement(screen.getByTestId("zernio-circle-tiktok"));
+    expect(screen.queryByTestId("zernio-account-row")).toBeNull();
+    expect(screen.queryByText("@my.brand")).toBeNull();
+    fireEvent.click(screen.getByTestId("zernio-open"));
+    expect(openTab).toHaveBeenCalledTimes(1);
+  });
+
+  it("вкладка: полное имя аккаунта без обрезки, дата подключения, нет даты - пояснение, кнопка «Подключить дополнительный аккаунт»", () => {
+    make({}, [
+      { ...IG, username: "very.long.account.handle.for.checking", connectedAt: "2026-12-05T10:00:00Z" },
+      { id: "t1", platform: "tiktok", username: "tt.me", primary: true },
+    ]);
+    expect(screen.getByTestId("zernio-tab")).toBeInTheDocument();
+    expect(screen.getByText("@very.long.account.handle.for.checking")).not.toHaveClass("truncate");
+    const dates = screen.getAllByTestId("zernio-account-date");
+    expect(dates[0]).toHaveTextContent("Подключён: 5 декабря 2026");
+    expect(dates[1]).toHaveTextContent("Дата подключения не указана");
+    expect(screen.getByTestId("zernio-add-account")).toHaveTextContent("Подключить дополнительный аккаунт");
   });
 
   it("поток: выбор сети -> «Продолжить» запускает вход -> ждём -> новый аккаунт -> «Аккаунт подключён»", async () => {

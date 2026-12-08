@@ -24,7 +24,9 @@ describe("parseCabinetSection", () => {
     expect(isLegacyNicheSectionParam("?section=unpack")).toBe(false);
     expect(unpackSectionUrl("/cabinet", "?section=niche&x=1")).toBe("/cabinet?section=unpack&x=1");
     expect(parseCabinetSection("?section=keywords")).toBe("keywords");
-    expect(parseCabinetSection("?section=socials")).toBe("socials");
+    // Раздела «Социальные сети» нет: старый адрес открывает вкладку Zernio.
+    expect(parseCabinetSection("?section=socials")).toBe("zernio");
+    expect(parseCabinetSection("?section=zernio")).toBe("zernio");
     // «Режимы» убраны (1.186): такого раздела нет, ссылка открывает «Цех».
     expect(parseCabinetSection("?section=profile")).toBeNull();
     expect(parseCabinetSection("?section=modes")).toBeNull();
@@ -40,9 +42,9 @@ describe("parseCabinetSection", () => {
 
 describe("cabinetSectionSearch", () => {
   it("adds, keeps and removes the section without dropping other params", () => {
-    expect(cabinetSectionSearch("", "socials")).toBe("?section=socials");
-    expect(cabinetSectionSearch("?payment=success", "socials")).toBe(
-      "?payment=success&section=socials",
+    expect(cabinetSectionSearch("", "zernio")).toBe("?section=zernio");
+    expect(cabinetSectionSearch("?payment=success", "zernio")).toBe(
+      "?payment=success&section=zernio",
     );
     expect(cabinetSectionSearch("?section=subscription&studio=reach", null)).toBe("?studio=reach");
     expect(cabinetSectionSearch("?section=subscription", null)).toBe("");
