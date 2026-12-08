@@ -4,27 +4,30 @@ import { subscriptionPrice } from "@/lib/plan";
 import { cn } from "@/lib/utils";
 import { formatPaidUntil } from "./SubscriptionUntil";
 import { PriceTag } from "./PriceTag";
-import { addOneMonth } from "@/lib/renew-month";
+import { renewedUntil } from "@/lib/renew-month";
 
 /**
- * МАКЕТ: «Продлить тариф» в «Оплате и подписке» - оплата ещё одного месяца в любой момент,
+ * МАКЕТ: «Продлить тариф» в «Оплате и подписке» - оплата ещё 30 дней в любой момент,
  * в том числе досрочно. Тот же стиль, что у плашки скидки 1.315: серая карточка, бледный «x»,
  * кнопка основного цвета темы.
  */
 export function RenewPlanCard({
   expiresAt,
   onRenew,
+  now,
   className,
 }: {
   /** Текущий конец тарифа - показываем, до какой даты продлится. */
   expiresAt?: string | null | undefined;
   onRenew: () => void;
+  /** Для скриншотов и тестов. */
+  now?: Date | undefined;
   className?: string;
 }) {
   const { lang } = useLang();
   const t = useT();
   const r = t.subscriptionPage.renewCard;
-  const next = expiresAt ? addOneMonth(expiresAt) : null;
+  const next = renewedUntil(expiresAt, now);
   return (
     <section
       data-testid="renew-plan-card"

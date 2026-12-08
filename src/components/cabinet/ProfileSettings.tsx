@@ -74,10 +74,11 @@ export function ProfileSettings(p: ProfileSettingsProps) {
     return (
       <div data-testid="billing-screen">
         {p.subscription && <SubscriptionScreen {...p.subscription} hideInlineRenew />}
-        {/* МАКЕТ: вместо строки про 600 ₽/мес за аккаунт - «Продлить тариф» (ещё один месяц, в любой момент). */}
+        {/* МАКЕТ: вместо строки про 600 ₽/мес за аккаунт - «Продлить тариф» (+30 дней, в любой момент). */}
         {p.subscription?.plan === "active" && (
           <RenewPlanCard
             expiresAt={p.subscription.subscriptionExpiresAt}
+            now={p.subscription.now}
             onRenew={p.subscription.onRenew}
           />
         )}

@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { addOneMonth } from "@/lib/renew-month";
+import { renewedUntil } from "@/lib/renew-month";
 
-describe("addOneMonth", () => {
-  it("+1 календарный месяц", () => {
-    expect(addOneMonth("2027-01-06T20:00:00.000Z")).toBe("2027-02-06T20:00:00.000Z");
+const now = new Date("2026-12-08T08:00:00.000Z");
+
+describe("renewedUntil: max(subscription_expires_at, now()) + 30 дней", () => {
+  it("активный тариф - +30 дней к дате окончания", () => {
+    expect(renewedUntil("2027-01-06T20:00:00.000Z", now)).toBe("2027-02-05T20:00:00.000Z");
   });
-  it("конец месяца не перескакивает", () => {
-    expect(addOneMonth("2027-01-31T09:00:00.000Z")).toBe("2027-02-28T09:00:00.000Z");
+  it("тариф уже закончился - 30 дней от сейчас", () => {
+    expect(renewedUntil("2026-12-01T08:00:00.000Z", now)).toBe("2027-01-07T08:00:00.000Z");
+  });
+  it("даты нет - 30 дней от сейчас", () => {
+    expect(renewedUntil(null, now)).toBe("2027-01-07T08:00:00.000Z");
   });
 });
