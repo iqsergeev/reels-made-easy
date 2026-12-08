@@ -124,6 +124,46 @@ export type Database = {
         }
         Relationships: []
       }
+      api_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_hash: string
+          last_used_at: string | null
+          name: string
+          prefix: string
+          rate_count: number
+          rate_window_start: string | null
+          revoked_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          key_hash: string
+          last_used_at?: string | null
+          name?: string
+          prefix: string
+          rate_count?: number
+          rate_window_start?: string | null
+          revoked_at?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_hash?: string
+          last_used_at?: string | null
+          name?: string
+          prefix?: string
+          rate_count?: number
+          rate_window_start?: string | null
+          revoked_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
@@ -140,6 +180,83 @@ export type Database = {
           key?: string
           updated_at?: string
           value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      author_answers: {
+        Row: {
+          answer: string
+          created_at: string
+          followup: boolean
+          id: string
+          question: string
+          topic: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          created_at?: string
+          followup?: boolean
+          id?: string
+          question: string
+          topic: string
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          created_at?: string
+          followup?: boolean
+          id?: string
+          question?: string
+          topic?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      author_profiles: {
+        Row: {
+          batch: NonNullable<Json>
+          confirmed_at: string | null
+          created_at: string
+          current: Json | null
+          profile: Json | null
+          scenarios: Json | null
+          scenarios_at: string | null
+          stage: string
+          status: string
+          topics: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch?: NonNullable<Json>
+          confirmed_at?: string | null
+          created_at?: string
+          current?: Json | null
+          profile?: Json | null
+          scenarios?: Json | null
+          scenarios_at?: string | null
+          stage?: string
+          status?: string
+          topics?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          batch?: NonNullable<Json>
+          confirmed_at?: string | null
+          created_at?: string
+          current?: Json | null
+          profile?: Json | null
+          scenarios?: Json | null
+          scenarios_at?: string | null
+          stage?: string
+          status?: string
+          topics?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -313,6 +430,286 @@ export type Database = {
         }
         Relationships: []
       }
+      mcp_client_usage: {
+        Row: {
+          client: string
+          detected_by: string
+          first_seen_at: string
+          last_seen_at: string
+          oauth: boolean
+          requests: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client: string
+          detected_by?: string
+          first_seen_at?: string
+          last_seen_at?: string
+          oauth?: boolean
+          requests?: number
+          user_id: string
+        }
+        Update: {
+          client?: string
+          detected_by?: string
+          first_seen_at?: string
+          last_seen_at?: string
+          oauth?: boolean
+          requests?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      mcp_oauth_clients: {
+        Row: {
+          client_id: string
+          client_name: string
+          created_at: string
+          redirect_uris: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_name?: string
+          created_at?: string
+          redirect_uris: string[]
+        }
+        Update: {
+          client_id?: string
+          client_name?: string
+          created_at?: string
+          redirect_uris?: string[]
+        }
+        Relationships: []
+      }
+      mcp_oauth_codes: {
+        Row: {
+          api_key_id: string
+          client_id: string
+          code_challenge: string
+          code_hash: string
+          created_at: string
+          expires_at: string
+          redirect_uri: string
+          used_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          api_key_id: string
+          client_id: string
+          code_challenge: string
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          redirect_uri: string
+          used_at?: string | null
+        }
+        Update: {
+          api_key_id?: string
+          client_id?: string
+          code_challenge?: string
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          redirect_uri?: string
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_oauth_codes_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "api_keys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_oauth_codes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "mcp_oauth_clients"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
+      mcp_oauth_tokens: {
+        Row: {
+          api_key_id: string
+          client_id: string
+          created_at: string
+          expires_at: string
+          id: string
+          kind: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          api_key_id: string
+          client_id: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          kind: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          api_key_id?: string
+          client_id?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_oauth_tokens_api_key_id_fkey"
+            columns: ["api_key_id"]
+            isOneToOne: false
+            referencedRelation: "api_keys"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mcp_oauth_tokens_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "mcp_oauth_clients"
+            referencedColumns: ["client_id"]
+          },
+        ]
+      }
+      oki_feedback: {
+        Row: {
+          choice: string | null
+          classified_at: string | null
+          cluster_id: string | null
+          context: string
+          created_at: string
+          id: string
+          kind: string | null
+          point: string
+          rating: number | null
+          section: string
+          text: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          choice?: string | null
+          classified_at?: string | null
+          cluster_id?: string | null
+          context?: string
+          created_at?: string
+          id?: string
+          kind?: string | null
+          point?: string
+          rating?: number | null
+          section?: string
+          text?: string
+          user_id: string
+        }
+        Update: {
+          choice?: string | null
+          classified_at?: string | null
+          cluster_id?: string | null
+          context?: string
+          created_at?: string
+          id?: string
+          kind?: string | null
+          point?: string
+          rating?: number | null
+          section?: string
+          text?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "oki_feedback_cluster_id_fkey"
+            columns: ["cluster_id"]
+            isOneToOne: false
+            referencedRelation: "oki_feedback_clusters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      oki_feedback_clusters: {
+        Row: {
+          created_at: string
+          id: string
+          section: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          section: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          section?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      oki_feedback_state: {
+        Row: {
+          asked_count: number
+          last_asked_at: string | null
+          opted_out: boolean
+          snoozed_until: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asked_count?: number
+          last_asked_at?: string | null
+          opted_out?: boolean
+          snoozed_until?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          asked_count?: number
+          last_asked_at?: string | null
+          opted_out?: boolean
+          snoozed_until?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      oki_voice_usage: {
+        Row: {
+          day: string
+          stt_calls: number
+          tts_chars: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          day: string
+          stt_calls?: number
+          tts_chars?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          day?: string
+          stt_calls?: number
+          tts_chars?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       onboarding_chats: {
         Row: {
           ai_calls: number
@@ -412,6 +809,8 @@ export type Database = {
         Row: {
           about: string | null
           auto_approve: boolean
+          autopilot_accept_backings: boolean
+          autopilot_auto_publish: boolean
           autopilot_music_artist: string | null
           autopilot_music_audio_id: string | null
           autopilot_music_keep_video_sound: boolean
@@ -432,7 +831,6 @@ export type Database = {
           facebook_page_name: string | null
           first_name: string | null
           gallery_autopilot: boolean
-          oki_act_without_asking: boolean
           gallery_autopilot_cursor: string | null
           instagram_connected_at: string | null
           instagram_reels_mode: string
@@ -444,7 +842,9 @@ export type Database = {
           music_recent: NonNullable<Json>
           niche: string | null
           niche_subtype: string | null
+          oki_act_without_asking: boolean
           posting_slots: string[] | null
+          settings: NonNullable<Json>
           site_url: string | null
           social_links: string[] | null
           subscription_expires_at: string | null
@@ -465,6 +865,8 @@ export type Database = {
         Insert: {
           about?: string | null
           auto_approve?: boolean
+          autopilot_accept_backings?: boolean
+          autopilot_auto_publish?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
           autopilot_music_keep_video_sound?: boolean
@@ -485,7 +887,6 @@ export type Database = {
           facebook_page_name?: string | null
           first_name?: string | null
           gallery_autopilot?: boolean
-          oki_act_without_asking?: boolean
           gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
@@ -497,7 +898,9 @@ export type Database = {
           music_recent?: NonNullable<Json>
           niche?: string | null
           niche_subtype?: string | null
+          oki_act_without_asking?: boolean
           posting_slots?: string[] | null
+          settings?: NonNullable<Json>
           site_url?: string | null
           social_links?: string[] | null
           subscription_expires_at?: string | null
@@ -517,6 +920,8 @@ export type Database = {
         Update: {
           about?: string | null
           auto_approve?: boolean
+          autopilot_accept_backings?: boolean
+          autopilot_auto_publish?: boolean
           autopilot_music_artist?: string | null
           autopilot_music_audio_id?: string | null
           autopilot_music_keep_video_sound?: boolean
@@ -537,7 +942,6 @@ export type Database = {
           facebook_page_name?: string | null
           first_name?: string | null
           gallery_autopilot?: boolean
-          oki_act_without_asking?: boolean
           gallery_autopilot_cursor?: string | null
           instagram_connected_at?: string | null
           instagram_reels_mode?: string
@@ -549,7 +953,9 @@ export type Database = {
           music_recent?: NonNullable<Json>
           niche?: string | null
           niche_subtype?: string | null
+          oki_act_without_asking?: boolean
           posting_slots?: string[] | null
+          settings?: NonNullable<Json>
           site_url?: string | null
           social_links?: string[] | null
           subscription_expires_at?: string | null
@@ -1663,9 +2069,33 @@ export type Database = {
       demo_counted_video_count: { Args: { p_user_id: string }; Returns: number }
       enable_account_addons: { Args: { p_offer_id: string }; Returns: number }
       ensure_referrer: { Args: { p_uid: string }; Returns: string }
+      get_maintenance_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       grandfather_account_addons: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      mcp_authenticate: {
+        Args: { p_key_hash: string; p_limit: number; p_window_seconds: number }
+        Returns: {
+          allowed: boolean
+          key_id: string
+          user_id: string
+        }[]
+      }
+      mcp_authenticate_token: {
+        Args: {
+          p_limit: number
+          p_token_hash: string
+          p_window_seconds: number
+        }
+        Returns: {
+          allowed: boolean
+          key_id: string
+          user_id: string
+        }[]
       }
       record_referral_earning: {
         Args: {
@@ -1700,6 +2130,10 @@ export type Database = {
           paid: number
           reward_percent: number
         }[]
+      }
+      set_maintenance: {
+        Args: { p_enabled: boolean; p_message?: string }
+        Returns: Json
       }
       set_profile_autopilot_music: {
         Args: {
@@ -1754,10 +2188,6 @@ export type Database = {
         Args: { p_enabled: boolean }
         Returns: undefined
       }
-      set_profile_oki_act_without_asking: {
-        Args: { p_enabled: boolean }
-        Returns: undefined
-      }
       set_profile_identity: {
         Args: {
           p_first_name: string
@@ -1776,6 +2206,10 @@ export type Database = {
       }
       set_profile_niche_as: {
         Args: { p_niche: string; p_subtype?: string; p_user_id: string }
+        Returns: undefined
+      }
+      set_profile_oki_act_without_asking: {
+        Args: { p_enabled: boolean }
         Returns: undefined
       }
       set_profile_posting_slots: {
