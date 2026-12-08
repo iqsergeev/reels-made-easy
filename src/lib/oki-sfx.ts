@@ -4,7 +4,6 @@
  * Играют через отдельный AudioContext, не связанный с озвучкой OKI и номером разговора (epoch),
  * поэтому отбой (cancelOkiVoice) их не обрывает.
  */
-import { readAutoplay } from "./oki-voice-client";
 
 export type OkiSfxKind = "start" | "end";
 
@@ -78,10 +77,11 @@ function playElement(kind: OkiSfxKind): void {
   }
 }
 
-/** Звук включён в настройках OKI («Звук» в меню панели, тот же переключатель, что озвучка ответов). */
-export function okiSfxEnabled(): boolean {
-  return readAutoplay();
-}
+/**
+ * Сигналы начала и конца звучат всегда, когда пользователь начинает или завершает голосовой разговор:
+ * сам запуск звонка - это жест пользователя. Переключатель «Звук» в меню панели OKI на них не влияет,
+ * он по-прежнему управляет только озвучкой ответов OKI.
+ */
 
 /**
  * Стартовый звук. Вызывать прямо в обработчике нажатия «Включить OKI» (жест пользователя - важно для Safari на iPhone).
@@ -95,7 +95,6 @@ export function playOkiStartSfx(): void {
     window.clearTimeout(endTimer);
     endTimer = 0;
   }
-  if (!okiSfxEnabled()) return;
   const c = audioCtx();
   if (c) {
     if (c.state === "suspended") void c.resume().catch(() => {});
@@ -111,7 +110,6 @@ export function playOkiStartSfx(): void {
 export function playOkiEndSfx(): void {
   if (endPlayedAt >= sessionStartedAt && endPlayedAt >= 0) return;
   endPlayedAt = performance.now();
-  if (!okiSfxEnabled()) return;
   if (!playBuffer("end")) playElement("end");
 }
 

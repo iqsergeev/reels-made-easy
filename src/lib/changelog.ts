@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.359",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Сигналы начала и конца голосового режима OKI звучат всегда, даже если «Звук» в меню панели выключен",
+      ],
+      en: [
+        "The OKI voice mode start and end chimes now always play, even when Sound in the panel menu is off",
+      ],
+    },
+  },
+  {
     version: "1.358",
     date: "2026-12-08",
     bullets: {
