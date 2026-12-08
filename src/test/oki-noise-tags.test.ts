@@ -25,3 +25,13 @@ describe("stripOkiNoiseTags", () => {
     expect(stripOkiNoiseTags("Сделай мне рилс про кофе")).toBe("Сделай мне рилс про кофе");
   });
 });
+
+describe("stripOkiNoiseTags - реплика только из шума не уходит модели", () => {
+  it("пустая после очистки реплика отбрасывается целиком", () => {
+    const heard = ["[щелчки]", "[шум] (музыка)", "*sounds*", "[щелчки], ..."].map(stripOkiNoiseTags);
+    expect(heard.every((h) => h === "")).toBe(true);
+  });
+  it("речь со звуковыми пометками в скобках остаётся без пометок", () => {
+    expect(stripOkiNoiseTags("(вздох) Сделай рилс [шум] про кофе")).toBe("Сделай рилс про кофе");
+  });
+});
