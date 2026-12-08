@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.356",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Голосовой режим OKI теперь начинается с короткого сигнала «пип-пип» вверх, а при завершении звучит сигнал вниз",
+      ],
+      en: [
+        "OKI voice mode now starts with a short rising beep and ends with a falling one",
+      ],
+    },
+  },
+  {
     version: "1.355",
     date: "2026-12-08",
     bullets: {
