@@ -6,8 +6,8 @@ import { OKI_STT_AUDIO_MAX_BYTES, type OkiVoiceStatus } from "./oki-voice";
 export const getOkiVoiceStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async (): Promise<OkiVoiceStatus> => {
-    const { isOkiVoiceConfigured } = await import("./oki-voice.server");
-    return { available: isOkiVoiceConfigured() };
+    const { isOkiVoiceAvailable } = await import("./oki-voice.server");
+    return { available: await isOkiVoiceAvailable() };
   });
 
 export const transcribeOkiSpeech = createServerFn({ method: "POST" })
@@ -21,10 +21,10 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; text: string; timing?: Record<string, number> } | { ok: false; error: string }> => {
-    const { consumeSttCall, transcribeOkiSpeech: transcribe, isOkiVoiceConfigured } = await import("./oki-voice.server");
+    const { consumeSttCall, transcribeOkiSpeech: transcribe, isOkiVoiceAvailable } = await import("./oki-voice.server");
     const { createServerStageTimer } = await import("./oki-latency");
     const timer = createServerStageTimer();
-    if (!isOkiVoiceConfigured()) return { ok: false, error: "unavailable" };
+    if (!(await isOkiVoiceAvailable())) return { ok: false, error: "unavailable" };
     const quota = await consumeSttCall(context.userId);
     timer.mark("quota");
     if (!quota.ok) return { ok: false, error: "limit" };

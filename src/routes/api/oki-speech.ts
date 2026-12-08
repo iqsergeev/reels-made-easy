@@ -5,10 +5,10 @@ export const Route = createFileRoute("/api/oki-speech")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { authorizeOkiVoiceRequest, consumeTtsChars, isOkiVoiceConfigured, readProfileOkiVoiceId, streamOkiSpeech } =
+        const { authorizeOkiVoiceRequest, consumeTtsChars, isOkiVoiceAvailable, readProfileOkiVoiceId, streamOkiSpeech } =
           await import("@/lib/oki-voice.server");
         const { resolveOkiVoiceId } = await import("@/lib/oki-voices");
-        if (!isOkiVoiceConfigured()) return Response.json({ error: "unavailable" }, { status: 503 });
+        if (!(await isOkiVoiceAvailable())) return Response.json({ error: "unavailable" }, { status: 503 });
         const { createServerStageTimer } = await import("@/lib/oki-latency");
         const timer = createServerStageTimer();
         const auth = await authorizeOkiVoiceRequest(request);

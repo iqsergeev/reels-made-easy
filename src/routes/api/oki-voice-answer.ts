@@ -28,8 +28,8 @@ export const Route = createFileRoute("/api/oki-voice-answer")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const { authorizeOkiVoiceRequest, isOkiVoiceConfigured } = await import("@/lib/oki-voice.server");
-        if (!isOkiVoiceConfigured()) return Response.json({ error: "unavailable" }, { status: 503 });
+        const { authorizeOkiVoiceRequest, isOkiVoiceAvailable } = await import("@/lib/oki-voice.server");
+        if (!(await isOkiVoiceAvailable())) return Response.json({ error: "unavailable" }, { status: 503 });
         const authAt = Date.now();
         const auth = await authorizeOkiVoiceRequest(request);
         const authMs = Date.now() - authAt;
