@@ -1,34 +1,23 @@
-import * as React from 'react'
-import { Button, Heading, Text } from '@react-email/components'
-import {
-  AuthEmailLayout,
-  authButtonStyle,
-  authFooterStyle,
-  authHeadingStyle,
-  authTextStyle,
-} from './auth-email-layout'
+import { BrandEmail, EmailBody } from "./brand";
 
 interface MagicLinkEmailProps {
-  siteName: string
-  confirmationUrl: string
+  siteName: string;
+  confirmationUrl: string;
 }
 
-export const MagicLinkEmail = ({
-  siteName,
-  confirmationUrl,
-}: MagicLinkEmailProps) => (
-  <AuthEmailLayout preview={`Your login link for ${siteName}`}>
-    <Heading style={authHeadingStyle}>Your login link</Heading>
-    <Text style={authTextStyle}>
-      Click the button below to log in to {siteName}. This link will expire shortly.
-    </Text>
-    <Button className="dm-btn" style={authButtonStyle} href={confirmationUrl}>
-      Log In
-    </Button>
-    <Text style={authFooterStyle}>
-      If you didn't request this link, you can safely ignore this email.
-    </Text>
-  </AuthEmailLayout>
-)
+export const MagicLinkEmail = ({ confirmationUrl }: MagicLinkEmailProps) => (
+  <BrandEmail
+    preview="Твоя ссылка для входа - xReels"
+    title="Твоя ссылка для входа"
+    buttonLabel="Войти в кабинет"
+    href={confirmationUrl}
+    ignore="Если ты этого не просил, просто пропусти это письмо."
+  >
+    <EmailBody>
+      Нажми кнопку ниже, чтобы войти в кабинет xReels. Ссылка одноразовая и скоро перестанет
+      работать.
+    </EmailBody>
+  </BrandEmail>
+);
 
-export default MagicLinkEmail
+export default MagicLinkEmail;

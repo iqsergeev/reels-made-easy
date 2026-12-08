@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.347",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Письма для подтверждения почты, входа по ссылке, сброса пароля и других действий с аккаунтом теперь приходят на русском от xReels",
+      ],
+      en: [
+        "Emails for confirming your address, signing in with a link, resetting your password and other account actions now come in Russian from xReels",
+      ],
+    },
+  },
+  {
     version: "1.346",
     date: "2026-12-08",
     bullets: {

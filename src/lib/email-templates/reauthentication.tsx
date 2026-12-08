@@ -1,26 +1,35 @@
-import * as React from 'react'
-import { Heading, Text } from '@react-email/components'
-import {
-  AuthEmailLayout,
-  authCodeStyle,
-  authFooterStyle,
-  authHeadingStyle,
-  authTextStyle,
-} from './auth-email-layout'
+import { Text } from "@react-email/components";
+import { BrandEmail, EmailBody, emailColors } from "./brand";
 
 interface ReauthenticationEmailProps {
-  token: string
+  token: string;
 }
 
 export const ReauthenticationEmail = ({ token }: ReauthenticationEmailProps) => (
-  <AuthEmailLayout preview="Your verification code">
-    <Heading style={authHeadingStyle}>Confirm reauthentication</Heading>
-    <Text style={authTextStyle}>Use the code below to confirm your identity:</Text>
-    <Text style={authCodeStyle}>{token}</Text>
-    <Text style={authFooterStyle}>
-      This code will expire shortly. If you didn't request this, you can safely ignore this email.
-    </Text>
-  </AuthEmailLayout>
-)
+  <BrandEmail
+    preview="Код подтверждения - xReels"
+    title="Код подтверждения"
+    ignore="Если ты этого не просил, просто пропусти это письмо."
+    extra={
+      <Text
+        style={{
+          margin: "0 0 8px",
+          fontSize: "32px",
+          lineHeight: "1.2",
+          letterSpacing: "0.12em",
+          fontWeight: "bold",
+          color: emailColors.ink,
+          textAlign: "center",
+        }}
+      >
+        {token}
+      </Text>
+    }
+  >
+    <EmailBody>
+      Чтобы подтвердить, что это ты, введи этот код в xReels. Код скоро перестанет работать.
+    </EmailBody>
+  </BrandEmail>
+);
 
-export default ReauthenticationEmail
+export default ReauthenticationEmail;
