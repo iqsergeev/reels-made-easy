@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.338",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Новая иконка сайта: логотип «xReels.» вместо «Хитрые Reels.» на ярлыке «На экран Домой» и в приложении"],
+      en: ["New site icon: the «xReels.» logo instead of «Хитрые Reels.» on the home-screen shortcut and in the app"],
+    },
+  },
+  {
     version: "1.337",
     date: "2026-12-08",
     bullets: {
