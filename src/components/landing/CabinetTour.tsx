@@ -117,6 +117,7 @@ export function CabinetTour() {
         "md:grid-cols-[minmax(0,1fr)_minmax(0,40%)] md:grid-rows-[minmax(0,1fr)] md:gap-x-8 lg:gap-x-12",
         TOUR_HEIGHT,
       )}
+      data-landing-slide="tour"
       aria-roledescription="carousel"
       aria-label={c.tourAria}
       onPointerDown={onPointerDown}

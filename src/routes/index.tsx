@@ -23,6 +23,7 @@ import { HOME_OG_IMAGE, homeJsonLdScript, langFromHeadMatches, pageHead } from "
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
 import { Wordmark } from "@/components/Wordmark";
+import { LandingSlides } from "@/components/landing/LandingSlides";
 import activityVideo from "@/assets/account-activity.mp4.asset.json";
 import activityPoster from "@/assets/account-activity.jpg.asset.json";
 import accountStats from "@/assets/account-stats-10-days.png.asset.json";
@@ -81,7 +82,7 @@ function Landing() {
   }, []);
 
   return (
-    <div className="cinematic-site min-h-svh overflow-x-hidden">
+    <div className="cinematic-site landing-grid min-h-svh overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: homeJsonLdScript(lang) }} />
       {/* Header */}
       {/* На телефоне всё умещается в одну низкую строку: логотип слева, справа
@@ -107,22 +108,15 @@ function Landing() {
         </div>
       </header>
 
-      {/* Герой всегда на всю стабильную svh. На телефоне картинка OKI не грузится
-          (только source от 640px). Сверху место под меню; снизу только безопасный
-          отступ, потому что плавающая кнопка на первом экране скрыта. */}
-      <section className="cinematic-hero px-5">
-        <picture className="cinematic-hero-picture">
-          <source media="(min-width: 640px)" srcSet="/oki-hero.webp" type="image/webp" />
-          <img
-            alt={c.heroAlt}
-            width={1672}
-            height={941}
-            fetchPriority="high"
-            decoding="async"
-            className="cinematic-hero-scene"
-          />
-        </picture>
-        <div aria-hidden="true" className="cinematic-hero-shade" />
+      {/* Герой - один экран с подложкой стартового экрана «Чата». Сверху место под меню;
+          снизу только безопасный отступ, потому что плавающая кнопка на первом экране скрыта. */}
+      <section className="cinematic-hero px-5" data-landing-slide="hero">
+        {/* Подложка как на стартовом экране «Чата»: свечение, точки (::before) и градиент снизу (::after). */}
+        <div
+          aria-hidden="true"
+          data-testid="assistant-glow"
+          className="cinematic-hero-glow pointer-events-none absolute inset-0 -z-10"
+        />
         <div className="hero-inner mx-auto max-w-6xl">
           <div className="hero-copy">
             <p className="eyebrow">{c.eyebrow}</p>
@@ -137,7 +131,7 @@ function Landing() {
         </div>
       </section>
 
-      <section className="assembly-screen" data-assembly-screen="1">
+      <section className="assembly-screen" data-assembly-screen="1" data-landing-slide="assembly">
         <div className="assembly-intro">
           <h2>{c.demoHeading}</h2>
           <p>{c.demoLead}</p>
@@ -145,31 +139,20 @@ function Landing() {
         <AssemblyDemo />
       </section>
 
-      <div className="px-5 py-8 text-center">
-        <Button asChild variant="hero" className={landingCtaClass}>
-          <Link to="/register">{c.grabMagic}</Link>
-        </Button>
-      </div>
-
-      {/* Marquee */}
-      <div className="overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">
-        <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
-          {Array.from({ length: 16 }).map((_, i) => (
-            <span key={i}>
-              {c.codeWord} <b className="text-brand">{c.codeValue}</b>
-            </span>
-          ))}
-        </div>
-      </div>
-
       {/* Gallery */}
-      <section className="gallery-wall relative isolate overflow-hidden px-5 py-16 text-center">
+      <section className="gallery-wall relative isolate overflow-hidden px-5 py-16 text-center" data-landing-slide="gallery">
         <div
           aria-hidden="true"
+          data-landing-loan="bg"
           className="gallery-wall-bg absolute inset-0 -z-20"
           style={{ backgroundImage: `url(${mosaic.url})` }}
         />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 bg-ink/70" />
+        <div aria-hidden="true" data-landing-loan="bg" className="absolute inset-0 -z-10 bg-ink/70" />
+        <div className="relative mb-6 text-center">
+          <Button asChild variant="hero" className={landingCtaClass}>
+            <Link to="/register">{c.grabMagic}</Link>
+          </Button>
+        </div>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-ink-foreground/80">
           {c.galleryEyebrow}
         </p>
@@ -234,10 +217,20 @@ function Landing() {
             </LandingMedia>
           ))}
         </div>
+        {/* Marquee */}
+        <div className="relative -mx-5 mt-6 overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">
+          <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
+            {Array.from({ length: 16 }).map((_, i) => (
+              <span key={i}>
+                {c.codeWord} <b className="text-brand">{c.codeValue}</b>
+              </span>
+            ))}
+          </div>
+        </div>
       </section>
 
       {/* For who */}
-      <section className="mx-auto max-w-4xl px-5 py-16">
+      <section className="mx-auto max-w-4xl px-5 py-16" data-landing-slide="forwho">
         <p className="eyebrow">{c.forWhoEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.forWhoTitle}</h2>
         <ul className="mt-8 space-y-3">
@@ -255,7 +248,7 @@ function Landing() {
       </section>
 
       {/* Steps */}
-      <section id="how" className="mx-auto max-w-6xl scroll-mt-10 px-5 py-16">
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-10 px-5 py-16" data-landing-slide="steps">
         <p className="eyebrow">{c.stepsEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.stepsTitle}</h2>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -280,7 +273,7 @@ function Landing() {
       <OkiSection />
 
       {/* Math */}
-      <section className="mx-auto max-w-6xl px-5 py-16 text-center">
+      <section className="mx-auto max-w-6xl px-5 py-16 text-center" data-landing-slide="math">
         <p className="eyebrow">{c.mathEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-5xl">{c.mathTitle}</h2>
         <div className="mt-10 flex flex-wrap items-center justify-center gap-3 font-display sm:gap-8">
@@ -316,7 +309,7 @@ function Landing() {
       </section>
 
       {/* Activity */}
-      <section className="mx-auto grid max-w-5xl items-center gap-10 px-5 py-16 md:grid-cols-2">
+      <section className="mx-auto grid max-w-5xl items-center gap-10 px-5 py-16 md:grid-cols-2" data-landing-slide="activity">
         <div>
           <p className="eyebrow">{c.activityEyebrow}</p>
           <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.activityTitle}</h2>
@@ -346,7 +339,7 @@ function Landing() {
       </section>
 
       {/* 10-day stats */}
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2">
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-16 md:grid-cols-2" data-landing-slide="stats">
         <LandingMedia
           ratio="886/1920"
           className="order-2 mx-auto w-full max-w-xs rounded-[2rem] border-4 border-border shadow-soft md:order-1"
@@ -383,7 +376,7 @@ function Landing() {
       </section>
 
       {/* Results */}
-      <section className="mx-auto max-w-6xl px-5 py-16">
+      <section className="mx-auto max-w-6xl px-5 py-16" data-landing-slide="results">
         <p className="eyebrow">{c.resultsEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.resultsTitle}</h2>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -408,7 +401,7 @@ function Landing() {
       </section>
 
       {/* What you get */}
-      <section className="mx-auto max-w-6xl px-5 py-16">
+      <section className="mx-auto max-w-6xl px-5 py-16" data-landing-slide="get">
         <p className="eyebrow">{c.getEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.getTitle}</h2>
         <p className="mt-3 max-w-2xl text-muted-foreground">{c.getText}</p>
@@ -433,7 +426,7 @@ function Landing() {
       </section>
 
       {/* Memes */}
-      <section className="mx-auto max-w-6xl px-5 py-16">
+      <section className="mx-auto max-w-6xl px-5 py-16" data-landing-slide="memes">
         <p className="eyebrow">{c.memesEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.memesTitle}</h2>
         <p className="mt-3 max-w-2xl text-muted-foreground">
@@ -482,7 +475,7 @@ function Landing() {
       </section>
 
       {/* FAQ */}
-      <section className="mx-auto max-w-3xl px-5 py-16">
+      <section className="mx-auto max-w-3xl px-5 py-16" data-landing-slide="faq">
         <p className="eyebrow">{c.faqEyebrow}</p>
         <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.faqTitle}</h2>
         <Accordion type="single" collapsible className="mt-8">
@@ -496,7 +489,7 @@ function Landing() {
       </section>
 
       {/* Финальный CTA прищёлкивается к началу экрана, подвал идёт следом без своего snap. */}
-      <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16">
+      <section id="buy" className="mx-auto max-w-5xl scroll-mt-10 px-5 py-16" data-landing-slide="buy">
         <div className="bg-stage grid gap-8 rounded-[2rem] border border-border p-6 shadow-soft sm:p-10 md:grid-cols-2">
           <div className="min-w-0">
             <h2 className="text-3xl font-bold sm:text-4xl">{c.buyTitle}</h2>
@@ -555,7 +548,7 @@ function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground">
+      <footer className="border-t border-border px-5 py-8 text-center text-sm text-muted-foreground" data-landing-slide-part="footer">
         <p className="mx-auto max-w-3xl text-xs leading-relaxed sm:text-sm">{c.disclaimer}</p>
         <p className="mx-auto mt-6 max-w-3xl text-xs leading-relaxed">
           {c.sellerLabel}: {SELLER_LINE} ·{" "}
@@ -587,6 +580,7 @@ function Landing() {
         </p>
       </footer>
       <StickyPaymentButton />
+      <LandingSlides />
     </div>
   );
 }
