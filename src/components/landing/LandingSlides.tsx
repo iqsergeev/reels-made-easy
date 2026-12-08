@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SLIDE_SELECTOR = "[data-landing-slide]";
-const MIN_SCALE = 0.45;
+const MIN_SCALE = 0.8;
 const PHONE = "(max-width: 639px)";
 
 function prefersReducedMotion() {
@@ -105,12 +105,36 @@ export function LandingSlides() {
   const slidesRef = useRef<HTMLElement[]>([]);
   const activeRef = useRef(0);
 
+  /** Блок, к которому сейчас едем по клавише или полоске; null - программного перехода нет. */
+  const targetRef = useRef<number | null>(null);
+  const targetTimer = useRef(0);
+
   const goTo = useCallback((index: number) => {
     const slides = slidesRef.current;
     const i = Math.max(0, Math.min(slides.length - 1, index));
+    targetRef.current = i;
+    window.clearTimeout(targetTimer.current);
+    // Страховка: если прокрутка не доехала (прервана), цель сбрасывается сама.
+    targetTimer.current = window.setTimeout(() => {
+      targetRef.current = null;
+    }, 1600);
     slides[i]?.scrollIntoView({
       behavior: prefersReducedMotion() ? "auto" : "smooth",
       block: "start",
+    });
+  }, []);
+
+  /** Конец документа - после последнего блока, там подвал. */
+  const goToEnd = useCallback(() => {
+    const slides = slidesRef.current;
+    targetRef.current = slides.length;
+    window.clearTimeout(targetTimer.current);
+    targetTimer.current = window.setTimeout(() => {
+      targetRef.current = null;
+    }, 1600);
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
   }, []);
 
@@ -151,12 +175,20 @@ export function LandingSlides() {
     const onScroll = () => {
       if (!raf) raf = window.requestAnimationFrame(update);
     };
+    // Пользователь сам крутит колесом или пальцем - забываем программную цель.
+    const onManual = () => {
+      targetRef.current = null;
+    };
     update();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    window.addEventListener("wheel", onManual, { passive: true });
+    window.addEventListener("touchmove", onManual, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      window.removeEventListener("wheel", onManual);
+      window.removeEventListener("touchmove", onManual);
       if (raf) window.cancelAnimationFrame(raf);
     };
   }, [count]);
@@ -168,7 +200,8 @@ export function LandingSlides() {
       if (isInteractiveTarget(e.target) || isInteractiveTarget(document.activeElement)) return;
       const slides = slidesRef.current;
       if (!slides.length) return;
-      const cur = activeRef.current;
+      // Быстрые повторные нажатия считаем от блока, к которому уже едем, а не от текущей позиции прокрутки.
+      const cur = targetRef.current ?? activeRef.current;
       let next: number | null = null;
       switch (e.key) {
         case " ":
@@ -188,12 +221,9 @@ export function LandingSlides() {
       }
       if (next > slides.length - 1) {
         const doc = document.documentElement;
-        if (window.scrollY + window.innerHeight >= doc.scrollHeight - 2) return;
+        if (cur >= slides.length || window.scrollY + window.innerHeight >= doc.scrollHeight - 2) return;
         e.preventDefault();
-        window.scrollTo({
-          top: doc.scrollHeight,
-          behavior: prefersReducedMotion() ? "auto" : "smooth",
-        });
+        goToEnd();
         return;
       }
       if (next < 0) return;
@@ -251,7 +281,11 @@ export function LandingSlides() {
           className="landing-dot"
           aria-label={en ? `Section ${i + 1} of ${count}` : `Блок ${i + 1} из ${count}`}
           aria-current={i === active ? "true" : undefined}
-          onClick={() => goTo(i)}
+          onClick={(e) => {
+            // Клик мышью не оставляет фокус на полоске, иначе следующий пробел нажмёт её снова.
+            if (e.detail > 0) e.currentTarget.blur();
+            goTo(i);
+          }}
         >
           <i />
         </button>
