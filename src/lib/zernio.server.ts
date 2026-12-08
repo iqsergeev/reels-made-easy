@@ -233,26 +233,36 @@ export async function listScheduledVideoPosts(key: string, limit = 100): Promise
 }
 
 /**
- * Профиль Zernio пользователя («reels-<user id>»): находим или создаём.
- * Имя профиля уникально — при гонке 409 отдаёт id уже созданного.
+ * Профиль Zernio пользователя.
+ * - Ключ пользователя (его собственный аккаунт Zernio): берём первый профиль его аккаунта, а если профилей нет -
+ *   создаём один «xReels» в ЕГО аккаунте. В общем аккаунте сайта ничего не создаётся.
+ * - Общий ключ сайта (только владелец): профиль «reels-<id>» только ищем; новые профили в аккаунте сайта не создаём.
  */
 export async function ensureUserProfile(key: string, userId: string): Promise<string> {
-  const name = userProfileKey(userId);
-  const found = await request(key, `/profiles?externalId=${encodeURIComponent(name)}`);
-  const list = (found.body["profiles"] as Profile[] | undefined) ?? [];
-  const existing = list.find((p) => p.externalId === name || p.name === name);
-  if (existing && idOf(existing)) return idOf(existing);
+  const platform = Boolean(process.env["ZERNIO_API_KEY"]) && key === process.env["ZERNIO_API_KEY"];
+  if (platform) {
+    const name = userProfileKey(userId);
+    const found = await request(key, `/profiles?externalId=${encodeURIComponent(name)}`);
+    const list = (found.body["profiles"] as Profile[] | undefined) ?? [];
+    const existing = list.find((p) => p.externalId === name || p.name === name);
+    if (existing && idOf(existing)) return idOf(existing);
+    throw new Error("Zernio profile: в общем аккаунте профиль пользователя не создаётся");
+  }
+  const own = await request(key, "/profiles");
+  if (own.status >= 300) throw new Error(`Zernio profiles ${own.status}`);
+  const profiles = (own.body["profiles"] as Profile[] | undefined) ?? [];
+  const first = profiles.find((p) => idOf(p));
+  if (first) return idOf(first);
   const created = await request(key, "/profiles", {
     method: "POST",
-    headers: { "Idempotency-Key": `profile-${name}` },
-    body: JSON.stringify({ name, externalId: name, description: "xReels: аккаунт пользователя" }),
+    headers: { "Idempotency-Key": `profile-xreels-${userId}` },
+    body: JSON.stringify({ name: "xReels", description: "xReels: автопостинг" }),
   });
   if (created.status === 409) {
     const details = created.body["details"] as { existingProfileId?: string } | undefined;
     if (details?.existingProfileId) return details.existingProfileId;
   }
-  const profile = created.body["profile"] as Profile | undefined;
-  const id = idOf(profile);
+  const id = idOf(created.body["profile"] as Profile | undefined);
   if (created.status >= 300 || !id) throw new Error(`Zernio profile ${created.status}: ${String(created.body["error"] ?? "")}`);
   return id;
 }

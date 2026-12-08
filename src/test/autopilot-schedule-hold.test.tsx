@@ -7,6 +7,10 @@ import { assignCalendarSlots, DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 
+vi.mock("@/lib/zernio-key.server", () => ({
+  // Выбор ключа покрыт в zernio-key.test.ts; здесь ключ - из окружения теста.
+  zernioKeyOf: async () => process.env["ZERNIO_API_KEY"] || undefined,
+}));
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
   return { ...actual, useServerFn: (fn: unknown) => fn };

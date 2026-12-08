@@ -27,7 +27,8 @@ export const searchInstagramMusic = createServerFn({ method: "POST" })
     z.object({ q: z.string().max(MUSIC_QUERY_MAX).default("") }).parse(d ?? {}),
   )
   .handler(async ({ data, context }): Promise<MusicSearchResult> => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false, error: "not_configured" };
     const { accountId } = await ownInstagram(context.userId);
     if (!accountId) return { ok: false, error: "no_account" };
@@ -45,7 +46,8 @@ export const getInstagramMusicAccess = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ fresh: z.boolean().default(false) }).parse(d ?? {}))
   .handler(async ({ data, context }): Promise<{ access: MusicAccess | null }> => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { access: null };
     const { accountId } = await ownInstagram(context.userId);
     if (!accountId) return { access: null };

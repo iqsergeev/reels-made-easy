@@ -5,6 +5,7 @@
  * напоминание и допсообщение шлёт runKeywordBotFollowups (вызывается вместе с пополнением автопилота).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveZernioKey, type ZernioKeySourceFn } from "./zernio-key";
 import {
   buildFunnel,
   buildZernioAutomations,
@@ -482,7 +483,8 @@ export type FollowupReport = {
  */
 export async function resyncWorkshopBots(admin: SupabaseClient, userId: string): Promise<number> {
   try {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(userId, admin);
     if (!key) return 0;
     const { data } = await admin
       .from("keyword_bots")
@@ -519,11 +521,11 @@ export async function resyncWorkshopBots(admin: SupabaseClient, userId: string):
 
 export async function runKeywordBotFollowups(
   admin: SupabaseClient,
-  key: string | undefined,
+  keySource: string | undefined | ZernioKeySourceFn,
   now = new Date(),
 ): Promise<FollowupReport> {
   const report: FollowupReport = { bots: 0, sent: 0, failed: 0, skipped: 0, resynced: 0 };
-  if (!key) return report;
+  if (!keySource) return report;
   const { data, error } = await admin
     .from("keyword_bots")
     .select(BOT_COLUMNS)
@@ -533,6 +535,12 @@ export async function runKeywordBotFollowups(
   const { ensureUserProfile } = await import("./zernio.server");
   for (const row of data as unknown as KeywordBotRow[]) {
     report.bots += 1;
+    // Ключ Zernio этого человека; нет ключа - бот пропущен (без падения).
+    const key = await resolveZernioKey(keySource, row.user_id);
+    if (!key) {
+      report.skipped += 1;
+      continue;
+    }
     try {
       if (row.use_workshop_words && !row.match_any) {
         const words = await loadWorkshopWords(admin, row.user_id, now);

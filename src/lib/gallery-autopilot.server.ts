@@ -1015,7 +1015,8 @@ export const loadPendingAutopilotItems = loadUnassembledAutopilotItems;
 
 /** Снимает отложенную автопубликацию, чтобы ролики ждали ручного «Опубликовать». */
 export async function cancelScheduledAutoPublish(userId: string): Promise<{ cancelled: number }> {
-  const key = process.env["ZERNIO_API_KEY"];
+  const { zernioKeyOf } = await import("./zernio-key.server");
+  const key = await zernioKeyOf(userId);
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: allBatches, error: batchError } = await supabaseAdmin
     .from("reel_batches")
