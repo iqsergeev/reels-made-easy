@@ -34,6 +34,7 @@ import {
   decideTurnAction,
   clarifyReply,
   reactionOnly,
+  ensureQuestionMark,
   looksLikeSkip,
   EXPRESS_MARK,
   EXPRESS_TOPICS,
@@ -363,8 +364,8 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
       const ack = reactionOnly(turn?.reply ?? "", data.lang);
       if (allowFollowup && saved.length < LONG_ANSWER * (topic.story ? 2 : 1)) {
         if (turn) {
-          if (!turn.enough && turn.followup) followup = turn.followup;
-        } else if (looksVague(saved)) followup = genericFollowup(topic, data.lang);
+          if (!turn.enough && turn.followup) followup = ensureQuestionMark(turn.followup);
+        } else if (looksVague(saved)) followup = ensureQuestionMark(genericFollowup(topic, data.lang));
       }
 
       if (followup) {
