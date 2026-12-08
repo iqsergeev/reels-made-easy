@@ -1269,42 +1269,6 @@ function CabinetPage() {
     }
   };
 
-  const zernioModuleLive: ZernioModuleLive = {
-    accounts: buildZernioLiveAccounts(socialAccounts, { instagram, tiktok, facebook }).map((a) => {
-      if (a.platform === "facebook") return a;
-      const addon = a.id.startsWith("legacy:") ? addonState(a.platform) : addonFor(a.platform, a.id);
-      return addon ? { ...a, addon } : a;
-    }),
-    openTab: () => {
-      setSettingsOpen(false);
-      go("zernio");
-      window.scrollTo({ top: 0 });
-    },
-    toggleAutopilot: (account, on) => void toggleAccountAutopilot(account.id, on),
-    busyAccountId: accountBusy,
-    connect: zernioModuleConnect,
-    disconnect: zernioModuleDisconnect,
-    refresh: async () => applySocialLinks(await readSocialLinks()),
-    locked: { tiktok: !autopostActive, facebook: !autopostActive },
-    onUpgrade: () => openSubscription(),
-    returned: modulesReturn
-      ? {
-          platform: modulesReturn.platform,
-          username: modulesReturn.username,
-          ok: modulesReturn.ok,
-          token: modulesReturn.token,
-        }
-      : null,
-    returnError:
-      modulesReturn?.error ??
-      (modulesReturn?.ok && socialStatus[modulesReturn.platform]?.error === "connect"
-        ? (socialStatus[modulesReturn.platform]?.errorText ?? null)
-        : null),
-    busy:
-      Boolean(socialStatus.instagram?.busy) ||
-      Boolean(socialStatus.tiktok?.busy) ||
-      Boolean(socialStatus.facebook?.busy),
-  };
 
   /** Автопилот публикует (или нет) в этот аккаунт. */
   const toggleAccountAutopilot = async (accountId: string, on: boolean) => {
@@ -2235,6 +2199,43 @@ function CabinetPage() {
     addonFor,
     ...(plan !== "active" ? { onUpgrade: openSubscription } : {}),
     busyAccountId: accountBusy,
+  };
+
+  const zernioModuleLive: ZernioModuleLive = {
+    accounts: buildZernioLiveAccounts(socialAccounts, { instagram, tiktok, facebook }).map((a) => {
+      if (a.platform === "facebook") return a;
+      const addon = a.id.startsWith("legacy:") ? addonState(a.platform) : addonFor(a.platform, a.id);
+      return addon ? { ...a, addon } : a;
+    }),
+    openTab: () => {
+      setSettingsOpen(false);
+      go("zernio");
+      window.scrollTo({ top: 0 });
+    },
+    toggleAutopilot: (account, on) => void toggleAccountAutopilot(account.id, on),
+    busyAccountId: accountBusy,
+    connect: zernioModuleConnect,
+    disconnect: zernioModuleDisconnect,
+    refresh: async () => applySocialLinks(await readSocialLinks()),
+    locked: { tiktok: !autopostActive, facebook: !autopostActive },
+    onUpgrade: () => openSubscription(),
+    returned: modulesReturn
+      ? {
+          platform: modulesReturn.platform,
+          username: modulesReturn.username,
+          ok: modulesReturn.ok,
+          token: modulesReturn.token,
+        }
+      : null,
+    returnError:
+      modulesReturn?.error ??
+      (modulesReturn?.ok && socialStatus[modulesReturn.platform]?.error === "connect"
+        ? (socialStatus[modulesReturn.platform]?.errorText ?? null)
+        : null),
+    busy:
+      Boolean(socialStatus.instagram?.busy) ||
+      Boolean(socialStatus.tiktok?.busy) ||
+      Boolean(socialStatus.facebook?.busy),
   };
 
   const publishAccessUi: PublishAccessUi = {

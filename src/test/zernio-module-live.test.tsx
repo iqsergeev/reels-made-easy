@@ -220,3 +220,12 @@ describe("модуль Zernio в «Модулях» (боевой, для все
     expect(document.body.textContent).not.toContain("—");
   });
 });
+
+describe("кабинет: порядок объявлений для модуля Zernio", () => {
+  it("zernioModuleLive объявлен после addonFor (иначе при подключённых аккаунтах кабинет падает с TDZ)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    expect(src.indexOf("const zernioModuleLive")).toBeGreaterThan(src.indexOf("const addonFor ="));
+    expect(src.indexOf("const zernioModuleLive")).toBeGreaterThan(src.indexOf("const addonState ="));
+  });
+});
