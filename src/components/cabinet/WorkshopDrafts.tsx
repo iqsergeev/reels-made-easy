@@ -180,7 +180,7 @@ export function WorkshopDrafts({
   const [phase, setPhase] = useState<"idle" | "writing" | "sending">("idle");
   /** Подложки, для которых пишутся тексты: сразу видны в списке как «Производится». */
   const [pendingPicks, setPendingPicks] = useState<ReachBacking[]>([]);
-  /** Панель «Черновики» (1.297): открывается кнопкой в шаге 1, сама - после «Собрать предварительно ролики». */
+  /** Панель «Черновики» (1.297): открывается кнопкой в шаге 1, сама - после «Сгенерировать хуки». */
   const [draftsOpen, setDraftsOpen] = useState(false);
   /** Сколько черновиков только что сделано и ждут проверки текста (без автопринятия). */
   const [reviewNote, setReviewNote] = useState(0);
