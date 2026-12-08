@@ -1,5 +1,5 @@
-/** Query so browsers drop the old blue «M» favicon after this release. */
-export const FAVICON_VERSION = "195";
+/** Query, чтобы браузеры и iOS забыли старые иконки («Хитрые Reels.») и взяли логотип «xReels.» (сброс кэша v=338). */
+export const FAVICON_VERSION = "338";
 
 const v = FAVICON_VERSION;
 
