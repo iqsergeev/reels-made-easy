@@ -118,15 +118,11 @@ describe("cabinet navigation", () => {
 describe("ProfileSettings", () => {
   it("holds niche and Instagram; no referral block (it is a separate section now); no plan section", async () => {
     referral.summary = null;
+    // Раздела «Социальные сети» в настройках нет: экран part="socials" - только «Оплата и подписка».
     profile({ part: "socials" });
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Социальные сети");
-    const insta = document.getElementById(profileAnchor("instagram"));
-    const tiktok = document.getElementById(profileAnchor("tiktok"));
-    expect(insta && tiktok).toBeTruthy();
-    expect(document.getElementById(profileAnchor("niche"))).toBeNull();
-    expect(screen.getByText("Instagram")).toBeInTheDocument();
-    expect(screen.getByText("TikTok")).toBeInTheDocument();
-    expect(screen.getAllByText("Не подключён").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByTestId("socials-screen")).toBeNull();
+    expect(screen.queryByText("Социальные сети")).toBeNull();
+    expect(document.getElementById(profileAnchor("instagram"))).toBeNull();
     cleanup();
     profile();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Режимы");
@@ -150,27 +146,22 @@ describe("ProfileSettings", () => {
   });
 
 
-  it("puts the subscription and payment block below the social networks card", () => {
-    const onRenew = vi.fn();
+  it("«Социальные сети» убраны: экран тарифа не содержит блока соцсетей", () => {
     profile({
       part: "socials",
       subscription: {
         plan: "demo",
-        onRenew,
+        onRenew: vi.fn(),
         email: "a@b.c",
         total: 42,
         now,
       },
     });
-    const socials = screen.getByTestId("socials-screen");
-    const billing = screen.getByTestId("subscription-screen");
-    expect(socials.compareDocumentPosition(billing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("socials-screen")).toBeNull();
+    expect(screen.getByTestId("subscription-screen")).toBeInTheDocument();
     expect(document.getElementById(SUBSCRIPTION_ANCHOR)).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Социальные сети");
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Подписка");
-    expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
-    expect(socials).toHaveTextContent("Instagram");
-    expect(billing).not.toHaveTextContent("Instagram");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
+    expect(screen.getByTestId("billing-screen")).not.toHaveTextContent("Instagram");
   });
 
   it("«Оплата и подписка»: только подписка и строка про 600 ₽ за аккаунт, без блока соцсетей", () => {
@@ -204,19 +195,6 @@ describe("ProfileSettings", () => {
     expect(document.getElementById(profileAnchor("autopilot"))).toBeNull();
     expect(screen.queryByTestId("profile-autopilot")).toBeNull();
     expect(document.getElementById(profileAnchor("niche"))).toBeTruthy();
-  });
-
-  it("shows a connected TikTok username without connect or disconnect buttons", () => {
-    profile({ tiktokUsername: "avatarsergeev", part: "socials" });
-    expect(screen.getByText("@avatarsergeev")).toBeInTheDocument();
-    expect(screen.getByText(ru.socials.hint)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /TikTok/ })).toBeNull();
-  });
-
-  it("connects Instagram from the profile tab for paid users", () => {
-    const { onConnect } = profile({ autopostActive: true, part: "socials" });
-    fireEvent.click(screen.getByRole("button", { name: "Подключить Instagram" }));
-    expect(onConnect).toHaveBeenCalledTimes(1);
   });
 
   it("does not show an «Аккаунт» card: that section is in the header menu", () => {

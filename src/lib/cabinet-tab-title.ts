@@ -43,7 +43,9 @@ export function cabinetSectionLabel(
     case "keywords":
       return t.nav.keywords;
     case "socials":
-      return t.nav.socials;
+      return t.nav.subscription;
+    case "zernio":
+      return "Zernio";
     case "stats":
       return t.nav.stats;
     case "modules":

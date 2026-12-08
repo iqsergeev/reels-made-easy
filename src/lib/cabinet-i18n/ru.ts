@@ -856,7 +856,7 @@ export const ru = {
     profile: "Настройки",
     direction: "Ниша",
     directionNotSet: "Ещё не заполнена",
-    socials: "Соцсети",
+    modules: "Модули",
     subscription: "Подписка",
     language: "Язык",
     languageValue: "Русский",

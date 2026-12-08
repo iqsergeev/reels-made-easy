@@ -880,7 +880,7 @@ export const en: CabinetDict = {
     profile: "Settings",
     direction: "Niche",
     directionNotSet: "Not filled in yet",
-    socials: "Social accounts",
+    modules: "Modules",
     subscription: "Subscription",
     language: "Language",
     languageValue: "English",

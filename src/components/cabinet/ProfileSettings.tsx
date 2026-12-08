@@ -2,7 +2,6 @@ import { MessagesSquare, PencilLine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
-import { SocialNetworksCard } from "./SocialNetworksCard";
 import { SubscriptionScreen, type SubscriptionScreenProps } from "./SubscriptionScreen";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
@@ -72,7 +71,7 @@ export function ProfileSettings(p: ProfileSettingsProps) {
   const part = p.part ?? "profile";
 
   // «Оплата и подписка»: без соцсетей. Строка про 600 ₽/мес за публикацию в аккаунт остаётся здесь.
-  if (part === "socials" && p.billingOnly) {
+  if (part === "socials") {
     return (
       <div data-testid="billing-screen">
         {p.subscription && <SubscriptionScreen {...p.subscription} />}
@@ -85,47 +84,6 @@ export function ProfileSettings(p: ProfileSettingsProps) {
           </p>
         )}
       </div>
-    );
-  }
-
-  const socials = (
-    <SocialNetworksCard
-      accounts={{
-        instagram: {
-          username: p.username,
-          busy: p.igBusy ?? false,
-          error: p.igError ?? null,
-          errorText: p.igErrorText ?? null,
-          onConnect: p.onConnect,
-          onDisconnect: p.onDisconnect,
-          connectEnabled: p.autopostActive,
-          musicAccess: p.igMusicAccess ?? null,
-          ...(p.onReconnectFacebook ? { onReconnectFacebook: p.onReconnectFacebook } : {}),
-          ...(p.igAddon ? { addon: p.igAddon } : {}),
-        },
-        tiktok: p.tiktok ?? { username: p.tiktokUsername ?? "" },
-        ...(p.facebook ? { facebook: p.facebook } : {}),
-      }}
-      addonsEnforced={Boolean(p.addonsEnforced)}
-      multi={p.multi}
-      {...(!p.autopostActive && p.onOpenPlan ? { onOpenPlan: p.onOpenPlan } : {})}
-    />
-  );
-
-  // «Социальные сети» - отдельный пункт боковой панели: подключение сетей, ниже - тариф и оплата.
-  if (part === "socials") {
-    return (
-      <>
-        <h1 className="text-[32px] leading-tight">{t.nav.socials}</h1>
-        <div className="mt-6" data-testid="socials-screen">
-          {socials}
-        </div>
-        {p.subscription && (
-          <div className="mt-10">
-            <SubscriptionScreen {...p.subscription} embedded />
-          </div>
-        )}
-      </>
     );
   }
 

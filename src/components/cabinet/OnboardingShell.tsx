@@ -23,7 +23,7 @@ import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { YOUTUBE_CUTS_ENABLED } from "@/lib/features";
 
 /** Куда ведут пункты панелей чата: реальные разделы кабинета. */
-export type OnbNavTarget = "calendar" | "cuts" | "profile" | "direction" | "socials" | "language";
+export type OnbNavTarget = "calendar" | "cuts" | "profile" | "direction" | "modules" | "language";
 
 /** Что кабинет даёт чату для панелей. В воронке нового пользователя ничего нет - пункты неактивны. */
 export type OnbShellNav = {
@@ -344,9 +344,9 @@ export function SettingsSheet({
           />
           <Row
             icon={<Share2 className="size-4" aria-hidden="true" />}
-            label={T.socials}
+            label={T.modules}
             hint={later}
-            onClick={go?.("socials")}
+            onClick={go?.("modules")}
           />
           <Row
             icon={<CreditCard className="size-4" aria-hidden="true" />}

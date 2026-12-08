@@ -1,7 +1,7 @@
 import { AudioLines, KeyRound, ScanFace, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
-import { ZernioConnectCard, type ZernioMockState } from "./ZernioConnectMock";
+import { ZernioAccountsTab, ZernioConnectCard, type ZernioMockState } from "./ZernioConnectMock";
 import { parseZernioMock } from "@/lib/zernio-mock";
 
 /**
@@ -174,4 +174,13 @@ export function SettingsModulesBlock() {
       </div>
     </section>
   );
+}
+
+/** Вкладка Zernio в кабинете (?section=zernio): открывается кликом по карточке модуля, «Модули» - назад. */
+export function ZernioSection({ onBack }: { onBack?: () => void }) {
+  const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
+  useEffect(() => {
+    setZernioMock(parseZernioMock(window.location.search));
+  }, []);
+  return <ZernioAccountsTab key={`zernio-tab-${zernioMock ?? "live"}`} initial={zernioMock} {...(onBack ? { onBack } : {})} />;
 }
