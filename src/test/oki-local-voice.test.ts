@@ -121,3 +121,29 @@ describe("подключение в коде", () => {
     expect(sql).not.toMatch(/create_secret/);
   });
 });
+
+describe("самообновление адреса туннеля", () => {
+  it("принимает только https-туннели без пути и порта", async () => {
+    const { isAllowedTunnelUrl, sameToken } = await import("@/lib/oki-local-voice");
+    expect(isAllowedTunnelUrl("https://abc-def-1.trycloudflare.com")).toBe(true);
+    expect(isAllowedTunnelUrl("https://abc-def-1.trycloudflare.com/")).toBe(true);
+    expect(isAllowedTunnelUrl("https://1-2-3-4.sslip.io")).toBe(true);
+    expect(isAllowedTunnelUrl("http://abc.trycloudflare.com")).toBe(false);
+    expect(isAllowedTunnelUrl("https://evil.example.com")).toBe(false);
+    expect(isAllowedTunnelUrl("https://abc.trycloudflare.com.evil.com")).toBe(false);
+    expect(isAllowedTunnelUrl("https://abc.trycloudflare.com/x")).toBe(false);
+    expect(isAllowedTunnelUrl("https://abc.trycloudflare.com:8443")).toBe(false);
+    expect(sameToken("a".repeat(20), "a".repeat(20))).toBe(true);
+    expect(sameToken("a".repeat(20), "b".repeat(20))).toBe(false);
+    expect(sameToken("", "")).toBe(false);
+  });
+  it("маршрут проверяет токен и сам сервер, пишет адрес только через service_role", () => {
+    const route = readFileSync("src/routes/api/public/oki-voice-url.ts", "utf8");
+    expect(route).toContain("sameToken(got, token)");
+    expect(route).toContain("/speakers");
+    expect(route).toContain("saveLocalVoiceUrl(clean)");
+    const sql = readFileSync("drizzle/migrations/0078_oki_local_voice_url.sql", "utf8");
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.oki_local_voice_set_url\(text\) FROM PUBLIC, anon, authenticated/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.oki_local_voice_set_url\(text\) TO service_role/);
+  });
+});

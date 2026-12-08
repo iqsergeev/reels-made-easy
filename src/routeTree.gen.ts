@@ -34,6 +34,7 @@ import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
+import { Route as ApiPublicOkiVoiceUrlRouteImport } from './routes/api/public/oki-voice-url'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
 import { Route as EnGuidesSlugRouteImport } from './routes/en.guides.$slug'
@@ -177,6 +178,11 @@ const ApiPublicMaintenanceRoute = ApiPublicMaintenanceRouteImport.update({
   path: '/api/public/maintenance',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOkiVoiceUrlRoute = ApiPublicOkiVoiceUrlRouteImport.update({
+  id: '/api/public/oki-voice-url',
+  path: '/api/public/oki-voice-url',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicTelegramWebhookRoute =
   ApiPublicTelegramWebhookRouteImport.update({
     id: '/api/public/telegram-webhook',
@@ -303,6 +309,7 @@ export interface FileRoutesByFullPath {
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
+  '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
@@ -347,6 +354,7 @@ export interface FileRoutesByTo {
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
+  '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides': typeof EnGuidesIndexRoute
@@ -393,6 +401,7 @@ export interface FileRoutesById {
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
+  '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
   '/en/guides/': typeof EnGuidesIndexRoute
@@ -439,6 +448,7 @@ export interface FileRouteTypes {
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
+    | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
     | '/en/guides/'
@@ -483,6 +493,7 @@ export interface FileRouteTypes {
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
+    | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
     | '/en/guides'
@@ -528,6 +539,7 @@ export interface FileRouteTypes {
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
+    | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
     | '/en/guides/'
@@ -572,6 +584,7 @@ export interface RootRouteChildren {
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
+  ApiPublicOkiVoiceUrlRoute: typeof ApiPublicOkiVoiceUrlRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
   EnGuidesIndexRoute: typeof EnGuidesIndexRoute
@@ -769,6 +782,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMaintenanceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/oki-voice-url': {
+      id: '/api/public/oki-voice-url'
+      path: '/api/public/oki-voice-url'
+      fullPath: '/api/public/oki-voice-url'
+      preLoaderRoute: typeof ApiPublicOkiVoiceUrlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/telegram-webhook': {
       id: '/api/public/telegram-webhook'
       path: '/api/public/telegram-webhook'
@@ -935,6 +955,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,
+  ApiPublicOkiVoiceUrlRoute: ApiPublicOkiVoiceUrlRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
   EnGuidesIndexRoute: EnGuidesIndexRoute,

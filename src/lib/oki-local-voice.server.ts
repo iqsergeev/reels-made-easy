@@ -30,10 +30,12 @@ export function localConfigFrom(url: string | null | undefined, token: string | 
 }
 
 let cached: { at: number; cfg: LocalVoiceConfig | null } | null = null;
-const CFG_TTL_MS = 5 * 60_000;
+const CFG_TTL_MS = 2 * 60_000;
 const CFG_MISS_TTL_MS = 60_000;
 
-async function loadFromVault(): Promise<LocalVoiceConfig | null> {
+type RawConfig = { url?: string | null; token?: string | null } | null;
+
+async function loadRawFromVault(): Promise<RawConfig> {
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const admin = supabaseAdmin as unknown as {
@@ -44,10 +46,42 @@ async function loadFromVault(): Promise<LocalVoiceConfig | null> {
       console.error("oki local voice config read failed", error.code ?? "error");
       return null;
     }
-    const row = (Array.isArray(data) ? data[0] : data) as { url?: string | null; token?: string | null } | null;
-    return localConfigFrom(row?.url, row?.token);
+    return (Array.isArray(data) ? data[0] : data) as RawConfig;
   } catch {
     return null;
+  }
+}
+
+async function loadFromVault(): Promise<LocalVoiceConfig | null> {
+  const row = await loadRawFromVault();
+  return localConfigFrom(row?.url, row?.token);
+}
+
+/** Токен своего сервера (переменная или Vault), даже если адрес ещё не задан. */
+export async function loadLocalVoiceToken(): Promise<string | null> {
+  const fromEnv = readEnv("LOCAL_VOICE_TOKEN");
+  if (fromEnv && fromEnv.length >= 16) return fromEnv;
+  const row = await loadRawFromVault();
+  const t = (row?.token ?? "").trim();
+  return t.length >= 16 ? t : null;
+}
+
+/** Записать новый адрес своего сервера в Vault (функция oki_local_voice_set_url, только service_role). */
+export async function saveLocalVoiceUrl(url: string): Promise<boolean> {
+  try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as {
+      rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ error: { code?: string } | null }>;
+    };
+    const { error } = await admin.rpc("oki_local_voice_set_url", { p_url: url });
+    if (error) {
+      console.error("oki local voice url write failed", error.code ?? "error");
+      return false;
+    }
+    cached = null;
+    return true;
+  } catch {
+    return false;
   }
 }
 
