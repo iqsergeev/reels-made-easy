@@ -1,4 +1,5 @@
 """oki-voice: локальная озвучка (Silero v5_cis_base_nostress, MIT) и распознавание (GigaAM v3, MIT)."""
+from xml.sax.saxutils import escape as xml_escape
 import asyncio, hmac, os, re, subprocess, tempfile, time, threading
 from collections import deque
 import numpy as np
@@ -91,16 +92,75 @@ def russify(text: str) -> str:
         return "".join(LAT.get(ch.lower(), "") for ch in w)
     return re.sub(r"[A-Za-z]+", word, text)
 
+# Просодия по дикторам: утверждённый образец ru_igor - темп 110%, высокий тон (SSML <prosody>).
+PROSODY = {"ru_igor": {"rate": "110%", "pitch": "high"}}
+# Паузы между предложениями: внутренние длиннее 0,35 с сжимаем до 0,24 с, между кусками ставим ровно 0,24 с.
+PAUSE_MAX, PAUSE_TARGET, EDGE_KEEP = 0.35, 0.24, 0.03
+
+def tighten(y: "np.ndarray") -> "np.ndarray":
+    """Срезает тишину по краям и сжимает долгие паузы внутри куска (как образец после tighten.py)."""
+    win = int(0.01 * SR)
+    n = len(y) // win
+    if n < 3:
+        return y
+    e = np.sqrt(np.mean(y[: n * win].reshape(n, win) ** 2, axis=1))
+    db = 20 * np.log10(e + 1e-9)
+    silent = db < (db.max() - 40)
+    keep = np.ones(len(y), dtype=bool)
+    i = 0
+    while i < n:
+        if not silent[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and silent[j]:
+            j += 1
+        dur = (j - i) * 0.01
+        if i == 0:
+            cut = int(max(0, dur - EDGE_KEEP) / 0.01)
+            keep[: cut * win] = False
+        elif j >= n:
+            cut = int(max(0, dur - EDGE_KEEP) / 0.01)
+            keep[(j - cut) * win : n * win] = False
+        elif dur > PAUSE_MAX:
+            half = int(round((PAUSE_TARGET / 2) / 0.01))
+            keep[(i + half) * win : (j - half) * win] = False
+        i = j
+    return y[keep]
+
 def synth(sentence: str, speaker: str) -> bytes:
     sentence = russify(sentence)
+    pro = PROSODY.get(speaker)
     with lock:
         try:
             stressed = accentor(sentence)
         except Exception:
             stressed = sentence
-        audio = tts.apply_tts(text=stressed, speaker=speaker, sample_rate=SR)
-    pcm = (audio.clamp(-1, 1).numpy() * 32767).astype(np.int16)
-    return pcm.tobytes()
+        audio = None
+        if pro:
+            try:
+                attrs = " ".join(f'{k}="{v}"' for k, v in pro.items())
+                ssml = f"<speak><prosody {attrs}>{xml_escape(stressed)}</prosody></speak>"
+                audio = tts.apply_tts(ssml_text=ssml, speaker=speaker, sample_rate=SR)
+            except Exception:
+                audio = None
+        if audio is None:
+            audio = tts.apply_tts(text=stressed, speaker=speaker, sample_rate=SR)
+    y = audio.clamp(-1, 1).numpy()
+    if pro:
+        y = tighten(y)
+    return (y * 32767).astype(np.int16).tobytes()
+
+GAP_PCM = np.zeros(int(PAUSE_TARGET * SR), dtype=np.int16).tobytes()
+
+def _warmup():
+    """Первый запрос с SSML после запуска долгий (около 2,4 с): прогреваем сразу."""
+    try:
+        synth("Привет, я Оки.", "ru_igor")
+    except Exception:
+        pass
+
+threading.Thread(target=_warmup, daemon=True).start()
 
 @app.get("/health")
 async def health():
@@ -119,11 +179,11 @@ async def tts_route(request: Request):
     except Exception:
         raise HTTPException(400, "json")
     text = str(body.get("text") or "").strip()[:MAX_TEXT]
-    speaker = str(body.get("speaker") or "ru_eduard")
+    speaker = str(body.get("speaker") or "ru_igor")
     if not text:
         raise HTTPException(400, "empty")
     if speaker not in SPEAKERS:
-        speaker = "ru_eduard" if "ru_eduard" in SPEAKERS else SPEAKERS[0]
+        speaker = "ru_igor" if "ru_igor" in SPEAKERS else SPEAKERS[0]
     await acquire()
     parts = sentences(text)
     STATS["tts"] += 1; STATS["last_tts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -141,6 +201,8 @@ async def tts_route(request: Request):
             yield bytes(enc.encode(first))
             for p in parts[1:]:
                 pcm = await loop.run_in_executor(None, synth, p, speaker)
+                if speaker in PROSODY:
+                    yield bytes(enc.encode(GAP_PCM))
                 yield bytes(enc.encode(pcm))
             yield bytes(enc.flush())
         finally:

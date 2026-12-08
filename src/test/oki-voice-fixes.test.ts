@@ -78,3 +78,14 @@ describe("подключение в коде", () => {
     expect(bar).toContain("const MIN_VOICED_MS = 400");
   });
 });
+
+describe("голос по умолчанию", () => {
+  it("Adam (по умолчанию) - диктор ru_igor, и ни один диктор не повторяется", async () => {
+    const { localSpeakerFor, OKI_LOCAL_SPEAKERS } = await import("@/lib/oki-local-voice");
+    const { OKI_DEFAULT_VOICE_ID } = await import("@/lib/oki-voices");
+    expect(localSpeakerFor(OKI_DEFAULT_VOICE_ID)).toBe("ru_igor");
+    expect(localSpeakerFor(null)).toBe("ru_igor");
+    const all = Object.values(OKI_LOCAL_SPEAKERS);
+    expect(new Set(all).size).toBe(all.length);
+  });
+});

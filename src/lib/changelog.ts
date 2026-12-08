@@ -22,12 +22,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     bullets: {
       ru: [
         "Голос OKI: красная кнопка сразу обрывает речь, убрали лишний кружок при записи, а микрофон стал переключателем (выкл/вкл) и не завершает разговор",
-        "OKI лучше слышит тебя: не реагирует на «А?» и вздохи, ждёт паузу подольше и правильно понимает своё имя и xReels",
+        "Новый голос OKI по умолчанию, и OKI лучше слышит тебя: не реагирует на «А?» и вздохи, ждёт паузу подольше и правильно понимает своё имя и xReels",
         "Открытая панель OKI лежит поверх страницы и ничего под ней не двигает",
       ],
       en: [
         "OKI voice: the red button stops speech instantly, the extra spinner is gone, and the mic is now a mute toggle that does not end the call",
-        "OKI hears you better: it ignores \"Uh?\" and breaths, waits a bit longer for a pause and correctly understands its name and xReels",
+        "New default OKI voice, and OKI hears you better: it ignores \"Uh?\" and breaths, waits a bit longer for a pause and correctly understands its name and xReels",
         "The open OKI panel sits on top of the page and does not move anything beneath it",
       ],
     },
