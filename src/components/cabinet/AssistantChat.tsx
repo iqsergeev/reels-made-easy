@@ -296,7 +296,7 @@ export function AssistantChat({
   /** Приглашение OKI и проактивная подсказка уже решили, показываться ли: только потом можно мягко говорить про платное. */
   const [okiReady, setOkiReady] = useState(false);
   const [hintReady, setHintReady] = useState(false);
-  /** Мягкое напоминание про подложки: распаковка пройдена больше суток назад, подложек нет (1.337). */
+  /** Мягкое напоминание про подложки: распаковка пройдена больше суток назад, подложек нет (1.338). */
   const [nudge, setNudge] = useState(false);
   const nudgeMemRef = useRef<{ key: string; mem: BackingsNudgeMemory } | null>(null);
   /** Решение о показе напоминания принято в этот заход - повторный прогон эффекта его не прячет. */
@@ -836,7 +836,7 @@ export function AssistantChat({
                     {S.chipCalendar}
                   </button>
                 </div>
-                {/* Мягко ведём по порядку: сначала распаковка, потом подложки (1.337). Только пока распаковка не пройдена. */}
+                {/* Мягко ведём по порядку: сначала распаковка, потом подложки (1.338). Только пока распаковка не пройдена. */}
                 {oki && (
                   <p
                     className="max-w-[520px] text-balance text-[14px] leading-snug text-muted-foreground"
@@ -845,7 +845,7 @@ export function AssistantChat({
                     {S.pathHint}
                   </p>
                 )}
-                {/* Стартовый экран занимает весь экран, поэтому напоминание про подложки показываем прямо в нём (1.337). */}
+                {/* Стартовый экран занимает весь экран, поэтому напоминание про подложки показываем прямо в нём (1.338). */}
                 {nudge && !hint && !oki && (
                   <div className="w-full min-w-0 max-w-[560px] text-left">
                     <BackingsNudgeCard
@@ -1063,7 +1063,7 @@ export function AssistantChat({
                 </div>
               </div>
             )}
-            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.337). На стартовом экране оно стоит внутри стартового блока. */}
+            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
             {!empty && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
               <BackingsNudgeCard
                 onAdd={() => {
@@ -1113,7 +1113,7 @@ export function AssistantChat({
   );
 }
 
-/** Мягкое напоминание про подложки (1.337): на стартовом экране «Чата» и в ленте разговора. */
+/** Мягкое напоминание про подложки (1.338): на стартовом экране «Чата» и в ленте разговора. */
 function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () => void }) {
   return (
     <div className="space-y-2" data-testid="assistant-backings-nudge">
