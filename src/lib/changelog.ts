@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.337",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["«Чат»: кнопка с искрой открывает выбор помощника - «Смарт-режим» сам подбирает лучший вариант, выбор запоминается в твоём аккаунте"],
+      en: ["Chat: the sparkle button opens the assistant picker - Smart mode picks the best option for you, and your choice is saved to your account"],
+    },
+  },
+  {
     version: "1.336",
     date: "2026-12-08",
     bullets: {

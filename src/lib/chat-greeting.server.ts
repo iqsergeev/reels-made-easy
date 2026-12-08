@@ -4,6 +4,8 @@
  * Дневной лимит вопросов чата на приветствие не тратим.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { SMART_FAST, resolveGatewayCall, type GatewayCall } from "./ai-models";
+import { callAiModelText } from "./ai-model-call.server";
 import type { AccountFacts } from "./next-step";
 import {
   acceptGeneratedGreeting,
@@ -22,7 +24,6 @@ import { isAck, isGreeting } from "./cabinet-help";
 
 export const GREETING_TIMEOUT_MS = 4000;
 /** Быстрая модель: короткий ответ за 1-2 с, укладываемся в 4 с вместе с загрузкой контекста. */
-const GREETING_MODEL = "openai/gpt-5.4-mini" as const;
 
 const STYLES_RU = [
   "бодро и с азартом, будто рад, что человек написал",
@@ -130,31 +131,23 @@ export function describeNextPost(iso: string, now: Date, lang: "ru" | "en"): str
   return stamp;
 }
 
-async function generateGreeting(ctx: GreetingContext, budgetMs: number): Promise<string | null> {
+async function generateGreeting(
+  ctx: GreetingContext,
+  budgetMs: number,
+  call: GatewayCall = SMART_FAST,
+): Promise<string | null> {
   const style = STYLES_RU[Math.floor(Math.random() * STYLES_RU.length)]!;
   const { instructions, input } = greetingPrompt(ctx, style);
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), budgetMs);
   try {
-    const res = await Promise.race([
-      generateResponse(
-        { model: GREETING_MODEL, instructions, input, max_output_tokens: 220 },
-        { signal: ctrl.signal },
-      ),
+    const text = await Promise.race([
+      callAiModelText({ call, instructions, input, maxOutputTokens: 220, signal: ctrl.signal }),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("greeting timeout")), budgetMs + 200),
       ),
     ]);
-    const r = res as unknown as {
-      output_text?: string;
-      output?: Array<{ content?: Array<{ type: string; text?: string }> }>;
-    };
-    return (
-      r.output_text ??
-      r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
-      null
-    );
+    return text || null;
   } finally {
     clearTimeout(timer);
   }
@@ -171,6 +164,7 @@ export async function answerCasual(
   factsPromise: Promise<AccountFacts | null>,
   userId: string,
   now = new Date(),
+  modelChoice?: string | null,
 ): Promise<GreetingResult> {
   const started = Date.now();
   const lang = greetingLang(question);
@@ -222,7 +216,11 @@ export async function answerCasual(
   const left = GREETING_TIMEOUT_MS - (Date.now() - started);
   if (left > 800) {
     try {
-      const raw = await generateGreeting(ctx, left);
+      const raw = await generateGreeting(
+        ctx,
+        left,
+        resolveGatewayCall(modelChoice, question, { casual: true }),
+      );
       const ok = raw ? acceptGeneratedGreeting(raw, ctx) : null;
       if (ok) {
         console.info(

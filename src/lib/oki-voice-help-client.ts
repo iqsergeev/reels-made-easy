@@ -21,6 +21,8 @@ type AskArgs = {
   autoPlayToken?: string;
   /** Озвучивать ответ. По умолчанию - да, если вопрос голосовой. */
   speak?: boolean;
+  /** Модель ИИ из поля ввода «Чата» (ai-models.ts). */
+  model?: string;
 };
 
 /**
@@ -31,7 +33,7 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
   const speak = args.speak ?? true;
   if (!args.voice) {
     return askCabinetHelp({
-      data: { question: args.question, context: args.context as never, turn: args.turn },
+      data: { question: args.question, context: args.context as never, turn: args.turn, ...(args.model ? { model: args.model } : {}) },
     });
   }
   try {

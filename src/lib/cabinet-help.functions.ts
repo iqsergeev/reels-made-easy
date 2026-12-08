@@ -56,6 +56,8 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
           .optional(),
         /** Голосовой вопрос: короткий быстрый ответ, без полного гида кабинета. */
         voice: z.boolean().optional(),
+        /** Модель ИИ, выбранная в поле ввода «Чата» (ai-models.ts). Нет или «Скоро» - «Смарт-режим». */
+        model: z.string().max(60).optional(),
       })
       .parse(data),
   )
@@ -106,7 +108,7 @@ async function resolveOkiAction(
 }
 
 export async function answerHelp(
-  data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined },
+  data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
 ): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> {
   if (data.voice) return answerHelpVoice(data, userId);
@@ -119,7 +121,7 @@ export async function answerHelp(
     if (isGreeting(data.question) || isAck(data.question)) {
       const { answerCasual } = await import("./chat-greeting.server");
       const kind = isGreeting(data.question) ? "greeting" : "ack";
-      const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId);
+      const res = await answerCasual(data.question, kind, loadFacts(context.userId), context.userId, new Date(), data.model);
       return { ok: true, intent: "help", answer: { kind: "text", text: res.text } };
     }
     const acted = await resolveOkiAction(context.userId, data.question);
@@ -135,7 +137,7 @@ export async function answerHelp(
     const [facts, salesCtx] = await Promise.all([loadFacts(context.userId), sales.loadSalesContext(context.userId)]);
     if (isPlanQuestion(data.question)) {
       const lang = /[а-яё]/i.test(data.question) ? "ru" : "en";
-      const text = await sales.answerPlanQuestion(data.question, salesCtx, lang);
+      const text = await sales.answerPlanQuestion(data.question, salesCtx, lang, data.model);
       return { ok: true, intent: "help", answer: { kind: "text", text } };
     }
     try {
@@ -144,6 +146,7 @@ export async function answerHelp(
           data.question,
           data.context as HelpContext,
           [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null,
+          data.model,
         ),
         CLASSIFY_TIMEOUT_MS,
       );

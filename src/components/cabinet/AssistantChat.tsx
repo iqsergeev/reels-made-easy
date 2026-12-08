@@ -1,16 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowUp,
-  AudioLines,
   CalendarDays,
-  Check,
-  ChevronDown,
   FileText,
   Image as ImageIcon,
-  MessageSquare,
   Plus,
   ScanSearch,
-  Sparkles,
   Upload,
   Video,
   X,
@@ -19,8 +14,7 @@ import { cn } from "@/lib/utils";
 import { Wordmark } from "@/components/Wordmark";
 import { useT } from "@/lib/cabinet-i18n";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
-import { isPendingOkiVoiceTurn, unlockOkiAudio } from "@/lib/oki-voice-client";
-import { primeOkiVoiceMic, startOkiVoiceSession } from "@/lib/oki-voice-session";
+import { isPendingOkiVoiceTurn } from "@/lib/oki-voice-client";
 import { getChatHelpTurns } from "@/lib/onboarding-chat.functions";
 import { HELP_TURN_PENDING_MS } from "@/lib/chat-help-turns";
 import { getChatProactiveState, type ChatProactiveState } from "@/lib/chat-proactive.functions";
@@ -46,13 +40,9 @@ import {
   type ParsedChatAttachment,
 } from "@/lib/chat-attachments";
 import { McpStatusBadge } from "./McpStatusBadge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { ChatAccountSwitcher } from "./ChatAccountSwitcher";
+import { ChatModelPicker } from "./ChatModelPicker";
+import { useChatAiModel } from "@/lib/ai-model-pref";
 import {
   readChatAccountChoice,
   resolveChatAccount,
@@ -272,6 +262,7 @@ export function AssistantChat({
   const t = useT();
   const { lang } = useLang();
   const A = t.assistantChat;
+  const [aiModel, setAiModel] = useChatAiModel();
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
   const [since, setSince] = useState(readSince);
@@ -484,6 +475,7 @@ export function AssistantChat({
           },
           turn: { id, at, section: "chat", keep: true },
           voice,
+          model: aiModel,
           autoPlayToken: id,
         });
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
@@ -642,56 +634,7 @@ export function AssistantChat({
         onUploadingChange={setUploadingAttachment}
         testId={start ? "assistant-start-plus" : "assistant-plus"}
       />
-      {start && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              data-testid="chat-mode-trigger"
-              aria-label={A.mode.label}
-              className="chat-mode-btn inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 transition-colors"
-            >
-              <Sparkles className="size-5" aria-hidden="true" />
-              <ChevronDown className="size-4 opacity-70" aria-hidden="true" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            sideOffset={8}
-            collisionPadding={12}
-            data-testid="chat-mode-menu"
-            className="chat-menu w-[min(300px,calc(100vw-24px))] rounded-2xl p-1.5"
-          >
-            <DropdownMenuItem
-              data-testid="chat-mode-text"
-              className="chat-menu-item flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3"
-            >
-              <MessageSquare className="size-5 shrink-0" aria-hidden="true" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[15px] font-semibold">{A.mode.text}</span>
-                <span className="text-[13px] text-muted-foreground">{A.mode.textHint}</span>
-              </span>
-              <Check className="size-4 shrink-0" aria-hidden="true" />
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              data-testid="chat-mode-oki"
-              disabled={busy}
-              onSelect={() => {
-                primeOkiVoiceMic();
-                void unlockOkiAudio();
-                startOkiVoiceSession((msg) => send(msg), "chat");
-              }}
-              className="chat-menu-item flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3"
-            >
-              <AudioLines className="size-5 shrink-0" aria-hidden="true" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-[15px] font-semibold">{A.mode.voice}</span>
-                <span className="text-[13px] text-muted-foreground">{A.mode.voiceHint}</span>
-              </span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
+      {start && <ChatModelPicker value={aiModel} onChange={setAiModel} />}
       {start && <div className="min-w-0 flex-1" aria-hidden="true" />}
       {!start && (
         <div className="relative min-w-0 flex-1 self-center">
