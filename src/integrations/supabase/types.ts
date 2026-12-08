@@ -1952,6 +1952,31 @@ export type Database = {
           },
         ]
       }
+      zernio_user_keys: {
+        Row: {
+          created_at: string
+          last4: string
+          updated_at: string
+          user_id: string
+          vault_secret_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          last4: string
+          updated_at?: string
+          user_id: string
+          vault_secret_id: string
+        }
+        Update: {
+          created_at?: string
+          last4?: string
+          updated_at?: string
+          user_id?: string
+          vault_secret_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -2097,6 +2122,14 @@ export type Database = {
           user_id: string
         }[]
       }
+      oki_local_voice_config: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          token: string
+          url: string
+        }[]
+      }
+      oki_local_voice_set_url: { Args: { p_url: string }; Returns: undefined }
       record_referral_earning: {
         Args: {
           p_amount: number
@@ -2217,6 +2250,12 @@ export type Database = {
         Returns: undefined
       }
       track_referral_click: { Args: { p_code: string }; Returns: boolean }
+      zernio_key_delete: { Args: { p_user: string }; Returns: boolean }
+      zernio_key_get: { Args: { p_user: string }; Returns: string }
+      zernio_key_set: {
+        Args: { p_key: string; p_user: string }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
