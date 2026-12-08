@@ -30,6 +30,10 @@ import {
   stageProgress,
   topicById,
   topicQuestion,
+  heuristicReplyCheck,
+  decideTurnAction,
+  clarifyReply,
+  looksLikeSkip,
   EXPRESS_MARK,
   EXPRESS_TOPICS,
   DEEP_SCENARIOS_ONLY_FULL_RU,
@@ -287,41 +291,78 @@ export const answerAuthorUnpack = createServerFn({ method: "POST" })
         return await buildState(context.userId);
       }
 
+      // Один ход OKI (1.355): модель определяет, ответ ли это, и пишет живую реплику. Решение о сохранении
+      // и переходе принимает код ДО записи ответа: «Что делаем?» / «чё делаем» не попадают в ответы.
+      const express = isExpressMode(stage, batch);
+      const progress = stageProgress(stage, topics, batch, expressLimit);
+      const stepN = Math.min(progress.done + 1, progress.total);
+      const hint = heuristicReplyCheck(answer);
+      const allowFollowup = !express && st.followups < maxFollowups(topic);
+      // Явный вопрос к OKI или «пропустить» быстрая проверка ловит сама - модель не зовём.
+      const skipModel = hint === "not_answer" || looksLikeSkip(answer);
+      const answersBefore = skipModel ? [] : await s.loadAnswers(context.userId);
+      const turn = skipModel
+        ? null
+        : await s.unpackTurn({
+            mode: express ? "express" : stage,
+            step: stepN,
+            total: progress.total,
+            topic,
+            question: current.text,
+            reply: answer,
+            history: answersBefore.map((a) => ({ question: a.question, answer: a.answer })),
+            hint,
+            allowFollowup,
+            lang: data.lang,
+          });
+      const action = decideTurnAction(answer, hint, turn);
+
+      if (action === "skip") {
+        topics[topic.id] = { ...st, status: current.followup ? "done" : "skipped" };
+        const next = advance(topics, stage, batch, data.lang, undefined, expressLimit);
+        await s.saveAuthorRow(context.userId, { topics: next.topics, current: next.current });
+        return await buildState(context.userId);
+      }
+
+      if (action === "clarify") {
+        const ack = clarifyReply({
+          reply: answer,
+          modelReply: turn?.reply,
+          topic: topic.id,
+          n: stepN,
+          total: progress.total,
+          lang: data.lang,
+        });
+        await s.saveAuthorRow(context.userId, {
+          current: {
+            topic: current.topic,
+            text: current.text,
+            followup: current.followup,
+            ack,
+            aside: answer,
+          },
+        });
+        return await buildState(context.userId);
+      }
+
+      // answer / answer_plus_question: сохраняем отвечающую часть словами автора (если модель её выделила).
+      const saved =
+        turn?.intent === "answer_plus_question" && turn.field_value && answer.includes(turn.field_value)
+          ? turn.field_value
+          : answer;
       await s.insertAnswer(context.userId, {
         topic: topic.id,
         question: current.text,
-        answer,
+        answer: saved,
         followup: current.followup,
       });
 
       let followup = "";
-      let ack = "";
-      // Экспресс - без уточнений: вопросов минимум, дальше OKI сам достроит профиль.
-      if (
-        !isExpressMode(stage, batch) &&
-        st.followups < maxFollowups(topic) &&
-        answer.length < LONG_ANSWER * (topic.story ? 2 : 1)
-      ) {
-        const previous = current.followup
-          ? (await s.loadAnswers(context.userId))
-              .filter((a) => a.topic === topic.id)
-              .map((a) => a.answer)
-              .join(" / ")
-              .slice(0, 1500)
-          : "";
-        const j = await s.judgeAnswer({
-          topic,
-          question: current.text,
-          answer,
-          previous,
-          missingForStory: st.followups + 1 >= maxFollowups(topic),
-        });
-        if (j) {
-          ack = j.ack;
-          if (!j.enough && j.followup) followup = j.followup;
-        } else if (looksVague(answer)) followup = genericFollowup(topic, data.lang);
-      } else if (answer.length < LONG_ANSWER) {
-        // Лимит уточнений исчерпан - идём дальше, даже если коротко.
+      const ack = turn?.reply ?? "";
+      if (allowFollowup && saved.length < LONG_ANSWER * (topic.story ? 2 : 1)) {
+        if (turn) {
+          if (!turn.enough && turn.followup) followup = turn.followup;
+        } else if (looksVague(saved)) followup = genericFollowup(topic, data.lang);
       }
 
       if (followup) {

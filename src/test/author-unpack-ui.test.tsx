@@ -414,3 +414,31 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—|5 сценариев/);
   });
 });
+
+describe("распаковка: реплика-вопрос к OKI (1.355)", () => {
+  it("показывает реплику человека и объяснение с тем же вопросом, счётчик не двигается", async () => {
+    const pain = "С какой проблемой к тебе приходят? Напиши так, как говорит сам клиент.";
+    const ack =
+      "Собираем твою распаковку: вопрос 4 из 7 - про то, с чем к тебе приходят клиенты. Ответь своими словами, и идём дальше.";
+    getAuthorUnpack.mockResolvedValue(
+      idle({
+        started: true,
+        progress: { done: 3, total: 7 },
+        history: [
+          { topic: "who", question: "Кто ты?", answer: "Тренер", followup: false },
+          { topic: "offer", question: "Что продаёшь?", answer: "Ведение", followup: false },
+          { topic: "client", question: "Кто клиент?", answer: "Мамы", followup: false },
+        ],
+        current: { topic: "pain", text: pain, followup: false, ack, aside: "чё делаем" },
+      }),
+    );
+    renderPage();
+    const aside = await screen.findByTestId("unpack-aside");
+    expect(aside).toHaveTextContent(pain);
+    expect(aside).toHaveTextContent("чё делаем");
+    const q = screen.getByTestId("oki-question");
+    expect(q.textContent).toContain(ack);
+    expect(q.textContent).toContain(pain);
+    expect(screen.getByTestId("unpack-question-label")).toHaveTextContent("Вопрос 4 из 7");
+  });
+});
