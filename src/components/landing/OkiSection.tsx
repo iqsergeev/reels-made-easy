@@ -15,11 +15,13 @@ export function OkiSection() {
       id="oki"
       data-testid="oki-landing"
       className="relative overflow-hidden scroll-mt-10"
+      data-landing-slide="oki"
     >
       {/* Desktop: full-bleed scene in the right half, fades into the page on the left. */}
       <div
         className="pointer-events-none absolute inset-y-0 right-0 hidden w-[56%] md:block"
         aria-hidden="true"
+        data-landing-loan="bg"
       >
         <img
           src={OKI_SCENE}

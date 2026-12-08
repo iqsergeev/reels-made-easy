@@ -242,31 +242,147 @@
 @media (min-width: 640px) {
   .cinematic-site { --landing-header-height: 4rem; }
 }
-/* Главная: пролистывание секций как на /presentation (CSS scroll-snap, proximity).
-   Скролл остаётся у документа, не во внутреннем fixed-контейнере: так в iPhone
-   Safari нет скачков и не ломается вертикальная прокрутка.
-   На весь экран тянем только герой, сборку и «Весь кабинет». Остальные блоки
-   своей высоты: короткие не оставляют пустоту, высокие (галерея, OKI, FAQ,
-   форма) не обрезаются. Подвал без snap - идёт следом за финальным CTA. */
+/* Главная как презентация: каждый блок - один экран, прокрутка прищёлкивается к блоку (CSS scroll-snap на документе,
+   без внутреннего fixed-контейнера: так в iPhone Safari нет скачков). Блок = min 100svh, содержимое по центру;
+   сверху место под меню, снизу под плавающую кнопку. Полоски-индикаторы и клавиши - компонент LandingSlides.
+   На телефоне блок ровно 100svh без внутренней прокрутки: что выше экрана - сжимает LandingSlides (zoom).
+   Подвал без snap - идёт следом за финальным блоком. */
 html[data-landing] {
-  scroll-snap-type: y proximity;
+  scroll-snap-type: y mandatory;
   scroll-behavior: auto;
 }
-.cinematic-site > section:not(#buy) {
+.cinematic-site > [data-landing-slide] {
   scroll-snap-align: start;
+  scroll-snap-stop: always;
+  scroll-margin-top: 0;
   box-sizing: border-box;
+  min-height: 100svh;
+  border-top: 0;
 }
-.cinematic-site > #buy {
-  scroll-snap-align: start;
-  box-sizing: border-box;
-}
-.cinematic-site > footer {
-  scroll-snap-align: none;
-}
-.cinematic-hero {
+/* Герой: в тёмной теме как раньше - светлый текст, в светлой теме как стартовый экран «Чата». */
+:root:not([data-theme="light"]) .cinematic-hero {
   --foreground: oklch(0.97 0.004 80);
   --muted-foreground: oklch(0.84 0.007 260);
-  background-color: var(--ink);
+  color: var(--foreground);
+}
+:root:not([data-theme="light"]) .cinematic-hero::before {
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.16) 1px, transparent 1.3px);
+}
+:root:not([data-theme="light"]) .cinematic-hero::after {
+  background: linear-gradient(to bottom, transparent 0%, rgb(255 255 255 / 0.07) 100%);
+}
+:root:not([data-theme="light"]) .cinematic-hero [data-testid="assistant-glow"] {
+  background: radial-gradient(
+    ellipse 60% 52% at 50% 46%,
+    rgb(255 255 255 / 0.15) 0%,
+    rgb(255 255 255 / 0.08) 40%,
+    transparent 100%
+  );
+}
+.cinematic-site > [data-landing-slide]:not(.cinematic-hero):not(.assembly-screen):not(.cabinet-tour) {
+  padding-top: calc(var(--landing-header-height) + 0.75rem);
+  padding-bottom: calc(var(--landing-cta-height) + 0.75rem);
+}
+.cinematic-site > [data-landing-slide]:not(.cinematic-hero):not(.assembly-screen):not(.cabinet-tour):not(.grid):not(#oki) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.cinematic-site > [data-landing-slide].grid {
+  align-content: center;
+}
+@media (max-width: 639px) {
+  .cinematic-site > [data-landing-slide]:not(.cinematic-hero):not(.assembly-screen):not(.cabinet-tour) {
+    height: 100svh;
+    max-height: 100svh;
+    overflow: hidden;
+  }
+}
+.cinematic-site > [data-landing-slide] > * {
+  max-width: 100%;
+}
+/* Телефон: отдельная кнопка после сборки - внизу экрана сборки, полоса с кодовым словом - внизу экрана галереи
+   (подтянуты отрицательным отступом снизу, поэтому не добавляют высоты и не сдвигают соседей).
+   На компьютере - как было, подряд. */
+@media (max-width: 639px) {
+  .landing-grid > .landing-loan-cta,
+  .landing-grid > .landing-loan-marquee {
+    scroll-snap-align: none;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    position: relative;
+    z-index: 3;
+  }
+  .landing-grid > .landing-loan-cta {
+    margin-bottom: calc(-1 * var(--loan-cta-h, 0px));
+    top: calc(-1 * (var(--landing-cta-height) + 1.5rem));
+  }
+  .landing-grid > .landing-loan-marquee {
+    margin-bottom: calc(-1 * var(--loan-marquee-h, 0px));
+    top: calc(100svh - 100% - var(--landing-cta-height) - 0.75rem);
+  }
+}
+/* Полоски-индикаторы сбоку: текущий блок длиннее и ярче, каждая полоска - кнопка перехода. */
+.landing-dots {
+  position: fixed;
+  z-index: 45;
+  right: 0.15rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-height: calc(100svh - var(--landing-header-height) - var(--landing-cta-height) - 1rem);
+  padding: 0.3rem 0;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--background) 82%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.landing-dot {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 1.2rem;
+  height: 1.3rem;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.landing-dot > i {
+  display: block;
+  width: 0.2rem;
+  height: 0.7rem;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--foreground) 32%, transparent);
+  transition: height 0.3s ease, width 0.3s ease, background-color 0.3s ease;
+}
+.landing-dot:hover > i {
+  background: color-mix(in oklab, var(--foreground) 65%, transparent);
+}
+.landing-dot[aria-current="true"] > i {
+  height: 1.05rem;
+  width: 0.28rem;
+  background: var(--foreground);
+}
+.landing-dot:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+@media (min-width: 640px) {
+  .landing-dots { right: 0.9rem; padding: 0.4rem 0; }
+  .landing-dot { width: 1.7rem; height: 1.55rem; }
+  .landing-dot > i { height: 0.85rem; }
+  .landing-dot[aria-current="true"] > i { height: 1.3rem; }
+}
+.cinematic-hero {
+  /* Подложка стартового экрана «Чата»: фон страницы, свечение, точки, градиент снизу. */
+  background-color: var(--background);
   color: var(--foreground);
   box-sizing: border-box;
   display: flex;
@@ -281,39 +397,30 @@ html[data-landing] {
   /* На первом экране плавающая кнопка скрыта: место под неё не резервируем, чтобы герой оставался по центру. */
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-/* Сцена всегда тёмно-серебристая, поэтому и в светлой теме текст героя остаётся светлым. */
-:root[data-theme="light"] .cinematic-hero {
-  --foreground: oklch(0.97 0.004 80);
-  --muted-foreground: oklch(0.84 0.007 260);
-  background-color: var(--ink);
-  color: var(--foreground);
-}
-.cinematic-hero-picture {
-  display: contents;
-}
-.cinematic-hero-scene {
+/* Точки стартового экрана «Чата» (тот же рисунок, что у [data-testid="assistant-start-wrap"]::before). */
+.cinematic-hero::before {
+  content: "";
   position: absolute;
   inset: 0;
-  z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-  /* На узком экране OKI снизу справа, под текстом. */
-  object-position: 80% 100%;
+  z-index: -9;
   pointer-events: none;
-  user-select: none;
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 55%, transparent 100%);
 }
-.cinematic-hero-shade {
+:root[data-theme="light"] .cinematic-hero::before {
+  background-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 14%, transparent) 1px, transparent 1.3px);
+}
+/* Мягкий градиент снизу, как на стартовом экране «Чата». */
+.cinematic-hero::after {
+  content: "";
   position: absolute;
-  inset: 0;
-  z-index: 1;
+  inset: auto 0 0 0;
+  height: 46%;
+  z-index: -8;
   pointer-events: none;
-  /* На телефоне плотная вуаль за текстом, OKI читается снизу. */
-  background:
-    radial-gradient(ellipse 130% 80% at 50% 38%, rgb(8 10 14 / 0.82) 0%, rgb(8 10 14 / 0.55) 55%, rgb(8 10 14 / 0.2) 100%),
-    linear-gradient(180deg, rgb(8 10 14 / 0.55) 0%, rgb(8 10 14 / 0.35) 58%, rgb(8 10 14 / 0.55) 100%);
+  background: linear-gradient(to bottom, transparent 0%, color-mix(in oklab, var(--foreground) 7%, transparent) 100%);
 }
 .cinematic-hero .hero-inner {
   position: relative;
@@ -329,7 +436,7 @@ html[data-landing] {
   text-align: center;
 }
 .cinematic-hero .eyebrow {
-  color: rgb(255 255 255 / 0.88);
+  color: var(--brand);
 }
 .cinematic-hero .hero-cta {
   margin-top: clamp(1rem, 3svh, 1.75rem);
@@ -343,15 +450,15 @@ html[data-landing] {
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background: #fff;
+  background: var(--foreground);
   padding: 0 1.75rem;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #111;
+  color: var(--background);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.22);
 }
 .cinematic-hero .hero-start-btn:hover {
-  background: #f3f3f3;
+  opacity: 0.9;
 }
 @media (max-width: 639px) {
   /* Один блок - один экран: высота вьюпорта, текст и кнопка под шапкой. Плавающей кнопки на первом экране нет. */
@@ -360,10 +467,6 @@ html[data-landing] {
     min-height: 100vh;
     min-height: 100svh;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    background-color: #111214;
-    background-image:
-      radial-gradient(ellipse 130% 90% at 50% -20%, rgb(90 100 115 / 0.28), transparent 58%),
-      linear-gradient(180deg, #1a1d24 0%, #14161c 48%, #101216 100%);
   }
   .cinematic-hero .hero-inner {
     flex: 0 0 auto;
@@ -376,21 +479,8 @@ html[data-landing] {
     margin-top: 0.85rem;
     margin-bottom: 0;
   }
-  .cinematic-hero-picture,
-  .cinematic-hero-scene,
-  .cinematic-hero-shade {
-    display: none;
-  }
 }
 @media (min-width: 640px) {
-  .cinematic-hero-scene {
-    object-position: 52% 50%;
-  }
-  .cinematic-hero-shade {
-    /* Слева плотнее для текста, справа открываем OKI. */
-    background:
-      linear-gradient(90deg, rgb(8 10 14 / 0.72) 0%, rgb(8 10 14 / 0.45) 34%, rgb(8 10 14 / 0.12) 58%, rgb(8 10 14 / 0.02) 100%);
-  }
   .cinematic-hero .hero-inner {
     align-items: flex-start;
   }
@@ -531,7 +621,6 @@ html[data-landing] {
 .cinematic-site .rounded-xl,
 .cinematic-site .rounded-\[2rem\] { border-radius: 8px; }
 .cinematic-site .eyebrow { color: var(--brand); }
-.cinematic-site .cinematic-hero .eyebrow { color: rgb(255 255 255 / 0.88); }
 @keyframes hero-autopilot-on {
   from { translate: 0 0; }
   to { translate: 1.75rem 0; }
