@@ -1,9 +1,9 @@
 /**
- * «Распаковка» с OKI (?section=unpack, 1.235): три части на одной странице.
+ * «Распаковка» с OKI (?section=unpack, 1.235): две части на одной странице.
  * 1) Интервью - вопрос за вопросом, OKI переспрашивает на общие ответы; прогресс сохраняется после каждого ответа.
  * 2) Профиль - собран только из ответов (у пунктов видно, из какого ответа), можно поправить и подтвердить;
  *    подтверждение заполняет данные для генерации (раньше это была «Ниша»).
- * 3) Сценарии - 5 роликов «говорящая голова» с хуками, заголовком, описанием и проверкой законов удержания.
+ * После подтверждённого профиля ведём в «Цех»: там на подложках пишутся сценарии и собираются ролики (1.338).
  * Логика - src/lib/author-unpack*.ts.
  */
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
@@ -12,23 +12,12 @@ import { PlanLimitCard } from "./PlanLimitCard";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  ArrowUp,
-  Check,
-  Copy,
-  LoaderCircle,
-  Lock,
-  Pencil,
-  RotateCcw,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUp, Check, LoaderCircle, Lock, Pencil, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import {
-  LAW_LABELS,
   OKI_AVATAR,
   OKI_NAME,
-  SCENARIO_TYPE_LABEL,
   UNCLEAR,
   firstExpressQuestion,
   firstQuickQuestion,
@@ -37,7 +26,6 @@ import {
   type ProfileListField,
   type ProfileTextField,
   type ExpressKit,
-  type Scenario,
 } from "@/lib/author-unpack";
 import {
   answerAuthorUnpack,
@@ -45,7 +33,6 @@ import {
   confirmAuthorProfile,
   continueToFullUnpack,
   generateAuthorKit,
-  generateAuthorScenarios,
   getAuthorUnpack,
   restartAuthorUnpack,
   startAuthorUnpack,
@@ -75,10 +62,9 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 
 const RU = {
   title: "Распаковка",
-  lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки, описания и сценарии.",
-  why: "Зачем это: после распаковки я пишу хуки, заголовки и сценарии под тебя и твоих клиентов, а не общие шаблоны.",
-  steps: ["Интервью", "Профиль", "Сценарии"],
-  stepsExpress: ["Интервью", "Профиль"],
+  lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки и описания.",
+  why: "Порядок такой: сначала распаковка - я собираю твой профиль, потом подложки в «Цехе». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
+  steps: ["Интервью", "Профиль"],
   hello:
     "Привет! Я OKI. 7 вопросов, по одному. Отвечай как другу, можно голосом. Если ответишь общими словами - переспрошу и попрошу конкретный случай. Начнём - ответь на первый вопрос ниже.",
   helloExpress: (n: number) =>
@@ -92,7 +78,7 @@ const RU = {
   modeExpressHint: (n: number) =>
     `${n} коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв`,
   modeFull: "Подробно",
-  modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и сценарии",
+  modeFullHint: "Глубокое интервью, проверка профиля и точные хуки, заголовки и описания",
   draftBadge: "Черновик",
   draftNote: "Это черновик - без полной привязки к твоей нише.",
   kitTitle: "Хуки и тексты готовы",
@@ -102,13 +88,11 @@ const RU = {
   kitRetry: "Написать хуки и текст",
   kitHint:
     "Призыв попадёт в описание постов для твоей страницы, а всё, что ты уже вписал сам, остаётся как есть.",
-  deepLine: "Глубокие сценарии роликов открываются после полной распаковки.",
   draftNoteMore:
     "Набор ниже примерный, по быстрым ответам. Пройди полную распаковку - я задам только то, чего ещё не знаю, и варианты станут точными.",
   draftNoteFree:
     "Набор ниже примерный, по быстрым ответам. Полная распаковка доступна с подпиской - с ней варианты станут точными.",
   draftFull: "Пройти полную распаковку",
-  draftScenarios: "Черновик: сценарии написаны без полной привязки к твоей нише.",
   draftConfirmed:
     "Черновик профиля сохранён. Хуки, текст на подложку и призыв пишутся под тебя, пока примерно.",
   start: "Начать",
@@ -118,8 +102,7 @@ const RU = {
   q1Hint: "Например: «Я фитнес-тренер, 7 лет, пришёл после своей травмы».",
   q1Chips: ["Я эксперт в своей теме", "У меня свой бизнес", "Я только начинаю"],
   stepsLocked: "откроется после интервью",
-  stepsLockedHint: "Профиль и сценарии откроются после интервью",
-  stepsLockedHintExpress: "Профиль откроется после интервью",
+  stepsLockedHint: "Профиль откроется после интервью",
   retry: "Попробовать снова",
   progress: (d: number, t: number) => `Вопрос ${Math.min(d + 1, t)} из ${t}`,
   placeholder: "Напиши ответ…",
@@ -135,30 +118,9 @@ const RU = {
   edit: "Поправить",
   doneEdit: "Готово",
   confirm: "Всё верно - сохранить",
-  confirmed: "Профиль сохранён. Теперь хуки, заголовки и сценарии пишутся под тебя.",
-  generate: "Сгенерировать 5 сценариев",
-  regenerate: "Написать сценарии заново",
-  generating: "Пишу 5 сценариев по твоему профилю. Это до полутора минут.",
+  confirmed: "Профиль сохранён. Теперь хуки, заголовки и описания пишутся под тебя.",
   deep: (n: number) => `Ещё вопросы - глубже (осталось ${n})`,
   restart: "Пройти заново",
-  scenariosTitle: "Сценарии роликов",
-  first: "Снимай первым",
-  firstWhy: "Это история с попытками и провалами - такие досматривают и им больше верят.",
-  pain: "Боль",
-  laws: "Законы",
-  hooks: "Хуки на первые 3 секунды",
-  say: "Фраза",
-  screen: "На экране",
-  action: "В кадре",
-  script: "Сценарий",
-  cut: "Склейка",
-  cta: "Призыв",
-  ctaText: (w: string) => `Напиши в комментариях «${w}»`,
-  caption: "Подпись",
-  check: "Проверка по законам",
-  meta: (w: number, d: number) => `${w} слов · ${d} с`,
-  copy: "Скопировать",
-  copied: "Скопировано",
   error: "Не получилось. Попробуй ещё раз.",
   loadError: "Не получилось загрузить интервью. Попробуй ещё раз.",
   soon: "Распаковка скоро заработает. Загляни чуть позже.",
@@ -190,6 +152,14 @@ const RU = {
   onePerLine: "Каждый пункт с новой строки",
   empty: "Пока пусто",
   toStudio: "Перейти в «Цех»",
+  nextTitle: "Дальше - «Цех»",
+  nextNoBackings:
+    "Профиль готов. Следующий шаг - подложки: короткие видео, где ты в кадре. Добавь их в «Цехе» - на них пишутся тексты и собираются ролики.",
+  nextHasBackings:
+    "Профиль готов. Подложки у тебя уже есть - собери ролик в «Цехе»: там на подложках пишутся тексты.",
+  nextUnknown:
+    "Профиль готов. Следующий шаг - в «Цехе»: там на подложках пишутся тексты и собираются ролики.",
+  nextAddBackings: "Добавить подложки в «Цехе»",
   chatShow: (n: number) =>
     `Переписка с OKI: ${n} ${n === 1 ? "ответ" : n >= 2 && n <= 4 ? "ответа" : "ответов"}`,
   chatOpen: "Показать",
@@ -199,10 +169,8 @@ const RU = {
 const EN: typeof RU = {
   ...RU,
   title: "Unpacking",
-  lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles, captions and scripts are written from it.",
-  why: "Why it matters: after unpacking I write hooks, titles and scripts for you and your clients, not generic templates.",
-  steps: ["Interview", "Profile", "Scripts"],
-  stepsExpress: ["Interview", "Profile"],
+  lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles and captions are written from it.",
+  why: "The order: first unpacking - I build your profile, then backing videos in the Workshop. Texts are written and reels are built on your backing videos, for you and your clients, not generic templates.",
   hello:
     "Hi! I'm OKI. 7 questions, one at a time. Answer like you would a friend, voice is fine. If you answer in general words, I'll ask for a real example. Let's start - answer the first question below.",
   helloExpress: (n: number) =>
@@ -216,7 +184,7 @@ const EN: typeof RU = {
   modeExpressHint: (n: number) =>
     `${n} short questions, then hook titles, clip text and a call to action`,
   modeFull: "Detailed",
-  modeFullHint: "A deep interview, profile review and precise hooks, titles and scripts",
+  modeFullHint: "A deep interview, profile review and precise hooks, titles and captions",
   draftBadge: "Draft",
   draftNote: "This is a draft - not fully tied to your niche.",
   draftNoteMore:
@@ -224,7 +192,6 @@ const EN: typeof RU = {
   draftNoteFree:
     "The kit below is approximate, based on quick answers. Full unpacking is available with a subscription - it makes the options precise.",
   draftFull: "Go through full unpacking",
-  draftScenarios: "Draft: the scripts are written without a full tie to your niche.",
   draftConfirmed:
     "The profile draft is saved. Hooks, clip text and a call to action are written for you, roughly for now.",
   kitTitle: "Hooks and texts are ready",
@@ -234,7 +201,6 @@ const EN: typeof RU = {
   kitRetry: "Write hooks and text",
   kitHint:
     "The call to action goes into the captions of posts for your page, and anything you wrote yourself stays as is.",
-  deepLine: "Deep video scripts open after full unpacking.",
   start: "Start",
   resume: (n: number) => `Let's continue from question ${n}`,
   questionN: (n: number, t: number) => `Question ${Math.min(n, t)} of ${t}`,
@@ -242,8 +208,6 @@ const EN: typeof RU = {
   q1Hint: "For example: «I'm a fitness coach, 7 years in, I started after my own injury».",
   q1Chips: ["I'm an expert in my field", "I have my own business", "I'm just getting started"],
   stepsLocked: "opens after the interview",
-  stepsLockedHint: "Profile and scripts open after the interview",
-  stepsLockedHintExpress: "Profile opens after the interview",
   retry: "Try again",
   progress: (d: number, t: number) => `Question ${Math.min(d + 1, t)} of ${t}`,
   placeholder: "Write your answer…",
@@ -259,20 +223,21 @@ const EN: typeof RU = {
   edit: "Edit",
   doneEdit: "Done",
   confirm: "Looks right - save",
-  confirmed: "Profile saved. Hooks, titles and scripts are now written for you.",
-  generate: "Generate 5 scripts",
-  regenerate: "Rewrite the scripts",
-  generating: "Writing 5 scripts from your profile. Up to a minute and a half.",
+  confirmed: "Profile saved. Hooks, titles and captions are now written for you.",
   deep: (n: number) => `More questions - go deeper (${n} left)`,
   restart: "Start over",
-  scenariosTitle: "Video scripts",
-  first: "Shoot this first",
-  firstWhy:
-    "It's a story with attempts and failures - people watch these to the end and trust them more.",
   error: "Something went wrong. Try again.",
   loadError: "Couldn't load the interview. Try again.",
   soon: "Unpacking is coming soon. Check back a bit later.",
   toStudio: "Open the Workshop",
+  nextTitle: "Next - the Workshop",
+  nextNoBackings:
+    "Your profile is ready. The next step is backing videos: short clips with you in frame. Add them in the Workshop - texts are written and reels are built on them.",
+  nextHasBackings:
+    "Your profile is ready. You already have backing videos - build a reel in the Workshop, where texts are written on them.",
+  nextUnknown:
+    "Your profile is ready. The next step is in the Workshop: texts are written and reels are built on your backing videos.",
+  nextAddBackings: "Add backing videos in the Workshop",
   chatShow: (n: number) => `Chat with OKI: ${n} ${n === 1 ? "answer" : "answers"}`,
   chatOpen: "Show",
   chatClose: "Hide",
@@ -370,13 +335,10 @@ export function AuthorUnpack({
   const deep = useServerFn(startDeepUnpack);
   const fullUnpack = useServerFn(continueToFullUnpack);
   const restart = useServerFn(restartAuthorUnpack);
-  const generate = useServerFn(generateAuthorScenarios);
   const makeKit = useServerFn(generateAuthorKit);
 
   const [state, setState] = useState<AuthorUnpackState | null>(null);
-  const [busy, setBusy] = useState<
-    null | "answer" | "build" | "confirm" | "generate" | "start" | "kit"
-  >(null);
+  const [busy, setBusy] = useState<null | "answer" | "build" | "confirm" | "start" | "kit">(null);
   const [error, setError] = useState("");
   const [text, setText] = useState("");
   const [pendingAnswer, setPendingAnswer] = useState("");
@@ -465,7 +427,7 @@ export function AuthorUnpack({
   }, [state, busy, lang, run, start, chosen]);
 
   // Экспресс закончен: профиль-черновик сохранён, сразу пишем хуки-заголовки, текст на подложку и призыв (один раз за заход).
-  // Готовые сценарии роликов экспресс не выдаёт, они в полной распаковке.
+  // Экспресс сразу пишет хуки-заголовки, текст на подложку и призыв; готовые ролики собираются в «Цехе».
   useEffect(() => {
     if (!state?.available || !state.draft || state.status !== "confirmed") return;
     if (state.kit || busy || generateTried.current) return;
@@ -556,8 +518,7 @@ export function AuthorUnpack({
     }
   };
 
-  const step =
-    !state || state.status === "interview" ? 0 : state.scenarios.length && !state.draft ? 2 : 1;
+  const step = !state || state.status === "interview" ? 0 : 1;
   const interviewing = canAnswer;
   const showFirstHint = Boolean(
     canAnswer &&
@@ -591,7 +552,7 @@ export function AuthorUnpack({
         </p>
 
         <ol className="mt-4 flex min-w-0 flex-wrap gap-2" aria-label={t.title}>
-          {(state?.draft || state?.mode === "express" ? t.stepsExpress : t.steps).map((s, i) => {
+          {t.steps.map((s, i) => {
             const locked = step === 0 && i > 0;
             return (
               <li
@@ -623,9 +584,7 @@ export function AuthorUnpack({
             className="mt-2 text-[13px] text-muted-foreground"
             data-testid="unpack-steps-locked-hint"
           >
-            {state?.draft || state?.mode === "express"
-              ? t.stepsLockedHintExpress
-              : t.stepsLockedHint}
+            {t.stepsLockedHint}
           </p>
         )}
 
@@ -835,9 +794,6 @@ export function AuthorUnpack({
             <p className="mt-1 text-muted-foreground">
               {state.canFull ? t.draftNoteMore : t.draftNoteFree}
             </p>
-            <p className="mt-1 text-muted-foreground" data-testid="unpack-deep-line">
-              {t.deepLine}
-            </p>
             {state.canFull ? (
               <button
                 type="button"
@@ -863,7 +819,7 @@ export function AuthorUnpack({
           </div>
         )}
         {state?.available && state.draft && state.status === "confirmed" && state.kit && (
-          <KitSection t={t} onOpenStudio={onOpenStudio} />
+          <KitSection t={t} />
         )}
         {state?.available &&
           state.draft &&
@@ -958,22 +914,6 @@ export function AuthorUnpack({
                   {state.draft ? t.draftConfirmed : t.confirmed}
                 </p>
                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                  {!state.draft && (
-                    <button
-                      type="button"
-                      className={blackBtn}
-                      disabled={busy !== null}
-                      onClick={() => void run("generate", () => generate())}
-                      data-testid="unpack-generate"
-                    >
-                      {busy === "generate" ? (
-                        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <Sparkles className="size-4" aria-hidden="true" />
-                      )}
-                      {state.scenarios.length ? t.regenerate : t.generate}
-                    </button>
-                  )}
                   {state.deepLeft > 0 && !state.draft && (
                     <button
                       type="button"
@@ -1002,7 +942,6 @@ export function AuthorUnpack({
                     {t.restart}
                   </button>
                 </div>
-                {busy === "generate" && <Thinking label={t.generating} />}
               </div>
             )}
           </section>
@@ -1012,58 +951,23 @@ export function AuthorUnpack({
           <UnpackExtraSettings mode="extra" {...(onBriefSaved ? { onSaved: onBriefSaved } : {})} />
         )}
 
-        {/* 3. Сценарии */}
-        {state?.available &&
-          state.scenarios.length > 0 &&
-          state.status === "confirmed" &&
-          !state.draft && (
-            <section className="mt-5 min-w-0 space-y-4" data-testid="unpack-scenarios">
-              <h2 className="text-[22px] font-semibold leading-tight">{t.scenariosTitle}</h2>
-              {state.draft && (
-                <p
-                  className="text-[14px] text-muted-foreground"
-                  data-testid="unpack-draft-scenarios"
-                >
-                  {t.draftScenarios}
-                </p>
-              )}
-              {state.scenarios.map((s, i) => (
-                <ScenarioCard
-                  key={`${s.type}-${i}`}
-                  t={t}
-                  s={s}
-                  n={i + 1}
-                  first={i === state.firstScenario}
-                />
-              ))}
-              {onOpenStudio && (
-                <button
-                  type="button"
-                  className={cn(greyBtn, "w-full sm:w-auto")}
-                  onClick={onOpenStudio}
-                >
-                  {t.toStudio}
-                </button>
-              )}
-            </section>
-          )}
+        {/* После профиля - переход в «Цех»: там на подложках пишутся тексты и собираются ролики. */}
+        {state?.available && state.status === "confirmed" && !editing && (
+          <NextInStudio t={t} backings={state.backings} onOpenStudio={onOpenStudio} />
+        )}
 
-        {/* Мягкая продажа платной: после подтверждённого профиля, потом после 5 сценариев (один и тот же блок). */}
+        {/* Мягкая продажа платной: после подтверждённого профиля. */}
         {state?.available && state.status === "confirmed" && !editing && (
           <OkiSalesCard
             key="oki-sales"
             className="mt-6"
-            point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "profile"}
+            point="profile"
             onOpenSubscription={onOpenSubscription}
           />
         )}
-        {/* Вопрос про обратную связь: после профиля и после сценариев; одна инициатива OKI за сессию (с продажей). */}
+        {/* Вопрос про обратную связь: после профиля; одна инициатива OKI за сессию (с продажей). */}
         {state?.available && state.status === "confirmed" && !editing && (
-          <OkiFeedbackCard
-            key="oki-feedback"
-            className="mt-6"
-            point={state.scenarios.length > 0 && !state.draft ? "scenarios" : "unpack"}
-          />
+          <OkiFeedbackCard key="oki-feedback" className="mt-6" point="unpack" />
         )}
       </div>
       {interviewing && (
@@ -1176,7 +1080,7 @@ function Src({ t, src }: { t: Dict; src: number[] }) {
 }
 
 /** Результат экспресса: коротко, без списков - хуки, текст на подложку и призыв сами идут в ролики. */
-function KitSection({ t, onOpenStudio }: { t: Dict; onOpenStudio: (() => void) | undefined }) {
+function KitSection({ t }: { t: Dict }) {
   return (
     <section className={cn(card, "mt-5 space-y-3")} data-testid="unpack-kit">
       <h2 className="text-[22px] font-semibold leading-tight">{t.kitTitle}</h2>
@@ -1184,11 +1088,40 @@ function KitSection({ t, onOpenStudio }: { t: Dict; onOpenStudio: (() => void) |
         {t.kitLead}
       </p>
       <p className="text-[13px] text-muted-foreground">{t.kitHint}</p>
-      {onOpenStudio && (
-        <button type="button" className={cn(greyBtn, "w-full sm:w-auto")} onClick={onOpenStudio}>
-          {t.toStudio}
-        </button>
-      )}
+    </section>
+  );
+}
+
+/** После профиля - следующий шаг в «Цехе»: добавить подложки или собрать ролик. */
+function NextInStudio({
+  t,
+  backings,
+  onOpenStudio,
+}: {
+  t: Dict;
+  backings: number | null;
+  onOpenStudio: (() => void) | undefined;
+}) {
+  if (!onOpenStudio) return null;
+  const none = backings === 0;
+  return (
+    <section
+      className={cn(card, "mt-5 space-y-3")}
+      data-testid="unpack-next-studio"
+      data-backings={none ? "none" : backings === null ? "unknown" : "some"}
+    >
+      <h2 className="text-[22px] font-semibold leading-tight">{t.nextTitle}</h2>
+      <p className="text-[15px] leading-snug">
+        {none ? t.nextNoBackings : backings === null ? t.nextUnknown : t.nextHasBackings}
+      </p>
+      <button
+        type="button"
+        className={cn(blackBtn, "w-full sm:w-auto")}
+        onClick={onOpenStudio}
+        data-testid="unpack-next-studio-cta"
+      >
+        {none ? t.nextAddBackings : t.toStudio}
+      </button>
     </section>
   );
 }
@@ -1398,133 +1331,5 @@ function ProfileEditor({
       {textField("tone")}
       {listField("taboo")}
     </div>
-  );
-}
-
-function scenarioText(t: Dict, s: Scenario): string {
-  const lines = [
-    `${SCENARIO_TYPE_LABEL[s.type]}: ${s.title}`,
-    `${t.pain}: ${s.pain}`,
-    "",
-    `${t.hooks}:`,
-    ...s.hooks.map(
-      (h, i) => `${i + 1}) ${h.phrase} | ${t.screen}: ${h.screen} | ${t.action}: ${h.action}`,
-    ),
-    "",
-    `${t.script}:`,
-    ...s.segments.map(
-      (g) =>
-        `${g.from}-${g.to} с: ${g.text}${g.screen ? ` [${t.screen}: ${g.screen}]` : ""}${g.cut ? ` (${t.cut}: ${g.cut})` : ""}`,
-    ),
-    "",
-    s.ctaWord ? t.ctaText(s.ctaWord) : "",
-    "",
-    `${t.caption}:`,
-    s.caption,
-  ];
-  return lines.join("\n");
-}
-
-function ScenarioCard({ t, s, n, first }: { t: Dict; s: Scenario; n: number; first: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard?.writeText(scenarioText(t, s)).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
-  };
-  const mark = (c: "ok" | "fail" | "na") => (c === "ok" ? "✅" : c === "fail" ? "❌" : "-");
-  return (
-    <article className={cn(card, first && "border-foreground/40")} data-testid="unpack-scenario">
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <span className="text-[13px] font-medium text-muted-foreground">
-          {n}. {SCENARIO_TYPE_LABEL[s.type]}
-        </span>
-        {first && (
-          <span className="rounded-full bg-foreground px-2.5 py-0.5 text-[12px] font-medium text-background">
-            {t.first}
-          </span>
-        )}
-      </div>
-      <h3 className="mt-1 break-words text-[19px] font-semibold leading-snug">{s.title}</h3>
-      {first && <p className="mt-1 text-[13px] text-muted-foreground">{t.firstWhy}</p>}
-      <p className="mt-2 break-words text-[14px]">
-        <b>{t.pain}:</b> {s.pain}
-      </p>
-      <p className="mt-1 text-[13px] text-muted-foreground">
-        {t.laws}: {s.laws.join(", ")} · {t.meta(s.words, s.duration)}
-      </p>
-
-      <h4 className="mt-4 text-[14px] font-semibold">{t.hooks}</h4>
-      <ol className="mt-2 space-y-2">
-        {s.hooks.map((h, i) => (
-          <li key={i} className="rounded-xl bg-muted/60 px-3 py-2 text-[14px]">
-            <div className="break-words">
-              <b>{t.say}:</b> «{h.phrase}»
-            </div>
-            <div className="break-words">
-              <b>{t.screen}:</b> {h.screen}
-            </div>
-            <div className="break-words">
-              <b>{t.action}:</b> {h.action}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <h4 className="mt-4 text-[14px] font-semibold">{t.script}</h4>
-      <ol className="mt-2 space-y-2">
-        {s.segments.map((g, i) => (
-          <li key={i} className="grid min-w-0 grid-cols-[52px_minmax(0,1fr)] gap-2 text-[14px]">
-            <span className="pt-0.5 font-mono text-[12px] text-muted-foreground">
-              {g.from}-{g.to} с
-            </span>
-            <div className="min-w-0">
-              <div className="break-words">{g.text}</div>
-              {g.screen && (
-                <div className="mt-0.5 break-words text-[13px] text-muted-foreground">
-                  {t.screen}: {g.screen}
-                </div>
-              )}
-              {g.cut && (
-                <div className="mt-0.5 break-words text-[13px] text-muted-foreground">
-                  {t.cut}: {g.cut}
-                </div>
-              )}
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      {s.ctaWord && (
-        <p className="mt-3 break-words text-[14px]">
-          <b>{t.cta}:</b> {t.ctaText(s.ctaWord)}
-        </p>
-      )}
-      {s.caption && (
-        <div className="mt-3">
-          <h4 className="text-[14px] font-semibold">{t.caption}</h4>
-          <p className="mt-1 whitespace-pre-wrap break-words text-[14px]">{s.caption}</p>
-        </div>
-      )}
-
-      <h4 className="mt-4 text-[14px] font-semibold">{t.check}</h4>
-      <ul className="mt-1 space-y-0.5 text-[14px]" data-testid="unpack-checks">
-        {LAW_LABELS.map((l, i) => (
-          <li key={l} className="break-words">
-            {mark(s.checks[i] ?? "na")} {i + 1}. {l}
-          </li>
-        ))}
-      </ul>
-
-      <button type="button" className={cn(greyBtn, "mt-4 w-full sm:w-auto")} onClick={copy}>
-        {copied ? (
-          <Check className="size-4" aria-hidden="true" />
-        ) : (
-          <Copy className="size-4" aria-hidden="true" />
-        )}
-        {copied ? t.copied : t.copy}
-      </button>
-    </article>
   );
 }

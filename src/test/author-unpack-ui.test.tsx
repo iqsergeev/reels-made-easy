@@ -77,6 +77,7 @@ function idle(over: Partial<AuthorUnpackState> = {}): AuthorUnpackState {
     firstScenario: 0,
     scenariosAt: null,
     kit: null,
+    backings: null,
     ...over,
   };
 }
@@ -119,7 +120,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.getByTestId("oki-hello").textContent).toContain("Начнём - ответь на первый вопрос ниже");
     expect(screen.getByTestId("oki-hello").textContent).not.toContain("Давай за 5 минут познакомимся");
     expect(screen.getByTestId("unpack-why").textContent).toBe(
-      "Зачем это: после распаковки я пишу хуки, заголовки и сценарии под тебя и твоих клиентов, а не общие шаблоны.",
+      "Порядок такой: сначала распаковка - я собираю твой профиль, потом подложки в «Цехе». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
     );
     expect(screen.getByTestId("unpack-why").textContent).not.toMatch(/\d|—/);
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
@@ -139,9 +140,9 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.getByTestId("unpack-progress").textContent).not.toContain("Вопрос");
     expect(screen.getByTestId("unpack-q1-hint").textContent).toContain("Например");
     expect(screen.getAllByTestId("unpack-chip")).toHaveLength(3);
-    expect(screen.getAllByTestId("unpack-step-locked")).toHaveLength(2);
+    expect(screen.getAllByTestId("unpack-step-locked")).toHaveLength(1);
     expect(screen.getByTestId("unpack-steps-locked-hint")).toHaveTextContent(
-      "Профиль и сценарии откроются после интервью",
+      "Профиль откроется после интервью",
     );
     expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—/);
   });
@@ -408,7 +409,7 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     expect(screen.getByTestId("author-unpack").textContent).not.toContain("Сценарии");
     expect(screen.queryByTestId("unpack-scenarios")).toBeNull();
     expect(screen.queryByTestId("unpack-generate")).toBeNull();
-    expect(screen.getByTestId("unpack-deep-line")).toBeTruthy();
+    expect(screen.queryByTestId("unpack-deep-line")).toBeNull();
     expect(generateAuthorKit).not.toHaveBeenCalled();
     expect(screen.getByTestId("author-unpack").textContent).not.toMatch(/—|5 сценариев/);
   });

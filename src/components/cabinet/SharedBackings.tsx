@@ -965,7 +965,23 @@ export function SharedBackingsView({
       )}
       {error && <p className="mt-2 text-sm text-destructive" role="alert">{error}</p>}
       {notice && <p className="mt-2 text-sm text-muted-foreground" role="status">{notice}</p>}
-      {empty && <p className="mt-2 text-sm text-muted-foreground">{t.backings.none}</p>}
+      {empty && (
+        <div className="mt-3 min-w-0" data-testid="backings-empty-cta">
+          <p className="text-[15px] font-semibold leading-snug">{t.backings.emptyTitle}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t.backings.none}</p>
+          <label
+            htmlFor={inputId}
+            role="button"
+            tabIndex={0}
+            onKeyDown={onPickerKey}
+            data-testid="backings-empty-add"
+            className="mt-3 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-foreground px-5 py-2 text-center text-[15px] font-medium text-background transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto"
+          >
+            <Upload className="size-4 shrink-0" aria-hidden="true" />
+            {t.backings.emptyAdd}
+          </label>
+        </div>
+      )}
 
       {/* Примеры подложек живут в этом блоке: без своих подложек - сразу, иначе по кнопке. */}
       {empty || examplesOpen ? (
