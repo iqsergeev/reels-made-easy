@@ -18,6 +18,10 @@ import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 
 // Автопилот открыт и включён: эти тесты проверяют остальные условия автопостановки.
+vi.mock("@/lib/zernio-key.server", () => ({
+  // Выбор ключа покрыт в zernio-key.test.ts; здесь ключ - из окружения теста.
+  zernioKeyOf: async () => process.env["ZERNIO_API_KEY"] || undefined,
+}));
 vi.mock("@/lib/gallery-autopilot.server", () => ({
   loadAutopilotFlag: vi.fn(async () => ({ available: true, enabled: true, unlocked: true })),
 }));

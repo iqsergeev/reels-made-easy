@@ -968,7 +968,8 @@ const lastPublicationSync = new Map<string, number>();
 export const syncCabinetPublications = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ran: boolean; changed: boolean }> => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ran: false, changed: false };
     if (!claimPublicationSync(lastPublicationSync, context.userId, Date.now())) return { ran: false, changed: false };
     try {
@@ -1056,7 +1057,8 @@ export const publishOutputs = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!hasActiveSubscription(sub ?? null))
       return { ok: false as const, error: "Публикация доступна по подписке." };
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false as const, error: "Публикация ещё не настроена." };
 
     type PublishRow = {

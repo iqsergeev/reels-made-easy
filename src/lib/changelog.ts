@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.350",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Модуль автопостинга: теперь подключается своим ключом - вставь его в модуле, и аккаунты подключаются в твой аккаунт сервиса",
+        "Без ключа кнопки подключения аккаунтов неактивны, рядом подсказка и ссылка, где взять ключ",
+      ],
+      en: [
+        "Autoposting module now works with your own key: paste it in the module and your accounts connect to your own service account",
+        "Without a key the connect buttons are disabled, with a hint and a link to where to get the key",
+      ],
+    },
+  },
+  {
     version: "1.349",
     date: "2026-12-08",
     bullets: {

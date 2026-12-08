@@ -129,7 +129,8 @@ export const listKeywordBots = createServerFn({ method: "POST" })
       loadAccounts(db, context.userId),
       loadWorkshopWords(db, context.userId),
     ]);
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     let rows = (data ?? []) as unknown as KeywordBotRow[];
     // Боты, которые не дошли до Zernio (например, Inbox включили позже), пробуем запустить снова.
     const stuck = key
@@ -216,7 +217,8 @@ export const saveKeywordBot = createServerFn({ method: "POST" })
       if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "save" };
       row = created as unknown as KeywordBotRow;
     }
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     const { ensureUserProfile } = await import("./zernio.server");
     const words = await loadWorkshopWords(db, context.userId);
     const synced = await saveAndSync({
@@ -237,7 +239,8 @@ export const setKeywordBotActive = createServerFn({ method: "POST" })
     const db = await admin();
     const row = await ownBot(db, context.userId, data.id);
     if (!row) return { ok: false, error: "not_found" };
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     const { setZernioActive } = await import("./keyword-bots.server");
     const err =
       key && row.zernio_automation_ids.length
@@ -283,7 +286,8 @@ export const deleteKeywordBot = createServerFn({ method: "POST" })
     const db = await admin();
     const row = await ownBot(db, context.userId, data.id);
     if (!row) return { ok: false, error: "not_found" };
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     const { deleteZernioAutomations } = await import("./keyword-bots.server");
     const err =
       key && row.zernio_automation_ids.length
@@ -306,7 +310,8 @@ export const keywordBotStats = createServerFn({ method: "POST" })
     const db = await admin();
     const row = await ownBot(db, context.userId, data.id);
     if (!row) return { ok: false, error: "not_found" };
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     const { automationLogs } = await import("./keyword-bots.server");
     const { buildFunnel } = await import("./keyword-bots");
     if (!row.zernio_automation_ids.length)
@@ -340,7 +345,8 @@ export const keywordBotPosts = createServerFn({ method: "POST" })
       const db = await admin();
       const accounts = await loadAccounts(db, context.userId);
       if (!accounts.some((a) => a.id === data.accountId)) return { ok: false };
-      const key = process.env["ZERNIO_API_KEY"];
+      const { zernioKeyOf } = await import("./zernio-key.server");
+      const key = await zernioKeyOf(context.userId);
       if (!key) return { ok: false };
       const { accountPosts } = await import("./keyword-bots.server");
       const posts = await accountPosts(key, data.accountId);

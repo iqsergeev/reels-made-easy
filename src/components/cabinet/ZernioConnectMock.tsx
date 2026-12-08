@@ -8,6 +8,7 @@ import {
   Facebook,
   Instagram,
   LoaderCircle,
+  KeyRound,
   Plus,
   Send,
   Youtube,
@@ -29,11 +30,13 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLang } from "@/lib/i18n";
+import { ZERNIO_KEYS_URL } from "@/lib/zernio-key";
 import { useT } from "@/lib/cabinet-i18n";
 import { addonPrice, type AccountAccess } from "@/lib/account-addons";
 import {
   useZernioModuleLive,
   zernioAccountKey,
+  type ZernioKeyUi,
   type ZernioLiveAccount,
 } from "@/lib/zernio-module-live";
 
@@ -116,6 +119,23 @@ const COPY = {
     connected: "Подключено",
     connectAccount: "Подключить аккаунт",
     connectMore: "Подключить дополнительный аккаунт",
+    needKey: "Нужен ключ",
+    addKey: "Добавить ключ",
+    keyTitle: "Ключ Zernio",
+    keyLead:
+      "Zernio - отдельный сервис, оплачиваешь его ты сам: xReels к оплате не причастен. Создай ключ в личном кабинете Zernio и вставь сюда.",
+    keyWhere: "Где взять ключ",
+    keyPlaceholder: "Вставь ключ, он начинается с sk_",
+    keySave: "Сохранить",
+    keyChecking: "Проверяем…",
+    keySaved: (m: string) => `Ключ сохранён: ${m}`,
+    keyReplace: "Заменить",
+    keyRemove: "Удалить",
+    keyRemoveTitle: "Удалить ключ?",
+    keyRemoveText: "Публикация через Zernio остановится, пока ты не вставишь новый ключ. Аккаунты и ролики в xReels останутся.",
+    keySaveError: "Не получилось сохранить ключ. Попробуй ещё раз.",
+    keyRemoveError: "Не получилось удалить ключ. Попробуй ещё раз.",
+    keyNeedHint: "Сначала вставь ключ Zernio - без него подключить аккаунт нельзя.",
     open: "Открыть",
     accountsCount: (n: number) => `Аккаунтов: ${n}`,
     toModules: "Модули",
@@ -158,6 +178,23 @@ const COPY = {
     connected: "Connected",
     connectAccount: "Connect account",
     connectMore: "Connect another account",
+    needKey: "Key needed",
+    addKey: "Add key",
+    keyTitle: "Zernio key",
+    keyLead:
+      "Zernio is a separate service and you pay for it yourself: xReels is not involved in billing. Create a key in your Zernio account and paste it here.",
+    keyWhere: "Where to get the key",
+    keyPlaceholder: "Paste the key, it starts with sk_",
+    keySave: "Save",
+    keyChecking: "Checking…",
+    keySaved: (m: string) => `Key saved: ${m}`,
+    keyReplace: "Replace",
+    keyRemove: "Remove",
+    keyRemoveTitle: "Remove the key?",
+    keyRemoveText: "Publishing through Zernio stops until you paste a new key. Accounts and reels in xReels stay.",
+    keySaveError: "Could not save the key. Try again.",
+    keyRemoveError: "Could not remove the key. Try again.",
+    keyNeedHint: "Paste your Zernio key first - accounts cannot be connected without it.",
     open: "Open",
     accountsCount: (n: number) => `Accounts: ${n}`,
     toModules: "Modules",
@@ -320,6 +357,9 @@ function ZernioConnect({
   );
 
   const connected = accounts.length > 0;
+  const keyUi = live?.key;
+  // Не владелец без своего ключа: подключать аккаунты нельзя, пока не вставит ключ.
+  const needKey = keyUi?.status === "none";
 
   /** «Открыть окно ещё раз»: тот же вход, без сброса того, что было до подключения. */
   const reopenLive = async () => {
@@ -619,7 +659,7 @@ function ZernioConnect({
       data-testid="zernio-status"
     >
       {connected && <Check className="size-3" aria-hidden="true" />}
-      {connected ? c.connected : c.notConnected}
+      {connected ? c.connected : needKey ? c.needKey : c.notConnected}
     </span>
   );
 
@@ -687,7 +727,7 @@ function ZernioConnect({
               data-testid="zernio-connect-account"
               className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground"
             >
-              {c.connectAccount}
+              {needKey ? c.addKey : c.connectAccount}
             </span>
           )}
         </div>
@@ -764,6 +804,10 @@ function ZernioConnect({
         {head}
         <p className="mt-3 text-[14px] leading-snug">{c.text}</p>
       </div>
+
+      {keyUi && (keyUi.status === "set" || keyUi.status === "none") && (
+        <ZernioKeyBlock c={c} keyUi={keyUi} />
+      )}
 
       <div className="mt-5 min-w-0" data-testid="zernio-accounts">
         <h2 className="mb-2 text-[15px] font-semibold">{c.accounts}</h2>
@@ -891,12 +935,23 @@ function ZernioConnect({
         <button
           type="button"
           onClick={openPicker}
+          disabled={needKey}
+          aria-describedby={needKey ? "zernio-key-need-hint" : undefined}
           data-testid={connected ? "zernio-add-account" : "zernio-connect-account"}
-          className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:opacity-90 sm:w-auto"
+          className="mt-4 inline-flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           <Plus className="size-4" aria-hidden="true" />
           {connected ? c.connectMore : c.connectAccount}
         </button>
+        {needKey && (
+          <p
+            id="zernio-key-need-hint"
+            className="mt-2 text-[13px] leading-snug text-muted-foreground"
+            data-testid="zernio-key-need-hint"
+          >
+            {c.keyNeedHint}
+          </p>
+        )}
       </div>
 
       {isMobile ? (
@@ -971,5 +1026,165 @@ function FlowHeader({
       <Title className="text-[18px] font-semibold leading-tight">{title}</Title>
       <Lead className="text-[13px] leading-snug text-muted-foreground">{lead}</Lead>
     </Header>
+  );
+}
+
+type KeyCopy = ReturnType<typeof useCopy>;
+
+/** Свой ключ Zernio: вставить, заменить, удалить. Сам ключ из браузера на сервер, обратно приходит только маска. */
+function ZernioKeyBlock({ c, keyUi }: { c: KeyCopy; keyUi: ZernioKeyUi }) {
+  const has = keyUi.status === "set";
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const showForm = !has || editing;
+
+  const submit = async () => {
+    if (busy || !value.trim()) return;
+    setBusy(true);
+    setError(null);
+    const res = await keyUi.save(value).catch(() => ({ ok: false as const, error: c.keySaveError }));
+    setBusy(false);
+    if (res.ok) {
+      setValue("");
+      setEditing(false);
+    } else setError(res.error);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    const ok = await keyUi.remove().catch(() => false);
+    setBusy(false);
+    setConfirmRemove(false);
+    if (!ok) setError(c.keyRemoveError);
+  };
+
+  return (
+    <div
+      className="mt-5 min-w-0 rounded-2xl border border-border bg-card p-4 dark:bg-muted"
+      data-testid="zernio-key-block"
+    >
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold">
+        <KeyRound className="size-4" aria-hidden="true" />
+        {c.keyTitle}
+      </h2>
+      {has && !editing && (
+        <p className="mt-2 text-[14px]" data-testid="zernio-key-mask">
+          {c.keySaved(keyUi.mask ?? "sk_••••")}
+        </p>
+      )}
+      {!has && <p className="mt-2 text-[13px] leading-snug text-muted-foreground">{c.keyLead}</p>}
+      {showForm && (
+        <form
+          className="mt-3 flex min-w-0 flex-col gap-2 sm:flex-row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <input
+            type="password"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder={c.keyPlaceholder}
+            autoComplete="off"
+            spellCheck={false}
+            aria-label={c.keyTitle}
+            data-testid="zernio-key-input"
+            className="h-11 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-[16px] md:text-[14px]"
+          />
+          <button
+            type="submit"
+            disabled={busy || !value.trim()}
+            data-testid="zernio-key-save"
+            className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? c.keyChecking : c.keySave}
+          </button>
+          {has && editing && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(false);
+                setValue("");
+                setError(null);
+              }}
+              className="inline-flex h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border px-4 text-[15px] font-semibold hover:bg-muted"
+            >
+              {c.cancel}
+            </button>
+          )}
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[13px] leading-snug text-destructive" data-testid="zernio-key-error">
+          {error}
+        </p>
+      )}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+        <a
+          href={ZERNIO_KEYS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="zernio-key-where"
+          className="inline-flex h-9 items-center gap-1 text-[13px] font-semibold underline underline-offset-2"
+        >
+          {c.keyWhere}
+          <ExternalLink className="size-3.5" aria-hidden="true" />
+        </a>
+        {has && !editing && (
+          <>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              data-testid="zernio-key-replace"
+              className="inline-flex h-9 cursor-pointer items-center rounded-lg px-2 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-background"
+            >
+              {c.keyReplace}
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmRemove(true)}
+              data-testid="zernio-key-remove"
+              className="inline-flex h-9 cursor-pointer items-center rounded-lg px-2 text-[13px] font-semibold text-muted-foreground hover:bg-muted hover:text-foreground dark:hover:bg-background"
+            >
+              {c.keyRemove}
+            </button>
+          </>
+        )}
+      </div>
+      {confirmRemove && (
+        <div
+          className="mt-3 rounded-xl border border-border bg-background p-3"
+          role="alertdialog"
+          aria-label={c.keyRemoveTitle}
+          data-testid="zernio-key-remove-confirm"
+        >
+          <p className="text-[14px] font-semibold">{c.keyRemoveTitle}</p>
+          <p className="mt-1 text-[13px] leading-snug text-muted-foreground">{c.keyRemoveText}</p>
+          <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setConfirmRemove(false)}
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl border border-border px-4 text-[14px] font-semibold hover:bg-muted"
+            >
+              {c.cancel}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void remove()}
+              data-testid="zernio-key-remove-yes"
+              className="inline-flex h-10 cursor-pointer items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+            >
+              {c.keyRemove}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

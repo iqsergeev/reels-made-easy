@@ -70,6 +70,7 @@ import {
   setSocialAccountAutopilot,
   startInstagramConnect,
 } from "@/lib/instagram.functions";
+import { getZernioKeyStatus, removeZernioKey, saveZernioKey, type ZernioKeyStatus } from "@/lib/zernio-key.functions";
 import type { MultiAccountPlatform, SocialAccountItem } from "@/lib/social-accounts";
 import { connectErrorKind, openConnectTab } from "@/lib/social-connect";
 import type { SocialNetworkId } from "@/lib/social-networks";
@@ -472,6 +473,11 @@ function CabinetPage() {
   const relinkAccount = useServerFn(relinkExistingAccount);
   const readSocialLinks = useServerFn(getSocialLinks);
   const stopSocial = useServerFn(disconnectSocial);
+  const readZernioKey = useServerFn(getZernioKeyStatus);
+  const storeZernioKey = useServerFn(saveZernioKey);
+  const dropZernioKey = useServerFn(removeZernioKey);
+  /** Свой ключ Zernio: статус и маска (сам ключ в браузер не приходит). null - ещё читаем. */
+  const [zernioKeyStatus, setZernioKeyStatus] = useState<ZernioKeyStatus | null>(null)
   /** Подключение открыто в новой вкладке: при возврате на эту вкладку обновляем статусы. */
   const connectPendingRef = useRef(false);
   /** Повторная проба каталога музыки без кеша (после подключения). */
@@ -1247,6 +1253,7 @@ function CabinetPage() {
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       if (code === "multi_paid") return { ok: false, error: t.socials.multiPaid };
+      if (code === "no_key") return { ok: false, error: "Сначала вставь свой ключ Zernio." };
       if (code === "limit") return { ok: false, error: t.socials.connectErrors.limit };
       return { ok: false, error: null };
     }
@@ -1735,6 +1742,21 @@ function CabinetPage() {
     void refresh(true);
   }, [refresh]);
 
+  /** Статус ключа Zernio читаем после загрузки кабинета. */
+  useEffect(() => {
+    if (!loaded) return;
+    let off = false;
+    void readZernioKey()
+      .then((st) => {
+        if (!off) setZernioKeyStatus(st);
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
+
   /** Открыли «Настройки профиля» на разделе (Instagram, тариф, аккаунт) — прокручиваем к нему. */
   useEffect(() => {
     if (!loaded || screen !== "zernio" || !profileFocus) return;
@@ -2202,6 +2224,22 @@ function CabinetPage() {
   };
 
   const zernioModuleLive: ZernioModuleLive = {
+    key: {
+      status: zernioKeyStatus ? (zernioKeyStatus.source === "platform" ? "owner" : zernioKeyStatus.source === "user" ? "set" : "none") : "loading",
+      mask: zernioKeyStatus?.mask ?? null,
+      save: async (raw) => {
+        const res = await storeZernioKey({ data: { key: raw } });
+        if (!res.ok) return { ok: false as const, error: res.error };
+        setZernioKeyStatus(res.status);
+        applySocialLinks(await readSocialLinks());
+        return { ok: true as const };
+      },
+      remove: async () => {
+        const res = await dropZernioKey();
+        if (res.ok) setZernioKeyStatus({ source: "none", mask: null });
+        return res.ok;
+      },
+    },
     accounts: buildZernioLiveAccounts(socialAccounts, { instagram, tiktok, facebook }).map((a) => {
       if (a.platform === "facebook") return a;
       const addon = a.id.startsWith("legacy:") ? addonState(a.platform) : addonFor(a.platform, a.id);

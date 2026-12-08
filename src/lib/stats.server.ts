@@ -1,5 +1,6 @@
 /** «Статистика»: чтение опубликованных роликов и обновление кэша метрик из Zernio. Только сервер. */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveZernioKey, type ZernioKeySourceFn } from "./zernio-key";
 import {
   STATS_PERIODS,
   codeWordFromCaption,
@@ -221,14 +222,14 @@ export type CollectStatsReport = {
  */
 export async function collectAllStats(input: {
   admin: SupabaseClient;
-  key: string | undefined;
+  key: string | undefined | ZernioKeySourceFn;
   now?: Date;
 }): Promise<CollectStatsReport> {
-  const { admin, key } = input;
+  const { admin, key: keySource } = input;
   const now = input.now ?? new Date();
   const started = Date.now();
   const report: CollectStatsReport = { users: 0, refreshed: 0, skippedUsers: 0, analytics: null, inbox: null };
-  if (!key) return report;
+  if (!keySource) return report;
 
   const maxDays = Math.max(...STATS_PERIODS) * 2;
   const since = new Date(now.getTime() - maxDays * 24 * 3600 * 1000).toISOString();
@@ -294,6 +295,11 @@ export async function collectAllStats(input: {
       rows.push(...((data ?? []) as CachedRow[]));
     }
     try {
+      const key = await resolveZernioKey(keySource, userId);
+      if (!key) {
+        report.skippedUsers += 1;
+        continue;
+      }
       const fresh = await refreshStaleStats({ admin, key, userId, posts, rows, now, blocked });
       report.refreshed += fresh.length;
       for (const r of fresh) {

@@ -275,12 +275,14 @@ export async function handleAutopilotRefillRequest(request: Request, token: stri
   if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
   try {
     const report = await refillAllAutopilotUsers();
+    // Ключ Zernio для каждого человека свой: владелец - общий ключ сайта, остальные - свой (нет ключа - пропуск).
+    const { zernioKeyOf: zernioKeyForUser } = await import("./zernio-key.server");
     // «Кодовые слова»: напоминания и допсообщения по тому же расписанию воркера. Автопилот не трогает.
     let keywordBots: unknown = null;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { runKeywordBotFollowups } = await import("./keyword-bots.server");
-      keywordBots = await runKeywordBotFollowups(supabaseAdmin as unknown as Parameters<typeof runKeywordBotFollowups>[0], process.env["ZERNIO_API_KEY"]);
+      keywordBots = await runKeywordBotFollowups(supabaseAdmin as unknown as Parameters<typeof runKeywordBotFollowups>[0], zernioKeyForUser);
     } catch (error) {
       console.error("keyword bot followups failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");
     }
@@ -291,7 +293,7 @@ export async function handleAutopilotRefillRequest(request: Request, token: stri
       const { collectAllStats } = await import("./stats.server");
       stats = await collectAllStats({
         admin: supabaseAdmin as unknown as Parameters<typeof collectAllStats>[0]["admin"],
-        key: process.env["ZERNIO_API_KEY"],
+        key: zernioKeyForUser,
       });
     } catch (error) {
       console.error("stats collect failed", error instanceof Error ? error.message.slice(0, 120) : "unknown");

@@ -51,7 +51,8 @@ export const getStats = createServerFn({ method: "POST" })
     const ids = [...new Set(posts.map((p) => p.zernioPostId))];
     let rows = (await loadStatsRows(db, ids)) ?? [];
 
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (key && posts.length) {
       try {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

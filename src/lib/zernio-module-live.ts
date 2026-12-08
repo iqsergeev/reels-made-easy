@@ -25,7 +25,18 @@ export type ZernioLiveAccount = {
 
 export type ZernioLiveResult = { ok: true } | { ok: false; error: string | null };
 
+/** Ключ Zernio пользователя: loading - читаем, owner - ключ сайта (владелец), set - свой ключ сохранён, none - ключа нет. */
+export type ZernioKeyUi = {
+  status: "loading" | "owner" | "set" | "none";
+  /** Маска «sk_••••1234»; сам ключ в браузер не приходит. */
+  mask: string | null;
+  save: (raw: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  remove: () => Promise<boolean>;
+};
+
 export type ZernioModuleLive = {
+  /** Ключ Zernio: без него (не владелец) подключить аккаунт нельзя. Нет поля - ключ не требуется (макет). */
+  key?: ZernioKeyUi;
   accounts: ZernioLiveAccount[];
   /** Открыть вход в соцсеть в новой вкладке (тот же поток, что в «Социальных сетях»). Ошибка - текст для клиента. */
   connect: (platform: ZernioLivePlatform, another: boolean) => Promise<ZernioLiveResult>;

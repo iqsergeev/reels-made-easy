@@ -34,8 +34,10 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!isAllowedOrigin(data.origin)) return { ok: false as const, error: "bad_origin" };
-    const key = process.env["ZERNIO_API_KEY"];
-    if (!key) return { ok: false as const, error: "not_configured" };
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
+    // Нет ключа: свой ключ Zernio ещё не вставлен (владельцу всегда подходит общий ключ сайта).
+    if (!key) return { ok: false as const, error: "no_key" };
     const { ensureUserProfile, connectUrl, ConnectUrlError } = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.platform !== "facebook") {
@@ -105,7 +107,8 @@ export const listConnectPages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => selectConnectInput.parse(d))
   .handler(async ({ data, context }) => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false as const, error: "unavailable" as const };
     if (!(await ownZernioProfileId(context.userId, data.profileId))) {
       return { ok: false as const, error: "expired" as const };
@@ -133,7 +136,8 @@ export const selectConnectPage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!isAllowedOrigin(data.origin)) return { ok: false as const, error: "unavailable" as const };
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false as const, error: "unavailable" as const };
     if (!(await ownZernioProfileId(context.userId, data.profileId))) {
       return { ok: false as const, error: "expired" as const };
@@ -176,7 +180,8 @@ export const finishInstagramConnect = createServerFn({ method: "POST" })
       | { ok: true; username: string; brief: InferredBrief | null; about: string; source: "ai" | "fallback" | "none" }
       | { ok: false; error: string }
     > => {
-      const key = process.env["ZERNIO_API_KEY"];
+      const { zernioKeyOf } = await import("./zernio-key.server");
+      const key = await zernioKeyOf(context.userId);
       if (!key) return { ok: false, error: "not_configured" };
       const zernio = await import("./zernio.server");
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -256,7 +261,8 @@ export const finishTiktokConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; username: string } | { ok: false; error: string }> => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false, error: "not_configured" };
     const zernio = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -315,7 +321,8 @@ export const finishFacebookConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ accountId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; pageName: string } | { ok: false; error: string }> => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false, error: "not_configured" };
     const zernio = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -349,7 +356,8 @@ export const relinkExistingAccount = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ platform: z.enum(["instagram", "facebook"]) }).parse(d))
   .handler(async ({ data, context }): Promise<{ ok: true; name: string } | { ok: false }> => {
-    const key = process.env["ZERNIO_API_KEY"];
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(context.userId);
     if (!key) return { ok: false };
     const zernio = await import("./zernio.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -432,7 +440,8 @@ export const disconnectSocial = createServerFn({ method: "POST" })
     const accountId = row?.zernio_facebook_account_id;
     const profileId = row?.zernio_profile_id ?? "";
     if (accountId && profileId) {
-      const key = process.env["ZERNIO_API_KEY"];
+      const { zernioKeyOf } = await import("./zernio-key.server");
+      const key = await zernioKeyOf(context.userId);
       if (!key) return fail;
       const { disconnectProfileAccount } = await import("./zernio.server");
       const res = await disconnectProfileAccount(key, profileId, accountId, data.platform);
@@ -465,13 +474,16 @@ async function disconnectMulti(
     .maybeSingle();
   const profileId = row?.zernio_profile_id ?? "";
   if (profileId) {
-    const key = process.env["ZERNIO_API_KEY"];
-    if (!key) return fail;
-    const { disconnectProfileAccount } = await import("./zernio.server");
-    const res = await disconnectProfileAccount(key, profileId, target.id, platform);
-    if (res === "failed") {
-      console.error(`${platform} zernio disconnect failed`);
-      return fail;
+    // Нет ключа (свой ключ удалён): в Zernio достучаться нечем, убираем аккаунт только в кабинете.
+    const { zernioKeyOf } = await import("./zernio-key.server");
+    const key = await zernioKeyOf(userId);
+    if (key) {
+      const { disconnectProfileAccount } = await import("./zernio.server");
+      const res = await disconnectProfileAccount(key, profileId, target.id, platform);
+      if (res === "failed") {
+        console.error(`${platform} zernio disconnect failed`);
+        return fail;
+      }
     }
   }
   return (await removeConnectedAccount(admin, userId, platform, target.id)) ? { ok: true } : fail;

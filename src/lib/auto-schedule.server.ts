@@ -86,7 +86,8 @@ export async function cancelOrphanedAutopilotPosts(p: {
   slotTimes: string[];
 }): Promise<{ cancelled: number }> {
   let cancelled = 0;
-  const key = process.env["ZERNIO_API_KEY"];
+  const { zernioKeyOf } = await import("./zernio-key.server");
+  const key = await zernioKeyOf(p.userId, p.admin);
   if (!key || !p.accountIds.length) return { cancelled };
   try {
     const { listScheduledVideoPosts, deleteVideoPost } = await import("./zernio.server");
@@ -158,7 +159,8 @@ export async function autoScheduleFreshOutputs(p: {
   let scheduled = 0;
   let skipped = 0;
   if (!p.outputIds.length) return { scheduled, skipped };
-  const key = process.env["ZERNIO_API_KEY"];
+  const { zernioKeyOf } = await import("./zernio-key.server");
+  const key = await zernioKeyOf(p.userId, p.admin);
   if (!key) return { scheduled, skipped: p.outputIds.length };
   // Автопилот выключен или закрыт (autopilot_unlocked): ролики остаются в календаре, в Zernio не уходят.
   if (!(await autopilotAllowsPublishing(p.admin, p.userId))) return { scheduled, skipped: p.outputIds.length };
