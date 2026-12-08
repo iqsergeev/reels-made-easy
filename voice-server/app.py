@@ -35,6 +35,7 @@ sem = asyncio.Semaphore(2)
 lock = threading.Lock()
 hits: deque = deque()
 RATE = int(os.environ.get("RATE_PER_MIN", "240"))
+STATS = {"tts": 0, "stt": 0, "last_tts": None, "last_stt": None}
 
 def check(request: Request):
     auth = request.headers.get("authorization", "")
@@ -103,7 +104,7 @@ def synth(sentence: str, speaker: str) -> bytes:
 
 @app.get("/health")
 async def health():
-    return {"ok": True, "tts": "silero-v5_cis_base_nostress", "stt": STT_MODEL, "speakers": len(SPEAKERS)}
+    return {"ok": True, "tts": "silero-v5_cis_base_nostress", "stt": STT_MODEL, "speakers": len(SPEAKERS), "served": STATS}
 
 @app.get("/speakers")
 async def speakers(request: Request):
@@ -125,6 +126,7 @@ async def tts_route(request: Request):
         speaker = "ru_eduard" if "ru_eduard" in SPEAKERS else SPEAKERS[0]
     await acquire()
     parts = sentences(text)
+    STATS["tts"] += 1; STATS["last_tts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     loop = asyncio.get_running_loop()
     try:
         first = await loop.run_in_executor(None, synth, parts[0], speaker)
@@ -180,6 +182,7 @@ async def stt_route(request: Request):
     finally:
         sem.release()
     text = re.sub(r"\s+", " ", text).strip()
+    STATS["stt"] += 1; STATS["last_stt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if not text:
         return JSONResponse({"error": "empty"}, status_code=400)
     return {"text": text}

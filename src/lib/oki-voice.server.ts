@@ -21,7 +21,7 @@ import { resolveOkiVoiceId } from "./oki-voices";
 import { loadUserFeatures } from "./user-features";
 import { keepAlive } from "./keep-alive.server";
 import { localSpeakerFor, parseOkiVoiceProvider, type OkiVoiceProvider } from "./oki-local-voice";
-import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe } from "./oki-local-voice.server";
+import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe, resetLocalVoiceConfigCache } from "./oki-local-voice.server";
 
 function ttsUrl(voiceId?: string): string {
   const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
@@ -342,6 +342,7 @@ export async function streamOkiSpeech(text: string, voiceId?: string): Promise<{
         };
       }
       localBreaker.fail();
+      resetLocalVoiceConfigCache();
       console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "local", fallback: provider === "auto" }));
     }
     if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
@@ -434,6 +435,7 @@ export async function transcribeOkiSpeech(
         return { ok: true, text };
       }
       localBreaker.fail();
+      resetLocalVoiceConfigCache();
     }
     if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
   }

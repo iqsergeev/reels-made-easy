@@ -71,3 +71,24 @@ export function createBreaker(fails = LOCAL_BREAKER_FAILS, openMs = LOCAL_BREAKE
     },
   };
 }
+
+/** Куда можно направить свой сервер голоса при самообновлении адреса: только https и известные туннели. */
+export function isAllowedTunnelUrl(raw: string | null | undefined): boolean {
+  const url = normalizeLocalVoiceUrl(raw);
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || u.port || u.pathname !== "/" || u.search || u.hash) return false;
+    return /^[a-z0-9-]+\.trycloudflare\.com$/.test(u.hostname) || /^[0-9a-z-]+\.sslip\.io$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/** Сравнение токенов без раннего выхода. */
+export function sameToken(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}

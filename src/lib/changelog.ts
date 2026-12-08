@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.352",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "Голос OKI теперь по умолчанию работает на нашем собственном сервере, запасной вариант включается сам при сбое",
+      ],
+      en: [
+        "OKI voice now runs on our own speech server by default, with an automatic backup if it fails",
+      ],
+    },
+  },
+  {
     version: "1.351",
     date: "2026-12-08",
     bullets: {

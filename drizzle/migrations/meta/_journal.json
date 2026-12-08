@@ -547,6 +547,13 @@
       "when": 1795034000077,
       "tag": "0077_oki_local_voice",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1795034000078,
+      "tag": "0078_oki_local_voice_url",
+      "breakpoints": true
     }
   ]
 }

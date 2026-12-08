@@ -1,0 +1,12 @@
+[Unit]
+Description=OKI voice public tunnel (cloudflared quick tunnel + URL self-heal)
+After=oki-voice.service network-online.target
+Wants=oki-voice.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/oki-voice/tunnel.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
