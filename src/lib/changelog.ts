@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.338",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "В «Распаковке» теперь два шага - интервью и профиль. После профиля ведём в «Цех»: там на подложках пишутся тексты и собираются ролики",
+        "В начале «Чата» и «Распаковки» подсказываем порядок: сначала распаковка, потом подложки. Если после распаковки подложек долго нет, OKI мягко напомнит про них в «Чате» - не раньше чем через сутки и не чаще раза в 3 дня",
+      ],
+      en: [
+        "Unpacking now has two steps - the interview and the profile. After the profile we lead you to the Workshop, where texts are written and reels are built on your backing videos",
+        "At the start of Chat and Unpacking we hint at the order: first unpacking, then backing videos. If there are still no backing videos long after unpacking, OKI gently reminds you in Chat - no earlier than a day later and no more than once every 3 days",
+      ],
+    },
+  },
+  {
     version: "1.337",
     date: "2026-12-08",
     bullets: {

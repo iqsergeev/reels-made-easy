@@ -299,6 +299,8 @@ export function AssistantChat({
   /** Мягкое напоминание про подложки: распаковка пройдена больше суток назад, подложек нет (1.336). */
   const [nudge, setNudge] = useState(false);
   const nudgeMemRef = useRef<{ key: string; mem: BackingsNudgeMemory } | null>(null);
+  /** Решение о показе напоминания принято в этот заход - повторный прогон эффекта его не прячет. */
+  const nudgeDecidedRef = useRef(false);
   useEffect(() => {
     if (initialTurns) return;
     let alive = true;
@@ -346,7 +348,8 @@ export function AssistantChat({
       saveHintMemory(key, res.memory);
       setHint(res.hint);
       // Напоминание про подложки: показываем, только если сейчас нет другой проактивной подсказки.
-      if (!res.hint) {
+      if (!nudgeDecidedRef.current && !res.hint) {
+        nudgeDecidedRef.current = true;
         const nKey = nudgeStorageKey(state.userId);
         let nMem: BackingsNudgeMemory = EMPTY_NUDGE_MEMORY;
         try {
@@ -363,7 +366,7 @@ export function AssistantChat({
         nudgeMemRef.current = { key: nKey, mem: nMem };
         if (show) saveNudgeMemory(nKey, nMem);
         setNudge(show);
-      } else {
+      } else if (!nudgeDecidedRef.current) {
         setNudge(false);
       }
     };
