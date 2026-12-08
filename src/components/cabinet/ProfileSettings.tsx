@@ -4,10 +4,9 @@ import { Lead } from "./ChoiceChip";
 import { NicheCard } from "./NicheCard";
 import { SocialNetworksCard } from "./SocialNetworksCard";
 import { SubscriptionScreen, type SubscriptionScreenProps } from "./SubscriptionScreen";
+import { RenewPlanCard } from "./RenewPlanCard";
 import { AutopilotPanel, type AutopilotPanelState } from "./AutopilotPanel";
 import { useT } from "@/lib/cabinet-i18n";
-import { useLang } from "@/lib/i18n";
-import { addonPrice } from "@/lib/account-addons";
 import { profileAnchor } from "@/lib/profile-sections";
 import type { Brief } from "@/lib/cabinet-content";
 import type { MultiAccountsUi, SocialAccountState, SocialAddonState } from "@/lib/social-networks";
@@ -68,21 +67,20 @@ export type ProfileSettingsProps = {
  */
 export function ProfileSettings(p: ProfileSettingsProps) {
   const t = useT();
-  const { lang } = useLang();
   const part = p.part ?? "profile";
 
-  // «Оплата и подписка»: без соцсетей. Строка про 600 ₽/мес за публикацию в аккаунт остаётся здесь.
+  // «Оплата и подписка»: без соцсетей. Под блоком подписки - карточка «Продлить тариф» (у платных).
   if (part === "socials" && p.billingOnly) {
     return (
       <div data-testid="billing-screen">
-        {p.subscription && <SubscriptionScreen {...p.subscription} />}
-        {p.addonsEnforced && (
-          <p
-            className="-mt-4 max-w-[720px] text-[12px] leading-snug text-muted-foreground"
-            data-testid="billing-addon-hint"
-          >
-            {t.addons.hint(addonPrice(lang))}
-          </p>
+        {p.subscription && <SubscriptionScreen {...p.subscription} hideInlineRenew />}
+        {/* МАКЕТ: вместо строки про 600 ₽/мес за аккаунт - «Продлить тариф» (+30 дней, в любой момент). */}
+        {p.subscription?.plan === "active" && (
+          <RenewPlanCard
+            expiresAt={p.subscription.subscriptionExpiresAt}
+            now={p.subscription.now}
+            onRenew={p.subscription.onRenew}
+          />
         )}
       </div>
     );

@@ -173,7 +173,7 @@ describe("ProfileSettings", () => {
     expect(billing).not.toHaveTextContent("Instagram");
   });
 
-  it("«Оплата и подписка»: только подписка и строка про 600 ₽ за аккаунт, без блока соцсетей", () => {
+  it("«Оплата и подписка»: только подписка и карточка «Продлить тариф» вместо строки про 600 ₽, без блока соцсетей", () => {
     profile({
       part: "socials",
       billingOnly: true,
@@ -186,7 +186,9 @@ describe("ProfileSettings", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
     expect(screen.queryByText("Социальные сети")).toBeNull();
     expect(screen.getByTestId("billing-screen")).not.toHaveTextContent("Instagram");
-    expect(screen.getByTestId("billing-addon-hint")).toHaveTextContent("отдельно, 600 ₽/мес");
+    expect(screen.queryByTestId("billing-addon-hint")).toBeNull();
+    expect(screen.getByTestId("billing-screen")).not.toHaveTextContent("600 ₽");
+    expect(screen.getByTestId("renew-plan-button")).toHaveTextContent("Продлить тариф");
   });
 
   it("does not put autopilot settings in «Мой аккаунт»: they live in the header menu", () => {
