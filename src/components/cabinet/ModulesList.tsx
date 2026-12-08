@@ -32,7 +32,7 @@ export function ModulesList({
   zernioMock = null,
 }: {
   compact?: boolean;
-  /** Макет Zernio (?mock=zernio-<состояние>): только раздел «Модули», настройки без изменений. */
+  /** Показ состояния Zernio для разработки (?mock=zernio-<состояние>). Без параметра - боевая карточка. */
   zernioMock?: ZernioMockState | null;
 }) {
   const c = useT().modules;
@@ -47,8 +47,8 @@ export function ModulesList({
         const Icon = MODULE_ICON[id];
         const item = c.items[id];
         const inputId = `module-key-${compact ? "settings" : "section"}-${id}`;
-        if (id === "zernio" && zernioMock)
-          return <ZernioConnectCard key={id} initial={zernioMock} />;
+        if (id === "zernio")
+          return <ZernioConnectCard key={`zernio-${zernioMock ?? "live"}`} initial={zernioMock} />;
         return (
           <li
             key={id}
@@ -154,6 +154,10 @@ export function ModulesSection() {
 /** Блок «Модули» в настройках кабинета: те же три модуля, что в разделе. */
 export function SettingsModulesBlock() {
   const c = useT().modules;
+  const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
+  useEffect(() => {
+    setZernioMock(parseZernioMock(window.location.search));
+  }, []);
   return (
     <section
       id="settings-modules"
@@ -166,7 +170,7 @@ export function SettingsModulesBlock() {
       </h2>
       <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{c.lead}</p>
       <div className="mt-4">
-        <ModulesList compact />
+        <ModulesList compact zernioMock={zernioMock} />
       </div>
     </section>
   );

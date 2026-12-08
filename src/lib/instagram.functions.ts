@@ -22,7 +22,7 @@ export const startInstagramConnect = createServerFn({ method: "POST" })
     z
       .object({
         origin: z.string().max(200),
-        from: z.enum(["onboard", "profile", "calendar", "studio"]).default("onboard"),
+        from: z.enum(["onboard", "profile", "calendar", "studio", "modules"]).default("onboard"),
         /** facebook - вход через Facebook (нужен для музыки из каталога Instagram). */
         loginMethod: z.enum(["instagram", "facebook"]).default("instagram"),
         /** facebook - страница Facebook (выбор страницы показываем сами), tiktok - аккаунт TikTok. */
@@ -127,7 +127,7 @@ export const selectConnectPage = createServerFn({ method: "POST" })
       .extend({
         pageId: z.string().regex(/^[A-Za-z0-9._-]{1,64}$/),
         origin: z.string().max(200),
-        from: z.enum(["onboard", "profile", "calendar", "studio"]).default("profile"),
+        from: z.enum(["onboard", "profile", "calendar", "studio", "modules"]).default("profile"),
       })
       .parse(d),
   )

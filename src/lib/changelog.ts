@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.342",
+    date: "2026-12-08",
+    bullets: {
+      ru: [
+        "«Модули»: подключение аккаунтов соцсетей теперь работает по-настоящему. Нажми «Подключить аккаунт», выбери Instagram, TikTok или Facebook, войди в новом окне - и аккаунт появится в списке. Там же можно добавить ещё один аккаунт или отключить. YouTube пока «Скоро»",
+      ],
+      en: [
+        "Modules: connecting social accounts now works for real. Tap Connect account, pick Instagram, TikTok or Facebook, log in in the new window and the account shows up in the list. You can also add another account or disconnect there. YouTube is coming soon",
+      ],
+    },
+  },
+  {
     version: "1.341",
     date: "2026-12-08",
     bullets: {
