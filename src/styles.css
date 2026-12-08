@@ -447,7 +447,7 @@ html[data-landing] {
 }
 @media (min-width: 640px) {
   .cinematic-hero .hero-inner {
-    align-items: flex-start;
+    align-items: center;
   }
   .cinematic-hero .hero-copy {
     max-width: 34rem;
