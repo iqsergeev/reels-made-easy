@@ -49,6 +49,8 @@ import { Route as ApiPublicWorkerReachCompleteAnalysisRouteImport } from './rout
 import { Route as ApiPublicWorkerScenarioSampleCollectRouteImport } from './routes/api/public/worker/scenario-sample-collect'
 import { Route as ApiPublicWorkerScenarioSamplesRouteImport } from './routes/api/public/worker/scenario-samples'
 import { Route as ApiPublicWorkerUploadUrlRouteImport } from './routes/api/public/worker/upload-url'
+import { Route as LovableEmailAuthPreviewRouteImport } from './routes/lovable/email/auth/preview'
+import { Route as LovableEmailAuthWebhookRouteImport } from './routes/lovable/email/auth/webhook'
 import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/lovable/email/transactional/preview'
 
 const IndexRoute = IndexRouteImport.update({
@@ -259,6 +261,16 @@ const ApiPublicWorkerUploadUrlRoute =
     path: '/api/public/worker/upload-url',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LovableEmailAuthPreviewRoute = LovableEmailAuthPreviewRouteImport.update({
+  id: '/lovable/email/auth/preview',
+  path: '/lovable/email/auth/preview',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LovableEmailAuthWebhookRoute = LovableEmailAuthWebhookRouteImport.update({
+  id: '/lovable/email/auth/webhook',
+  path: '/lovable/email/auth/webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LovableEmailTransactionalPreviewRoute =
   LovableEmailTransactionalPreviewRouteImport.update({
     id: '/lovable/email/transactional/preview',
@@ -306,6 +318,8 @@ export interface FileRoutesByFullPath {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesByTo {
@@ -348,6 +362,8 @@ export interface FileRoutesByTo {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRoutesById {
@@ -392,6 +408,8 @@ export interface FileRoutesById {
   '/api/public/worker/scenario-sample-collect': typeof ApiPublicWorkerScenarioSampleCollectRoute
   '/api/public/worker/scenario-samples': typeof ApiPublicWorkerScenarioSamplesRoute
   '/api/public/worker/upload-url': typeof ApiPublicWorkerUploadUrlRoute
+  '/lovable/email/auth/preview': typeof LovableEmailAuthPreviewRoute
+  '/lovable/email/auth/webhook': typeof LovableEmailAuthWebhookRoute
   '/lovable/email/transactional/preview': typeof LovableEmailTransactionalPreviewRoute
 }
 export interface FileRouteTypes {
@@ -436,6 +454,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -478,6 +498,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
   id:
     | '__root__'
@@ -521,6 +543,8 @@ export interface FileRouteTypes {
     | '/api/public/worker/scenario-sample-collect'
     | '/api/public/worker/scenario-samples'
     | '/api/public/worker/upload-url'
+    | '/lovable/email/auth/preview'
+    | '/lovable/email/auth/webhook'
     | '/lovable/email/transactional/preview'
   fileRoutesById: FileRoutesById
 }
@@ -563,6 +587,8 @@ export interface RootRouteChildren {
   ApiPublicWorkerScenarioSampleCollectRoute: typeof ApiPublicWorkerScenarioSampleCollectRoute
   ApiPublicWorkerScenarioSamplesRoute: typeof ApiPublicWorkerScenarioSamplesRoute
   ApiPublicWorkerUploadUrlRoute: typeof ApiPublicWorkerUploadUrlRoute
+  LovableEmailAuthPreviewRoute: typeof LovableEmailAuthPreviewRoute
+  LovableEmailAuthWebhookRoute: typeof LovableEmailAuthWebhookRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -848,6 +874,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWorkerUploadUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lovable/email/auth/preview': {
+      id: '/lovable/email/auth/preview'
+      path: '/lovable/email/auth/preview'
+      fullPath: '/lovable/email/auth/preview'
+      preLoaderRoute: typeof LovableEmailAuthPreviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lovable/email/auth/webhook': {
+      id: '/lovable/email/auth/webhook'
+      path: '/lovable/email/auth/webhook'
+      fullPath: '/lovable/email/auth/webhook'
+      preLoaderRoute: typeof LovableEmailAuthWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/lovable/email/transactional/preview': {
       id: '/lovable/email/transactional/preview'
       path: '/lovable/email/transactional/preview'
@@ -913,6 +953,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicWorkerScenarioSampleCollectRoute,
   ApiPublicWorkerScenarioSamplesRoute: ApiPublicWorkerScenarioSamplesRoute,
   ApiPublicWorkerUploadUrlRoute: ApiPublicWorkerUploadUrlRoute,
+  LovableEmailAuthPreviewRoute: LovableEmailAuthPreviewRoute,
+  LovableEmailAuthWebhookRoute: LovableEmailAuthWebhookRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
