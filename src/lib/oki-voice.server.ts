@@ -20,6 +20,8 @@ import {
 import { resolveOkiVoiceId } from "./oki-voices";
 import { loadUserFeatures } from "./user-features";
 import { keepAlive } from "./keep-alive.server";
+import { localSpeakerFor, parseOkiVoiceProvider, type OkiVoiceProvider } from "./oki-local-voice";
+import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe } from "./oki-local-voice.server";
 
 function ttsUrl(voiceId?: string): string {
   const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
@@ -73,6 +75,19 @@ function readServerSecret(name: string): string | undefined {
 export function isOkiVoiceConfigured(): boolean {
   const key = readServerSecret("ELEVENLABS_API_KEY");
   return Boolean(key && key.startsWith("sk_") && key.length >= 20);
+}
+
+/** OKI_VOICE_PROVIDER: local | eleven | auto (по умолчанию auto - сначала свой сервер, затем облачный). */
+export function okiVoiceProvider(): OkiVoiceProvider {
+  return parseOkiVoiceProvider(readServerSecret("OKI_VOICE_PROVIDER"));
+}
+
+/** Голос доступен, если настроен свой сервер или облачный ключ (с учётом выбранного провайдера). */
+export async function isOkiVoiceAvailable(): Promise<boolean> {
+  const provider = okiVoiceProvider();
+  if (provider !== "local" && isOkiVoiceConfigured()) return true;
+  if (provider === "eleven") return false;
+  return Boolean(await loadLocalVoiceConfig());
 }
 
 function apiKey(): string | null {
@@ -307,10 +322,33 @@ function ttsCacheSet(text: string, entry: TtsCacheEntry) {
 
 export async function streamOkiSpeech(text: string, voiceId?: string): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
   const started = Date.now();
-  const key = apiKey();
-  if (!key) return { ok: false, status: 503, error: "unavailable" };
   const spoken = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
   if (!spoken) return { ok: false, status: 400, error: "empty" };
+
+  const provider = okiVoiceProvider();
+  if (provider !== "eleven") {
+    const cfg = await loadLocalVoiceConfig();
+    if (cfg && localBreaker.allow()) {
+      const res = await localSpeech(cfg, spoken, localSpeakerFor(voiceId));
+      if (res?.body) {
+        localBreaker.ok();
+        console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "local", chars: spoken.length, ttfb_ms: Date.now() - started }));
+        return {
+          ok: true,
+          response: new Response(res.body, {
+            status: 200,
+            headers: { "Content-Type": res.headers.get("Content-Type") || "audio/mpeg", "Cache-Control": "no-store" },
+          }),
+        };
+      }
+      localBreaker.fail();
+      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "local", fallback: provider === "auto" }));
+    }
+    if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
+  }
+
+  const key = apiKey();
+  if (!key) return { ok: false, status: 503, error: "unavailable" };
 
   const left = peekCharsLeft();
   if (left !== null && left < spoken.length) return { ok: false, status: 503, error: "unavailable" };
@@ -382,12 +420,25 @@ export async function transcribeOkiSpeech(
   bytes: Uint8Array,
   mime: string,
 ): Promise<{ ok: true; text: string } | { ok: false; status: number; error: string }> {
-  const key = apiKey();
-  if (!key) return { ok: false, status: 503, error: "unavailable" };
   if (bytes.byteLength === 0 || bytes.byteLength > OKI_STT_AUDIO_MAX_BYTES) {
     return { ok: false, status: 400, error: "audio" };
   }
   const safeMime = mime.startsWith("audio/") ? mime : "audio/webm";
+  const provider = okiVoiceProvider();
+  if (provider !== "eleven") {
+    const cfg = await loadLocalVoiceConfig();
+    if (cfg && localBreaker.allow()) {
+      const text = await localTranscribe(cfg, bytes, safeMime);
+      if (text) {
+        localBreaker.ok();
+        return { ok: true, text };
+      }
+      localBreaker.fail();
+    }
+    if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
+  }
+  const key = apiKey();
+  if (!key) return { ok: false, status: 503, error: "unavailable" };
   const ext = safeMime.includes("mp4") || safeMime.includes("m4a") ? "m4a" : safeMime.includes("mpeg") || safeMime.includes("mp3") ? "mp3" : "webm";
   const form = new FormData();
   form.set("model_id", OKI_STT_MODEL);

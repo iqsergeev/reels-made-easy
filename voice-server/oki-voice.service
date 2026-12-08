@@ -1,0 +1,14 @@
+[Unit]
+Description=OKI local voice (TTS/STT)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Restart=always
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f oki-voice
+ExecStart=/usr/bin/docker run --rm --name oki-voice --cpus 2 --memory 3g --memory-swap 3g -p 127.0.0.1:8090:8090 -v /etc/oki-voice/token:/run/oki-voice-token:ro oki-voice:latest
+ExecStop=/usr/bin/docker stop -t 10 oki-voice
+
+[Install]
+WantedBy=multi-user.target
