@@ -44,42 +44,67 @@ export type SidebarItem = {
 };
 
 /**
- * Браузер сам прокручивает прокручиваемый блок, чтобы показать элемент, получивший фокус.
- * Когда список разделов не помещается по высоте, клик по нижнему пункту («Модули», «Подключить MCP»)
- * прокручивал список меню вниз, а клик по верхнему («Чат») - обратно: меню «прыгало» туда-сюда.
- * Запоминаем прокрутку списка в момент нажатия и возвращаем её, если фокус после нажатия её сдвинул.
- * Прокрутку пальцем, колесом и фокус с клавиатуры (Tab) не трогаем.
+ * Список разделов в меню не должен сдвигаться от перехода в другой раздел.
+ * Сдвигают его две вещи:
+ * 1) браузер прокручивает прокручиваемый блок, чтобы показать пункт, получивший фокус после клика;
+ * 2) восстановление прокрутки роутера (scrollRestoration): при смене ?section= он возвращает
+ *    каждому прокручиваемому блоку, включая список меню, ту прокрутку, что была у этого адреса раньше.
+ *    Из-за этого список прыгал к старому положению и тут же возвращался обратно (или наоборот).
+ * Поэтому после нажатия мышью или пальцем по списку держим его прокрутку такой, какой она была
+ * в момент нажатия: возвращаем её сразу в обработчике scroll (до отрисовки кадра) и ещё несколько
+ * кадров подряд. Прокрутку колесом, пальцем, полосой прокрутки и фокус с клавиатуры (Tab) не трогаем.
  */
+export const KEEP_SCROLL_HOLD_MS = 600;
+
 export function attachKeepScrollOnPointerFocus(el: HTMLElement): () => void {
   let saved: number | null = null;
-  const onPointerDown = () => {
+  let until = 0;
+  let frame = 0;
+  const active = () => saved != null && performance.now() <= until;
+  const restore = () => {
+    if (!active()) {
+      saved = null;
+      return;
+    }
+    if (el.scrollTop !== saved) el.scrollTop = saved as number;
+  };
+  const tick = () => {
+    restore();
+    if (saved != null) frame = requestAnimationFrame(tick);
+  };
+  const release = () => {
+    saved = null;
+    cancelAnimationFrame(frame);
+  };
+  const onPointerDown = (e: PointerEvent) => {
+    // Нажатие на саму полосу прокрутки списка - пользователь листает список, не держим.
+    const r = el.getBoundingClientRect();
+    const onScrollbar =
+      e.target === el && (e.clientX - r.left >= el.clientWidth || e.clientY - r.top >= el.clientHeight);
+    if (onScrollbar) {
+      release();
+      return;
+    }
     saved = el.scrollTop;
+    until = performance.now() + KEEP_SCROLL_HOLD_MS;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(tick);
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Tab") saved = null;
-  };
-  const restore = () => {
-    if (saved == null) return;
-    if (el.scrollTop !== saved) el.scrollTop = saved;
-  };
-  const onFocusIn = () => {
-    if (saved == null) return;
-    restore();
-    requestAnimationFrame(() => {
-      restore();
-      requestAnimationFrame(() => {
-        restore();
-        saved = null;
-      });
-    });
+    if (e.key === "Tab" || e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "PageDown" || e.key === "PageUp" || e.key === "Home" || e.key === "End") release();
   };
   el.addEventListener("pointerdown", onPointerDown, true);
   el.addEventListener("keydown", onKeyDown, true);
-  el.addEventListener("focusin", onFocusIn, true);
+  el.addEventListener("scroll", restore);
+  el.addEventListener("wheel", release, { passive: true });
+  el.addEventListener("touchmove", release, { passive: true });
   return () => {
+    release();
     el.removeEventListener("pointerdown", onPointerDown, true);
     el.removeEventListener("keydown", onKeyDown, true);
-    el.removeEventListener("focusin", onFocusIn, true);
+    el.removeEventListener("scroll", restore);
+    el.removeEventListener("wheel", release);
+    el.removeEventListener("touchmove", release);
   };
 }
 

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachKeepScrollOnPointerFocus } from "@/components/cabinet/CabinetSidebar";
 
 function makeBox() {
@@ -10,13 +10,18 @@ function makeBox() {
   return { el, btn };
 }
 
-const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r))));
+const frames = (n = 3) =>
+  new Promise<void>((r) => {
+    const step = (k: number) => (k <= 0 ? r() : requestAnimationFrame(() => step(k - 1)));
+    step(n);
+  });
 
-describe("меню не прокручивается от фокуса после нажатия", () => {
+describe("меню не прокручивается от перехода в другой раздел", () => {
   let detach: (() => void) | null = null;
   afterEach(() => {
     detach?.();
     document.body.innerHTML = "";
+    vi.useRealTimers();
   });
 
   it("возвращает прокрутку списка, если фокус после нажатия её сдвинул", async () => {
@@ -26,27 +31,61 @@ describe("меню не прокручивается от фокуса посл�
     el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     btn.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     el.scrollTop = 25; // так делает браузер: показывает сфокусированный пункт
-    await frames();
+    el.dispatchEvent(new Event("scroll"));
     expect(el.scrollTop).toBe(0);
   });
 
-  it("не трогает прокрутку без нажатия (клавиатура, колесо)", async () => {
-    const { el, btn } = makeBox();
+  it("возвращает прокрутку, если её позже вернул роутер (восстановление прокрутки)", async () => {
+    const { el } = makeBox();
     detach = attachKeepScrollOnPointerFocus(el);
-    btn.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    el.scrollTop = 185;
+    el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    // роутер после смены ?section= ставит списку меню старую прокрутку этого адреса
+    await new Promise((r) => setTimeout(r, 60));
+    el.scrollTop = 17;
+    el.dispatchEvent(new Event("scroll"));
+    expect(el.scrollTop).toBe(185);
+    await frames(4);
+    expect(el.scrollTop).toBe(185);
+  });
+
+  it("после окончания удержания прокрутку не трогает", async () => {
+    const { el } = makeBox();
+    detach = attachKeepScrollOnPointerFocus(el);
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 700));
+    el.scrollTop = 40;
+    el.dispatchEvent(new Event("scroll"));
+    expect(el.scrollTop).toBe(40);
+  });
+
+  it("не трогает прокрутку без нажатия (клавиатура, колесо)", async () => {
+    const { el } = makeBox();
+    detach = attachKeepScrollOnPointerFocus(el);
     el.scrollTop = 25;
-    await frames();
+    el.dispatchEvent(new Event("scroll"));
+    expect(el.scrollTop).toBe(25);
+  });
+
+  it("колесо мыши после нажатия снимает удержание", async () => {
+    const { el } = makeBox();
+    detach = attachKeepScrollOnPointerFocus(el);
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    el.dispatchEvent(new Event("wheel"));
+    el.scrollTop = 25;
+    el.dispatchEvent(new Event("scroll"));
     expect(el.scrollTop).toBe(25);
   });
 
   it("после Tab не возвращает прокрутку", async () => {
-    const { el, btn } = makeBox();
+    const { el } = makeBox();
     detach = attachKeepScrollOnPointerFocus(el);
     el.dispatchEvent(new Event("pointerdown", { bubbles: true }));
     el.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
-    btn.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     el.scrollTop = 25;
-    await frames();
+    el.dispatchEvent(new Event("scroll"));
     expect(el.scrollTop).toBe(25);
   });
 });

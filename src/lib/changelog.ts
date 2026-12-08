@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.336",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["Меню кабинета больше не дёргается при переключении разделов, если список разделов не помещается по высоте"],
+      en: ["The cabinet menu no longer twitches when switching sections if the section list does not fit the screen height"],
+    },
+  },
+  {
     version: "1.335",
     date: "2026-12-08",
     bullets: {
