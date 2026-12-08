@@ -1,72 +1,128 @@
 import { moscowDateKey, shiftMoscowDateKey } from "./calendar-slots";
 import { sanitizeDashes } from "./hook-text";
-import { appGuideRu, type HelpAnswer, type HelpCardItem, type HelpContext, type HelpIntent } from "./cabinet-help";
+import {
+  appGuideRu,
+  type HelpAnswer,
+  type HelpCardItem,
+  type HelpContext,
+  type HelpIntent,
+} from "./cabinet-help";
+import { resolveGatewayCall, type GatewayCall } from "./ai-models";
+import { callAiModelText } from "./ai-model-call.server";
+export { stripJsonFence } from "./ai-model-call.server";
 
 const MODEL = "openai/gpt-6-astra";
 /** Для голоса: быстрее astra, качество короткого ответа держится. */
 export const OKI_VOICE_HELP_MODEL = "openai/gpt-5.4-mini" as const;
 export const OKI_VOICE_MAX_OUTPUT_TOKENS = 160;
 
-async function askJson(instructions: string, input: string): Promise<{ intent: HelpIntent; day: string | null; period: "today" | "tomorrow" | "week" | null; answer: string | null }> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
-  const res = await generateResponse({
-    model: MODEL,
+const HELP_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    intent: { type: "string", enum: ["help", "hooks", "schedule", "published", "library"] },
+    day: { type: ["string", "null"] },
+    period: { type: ["string", "null"], enum: ["today", "tomorrow", "week", null] },
+    answer: { type: ["string", "null"] },
+  },
+  required: ["intent", "day", "period", "answer"],
+};
+
+async function askJson(
+  instructions: string,
+  input: string,
+  call: GatewayCall = { surface: "responses", model: MODEL },
+): Promise<{
+  intent: HelpIntent;
+  day: string | null;
+  period: "today" | "tomorrow" | "week" | null;
+  answer: string | null;
+}> {
+  const text = await callAiModelText({
+    call,
     instructions,
     input,
-    text: {
-      format: {
-        type: "json_schema",
-        name: "cabinet_help",
-        strict: true,
-        schema: {
-          type: "object",
-          additionalProperties: false,
-          properties: {
-            intent: { type: "string", enum: ["help", "hooks", "schedule", "published", "library"] },
-            day: { type: ["string", "null"] },
-            period: { type: ["string", "null"], enum: ["today", "tomorrow", "week", null] },
-            answer: { type: ["string", "null"] },
-          },
-          required: ["intent", "day", "period", "answer"],
-        },
-      },
-    },
+    json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
   });
-  const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
-  const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
-  const parsed = JSON.parse(text) as { intent?: HelpIntent; day?: string | null; period?: "today" | "tomorrow" | "week" | null; answer?: string | null };
+  const parsed = JSON.parse(text) as {
+    intent?: HelpIntent;
+    day?: string | null;
+    period?: "today" | "tomorrow" | "week" | null;
+    answer?: string | null;
+  };
   return {
-    intent: parsed.intent === "hooks" || parsed.intent === "schedule" || parsed.intent === "published" || parsed.intent === "library" ? parsed.intent : "help",
-    day: typeof parsed.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.day) ? parsed.day : null,
-    period: parsed.period === "today" || parsed.period === "tomorrow" || parsed.period === "week" ? parsed.period : null,
-    answer: typeof parsed.answer === "string" && parsed.answer.trim() ? sanitizeDashes(parsed.answer.trim()) : null,
+    intent:
+      parsed.intent === "hooks" ||
+      parsed.intent === "schedule" ||
+      parsed.intent === "published" ||
+      parsed.intent === "library"
+        ? parsed.intent
+        : "help",
+    day:
+      typeof parsed.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(parsed.day) ? parsed.day : null,
+    period:
+      parsed.period === "today" || parsed.period === "tomorrow" || parsed.period === "week"
+        ? parsed.period
+        : null,
+    answer:
+      typeof parsed.answer === "string" && parsed.answer.trim()
+        ? sanitizeDashes(parsed.answer.trim())
+        : null,
   };
 }
 
-export async function classifyHelp(question: string, ctx: HelpContext, accountState?: string | null): Promise<{ intent: HelpIntent; day: string | null; period: "today" | "tomorrow" | "week" | null; answer: string | null }> {
+export async function classifyHelp(
+  question: string,
+  ctx: HelpContext,
+  accountState?: string | null,
+  modelChoice?: string | null,
+): Promise<{
+  intent: HelpIntent;
+  day: string | null;
+  period: "today" | "tomorrow" | "week" | null;
+  answer: string | null;
+}> {
   const today = moscowDateKey(new Date());
   const instructions = [
     appGuideRu(),
     `Сегодня по Москве: ${today}. Завтра: ${shiftMoscowDateKey(today, 1)}.`,
     `Человек пишет из раздела «${ctx.section}». Контекст раздела: ${JSON.stringify(ctx)}.`,
-    ...(accountState ? [`Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`] : []),
+    ...(accountState
+      ? [
+          `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`,
+        ]
+      : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
   ].join("\n");
-  return askJson(instructions, question);
+  return askJson(instructions, question, resolveGatewayCall(modelChoice, question));
 }
 
-export function resolveDay(period: "today" | "tomorrow" | "week" | null, day: string | null, now = new Date()): { from: string; to: string; label: string; calendarDay: string } {
+export function resolveDay(
+  period: "today" | "tomorrow" | "week" | null,
+  day: string | null,
+  now = new Date(),
+): { from: string; to: string; label: string; calendarDay: string } {
   const today = moscowDateKey(now);
   if (day) return { from: day, to: day, label: day, calendarDay: day };
   if (period === "today") return { from: today, to: today, label: "сегодня", calendarDay: today };
-  if (period === "week") return { from: today, to: shiftMoscowDateKey(today, 6), label: "на этой неделе", calendarDay: today };
+  if (period === "week")
+    return {
+      from: today,
+      to: shiftMoscowDateKey(today, 6),
+      label: "на этой неделе",
+      calendarDay: today,
+    };
   const tomorrow = shiftMoscowDateKey(today, 1);
   // По умолчанию для schedule без даты - завтра, как в типичном вопросе «что выйдет завтра».
   return { from: tomorrow, to: tomorrow, label: "завтра", calendarDay: tomorrow };
 }
 
-export function buildScheduleAnswer(items: HelpCardItem[], label: string, calendarDay: string): HelpAnswer {
+export function buildScheduleAnswer(
+  items: HelpCardItem[],
+  label: string,
+  calendarDay: string,
+): HelpAnswer {
   const n = items.length;
   const shown = items.slice(0, 3);
   const more = Math.max(0, n - shown.length);
@@ -88,8 +144,15 @@ export function buildScheduleAnswer(items: HelpCardItem[], label: string, calend
 export function buildPublishedAnswer(items: HelpCardItem[]): HelpAnswer {
   const n = items.length;
   const shown = items.slice(0, 3);
-  const summary = n === 0 ? "Недавно опубликованных роликов пока нет." : `Недавно вышли ${n} ${reelWord(n)}.`;
-  return { kind: "cards", summary, items: shown, more: Math.max(0, n - shown.length), calendarDay: null };
+  const summary =
+    n === 0 ? "Недавно опубликованных роликов пока нет." : `Недавно вышли ${n} ${reelWord(n)}.`;
+  return {
+    kind: "cards",
+    summary,
+    items: shown,
+    more: Math.max(0, n - shown.length),
+    calendarDay: null,
+  };
 }
 
 function reelWord(n: number): string {
@@ -101,8 +164,6 @@ function reelWord(n: number): string {
   return "роликов";
 }
 
-
-
 /** Короткий промпт для голосового ответа: без полного гида кабинета, чтобы модель начала писать раньше. */
 export function voiceGuideRu(accountState?: string | null, nextTask?: string | null): string {
   return [
@@ -113,8 +174,12 @@ export function voiceGuideRu(accountState?: string | null, nextTask?: string | n
     "Распаковка бывает быстрой («Быстро, ~5 мин»: 5 коротких вопросов, 6 у подписчика; сразу хуки-заголовки с описанием, текст на подложку из слов человека и призыв к действию; готовых сценариев нет, они в полной распаковке; профиль - черновик без полной привязки к нише) и подробной. Из быстрой можно дойти до полной, ответы сохраняются. Если человек спешит - предложи быструю.",
     "Если направляешь в раздел, вставь ссылку [Название](cabinet:id): Цех - cabinet:studio, Распаковка - cabinet:unpack, Медиаплан - cabinet:mediaplan, Библиотека - cabinet:library, Охваты - cabinet:reach.",
     "Не заканчивай вопросом о том, чего хочет человек, и не называй сторонние сервисы и модели.",
-    accountState ? `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.` : "",
-    nextTask ? `В конце одной короткой фразой назови следующее конкретное действие: ${nextTask}` : "",
+    accountState
+      ? `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`
+      : "",
+    nextTask
+      ? `В конце одной короткой фразой назови следующее конкретное действие: ${nextTask}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -151,7 +216,10 @@ export async function streamVoiceHelpText(
   return sanitizeDashes(full.replace(/\s+/g, " ").trim());
 }
 
-export async function generateVoiceHelpText(question: string, instructions: string): Promise<string> {
+export async function generateVoiceHelpText(
+  question: string,
+  instructions: string,
+): Promise<string> {
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
     model: OKI_VOICE_HELP_MODEL,
@@ -159,7 +227,13 @@ export async function generateVoiceHelpText(question: string, instructions: stri
     input: question,
     max_output_tokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
   });
-  const r = res as unknown as { output_text?: string; output?: Array<{ content?: Array<{ type: string; text?: string }> }> };
-  const text = r.output_text ?? r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ?? "";
+  const r = res as unknown as {
+    output_text?: string;
+    output?: Array<{ content?: Array<{ type: string; text?: string }> }>;
+  };
+  const text =
+    r.output_text ??
+    r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
+    "";
   return sanitizeDashes(text.replace(/\s+/g, " ").trim());
 }

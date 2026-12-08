@@ -1,0 +1,88 @@
+/**
+ * Единый вызов модели ИИ для «Чата»: сам выбирает Responses API (OpenAI) или Chat Completions (Gemini)
+ * по описанию модели из ai-models.ts. Необязательная JSON-схема ответа.
+ */
+import type { GatewayCall } from "./ai-models";
+
+/** Некоторые модели оборачивают JSON в ```json ... ```. */
+export function stripJsonFence(text: string): string {
+  const t = text.trim();
+  const m = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return m ? m[1]! : t;
+}
+
+type JsonSchema = { name: string; schema: Record<string, unknown> };
+
+function textFromResponses(res: unknown): string {
+  const r = res as {
+    output_text?: string;
+    output?: Array<{ content?: Array<{ type: string; text?: string }> }>;
+  };
+  return (
+    r.output_text ??
+    r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
+    ""
+  );
+}
+
+function textFromChat(res: unknown): string {
+  const r = res as {
+    choices?: Array<{
+      message?: { content?: string | Array<{ type?: string; text?: string }> | null };
+    }>;
+  };
+  const c = r.choices?.[0]?.message?.content;
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) return c.map((p) => p.text ?? "").join("");
+  return "";
+}
+
+/** Текст ответа модели. Бросает ошибку при сбое - вызывающий сам решает, чем заменить. */
+export async function callAiModelText(p: {
+  call: GatewayCall;
+  instructions: string;
+  input: string;
+  json?: JsonSchema;
+  maxOutputTokens?: number;
+  signal?: AbortSignal;
+}): Promise<string> {
+  const gw = await import("@lovable.dev/ai-gateway");
+  const options = p.signal ? { signal: p.signal } : undefined;
+  if (p.call.surface === "chat") {
+    const payload = {
+      model: p.call.model,
+      messages: [
+        { role: "system", content: p.instructions },
+        { role: "user", content: p.input },
+      ],
+      ...(p.json
+        ? {
+            response_format: {
+              type: "json_schema",
+              json_schema: { name: p.json.name, strict: true, schema: p.json.schema },
+            },
+          }
+        : {}),
+      ...(p.maxOutputTokens ? { max_tokens: p.maxOutputTokens } : {}),
+    };
+    const res = await gw.generateChatCompletion(payload as never, options as never);
+    const text = textFromChat(res);
+    return p.json ? stripJsonFence(text) : text;
+  }
+  const payload = {
+    model: p.call.model,
+    instructions: p.instructions,
+    input: p.input,
+    ...(p.json
+      ? {
+          text: {
+            format: { type: "json_schema", name: p.json.name, strict: true, schema: p.json.schema },
+          },
+        }
+      : {}),
+    ...(p.maxOutputTokens ? { max_output_tokens: p.maxOutputTokens } : {}),
+  };
+  const res = await gw.generateResponse(payload as never, options as never);
+  const text = textFromResponses(res);
+  return p.json ? stripJsonFence(text) : text;
+}
