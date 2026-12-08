@@ -15,6 +15,7 @@ import {
   OKI_TTS_STREAM_LATENCY,
   OKI_TTS_TEXT_MAX,
   OKI_VOICE_ID,
+  correctOkiTranscript,
   spokenText,
 } from "./oki-voice";
 import { resolveOkiVoiceId } from "./oki-voices";
@@ -432,7 +433,7 @@ export async function transcribeOkiSpeech(
       const text = await localTranscribe(cfg, bytes, safeMime);
       if (text) {
         localBreaker.ok();
-        return { ok: true, text };
+        return { ok: true, text: correctOkiTranscript(text) };
       }
       localBreaker.fail();
       resetLocalVoiceConfigCache();
@@ -464,7 +465,7 @@ export async function transcribeOkiSpeech(
   const body = (await upstream.json()) as { text?: unknown };
   const text = typeof body.text === "string" ? body.text.replace(/\s+/g, " ").trim() : "";
   if (!text) return { ok: false, status: 400, error: "empty" };
-  return { ok: true, text };
+  return { ok: true, text: correctOkiTranscript(text) };
 }
 
 

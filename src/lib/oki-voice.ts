@@ -140,3 +140,53 @@ export function createSpeechAudioCache(max = 10) {
     },
   };
 }
+
+/** Короткие реплики, которые имеют смысл сами по себе. */
+const SHORT_OK = new Set(["да", "нет", "ок", "окей", "оки", "стоп", "хорошо", "ага", "давай", "дальше", "ещё", "еще"]);
+/** Междометия и обрывки: распознаватель выдаёт их на вдохе, щелчке или эхе. */
+const FRAGMENTS = new Set(["а", "э", "эм", "м", "мм", "ну", "ак", "ах", "ох", "ой", "угу", "ы", "и", "о", "у", "в", "с", "к"]);
+
+/** Пустая, из одной-двух букв или междометие - не реплика: ничего не отправляем и ничего не делаем. */
+export function isUsableUtterance(text: string): boolean {
+  const words = text
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^a-zа-я0-9\s]+/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return false;
+  const letters = words.join("").length;
+  if (words.length === 1) {
+    const w = words[0]!;
+    if (SHORT_OK.has(w.replace(/е/g, "ё")) || SHORT_OK.has(w)) return true;
+    if (FRAGMENTS.has(w)) return false;
+    return letters >= 4;
+  }
+  return words.some((w) => !FRAGMENTS.has(w)) && letters >= 3;
+}
+
+/**
+ * Поправки слов, которые распознаватель слышит неверно: имя помощника, название сервиса, рилсы, хук, автопостинг.
+ * Консервативно: «окей» по-настоящему правим только в начале реплики или после приветствия.
+ */
+export function correctOkiTranscript(raw: string): string {
+  let t = raw;
+  const W = "(?<![\\p{L}\\p{N}])";
+  const E = "(?![\\p{L}\\p{N}])";
+  const re = (src: string) => new RegExp(src, "giu");
+  // xReels: «Fix Rills», «Wixrills», «Викс Рилс», «икс рилс».
+  t = t.replace(re(`${W}(?:fix|wix|vix|x|икс|викс|вике|экс|эх)[\\s-]*(?:rills?|reels?|рилс\\p{L}*|релс\\p{L}*|рэлс\\p{L}*)${E}`), "xReels");
+  t = t.replace(re(`${W}(?:xreels|ex\\s?reels)${E}`), "xReels");
+  t = t.replace(re(`${W}рел(с\\p{L}*)`), (_m, rest: string) => `рил${rest}`);
+  t = t.replace(re(`${W}хок${E}`), "хук");
+  t = t.replace(re(`${W}автопа?стин[гк]?${E}`), "автопостинг");
+  t = t.replace(re(`${W}автостин[гк]${E}`), "автопостинг");
+  // Имя помощника: в начале реплики и после приветствия.
+  const name = "(?:аки|акки|окки|оке|окей|о['’]?кей|оки|ока|океи|окий|кит)";
+  t = t.replace(new RegExp(`^(\\s*)${name}(?=[,.!?\\s]|$)`, "iu"), "$1Оки");
+  t = t.replace(
+    new RegExp(`((?:^|[.!?]\\s*)(?:привет|эй|слушай|слышишь|ну|так|ладно|хорошо)[,\\s]+)${name}(?=[,.!?\\s]|$)`, "iu"),
+    "$1Оки",
+  );
+  return t;
+}

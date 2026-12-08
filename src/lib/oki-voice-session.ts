@@ -90,6 +90,13 @@ function patch(partial: Partial<OkiVoiceSession>) {
  * поток и не спрашивает микрофон второй раз.
  */
 let primedMic: Promise<MediaStream> | null = null;
+/** Один канал, подавление эха и шума, выравнивание громкости: ровная речь для распознавания. */
+const OKI_MIC_CONSTRAINTS: MediaTrackConstraints = {
+  channelCount: 1,
+  echoCancellation: true,
+  noiseSuppression: true,
+  autoGainControl: true,
+};
 
 function streamAlive(stream: MediaStream): boolean {
   const tracks = stream.getAudioTracks();
@@ -100,7 +107,7 @@ export function primeOkiVoiceMic() {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
   if (primedMic) return;
   try {
-    primedMic = navigator.mediaDevices.getUserMedia({ audio: true });
+    primedMic = navigator.mediaDevices.getUserMedia({ audio: OKI_MIC_CONSTRAINTS });
     // Отказ в доступе обработает движок, когда заберёт поток.
     primedMic.catch(() => {});
   } catch {
@@ -120,7 +127,7 @@ export async function acquireOkiVoiceMic(): Promise<MediaStream> {
       /* спросим ещё раз ниже */
     }
   }
-  return navigator.mediaDevices.getUserMedia({ audio: true });
+  return navigator.mediaDevices.getUserMedia({ audio: OKI_MIC_CONSTRAINTS });
 }
 
 /** OKI выключили: прогретый, но не использованный поток больше не нужен. */

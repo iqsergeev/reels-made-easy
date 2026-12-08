@@ -1,7 +1,7 @@
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import type { HelpAnswer } from "@/lib/cabinet-help";
-import { firstReadySentence } from "./oki-voice";
-import { authHeaders, markOkiAutoplayToken, speakOkiText } from "./oki-voice-client";
+import { firstReadySentence, isUsableUtterance } from "./oki-voice";
+import { authHeaders, getOkiVoiceEpoch, markOkiAutoplayToken, speakOkiText, trackOkiAbort } from "./oki-voice-client";
 import { okiLatencyMark, okiLatencyServer } from "./oki-latency";
 
 type HelpOk = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer };
@@ -31,34 +31,59 @@ type AskArgs = {
  */
 export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> {
   const speak = args.speak ?? true;
+  // Номер разговора на старте: отбой во время ответа отменяет и запрос, и озвучку, и запасной путь.
+  const epoch = getOkiVoiceEpoch();
+  const cancelled = () => getOkiVoiceEpoch() !== epoch;
+  // Обрывок («А?», «Ак.») - не вопрос: ни ответа, ни действий.
+  if (args.voice && !isUsableUtterance(args.question)) return { ok: false, error: "empty" };
   if (!args.voice) {
     return askCabinetHelp({
       data: { question: args.question, context: args.context as never, turn: args.turn, ...(args.model ? { model: args.model } : {}) },
     });
   }
   try {
-    const streamed = await streamVoiceHelp(args, speak);
+    const streamed = await streamVoiceHelp(args, speak, epoch);
+    if (cancelled()) return { ok: false, error: "cancelled" };
     if (streamed) return streamed;
   } catch {
     /* ниже запасной путь */
   }
+  if (cancelled()) return { ok: false, error: "cancelled" };
   const res = await askCabinetHelp({
     data: { question: args.question, context: args.context as never, turn: args.turn, voice: true },
   });
+  if (cancelled()) return { ok: false, error: "cancelled" };
   if (speak && res.ok && res.answer.kind === "text" && args.autoPlayToken) {
     markOkiAutoplayToken(args.autoPlayToken);
-    void speakOkiText(res.answer.text);
+    void speakOkiText(res.answer.text, undefined, { epoch });
   }
   return res;
 }
 
-async function streamVoiceHelp(args: AskArgs, speak: boolean): Promise<HelpRes | null> {
+async function streamVoiceHelp(args: AskArgs, speak: boolean, epoch: number): Promise<HelpRes | null> {
   const headers = await authHeaders();
+  if (getOkiVoiceEpoch() !== epoch) return null;
   okiLatencyMark("answer_sent");
+  const track = trackOkiAbort();
+  try {
+    return await readVoiceHelp(args, speak, epoch, headers, track.signal);
+  } finally {
+    track.release();
+  }
+}
+
+async function readVoiceHelp(
+  args: AskArgs,
+  speak: boolean,
+  epoch: number,
+  headers: HeadersInit,
+  signal: AbortSignal,
+): Promise<HelpRes | null> {
   const res = await fetch("/api/oki-voice-answer", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", Accept: "application/x-ndjson", ...headers },
+    signal,
     body: JSON.stringify({
       question: args.question,
       context: args.context,
@@ -72,11 +97,11 @@ async function streamVoiceHelp(args: AskArgs, speak: boolean): Promise<HelpRes |
   let startedSpeech = false;
   let done: HelpRes | null = null;
   const maybeSpeak = (text: string) => {
-    if (!speak || startedSpeech || !text.trim()) return;
+    if (!speak || startedSpeech || !text.trim() || getOkiVoiceEpoch() !== epoch) return;
     startedSpeech = true;
     okiLatencyMark("first_sentence");
     if (args.autoPlayToken) markOkiAutoplayToken(args.autoPlayToken);
-    void speakOkiText(text);
+    void speakOkiText(text, undefined, { epoch });
   };
   for (;;) {
     const { value, done: eof } = await reader.read();

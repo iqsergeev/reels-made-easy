@@ -147,15 +147,29 @@ async def tts_route(request: Request):
             sem.release()
     return StreamingResponse(gen(), media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
-def decode16k(data: bytes) -> str:
+# Предобработка перед распознаванием: фильтры ffmpeg (один проход, одна передискретизация до 16 кГц моно).
+PRE_FILTERS = {
+    "none": "",
+    "pad": "adelay=400|400,apad=pad_dur=0.6",
+    "norm": "highpass=f=70,dynaudnorm=f=200:g=11:p=0.9:m=15",
+    "full": "highpass=f=70,dynaudnorm=f=200:g=11:p=0.9:m=15,adelay=400|400,apad=pad_dur=0.6",
+}
+PRE_DEFAULT = os.environ.get("STT_PRE", "full")
+
+def decode16k(data: bytes, pre: str = "") -> str:
     fd, path = tempfile.mkstemp(suffix=".wav"); os.close(fd)
-    p = subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", "pipe:0", "-ac", "1", "-ar", "16000", "-t", "60", path], input=data, capture_output=True, timeout=30)
+    af = PRE_FILTERS.get(pre or PRE_DEFAULT, PRE_FILTERS["full"])
+    cmd = ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", "pipe:0", "-vn", "-ac", "1"]
+    if af:
+        cmd += ["-af", af]
+    cmd += ["-ar", "16000", "-t", "60", path]
+    p = subprocess.run(cmd, input=data, capture_output=True, timeout=30)
     if p.returncode != 0:
         os.unlink(path); raise ValueError("decode")
     return path
 
-def recognize(data: bytes) -> str:
-    path = decode16k(data)
+def recognize(data: bytes, pre: str = "") -> str:
+    path = decode16k(data, pre)
     try:
         r = asr.recognize(path)
         return r if isinstance(r, str) else str(r)
@@ -176,7 +190,7 @@ async def stt_route(request: Request):
         raise HTTPException(400, "audio")
     await acquire()
     try:
-        text = await asyncio.get_running_loop().run_in_executor(None, recognize, data)
+        text = await asyncio.get_running_loop().run_in_executor(None, recognize, data, request.query_params.get("pre", ""))
     except Exception:
         raise HTTPException(400, "audio")
     finally:

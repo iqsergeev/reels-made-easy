@@ -11,10 +11,12 @@ vi.mock("@/lib/oki-voice.functions", () => ({
   transcribeOkiSpeech: vi.fn(),
 }));
 
+const ctl = vi.hoisted(() => ({ mic: false, level: 0 }));
+
 vi.mock("@/lib/oki-voice-analyser", () => ({
-  createMicAnalyser: () => null,
+  createMicAnalyser: () => (ctl.mic ? { analyser: {}, stop: () => {} } : null),
   hookTtsAnalyser: () => null,
-  readAnalyserLevel: () => 0,
+  readAnalyserLevel: () => ctl.level,
   resumeAudioContext: async () => {},
 }));
 
@@ -24,6 +26,8 @@ import { startOkiVoiceSession, endOkiVoiceSession, getOkiVoiceSession } from "@/
 import { waitFor, act } from "@testing-library/react";
 
 afterEach(() => {
+  ctl.mic = false;
+  ctl.level = 0;
   cleanup();
   resetOkiVoiceSession();
   resetOkiVoiceAvailability();
@@ -124,11 +128,56 @@ describe("панель голоса OKI", () => {
     mocked.mockResolvedValue({ ok: true, text: "привет" } as never);
     act(() => startOkiVoiceSession(() => {}));
     wrap();
+    ctl.mic = true;
     await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
-    fireEvent.click(screen.getByTestId("oki-voice-mic"));
-    await waitFor(() => expect(mocked).toHaveBeenCalled());
+    // Человек говорит около секунды, затем пауза: фраза уходит на распознавание целиком.
+    ctl.level = 0.5;
+    await new Promise((r) => setTimeout(r, 900));
+    ctl.level = 0;
+    await waitFor(() => expect(mocked).toHaveBeenCalled(), { timeout: 5000 });
     const arg = mocked.mock.calls[0]![0] as unknown as { data: { audio: string } };
     expect(arg.data.audio.length).toBeGreaterThan(1000);
+    vi.unstubAllGlobals();
+  });
+
+  it("короткий щелчок или вдох (меньше 0,4 с звука) на распознавание не уходит", async () => {
+    class FakeRecorder {
+      static isTypeSupported() {
+        return true;
+      }
+      state: "inactive" | "recording" = "inactive";
+      mimeType = "audio/webm";
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+        setTimeout(() => {
+          this.ondataavailable?.({ data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }) });
+          this.onstop?.();
+        }, 5);
+      }
+    }
+    const track = { stop: vi.fn(), readyState: "live" };
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track], getAudioTracks: () => [track] })) },
+    });
+    const mocked = vi.mocked(transcribeOkiSpeech);
+    mocked.mockClear();
+    ctl.mic = true;
+    act(() => startOkiVoiceSession(() => {}));
+    wrap();
+    await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
+    ctl.level = 0.5;
+    await new Promise((r) => setTimeout(r, 120));
+    ctl.level = 0;
+    await new Promise((r) => setTimeout(r, 2200));
+    expect(mocked).not.toHaveBeenCalled();
+    expect(getOkiVoiceSession().open).toBe(true);
     vi.unstubAllGlobals();
   });
 
@@ -310,14 +359,23 @@ describe("панель голоса OKI", () => {
     await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
     expect(getUserMedia).toHaveBeenCalledTimes(1);
     expect(tracks).toHaveLength(1);
-    // Конец фразы (кнопка микрофона в панели = отправить фразу).
-    fireEvent.click(screen.getByTestId("oki-voice-mic"));
-    await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"), { timeout: 3000 });
+    // Микрофон в панели - переключатель: выключили, записи нет, поток жив, разговор не завершён.
+    const mic = screen.getByTestId("oki-voice-mic");
+    expect(mic).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(mic);
+    await waitFor(() => expect(getOkiVoiceSession().muted).toBe(true));
+    expect(screen.getByTestId("oki-voice-mic")).toHaveAttribute("aria-pressed", "true");
     expect(getOkiVoiceSession().open).toBe(true);
-    // Поток тот же: микрофон перезапущен без нового запроса доступа.
-    expect(getUserMedia).toHaveBeenCalledTimes(1);
-    expect(tracks[0]!.stop).not.toHaveBeenCalled();
-    expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(1);
+    await waitFor(() => expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(0));
+    expect(vi.mocked(transcribeOkiSpeech)).not.toHaveBeenCalled();
+    // Выключенный микрофон отпущен совсем: звук не снимается.
+    expect(tracks[0]!.stop).toHaveBeenCalled();
+    // Включили: слушает снова (новый поток по нажатию - это жест пользователя).
+    fireEvent.click(screen.getByTestId("oki-voice-mic"));
+    await waitFor(() => expect(getOkiVoiceSession().muted).toBe(false));
+    await waitFor(() => expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(1));
+    expect(getOkiVoiceSession().open).toBe(true);
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
   });
 
