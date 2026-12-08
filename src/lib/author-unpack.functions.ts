@@ -70,6 +70,8 @@ export type AuthorUnpackState = {
   scenariosAt: string | null;
   /** Результат экспресса: хуки-заголовки, текст на подложку и призыв (пока не собран - null). */
   kit: ExpressKit | null;
+  /** Сколько подложек загружено в «Цехе» (null - неизвестно). */
+  backings: number | null;
 };
 
 export type AuthorUnpackResult = AuthorUnpackState | { ok: false; error: string };
@@ -107,6 +109,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
       firstScenario: 0,
       scenariosAt: null,
       kit: null,
+      backings: null,
     };
   }
   const row = res.row;
@@ -145,6 +148,7 @@ export async function buildState(userId: string): Promise<AuthorUnpackResult> {
     firstScenario: firstToShoot(scenarios),
     scenariosAt: row?.scenarios_at ?? null,
     kit: profile?.draft ? (profile.kit ?? null) : null,
+    backings: status === "confirmed" ? await s.countUserBackings(userId) : null,
   };
 }
 

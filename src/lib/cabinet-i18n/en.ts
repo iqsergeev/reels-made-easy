@@ -637,6 +637,7 @@ export const en: CabinetDict = {
       chipVideo: "Drop your video",
       chipUnpack: "Start unpacking",
       chipCalendar: "Open the calendar",
+      pathHint: "The order is simple: first unpacking - I build your profile, then backing videos in the Workshop - reels are built on them.",
       planTitle: (price: string) => `xReels subscription - ${price} a month`,
       planText: (n: number) =>
         `Unlimited builds, autopilot and calendar publishing. Without a subscription - up to ${n} clips, one headline or scenario per clip.`,
@@ -1210,7 +1211,9 @@ export const en: CabinetDict = {
   backings: {
     title: "Video backgrounds",
     hint: "Videos with you in frame. They work for both gallery reels and reach reels. Tap a cover to watch, the tick picks it.",
-    none: "No clips yet. Upload a video, see the examples below.",
+    none: "No backing videos yet. Upload short clips with you in frame - texts are written and reels are built on them. See the examples below.",
+    emptyTitle: "Add backing videos - reels start with them",
+    emptyAdd: "Add backing videos",
     open: (name: string) => `Watch clip ${name}`,
     selectedCount: (n: number) => `Picked: ${n}`,
     pick: (name: string) => `Pick clip ${name}`,
