@@ -11,6 +11,7 @@ import {
   type GuideLang,
 } from "@/lib/guides-content";
 import { FAQ_COPY, HUB_COPY, faqJsonLd, guideJsonLd, hubJsonLd, ldScript } from "@/lib/guides-meta";
+import { ArticleReviews } from "@/components/guides/ArticleReviews";
 
 const UI: Record<
   GuideLang,
@@ -237,6 +238,7 @@ export function GuideArticle({ guide }: { guide: Guide }) {
         ) : null}
 
         <FaqList faq={guide.faq} title={t.faqTitle} />
+        {lang === "ru" ? <ArticleReviews slug={guide.slug} /> : null}
         <Cta lang={lang} />
 
         {related.length ? (
