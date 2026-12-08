@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.336",
+    date: "2026-12-08",
+    bullets: {
+      ru: ["В «Модулях» подготовили макет подключения аккаунта для просмотра по специальной ссылке - в обычном разделе пока ничего не меняется"],
+      en: ["In Modules, a draft of account connection is ready for review via a special link - the regular section stays the same for now"],
+    },
+  },
+  {
     version: "1.335",
     date: "2026-12-08",
     bullets: {
