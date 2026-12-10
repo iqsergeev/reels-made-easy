@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.361",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Вход и регистрация без пароля: напиши почту, получи код в письме и введи его",
+        "В письме с кодом есть и ссылка - можно войти по ней",
+      ],
+      en: [
+        "Sign-in and sign-up without a password: enter your email, get a code in the email and type it in",
+        "The email with the code also has a link - you can sign in with it",
+      ],
+    },
+  },
+  {
     version: "1.360",
     date: "2026-12-08",
     bullets: {

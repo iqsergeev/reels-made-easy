@@ -12,18 +12,16 @@ import { OkiVoicePicker } from "./OkiVoicePicker";
 import { OkiActSettings } from "./OkiActSettings";
 
 /**
- * «Настройки аккаунта»: язык, почта для входа, пароль и документы.
+ * «Настройки аккаунта»: язык, почта для входа и документы.
  * Открываются из меню аккаунта (кружок в шапке, есть и на телефоне), ссылкой внизу
- * вкладки «Профиль» и ссылками из писем (?settings=email|password).
+ * вкладки «Профиль» и ссылками из писем (?settings=email).
  * Строка версии внизу открывает «Историю обновлений».
  */
 export function CabinetSettings({
-  passwordReset = false,
   verifyToken = null,
   openChangelog = false,
   onBack,
 }: {
-  passwordReset?: boolean;
   /** Токен из письма «Подтвердить почту». */
   verifyToken?: string | null;
   /** Сразу открыть «Историю обновлений» (пункт версии в меню аккаунта). */
@@ -77,7 +75,7 @@ export function CabinetSettings({
         <LanguageSettings />
       </div>
       <OkiActSettings />
-      <AccountSettings passwordReset={passwordReset} verifyToken={verifyToken} />
+      <AccountSettings verifyToken={verifyToken} />
       <VersionRow onOpen={() => setShowChangelog(true)} />
     </>
   );

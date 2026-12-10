@@ -1,10 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
-import { langFromHeadMatches, pageHead } from "@/lib/page-meta";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-/** Ссылка из письма «Сброс пароля» ведёт сюда; токены в #хэше - только в браузере. */
+/** Паролей больше нет: старые ссылки из писем «Сброс пароля» ведут на вход по коду. */
 export const Route = createFileRoute("/reset-password")({
-  ssr: false,
-  head: ({ matches }) => pageHead("reset-password", langFromHeadMatches(matches), { noIndex: true }),
-  component: ResetPasswordForm,
+  beforeLoad: () => {
+    throw redirect({ to: "/login", replace: true });
+  },
 });

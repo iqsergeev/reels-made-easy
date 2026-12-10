@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
-import { langFromHeadMatches, pageHead } from "@/lib/page-meta";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** Паролей больше нет: старые ссылки «Забыл пароль?» ведут на вход по коду. */
 export const Route = createFileRoute("/forgot-password")({
-  head: ({ matches }) => pageHead("forgot-password", langFromHeadMatches(matches), { noIndex: true }),
-  component: ForgotPasswordForm,
+  beforeLoad: () => {
+    throw redirect({ to: "/login", replace: true });
+  },
 });

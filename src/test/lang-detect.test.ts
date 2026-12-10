@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validate } from "../lib/auth";
+import { validateEmail } from "../lib/auth";
 import {
   detectLang,
   parseAcceptLanguage,
@@ -71,13 +71,7 @@ describe("headers and cookies", () => {
 
 describe("auth form validation follows the language", () => {
   it("returns Russian or English messages", () => {
-    expect(validate("bad@", "short", "ru")).toMatchObject({
-      email: "Похоже, в адресе почты опечатка",
-      password: "Пароль от 8 символов",
-    });
-    expect(validate("bad@", "short", "en")).toMatchObject({
-      email: "That email address looks like a typo",
-      password: "Password must be at least 8 characters",
-    });
+    expect(validateEmail("bad@", "ru")).toBe("Похоже, в адресе почты опечатка");
+    expect(validateEmail("bad@", "en")).toBe("That email address looks like a typo");
   });
 });

@@ -414,7 +414,7 @@ function CabinetPage() {
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<
-    "email" | "password" | "direction" | "language" | null
+    "email" | "direction" | "language" | null
   >(null);
   const [autopilotSheet, setAutopilotSheet] = useState(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
@@ -574,9 +574,7 @@ function CabinetPage() {
   const loadReelViews = useServerFn(getReelViews);
   const publishReels = useServerFn(publishOutputs);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-  /** Пришли из письма (смена почты или сброс пароля) — сразу открываем «Настройки аккаунта» на нужном разделе. */
-  const [settingsLink, setSettingsLink] = useState<"email" | "password" | null>(null);
-  /** Токен из письма «Подтвердить почту» (?verify=…): сразу убираем из адреса. */
+    /** Токен из письма «Подтвердить почту» (?verify=…): сразу убираем из адреса. */
   const [verifyToken, setVerifyToken] = useState<string | null>(null);
   /** К какому разделу настроек прокрутить один раз после открытия листа. */
   const openSettings = useRef(false);
@@ -713,7 +711,6 @@ function CabinetPage() {
     const target = settingsLinkSection(params.get("settings"));
     if (!target) return;
     openSettings.current = true;
-    setSettingsLink(target);
     setSettingsFocus(target);
     setSettingsOpen(true);
     params.delete("settings");
@@ -3399,7 +3396,6 @@ function CabinetPage() {
                       }}
                       onSubscription={openSubscription}
                       plan={plan === "active" ? "active" : "demo"}
-                      passwordReset={settingsLink === "password"}
                       verifyToken={verifyToken}
                       focus={settingsFocus}
                       openChangelog={changelogOpen}

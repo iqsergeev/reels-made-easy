@@ -6,7 +6,7 @@ import { SocialNetworksCard } from "@/components/cabinet/SocialNetworksCard";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { SUBSCRIPTION_PAY_METHOD_IDS, isSubscriptionPayMethod } from "@/lib/lava-methods";
-import { validate } from "@/lib/auth";
+import { validateEmail } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { CONTENT } from "@/lib/landing-content";
 
@@ -87,8 +87,8 @@ describe("автопилот ждёт подписку", () => {
 
 describe("форма входа", () => {
   it("пустая почта - «Введи почту», а не опечатка", () => {
-    expect(validate("", "12345678", "ru").email).toBe(authCopy("ru").emailEmpty);
-    expect(validate("a@b", "12345678", "ru").email).toBe(authCopy("ru").emailTypo);
+    expect(validateEmail("", "ru")).toBe(authCopy("ru").emailEmpty);
+    expect(validateEmail("a@b", "ru")).toBe(authCopy("ru").emailTypo);
   });
 });
 
