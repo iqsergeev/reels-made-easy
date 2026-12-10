@@ -53,7 +53,9 @@ describe("раздела «Режимы» больше нет", () => {
     expect(cabinet).toMatch(/id:\s*"unpack"/);
     expect(cabinet).toMatch(/id:\s*"keywords"/);
     expect(cabinet).not.toMatch(/id:\s*"socials"/);
-    expect(cabinet).toMatch(/id:\s*"modules"/);
+    // «Модули» убраны из меню кабинета (остаются в настройках), но сам раздел ?section=modules работает.
+    expect(cabinet).not.toMatch(/id:\s*"modules"/);
+    expect(cabinet).toMatch(/screen === "modules"/);
     expect(JSON.stringify(ru.nav)).not.toContain("Режимы");
     expect(JSON.stringify(en.nav)).not.toContain("Modes");
   });

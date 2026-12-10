@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
@@ -50,5 +51,18 @@ describe("раздел «Модули»", () => {
       </LangProvider>,
     );
     expect(screen.getByTestId("modules-section").textContent).not.toContain("—");
+  });
+
+  it("в меню кабинета нет пункта «Модули», в настройках блок «Модули» остаётся", () => {
+    const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    const start = cabinet.indexOf("const sidebarItems: SidebarItem[] = [");
+    const end = cabinet.indexOf("const navItems: SidebarItem[] = sidebarItems;");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const sidebar = cabinet.slice(start, end);
+    expect(sidebar).not.toContain('id: "modules"');
+    expect(sidebar).toContain('id: "mcp"');
+    const settings = readFileSync("src/components/cabinet/CabinetSettingsSheet.tsx", "utf8");
+    expect(settings).toContain("<SettingsModulesBlock />");
   });
 });
