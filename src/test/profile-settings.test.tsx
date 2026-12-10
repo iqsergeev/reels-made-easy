@@ -347,7 +347,7 @@ describe("Studio gates to profile settings", () => {
 
 describe("profile sections helpers", () => {
   it("maps ?settings= links to account settings sections", () => {
-    expect(settingsLinkSection("password")).toBe("password");
+    expect(settingsLinkSection("password")).toBeNull();
     expect(settingsLinkSection("email")).toBe("email");
     expect(settingsLinkSection("other")).toBeNull();
     expect(settingsLinkSection(null)).toBeNull();

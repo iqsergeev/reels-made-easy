@@ -178,3 +178,23 @@ export function EmailBody({ children }: { children: ReactNode }) {
     </Text>
   );
 }
+
+/** Крупный код из письма (вход по коду). Пусто, если кода нет: тогда остаётся только ссылка. */
+export function EmailCode({ code }: { code?: string | null | undefined }) {
+  if (!code) return null;
+  return (
+    <Text
+      style={{
+        margin: "20px 0 4px",
+        fontSize: "32px",
+        lineHeight: "1.2",
+        letterSpacing: "0.12em",
+        fontWeight: "bold",
+        color: emailColors.ink,
+        textAlign: "center",
+      }}
+    >
+      {code}
+    </Text>
+  );
+}

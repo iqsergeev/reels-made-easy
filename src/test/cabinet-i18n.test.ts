@@ -5,7 +5,7 @@ import { pluralRu, ru } from "@/lib/cabinet-i18n/ru";
 import { CONTENT } from "@/lib/landing-content";
 import { formatUploadProgress } from "@/lib/upload-queue";
 import { applyPickLimit, uploadLimits } from "@/lib/upload-limits";
-import { validateNewEmail, validatePasswordChange } from "@/lib/account-settings";
+import { validateNewEmail } from "@/lib/account-settings";
 import { SUBSCRIPTION_PRICE, subscriptionPrice } from "@/lib/plan";
 
 /** Пути всех ключей словаря: функции и строки — листья, массивы сравниваем по форме элементов. */
@@ -162,12 +162,6 @@ describe("localized helpers", () => {
   });
   it("validation messages follow the language", () => {
     expect(validateNewEmail("bad@", null, "en")).toMatch(/typo/);
-    expect(
-      validatePasswordChange({ current: "", next: "a", confirm: "b" }, true, "en"),
-    ).toMatchObject({
-      current: "Enter your current password",
-      confirm: "Passwords don't match",
-    });
   });
   it("English price uses the foreign offer price", () => {
     expect(subscriptionPrice("ru")).toBe("1 590 ₽");

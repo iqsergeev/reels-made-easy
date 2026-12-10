@@ -31,6 +31,31 @@ describe("auth emails are Russian xReels", () => {
     expect(pages[1]).toContain("Сбросить пароль");
   });
 
+  it("sign-in emails show the big code and keep the link", async () => {
+    const magic = await render(<MagicLinkEmail siteName="xReels" confirmationUrl={url} token="482916" />);
+    const signup = await render(
+      <SignupEmail siteName="xReels" siteUrl="https://xreels.one" recipient="a@example.test" confirmationUrl={url} token="482916" />,
+    );
+    for (const html of [magic, signup]) {
+      expect(html).toContain("482916");
+      expect(html).toContain(url);
+      expect(html).toContain("Войти в кабинет");
+      expect(html).not.toMatch(/[—–]/);
+    }
+    expect(magic).toContain("Твой код для входа");
+  });
+
+  it("without a code the emails fall back to the link only", async () => {
+    const magic = await render(<MagicLinkEmail siteName="xReels" confirmationUrl={url} />);
+    expect(magic).toContain("Твоя ссылка для входа");
+    expect(magic).toContain(url);
+  });
+
+  it("webhook passes the code to the sign-in emails", () => {
+    const src = readFileSync("src/routes/lovable/email/auth/webhook.ts", "utf8");
+    expect(src.match(/token: data\.token/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("webhook subjects are Russian and sender name is xReels", () => {
     const src = readFileSync("src/routes/lovable/email/auth/webhook.ts", "utf8");
     expect(src).toContain("'Сброс пароля - xReels'");

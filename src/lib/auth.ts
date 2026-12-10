@@ -13,41 +13,43 @@ export const AUTH_READY = true;
 function translate(message: string, lang: Lang = "ru"): string {
   const t = cabinetDict(lang).auth;
   const m = message.toLowerCase();
-  if (m.includes("invalid login")) return t.invalidLogin;
-  if (m.includes("email not confirmed")) return t.notConfirmed;
-  if (m.includes("already registered")) return t.alreadyRegistered;
-  if (m.includes("rate limit")) return t.rateLimit;
-  if (m.includes("weak") || m.includes("pwned")) return t.weak;
-  if (m.includes("already been registered") || m.includes("email_exists")) return t.emailTaken;
-  if (m.includes("should be different")) return t.samePassword;
-  if (m.includes("reauthentication")) return t.reauth;
+  if (m.includes("rate limit") || m.includes("security purposes") || m.includes("too many")) {
+    return t.rateLimit;
+  }
+  if (m.includes("expired") || m.includes("invalid") || m.includes("token")) return t.codeInvalid;
   return t.generic;
 }
 
-export async function signUp(
-  email: string,
-  password: string,
-  lang: Lang = "ru",
-): Promise<AuthResult> {
-  const { data, error } = await supabase.auth.signUp({
+/**
+ * Шаг 1 входа и регистрации: письмо с кодом на почту. Аккаунт создаётся при первом верном коде
+ * (shouldCreateUser), язык кладём в данные нового аккаунта. В письме есть и код, и ссылка.
+ */
+export async function requestEmailCode(email: string, lang: Lang = "ru"): Promise<AuthResult> {
+  const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
-    password,
-    options: { emailRedirectTo: `${window.location.origin}/cabinet` },
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: `${window.location.origin}/cabinet`,
+      data: { locale: lang },
+    },
   });
   if (error) return { ok: false, message: translate(error.message, lang) };
-  if (!data.session) {
-    return { ok: false, message: cabinetDict(lang).auth.confirmEmail };
-  }
   return { ok: true };
 }
 
-export async function signIn(
+/** Шаг 2: проверяем код из письма. При успехе сессия уже открыта. */
+export async function verifyEmailCode(
   email: string,
-  password: string,
+  code: string,
   lang: Lang = "ru",
 ): Promise<AuthResult> {
-  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+  const { error } = await supabase.auth.verifyOtp({
+    email: email.trim(),
+    token: code.trim(),
+    type: "email",
+  });
   if (error) return { ok: false, message: translate(error.message, lang) };
+  forgetAuthUser(supabase);
   return { ok: true };
 }
 
@@ -72,119 +74,19 @@ export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
 }
 
-/** Минимальные проверки на стороне формы, чтобы не слать заведомо плохие данные. */
-export function validate(
-  email: string,
-  password: string,
-  lang: Lang = "ru",
-): { email?: string; password?: string } {
+/** Минимальная проверка почты на стороне формы, чтобы не слать заведомо плохие данные. */
+export function validateEmail(email: string, lang: Lang = "ru"): string | undefined {
   const copy = authCopy(lang);
-  const errors: { email?: string; password?: string } = {};
-  if (!email.trim()) {
-    errors.email = copy.emailEmpty;
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
-    errors.email = copy.emailTypo;
-  }
-  if (password.length < 8) {
-    errors.password = copy.passwordShort;
-  }
-  return errors;
+  if (!email.trim()) return copy.emailEmpty;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return copy.emailTypo;
+  return undefined;
 }
 
-/** Данные для экрана «Настройки»: почта и есть ли вход по паролю. */
-export async function accountInfo(): Promise<{
-  email: string | null;
-  newEmail: string | null;
-  identities: { provider: string }[];
-  provider: string | null;
-}> {
+/** Данные для экрана «Настройки»: почта аккаунта. */
+export async function accountInfo(): Promise<{ email: string | null; newEmail: string | null }> {
   const { data } = await supabase.auth.getUser();
   const user = data.user;
-  return {
-    email: user?.email ?? null,
-    newEmail: user?.new_email ?? null,
-    identities: (user?.identities ?? []).map((identity) => ({ provider: identity.provider })),
-    provider: (user?.app_metadata?.provider as string | undefined) ?? null,
-  };
-}
-
-/**
- * Смена пароля. Если пароль у аккаунта уже есть, сначала проверяем текущий:
- * входим им заново по текущей почте, и только потом меняем.
- */
-export async function changePassword(
-  currentPassword: string | null,
-  nextPassword: string,
-  lang: Lang = "ru",
-): Promise<AuthResult> {
-  const t = cabinetDict(lang).auth;
-  if (currentPassword !== null) {
-    const email = await currentEmail();
-    if (!email) return { ok: false, message: t.sessionExpired };
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password: currentPassword,
-    });
-    if (authError) {
-      const m = authError.message.toLowerCase();
-      return {
-        ok: false,
-        message: m.includes("invalid login") ? t.wrongCurrent : translate(authError.message, lang),
-      };
-    }
-  }
-  const { error } = await supabase.auth.updateUser({ password: nextPassword });
-  if (error) return { ok: false, message: translate(error.message, lang) };
-  return { ok: true };
-}
-
-/** Ссылка для задания пароля без текущего: для входа по ссылке и для забытого пароля. */
-export async function sendPasswordReset(lang: Lang = "ru"): Promise<AuthResult> {
-  const email = await currentEmail();
-  if (!email) return { ok: false, message: cabinetDict(lang).auth.sessionExpired };
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${window.location.origin}/cabinet?settings=password`,
-  });
-  if (error) return { ok: false, message: translate(error.message, lang) };
-  return { ok: true };
-}
-
-/**
- * «Забыл пароль?» на экране входа: письмо со ссылкой на /reset-password.
- * Есть ли такой аккаунт, не сообщаем - ответ всегда одинаковый.
- */
-export async function requestPasswordReset(email: string, lang: Lang = "ru"): Promise<AuthResult> {
-  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `${window.location.origin}/reset-password`,
-  });
-  if (error) {
-    const m = error.message.toLowerCase();
-    // Неизвестная почта - не ошибка для человека: не раскрываем, есть ли аккаунт.
-    if (m.includes("not found") || m.includes("user not")) return { ok: true };
-    return { ok: false, message: translate(error.message, lang) };
-  }
-  return { ok: true };
-}
-
-/** Новый пароль по ссылке из письма (сессия восстановления уже открыта ссылкой). */
-export async function setNewPassword(password: string, lang: Lang = "ru"): Promise<AuthResult> {
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) return { ok: false, message: translate(error.message, lang) };
-  return { ok: true };
-}
-
-/**
- * Ждём, пока клиент Supabase разберёт ссылку восстановления из адреса (#access_token…&type=recovery).
- * true - сессия есть и можно задать новый пароль.
- */
-export async function recoverySessionReady(): Promise<boolean> {
-  if (typeof window !== "undefined" && /error_description|error_code/.test(window.location.hash)) return false;
-  try {
-    const { data } = await supabase.auth.getSession();
-    return Boolean(data.session);
-  } catch {
-    return false;
-  }
+  return { email: user?.email ?? null, newEmail: user?.new_email ?? null };
 }
 
 /** Язык кабинета, сохранённый в аккаунте (user_metadata.locale). null — ещё не выбирали. */

@@ -3,28 +3,44 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
 import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/components/ui/password-input";
 import { Checkbox } from "@/components/ui/checkbox";
-import { AUTH_READY, hasSession, signIn, signUp, validate } from "@/lib/auth";
+import {
+  AUTH_READY,
+  hasSession,
+  requestEmailCode,
+  validateEmail,
+  verifyEmailCode,
+} from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
+import { EMAIL_CODE_LENGTH, cleanCode, isCompleteCode, resendSecondsLeft } from "@/lib/auth-code";
 import { useLang } from "@/lib/i18n";
-import { leaveToCabinet, storeFormCredential } from "@/lib/credentials";
+import { leaveToCabinet } from "@/lib/credentials";
 
 type Mode = "signin" | "signup";
+type Step = "email" | "code";
 
+/**
+ * Вход и регистрация без пароля: шаг 1 - почта (при регистрации ещё согласие), письмо с кодом;
+ * шаг 2 - код из письма. Новая почта становится аккаунтом при первом верном коде.
+ */
 export function AuthForm({ mode }: { mode: Mode }) {
   const { lang } = useLang();
   const copy = authCopy(lang);
   const screen = copy[mode];
   const navigate = useNavigate();
+  const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
   const [consent, setConsent] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
+  const [emailError, setEmailError] = useState("");
+  const [codeError, setCodeError] = useState("");
   const [formError, setFormError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [sentAt, setSentAt] = useState(0);
+  const [now, setNow] = useState(0);
 
-  // Уже вошёл (например, пришёл по ссылке «Войти» с лендинга) — сразу в кабинет,
+  // Уже вошёл (например, пришёл по ссылке «Войти» с лендинга) - сразу в кабинет,
   // а не на форму входа, которая выглядит как «сессия слетела».
   useEffect(() => {
     let alive = true;
@@ -36,26 +52,59 @@ export function AuthForm({ mode }: { mode: Mode }) {
     };
   }, [navigate]);
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+  // Отсчёт до повторной отправки кода.
+  useEffect(() => {
+    if (step !== "code" || !sentAt) return;
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [step, sentAt]);
+
+  const secondsLeft = step === "code" && sentAt ? resendSecondsLeft(sentAt, now || sentAt) : 0;
+
+  async function sendCode(): Promise<boolean> {
+    setBusy(true);
+    const result = await requestEmailCode(email, lang);
+    setBusy(false);
+    if (!result.ok) {
+      setFormError(result.message);
+      return false;
+    }
+    setSentAt(Date.now());
+    return true;
+  }
+
+  async function onSubmitEmail(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
     setFormError("");
-    const found = validate(email, password, lang);
-    setErrors(found);
-    if (found.email || found.password) return;
+    setNotice("");
+    const found = validateEmail(email, lang) ?? "";
+    setEmailError(found);
+    if (found) return;
     if (mode === "signup" && !consent) {
       setFormError(copy.consentError);
       return;
     }
+    if (await sendCode()) {
+      setCode("");
+      setCodeError("");
+      setStep("code");
+    }
+  }
 
+  async function onSubmitCode(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFormError("");
+    setNotice("");
+    if (!isCompleteCode(code)) {
+      setCodeError(copy.code.incomplete(EMAIL_CODE_LENGTH));
+      return;
+    }
+    setCodeError("");
     setBusy(true);
-    const result =
-      mode === "signup" ? await signUp(email, password, lang) : await signIn(email, password, lang);
-
+    const result = await verifyEmailCode(email, code, lang);
     if (result.ok) {
-      // Форма остаётся на экране (кнопка занята) до полной навигации: пароль-менеджер
-      // Safari/Chrome видит отправку формы и уход со страницы и предлагает сохранить пару.
-      await storeFormCredential(form);
+      // Кнопка остаётся занятой до полной навигации в кабинет.
       leaveToCabinet();
       // Если переход почему-то не случился, кнопка не должна зависнуть.
       window.setTimeout(() => setBusy(false), 5000);
@@ -65,125 +114,190 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setFormError(result.message);
   }
 
+  async function resend() {
+    setFormError("");
+    setNotice("");
+    if (await sendCode()) {
+      setCode("");
+      setNotice(copy.code.resent);
+    }
+  }
+
+  function changeEmail() {
+    setStep("email");
+    setCode("");
+    setCodeError("");
+    setFormError("");
+    setNotice("");
+    setSentAt(0);
+  }
+
+  const terms = (
+    <>
+      <Link
+        to="/oferta"
+        target="_blank"
+        className="underline underline-offset-2 hover:text-foreground"
+      >
+        {copy.terms}
+      </Link>
+      {copy.consentAnd}
+      <Link
+        to="/privacy"
+        target="_blank"
+        className="underline underline-offset-2 hover:text-foreground"
+      >
+        {copy.privacy}
+      </Link>
+    </>
+  );
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-5 py-16">
       <Link to="/">
         <Wordmark className="text-lg" />
       </Link>
 
-      <form
-        method="post"
-        action={mode === "signup" ? "/register" : "/login"}
-        onSubmit={onSubmit}
-        noValidate
-        className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7"
-      >
-        <h1 className="text-2xl">{screen.title}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{screen.lead}</p>
+      {step === "email" ? (
+        <form
+          onSubmit={onSubmitEmail}
+          noValidate
+          className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7"
+        >
+          <h1 className="text-2xl">{screen.title}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{screen.lead}</p>
 
-        {!AUTH_READY && (
-          <p className="mt-5 rounded-lg border border-peach/60 bg-accent p-3 text-[13px] text-muted-foreground">
-            {copy.accountsSoon}
-          </p>
-        )}
-
-        <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {copy.email}
-          <Input
-            id="auth-email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            aria-invalid={Boolean(errors.email)}
-            className="h-12 text-base md:text-base"
-          />
-          {errors.email && <span className="text-[13px] text-destructive">{errors.email}</span>}
-        </label>
-
-        <label className="mt-4 flex flex-col gap-1.5 text-sm text-muted-foreground">
-          {copy.password}
-          <PasswordInput
-            id="auth-password"
-            name="password"
-            showLabel={copy.showPassword}
-            hideLabel={copy.hidePassword}
-            autoComplete={mode === "signup" ? "new-password" : "current-password"}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder={copy.passwordPlaceholder}
-            aria-invalid={Boolean(errors.password)}
-            className="h-12 text-base md:text-base"
-          />
-          {errors.password && (
-            <span className="text-[13px] text-destructive">{errors.password}</span>
+          {!AUTH_READY && (
+            <p className="mt-5 rounded-lg border border-peach/60 bg-accent p-3 text-[13px] text-muted-foreground">
+              {copy.accountsSoon}
+            </p>
           )}
-        </label>
 
-        {mode === "signin" && (
-          <p className="mt-2 text-right text-sm">
+          <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
+            {copy.email}
+            <Input
+              id="auth-email"
+              name="email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              aria-invalid={Boolean(emailError)}
+              className="h-12 text-base md:text-base"
+            />
+            {emailError && <span className="text-[13px] text-destructive">{emailError}</span>}
+          </label>
+
+          {mode === "signup" ? (
+            <label className="mt-5 flex items-start gap-3 text-[13px] text-muted-foreground">
+              <Checkbox
+                checked={consent}
+                onCheckedChange={(v) => setConsent(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                {copy.consentBefore}
+                {terms}
+              </span>
+            </label>
+          ) : (
+            <p className="mt-4 text-[13px] text-muted-foreground">
+              {copy.consentNoteBefore}
+              {terms}
+            </p>
+          )}
+
+          {formError && (
+            <p role="alert" className="mt-5 text-sm text-destructive">
+              {formError}
+            </p>
+          )}
+
+          <Button type="submit" variant="hero" size="xl" className="mt-6 w-full" disabled={busy}>
+            {busy ? copy.busy : screen.submit}
+          </Button>
+
+          <p className="mt-5 text-center text-sm text-muted-foreground">
+            {screen.switchText}{" "}
             <Link
-              to="/forgot-password"
+              to={mode === "signup" ? "/login" : "/register"}
               className="inline-flex min-h-10 items-center text-brand underline underline-offset-2"
             >
-              {copy.forgotLink}
+              {screen.switchLink}
             </Link>
           </p>
-        )}
+        </form>
+      ) : (
+        <form
+          onSubmit={onSubmitCode}
+          noValidate
+          className="mt-8 w-full max-w-[420px] rounded-xl border border-border bg-card p-7"
+        >
+          <h1 className="text-2xl">{copy.code.title}</h1>
+          <p className="mt-2 break-words text-sm text-muted-foreground">{copy.code.lead(email.trim())}</p>
 
-        {mode === "signup" && (
-          <label className="mt-5 flex items-start gap-3 text-[13px] text-muted-foreground">
-            <Checkbox
-              checked={consent}
-              onCheckedChange={(v) => setConsent(v === true)}
-              className="mt-0.5"
+          <label className="mt-6 flex flex-col gap-1.5 text-sm text-muted-foreground">
+            {copy.code.label}
+            <Input
+              id="auth-code"
+              name="code"
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete="one-time-code"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={EMAIL_CODE_LENGTH + 2}
+              value={code}
+              onChange={(e) => setCode(cleanCode(e.target.value))}
+              placeholder={copy.code.placeholder}
+              aria-invalid={Boolean(codeError)}
+              className="h-14 text-center text-2xl tracking-[0.4em] md:text-2xl"
             />
-            <span>
-              {copy.consentBefore}
-              <Link
-                to="/oferta"
-                target="_blank"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                {copy.terms}
-              </Link>
-              {copy.consentAnd}
-              <Link
-                to="/privacy"
-                target="_blank"
-                className="underline underline-offset-2 hover:text-foreground"
-              >
-                {copy.privacy}
-              </Link>
-            </span>
+            {codeError && <span className="text-[13px] text-destructive">{codeError}</span>}
           </label>
-        )}
 
-        {formError && (
-          <p role="alert" className="mt-5 text-sm text-destructive">
-            {formError}
-          </p>
-        )}
+          {formError && (
+            <p role="alert" className="mt-5 text-sm text-destructive">
+              {formError}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="mt-5 text-sm text-brand">
+              {notice}
+            </p>
+          )}
 
-        <Button type="submit" variant="hero" size="xl" className="mt-6 w-full" disabled={busy}>
-          {busy ? copy.busy : screen.submit}
-        </Button>
+          <Button type="submit" variant="hero" size="xl" className="mt-6 w-full" disabled={busy}>
+            {busy ? copy.busy : copy.code.submit}
+          </Button>
 
-        <p className="mt-5 text-center text-sm text-muted-foreground">
-          {screen.switchText}{" "}
-          <Link
-            to={mode === "signup" ? "/login" : "/register"}
-            className="inline-flex min-h-10 items-center text-brand underline underline-offset-2"
-          >
-            {screen.switchLink}
-          </Link>
-        </p>
-      </form>
+          <div className="mt-4 flex flex-col items-center gap-1 text-sm">
+            <button
+              type="button"
+              onClick={() => void resend()}
+              disabled={busy || secondsLeft > 0}
+              className="inline-flex min-h-10 cursor-pointer items-center text-brand underline underline-offset-2 disabled:cursor-default disabled:text-muted-foreground disabled:no-underline"
+            >
+              {secondsLeft > 0 ? copy.code.resendIn(secondsLeft) : copy.code.resend}
+            </button>
+            <button
+              type="button"
+              onClick={changeEmail}
+              disabled={busy}
+              className="inline-flex min-h-10 cursor-pointer items-center text-muted-foreground underline underline-offset-2 hover:text-foreground"
+            >
+              {copy.code.changeEmail}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

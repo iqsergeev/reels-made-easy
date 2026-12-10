@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
@@ -14,12 +14,8 @@ vi.mock("@/lib/auth", () => ({
   accountInfo: vi.fn(async () => ({
     email: "a@b.c",
     newEmail: null,
-    identities: [{ provider: "email" }],
-    provider: "email",
   })),
   changeEmail: vi.fn(),
-  changePassword: vi.fn(),
-  sendPasswordReset: vi.fn(),
   saveLocale: vi.fn(),
   savedLocale: vi.fn(async () => null),
 }));
@@ -61,7 +57,7 @@ describe("Account settings (Аккаунт)", () => {
     expect(heading.textContent).not.toMatch(/[—–]/);
   });
 
-  it("holds language, email, password and documents with the privacy policy", () => {
+  it("holds language, email and documents with the privacy policy", () => {
     const onBack = vi.fn();
     wrap(<CabinetSettings onBack={onBack} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки");
@@ -83,11 +79,6 @@ describe("Account settings (Аккаунт)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: /Назад/ }));
     expect(onBack).toHaveBeenCalledTimes(1);
-  });
-
-  it("opens on the password section from the reset email", () => {
-    wrap(<CabinetSettings passwordReset />);
-    expect(screen.getByText(/Ты пришёл по ссылке из письма/)).toBeInTheDocument();
   });
 
   it("renders in English", () => {
@@ -133,25 +124,14 @@ describe("Account settings (Аккаунт)", () => {
     expect(screen.getByText(/pick a track from the Instagram catalog/)).toBeInTheDocument();
   });
 
-  it("exposes password-manager attributes on the change-password form", async () => {
+  it("has no password block: sign-in is by a code from the email", async () => {
     wrap(<CabinetSettings />);
-    const current = await screen.findByLabelText("Текущий пароль");
-    expect(current).toHaveAttribute("name", "current-password");
-    expect(current).toHaveAttribute("autocomplete", "current-password");
-    expect(screen.getByLabelText("Новый пароль")).toHaveAttribute("name", "new-password");
-    expect(screen.getByLabelText("Новый пароль")).toHaveAttribute("autocomplete", "new-password");
-    expect(screen.getByLabelText("Повтори новый пароль")).toHaveAttribute("name", "new-password-confirm");
-    expect(screen.getByLabelText("Повтори новый пароль")).toHaveAttribute("autocomplete", "new-password");
-    const email = await waitFor(() => {
-      const input = document.getElementById("account-username") as HTMLInputElement | null;
-      expect(input).not.toBeNull();
-      return input!;
-    });
-    expect(email).toHaveAttribute("name", "email");
-    expect(email).toHaveAttribute("autocomplete", "username");
-    expect(email.value).toBe("a@b.c");
-    expect(email.closest("form")).toHaveAttribute("method", "post");
-    expect(screen.getByRole("button", { name: "Сменить пароль" })).toHaveAttribute("type", "submit");
+    expect(await screen.findByText("a@b.c")).toBeInTheDocument();
+    expect(screen.queryByText("Пароль")).toBeNull();
+    expect(screen.queryByText("Задать пароль")).toBeNull();
+    expect(screen.queryByLabelText(/парол/i)).toBeNull();
+    expect(document.querySelector("input[type='password']")).toBeNull();
+    expect(document.getElementById("settings-password")).toBeNull();
   });
 });
 

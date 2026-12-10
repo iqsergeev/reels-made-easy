@@ -31,13 +31,10 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
 }));
 vi.mock("@/lib/auth", () => ({
-  accountInfo: vi.fn(async () => ({ email: "a@b.c", newEmail: null, identities: [{ provider: "email" }], provider: "email" })),
+  accountInfo: vi.fn(async () => ({ email: "a@b.c", newEmail: null })),
   currentEmail: vi.fn(async () => "a@b.c"),
-  changePassword: vi.fn(),
-  sendPasswordReset: vi.fn(),
   saveLocale: vi.fn(),
   savedLocale: vi.fn(async () => null),
-  requestPasswordReset: vi.fn(async () => ({ ok: true })),
 }));
 
 vi.mock("@/lib/oki-act.functions", () => ({
@@ -46,10 +43,8 @@ vi.mock("@/lib/oki-act.functions", () => ({
 }));
 
 import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
-import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { LangProvider } from "@/lib/i18n";
 import { canResend, emailStatus, hashEmailToken, isEmailToken, newEmailToken, verifyReturnUrl } from "@/lib/email-verification";
-import { requestPasswordReset } from "@/lib/auth";
 
 const wrap = (node: React.ReactNode) =>
   render(
@@ -128,17 +123,5 @@ describe("Аккаунт: почта", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("Не подтверждена")).toBeNull();
     expect(screen.getByText(/Сменить почту можно через поддержку/)).toBeInTheDocument();
-  });
-});
-
-describe("«Забыл пароль?»", () => {
-  it("asks for the email and confirms without revealing whether the account exists", async () => {
-    wrap(<ForgotPasswordForm />);
-    expect(screen.getByRole("heading", { name: "Сброс пароля" })).toBeInTheDocument();
-    fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "x@y.zz" } });
-    fireEvent.click(screen.getByRole("button", { name: "Прислать ссылку" }));
-    expect(await screen.findByText(/Если аккаунт с почтой x@y\.zz есть/)).toBeInTheDocument();
-    expect(requestPasswordReset).toHaveBeenCalledWith("x@y.zz", "ru");
-    expect(screen.getByRole("link", { name: "Вернуться ко входу" })).toHaveAttribute("href", "/login");
   });
 });

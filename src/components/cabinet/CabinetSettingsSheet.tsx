@@ -27,7 +27,6 @@ export function CabinetSettingsSheet({
   onClose,
   onSubscription,
   plan,
-  passwordReset = false,
   verifyToken = null,
   focus,
   openChangelog = false,
@@ -37,9 +36,8 @@ export function CabinetSettingsSheet({
   /** Статус тарифа в карточке аккаунта (переехал из бывшего «Профиля»). */
   plan?: "active" | "demo" | undefined;
   onSubscription?: (() => void) | undefined;
-  passwordReset?: boolean;
   verifyToken?: string | null;
-  focus?: "email" | "password" | "direction" | "language" | null;
+  focus?: "email" | "direction" | "language" | null;
   openChangelog?: boolean;
 }) {
   const t = useT();
@@ -171,7 +169,7 @@ export function CabinetSettingsSheet({
                 </div>
               </section>
 
-              <AccountSettings minimal passwordReset={passwordReset} verifyToken={verifyToken} />
+              <AccountSettings minimal verifyToken={verifyToken} />
 
               <section id="settings-theme" className="mt-8 scroll-mt-4" aria-labelledby="settings-theme-title">
                 <h2 id="settings-theme-title" className="text-[17px]">
