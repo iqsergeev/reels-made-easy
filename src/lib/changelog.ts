@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.362",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Вход по коду: поле принимает код из письма любой длины, в том числе из 8 цифр"],
+      en: ["Sign-in by code: the field now accepts a code of any length from the email, including 8 digits"],
+    },
+  },
+  {
     version: "1.361",
     date: "2026-12-11",
     bullets: {
