@@ -12,7 +12,7 @@ import {
   verifyEmailCode,
 } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
-import { EMAIL_CODE_LENGTH, cleanCode, isCompleteCode, resendSecondsLeft } from "@/lib/auth-code";
+import { EMAIL_CODE_MAX_LENGTH, cleanCode, isCompleteCode, resendSecondsLeft } from "@/lib/auth-code";
 import { useLang } from "@/lib/i18n";
 import { leaveToCabinet } from "@/lib/credentials";
 
@@ -97,7 +97,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setFormError("");
     setNotice("");
     if (!isCompleteCode(code)) {
-      setCodeError(copy.code.incomplete(EMAIL_CODE_LENGTH));
+      setCodeError(copy.code.incomplete);
       return;
     }
     setCodeError("");
@@ -253,12 +253,12 @@ export function AuthForm({ mode }: { mode: Mode }) {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              maxLength={EMAIL_CODE_LENGTH + 2}
+              maxLength={EMAIL_CODE_MAX_LENGTH + 2}
               value={code}
               onChange={(e) => setCode(cleanCode(e.target.value))}
               placeholder={copy.code.placeholder}
               aria-invalid={Boolean(codeError)}
-              className="h-14 text-center text-2xl tracking-[0.4em] md:text-2xl"
+              className="h-14 text-center text-2xl tracking-[0.3em] md:text-2xl"
             />
             {codeError && <span className="text-[13px] text-destructive">{codeError}</span>}
           </label>

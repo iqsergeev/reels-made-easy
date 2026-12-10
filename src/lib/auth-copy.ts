@@ -32,9 +32,9 @@ export const AUTH_COPY = {
       lead: (email: string) =>
         `Мы отправили код на ${email}. Он действует недолго. Письма нет - проверь «Спам».`,
       label: "Код из письма",
-      placeholder: "000000",
+      placeholder: "00000000",
       submit: "Войти",
-      incomplete: (n: number) => `Введи код из ${n} цифр`,
+      incomplete: "Введи все цифры из письма",
       resend: "Отправить код ещё раз",
       resendIn: (seconds: number) => `Отправить код ещё раз через ${seconds} с`,
       resent: "Отправили новый код",
@@ -72,9 +72,9 @@ export const AUTH_COPY = {
       lead: (email: string) =>
         `We sent a code to ${email}. It works for a short time. No email - check Spam.`,
       label: "Code from the email",
-      placeholder: "000000",
+      placeholder: "00000000",
       submit: "Sign in",
-      incomplete: (n: number) => `Enter the ${n}-digit code`,
+      incomplete: "Enter all the digits from the email",
       resend: "Send the code again",
       resendIn: (seconds: number) => `Send the code again in ${seconds} s`,
       resent: "We sent a new code",

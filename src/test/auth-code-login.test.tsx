@@ -119,27 +119,27 @@ describe("login: step 2, the code", () => {
     expect(screen.getByRole("button", { name: "Изменить почту" })).toBeInTheDocument();
   });
 
-  it("keeps only digits and at most six of them", async () => {
+  it("keeps only digits and at most eight of them", async () => {
     await toCodeStep();
-    fireEvent.change(codeInput(), { target: { value: "12a 3456 78" } });
-    expect(codeInput().value).toBe("123456");
+    fireEvent.change(codeInput(), { target: { value: "12a 3456 78 9" } });
+    expect(codeInput().value).toBe("12345678");
   });
 
   it("refuses an incomplete code without calling the server", async () => {
     await toCodeStep();
     fireEvent.change(codeInput(), { target: { value: "123" } });
     fireEvent.click(screen.getByRole("button", { name: "Войти" }));
-    expect(screen.getByText("Введи код из 6 цифр")).toBeInTheDocument();
+    expect(screen.getByText("Введи все цифры из письма")).toBeInTheDocument();
     expect(authLib.verifyEmailCode).not.toHaveBeenCalled();
   });
 
   it("a right code opens the cabinet with a full navigation", async () => {
     const leave = vi.spyOn(credentials, "leaveToCabinet").mockImplementation(() => {});
     await toCodeStep();
-    fireEvent.change(codeInput(), { target: { value: "123456" } });
+    fireEvent.change(codeInput(), { target: { value: "12345678" } });
     fireEvent.click(screen.getByRole("button", { name: "Войти" }));
     await waitFor(() => expect(leave).toHaveBeenCalledWith());
-    expect(authLib.verifyEmailCode).toHaveBeenCalledWith("user@example.com", "123456", "ru");
+    expect(authLib.verifyEmailCode).toHaveBeenCalledWith("user@example.com", "12345678", "ru");
     expect(screen.getByRole("button", { name: "Секунду…" })).toBeDisabled();
     leave.mockRestore();
   });
