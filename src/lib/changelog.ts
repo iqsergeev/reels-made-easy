@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.364",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Модули» убраны из меню кабинета: они остаются в настройках, в блоке «Модули»"],
+      en: ["Modules removed from the cabinet menu: they stay in Settings, in the Modules block"],
+    },
+  },
+  {
     version: "1.363",
     date: "2026-12-11",
     bullets: {

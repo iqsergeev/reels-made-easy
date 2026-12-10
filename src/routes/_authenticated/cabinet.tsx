@@ -34,7 +34,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2, Sparkles, Plug, Blocks
+  Wand2, Sparkles, Plug
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
@@ -2508,17 +2508,6 @@ function CabinetPage() {
       active: screen === "mcp",
       onSelect: () => {
         go("mcp");
-        window.scrollTo({ top: 0 });
-      },
-      group: t.nav.settings,
-    },
-    {
-      id: "modules",
-      label: t.nav.modules,
-      icon: Blocks,
-      active: screen === "modules" || screen === "zernio",
-      onSelect: () => {
-        go("modules");
         window.scrollTo({ top: 0 });
       },
       group: t.nav.settings,
