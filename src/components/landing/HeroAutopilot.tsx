@@ -5,9 +5,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * Переключатель «Автопилот» в первом экране: при заходе один раз показывает
- * включение (если нет prefers-reduced-motion). По нажатию ведёт на /login -
- * тот же маршрут, что и «Войти» в шапке: если сессия уже есть, форма входа
- * сама отправит в кабинет.
+ * включение (если нет prefers-reduced-motion). По нажатию ведёт на /register -
+ * экран регистрации (если сессия уже есть, он сам отправит в кабинет).
  */
 export function HeroAutopilot() {
   const c = useContent();
@@ -28,7 +27,7 @@ export function HeroAutopilot() {
   return (
     <div className="hero-autopilot mx-auto mt-[clamp(1rem,3svh,1.75rem)] flex max-w-xl flex-col items-center px-1 sm:mt-8">
       <Link
-        to="/login"
+        to="/register"
         aria-label={c.heroToggleGo}
         className={cn(
           "inline-flex max-w-full min-h-11 cursor-pointer items-center gap-3 rounded-full border border-white/20 bg-black/45 px-4 py-2 shadow-soft backdrop-blur-sm transition-colors",
@@ -51,7 +50,7 @@ export function HeroAutopilot() {
           setOn(false);
           window.setTimeout(() => {
             setOn(true);
-            void navigate({ to: "/login" });
+            void navigate({ to: "/register" });
           }, 280);
         }}
       >
