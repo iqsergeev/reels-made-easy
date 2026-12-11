@@ -2241,6 +2241,13 @@ export const en: CabinetDict = {
       queued: "Waiting in the build queue",
       montage: "Editing the video",
     },
+    failedCard: {
+      badge: "Build failed",
+      count: "Build failed",
+      hint: "The build was interrupted. Your clip and text are saved - you can build it again.",
+      rebuild: "Build again",
+      rebuilding: "Sending…",
+    },
     approve: "Approve",
     approveHint: "After «Approve» the reel moves to «My content». Publishing is a separate step in «Media plan».",
     approving: "Approving…",

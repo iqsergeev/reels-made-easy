@@ -60,6 +60,7 @@ import {
 import { UPLOAD_MAX } from "@/lib/upload-limits";
 import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { workshopReels } from "@/lib/workshop-stages";
+import { failedDrafts as failedDraftList, resumableDraftIds } from "@/lib/workshop-resume";
 import { Switch } from "@/components/ui/switch";
 import { BackingThumb } from "./BackingThumb";
 import {
@@ -284,7 +285,8 @@ export function WorkshopDrafts({
 
   const byPath = useMemo(() => new Map(backings.map((b) => [b.path, b])), [backings]);
   const shown = useMemo(() => visibleDrafts(drafts ?? [], Date.now()), [drafts]);
-  const pending = shown.filter((d) => d.status !== "built");
+  // Заготовки с пометкой «нажато Собрать» уже в пути: в «Производится», а не в «Текстах без сборки».
+  const pending = shown.filter((d) => d.status !== "built" && !d.buildRequested);
   const ready = pending.filter(draftReady);
 
   // «Повторить» из полосы сборки (1.172): сверяем статусы и собираем заготовки, которые не собрались.
@@ -342,6 +344,19 @@ export function WorkshopDrafts({
       setBuilding(null);
     }
   };
+
+  // После перезагрузки страницы цепочка «Собрать» оборвана, а заготовки уже в базе с пометкой «нажато Собрать»:
+  // довозим их до сборки сами (1.391). Пока идёт обычная цепочка в этой вкладке, не мешаем ей.
+  const resumedIds = useRef(new Set<string>());
+  useEffect(() => {
+    if (!drafts || making || building !== null || filling) return;
+    if (hasPendingFill && fillTries.current < 4) return;
+    const ids = resumableDraftIds(drafts).filter((id) => !resumedIds.current.has(id));
+    if (!ids.length) return;
+    for (const id of ids) resumedIds.current.add(id);
+    void runBuild(ids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drafts, making, building, filling, hasPendingFill]);
 
   const registerFlush = useCallback((id: string, fn: (() => Promise<void>) | null) => {
     if (fn) flushers.current.set(id, fn);
@@ -413,6 +428,8 @@ export function WorkshopDrafts({
     }
     const res = await add({
       data: {
+        // Автопринятие: в базе остаётся пометка «нажато Собрать» - после перезагрузки сборка продолжится (1.391).
+        ...(autoAccept ? { buildRequested: true } : {}),
         items: picked.map((b, i) => ({
           path: b.path,
           name: b.name,
@@ -455,6 +472,7 @@ export function WorkshopDrafts({
           contentType: b.contentType,
         })),
         brief: scenarioBriefInput(brief, lang),
+        ...(autoAccept ? { buildRequested: true } : {}),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
           ? { allowUnbound: true }
           : {}),
@@ -600,15 +618,22 @@ export function WorkshopDrafts({
     setHookChoices(null);
   }, [pickedKey, scenarioPicked]);
   const failedDrafts = pending.some((d) => d.failed);
-  // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): дальше ролик собирается и сам уходит
-  // в «Мой контент» (0072 ставит approved_at), поэтому в «Цехе» сборку подтверждённых не показываем.
+  // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): готовый ролик сам уходит в «Мой контент».
+  // Идущую сборку (очередь, монтаж, «пишу описание») показываем карточкой «Производится» (1.391): после перезагрузки
+  // страница находит её по базе, а не по памяти вкладки, и человек видит, что ролик собирается.
   const reels = useMemo(
-    () =>
-      workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }).filter(
-        (r) => r.stage !== "producing",
-      ),
+    () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }),
     [drafts, batches, items, justApproved],
   );
+  // Не собралось (сбой воркера, оборванная сборка): карточка с «Собрать заново» - она в базе и переживает перезагрузку.
+  const failedReels = useMemo(() => failedDraftList(shown), [shown]);
+  // Подложка, у которой заготовка уже записана и показана «Производится», вторую карточку «Пишу текст» не получает.
+  const pendingCards = useMemo(() => {
+    const covered = new Set(
+      reels.flatMap((r) => (r.stage === "producing" && r.draft ? [r.draft.path] : [])),
+    );
+    return pendingPicks.filter((b) => !covered.has(b.path));
+  }, [pendingPicks, reels]);
   const approveOne: WorkshopApprove | undefined = onApprove
     ? async (id) => {
         const res = await onApprove(id);
@@ -1012,7 +1037,10 @@ export function WorkshopDrafts({
           )}
           <WorkshopReelsList
             reels={reels}
-            pending={pendingPicks}
+            pending={pendingCards}
+            failed={failedReels}
+            onRebuild={building !== null || making ? undefined : (id) => void buildOne(id)}
+            rebuildBusy={building}
             backings={byPath}
             onApprove={approveOne}
             onSaveCaption={onSaveCaption}

@@ -217,6 +217,8 @@ async function loadCabinetBatches(
   db: Pick<SupabaseClient, "from">,
   userId: string,
 ): Promise<{ data: BatchRow[] | null; error: { code?: string; message?: string } | null }> {
+  // Зависшую в «монтаже» партию (воркер упал) помечаем сбоем до чтения: «Цех» не покажет её вечно (1.391).
+  await import("./stale-batches.server").then((m) => m.failStaleBatches(userId));
   const withKind = await db
     .from("reel_batches")
     .select("id, status, created_at, source_count, lang, kind")

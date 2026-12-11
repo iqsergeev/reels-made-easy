@@ -165,6 +165,8 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
         items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX),
         brief: briefSchema,
         allowUnbound: z.boolean().optional(),
+        /** Автопринятие: заготовки уйдут в сборку сами, даже если страницу перезагрузят (0082). */
+        buildRequested: z.boolean().optional(),
       })
       .parse(d),
   )
@@ -242,7 +244,13 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       autofill_done: true,
       };
     });
-    const { error } = await db.from("workshop_drafts").insert(rows);
+    const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
+    let { error } = await db
+      .from("workshop_drafts")
+      .insert(rows.map((r) => ({ ...r, ...requested })));
+    // До миграции 0082 поля «нажато Собрать» нет: добавляем как раньше.
+    if (error && /build_requested_at/i.test(error.message ?? ""))
+      ({ error } = await db.from("workshop_drafts").insert(rows));
     if (error) {
       console.error("scenario drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };

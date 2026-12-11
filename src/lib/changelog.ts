@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.391",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Цех»: сборка не обрывается при перезагрузке страницы - после нажатия «Собрать» ролик находится в базе и доезжает до сборки сам, прогресс виден после обновления",
+        "«Цех»: если сборка зависла или не получилась, ролик помечается «Не собралось» с кнопкой «Собрать заново» - видео и текст не пропадают",
+      ],
+      en: [
+        "Workshop: a build no longer breaks when you reload the page - after you press Build the reel is saved and finishes on its own, progress is visible after a refresh",
+        "Workshop: a stuck or failed build is marked «Build failed» with a «Build again» button - your clip and text are kept",
+      ],
+    },
+  },
+  {
     version: "1.390",
     date: "2026-12-11",
     bullets: {
