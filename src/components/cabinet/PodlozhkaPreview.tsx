@@ -52,9 +52,16 @@ export function PodlozhkaPreview({
       ) : posterUrl ? (
         <img src={posterUrl} alt="" className="absolute inset-0 size-full object-cover" />
       ) : (
-        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+        <span
+          className={cn(
+            "absolute inset-0 flex flex-col items-center gap-2 px-4 text-center text-sm text-muted-foreground",
+            // Когда хук уже есть, подсказку не показываем: остаётся только значок внизу, текст хука ничто не перекрывает.
+            paragraphs.length ? "justify-end pb-[18%]" : "justify-center",
+          )}
+          data-testid={`${testId}-empty`}
+        >
           <Film className="size-8" aria-hidden="true" />
-          {emptyLabel}
+          {paragraphs.length ? null : emptyLabel}
         </span>
       )}
       {mode === "scenario" ? (

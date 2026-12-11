@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.376",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: подсказка «Выбери видео» больше не закрывает текст хука в превью"],
+      en: ["Workshop: the «Pick a video» hint no longer covers the hook text in the preview"],
+    },
+  },
+  {
     version: "1.375",
     date: "2026-12-11",
     bullets: {
