@@ -16,6 +16,11 @@ describe("instagram connect helpers", () => {
   it("allows only our origins for the OAuth return", () => {
     expect(isAllowedOrigin("https://xreels.one")).toBe(true);
     expect(isAllowedOrigin("https://www.xreels.one")).toBe(true);
+    expect(isAllowedOrigin("https://xreels.fun")).toBe(true);
+    expect(isAllowedOrigin("https://www.xreels.fun")).toBe(true);
+    expect(isAllowedOrigin("https://app.xreels.fun")).toBe(true);
+    expect(isAllowedOrigin("http://xreels.fun")).toBe(false);
+    expect(isAllowedOrigin("https://xreels.fun.evil.com")).toBe(false);
     expect(isAllowedOrigin("https://trygrowig.com")).toBe(true);
     expect(isAllowedOrigin("https://www.trygrowig.com")).toBe(true);
     expect(isAllowedOrigin("https://reels-made-easy.lovable.app")).toBe(true);

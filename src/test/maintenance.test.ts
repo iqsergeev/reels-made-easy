@@ -39,6 +39,9 @@ describe("режим обслуживания", () => {
   it("service worker только на боевом домене и в production", () => {
     expect(shouldRegisterServiceWorker({ prod: true, hostname: "xreels.one" })).toBe(true);
     expect(shouldRegisterServiceWorker({ prod: false, hostname: "xreels.one" })).toBe(false);
+    for (const h of ["xreels.fun", "www.xreels.fun", "app.xreels.fun"]) {
+      expect(shouldRegisterServiceWorker({ prod: true, hostname: h })).toBe(true);
+    }
     expect(shouldRegisterServiceWorker({ prod: true, hostname: "localhost" })).toBe(false);
     expect(shouldRegisterServiceWorker({ prod: true, hostname: "id-preview--x.lovable.app" })).toBe(
       false,
