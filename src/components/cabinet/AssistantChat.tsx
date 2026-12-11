@@ -65,7 +65,7 @@ import {
   OkiTalkButton,
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
-import { OkiVoiceBar } from "./OkiVoiceBar";
+import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
@@ -611,6 +611,14 @@ export function AssistantChat({
       // Без localStorage - только до перезагрузки.
     }
   };
+  // «Новый чат» из меню «⋯» в шапке: то же действие, что у кнопки «Новый чат».
+  const startNewChatRef = useRef(startNewChat);
+  startNewChatRef.current = startNewChat;
+  useEffect(() => {
+    const onNewChat = () => startNewChatRef.current();
+    window.addEventListener(OKI_NEW_CHAT_EVENT, onNewChat);
+    return () => window.removeEventListener(OKI_NEW_CHAT_EVENT, onNewChat);
+  }, []);
 
   const insertLine = (line: string) => {
     setText((cur) => {
@@ -764,17 +772,28 @@ export function AssistantChat({
         onSelect={selectAccount}
         onConnect={() => onOpenSection?.("socials")}
       />
-      {!empty && (
-        <div className="flex shrink-0 justify-end px-4 pt-2">
-          <button
-            type="button"
-            data-testid="assistant-new-chat"
-            onClick={startNewChat}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <Plus className="size-3.5" aria-hidden="true" />
-            {A.newChat}
-          </button>
+      {(!empty || okiVoiceOpen) && (
+        <div
+          className="flex shrink-0 items-center justify-end gap-1 px-4 pt-2"
+          data-testid="assistant-header"
+        >
+          {/* Слот кнопки «⋯» (настройки голоса OKI): появляется, пока открыта панель разговора. */}
+          <div
+            id={OKI_VOICE_MENU_SLOT_ID}
+            data-testid="oki-voice-menu-slot"
+            className="flex shrink-0 items-center empty:hidden"
+          />
+          {!empty && (
+            <button
+              type="button"
+              data-testid="assistant-new-chat"
+              onClick={startNewChat}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Plus className="size-3.5" aria-hidden="true" />
+              {A.newChat}
+            </button>
+          )}
         </div>
       )}
       <div

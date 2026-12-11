@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
 import { applyOkiVoicePreview, resetOkiVoiceSession } from "@/lib/oki-voice-session";
-import { forceOkiVoiceAvailable, resetOkiVoiceAvailability } from "@/components/cabinet/OkiVoiceControls";
+import {
+  forceOkiVoiceAvailable,
+  resetOkiVoiceAvailability,
+} from "@/components/cabinet/OkiVoiceControls";
 
 vi.mock("@/lib/oki-voice.functions", () => ({
   getOkiVoiceStatus: vi.fn(async () => ({ available: true })),
@@ -22,7 +25,11 @@ vi.mock("@/lib/oki-voice-analyser", () => ({
 
 import { OkiVoiceBar } from "@/components/cabinet/OkiVoiceBar";
 import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
-import { startOkiVoiceSession, endOkiVoiceSession, getOkiVoiceSession } from "@/lib/oki-voice-session";
+import {
+  startOkiVoiceSession,
+  endOkiVoiceSession,
+  getOkiVoiceSession,
+} from "@/lib/oki-voice-session";
 import { waitFor, act } from "@testing-library/react";
 
 afterEach(() => {
@@ -45,7 +52,14 @@ function wrap() {
 
 describe("панель голоса OKI", () => {
   it("в режиме прослушивания показывает аватар и волну, без расшифровки", () => {
-    applyOkiVoicePreview({ open: true, state: "listening", transcriptOpen: false, settingsOpen: false, level: 0.5, turns: [] });
+    applyOkiVoicePreview({
+      open: true,
+      state: "listening",
+      transcriptOpen: false,
+      settingsOpen: false,
+      level: 0.5,
+      turns: [],
+    });
     wrap();
     const bar = screen.getByTestId("oki-voice-bar");
     expect(bar.getAttribute("data-state")).toBe("listening");
@@ -76,16 +90,33 @@ describe("панель голоса OKI", () => {
     expect(screen.getByTestId("oki-voice-recording").textContent).toBe("Записываю…");
   });
 
-  it("в капсуле порядок слева направо: аватар и волна, шестерёнка, чат, микрофон, красная «положить трубку»", () => {
-    applyOkiVoicePreview({ open: true, state: "idle", transcriptOpen: false, settingsOpen: false, turns: [] });
+  it("в капсуле порядок слева направо: аватар и волна, микрофон, чат, красная «завершить»; шестерёнки нет", () => {
+    applyOkiVoicePreview({
+      open: true,
+      state: "idle",
+      transcriptOpen: false,
+      settingsOpen: false,
+      turns: [],
+    });
     wrap();
     expect(screen.getByTestId("oki-voice-blob")).toBeTruthy();
-    expect(screen.getByTestId("oki-voice-gear")).toBeTruthy();
+    expect(screen.queryByTestId("oki-voice-gear")).toBeNull();
     expect(screen.queryByTestId("oki-voice-speaker")).toBeNull();
     const row = screen.getByTestId("oki-voice-row");
-    const ids = [...row.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid"));
-    const want = ["oki-voice-avatar", "oki-voice-wave", "oki-voice-gear", "oki-voice-chat", "oki-voice-mic", "oki-voice-hangup"];
+    const ids = [...row.querySelectorAll("[data-testid]")].map((e) =>
+      e.getAttribute("data-testid"),
+    );
+    const want = [
+      "oki-voice-avatar",
+      "oki-voice-wave",
+      "oki-voice-mic",
+      "oki-voice-chat",
+      "oki-voice-hangup",
+    ];
     expect(ids.filter((id) => want.includes(id ?? ""))).toEqual(want);
+    for (const id of ["oki-voice-mic", "oki-voice-chat", "oki-voice-hangup"]) {
+      expect(screen.getByTestId(id).className).toContain("size-11");
+    }
     expect(screen.getByTestId("oki-voice-hangup-tip").textContent).toContain("Завершить разговор");
   });
 
@@ -113,7 +144,9 @@ describe("панель голоса OKI", () => {
         this.state = "inactive";
         // как в браузере: последний кусок и onstop приходят позже, асинхронно
         setTimeout(() => {
-          this.ondataavailable?.({ data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }) });
+          this.ondataavailable?.({
+            data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }),
+          });
           this.onstop?.();
         }, 5);
       }
@@ -122,7 +155,12 @@ describe("панель голоса OKI", () => {
     vi.stubGlobal("MediaRecorder", FakeRecorder);
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
-      value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track], getAudioTracks: () => [track] })) },
+      value: {
+        getUserMedia: vi.fn(async () => ({
+          getTracks: () => [track],
+          getAudioTracks: () => [track],
+        })),
+      },
     });
     const mocked = vi.mocked(transcribeOkiSpeech);
     mocked.mockResolvedValue({ ok: true, text: "привет" } as never);
@@ -155,7 +193,9 @@ describe("панель голоса OKI", () => {
       stop() {
         this.state = "inactive";
         setTimeout(() => {
-          this.ondataavailable?.({ data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }) });
+          this.ondataavailable?.({
+            data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }),
+          });
           this.onstop?.();
         }, 5);
       }
@@ -164,7 +204,12 @@ describe("панель голоса OKI", () => {
     vi.stubGlobal("MediaRecorder", FakeRecorder);
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
-      value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [track], getAudioTracks: () => [track] })) },
+      value: {
+        getUserMedia: vi.fn(async () => ({
+          getTracks: () => [track],
+          getAudioTracks: () => [track],
+        })),
+      },
     });
     const mocked = vi.mocked(transcribeOkiSpeech);
     mocked.mockClear();
@@ -185,7 +230,14 @@ describe("панель голоса OKI", () => {
     const slot = document.createElement("div");
     slot.id = "oki-voice-bar-slot";
     document.body.appendChild(slot);
-    applyOkiVoicePreview({ open: true, state: "listening", transcriptOpen: true, settingsOpen: false, level: 0.4, turns: [{ id: "u1", role: "user", text: "Принял" }] });
+    applyOkiVoicePreview({
+      open: true,
+      state: "listening",
+      transcriptOpen: true,
+      settingsOpen: false,
+      level: 0.4,
+      turns: [{ id: "u1", role: "user", text: "Принял" }],
+    });
     wrap();
     const root = screen.getByTestId("oki-voice-bar-root");
     expect(root.getAttribute("data-docked")).toBe("true");
@@ -200,7 +252,9 @@ describe("панель голоса OKI", () => {
     const chatBtn = screen.getByTestId("oki-voice-chat");
     const transcript = screen.getByTestId("oki-voice-transcript");
     expect(bar.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(chatBtn.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      chatBtn.compareDocumentPosition(transcript) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     slot.remove();
   });
 
@@ -217,13 +271,22 @@ describe("панель голоса OKI", () => {
     feed.style.minHeight = "200px";
     column.append(slot, feed);
     document.body.appendChild(column);
-    applyOkiVoicePreview({ open: true, state: "listening", transcriptOpen: true, settingsOpen: false, level: 0.4, turns: [{ id: "u1", role: "user", text: "Принял" }] });
+    applyOkiVoicePreview({
+      open: true,
+      state: "listening",
+      transcriptOpen: true,
+      settingsOpen: false,
+      level: 0.4,
+      turns: [{ id: "u1", role: "user", text: "Принял" }],
+    });
     wrap();
     const root = screen.getByTestId("oki-voice-bar-root");
     expect(root.className).toContain("absolute");
     expect(slot.getBoundingClientRect().height).toBe(0);
     // лента начинается там же, где колонка, панель её не сдвигает
-    expect(Math.round(feed.getBoundingClientRect().top)).toBe(Math.round(column.getBoundingClientRect().top));
+    expect(Math.round(feed.getBoundingClientRect().top)).toBe(
+      Math.round(column.getBoundingClientRect().top),
+    );
     expect(screen.getByTestId("oki-voice-transcript")).toBeTruthy();
     column.remove();
   });
@@ -237,16 +300,33 @@ describe("панель голоса OKI", () => {
     expect(root.className).not.toMatch(/bottom-/);
   });
 
-  it("шестерёнка открывает меню из трёх пунктов: выбор голоса, звук, «Отключить»; чат его закрывает", () => {
-    applyOkiVoicePreview({ open: true, state: "idle", transcriptOpen: false, settingsOpen: false, turns: [] });
+  it("«⋯» в шапке открывает меню: выбор голоса, звук, «Новый чат»; у кнопки aria-label «Настройки голоса»", () => {
+    applyOkiVoicePreview({
+      open: true,
+      state: "idle",
+      transcriptOpen: false,
+      settingsOpen: false,
+      turns: [],
+    });
     wrap();
+    const btn = screen.getByTestId("oki-voice-menu-btn");
+    expect(btn.getAttribute("aria-label")).toBe("Настройки голоса");
+    expect(screen.getByTestId("oki-voice-menu-tip").textContent).toBe("Настройки голоса");
     expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
-    fireEvent.click(screen.getByTestId("oki-voice-gear"));
+    fireEvent.click(btn);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
     const menu = screen.getByTestId("oki-voice-settings");
-    const items = [...menu.querySelectorAll(":scope > button")].map((b) => b.getAttribute("data-testid"));
-    expect(items).toEqual(["oki-voice-menu-voice", "oki-voice-menu-sound", "oki-voice-menu-disconnect"]);
+    const items = [...menu.querySelectorAll("button[data-testid]")].map((b) =>
+      b.getAttribute("data-testid"),
+    );
+    expect(items).toEqual([
+      "oki-voice-menu-voice",
+      "oki-voice-menu-sound",
+      "oki-voice-menu-new-chat",
+    ]);
     expect(screen.getByTestId("oki-voice-menu-voice").textContent).toContain("Выбор голоса");
-    expect(screen.getByTestId("oki-voice-menu-disconnect").textContent).toContain("Отключить");
+    expect(screen.getByTestId("oki-voice-menu-new-chat").textContent).toContain("Новый чат");
+    expect(screen.queryByTestId("oki-voice-menu-disconnect")).toBeNull();
     // «Выбор голоса» раскрывает список голосов.
     fireEvent.click(screen.getByTestId("oki-voice-menu-voice"));
     expect(screen.getAllByTestId("oki-voice-menu-voice-option").length).toBeGreaterThan(0);
@@ -254,19 +334,53 @@ describe("панель голоса OKI", () => {
     const sound = screen.getByTestId("oki-voice-menu-sound");
     const before = sound.getAttribute("aria-checked");
     fireEvent.click(sound);
-    expect(screen.getByTestId("oki-voice-menu-sound").getAttribute("aria-checked")).not.toBe(before);
-    // Кнопка «Чат» закрывает меню и открывает переписку.
+    expect(screen.getByTestId("oki-voice-menu-sound").getAttribute("aria-checked")).not.toBe(
+      before,
+    );
+    // Кнопка «Чат» в панели закрывает меню и открывает переписку.
     fireEvent.click(screen.getByTestId("oki-voice-chat"));
     expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
     expect(screen.getByTestId("oki-voice-transcript")).toBeTruthy();
   });
 
-  it("«Отключить» в меню шестерёнки завершает разговор", async () => {
-    applyOkiVoicePreview({ open: true, state: "idle", settingsOpen: true, turns: [] });
+  it("меню «⋯» закрывается по Escape и по нажатию снаружи; «Новый чат» шлёт событие чату", () => {
+    applyOkiVoicePreview({
+      open: true,
+      state: "idle",
+      transcriptOpen: false,
+      settingsOpen: false,
+      turns: [],
+    });
     wrap();
-    fireEvent.click(screen.getByTestId("oki-voice-menu-disconnect"));
-    await waitFor(() => expect(screen.queryByTestId("oki-voice-bar")).toBeNull());
-    expect(getOkiVoiceSession().open).toBe(false);
+    const btn = screen.getByTestId("oki-voice-menu-btn");
+    fireEvent.click(btn);
+    expect(screen.getByTestId("oki-voice-settings")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
+    fireEvent.click(btn);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
+    fireEvent.click(btn);
+    const onNew = vi.fn();
+    window.addEventListener("oki-new-chat", onNew);
+    fireEvent.click(screen.getByTestId("oki-voice-menu-new-chat"));
+    expect(onNew).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
+    window.removeEventListener("oki-new-chat", onNew);
+  });
+
+  it("кнопка «⋯» встаёт в слот шапки чата, а без слота - запасным вариантом справа сверху", () => {
+    const slot = document.createElement("div");
+    slot.id = "oki-voice-menu-slot";
+    document.body.appendChild(slot);
+    applyOkiVoicePreview({ open: true, state: "idle", turns: [] });
+    const view = wrap();
+    expect(slot.contains(screen.getByTestId("oki-voice-menu-btn"))).toBe(true);
+    view.unmount();
+    slot.remove();
+    wrap();
+    const fallback = screen.getByTestId("oki-voice-menu-fallback");
+    expect(fallback.contains(screen.getByTestId("oki-voice-menu-btn"))).toBe(true);
   });
 
   it("кнопка «Чат» раскрывает переписку вниз под строкой кнопок, повторное нажатие закрывает", () => {
@@ -317,7 +431,9 @@ describe("панель голоса OKI", () => {
       stop() {
         this.state = "inactive";
         setTimeout(() => {
-          this.ondataavailable?.({ data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }) });
+          this.ondataavailable?.({
+            data: new Blob([new Uint8Array(4000)], { type: "audio/webm" }),
+          });
           this.onstop?.();
         }, 5);
       }
@@ -328,7 +444,10 @@ describe("панель голоса OKI", () => {
       return { getTracks: () => [track], getAudioTracks: () => [track] };
     });
     vi.stubGlobal("MediaRecorder", FakeRecorder);
-    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
     return { tracks, getUserMedia, FakeRecorder };
   }
 
@@ -336,7 +455,9 @@ describe("панель голоса OKI", () => {
     installMic();
     wrap();
     act(() => startOkiVoiceSession(() => {}));
-    await waitFor(() => expect(screen.getByTestId("oki-voice-bar")).toHaveAttribute("data-state", "listening"));
+    await waitFor(() =>
+      expect(screen.getByTestId("oki-voice-bar")).toHaveAttribute("data-state", "listening"),
+    );
     fireEvent.click(screen.getByTestId("oki-voice-hangup"));
     await waitFor(() => expect(getOkiVoiceSession().open).toBe(false));
     act(() => startOkiVoiceSession(() => {}));
@@ -366,14 +487,18 @@ describe("панель голоса OKI", () => {
     await waitFor(() => expect(getOkiVoiceSession().muted).toBe(true));
     expect(screen.getByTestId("oki-voice-mic")).toHaveAttribute("aria-pressed", "true");
     expect(getOkiVoiceSession().open).toBe(true);
-    await waitFor(() => expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(0));
+    await waitFor(() =>
+      expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(0),
+    );
     expect(vi.mocked(transcribeOkiSpeech)).not.toHaveBeenCalled();
     // Выключенный микрофон отпущен совсем: звук не снимается.
     expect(tracks[0]!.stop).toHaveBeenCalled();
     // Включили: слушает снова (новый поток по нажатию - это жест пользователя).
     fireEvent.click(screen.getByTestId("oki-voice-mic"));
     await waitFor(() => expect(getOkiVoiceSession().muted).toBe(false));
-    await waitFor(() => expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(1));
+    await waitFor(() =>
+      expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(1),
+    );
     expect(getOkiVoiceSession().open).toBe(true);
     expect(getUserMedia).toHaveBeenCalledTimes(2);
     vi.unstubAllGlobals();
@@ -384,7 +509,10 @@ describe("панель голоса OKI", () => {
     let resolveMic: (s: unknown) => void = () => {};
     const track = { stop: vi.fn(), readyState: "live" };
     const getUserMedia = vi.fn(() => new Promise((res) => (resolveMic = res)));
-    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
     wrap();
     act(() => startOkiVoiceSession(() => {}));
     await waitFor(() => expect(getUserMedia).toHaveBeenCalled());
