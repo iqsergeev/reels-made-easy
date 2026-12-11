@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.380",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Боковое меню при высоте окна 700: «MCP-подключение» видно целиком"],
+      en: ["Side menu at a 700 px window height: MCP connection is fully visible"],
+    },
+  },
+  {
     version: "1.379",
     date: "2026-12-11",
     bullets: {
