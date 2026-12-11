@@ -1,6 +1,6 @@
 /**
  * Серверная проверка перед любым вызовом модели в чате OKI: подписка, владелец, ключ ИИ.
- * Платформа ИИ - шлюз Lovable AI (ключ LOVABLE_API_KEY в окружении сервера); значение сюда не попадает.
+ * Платформа ИИ - Grok через xAI (OKI_XAI_API_KEY, ai-client.server.ts) или шлюз Lovable AI (LOVABLE_API_KEY); значения сюда не попадают.
  */
 import { decideOkiBlock, OKI_PAYWALL_ENABLED, type OkiBlock } from "./oki-gate";
 
@@ -25,7 +25,8 @@ const realDeps: OkiGateDeps = {
       return false;
     }
   },
-  isConfigured: () => Boolean(process.env["LOVABLE_API_KEY"]?.trim()),
+  // Ключ ИИ: Grok через xAI (OKI_XAI_API_KEY) или шлюз Lovable (LOVABLE_API_KEY). Значения сюда не попадают.
+  isConfigured: () => Boolean(process.env["OKI_XAI_API_KEY"]?.trim() || process.env["LOVABLE_API_KEY"]?.trim()),
 };
 
 /** null - OKI можно отвечать через модель; иначе - причина отказа (модель не вызывается). */

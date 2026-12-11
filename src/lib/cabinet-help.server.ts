@@ -32,6 +32,7 @@ async function askJson(
   instructions: string,
   input: string,
   call: GatewayCall = { surface: "responses", model: MODEL },
+  userId?: string | null,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -43,6 +44,8 @@ async function askJson(
     instructions,
     input,
     json: { name: "cabinet_help", schema: HELP_JSON_SCHEMA },
+    userId,
+    kind: "chat-help",
   });
   const parsed = JSON.parse(text) as {
     intent?: HelpIntent;
@@ -76,6 +79,7 @@ export async function classifyHelp(
   ctx: HelpContext,
   accountState?: string | null,
   modelChoice?: string | null,
+  userId?: string | null,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -95,7 +99,7 @@ export async function classifyHelp(
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
   ].join("\n");
-  return askJson(instructions, question, resolveGatewayCall(modelChoice, question));
+  return askJson(instructions, question, resolveGatewayCall(modelChoice, question), userId);
 }
 
 export function resolveDay(
@@ -196,7 +200,22 @@ export async function streamVoiceHelpText(
   question: string,
   instructions: string,
   onDelta: (delta: string, full: string) => void | Promise<void>,
+  userId?: string | null,
 ): Promise<string> {
+  const ai = await import("./ai-client.server");
+  if (ai.xaiConfigured()) {
+    const full = await ai.xaiChatStream({
+      userId,
+      kind: "voice-stream",
+      messages: [
+        { role: "system", content: instructions },
+        { role: "user", content: question },
+      ],
+      maxTokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
+      onDelta,
+    });
+    return sanitizeDashes(full.replace(/\s+/g, " ").trim());
+  }
   const { streamResponse } = await import("@lovable.dev/ai-gateway");
   const stream = await streamResponse({
     model: OKI_VOICE_HELP_MODEL,
@@ -219,7 +238,21 @@ export async function streamVoiceHelpText(
 export async function generateVoiceHelpText(
   question: string,
   instructions: string,
+  userId?: string | null,
 ): Promise<string> {
+  const ai = await import("./ai-client.server");
+  if (ai.xaiConfigured()) {
+    const text = await ai.xaiChatText({
+      userId,
+      kind: "voice",
+      messages: [
+        { role: "system", content: instructions },
+        { role: "user", content: question },
+      ],
+      maxTokens: OKI_VOICE_MAX_OUTPUT_TOKENS,
+    });
+    return sanitizeDashes(text.replace(/\s+/g, " ").trim());
+  }
   const { generateResponse } = await import("@lovable.dev/ai-gateway");
   const res = await generateResponse({
     model: OKI_VOICE_HELP_MODEL,

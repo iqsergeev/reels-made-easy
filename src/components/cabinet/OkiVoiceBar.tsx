@@ -34,6 +34,7 @@ import {
   resumeAudioContext,
 } from "@/lib/oki-voice-analyser";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
+import { okiBlockText } from "@/lib/oki-gate";
 import { okiStartSfxRemainingMs } from "@/lib/oki-sfx";
 import {
   cancelOkiVoice,
@@ -528,6 +529,9 @@ function useVoiceCallEngine() {
             if (answer.kind !== "text" || help.intent === "hooks") {
               deliverOkiTranscript(heard);
             }
+          } else if (help.blocked && !spoken) {
+            // Заглушка без звука: текст карточки виден в разговоре (со звуком его произносит askCabinetHelpMaybeVoice).
+            appendOkiTurn(okiBlockText(help.blocked, /[a-z]/i.test(heard) && !/[а-яё]/i.test(heard) ? "en" : "ru"));
           }
         } catch {
           /* разговор остаётся в панели */

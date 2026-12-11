@@ -135,6 +135,7 @@ async function generateGreeting(
   ctx: GreetingContext,
   budgetMs: number,
   call: GatewayCall = SMART_FAST,
+  userId?: string | null,
 ): Promise<string | null> {
   const style = STYLES_RU[Math.floor(Math.random() * STYLES_RU.length)]!;
   const { instructions, input } = greetingPrompt(ctx, style);
@@ -142,7 +143,7 @@ async function generateGreeting(
   const timer = setTimeout(() => ctrl.abort(), budgetMs);
   try {
     const text = await Promise.race([
-      callAiModelText({ call, instructions, input, maxOutputTokens: 220, signal: ctrl.signal }),
+      callAiModelText({ call, instructions, input, maxOutputTokens: 220, signal: ctrl.signal, userId, kind: "chat-greeting" }),
       new Promise<never>((_, reject) =>
         setTimeout(() => reject(new Error("greeting timeout")), budgetMs + 200),
       ),
@@ -220,6 +221,7 @@ export async function answerCasual(
         ctx,
         left,
         resolveGatewayCall(modelChoice, question, { casual: true }),
+        userId,
       );
       const ok = raw ? acceptGeneratedGreeting(raw, ctx) : null;
       if (ok) {
