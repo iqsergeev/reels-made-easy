@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.392",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: если сборку нельзя начать (например, не пройдена «Распаковка»), ролик не застревает в «Производится», а возвращается к черновикам с понятной ошибкой"],
+      en: ["Workshop: if a build cannot start (for example, Unpacking is not done), the reel no longer sticks in «In production» and goes back to drafts with a clear error"],
+    },
+  },
+  {
     version: "1.391",
     date: "2026-12-11",
     bullets: {
