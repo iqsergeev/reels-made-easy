@@ -1,0 +1,57 @@
+/** Стенд: главный чат кабинета. scene=start | unpack-mid | unpack-review | unpack-done | chat; lang=ru|en. */
+import { createRoot } from "react-dom/client";
+import "@/styles.css";
+import { AssistantChat, type AssistantTurn } from "@/components/cabinet/AssistantChat";
+import { LangProvider } from "@/lib/i18n";
+import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { BarChart3, CalendarDays, Library, MessageCircle, Plug, ScanSearch, Settings as SettingsIcon, Sparkles, Wand2 } from "lucide-react";
+
+const params = new URLSearchParams(location.search);
+const scene = params.get("scene") ?? "start";
+document.documentElement.setAttribute("data-theme", params.get("theme") ?? "dark");
+const long = `**С чего начать съёмки**\n\nВот короткий план на неделю:\n\n- **Хук.** Первые три секунды решают всё: начни с боли клиента.\n- **Подложка.** Короткое видео с тобой в кадре.\n  - один ракурс\n  - без монтажа\n- **Призыв.** Одна фраза в конце.\n\n1. Сними три подложки\n2. Напиши хуки в «Цехе»\n\n\`\`\`\nхук + подложка + призыв\n\`\`\`\n\nЕсли что-то непонятно - спроси.`;
+const turns: AssistantTurn[] =
+  scene === "chat"
+    ? [
+        { id: "1", at: Date.now() - 60000, user: "Как собрать первый ролик?", answer: { kind: "text", text: long } },
+        { id: "2", at: Date.now() - 30000, user: "А сколько подложек нужно?", answer: { kind: "text", text: "Для начала хватит **трёх**: [Цех](cabinet:studio) подскажет, что снять." } },
+        { id: "3", at: Date.now() - 1000, user: "Спасибо, теперь распиши подробнее", pending: true },
+      ]
+    : [];
+const mk = (id: string, label: string, icon: SidebarItem["icon"], active = false, group?: string): SidebarItem => ({
+  id, label, icon, active, onSelect: () => {}, ...(group ? { group } : {}),
+});
+const sidebarItems: SidebarItem[] = [
+  mk("chat", "Чат", MessageCircle, true),
+  mk("start", "Цех", Wand2),
+  mk("calendar", "Медиаплан", CalendarDays, false, "Контент"),
+  mk("library", "Мой контент", Library, false, "Контент"),
+  mk("stats", "Статистика", BarChart3, false, "Контент"),
+  mk("unpack", "Распаковка", ScanSearch, false, "Настройки"),
+  mk("modules", "Модули", Sparkles, false, "Настройки"),
+  mk("mcp", "Подключить MCP", Plug, false, "Настройки"),
+  mk("settings", "Настройки", SettingsIcon, false, "Настройки"),
+];
+const Account = () => (
+  <div className="flex items-center gap-3 px-1" data-testid="demo-account">
+    <span className="grid size-9 place-items-center rounded-full bg-[#2a2a2a] text-[14px]">А</span>
+    <span className="min-w-0 flex-1 truncate text-[16px]">Александр Сергеев</span>
+    <span className="grid size-9 place-items-center rounded-full bg-[#2a2a2a]"><SettingsIcon className="size-4" /></span>
+  </div>
+);
+const App = () => scene === "sidebar" ? (
+  <LangProvider>
+    <div style={{ height: "100dvh", display: "flex" }}>
+      <CabinetSidebar items={sidebarItems} account={<Account />} onNewChat={() => {}} />
+      <div className="flex-1" />
+    </div>
+  </LangProvider>
+) : (
+  <LangProvider>
+    <div style={{ height: "100dvh", display: "flex", flexDirection: "column" }} data-testid="cabinet-main">
+      <div id="oki-voice-bar-slot" />
+      <AssistantChat {...(scene === "chat" ? { initialTurns: turns } : {})} plan="active" onOpenSection={() => {}} />
+    </div>
+  </LangProvider>
+);
+createRoot(document.getElementById("root")!).render(<App />);

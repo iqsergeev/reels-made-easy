@@ -21,7 +21,7 @@ describe("отказ по тарифу", () => {
     expect(planLimitReason("subscription_required")).toBe("plan");
     expect(planLimitReason(DEMO_HOOK_LIMIT_MESSAGE)).toBe("hook");
     expect(planLimitReason(FREE_EXPRESS_LIMIT_MESSAGE)).toBe("express");
-    expect(isPlanLimitError("Не удалось проверить тариф. Попробуй ещё раз.")).toBe(false);
+    expect(isPlanLimitError("Не удалось проверить подписку. Попробуй ещё раз.")).toBe(false);
     expect(isPlanLimitError("")).toBe(false);
   });
 

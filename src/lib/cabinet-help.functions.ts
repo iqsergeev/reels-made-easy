@@ -16,6 +16,7 @@ import { describeStateRu } from "./chat-proactive";
 import { isPlanQuestion } from "./oki-sales";
 import { capVoiceReply } from "./oki-voice";
 import { sanitizeDashes } from "./hook-text";
+import { okiBlockText, type OkiBlock } from "./oki-gate";
 import { buildPublishedAnswer, buildScheduleAnswer, classifyHelp, generateVoiceHelpText, resolveDay, streamVoiceHelpText, voiceGuideRu } from "./cabinet-help.server";
 
 const POSTER_BUCKET = "reel-posters";
@@ -61,7 +62,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
       })
       .parse(data),
   )
-  .handler(async ({ data, context }): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> => {
+  .handler(async ({ data, context }): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock }> => {
     const base = data.turn
       ? {
           id: data.turn.id,
@@ -75,6 +76,8 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
       (async () => {
         if (base && data.turn?.keep) await saveHelpTurnFor(context.userId, base);
         const res = await answerHelp(data, context.userId);
+        // Нет подписки или ключа ИИ: модель не вызывалась. Сообщение остаётся в ленте с карточкой-заглушкой (текст совпадает с клиентским).
+        if (base && !res.ok && res.blocked) await saveHelpTurnFor(context.userId, { ...base, answer: { kind: "text", text: okiBlockText(res.blocked, questionLang(data.question)) } });
         // Готовый ответ помощника пишем сами; «hooks» браузер доделает (переписать хуки или ответ онбординга).
         if (base && res.ok && res.intent === "help") await saveHelpTurnFor(context.userId, { ...base, answer: res.answer });
         return res;
@@ -110,7 +113,10 @@ async function resolveOkiAction(
 export async function answerHelp(
   data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
   userId: string,
-): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string }> {
+): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock }> {
+  // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
+  const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId);
+  if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };
   if (data.voice) return answerHelpVoice(data, userId);
   const context = { userId };
   {
@@ -288,7 +294,7 @@ export type VoiceHelpEvent =
   | { type: "delta"; text: string }
   | { type: "sentence"; text: string }
   | { type: "done"; ok: true; intent: "help"; answer: HelpAnswer }
-  | { type: "done"; ok: false; error: string }
+  | { type: "done"; ok: false; error: string; blocked?: OkiBlock }
   | { type: "timing"; timing: Record<string, number> };
 
 /** Поток голосового ответа: первая законченная фраза уходит отдельно, чтобы сразу начать озвучку. */
@@ -297,6 +303,11 @@ export async function streamAnswerHelpVoice(
   userId: string,
   emit: (ev: VoiceHelpEvent) => void,
 ): Promise<void> {
+  const blockedVoice = await (await import("./oki-gate.server")).checkOkiAccess(userId);
+  if (blockedVoice) {
+    emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, questionLang(data.question)), blocked: blockedVoice });
+    return;
+  }
   const { firstReadySentence } = await import("./oki-voice");
   const { createServerStageTimer } = await import("./oki-latency");
   const timer = createServerStageTimer();

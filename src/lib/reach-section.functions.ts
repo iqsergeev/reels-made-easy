@@ -480,7 +480,7 @@ export const createReachBatches = createServerFn({ method: "POST" })
     try {
       plan = await usage(db, userId);
     } catch {
-      return { ok: false as const, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+      return { ok: false as const, error: "Не удалось проверить подписку. Попробуй ещё раз." };
     }
     if (plan.allowance <= 0) {
       // Охватные ролики - только в подписке (база при этом видна в «Студии»).

@@ -137,7 +137,7 @@ describe("ProfileSettings", () => {
     expect(document.getElementById(profileAnchor("referral"))).toBeNull();
     expect(PROFILE_SECTIONS).toEqual(["autopilot", "niche", "instagram", "tiktok", "facebook", "referral"]);
     // Тариф и оплата живут в «Социальных сетях», на вкладке «Режимы» их нет.
-    expect(screen.queryByText("Тариф")).toBeNull();
+    expect(screen.queryByText("Подписка")).toBeNull();
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
     // Язык, почта, пароль и документы переехали в «Настройки аккаунта».
     expect(screen.queryByLabelText("account-settings")).toBeNull();
@@ -222,13 +222,13 @@ describe("ProfileSettings", () => {
 });
 
 describe("«Подписка»", () => {
-  it("for demo users: only the title and the payment card, no «Тариф» or demo status", () => {
+  it("for demo users: only the title and the payment card, no «Подписка действует» or demo status", () => {
     subscription({ plan: "demo" });
     expect(screen.getByTestId("subscription-screen")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Подписка");
     expect(screen.getByLabelText("paywall-card")).toBeInTheDocument();
     const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
-    expect(plan).not.toHaveTextContent("Тариф");
+    expect(plan).not.toHaveTextContent("Подписка действует");
     expect(plan).not.toHaveTextContent("Демо");
     expect(plan).not.toHaveTextContent("водяным знаком");
     expect(screen.queryByText(/тариф, срок и оплата/i)).toBeNull();
@@ -241,7 +241,7 @@ describe("«Подписка»", () => {
     });
     const plan = document.getElementById(SUBSCRIPTION_ANCHOR)!;
     expect(plan).toHaveTextContent("Полный доступ");
-    expect(plan).toHaveTextContent("Тариф действует до 19 ноября 2026 г.");
+    expect(plan).toHaveTextContent("Подписка действует до 19 ноября 2026 г.");
     expect(screen.queryByLabelText("paywall-card")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Продлить" }));
     expect(onRenew).toHaveBeenCalledTimes(1);

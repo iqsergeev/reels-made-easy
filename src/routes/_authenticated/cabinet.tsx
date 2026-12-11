@@ -21,6 +21,7 @@ import {
 } from "@/lib/cabinet.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthUser } from "@/lib/auth-user";
+import { requestNewChat } from "@/lib/chat-session";
 import { batchStatusesChanged } from "@/lib/batch-status-diff";
 import { isPendingPublishState } from "@/lib/publish-status";
 import { usePublicationSync } from "@/lib/use-publication-sync";
@@ -34,7 +35,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2, Sparkles, Plug
+  Wand2, Sparkles, Plug, X
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
@@ -372,6 +373,8 @@ function CabinetPage() {
   const [subscriptionFocus, setSubscriptionFocus] = useState(false);
   /** Экран «socials» открыт как «Оплата и подписка»: показываем только подписку, без блока соцсетей. */
   const [billingView, setBillingView] = useState(false);
+  /** «Выбрать подписку» из заглушки OKI: экран подписки поверх «Чата», без ухода из чата. */
+  const [billingOverlay, setBillingOverlay] = useState(false);
   const [calendarItems, setCalendarItems] = useState<CabinetCalendarItem[]>([]);
   /** Число роликов на проверке из лёгкого состояния: метка на карточке «Цеха», пока полное состояние не пришло. */
   const [workshopWaitingHint, setWorkshopWaitingHint] = useState<number | null>(null);
@@ -1980,6 +1983,26 @@ function CabinetPage() {
     go("socials", undefined, { billing: true });
   };
 
+  const openSubscriptionOverlay = () => {
+    setBillingView(true);
+    setBillingOverlay(true);
+  };
+  const closeSubscriptionOverlay = () => {
+    setBillingOverlay(false);
+    setBillingView(false);
+  };
+  useEffect(() => {
+    if (!billingOverlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setBillingOverlay(false);
+        setBillingView(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [billingOverlay]);
+
   // Карточка тарифа вместо ошибки просит открыть «Подписку» (событие, чтобы не тащить колбэк через все экраны).
   const openSubscriptionRef = useRef(openSubscription);
   openSubscriptionRef.current = openSubscription;
@@ -2093,6 +2116,69 @@ function CabinetPage() {
   };
 
 
+
+  /** Экран подписки («Аккаунт» → «Оплата и подписка»): тот же элемент и в разделе, и поверх «Чата». */
+  const renderProfileSettings = () => (
+    <Suspense fallback={<SectionLoading />}><ProfileSettings
+                          part="socials"
+                          billingOnly={billingView}
+                          {...(autopilotPanel
+                            ? {
+                                autopilot: {
+                                  ...autopilotPanel,
+                                  onUploadMore: () => {
+                                    changeStudioKind(DEFAULT_STUDIO_KIND);
+                                    openSection("start");
+                                  },
+                                },
+                              }
+                            : {})}
+                          brief={brief}
+                          onBriefChange={patchBrief}
+                          onBriefSave={() => persistBrief(brief)}
+                          username={instagram?.username ?? ""}
+                          tiktokUsername={tiktok?.username ?? ""}
+                          autopostActive={autopostActive}
+                          onOpenPlan={openSubscription}
+                          igBusy={igBusy}
+                          igError={igError}
+                          igErrorText={socialStatus.instagram?.errorText ?? null}
+                          onConnect={() => void connectInstagram("profile")}
+                          igMusicAccess={igMusicAccess}
+                          onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
+                          onDisconnect={() => void disconnectNetwork("instagram")}
+                          addonsEnforced={addons.enforced}
+                          igAddon={addonState("instagram")}
+                          tiktok={{
+                            username: tiktok?.username ?? "",
+                            busy: Boolean(socialStatus.tiktok?.busy),
+                            error: socialStatus.tiktok?.error ?? null,
+                            errorText: socialStatus.tiktok?.errorText ?? null,
+                            onConnect: () => void connectNetwork("tiktok"),
+                            connectEnabled: autopostActive,
+                            onDisconnect: () => void disconnectNetwork("tiktok"),
+                            ...(addonState("tiktok") ? { addon: addonState("tiktok")! } : {}),
+                          }}
+                          multi={multiAccounts}
+                          facebook={{
+                            username: facebook?.pageName ?? "",
+                            busy: Boolean(socialStatus.facebook?.busy),
+                            error: socialStatus.facebook?.error ?? null,
+                            errorText: socialStatus.facebook?.errorText ?? null,
+                            onConnect: () => void connectNetwork("facebook"),
+                            onDisconnect: () => void disconnectNetwork("facebook"),
+                            connectEnabled: autopostActive,
+                            ...(addonState("facebook") ? { addon: addonState("facebook")! } : {}),
+                          }}
+                          subscription={{
+                            plan: plan === "active" ? "active" : "demo",
+                            subscriptionExpiresAt,
+                            onRenew: () => setRenewing(true),
+                            renewing,
+                            email,
+                            total,
+                          }}
+                        /></Suspense>  );
 
   const activePeriod = PERIODS.find((p) => p.id === period) ?? PERIODS[1];
   const { total, hooks } = batchSize(activePeriod);
@@ -2585,6 +2671,16 @@ function CabinetPage() {
                   <CabinetSidebar
                     items={screen === "onboard" || !loaded ? [] : navItems}
                     onBrand={loaded && screen !== "onboard" ? () => openSection("start") : undefined}
+                    onNewChat={
+                      loaded && screen !== "onboard"
+                        ? () => {
+                            // Метка «с этого момента» пишется до перехода: чат, который ещё не открыт, прочитает её при открытии.
+                            if (screen !== "chat") go("chat");
+                            requestNewChat();
+                            window.scrollTo({ top: 0 });
+                          }
+                        : undefined
+                    }
                     footer={
                       <>
                         {loaded && screen !== "onboard" && autopilotPanel ? (
@@ -3274,6 +3370,7 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
+                          onPickSubscription={openSubscriptionOverlay}
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}
                           socialAccounts={socialAccounts}
@@ -3309,66 +3406,7 @@ function CabinetPage() {
                       )}
 
                       {loaded && screen === "socials" && (
-                        <Suspense fallback={<SectionLoading />}><ProfileSettings
-                          part="socials"
-                          billingOnly={billingView}
-                          {...(autopilotPanel
-                            ? {
-                                autopilot: {
-                                  ...autopilotPanel,
-                                  onUploadMore: () => {
-                                    changeStudioKind(DEFAULT_STUDIO_KIND);
-                                    openSection("start");
-                                  },
-                                },
-                              }
-                            : {})}
-                          brief={brief}
-                          onBriefChange={patchBrief}
-                          onBriefSave={() => persistBrief(brief)}
-                          username={instagram?.username ?? ""}
-                          tiktokUsername={tiktok?.username ?? ""}
-                          autopostActive={autopostActive}
-                          onOpenPlan={openSubscription}
-                          igBusy={igBusy}
-                          igError={igError}
-                          igErrorText={socialStatus.instagram?.errorText ?? null}
-                          onConnect={() => void connectInstagram("profile")}
-                          igMusicAccess={igMusicAccess}
-                          onReconnectFacebook={() => void connectInstagram("profile", "facebook")}
-                          onDisconnect={() => void disconnectNetwork("instagram")}
-                          addonsEnforced={addons.enforced}
-                          igAddon={addonState("instagram")}
-                          tiktok={{
-                            username: tiktok?.username ?? "",
-                            busy: Boolean(socialStatus.tiktok?.busy),
-                            error: socialStatus.tiktok?.error ?? null,
-                            errorText: socialStatus.tiktok?.errorText ?? null,
-                            onConnect: () => void connectNetwork("tiktok"),
-                            connectEnabled: autopostActive,
-                            onDisconnect: () => void disconnectNetwork("tiktok"),
-                            ...(addonState("tiktok") ? { addon: addonState("tiktok")! } : {}),
-                          }}
-                          multi={multiAccounts}
-                          facebook={{
-                            username: facebook?.pageName ?? "",
-                            busy: Boolean(socialStatus.facebook?.busy),
-                            error: socialStatus.facebook?.error ?? null,
-                            errorText: socialStatus.facebook?.errorText ?? null,
-                            onConnect: () => void connectNetwork("facebook"),
-                            onDisconnect: () => void disconnectNetwork("facebook"),
-                            connectEnabled: autopostActive,
-                            ...(addonState("facebook") ? { addon: addonState("facebook")! } : {}),
-                          }}
-                          subscription={{
-                            plan: plan === "active" ? "active" : "demo",
-                            subscriptionExpiresAt,
-                            onRenew: () => setRenewing(true),
-                            renewing,
-                            email,
-                            total,
-                          }}
-                        /></Suspense>
+                        renderProfileSettings()
                       )}
 
                       {loaded && screen === "referral" && <ReferralScreen />}
@@ -3398,6 +3436,31 @@ function CabinetPage() {
 
                       {/* Подвала с офертой и политикой в кабинете нет: документы только в «Аккаунт» → «Документы». */}
                     </main>
+                    {billingOverlay && screen === "chat" && (
+                      <div
+                        className="fixed inset-0 z-[80] flex flex-col bg-background"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={t.account.subscription}
+                        data-testid="billing-overlay"
+                      >
+                        <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
+                          <span className="text-[16px] font-semibold">{t.account.subscription}</span>
+                          <button
+                            type="button"
+                            onClick={closeSubscriptionOverlay}
+                            aria-label={t.nav.closeMenu}
+                            data-testid="billing-overlay-close"
+                            className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          >
+                            <X className="size-5" aria-hidden="true" />
+                          </button>
+                        </div>
+                        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-4">
+                          <div className="mx-auto w-full max-w-[760px]">{renderProfileSettings()}</div>
+                        </div>
+                      </div>
+                    )}
                     {settingsSeen && (
 <Suspense fallback={null}><CabinetSettingsSheet
                       open={settingsOpen}

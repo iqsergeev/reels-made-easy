@@ -64,7 +64,7 @@ describe("Calendar for a paid user", () => {
       screen.getByText("Подключи Instagram, чтобы автопубликация заработала"),
     ).toBeInTheDocument();
     // Срок тарифа теперь в «Настройках профиля», в календаре его нет, пока до конца далеко.
-    expect(screen.queryByText(/Тариф действует до/)).toBeNull();
+    expect(screen.queryByText(/Подписка действует до/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Продлить" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Подключить Instagram" }));
     expect(onOpenProfile).toHaveBeenCalledWith("instagram");
@@ -75,7 +75,7 @@ describe("Calendar for a paid user", () => {
       subscriptionExpiresAt: "2026-11-19T07:00:00.000Z",
       username: "coffee.spb",
     });
-    expect(screen.getByText("Тариф заканчивается через 3 дня.")).toBeInTheDocument();
+    expect(screen.getByText("Подписка заканчивается через 3 дня.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Продлить/ }));
     expect(onOpenProfile).toHaveBeenCalledWith("plan");
     expect(screen.queryByText("Подключи Instagram, чтобы автопубликация заработала")).toBeNull();

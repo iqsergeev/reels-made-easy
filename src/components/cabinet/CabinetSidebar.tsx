@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, X, type LucideIcon } from "lucide-react";
+import { LoaderCircle, Lock, Menu, PanelLeftClose, PanelLeftOpen, Plus, X, type LucideIcon } from "lucide-react";
 import { Wordmark } from "@/components/Wordmark";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -152,13 +152,23 @@ function NavItem({
         onPicked?.();
       }}
       className={cn(
-        "relative flex h-10 cursor-pointer items-center gap-3 rounded-xl text-left text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative flex h-11 cursor-pointer items-center gap-3 rounded-xl text-left text-[16px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed ? "w-10 justify-center" : cn("w-full px-3", withAccessory && "pr-11"),
-        it.active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+        it.active ? "bg-[var(--side-active)] text-[var(--side-text)]" : "text-[var(--side-text)] hover:bg-[var(--side-active)]/60",
         it.locked && "opacity-60",
       )}
     >
-      <it.icon className="size-[18px] shrink-0" aria-hidden="true" />
+      <span className="relative inline-flex shrink-0">
+        <it.icon className="size-[20px]" strokeWidth={1.5} aria-hidden="true" />
+        {/* Маленькая зелёная точка «на связи» у чата с OKI. */}
+        {it.id === "chat" ? (
+          <span
+            data-testid="nav-online-dot"
+            aria-hidden="true"
+            className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-[#22c55e] ring-2 ring-[var(--side-bg)]"
+          />
+        ) : null}
+      </span>
       {!collapsed && <span className="min-w-0 truncate">{it.label}</span>}
       {it.locked ? (
         <Lock
@@ -230,7 +240,7 @@ function NavList({ items, collapsed, onPicked }: { items: SidebarItem[]; collaps
           {group.label && !collapsed ? (
             <div
               data-nav-heading
-              className="pointer-events-none select-none px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+              className="pointer-events-none select-none px-3 pb-1 pt-3 text-[14px] font-normal text-[var(--side-muted)]"
             >
               {group.label}
             </div>
@@ -261,6 +271,7 @@ export function CabinetSidebar({
   account,
   drawerBar,
   onBrand,
+  onNewChat,
 }: {
   items: SidebarItem[];
   /** Логотип «xReels.» - кнопка: открывает чат. Без обработчика - просто надпись. */
@@ -272,6 +283,8 @@ export function CabinetSidebar({
   /** Блок профиля с меню аккаунта. Функция получает «панель свёрнута». */
   account?: ReactNode | ((collapsed: boolean) => ReactNode);
   drawerBar?: ReactNode;
+  /** «Новый чат»: открывает пустой стартовый экран OKI. Нет - кнопки нет. */
+  onNewChat?: (() => void) | undefined;
 }) {
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
@@ -282,6 +295,23 @@ export function CabinetSidebar({
   const openRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setCollapsed(readSidebarCollapsed()), []);
+  const newChatButton = (after?: () => void) =>
+    onNewChat ? (
+      <button
+        type="button"
+        data-testid="sidebar-new-chat"
+        onClick={() => {
+          onNewChat();
+          after?.();
+        }}
+        className="mb-3 flex h-12 w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] px-3 text-left text-[16px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
+          <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 truncate">{t.assistantChat.newChat}</span>
+      </button>
+    ) : null;
   const brand = (where: string, after?: () => void) =>
     onBrand ? (
       <button
@@ -355,7 +385,7 @@ export function CabinetSidebar({
         data-testid="cabinet-sidebar"
         data-collapsed={collapsed ? "true" : "false"}
         className={cn(
-          "z-40 hidden h-full min-h-0 shrink-0 flex-col border-r border-border bg-background py-3 transition-[width] duration-200 lg:flex",
+          "z-40 hidden h-full min-h-0 shrink-0 flex-col border-r border-[var(--side-border)] bg-[var(--side-bg)] py-3 transition-[width] duration-200 lg:flex",
           collapsed ? "w-[64px] items-center px-3" : "w-[264px] px-3",
         )}
       >
@@ -378,6 +408,7 @@ export function CabinetSidebar({
           data-nav-scroll="sidebar"
           className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]"
         >
+          {!collapsed && newChatButton()}
           <NavList items={items} collapsed={collapsed} />
         </div>
         <div className={cn("mt-3 flex flex-col gap-3 border-t border-border pt-3", collapsed && "items-center")}>
@@ -431,7 +462,7 @@ export function CabinetSidebar({
             aria-modal="true"
             aria-label={t.nav.sections}
             tabIndex={-1}
-            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col overflow-hidden border-r border-border bg-background px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
+            className="absolute inset-y-0 left-0 flex w-[min(86vw,320px)] flex-col overflow-hidden border-r border-[var(--side-border)] bg-[var(--side-bg)] px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] shadow-2xl outline-none animate-in slide-in-from-left duration-200"
           >
             {/* Верх шторки повторяет телефонную шапку: строка h-14 с границей снизу и отступ слева
                 как у логотипа в шапке (кнопка меню 40 + зазор 8 - поля кнопки логотипа).
@@ -456,6 +487,7 @@ export function CabinetSidebar({
               data-nav-scroll="drawer"
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
             >
+              {newChatButton(() => setDrawer(false))}
               <NavList items={items.filter((it) => !it.mobileHidden)} collapsed={false} onPicked={() => setDrawer(false)} />
             </div>
             <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">

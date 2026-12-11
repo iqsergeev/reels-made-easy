@@ -76,6 +76,10 @@ export const Route = createFileRoute("/api/oki-voice-answer")({
                   if (base && ev.type === "done" && ev.ok && ev.intent === "help") {
                     void saveHelpTurnFor(auth.userId, { ...base, answer: ev.answer });
                   }
+                  // Заглушка без подписки: сообщение остаётся в ленте с текстом заглушки.
+                  if (base && ev.type === "done" && !ev.ok && ev.blocked) {
+                    void saveHelpTurnFor(auth.userId, { ...base, answer: { kind: "text", text: ev.error } });
+                  }
                 },
               );
             } catch {

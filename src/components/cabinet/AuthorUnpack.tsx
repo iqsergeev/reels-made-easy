@@ -60,7 +60,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
   el.style.height = `${Math.min(el.scrollHeight, max)}px`;
 }
 
-const RU = {
+export const RU = {
   title: "Распаковка",
   lead: "OKI задаст несколько вопросов о тебе и твоих клиентах и соберёт твой профиль. Из него пишутся хуки, заголовки и описания.",
   why: "Порядок такой: сначала распаковка - я собираю твой профиль, потом подложки в «Цехе». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
@@ -166,7 +166,7 @@ const RU = {
   chatClose: "Свернуть",
 };
 
-const EN: typeof RU = {
+export const EN: typeof RU = {
   ...RU,
   title: "Unpacking",
   lead: "OKI will ask a few questions about you and your clients and build your profile. Hooks, titles and captions are written from it.",
@@ -1074,7 +1074,7 @@ export function AuthorUnpack({
   );
 }
 
-type Dict = typeof RU;
+export type Dict = typeof RU;
 
 function Src({ t, src }: { t: Dict; src: number[] }) {
   if (!src.length) return null;
@@ -1086,7 +1086,7 @@ function Src({ t, src }: { t: Dict; src: number[] }) {
 }
 
 /** Результат экспресса: коротко, без списков - хуки, текст на подложку и призыв сами идут в ролики. */
-function KitSection({ t }: { t: Dict }) {
+export function KitSection({ t }: { t: Dict }) {
   return (
     <section className={cn(card, "mt-5 space-y-3")} data-testid="unpack-kit">
       <h2 className="text-[22px] font-semibold leading-tight">{t.kitTitle}</h2>
@@ -1099,7 +1099,7 @@ function KitSection({ t }: { t: Dict }) {
 }
 
 /** После профиля - следующий шаг в «Цехе»: добавить подложки или собрать ролик. */
-function NextInStudio({
+export function NextInStudio({
   t,
   backings,
   onOpenStudio,
@@ -1132,7 +1132,7 @@ function NextInStudio({
   );
 }
 
-function ProfileView({ t, p }: { t: Dict; p: AuthorProfile }) {
+export function ProfileView({ t, p }: { t: Dict; p: AuthorProfile }) {
   const textRow = (f: ProfileTextField) =>
     p[f].text ? (
       <div key={f} className="min-w-0">
