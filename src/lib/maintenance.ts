@@ -53,7 +53,7 @@ export function shouldShowMaintenance(opts: {
 }
 
 /** Service worker регистрируем только на боевом домене: не в dev и не в превью редактора. */
-export const SW_HOSTS = ["xreels.one", "www.xreels.one"] as const;
+export const SW_HOSTS = ["xreels.one", "www.xreels.one", "xreels.fun", "www.xreels.fun", "app.xreels.fun"] as const;
 export const SW_URL = "/sw.js";
 
 export function shouldRegisterServiceWorker(opts: { prod: boolean; hostname: string }): boolean {

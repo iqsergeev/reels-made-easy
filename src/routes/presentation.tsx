@@ -5,7 +5,7 @@ import {
   PRESENTATION_PATH,
   PRESENTATION_TITLE,
 } from "@/lib/presentation-content";
-import { HOME_OG_IMAGE } from "@/lib/page-meta";
+import { HOME_OG_IMAGE, SITE_ORIGIN } from "@/lib/page-meta";
 
 /**
  * Публичная презентация платформы xReels: без входа, вне кабинета. Для показа специалистам.
@@ -21,7 +21,7 @@ export const Route = createFileRoute("/presentation")({
       { property: "og:description", content: PRESENTATION_DESCRIPTION },
       { property: "og:site_name", content: "xReels" },
       { property: "og:type", content: "website" },
-      { property: "og:url", content: `https://xreels.one${PRESENTATION_PATH}` },
+      { property: "og:url", content: `${SITE_ORIGIN}${PRESENTATION_PATH}` },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:title", content: PRESENTATION_TITLE },
       { name: "twitter:description", content: PRESENTATION_DESCRIPTION },
