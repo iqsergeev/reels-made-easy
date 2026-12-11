@@ -5,6 +5,7 @@ import {
   cleanScenarioText,
   collectedStatus,
   copiedRun,
+  fitParagraph,
   hasBannedWords,
   joinScenarioText,
   normalizeScenarioParagraphs,
@@ -132,9 +133,20 @@ describe("seeded samples", () => {
     expect(
       copiedRun("А на следующий день он не пришёл...", new Set(["а на следующий день"])),
     ).toBeNull();
+    expect(copiedRun("а 3 весь день я молчал", new Set(["3 весь день я"]))).toBeNull();
     expect(copiedRun("он молча положил ключи на стол", new Set(["он молча положил ключи"]))).toBe(
       "он молча положил ключи",
     );
+  });
+});
+
+describe("fitParagraph", () => {
+  it("drops trailing sentences until it fits and keeps the first one", () => {
+    const p = "Первое предложение про дело. Второе предложение про другое. Третье предложение тоже длинное.";
+    expect(fitParagraph(p, 200)).toBe(p);
+    expect(fitParagraph(p, 62)).toBe("Первое предложение про дело. Второе предложение про другое.");
+    expect(fitParagraph(p, 10)).toBe(p);
+    expect(fitParagraph("Раз. Два. Потом он ушёл...", 11)).toBe("Раз. Два...");
   });
 });
 
