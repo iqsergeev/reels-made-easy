@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.396",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Кнопка «назад» на странице подключения аккаунтов возвращает туда, откуда ты пришёл: из нового чата OKI - обратно в этот чат, из «Модулей» в «Моём аккаунте» - обратно в «Модули». Кнопка «назад» браузера и свайп работают так же",
+      ],
+      en: [
+        "The back button on the account connection page returns you to where you came from: from a new OKI chat back to that chat, from Modules in My account back to Modules. The browser back button and swipe work the same way",
+      ],
+    },
+  },
+  {
     version: "1.395",
     date: "2026-12-11",
     bullets: {
