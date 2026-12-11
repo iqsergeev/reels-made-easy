@@ -114,34 +114,34 @@ async function openDrafts() {
 }
 
 describe("WorkshopDrafts", () => {
-  it("is one linear flow: 3 numbered steps, the reels list has no «Ролики в цехе» heading", async () => {
+  it("is one linear flow: 2 steps (video, «Собрать») with a live preview, the reels list has no «Ролики в цехе» heading", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap();
     expect(await screen.findByTestId("workshop-list")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Ролики в цехе" })).toBeNull();
     expect(screen.queryByTestId("workshop-list-empty")).toBeNull();
-    expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи подложки");
-    expect(screen.getByTestId("workshop-step-2").textContent).toContain(
-      "Выбери, какие ролики собрать",
-    );
+    expect(screen.getByTestId("workshop-step-1").textContent).toContain("Загрузи видео");
+    expect(screen.getByTestId("workshop-step-2").textContent).toContain("Собери");
+    expect(screen.getByTestId("workshop-live-preview").getAttribute("data-mode")).toBe("simple");
+    expect(screen.queryByTestId("workshop-step-build")).toBeNull();
     // Главная кнопка - в закреплённой снизу панели, а не внутри шага 3.
     const bar = screen.getByTestId("workshop-sticky-build");
     expect(bar.className).toContain("sticky");
     expect(bar.className).toContain("bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))]");
     expect(bar.className).toContain("safe-area-inset-bottom");
     expect(bar.className).not.toMatch(/violet|purple|fuchsia/);
-    expect(bar.textContent).toContain("Сгенерировать хуки");
+    expect(bar.textContent).toContain("Собрать");
     expect(
-      screen.getByTestId("workshop-step-build").contains(screen.getByTestId("workshop-make")),
+      screen.getByTestId("workshop-step-2").contains(screen.getByTestId("workshop-make")),
     ).toBe(false);
     expect(screen.getByTestId("slot")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /Хуки-заголовки/ }).getAttribute("aria-checked")).toBe(
+    expect(screen.getByRole("radio", { name: /Простой/ }).getAttribute("aria-checked")).toBe(
       "true",
     );
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("first «Сгенерировать хуки» shows 3 options, then second «Сгенерировать хуки» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
+  it("first «Собрать» shows 3 options (preview follows the pick), then second «Собрать» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
@@ -165,7 +165,7 @@ describe("WorkshopDrafts", () => {
     const onQueued = vi.fn();
     wrap(onQueued, vi.fn(), undefined, [backing], onMade);
     const make = await screen.findByTestId("workshop-make");
-    expect(make.textContent).toContain("Сгенерировать хуки");
+    expect(make.textContent).toContain("Собрать");
     fireEvent.click(make);
     await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalled());
     expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(3);
@@ -179,12 +179,14 @@ describe("WorkshopDrafts", () => {
     );
     expect(screen.getByTestId("workshop-hook-variant-0-1").textContent).toContain("Второй хук");
     expect(screen.getByTestId("workshop-hook-variant-0-2").textContent).toContain("Третий хук");
+    expect(screen.getByTestId("workshop-live-preview-hook").textContent).toBe("Сгенерированный хук");
     fireEvent.click(screen.getByTestId("workshop-hook-variant-0-1"));
     expect(screen.getByTestId("workshop-hook-variant-0-1").getAttribute("aria-checked")).toBe(
       "true",
     );
+    expect(screen.getByTestId("workshop-live-preview-hook").textContent).toBe("Второй хук");
     const confirm = screen.getByTestId("workshop-make");
-    expect(confirm.textContent).toContain("Сгенерировать хуки");
+    expect(confirm.textContent).toContain("Собрать");
     fireEvent.click(confirm);
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
@@ -377,9 +379,9 @@ describe("WorkshopDrafts", () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     const onOpenUnpack = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onOpenUnpack });
-    const locked = await screen.findByTestId("workshop-scenario-toggle");
+    const locked = await screen.findByTestId("workshop-hook-mode-scenario");
     expect((locked as HTMLButtonElement).disabled).toBe(true);
-    expect(locked.textContent).toContain("Сначала пройди «Распаковку»");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Сначала пройди «Распаковку»");
     expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Распаковку");
     fireEvent.click(screen.getByTestId("workshop-open-unpack"));
     expect(onOpenUnpack).toHaveBeenCalled();
@@ -405,7 +407,7 @@ describe("WorkshopDrafts", () => {
     });
     const onMade = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [backing], onMade);
-    const toggle = await screen.findByTestId("workshop-scenario-toggle");
+    const toggle = await screen.findByTestId("workshop-hook-mode-scenario");
     await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(toggle);
@@ -413,6 +415,7 @@ describe("WorkshopDrafts", () => {
       expect(api.setWorkshopScenario).toHaveBeenCalledWith({ data: { enabled: true } }),
     );
     expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByTestId("workshop-live-preview").getAttribute("data-mode")).toBe("scenario");
     fireEvent.click(screen.getByTestId("workshop-make"));
     await waitFor(() => expect(api.makeScenarioDrafts).toHaveBeenCalled());
     expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
@@ -497,58 +500,29 @@ describe("WorkshopDrafts", () => {
     ),
   });
 
-  it("count picker: ticked clips set the maximum, the stepper lowers it, one run builds exactly that many", async () => {
+  it("no count picker: every ticked clip (up to the limit) goes into one «Собрать»", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
-      hooks: ["Х1", "Х2", "Х3", "Х4", "Х5", "Х6"],
+      hooks: ["Х1", "Х2", "Х3", "Х4", "Х5", "Х6", "Х7", "Х8", "Х9"],
       codeWord: "ГАЙД",
       source: "ai",
     });
-    api.addWorkshopDrafts.mockResolvedValue(builtFor(2));
-    api.fillWorkshopDrafts.mockResolvedValue(builtFor(2));
-    api.buildWorkshopDrafts.mockResolvedValue({ ok: true, built: 2, drafts: [] });
-    const onMade = vi.fn();
-    wrap(vi.fn(), vi.fn(), undefined, three, onMade);
-    expect((await screen.findByTestId("workshop-count-value")).textContent).toBe("3 из 3");
-    expect(screen.getByTestId("workshop-count").textContent).toContain(
-      "На каждую подложку - 3 варианта хука, выбери лучший. За раз - до 3 роликов.",
-    );
-    expect((screen.getByTestId("workshop-count-inc") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByTestId("workshop-count-dec"));
-    expect(screen.getByTestId("workshop-count-value").textContent).toBe("2 из 3");
-    expect(screen.getByTestId("workshop-make").textContent).toContain("Сгенерировать хуки");
-    expect(screen.getByTestId("workshop-make").textContent).toContain("2");
-    fireEvent.click(screen.getByTestId("workshop-make"));
+    wrap(vi.fn(), vi.fn(), undefined, three, vi.fn());
+    const make = await screen.findByTestId("workshop-make");
+    expect(screen.queryByTestId("workshop-count")).toBeNull();
+    expect(make.textContent).toContain("Собрать");
+    expect(make.textContent).toContain("3");
+    fireEvent.click(make);
     await waitFor(() => expect(api.generateHookPreview).toHaveBeenCalled());
-    expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(6);
-    expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
-    expect(await screen.findByTestId("workshop-hook-variants")).toBeTruthy();
-    expect(screen.getByTestId("workshop-hook-backing-0")).toBeTruthy();
-    expect(screen.getByTestId("workshop-hook-backing-1")).toBeTruthy();
-    expect(screen.queryByTestId("workshop-hook-backing-2")).toBeNull();
-    fireEvent.click(screen.getByTestId("workshop-make"));
-    await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
-    const items = api.addWorkshopDrafts.mock.calls[0]![0].data.items;
-    expect(items.map((x: { path: string }) => x.path)).toEqual(["u/0.mp4", "u/1.mp4"]);
-    expect(items.map((x: { hookText: string }) => x.hookText)).toEqual(["Х1", "Х2"]);
-    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
-    api.listWorkshopDrafts.mockResolvedValue(builtFor(2));
-    fireEvent.click(await screen.findByTestId("workshop-build-all"));
-    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalledTimes(1));
-    expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toHaveLength(2);
-    await waitFor(() => expect(onMade).toHaveBeenCalledWith(["u/0.mp4", "u/1.mp4"]));
+    expect(api.generateHookPreview.mock.calls[0]![0].data.count).toBe(9);
+    expect(await screen.findByTestId("workshop-hook-backing-2")).toBeTruthy();
   });
 
-  it("count picker: the demo remainder caps the maximum, a single clip shows no picker", async () => {
+  it("the demo remainder still caps how many reels one «Собрать» makes", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     wrap(vi.fn(), vi.fn(), undefined, three, vi.fn(), { demoRemaining: 2 });
-    expect((await screen.findByTestId("workshop-count-value")).textContent).toBe("2 из 2");
-    expect(screen.getByTestId("workshop-count").textContent).toContain(
-      "В демо осталось роликов: 2.",
-    );
-    cleanup();
-    wrap(vi.fn(), vi.fn(), undefined, [backing]);
-    await screen.findByTestId("workshop-make");
+    const make = await screen.findByTestId("workshop-make");
+    expect(make.textContent).toContain("2");
     expect(screen.queryByTestId("workshop-count")).toBeNull();
   });
 

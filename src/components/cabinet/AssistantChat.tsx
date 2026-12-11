@@ -85,6 +85,7 @@ import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
 import { DiscountBadge, useDiscountActive } from "./PriceTag";
 import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
+import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 
 const SINCE_KEY = "xreels-chat-since";
 
@@ -257,6 +258,7 @@ export function AssistantChat({
   initialProactive,
   plan,
   socialAccounts,
+  podlozhkaApi,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -269,6 +271,8 @@ export function AssistantChat({
   plan?: "active" | "demo" | undefined;
   /** Подключённые аккаунты соцсетей - для переключателя аккаунта в шапке «Чата». */
   socialAccounts?: ChatAccount[] | undefined;
+  /** Тесты и макет: подмена сети флоу «Подложки». */
+  podlozhkaApi?: PodlozhkaApi | undefined;
 }) {
   const t = useT();
   const { lang } = useLang();
@@ -286,6 +290,8 @@ export function AssistantChat({
   /** Загруженные через «+» вложения: карточки над полем, в сообщение уходят строкой со ссылкой. */
   const [attachments, setAttachments] = useState<ChatAttachmentItem[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
+  const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string }>>({});
   const [busy, setBusy] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -509,6 +515,15 @@ export function AssistantChat({
     }
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const at = Date.now();
+    const video = own.find((a) => a.kind === "video");
+    if (video) {
+      setPodlozhka((cur) => ({ ...cur, [id]: { video: { name: video.name, url: video.url }, request: typed } }));
+      setTurns((cur) => [
+        ...cur,
+        { id, at, user: v, answer: { kind: "text", text: "Принял, видео на месте 👌" } },
+      ]);
+      return;
+    }
     setTurns((cur) => [...cur, { id, at, user: v, pending: true }]);
     setBusy(true);
     const finish = (answer: HelpAnswer) =>
@@ -994,6 +1009,14 @@ export function AssistantChat({
                         />
                       </BotBubble>
                     )}
+                    {podlozhka[turn.id] ? (
+                      <OkiPodlozhkaFlow
+                        video={podlozhka[turn.id]!.video}
+                        request={podlozhka[turn.id]!.request}
+                        onOpenWorkshop={() => onOpenSection?.("studio")}
+                        api={podlozhkaApi}
+                      />
+                    ) : null}
                     {turn.answer.kind === "text" && isDailyLimitMessage(turn.answer.text) && (
                       <div className="min-w-0 space-y-2 pl-10" data-testid="chat-limit-mcp">
                         <p className="text-[14px] text-muted-foreground">{A.mcpLimitLine}</p>

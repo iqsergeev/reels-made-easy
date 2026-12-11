@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.370",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Цех» в два шага: загрузи видео и нажми «Собрать», по центру - живое превью ролика",
+        "Тип хука одной кнопкой: «Простой» или «Сценарный» - превью меняется сразу",
+        "В чате OKI принимает видео, предлагает хуки, показывает превью и собирает ролик - это тот же проект, что и в «Цехе»",
+      ],
+      en: [
+        "The Workshop in two steps: upload a video and press «Build», with a live reel preview in the middle",
+        "Hook type in one tap: «Simple» or «Story» - the preview updates right away",
+        "In the chat OKI takes a video, suggests hooks, shows the preview and builds the reel - the same project as in the Workshop",
+      ],
+    },
+  },
+  {
     version: "1.369",
     date: "2026-12-11",
     bullets: {
