@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.413",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Лендинг на телефоне: бегущая строка с продуктами теперь точно от левого до правого края экрана, без зазоров по бокам."],
+      en: ["Landing on phone: the product ticker now runs exactly from the left to the right edge of the screen, with no gaps at the sides."],
+    },
+  },
+  {
     version: "1.412",
     date: "2026-12-11",
     bullets: {
