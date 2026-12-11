@@ -9,7 +9,7 @@ import type { InferredBrief } from "./brief-infer";
  */
 export async function aiBrief(p: { about: string; context?: string; lang: "ru" | "en" }): Promise<InferredBrief | null> {
   try {
-    const { generateResponse } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse } = await import("./ai-gateway.server");
     const ids = NICHES.map((n) => n.id);
     const list = NICHES.map((n) => `${n.id} — ${n.label}`).join("\n");
     const res = await generateResponse({

@@ -203,7 +203,7 @@ export async function streamVoiceHelpText(
   userId?: string | null,
 ): Promise<string> {
   const ai = await import("./ai-client.server");
-  if (ai.xaiConfigured()) {
+  if (ai.useXai()) {
     const full = await ai.xaiChatStream({
       userId,
       kind: "voice-stream",
@@ -216,7 +216,7 @@ export async function streamVoiceHelpText(
     });
     return sanitizeDashes(full.replace(/\s+/g, " ").trim());
   }
-  const { streamResponse } = await import("@lovable.dev/ai-gateway");
+  const { streamResponse } = await import("./ai-gateway.server");
   const stream = await streamResponse({
     model: OKI_VOICE_HELP_MODEL,
     instructions,
@@ -241,7 +241,7 @@ export async function generateVoiceHelpText(
   userId?: string | null,
 ): Promise<string> {
   const ai = await import("./ai-client.server");
-  if (ai.xaiConfigured()) {
+  if (ai.useXai()) {
     const text = await ai.xaiChatText({
       userId,
       kind: "voice",
@@ -253,7 +253,7 @@ export async function generateVoiceHelpText(
     });
     return sanitizeDashes(text.replace(/\s+/g, " ").trim());
   }
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
     model: OKI_VOICE_HELP_MODEL,
     instructions,

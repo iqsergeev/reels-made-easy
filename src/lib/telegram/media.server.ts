@@ -27,8 +27,19 @@ export async function transcribeVoice(
   const { consumeOnboardingAiCall } = await import("../onboarding-chat.functions");
   const quota = await consumeOnboardingAiCall(userId);
   if (!quota.ok) return { ok: false, error: quota.error };
+  // Сначала свой сервер распознавания (тот же, что у голоса OKI): без ключей платформы.
   try {
-    const { transcribeAudio } = await import("@lovable.dev/ai-gateway");
+    const { loadLocalVoiceConfig, localTranscribe } = await import("../oki-local-voice.server");
+    const cfg = await loadLocalVoiceConfig();
+    if (cfg) {
+      const heard = await localTranscribe(cfg, new Uint8Array(await audio.arrayBuffer()), audio.type || "audio/ogg", { timeoutMs: 30_000 });
+      if (heard) return { ok: true, text: heard.slice(0, 1500) };
+    }
+  } catch (e) {
+    console.error("telegram local stt failed", e instanceof Error ? e.name : "error");
+  }
+  try {
+    const { transcribeAudio } = await import("../ai-gateway.server");
     const file = new File([audio], fileName, { type: audio.type || "audio/ogg" });
     const res = await transcribeAudio({
       model: STT_MODEL,

@@ -181,7 +181,7 @@ async function askModel(
   options?: SampleScenarioOptions,
 ): Promise<string> {
   if (options?.ask) return options.ask(instructions, input);
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
     model: options?.model ?? SCENARIO_TEXT_MODEL,
     instructions,
@@ -491,7 +491,7 @@ export async function readFrameParagraphs(
   let text: string;
   if (ask) text = await ask(frameDataUrl);
   else {
-    const { generateResponse } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse } = await import("./ai-gateway.server");
     const res = await generateResponse({
       model: SCENARIO_VISION_MODEL,
       instructions:

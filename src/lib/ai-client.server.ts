@@ -25,19 +25,49 @@ export function xaiConfigured(): boolean {
   return Boolean(process.env["OKI_XAI_API_KEY"]?.trim());
 }
 
+export type AiProvider = "xai" | "lovable";
+
+/**
+ * Единый выключатель провайдера ИИ для всего сайта: AI_PROVIDER=xai|lovable.
+ * По умолчанию xai, если на сервере есть OKI_XAI_API_KEY, иначе lovable (шлюз Lovable, как раньше).
+ */
+export function aiProvider(): AiProvider {
+  const raw = process.env["AI_PROVIDER"]?.trim().toLowerCase();
+  if (raw === "lovable") return "lovable";
+  if (raw === "xai") return xaiConfigured() ? "xai" : "lovable";
+  return xaiConfigured() ? "xai" : "lovable";
+}
+
+/** Идёт ли текст через Grok (xAI). */
+export function useXai(): boolean {
+  return aiProvider() === "xai";
+}
+
 export function okiXaiModel(): string {
   return process.env["OKI_XAI_MODEL"]?.trim() || OKI_XAI_DEFAULT_MODEL;
 }
 
 export type XaiUsage = { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
 
-export type XaiMessage = { role: "system" | "user" | "assistant"; content: string };
+export type XaiContentPart =
+  | { type: "text"; text: string }
+  | { type: "image_url"; image_url: { url: string; detail?: string } };
+export type XaiMessage = { role: "system" | "user" | "assistant"; content: string | XaiContentPart[] };
+
+/** Ошибка HTTP провайдера: статус наружу (429 - лимит), без текста запроса. */
+export class XaiHttpError extends Error {
+  constructor(public status: number) {
+    super(`ai http ${status}`);
+    this.name = "XaiHttpError";
+  }
+}
 
 /** Транспорт: одна функция, в тестах подменяется моком. */
 export type XaiTransport = (req: {
   body: Record<string, unknown>;
   signal?: AbortSignal | undefined;
   onSse?: ((data: string) => void) | undefined;
+  timeoutMs?: number | undefined;
 }) => Promise<{ status: number; json?: unknown }>;
 
 type PaidCheck = (userId: string) => Promise<boolean>;
@@ -78,7 +108,7 @@ export async function assertOkiPaid(userId: string | null | undefined): Promise<
   paidCache.set(userId, { ok: true, at: Date.now() });
 }
 
-function logUsage(userId: string, kind: string, model: string, ms: number, usage: XaiUsage | undefined, ok: boolean): void {
+function logUsage(userId: string | null, kind: string, model: string, ms: number, usage: XaiUsage | undefined, ok: boolean): void {
   console.info(
     "[oki-ai]",
     JSON.stringify({
@@ -94,7 +124,7 @@ function logUsage(userId: string, kind: string, model: string, ms: number, usage
 }
 
 /** Реальный транспорт: node:https, при OKI_XAI_PROXY - через CONNECT-туннель. */
-const nodeTransport: XaiTransport = async ({ body, signal, onSse }) => {
+const nodeTransport: XaiTransport = async ({ body, signal, onSse, timeoutMs }) => {
   const https = await import("node:https");
   const tls = await import("node:tls");
   const payload = JSON.stringify(body);
@@ -183,7 +213,7 @@ const nodeTransport: XaiTransport = async ({ body, signal, onSse }) => {
       if (signal.aborted) onAbort();
       else signal.addEventListener("abort", onAbort, { once: true });
     }
-    req.setTimeout(30_000, () => req.destroy(new Error("xai timeout")));
+    req.setTimeout(timeoutMs ?? 30_000, () => req.destroy(new Error("xai timeout")));
     req.on("error", reject);
     req.end(payload);
   });
@@ -202,23 +232,39 @@ export async function xaiChatText(p: {
   json?: { name: string; schema: Record<string, unknown> } | undefined;
   maxTokens?: number | undefined;
   signal?: AbortSignal | undefined;
+  timeoutMs?: number | undefined;
+  /** OKI (чат/голос) - только платным: по умолчанию true. Остальные функции сайта передают false и держат свои правила доступа. */
+  requirePaid?: boolean | undefined;
 }): Promise<string> {
-  if (!xaiConfigured()) throw new Error("oki ai not configured");
-  await assertOkiPaid(p.userId);
+  if (!xaiConfigured()) throw new Error("ai not configured");
+  if (p.requirePaid !== false) await assertOkiPaid(p.userId);
   const model = okiXaiModel();
-  const body: Record<string, unknown> = {
-    model,
-    messages: p.messages,
-    ...(p.maxTokens ? { max_tokens: p.maxTokens } : {}),
-    ...(p.json
-      ? { response_format: { type: "json_schema", json_schema: { name: p.json.name, strict: true, schema: p.json.schema } } }
-      : {}),
+  const send = async (responseFormat: Record<string, unknown> | null, messages: XaiMessage[]) => {
+    const body: Record<string, unknown> = {
+      model,
+      messages,
+      ...(p.maxTokens ? { max_tokens: p.maxTokens } : {}),
+      ...(responseFormat ? { response_format: responseFormat } : {}),
+    };
+    const started = Date.now();
+    const res = await (transport ?? nodeTransport)({ body, signal: p.signal, timeoutMs: p.timeoutMs });
+    const usage = (res.json as { usage?: XaiUsage } | undefined)?.usage;
+    logUsage(p.userId ?? null, p.kind, model, Date.now() - started, usage, res.status === 200);
+    return res;
   };
-  const started = Date.now();
-  const res = await (transport ?? nodeTransport)({ body, signal: p.signal });
-  const usage = (res.json as { usage?: XaiUsage } | undefined)?.usage;
-  logUsage(p.userId!, p.kind, model, Date.now() - started, usage, res.status === 200);
-  if (res.status !== 200) throw new Error(`oki ai http ${res.status}`);
+  let res = await send(
+    p.json ? { type: "json_schema", json_schema: { name: p.json.name, strict: true, schema: p.json.schema } } : null,
+    p.messages,
+  );
+  // Схему с неподдерживаемыми ключами модель может отклонить (400): повтор в режиме JSON со схемой в инструкции.
+  if (res.status === 400 && p.json) {
+    const hint: XaiMessage = {
+      role: "system",
+      content: `Ответь только JSON-объектом без пояснений, строго по этой JSON-схеме:\n${JSON.stringify(p.json.schema)}`,
+    };
+    res = await send({ type: "json_object" }, [...p.messages, hint]);
+  }
+  if (res.status !== 200) throw new XaiHttpError(res.status);
   return textOf(res.json);
 }
 
@@ -229,9 +275,10 @@ export async function xaiChatStream(p: {
   messages: XaiMessage[];
   maxTokens?: number | undefined;
   onDelta: (delta: string, full: string) => void | Promise<void>;
+  requirePaid?: boolean | undefined;
 }): Promise<string> {
-  if (!xaiConfigured()) throw new Error("oki ai not configured");
-  await assertOkiPaid(p.userId);
+  if (!xaiConfigured()) throw new Error("ai not configured");
+  if (p.requirePaid !== false) await assertOkiPaid(p.userId);
   const model = okiXaiModel();
   const started = Date.now();
   let full = "";
@@ -262,7 +309,7 @@ export async function xaiChatStream(p: {
     },
   });
   await chain;
-  logUsage(p.userId!, p.kind, model, Date.now() - started, usage, res.status === 200);
-  if (res.status !== 200) throw new Error(`oki ai http ${res.status}`);
+  logUsage(p.userId ?? null, p.kind, model, Date.now() - started, usage, res.status === 200);
+  if (res.status !== 200) throw new XaiHttpError(res.status);
   return full;
 }

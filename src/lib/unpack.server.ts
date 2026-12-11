@@ -494,7 +494,7 @@ export async function synthesizeUnpack(
   lang: "ru" | "en",
 ): Promise<UnpackProfile | null> {
   try {
-    const { generateResponse } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse } = await import("./ai-gateway.server");
     const res = await generateResponse({
       model: "openai/gpt-6-astra",
       instructions: unpackInstructions(lang),
