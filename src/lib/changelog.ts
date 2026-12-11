@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.371",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Кнопка «Войти в xReels» из письма открывает кабинет, а не главную; если ссылка устарела, ты попадёшь на вход с подсказкой",
+        "Ссылка с кодом из письма сразу открывает кабинет, код не остаётся в адресной строке",
+      ],
+      en: [
+        "The «Войти в xReels» button in the email opens your account instead of the home page; if the link has expired you land on sign-in with a hint",
+        "The link with the code from the email opens your account right away, and the code does not stay in the address bar",
+      ],
+    },
+  },
+  {
     version: "1.370",
     date: "2026-12-11",
     bullets: {

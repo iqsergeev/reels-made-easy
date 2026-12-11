@@ -39,6 +39,11 @@ export const AUTH_COPY = {
       resendIn: (seconds: number) => `Отправить код ещё раз через ${seconds} с`,
       resent: "Отправили новый код",
       changeEmail: "Изменить почту",
+      linkExpired:
+        "Ссылка из письма устарела или уже использована. Введи почту - пришлём новый код.",
+      linkFailed:
+        "Код из ссылки не подошёл: он устарел или уже использован. Введи почту - пришлём новый код.",
+      linkBroken: "Ссылка из письма открылась не полностью. Введи почту - пришлём новый код.",
     },
   },
   en: {
@@ -79,6 +84,11 @@ export const AUTH_COPY = {
       resendIn: (seconds: number) => `Send the code again in ${seconds} s`,
       resent: "We sent a new code",
       changeEmail: "Change email",
+      linkExpired:
+        "The link from the email has expired or was already used. Enter your email and we'll send a new code.",
+      linkFailed:
+        "The code from the link didn't work: it has expired or was already used. Enter your email and we'll send a new code.",
+      linkBroken: "The link from the email didn't open fully. Enter your email and we'll send a new code.",
     },
   },
 } as const;

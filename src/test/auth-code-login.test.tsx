@@ -189,3 +189,70 @@ describe("login: step 2, the code", () => {
     expect(resend()).toBeDisabled();
   });
 });
+
+describe("login: ссылка из письма устарела", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("?link=expired - подсказка про новый код, форма почты на месте", () => {
+    window.history.replaceState(null, "", "/login?link=expired");
+    wrap(<AuthForm mode="signin" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Ссылка из письма устарела или уже использована");
+    expect(emailInput()).toBeTruthy();
+  });
+
+  it("ошибка в хэше адреса - та же подсказка", () => {
+    window.history.replaceState(null, "", "/login#error=access_denied&error_code=otp_expired");
+    wrap(<AuthForm mode="signin" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Ссылка из письма устарела");
+  });
+
+  it("обычный вход - без подсказки", () => {
+    wrap(<AuthForm mode="signin" />);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("ссылка с кодом /auth/verify", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("код из ссылки проверяется сам, из адреса убирается, потом переход в кабинет", async () => {
+    window.history.replaceState(null, "", "/auth/verify?code=12345678&email=user%40example.com");
+    const leave = vi.spyOn(credentials, "leaveToCabinet").mockImplementation(() => {});
+    wrap(<AuthForm mode="signin" verifyLink />);
+    await waitFor(() => expect(authLib.verifyEmailCode).toHaveBeenCalledWith("user@example.com", "12345678", "ru"));
+    expect(window.location.search).toBe("");
+    expect(window.location.pathname).toBe("/auth/verify");
+    await waitFor(() => expect(leave).toHaveBeenCalled());
+    leave.mockRestore();
+  });
+
+  it("код не подошёл - обычная форма с почтой и понятным текстом, код не остаётся в поле", async () => {
+    vi.mocked(authLib.verifyEmailCode).mockResolvedValueOnce({ ok: false, message: "x" });
+    window.history.replaceState(null, "", "/auth/verify?code=12345678&email=user%40example.com");
+    wrap(<AuthForm mode="signin" verifyLink />);
+    await screen.findByText(/Код из ссылки не подошёл/);
+    expect(emailInput().value).toBe("user@example.com");
+    expect(window.location.search).toBe("");
+  });
+
+  it("без параметров - обычная форма, проверка не запускается", () => {
+    window.history.replaceState(null, "", "/auth/verify");
+    wrap(<AuthForm mode="signin" verifyLink />);
+    expect(authLib.verifyEmailCode).not.toHaveBeenCalled();
+    expect(emailInput()).toBeTruthy();
+  });
+
+  it("ручной ввод кода работает как раньше", async () => {
+    const leave = vi.spyOn(credentials, "leaveToCabinet").mockImplementation(() => {});
+    await toCodeStep();
+    fireEvent.change(codeInput(), { target: { value: "12345678" } });
+    fireEvent.click(screen.getByRole("button", { name: "Войти" }));
+    await waitFor(() => expect(authLib.verifyEmailCode).toHaveBeenCalledWith("user@example.com", "12345678", "ru"));
+    await waitFor(() => expect(leave).toHaveBeenCalled());
+    leave.mockRestore();
+  });
+});

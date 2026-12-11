@@ -18,6 +18,9 @@ import {
   StickyPaymentButton,
 } from "@/components/landing/PageControls";
 import { useLang } from "@/lib/i18n";
+import { hasSession } from "@/lib/auth";
+import { LINK_EXPIRED_HREF, parseAuthReturn } from "@/lib/auth-return";
+import { leaveToCabinet } from "@/lib/credentials";
 import { HOME_OG_IMAGE, homeJsonLdScript, langFromHeadMatches, pageHead } from "@/lib/page-meta";
 import { useContent } from "@/lib/landing-content";
 import { SELLER, SELLER_LINE } from "@/lib/legal";
@@ -73,6 +76,26 @@ function Landing() {
   const c = useContent();
   const { lang } = useLang();
   const { forWho, steps, results, getItems, faq } = c;
+
+  // Ссылка «Войти в xReels» из письма без адреса возврата приводит на корень сайта с токенами
+  // в хэше: открываем кабинет, а при устаревшей ссылке - вход с подсказкой.
+  useEffect(() => {
+    const back = parseAuthReturn(window.location.hash);
+    if (!back) return;
+    if (back === "error") {
+      window.location.replace(LINK_EXPIRED_HREF);
+      return;
+    }
+    let alive = true;
+    void hasSession().then((signedIn) => {
+      if (!alive) return;
+      if (signedIn) leaveToCabinet();
+      else window.location.replace(LINK_EXPIRED_HREF);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;

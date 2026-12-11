@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Wordmark } from "@/components/Wordmark";
@@ -13,6 +13,8 @@ import {
 } from "@/lib/auth";
 import { authCopy } from "@/lib/auth-copy";
 import { EMAIL_CODE_MAX_LENGTH, cleanCode, isCompleteCode, resendSecondsLeft } from "@/lib/auth-code";
+import { isLinkExpired } from "@/lib/auth-return";
+import { VERIFY_PATH, parseVerifyLink } from "@/lib/auth-verify-link";
 import { useLang } from "@/lib/i18n";
 import { leaveToCabinet } from "@/lib/credentials";
 
@@ -23,7 +25,7 @@ type Step = "email" | "code";
  * Вход и регистрация без пароля: шаг 1 - почта (при регистрации ещё согласие), письмо с кодом;
  * шаг 2 - код из письма. Новая почта становится аккаунтом при первом верном коде.
  */
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({ mode, verifyLink = false }: { mode: Mode; verifyLink?: boolean }) {
   const { lang } = useLang();
   const copy = authCopy(lang);
   const screen = copy[mode];
@@ -51,6 +53,45 @@ export function AuthForm({ mode }: { mode: Mode }) {
       alive = false;
     };
   }, [navigate]);
+
+  // Пришли по устаревшей ссылке из письма: говорим об этом, а не показываем молча пустую форму.
+  useEffect(() => {
+    if (isLinkExpired(window.location.search, window.location.hash)) {
+      setFormError(copy.code.linkExpired);
+    }
+  }, [copy.code.linkExpired]);
+
+  // Ссылка с кодом из письма (/auth/verify?code=...&email=...): код и почта подставляются,
+  // проверка идёт сама. Код сразу убираем из адресной строки и никуда не пишем.
+  const verifyStarted = useRef(false);
+  useEffect(() => {
+    if (!verifyLink || verifyStarted.current) return;
+    verifyStarted.current = true;
+    const link = parseVerifyLink(window.location.search);
+    window.history.replaceState(window.history.state, "", VERIFY_PATH);
+    if (!link) return;
+    if (link.email) setEmail(link.email);
+    if (!link.email || !link.code) {
+      if (link.code || link.email) setFormError(copy.code.linkBroken);
+      return;
+    }
+    setStep("code");
+    setCode(link.code);
+    setBusy(true);
+    void verifyEmailCode(link.email, link.code, lang).then((result) => {
+      if (result.ok) {
+        // Кнопка остаётся занятой до полной навигации в кабинет.
+        leaveToCabinet();
+        window.setTimeout(() => setBusy(false), 5000);
+        return;
+      }
+      // Код не подошёл (истёк, уже использован): обычная форма с почтой, можно запросить новый.
+      setBusy(false);
+      setCode("");
+      setStep("email");
+      setFormError(copy.code.linkFailed);
+    });
+  }, [verifyLink, copy.code.linkBroken, copy.code.linkFailed, lang]);
 
   // Отсчёт до повторной отправки кода.
   useEffect(() => {
