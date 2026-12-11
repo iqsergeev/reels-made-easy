@@ -41,6 +41,7 @@ import {
   getOkiAudioElement,
   getOkiVoiceEpoch,
   readAutoplay,
+  readVoiceAutoplay,
   stopOkiSpeech,
   subscribeAutoplay,
   subscribeOkiSpeech,
@@ -508,7 +509,7 @@ function useVoiceCallEngine() {
       } else {
         // Голосовой вопрос в разговоре всегда идёт быстрым голосовым потоком (короткий ответ, первая фраза сразу в озвучку).
         // Раньше при выключенном динамике он шёл обычным путём с медленной моделью.
-        const spoken = readAutoplay();
+        const spoken = readVoiceAutoplay();
         const token = `voice-${Date.now()}`;
         try {
           const help = await askCabinetHelpMaybeVoice({
@@ -749,7 +750,7 @@ function OkiVoiceHeaderMenu() {
   }, [session.open]);
 
   useEffect(() => {
-    const sync = () => setAutoplay(readAutoplay());
+    const sync = () => setAutoplay(readVoiceAutoplay());
     sync();
     return subscribeAutoplay(sync);
   }, []);

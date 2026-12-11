@@ -178,3 +178,17 @@ describe("createSpeechAudioCache", () => {
     expect(cache.size()).toBe(2);
   });
 });
+
+describe("readVoiceAutoplay", () => {
+  it("в голосовом разговоре без сохранённого выбора OKI говорит вслух, явное «0» уважается", async () => {
+    const { readVoiceAutoplay } = await import("@/lib/oki-voice-client");
+    const { OKI_VOICE_AUTOPLAY_KEY } = await import("@/lib/oki-voice");
+    window.localStorage.removeItem(OKI_VOICE_AUTOPLAY_KEY);
+    expect(readVoiceAutoplay()).toBe(true);
+    window.localStorage.setItem(OKI_VOICE_AUTOPLAY_KEY, "0");
+    expect(readVoiceAutoplay()).toBe(false);
+    window.localStorage.setItem(OKI_VOICE_AUTOPLAY_KEY, "1");
+    expect(readVoiceAutoplay()).toBe(true);
+    window.localStorage.removeItem(OKI_VOICE_AUTOPLAY_KEY);
+  });
+});
