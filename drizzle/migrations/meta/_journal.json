@@ -580,6 +580,7 @@
       "idx": 82,
       "version": "7",
       "when": 1795034000082,
+<<<<<<< HEAD
       "tag": "0082_workshop_resume",
       "breakpoints": true
     },
@@ -623,6 +624,9 @@
       "version": "7",
       "when": 1795034000089,
       "tag": "0089_memory_portrait",
+=======
+      "tag": "0082_oki_conversations",
+>>>>>>> 16f6279 (OKI: несколько чатов - список «Твои чаты» в боковом меню, «Новый чат» создаёт новый диалог)
       "breakpoints": true
     }
   ]

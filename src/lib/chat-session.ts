@@ -12,3 +12,13 @@ export function requestNewChat(): void {
   }
   window.dispatchEvent(new Event(NEW_CHAT_EVENT));
 }
+
+/**
+ * Несколько чатов OKI: диалог сменился («Новый чат» создал новый или открыт другой из списка).
+ * Открытый чат перечитывает ленту, боковое меню - список диалогов.
+ */
+export const OKI_CONVERSATION_EVENT = "xreels:oki-conversation";
+
+export function notifyOkiConversationChanged(): void {
+  window.dispatchEvent(new Event(OKI_CONVERSATION_EVENT));
+}

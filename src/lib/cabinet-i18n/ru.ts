@@ -605,6 +605,8 @@ export const ru = {
       "Хочешь без ограничений? Подключи MCP - это твоя подписка ChatGPT, Grok или Claude, подключённая к xReels. Работаешь через свой ИИ, и лимиты xReels тебя не держат.",
     mcpButton: "Подключить MCP",
     newChat: "Новый чат",
+    chatsList: "Твои чаты",
+    untitledChat: "Новый чат",
     block: { pick: "Выбрать подписку", more: "Подробнее о подписке", setup: "Открыть подключение MCP" },
     scrollDown: "Вниз",
     start: {
