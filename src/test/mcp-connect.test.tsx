@@ -5,10 +5,12 @@ import { LangProvider } from "@/lib/i18n";
 const list = vi.fn();
 const create = vi.fn();
 const revoke = vi.fn();
+const setActions = vi.fn();
 vi.mock("@/lib/api-keys.functions", () => ({
   listApiKeys: (...a: unknown[]) => list(...a),
   createApiKey: (...a: unknown[]) => create(...a),
   revokeApiKey: (...a: unknown[]) => revoke(...a),
+  setApiKeyActions: (...a: unknown[]) => setActions(...a),
 }));
 
 const mcpStatus = vi.fn();
@@ -21,6 +23,7 @@ beforeEach(() => {
   list.mockReset();
   create.mockReset();
   revoke.mockReset();
+  setActions.mockReset();
   mcpStatus.mockReset();
   mcpStatus.mockResolvedValue({ ok: true, connected: false, lastUsedAt: null, client: null, keys: 0, reachable: null, clients: {} });
 });
@@ -177,7 +180,7 @@ describe("окно «Создать ключ»", () => {
     create.mockResolvedValue({ ok: true, key: "xr_" + "d".repeat(43), item: scoped });
     wrap();
     await waitFor(() => expect(screen.getByText("Ключей пока нет.")).toBeTruthy());
-    expect(screen.getByTestId("mcp-write-off").textContent).toContain("Действия (сборка, генерация, публикации) выключены");
+    expect(screen.getByTestId("mcp-write-off").textContent).toContain("переключатель «Действия»");
     fireEvent.click(screen.getByTestId("api-key-create"));
     const dialog = await screen.findByTestId("api-key-dialog");
     expect(dialog.querySelectorAll("[data-testid^=scope-][data-testid$=-read]")).toHaveLength(7);
@@ -210,5 +213,24 @@ describe("окно «Создать ключ»", () => {
     for (const a of ["profile", "niche", "workshop", "content", "plan", "stats", "chat"]) fireEvent.click(screen.getByTestId(`scope-${a}-read`));
     expect((screen.getByTestId("api-key-dialog-create") as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Включи хотя бы один раздел.")).toBeTruthy();
+  });
+});
+
+describe("переключатель «Действия» в списке ключей", () => {
+  it("новый ключ без действий, переключение сохраняется на сервере, ошибка возвращает назад", async () => {
+    list.mockResolvedValue({ ok: true, keys: [{ ...item, actionsEnabled: false }] });
+    setActions.mockResolvedValue({ ok: true });
+    wrap();
+    await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
+    const sw = screen.getByTestId("api-key-actions");
+    expect(sw.getAttribute("role")).toBe("switch");
+    expect(sw.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(sw);
+    await waitFor(() => expect(setActions).toHaveBeenCalledWith({ data: { id: item.id, enabled: true } }));
+    expect(screen.getByTestId("api-key-actions").getAttribute("aria-checked")).toBe("true");
+    setActions.mockResolvedValue({ ok: false, error: "Не получилось сохранить переключатель «Действия». Попробуй ещё раз." });
+    fireEvent.click(screen.getByTestId("api-key-actions"));
+    await waitFor(() => expect(screen.getByTestId("api-key-actions").getAttribute("aria-checked")).toBe("true"));
+    expect(screen.getByRole("alert").textContent).toContain("Действия");
   });
 });

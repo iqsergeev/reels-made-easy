@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handleMcpRequest, refusalText, toolList, MCP_TOOLS, TOOL_DISABLED_TEXT, toolDisabled, writeToolsEnabled } from "@/lib/mcp.server";
+import { handleMcpRequest, refusalText, toolList, MCP_TOOLS, TOOL_DISABLED_TEXT, ACTIONS_OFF_TEXT, actionBlocked, writeToolsEnabled } from "@/lib/mcp.server";
 import { isExpired, normalizeScopes } from "@/lib/mcp-scopes";
 import { apiKeyPrefix, bearerApiKey, generateApiKey, hashApiKey, looksLikeApiKey, PLANS_URL } from "@/lib/api-keys";
 import { DEMO_LIMIT_MESSAGE } from "@/lib/demo-limit";
@@ -148,20 +148,48 @@ describe("права ключа и выключенные действия", () 
     expect(body.result.content[0]!.text).toContain("«Медиаплан и публикации»");
   });
 
-  it("действия выключены без MCP_WRITE_TOOLS_ENABLED, даже с полным доступом", async () => {
-    expect(writeToolsEnabled()).toBe(false);
-    for (const name of ["start_reel_build", "generate_hooks", "generate_media", "schedule_reel"]) {
-      const args = name === "start_reel_build" ? { backings: ["a.mp4"] } : {};
-      const res = await handleMcpRequest(call(name, args), { auth: okAuth, scope });
+  it("переключатель «Действия» у ключа: без него действия отвечают отказом, с ним проходят проверку прав", async () => {
+    expect(writeToolsEnabled()).toBe(true);
+    const on = async () => ({ ok: true as const, userId: "u1", actionsEnabled: true });
+    const off = async () => ({ ok: true as const, userId: "u1", actionsEnabled: false });
+    for (const name of ["start_reel_build", "generate_hooks"]) {
+      const res = await handleMcpRequest(call(name, { backings: ["a.mp4"] }), { auth: off, scope });
       const body = (await res.json()) as { result: { isError: boolean; content: { text: string }[] } };
       expect(body.result.isError).toBe(true);
-      expect(body.result.content[0]!.text).toBe(TOOL_DISABLED_TEXT);
+      expect(body.result.content[0]!.text).toBe(ACTIONS_OFF_TEXT);
     }
-    const list = toolList();
-    expect(list.find((t) => t.name === "start_reel_build")!.description).toContain("Сейчас выключен");
-    expect(list.find((t) => t.name === "get_profile")!.description).not.toContain("выключен");
-    expect(toolDisabled({ readOnly: false }, true)).toBe(false);
-    expect(toolDisabled({ readOnly: false, stub: true }, true)).toBe(true);
+    // С действиями и правом записи: неверные аргументы - до самой сборки дело не доходит.
+    const bad = await handleMcpRequest(call("start_reel_build", { backings: [] }), { auth: on, scope });
+    const badBody = (await bad.json()) as { result: { isError: boolean; content: { text: string }[] } };
+    expect(badBody.result.content[0]!.text).toContain("Неверные параметры");
+    // Действия включены, но права записи на «Цех и сценарии» нет - отказ по правам.
+    const noWrite = async () => ({ ok: true as const, userId: "u1", scopes: readOnly, actionsEnabled: true });
+    const nw = await handleMcpRequest(call("start_reel_build", { backings: [] }), { auth: noWrite, scope });
+    expect(((await nw.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text).toContain("нет права на запись");
+    // Заглушки остаются выключенными и с действиями.
+    for (const name of ["generate_media", "schedule_reel"]) {
+      const res = await handleMcpRequest(call(name), { auth: on, scope });
+      expect(((await res.json()) as { result: { content: { text: string }[] } }).result.content[0]!.text).toBe(TOOL_DISABLED_TEXT);
+    }
+    expect(toolList().find((t) => t.name === "start_reel_build")!.description).toContain("Сейчас выключен");
+    expect(toolList(undefined, true).find((t) => t.name === "start_reel_build")!.description).not.toContain("выключен");
+    expect(toolList(undefined, true).find((t) => t.name === "get_profile")!.description).not.toContain("выключен");
+  });
+
+  it("флаг MCP_WRITE_TOOLS_ENABLED - только аварийный выключатель при явном false", () => {
+    const prev = process.env["MCP_WRITE_TOOLS_ENABLED"];
+    try {
+      delete process.env["MCP_WRITE_TOOLS_ENABLED"];
+      expect(writeToolsEnabled()).toBe(true);
+      process.env["MCP_WRITE_TOOLS_ENABLED"] = "true";
+      expect(writeToolsEnabled()).toBe(true);
+      process.env["MCP_WRITE_TOOLS_ENABLED"] = "false";
+      expect(writeToolsEnabled()).toBe(false);
+      expect(actionBlocked({ readOnly: false }, true)).toBe(TOOL_DISABLED_TEXT);
+    } finally {
+      if (prev === undefined) delete process.env["MCP_WRITE_TOOLS_ENABLED"];
+      else process.env["MCP_WRITE_TOOLS_ENABLED"] = prev;
+    }
   });
 
   it("scopes: нормализация, запись включает чтение, старые ключи - полный доступ", () => {

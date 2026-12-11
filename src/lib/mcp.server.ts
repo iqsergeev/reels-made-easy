@@ -21,17 +21,20 @@ export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", 
 const DEFAULT_PROTOCOL = "2025-06-18";
 
 /** scopes - права ключа по разделам (0079); нет - полный доступ (тесты, старые ключи). */
-type Scope = { supabase: SupabaseClient<Database>; userId: string; scopes?: McpScopes };
+type Scope = { supabase: SupabaseClient<Database>; userId: string; scopes?: McpScopes; actionsEnabled?: boolean };
 
 /**
- * Инструменты с действиями (сборка, генерация, публикация) включаются только флагом сервера
- * MCP_WRITE_TOOLS_ENABLED=true. Без флага они видны в списке, но отвечают, что выключены.
+ * Инструменты с действиями (сборка, генерация, публикация) решает переключатель «Действия» у ключа
+ * (api_keys.actions_enabled, 0081). Флаг сервера MCP_WRITE_TOOLS_ENABLED - только аварийный выключатель:
+ * явно выставленный false (или 0 / off / no) запрещает действия всем ключам, отсутствие флага не запрещает.
  */
 export function writeToolsEnabled(): boolean {
   const v = typeof process !== "undefined" ? process.env?.["MCP_WRITE_TOOLS_ENABLED"] : undefined;
-  return (v ?? "").trim().toLowerCase() === "true";
+  return !["false", "0", "off", "no"].includes((v ?? "").trim().toLowerCase());
 }
 export const TOOL_DISABLED_TEXT = "Инструмент пока выключен, его включит владелец.";
+export const ACTIONS_OFF_TEXT =
+  "У этого ключа выключены действия. Включи переключатель «Действия» у ключа в разделе «MCP-подключение»: https://xreels.one/cabinet?section=mcp";
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 const STATUS_RU: Record<string, string> = {
@@ -414,6 +417,14 @@ export const MCP_TOOLS: Tool[] = [
 export function toolDisabled(t: Pick<Tool, "readOnly" | "stub">, writeOn = writeToolsEnabled()): boolean {
   return Boolean(t.stub) || (!t.readOnly && !writeOn);
 }
+/** Почему действие сейчас недоступно этому ключу; null - можно выполнять (или инструмент только читает). */
+export function actionBlocked(t: Pick<Tool, "readOnly" | "stub">, actionsOn: boolean, flagOn = writeToolsEnabled()): string | null {
+  if (t.readOnly) return null;
+  if (!flagOn) return TOOL_DISABLED_TEXT;
+  if (!actionsOn) return ACTIONS_OFF_TEXT;
+  if (t.stub) return TOOL_DISABLED_TEXT;
+  return null;
+}
 
 type JsonRpcId = string | number | null;
 type JsonRpcMessage = { jsonrpc?: string; id?: JsonRpcId; method?: string; params?: Record<string, unknown> };
@@ -426,18 +437,18 @@ function rpcError(id: JsonRpcId, code: number, message: string) {
 }
 
 /** Инструменты, доступные ключу: чтение - по праву чтения раздела, действия - по праву записи. */
-export function toolList(scopes: McpScopes = fullScopes(), writeOn = writeToolsEnabled()) {
+export function toolList(scopes: McpScopes = fullScopes(), actionsOn = false, flagOn = writeToolsEnabled()) {
   return MCP_TOOLS.filter((t) => canUse(scopes, t.area, t.readOnly ? "read" : "write")).map((t) => ({
     name: t.name,
     title: t.title,
-    description: toolDisabled(t, writeOn) ? `${t.description} Сейчас выключен: ${TOOL_DISABLED_TEXT}` : t.description,
+    description: actionBlocked(t, actionsOn, flagOn) ? `${t.description} Сейчас выключен: ${actionBlocked(t, actionsOn, flagOn)}` : t.description,
     inputSchema: t.inputSchema,
     annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
   }));
 }
 
 const INSTRUCTIONS =
-  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и распаковку (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков, сборка, генерация медиа, публикации) пока выключены владельцем. Доступ ограничен правами ключа по разделам.";
+  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и распаковку (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков и сборка) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; генерация медиа и публикации пока выключены. Доступ ограничен правами ключа по разделам.";
 
 async function callTool(scope: Scope, params: Record<string, unknown> | undefined): Promise<ToolResult | null> {
   const name = typeof params?.["name"] === "string" ? params["name"] : "";
@@ -450,7 +461,8 @@ async function callTool(scope: Scope, params: Record<string, unknown> | undefine
       `У этого ключа нет права на ${what} в разделе «${MCP_AREA_LABEL[tool.area].ru}». Создай ключ с нужными правами: https://xreels.one/cabinet?section=mcp`,
     );
   }
-  if (toolDisabled(tool)) return fail(TOOL_DISABLED_TEXT);
+  const blocked = actionBlocked(tool, scope.actionsEnabled === true);
+  if (blocked) return fail(blocked);
   const parsed = tool.args.safeParse(params?.["arguments"] ?? {});
   if (!parsed.success) {
     return fail(`Неверные параметры: ${parsed.error.issues.map((i) => `${i.path.join(".") || "аргументы"} - ${i.message}`).join("; ")}`);
@@ -485,7 +497,7 @@ export async function handleRpc(scope: Scope, msg: JsonRpcMessage): Promise<obje
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: toolList(scope.scopes ?? fullScopes()) });
+      return rpcResult(id, { tools: toolList(scope.scopes ?? fullScopes(), scope.actionsEnabled === true) });
     case "tools/call": {
       const res = await callTool(scope, msg.params);
       if (!res) return rpcError(id, -32602, "Unknown tool");
@@ -522,7 +534,7 @@ const AUTH_TEXT: Record<number, string> = {
 };
 
 export type McpAuth = (authorization: string | null) => Promise<
-  { ok: true; userId: string; scopes?: McpScopes } | { ok: false; status: 401 | 429 | 503 }
+  { ok: true; userId: string; scopes?: McpScopes; actionsEnabled?: boolean } | { ok: false; status: 401 | 429 | 503 }
 >;
 
 /** Точка входа маршрута /mcp. auth и scope подменяются в тестах. */
@@ -565,7 +577,11 @@ export async function handleMcpRequest(
         supabase: (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient<Database>,
         userId: who.userId,
       };
-  const scope: Scope = { ...base, ...(who.scopes ? { scopes: who.scopes } : {}) };
+  const scope: Scope = {
+    ...base,
+    ...(who.scopes ? { scopes: who.scopes } : {}),
+    ...(who.actionsEnabled !== undefined ? { actionsEnabled: who.actionsEnabled } : {}),
+  };
   // Учёт клиента (Claude / ChatGPT / Claude Code / Grok) для статуса в кабинете - не задерживает ответ.
   if (!deps?.auth) {
     const track = import("./mcp-client-usage.server")
