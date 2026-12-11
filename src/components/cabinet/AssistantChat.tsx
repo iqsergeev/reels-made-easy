@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -246,6 +246,11 @@ function UserBubble({ children }: { children: React.ReactNode }) {
  * пишет, помощник отвечает и подсказывает, где что на платформе. Ролики собираются в «Цехе».
  */
 
+/** Только сенсорный ввод (телефон, планшет): там фокус поля открывает клавиатуру. */
+function isTouchOnly(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+}
+
 /** Однострочное поле, которое растёт вместе с текстом, не выше max (px). */
 function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
   if (!el) return;
@@ -287,6 +292,11 @@ export function AssistantChat({
   /** «Пройти распаковку» прямо в чате: те же вопросы и сохранение, что в разделе «Распаковка». */
   const unpack = useChatUnpack(lang === "en" ? "en" : "ru");
   const [allTurns, setTurns] = useState<AssistantTurn[]>(initialTurns ?? []);
+  /**
+   * Сохранённая лента уже пришла с сервера. До этого не рисуем ни пустой стартовый экран, ни поле ввода:
+   * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
+   */
+  const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
   const [since, setSince] = useState(readSince);
   const turns = useMemo(
@@ -306,10 +316,21 @@ export function AssistantChat({
   const readyRef = useRef(false);
   /** Лента прокручена вверх: показываем круглую «↓» над полем ввода. */
   const [scrolledUp, setScrolledUp] = useState(false);
+  /**
+   * Где стоит поле ввода (1.385): внизу (обычный режим) или по центру экрана - когда ленту долистали до самого верха.
+   * Гистерезис: в центр - у самого верха (<= 4 px), обратно вниз - только после 64 px, чтобы на границе не дёргалось.
+   */
+  const [dock, setDock] = useState<"center" | "bottom">("bottom");
+  const [dockShift, setDockShift] = useState(0);
   const onFeedScroll = () => {
     const el = feedRef.current;
     if (!el) return;
     setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
+    const scrollable = el.scrollHeight - el.clientHeight > 48;
+    if (scrollable && el.scrollTop <= 4) {
+      setDockShift(Math.round(el.clientHeight / 2));
+      setDock("center");
+    } else if (!scrollable || el.scrollTop >= 64) setDock("bottom");
   };
   const scrollToEnd = () => {
     const el = feedRef.current;
@@ -470,10 +491,14 @@ export function AssistantChat({
             (a, b) => a.at - b.at,
           ),
         );
+        // В том же обновлении, что и лента: первый кадр сразу финальный.
+        setHistoryLoaded(true);
       })
       .catch(() => {})
       .finally(() => {
-        if (alive) ready();
+        if (!alive) return;
+        setHistoryLoaded(true);
+        ready();
       });
     return () => {
       alive = false;
@@ -510,10 +535,27 @@ export function AssistantChat({
     if (turns.length > 0) stickToEndRef.current = true;
   }, [turns]);
 
-  // Новое сообщение - вниз ленты.
+  // Первый показ ленты: сразу внизу, до отрисовки кадра и без плавной прокрутки - лента не едет сверху вниз.
+  const initialScrollDoneRef = useRef(false);
+  const skipSmoothRef = useRef(false);
+  useLayoutEffect(() => {
+    if (!historyLoaded || initialScrollDoneRef.current) return;
+    initialScrollDoneRef.current = true;
+    const el = feedRef.current;
+    if (!el || (turns.length === 0 && !unpack.active)) return;
+    el.scrollTop = el.scrollHeight;
+    lastScrollTopRef.current = el.scrollTop;
+    skipSmoothRef.current = true;
+  }, [historyLoaded, turns.length, unpack.active]);
+
+  // Новое сообщение - вниз ленты (плавно, только для новых сообщений после первого показа).
   useEffect(() => {
     const el = feedRef.current;
     if (!el) return;
+    if (skipSmoothRef.current) {
+      skipSmoothRef.current = false;
+      return;
+    }
     // Пустой стартовый экран: не прокручиваем вниз, иначе при открытой панели OKI место под неё (padding ленты)
     // уезжает вверх и панель ложится на логотип «xReels.».
     if (turns.length === 0 && !unpack.active) {
@@ -641,7 +683,8 @@ export function AssistantChat({
         finish({ kind: "text", text: fallbackHelpText(v) });
       } finally {
         setBusy(false);
-        requestAnimationFrame(() => inputRef.current?.focus());
+        // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
+        if (!isTouchOnly()) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
       }
     })();
   };
@@ -673,8 +716,42 @@ export function AssistantChat({
     saveChatAccountChoice(id);
   };
 
-  const empty = turns.length === 0 && !unpack.active;
+  const empty = historyLoaded && turns.length === 0 && !unpack.active;
+  /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
+  const booting = !historyLoaded && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
+  // В центре поле стоит только без клавиатуры и вне голосового разговора: иначе всегда внизу, под рукой.
+  const centered = dock === "center" && !focused && !okiVoiceOpen;
+
+  // FLIP: при смене стартового экрана на ленту (и обратно) поле не телепортируется, а плавно едет со старого места.
+  const composerBoxRef = useRef<HTMLDivElement>(null);
+  const lastFormTopRef = useRef<number | null>(null);
+  const prevEmptyRef = useRef<boolean | null>(null);
+  useLayoutEffect(() => {
+    const root = feedRef.current?.closest('[data-testid="assistant-chat"]');
+    const form = root?.querySelector<HTMLElement>('[data-testid="assistant-start-form"], [data-testid="assistant-composer"] form');
+    const prevEmpty = prevEmptyRef.current;
+    const prevTop = lastFormTopRef.current;
+    const nowTop = form ? form.getBoundingClientRect().top : null;
+    if (prevEmpty !== null && prevEmpty !== empty && prevTop !== null && nowTop !== null && form) {
+      const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const box = (empty ? form : composerBoxRef.current) as HTMLElement | null;
+      const delta = Math.round(prevTop - nowTop);
+      if (box && !reduce && Math.abs(delta) > 2) {
+        box.style.transition = "none";
+        box.style.transform = `translateY(${delta}px)`;
+        void box.getBoundingClientRect();
+        requestAnimationFrame(() => {
+          box.style.transition = "transform 350ms cubic-bezier(0.22,1,0.36,1)";
+          box.style.transform = "";
+          const done = () => { box.style.transition = ""; box.removeEventListener("transitionend", done); };
+          box.addEventListener("transitionend", done);
+        });
+      }
+    }
+    if (!booting) prevEmptyRef.current = empty;
+    lastFormTopRef.current = nowTop;
+  });
   const S = A.start;
   // Подсказка-печатная машинка в пустом поле стартового экрана: примеры печатаются по буквам, пока поле пустое и без фокуса.
   // Пока открыта панель разговора с OKI, подсказка стоит на месте (под панелью ничего не двигается).
@@ -874,7 +951,7 @@ export function AssistantChat({
         onSelect={selectAccount}
         onConnect={() => onOpenSection?.("socials")}
       />
-      {(!empty || okiVoiceOpen) && (
+      {!empty && !booting && (
         <div
           className="relative flex min-h-[52px] shrink-0 items-center justify-center px-4 pb-1 pt-3"
           data-testid="assistant-header"
@@ -931,12 +1008,21 @@ export function AssistantChat({
         )}
         aria-live="polite"
       >
-        <div className={cn("w-full min-w-0", empty ? "flex flex-col" : "space-y-4")}>
+        <div
+          className={cn(
+            "w-full min-w-0 transition-opacity duration-150 motion-reduce:transition-none",
+            empty ? "flex flex-col" : "space-y-4",
+            booting && "pointer-events-none opacity-0",
+          )}
+          data-booting={booting ? "true" : undefined}
+        >
           {empty && (
             <div
               className={cn(
                 "relative isolate flex min-h-[100cqh] w-full min-w-0 items-center overflow-hidden px-4",
               )}
+              // Идёт голосовой разговор: панель OKI стоит сверху, стартовый экран опускается под неё и не перекрывается.
+              style={okiVoiceOpen ? { paddingTop: "var(--oki-bar-space, 0px)" } : undefined}
               data-testid="assistant-start-wrap"
             >
               {/* Свечение за стартовым блоком: серое, из токена foreground с малой прозрачностью, плавно уходит в фон страницы без краёв. */}
@@ -1301,10 +1387,17 @@ export function AssistantChat({
           </div>
         </div>
       </div>
-      {!empty && (
+      {!empty && !booting && (
         <div
+          ref={composerBoxRef}
           data-testid="assistant-composer"
-          className="chat-surface relative shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4"
+          data-dock={centered ? "center" : "bottom"}
+          className={cn(
+            "chat-surface relative z-10 shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4",
+            "transition-[transform,box-shadow] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            centered ? "shadow-none" : "shadow-[0_-14px_28px_-18px_rgba(0,0,0,0.55)]",
+          )}
+          style={centered ? { transform: `translateY(-${dockShift}px)` } : undefined}
         >
           {scrolledUp && (
             <button

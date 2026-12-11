@@ -300,7 +300,7 @@ describe("панель голоса OKI", () => {
     expect(root.className).not.toMatch(/bottom-/);
   });
 
-  it("«⋯» в шапке открывает меню: выбор голоса, звук, «Новый чат»; у кнопки aria-label «Настройки голоса»", () => {
+  it("шестерёнка в панели открывает меню: выбор голоса, звук, «Новый чат»; у кнопки aria-label «Настройки»", () => {
     applyOkiVoicePreview({
       open: true,
       state: "idle",
@@ -310,7 +310,12 @@ describe("панель голоса OKI", () => {
     });
     wrap();
     const btn = screen.getByTestId("oki-voice-menu-btn");
-    expect(btn.getAttribute("aria-label")).toBe("Настройки голоса");
+    expect(btn.getAttribute("aria-label")).toBe("Настройки");
+    // Порядок в панели (1.385): микрофон, шестерёнка, чат, сброс.
+    const order = [...screen.getByTestId("oki-voice-row").querySelectorAll("button[data-testid]")].map((b) => b.getAttribute("data-testid"));
+    expect(order.indexOf("oki-voice-mic")).toBeLessThan(order.indexOf("oki-voice-menu-btn"));
+    expect(order.indexOf("oki-voice-menu-btn")).toBeLessThan(order.indexOf("oki-voice-chat"));
+    expect(order.indexOf("oki-voice-chat")).toBeLessThan(order.indexOf("oki-voice-hangup"));
     expect(screen.getByTestId("oki-voice-menu-tip").textContent).toBe("Настройки голоса");
     expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
     fireEvent.click(btn);
@@ -369,18 +374,16 @@ describe("панель голоса OKI", () => {
     window.removeEventListener("oki-new-chat", onNew);
   });
 
-  it("кнопка «⋯» встаёт в слот шапки чата, а без слота - запасным вариантом справа сверху", () => {
+  it("шестерёнка стоит в самой панели, отдельной строки «⋯» над чатом нет", () => {
     const slot = document.createElement("div");
     slot.id = "oki-voice-menu-slot";
     document.body.appendChild(slot);
     applyOkiVoicePreview({ open: true, state: "idle", turns: [] });
-    const view = wrap();
-    expect(slot.contains(screen.getByTestId("oki-voice-menu-btn"))).toBe(true);
-    view.unmount();
-    slot.remove();
     wrap();
-    const fallback = screen.getByTestId("oki-voice-menu-fallback");
-    expect(fallback.contains(screen.getByTestId("oki-voice-menu-btn"))).toBe(true);
+    expect(slot.contains(screen.getByTestId("oki-voice-menu-btn"))).toBe(false);
+    expect(screen.getByTestId("oki-voice-row").contains(screen.getByTestId("oki-voice-menu-btn"))).toBe(true);
+    expect(screen.queryByTestId("oki-voice-menu-fallback")).toBeNull();
+    slot.remove();
   });
 
   it("кнопка «Чат» раскрывает переписку вниз под строкой кнопок, повторное нажатие закрывает", () => {
