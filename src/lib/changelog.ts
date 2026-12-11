@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.412",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Главная: всё содержимое первого экрана - заголовок, подзаголовок, переключатель и кнопка «Начать бесплатно» - теперь выровнено по центру на телефоне и на компьютере"],
+      en: ["Home: everything on the first screen - the title, subtitle, toggle and the Start for free button - is now centred on phone and desktop"],
+    },
+  },
+  {
     version: "1.411",
     date: "2026-12-11",
     bullets: {
