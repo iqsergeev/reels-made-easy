@@ -42,7 +42,7 @@ vi.mock("@/lib/oki-act.functions", () => ({
   setOkiActWithoutAsking: vi.fn(async () => ({ ok: true })),
 }));
 
-import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
 import { LangProvider } from "@/lib/i18n";
 import { canResend, emailStatus, hashEmailToken, isEmailToken, newEmailToken, verifyReturnUrl } from "@/lib/email-verification";
 
@@ -96,7 +96,7 @@ describe("email verification helpers", () => {
 describe("Аккаунт: почта", () => {
   it("shows «Не подтверждена» and «Подтвердить», no self-service email change", async () => {
     srv.status = "unverified";
-    wrap(<CabinetSettings />);
+    wrap(<CabinetSettingsSheet open onClose={() => undefined} />);
     expect(await screen.findByText("Не подтверждена")).toBeInTheDocument();
     expect(screen.queryByText("Сменить почту")).toBeNull();
     expect(screen.queryByLabelText("Новая почта")).toBeNull();
@@ -110,7 +110,7 @@ describe("Аккаунт: почта", () => {
   it("confirms the token from the email link and shows «Подтверждена»", async () => {
     srv.status = "verified";
     const token = "A".repeat(43);
-    wrap(<CabinetSettings verifyToken={token} />);
+    wrap(<CabinetSettingsSheet open onClose={() => undefined} verifyToken={token} />);
     expect(await screen.findByText("Подтверждена")).toBeInTheDocument();
     expect(screen.getByText("Готово - почта подтверждена.")).toBeInTheDocument();
     expect(srv.confirm).toHaveBeenCalledWith({ data: { token } });
@@ -119,7 +119,7 @@ describe("Аккаунт: почта", () => {
 
   it("hides the status block until migration 0024 is applied", async () => {
     srv.status = "unavailable";
-    wrap(<CabinetSettings />);
+    wrap(<CabinetSettingsSheet open onClose={() => undefined} />);
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByText("Не подтверждена")).toBeNull();
     expect(screen.getByText(/Сменить почту можно через поддержку/)).toBeInTheDocument();

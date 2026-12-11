@@ -6,8 +6,8 @@ import { parseZernioMock } from "@/lib/zernio-mock";
 
 /**
  * «Модули»: внешние сервисы, которые подключаются ключом клиента.
- * Один список данных и одна вёрстка карточек для отдельного раздела «Модули» (?section=modules)
- * и для блока «Модули» в настройках кабинета. Владелец разрешил называть здесь эти три сервиса.
+ * Один список данных и одна вёрстка карточек для блока «Модули» в окне «Мой аккаунт».
+ * Отдельный раздел «Модули» (?section=modules) убран, старая ссылка открывает этот блок. Владелец разрешил называть здесь эти три сервиса.
  * Подключение пока закрыто: статус «Скоро», поле ключа и кнопка неактивны, ничего не сохраняется.
  */
 type ModuleId = "zernio" | "elevenlabs" | "heygen";
@@ -26,7 +26,7 @@ const MODULE_ICON: Record<ModuleId, typeof Send> = {
   heygen: ScanFace,
 };
 
-/** Карточки трёх модулей: раздел «Модули» и настройки кабинета. */
+/** Карточки трёх модулей: блок «Модули» в окне «Мой аккаунт». */
 export function ModulesList({
   compact = false,
   zernioMock = null,
@@ -119,39 +119,7 @@ export function ModulesList({
   );
 }
 
-/** Отдельный раздел кабинета «Модули» (?section=modules). */
-export function ModulesSection() {
-  const c = useT().modules;
-  // Макет Zernio: читаем ?mock= после загрузки в браузере, чтобы не было расхождения с сервером.
-  const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
-  useEffect(() => {
-    setZernioMock(parseZernioMock(window.location.search));
-  }, []);
-  return (
-    <section
-      aria-labelledby="modules-title"
-      className="mx-auto w-full min-w-0 max-w-[1000px] overflow-x-hidden"
-      data-testid="modules-section"
-    >
-      <header className="min-w-0">
-        <h2
-          id="modules-title"
-          className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]"
-        >
-          {c.title}
-        </h2>
-        <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">
-          {c.lead}
-        </p>
-      </header>
-      <div className="mt-4">
-        <ModulesList zernioMock={zernioMock} />
-      </div>
-    </section>
-  );
-}
-
-/** Блок «Модули» в настройках кабинета: те же три модуля, что в разделе. */
+/** Блок «Модули» в окне «Мой аккаунт»: единственное место с модулями (отдельный раздел ?section=modules убран). */
 export function SettingsModulesBlock() {
   const c = useT().modules;
   const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);

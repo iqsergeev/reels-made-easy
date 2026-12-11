@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { ModulesSection, SettingsModulesBlock } from "@/components/cabinet/ModulesList";
+import { SettingsModulesBlock } from "@/components/cabinet/ModulesList";
 import { parseCabinetSection } from "@/lib/cabinet-section";
 import { resolveChatSectionId } from "@/lib/cabinet-chat-links";
 
@@ -10,22 +10,27 @@ afterEach(cleanup);
 
 const NAMES = ["Zernio", "ElevenLabs", "HeyGen"];
 
-describe("раздел «Модули»", () => {
-  it("?section=modules открывает раздел «Модули», ссылка из чата тоже", () => {
+describe("«Модули» в окне «Мой аккаунт»", () => {
+  it("старый ?section=modules и ссылка из чата ведут в блок «Модули» окна «Мой аккаунт», отдельного раздела нет", () => {
     expect(parseCabinetSection("?section=modules")).toBe("modules");
     expect(resolveChatSectionId("modules")).toBe("modules");
+    const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    expect(cabinet).not.toContain("ModulesSection");
+    expect(cabinet).not.toContain('screen === "modules"');
+    expect(cabinet).not.toContain('go("modules")');
+    expect(cabinet).toContain('params.get("section") === "modules"');
+    expect(cabinet).toContain('setSettingsFocus("modules")');
   });
 
-  it("раздел и настройки показывают одни и те же три модуля: Zernio подключается, ElevenLabs и HeyGen - «Скоро»", () => {
+  it("блок «Модули» показывает три модуля: Zernio подключается, ElevenLabs и HeyGen - «Скоро»", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <ModulesSection />
         <SettingsModulesBlock />
       </LangProvider>,
     );
-    const section = screen.getByTestId("modules-section");
+    expect(screen.queryByTestId("modules-section")).toBeNull();
     const settings = screen.getByTestId("settings-modules");
-    for (const root of [section, settings]) {
+    for (const root of [settings]) {
       const cards = within(root).getAllByTestId(/^module-card-/);
       expect(cards).toHaveLength(3);
       expect(cards.map((c) => c.getAttribute("data-module"))).toEqual([
@@ -47,10 +52,10 @@ describe("раздел «Модули»", () => {
   it("тексты без длинного тире", () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <ModulesSection />
+        <SettingsModulesBlock />
       </LangProvider>,
     );
-    expect(screen.getByTestId("modules-section").textContent).not.toContain("—");
+    expect(screen.getByTestId("settings-modules").textContent).not.toContain("—");
   });
 
   it("в меню кабинета нет пункта «Модули», в настройках блок «Модули» остаётся", () => {
