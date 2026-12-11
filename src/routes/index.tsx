@@ -12,6 +12,7 @@ import { LandingMedia } from "@/components/landing/LandingMedia";
 import { CabinetTour } from "@/components/landing/CabinetTour";
 import { OkiSection } from "@/components/landing/OkiSection";
 import { HeroAutopilot } from "@/components/landing/HeroAutopilot";
+import { ProductLineTicker } from "@/components/landing/ProductLineTicker";
 import {
   ThemeToggle,
   TELEGRAM_CHANNEL_URL,
@@ -247,16 +248,8 @@ function Landing() {
             </LandingMedia>
           ))}
         </div>
-        {/* Marquee */}
-        <div className="relative -mx-5 mt-6 overflow-hidden border-y border-peach/40 bg-ink py-4 text-ink-foreground">
-          <div className="flex w-max animate-marquee gap-10 whitespace-nowrap font-display text-sm">
-            {Array.from({ length: 16 }).map((_, i) => (
-              <span key={i}>
-                {c.codeWord} <b className="text-brand">{c.codeValue}</b>
-              </span>
-            ))}
-          </div>
-        </div>
+        {/* Бегущая строка продуктовой линейки xReels (список - src/lib/product-line.ts) */}
+        <ProductLineTicker lang={lang === "en" ? "en" : "ru"} />
       </section>
 
       {/* For who */}

@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.386",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "OKI теперь подписан «контент-ассистент» - на главной и на стартовом экране чата",
+        "Бегущая строка на главной показывает всю продуктовую линейку xReels",
+      ],
+      en: [
+        "OKI is now described as a “content assistant” - on the home page and on the chat start screen",
+        "The running line on the home page shows the full xReels product line",
+      ],
+    },
+  },
+  {
     version: "1.385",
     date: "2026-12-11",
     bullets: {
@@ -109,12 +123,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-11",
     bullets: {
       ru: [
-        "Новый вид чата с OKI: заголовок «OKI - голосовой продюсер», широкое поле ввода с микрофоном и кнопкой голоса, плашка OKI сверху",
+        "Новый вид чата с OKI: заголовок «OKI - контент-ассистент», широкое поле ввода с микрофоном и кнопкой голоса, плашка OKI сверху",
         "Распаковку можно пройти прямо в чате: вопросы по одному, ответы кнопками или текстом, профиль сохраняется как раньше",
         "Без подписки OKI отвечает карточкой с кнопкой «Выбрать подписку»",
       ],
       en: [
-        "A new look for the OKI chat: the title «OKI - voice producer», a wide input with a microphone and a voice button, the OKI badge on top",
+        "A new look for the OKI chat: the title «OKI - content assistant», a wide input with a microphone and a voice button, the OKI badge on top",
         "You can now do the unpacking right in the chat: one question at a time, answer with buttons or text, the profile is saved as before",
         "Without a subscription OKI replies with a card and a «Choose a subscription» button",
       ],
@@ -125,10 +139,10 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-11",
     bullets: {
       ru: [
-        "Главная страница на телефоне: первый экран с крупным OKI справа и заголовком «OKI - голосовой продюсер», крупный текст, каждый блок ровно в один экран",
+        "Главная страница на телефоне: первый экран с крупным OKI справа и заголовком «OKI - контент-ассистент», крупный текст, каждый блок ровно в один экран",
       ],
       en: [
-        "Home page on phones: a first screen with a big OKI on the right and the title “OKI - voice producer”, larger text, every block fits exactly one screen",
+        "Home page on phones: a first screen with a big OKI on the right and the title “OKI - content assistant”, larger text, every block fits exactly one screen",
       ],
     },
   },

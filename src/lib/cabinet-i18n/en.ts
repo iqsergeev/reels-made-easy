@@ -625,7 +625,7 @@ export const en: CabinetDict = {
     scrollDown: "Scroll to latest",
     start: {
       title: "OKI",
-      subtitle: "voice producer",
+      subtitle: "content assistant",
       examples: [
         "Build 5 reels with catchy hooks from my videos",
         "Which videos work as backings for reels?",

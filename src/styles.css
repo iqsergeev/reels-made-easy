@@ -1425,3 +1425,10 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     padding-top: 0.375rem;
   }
 }
+
+/* Бегущая строка продуктовой линейки: при prefers-reduced-motion не двигается, список можно пролистать внутри строки. */
+@media (prefers-reduced-motion: reduce) {
+  .product-ticker { overflow-x: auto; }
+  .product-ticker-track { animation: none; }
+  .product-ticker-half[aria-hidden="true"] { display: none; }
+}
