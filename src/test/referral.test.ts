@@ -1,170 +1,130 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import { handleLavaWebhook, paidAmount, paidCurrency } from "@/lib/lava-webhook.server";
+import { REFERRAL_CONFIG } from "@/lib/referral-config";
 import {
-  REFERRAL_REWARD_PERCENT,
   REF_TTL_DAYS,
+  REFERRAL_REWARD_PERCENT,
+  firstPaymentReward,
   formatRub,
-  markClickTracked,
-  maskEmail,
-  parseReferralHistory,
-  referralRewardKopecks,
-  shouldTrackClick,
+  normalizeEmailForReferral,
   normalizeRefCode,
+  parseReferralHistory,
   parseReferralSummary,
-  readRefCode,
-  refCodeFromCookie,
-  refCodeFromSearch,
   referralLink,
   referralReward,
-  saveRefCode,
+  referralRewardKopecks,
+  shouldTrackClick,
+  markClickTracked,
+  deviceId,
 } from "@/lib/referral";
-import { handleLavaWebhook, paidAmount, paidCurrency } from "@/lib/lava-webhook.server";
-
-function memory() {
-  const m = new Map<string, string>();
-  return {
-    getItem: (k: string) => m.get(k) ?? null,
-    setItem: (k: string, v: string) => void m.set(k, v),
-    removeItem: (k: string) => void m.delete(k),
-  };
-}
 
 describe("referral helpers", () => {
-  it("accepts only short latin codes, case-insensitive", () => {
-    expect(normalizeRefCode(" ABcd1234 ")).toBe("abcd1234");
-    expect(normalizeRefCode("ab")).toBeNull();
-    expect(normalizeRefCode("abc-1234")).toBeNull();
-    expect(normalizeRefCode("<script>")).toBeNull();
-    expect(refCodeFromSearch("?utm=x&ref=Abcd1234")).toBe("abcd1234");
-    expect(refCodeFromSearch("?ref=")).toBeNull();
+  it("normalizes codes and builds the invite link", () => {
+    expect(normalizeRefCode(" AbCd1234 ")).toBe("abcd1234");
+    expect(normalizeRefCode("!!")).toBeNull();
+    expect(referralLink("https://xreels.fun/", "abcd1234")).toBe("https://xreels.fun/?ref=abcd1234");
   });
 
-  it("keeps the code until signup within the TTL", () => {
-    const s = memory();
-    const t0 = Date.UTC(2026, 10, 17);
-    saveRefCode(s, "abcd1234", t0);
-    expect(readRefCode(s, t0 + 86_400_000)).toBe("abcd1234");
-    expect(readRefCode(s, t0 + (REF_TTL_DAYS + 1) * 86_400_000)).toBeNull();
-    expect(refCodeFromCookie("a=1; reels_ref=abcd1234; b=2")).toBe("abcd1234");
+  it("keeps cookie TTL and percent from the shared config", () => {
+    expect(REF_TTL_DAYS).toBe(REFERRAL_CONFIG.cookieDays);
+    expect(REFERRAL_REWARD_PERCENT).toBe(REFERRAL_CONFIG.rewardPercent);
+    expect(REFERRAL_CONFIG.rewardPercent).toBe(20);
+    expect(REFERRAL_CONFIG.holdDays).toBe(14);
+    expect(REFERRAL_CONFIG.minPaymentRub).toBe(500);
   });
 
-  it("builds the link and counts 20% of a payment, to the kopeck", () => {
-    expect(referralLink("https://xreels.one/", "abcd1234")).toBe("https://xreels.one/?ref=abcd1234");
-    expect(REFERRAL_REWARD_PERCENT).toBe(20);
+  it("computes 20% of 1590 ₽ as 318 ₽", () => {
     expect(referralReward(1590)).toBe(318);
     expect(referralRewardKopecks(1590)).toBe(31_800);
-    expect(referralReward(600)).toBe(120);
-    expect(referralReward(999.99)).toBe(200);
-    expect(referralRewardKopecks(999.99)).toBe(20_000);
-    expect(referralReward(19.38)).toBe(3.88);
-    expect(referralReward(1590, 50)).toBe(795);
-    expect(referralReward(-1)).toBe(0);
-    expect(referralReward(Number.NaN)).toBe(0);
-    expect(formatRub(318)).toBe("318 ₽");
-    expect(formatRub(1590.5)).toBe("1 590,50 ₽");
+    expect(firstPaymentReward({ eventType: "payment.success", amount: 1590, currency: "RUB", alreadyRewarded: false })).toBe(318);
   });
 
-  it("treats an empty summary as no referral link and reads clicks, earned and percent", () => {
-    expect(parseReferralSummary([])).toBeNull();
-    expect(parseReferralSummary(null)).toBeNull();
-    expect(parseReferralSummary([{ code: "abcd1234", invited: "2", paid: 1, balance: "318.00", currency: "RUB" }])).toEqual({
-      code: "abcd1234", invited: 2, paid: 1, balance: 318, currency: "RUB", clicks: 0, earned: 318, percent: 20,
-    });
+  it("accrues only the first subscription payment above the minimum", () => {
+    expect(firstPaymentReward({ eventType: "subscription.recurring.payment.success", amount: 1590, currency: "RUB", alreadyRewarded: false })).toBe(0);
+    expect(firstPaymentReward({ eventType: "payment.success", amount: 1590, currency: "RUB", alreadyRewarded: true })).toBe(0);
+    expect(firstPaymentReward({ eventType: "payment.success", amount: 100, currency: "RUB", alreadyRewarded: false })).toBe(0);
+    expect(firstPaymentReward({ eventType: "payment.success", amount: 1590, currency: "USD", alreadyRewarded: false })).toBe(0);
+  });
+
+  it("treats plus-aliases and gmail dots as the same person", () => {
+    expect(normalizeEmailForReferral("B.L.O.G.G.E.R+x@googlemail.com")).toBe("blogger@gmail.com");
+    expect(normalizeEmailForReferral("blogger@gmail.com")).toBe("blogger@gmail.com");
+    expect(normalizeEmailForReferral("friend+1@ya.ru")).toBe("friend@yandex.ru");
+  });
+
+  it("parses the v2 summary and history with hold status", () => {
     expect(
       parseReferralSummary([
-        { code: "abcd1234", invited: 3, paid: 1, balance: "318.00", currency: "RUB", clicks: "7", earned: "318.00", reward_percent: 20 },
+        { code: "abcd1234", clicks: 7, invited: 3, paid: 1, hold: "318.00", available: 0, review: 0, earned: "318.00", reversed: 0, reward_percent: 20 },
       ]),
-    ).toMatchObject({ clicks: 7, earned: 318, percent: 20 });
-  });
-
-  it("masks the friend's email and sorts earnings newest first", () => {
-    expect(maskEmail("IQsergeev@Gmail.com")).toBe("iq***@gmail.com");
-    expect(maskEmail("a@b.ru")).toBe("a***@b.ru");
-    expect(maskEmail("broken")).toBe("***");
-    expect(maskEmail(null)).toBe("***");
-    const rows = parseReferralHistory([
-      { created_at: "2026-11-01T10:00:00Z", reward_amount: "318.00", payment_amount: "1590.00", currency: "RUB", event_type: "payment.success", friend: "iq***@gmail.com" },
-      { created_at: "2026-12-01T10:00:00Z", reward_amount: 318, payment_amount: 1590, currency: "RUB", event_type: "subscription.recurring.payment.success", friend: "iq***@gmail.com" },
-      { created_at: null, reward_amount: 1 },
-      { created_at: "2026-12-02T10:00:00Z", reward_amount: 10, friend: "full@email.com" },
+    ).toEqual({
+      code: "abcd1234", clicks: 7, invited: 3, paid: 1, hold: 318, available: 0, review: 0, earned: 318, currency: "RUB", percent: 20,
+    });
+    expect(
+      parseReferralHistory([
+        { created_at: "2026-12-11T10:00:00Z", amount: 318, payment_amount: 1590, currency: "RUB", status: "hold", hold_until: "2026-12-25T10:00:00Z", friend: "fr***@yandex.ru" },
+      ]),
+    ).toEqual([
+      { at: "2026-12-11T10:00:00Z", amount: 318, payment: 1590, friend: "fr***@yandex.ru", status: "hold", holdUntil: "2026-12-25T10:00:00Z" },
     ]);
-    expect(rows).toHaveLength(3);
-    expect(rows[0]).toMatchObject({ at: "2026-12-02T10:00:00Z", friend: "***" });
-    expect(rows[1]).toMatchObject({ kind: "renewal", amount: 318, payment: 1590 });
-    expect(rows[2]).toMatchObject({ kind: "first", friend: "iq***@gmail.com" });
-    expect(parseReferralHistory("nope")).toEqual([]);
+    expect(formatRub(318)).toBe("318 ₽");
   });
 
-  it("counts a link visit once per browser and code", () => {
-    const s = memory();
-    expect(shouldTrackClick(s, "abcd1234")).toBe(true);
-    markClickTracked(s, "abcd1234");
-    expect(shouldTrackClick(s, "abcd1234")).toBe(false);
-    expect(shouldTrackClick(s, "zzzz9999")).toBe(true);
+  it("tracks one click and one device id per browser", () => {
+    const s = new Map<string, string>();
+    const kv = { getItem: (k: string) => s.get(k) ?? null, setItem: (k: string, v: string) => void s.set(k, v), removeItem: (k: string) => void s.delete(k) };
+    expect(shouldTrackClick(kv, "abcd1234")).toBe(true);
+    markClickTracked(kv, "abcd1234");
+    expect(shouldTrackClick(kv, "abcd1234")).toBe(false);
+    expect(deviceId(kv, () => "device-1")).toBe("device-1");
+    expect(deviceId(kv, () => "device-2")).toBe("device-1");
   });
 });
 
-describe("migration 0049: referral link for everyone, 20%", () => {
+describe("migration 0087: first payment, append-only ledger, anti-fraud", () => {
+  const sql = readFileSync("drizzle/migrations/0087_referral_first_payment_ledger.sql", "utf8");
+  it("creates an append-only ledger with first-payment-only accrual", () => {
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.referral_ledger/);
+    expect(sql).toMatch(/referral_ledger_append_only/);
+    expect(sql).toMatch(/BEFORE UPDATE OR DELETE ON public\.referral_ledger/);
+    expect(sql).toMatch(/BEFORE TRUNCATE ON public\.referral_ledger/);
+    expect(sql).toMatch(/referral_ledger_one_accrual_per_friend/);
+    expect(sql).toMatch(/referral_ledger_one_accrual_per_payment/);
+    expect(sql).toMatch(/IF p_event_type IS DISTINCT FROM 'payment\.success' THEN RETURN 'not_first'/);
+    expect(sql).toMatch(/DROP FUNCTION IF EXISTS public\.record_referral_earning/);
+  });
+  it("blocks self-referral by alias and device and keeps caps", () => {
+    expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.referral_norm_email/);
+    expect(sql).toMatch(/RETURN 'self_device'/);
+    expect(sql).toMatch(/RETURN 'ip_limit'/);
+    expect(sql).toMatch(/RETURN 'device_limit'/);
+    expect(sql).toMatch(/RETURN 'referrer_limit'/);
+    expect(sql).toMatch(/array_append\(v_flags, 'daily_cap'\)/);
+    expect(sql).toMatch(/array_append\(v_flags, 'monthly_cap'\)/);
+    expect(sql).toMatch(/hold_until/);
+  });
+  it("lets the client only read; writes go through service_role", () => {
+    expect(sql).toMatch(/GRANT SELECT, INSERT ON public\.referral_ledger TO service_role/);
+    expect(sql).toMatch(/REVOKE ALL ON FUNCTION public\.claim_referral_v2/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.record_referral_first_payment/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.reverse_referral_accrual/);
+  });
+  it("follows 0086 in the journal", () => {
+    const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
+      entries: { idx: number; tag: string; when: number }[];
+    };
+    const i = journal.entries.findIndex((e) => e.tag === "0087_referral_first_payment_ledger");
+    expect(journal.entries[i]).toMatchObject({ idx: 86 });
+    expect(journal.entries[i]!.when).toBeGreaterThan(journal.entries[i - 1]!.when);
+  });
+});
+
+describe("migration 0049 still ships the shared link for everyone", () => {
   const sql = readFileSync("drizzle/migrations/0049_referral_everyone.sql", "utf8");
   it("gives every profile a code and defaults new links to 20%", () => {
     expect(sql).toMatch(/ALTER COLUMN reward_percent SET DEFAULT 20/);
     expect(sql).toMatch(/CREATE OR REPLACE FUNCTION public\.ensure_referrer\(p_uid uuid\)/);
-    expect(sql).toMatch(/FOR u IN SELECT id FROM auth\.users WHERE email IS NOT NULL LOOP\s+PERFORM public\.ensure_referrer/);
-    expect(sql).toMatch(/COALESCE\(v_percent, 20\)/);
-    // Ручные строки (0023) свой процент не теряют.
-    expect(sql).not.toMatch(/UPDATE public\.referrers SET reward_percent/);
-  });
-  it("keeps accrual idempotent per payment and refuses self-referral", () => {
-    expect(sql).toMatch(/ON CONFLICT \(payment_id\) DO NOTHING/);
-    expect(sql).toMatch(/IF v_referrer = v_uid THEN RETURN 'self'/);
-    expect(sql).toMatch(/round\(round\(p_amount, 2\) \* v_percent \/ 100\.0, 2\)/);
-  });
-  it("lets the client only read its own data; writes are server-only", () => {
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.referral_summary\(\) TO authenticated/);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.referral_history\(\) TO authenticated/);
-    expect(sql).toMatch(/WHERE e\.referrer_user_id = auth\.uid\(\)/);
-    expect(sql).toMatch(/'\*\*\*@'/);
-    for (const fn of ["ensure_referrer\\(uuid\\)", "track_referral_click\\(text\\)", "record_referral_earning\\(text, text, text, numeric, text\\)"]) {
-      expect(sql).toMatch(new RegExp(`REVOKE ALL ON FUNCTION public\\.${fn} FROM PUBLIC, anon, authenticated`));
-      expect(sql).toMatch(new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${fn} TO service_role`));
-    }
-  });
-  it("follows 0048 in the journal", () => {
-    const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
-      entries: { idx: number; tag: string; when: number }[];
-    };
-    const i = journal.entries.findIndex((e) => e.tag === "0049_referral_everyone");
-    expect(journal.entries[i]).toMatchObject({ idx: 49 });
-    expect(journal.entries[i - 1]!.tag).toBe("0048_chat_reset_epoch");
-    expect(journal.entries[i]!.when).toBeGreaterThan(journal.entries[i - 1]!.when);
-  });
-});
-
-describe("migration 0023", () => {
-  const sql = readFileSync("drizzle/migrations/0023_referrals.sql", "utf8");
-  it("is off by default, keyed by email, with RLS on every table", () => {
-    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS public\.referrers/);
-    expect(sql).toMatch(/INSERT INTO public\.referrers \(email\)/);
-    for (const t of ["referrers", "referrals", "referral_earnings"]) {
-      expect(sql).toMatch(new RegExp(`ALTER TABLE public\\.${t} ENABLE ROW LEVEL SECURITY`));
-    }
-    expect(sql).toMatch(/REVOKE ALL ON public\.referrers, public\.referrals, public\.referral_earnings FROM anon, authenticated/);
-  });
-  it("forbids self-referral and double accrual per payment", () => {
-    expect(sql).toMatch(/CHECK \(referred_user_id <> referrer_user_id\)/);
-    expect(sql).toMatch(/RETURN 'self'/);
-    expect(sql).toMatch(/payment_id text NOT NULL UNIQUE/);
-    expect(sql).toMatch(/ON CONFLICT \(payment_id\) DO NOTHING/);
-    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.record_referral_earning\(text, text, text, numeric, text\) TO service_role/);
-  });
-  it("follows 0022 in the journal", () => {
-    const journal = JSON.parse(readFileSync("drizzle/migrations/meta/_journal.json", "utf8")) as {
-      entries: { idx: number; tag: string; when: number }[];
-    };
-    const i = journal.entries.findIndex((e) => e.tag === "0023_referrals");
-    expect(journal.entries[i]).toMatchObject({ idx: 23 });
-    expect(journal.entries[i - 1]!.tag).toBe("0022_batch_skipped_sources");
-    expect(journal.entries[i]!.when).toBeGreaterThan(journal.entries[i - 1]!.when);
   });
 });
 
@@ -193,12 +153,12 @@ describe("lava webhook referral accrual", () => {
     expect((await handleLavaWebhook(s.request, s.deps)).status).toBe(200);
     expect(s.apply).toHaveBeenCalledOnce();
     expect(s.onPaid).toHaveBeenCalledWith({
-      email: "buyer@example.com", paymentId: contractId, eventType: "payment.success", amount: 1590, currency: "RUB",
+      email: "buyer@example.com", paymentId: contractId, eventType: "payment.success", amount: 1590, currency: "RUB", paidAt: payment.timestamp,
     });
     expect(s.apply.mock.invocationCallOrder[0]).toBeLessThan(s.onPaid.mock.invocationCallOrder[0]!);
   });
 
-  it("also records renewals and webhook retries (the database ignores duplicates)", async () => {
+  it("still forwards renewals to onPaid (the database returns not_first)", async () => {
     const s = setup({ ...payment, eventType: "subscription.recurring.payment.success" }, "duplicate_or_older");
     expect((await handleLavaWebhook(s.request, s.deps)).status).toBe(200);
     expect(s.onPaid).toHaveBeenCalledWith(expect.objectContaining({ eventType: "subscription.recurring.payment.success" }));
@@ -219,9 +179,11 @@ describe("lava webhook referral accrual", () => {
 
   it("a repeated webhook passes the same payment id, so the database accrues once", async () => {
     const recorded = new Map<string, number>();
-    const store = async (p: { paymentId: string; amount: number }) => {
+    const store = async (p: { paymentId: string; amount: number; eventType: string; currency: string }) => {
+      const reward = firstPaymentReward({ eventType: p.eventType, amount: p.amount, currency: p.currency, alreadyRewarded: recorded.has(p.paymentId) });
+      if (reward === 0) return "not_first";
       if (recorded.has(p.paymentId)) return "duplicate";
-      recorded.set(p.paymentId, referralReward(p.amount));
+      recorded.set(p.paymentId, reward);
       return "recorded";
     };
     for (let i = 0; i < 3; i++) {

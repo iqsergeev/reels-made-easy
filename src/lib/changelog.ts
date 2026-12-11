@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.403",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Пригласи друга»: тебе 20% с первой оплаты подписки друга (318 ₽ с 1590 ₽), с продлений начислений нет",
+        "Начисление 14 дней на удержании, потом становится доступным; видно переходы, регистрации, оплаты и статус каждого начисления",
+        "Защита от накруток: своя ссылка на себя, второй аккаунт и массовые регистрации не засчитываются, подозрительное уходит на проверку",
+      ],
+      en: [
+        "Invite a friend: you get 20% of your friend's first subscription payment (318 ₽ from 1590 ₽), renewals don't count",
+        "A reward is on hold for 14 days, then becomes available; you see visits, sign-ups, payments and the status of each reward",
+        "Fraud protection: your own link on yourself, second accounts and mass sign-ups don't count, suspicious ones go to review",
+      ],
+    },
+  },
+  {
     version: "1.402",
     date: "2026-12-11",
     bullets: {

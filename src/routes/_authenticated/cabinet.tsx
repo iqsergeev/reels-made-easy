@@ -105,7 +105,7 @@ import {
   type AutopilotReelTypeApi,
 } from "@/lib/autopilot-reel-type";
 import { VERIFY_PARAM, isEmailTokenShape } from "@/lib/email-verify-link";
-import { forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
+import { browserDeviceId, forgetRefCode, pendingRefCode } from "@/lib/referral-capture";
 import {
   parseConnectReturn,
   parseConnectSelect,
@@ -769,12 +769,12 @@ function CabinetPage() {
 
   /**
    * Пришёл по реферальной ссылке: привязываем новый аккаунт к коду (один раз).
-   * Пока миграции 0023 нет (unavailable) - код остаётся и попробуем при следующем входе.
+   * Пока миграции 0087 нет (unavailable) - код остаётся и попробуем при следующем входе.
    */
   useEffect(() => {
     const code = pendingRefCode();
     if (!code) return;
-    void claimRef({ data: { code } })
+    void claimRef({ data: { code, device: browserDeviceId() } })
       .then((res) => {
         if (res.status !== "unavailable") forgetRefCode();
       })

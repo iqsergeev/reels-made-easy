@@ -64,13 +64,18 @@ export function isAddonOffer(offer: string | null | undefined, addonOfferName: s
   return Boolean(a && b && a === b);
 }
 
-/** Успешная оплата (подписка, продление, доплата за аккаунт) - для начисления пригласившему (20%). */
+/**
+ * Успешная оплата подписки (проверена по счёту lava.top) - для начисления блогеру.
+ * Начисляется только первая оплата (payment.success); продления отсекает база.
+ */
 export type PaidEvent = {
   email: string;
   paymentId: string;
   eventType: "payment.success" | "subscription.recurring.payment.success";
   amount: number;
   currency: string;
+  /** Время оплаты из вебхука. */
+  paidAt: string;
 };
 
 /** Сумма из вебхука: число или строка с числом; иначе null (начисление пропускаем). */
@@ -91,7 +96,7 @@ type Dependencies = {
   /**
    * Доплата за аккаунт: ищет событие среди своих контрактов доплат. 'not_addon' - это не доплата,
    * событие идёт в основную подписку. Доплата никогда не трогает profiles.subscription_*;
-   * пригласившему с неё, как и с подписки, начисляется процент (onPaid).
+   * блогеру с доплаты ничего не начисляется (только первая оплата подписки).
    */
   applyAddon?: ((update: AddonUpdate) => Promise<string | null>) | undefined;
   /** Название оффера доплаты из app_settings.account_addon. */
@@ -177,7 +182,7 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
     if (update.p_status === "active" && amount !== null) {
       paid = {
         email: event.buyer.email, paymentId: event.contractId, eventType: event.eventType,
-        amount, currency: paidCurrency(event.currency),
+        amount, currency: paidCurrency(event.currency), paidAt: event.timestamp,
       };
     }
   }
@@ -187,11 +192,8 @@ export async function handleLavaWebhook(request: Request, deps: Dependencies): P
       if (addon.p_by_offer) return new Response("Addon storage unavailable", { status: 503 });
     } else {
       const addonResult = await deps.applyAddon(addon);
-      if (addonResult !== "not_addon") {
-        // Доплата за аккаунт - тоже оплата друга: 20% пригласившему, как и с подписки.
-        if (addonResult === "applied" || addonResult === "duplicate_or_older") await rewardReferrer(paid, deps);
-        return addonResponse(addonResult);
-      }
+      // Доплата за аккаунт - не первая оплата подписки: блогеру не начисляем.
+      if (addonResult !== "not_addon") return addonResponse(addonResult);
       // Оффер доплаты, но хранилища доплат нет - не трогаем подписку, lava.top повторит позже.
       if (addon.p_by_offer) return new Response("Addon storage unavailable", { status: 503 });
     }
