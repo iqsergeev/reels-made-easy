@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.414",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Лендинг, блок про автопилот: хуки и подложки теперь летят к машине xReels на одной линии."],
+      en: ["Landing, autopilot block: hooks and backgrounds now fly to the xReels machine along one line."],
+    },
+  },
+  {
     version: "1.413",
     date: "2026-12-11",
     bullets: {
