@@ -17,6 +17,41 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.393",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: на превью текста можно выбрать фон - без фона, полупрозрачная или плотная плашка - и выравнивание: слева, по центру или справа", "«Цех»: в готовом видео пока прежний вид текста, выбор виден на превью"],
+      en: ["Workshop: on the text preview you can pick the background - none, semi-transparent or solid plate - and alignment: left, center or right", "Workshop: the finished video still uses the previous text look; your choice shows on the preview"],
+    },
+  },
+  {
+    version: "1.392",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: если сборку нельзя начать (например, не пройдена «Распаковка»), ролик не застревает в «Производится», а возвращается к черновикам с понятной ошибкой"],
+      en: ["Workshop: if a build cannot start (for example, Unpacking is not done), the reel no longer sticks in «In production» and goes back to drafts with a clear error"],
+    },
+  },
+  {
+    version: "1.391",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Цех»: сборка не обрывается при перезагрузке страницы - после нажатия «Собрать» ролик находится в базе и доезжает до сборки сам, прогресс виден после обновления",
+        "«Цех»: если сборка зависла или не получилась, ролик помечается «Не собралось» с кнопкой «Собрать заново» - видео и текст не пропадают",
+      ],
+      en: [
+        "Workshop: a build no longer breaks when you reload the page - after you press Build the reel is saved and finishes on its own, progress is visible after a refresh",
+        "Workshop: a stuck or failed build is marked «Build failed» with a «Build again» button - your clip and text are kept",
+      ],
+    },
+  },
+  {
+    version: "1.394",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: тумблер «Сделать со всеми подложками» теперь стоит прямо под блоком подложек", "«Цех»: включённый режим «со всеми подложками» виден сразу, берутся все загруженные подложки"],
+      en: ["Workshop: the «Use all backings» toggle now sits right under the backings block", "Workshop: when «use all backings» is on it is clearly visible, and every uploaded backing is used"],
     version: "1.390",
     date: "2026-12-11",
     bullets: {

@@ -575,6 +575,20 @@
       "when": 1795034000081,
       "tag": "0081_api_key_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1795034000082,
+      "tag": "0082_workshop_resume",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795034000083,
+      "tag": "0083_workshop_text_style",
+      "breakpoints": true
     }
   ]
 }

@@ -218,7 +218,8 @@ describe("WorkshopDrafts", () => {
     expect(onMade).toHaveBeenCalledWith(["u/a.mp4"]);
     // Подтверждён один раз - дальше ролик собирается и сам уходит в «Библиотеку»: в «Цехе» его нет (1.305).
     await waitFor(() => expect(screen.queryByTestId("workshop-drafts-open")).toBeNull());
-    expect(screen.queryByTestId("workshop-reel")).toBeNull();
+    // 1.391: идущая сборка видна карточкой «Производится» (после перезагрузки её находят по базе).
+    expect(screen.getByTestId("workshop-reel").getAttribute("data-stage")).toBe("producing");
   });
 
   it("«Собрать» is disabled until a backing is ticked", async () => {
@@ -263,7 +264,8 @@ describe("WorkshopDrafts", () => {
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByTestId("workshop-drafts-open")).toBeNull());
-    expect(screen.queryByTestId("workshop-reel")).toBeNull();
+    // 1.391: идущая сборка видна карточкой «Производится» (после перезагрузки её находят по базе).
+    expect(screen.getByTestId("workshop-reel").getAttribute("data-stage")).toBe("producing");
   });
 
   it("a failed draft marks the «Черновики» button and is listed in the panel", async () => {
@@ -546,5 +548,76 @@ describe("WorkshopDrafts", () => {
     wrap(vi.fn(), vi.fn(), undefined, [], vi.fn(), { onBusyChange });
     await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(true));
     expect(onBusyChange).not.toHaveBeenLastCalledWith(false);
+  });
+  it("«Сделать со всеми подложками»: все загруженные подложки (больше 3) идут в одну «Собрать», хуки запрашиваются группами, заготовки добавляются частями", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.generateHookPreview.mockImplementation(async ({ data }: { data: { count: number } }) => ({
+      hooks: Array.from({ length: data.count }, (_, i) => `Хук ${Math.random().toString(36).slice(2, 7)} ${i}`),
+      codeWord: "ГАЙД",
+      source: "ai",
+    }));
+    api.addWorkshopDrafts.mockResolvedValue(builtFor(5));
+    api.fillWorkshopDrafts.mockResolvedValue(builtFor(5));
+    const five = [0, 1, 2, 3, 4].map((i) => ({ ...backing, path: `u/${i}.mp4`, name: `${i}.mp4` }));
+    wrap(vi.fn(), vi.fn(), undefined, five, vi.fn(), { useAllBackings: true, onUseAllBackings: vi.fn() });
+    const make = await screen.findByTestId("workshop-make");
+    expect(make.textContent).toContain("5");
+    expect(screen.getByTestId("workshop-use-all-status").textContent).toContain(
+      "в сборку пойдут все загруженные подложки - 5",
+    );
+    expect(screen.getByTestId("workshop-step-1").textContent).toContain("Все подложки: 5");
+    // Тумблер стоит под блоком подложек.
+    const slot = screen.getByTestId("slot");
+    const toggle = screen.getByTestId("workshop-use-all");
+    expect(slot.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(make);
+    await screen.findByTestId("workshop-hook-variants");
+    expect(api.generateHookPreview).toHaveBeenCalledTimes(2);
+    expect(api.generateHookPreview.mock.calls.map((c) => c[0].data.count)).toEqual([9, 6]);
+    for (let i = 0; i < 5; i++) expect(screen.getByTestId(`workshop-hook-backing-${i}`)).toBeTruthy();
+  });
+
+  it("«Сделать со всеми подложками»: больше 10 подложек - заготовки уходят на сервер частями по 10", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    api.generateHookPreview.mockImplementation(async ({ data }: { data: { count: number } }) => ({
+      hooks: Array.from({ length: data.count }, (_, i) => `Хук ${Math.random().toString(36).slice(2, 7)} ${i}`),
+      codeWord: "ГАЙД",
+      source: "ai",
+    }));
+    api.addWorkshopDrafts.mockResolvedValue(builtFor(12));
+    api.fillWorkshopDrafts.mockResolvedValue(builtFor(12));
+    const twelve = Array.from({ length: 12 }, (_, i) => ({ ...backing, path: `u/${i}.mp4`, name: `${i}.mp4` }));
+    wrap(vi.fn(), vi.fn(), undefined, twelve, vi.fn(), { useAllBackings: true, onUseAllBackings: vi.fn() });
+    const make = await screen.findByTestId("workshop-make");
+    expect(make.textContent).toContain("12");
+    fireEvent.click(make);
+    await screen.findByTestId("workshop-hook-variants");
+    fireEvent.click(screen.getByTestId("workshop-make"));
+    await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalledTimes(2));
+    expect(api.addWorkshopDrafts.mock.calls.map((c) => c[0].data.items.length)).toEqual([10, 2]);
+    const paths = api.addWorkshopDrafts.mock.calls.flatMap((c) => c[0].data.items.map((it: { path: string }) => it.path));
+    expect(paths).toEqual(twelve.map((b) => b.path));
+  });
+
+  it("без тумблера больше 3 отмеченных по-прежнему ограничены потолком партии", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    const five = [0, 1, 2, 3, 4].map((i) => ({ ...backing, path: `u/${i}.mp4`, name: `${i}.mp4` }));
+    wrap(vi.fn(), vi.fn(), undefined, five, vi.fn());
+    const make = await screen.findByTestId("workshop-make");
+    expect(make.textContent).toContain("3");
+    expect(screen.queryByTestId("workshop-use-all-status")).toBeNull();
+  });
+
+  it("«Сделать со всеми подложками» в демо: остаток демо ограничивает число роликов, это видно в подписи", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
+    const five = [0, 1, 2, 3, 4].map((i) => ({ ...backing, path: `u/${i}.mp4`, name: `${i}.mp4` }));
+    wrap(vi.fn(), vi.fn(), undefined, five, vi.fn(), {
+      useAllBackings: true,
+      onUseAllBackings: vi.fn(),
+      demoRemaining: 2,
+    });
+    const make = await screen.findByTestId("workshop-make");
+    expect(make.textContent).toContain("2");
+    expect(screen.getByTestId("workshop-use-all-status").textContent).toContain("2 из 5");
   });
 });

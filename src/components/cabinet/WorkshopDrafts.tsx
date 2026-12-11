@@ -49,6 +49,8 @@ import {
 } from "@/lib/workshop-drafts.functions";
 import {
   HOOK_VARIANTS_PER_BACKING,
+  WORKSHOP_ADD_MAX,
+  WORKSHOP_DRAFTS_MAX,
   draftReady,
   retargetCaption,
   splitHookVariants,
@@ -58,6 +60,7 @@ import {
 import { UPLOAD_MAX } from "@/lib/upload-limits";
 import type { CabinetBatch, CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { workshopReels } from "@/lib/workshop-stages";
+import { failedDrafts as failedDraftList, resumableDraftIds } from "@/lib/workshop-resume";
 import { Switch } from "@/components/ui/switch";
 import { BackingThumb } from "./BackingThumb";
 import {
@@ -68,6 +71,8 @@ import {
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
+import { TextStyleControls } from "./TextStyleControls";
+import { serializeTextStyle, type TextStyle, type TextStyleMode } from "@/lib/text-style";
 import { samplePreviewText } from "@/lib/podlozhka-project";
 import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
 
@@ -200,6 +205,8 @@ export function WorkshopDrafts({
   const [scenarioKit, setScenarioKit] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
+  /** Вид текста на ролике (фон и выравнивание) - свой для простого и сценарного режима; нет - прежний вид. */
+  const [textStyles, setTextStyles] = useState<Partial<Record<TextStyleMode, TextStyle>>>({});
 
   useEffect(() => {
     let alive = true;
@@ -282,7 +289,8 @@ export function WorkshopDrafts({
 
   const byPath = useMemo(() => new Map(backings.map((b) => [b.path, b])), [backings]);
   const shown = useMemo(() => visibleDrafts(drafts ?? [], Date.now()), [drafts]);
-  const pending = shown.filter((d) => d.status !== "built");
+  // Заготовки с пометкой «нажато Собрать» уже в пути: в «Производится», а не в «Текстах без сборки».
+  const pending = shown.filter((d) => d.status !== "built" && !d.buildRequested);
   const ready = pending.filter(draftReady);
 
   // «Повторить» из полосы сборки (1.172): сверяем статусы и собираем заготовки, которые не собрались.
@@ -341,6 +349,19 @@ export function WorkshopDrafts({
     }
   };
 
+  // После перезагрузки страницы цепочка «Собрать» оборвана, а заготовки уже в базе с пометкой «нажато Собрать»:
+  // довозим их до сборки сами (1.391). Пока идёт обычная цепочка в этой вкладке, не мешаем ей.
+  const resumedIds = useRef(new Set<string>());
+  useEffect(() => {
+    if (!drafts || making || building !== null || filling) return;
+    if (hasPendingFill && fillTries.current < 4) return;
+    const ids = resumableDraftIds(drafts).filter((id) => !resumedIds.current.has(id));
+    if (!ids.length) return;
+    for (const id of ids) resumedIds.current.add(id);
+    void runBuild(ids);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drafts, making, building, filling, hasPendingFill]);
+
   const registerFlush = useCallback((id: string, fn: (() => Promise<void>) | null) => {
     if (fn) flushers.current.set(id, fn);
     else flushers.current.delete(id);
@@ -366,10 +387,31 @@ export function WorkshopDrafts({
     if (ids.length) await runBuild(ids);
   };
 
+  /** Выбор вида текста для сервера; совпал с нынешним видом - поле не шлём, заготовка остаётся «как раньше». */
+  const textStyleField = (mode: TextStyleMode) => {
+    const textStyle = serializeTextStyle(textStyles[mode], mode);
+    return textStyle ? { textStyle } : {};
+  };
+
   const addDrafts = async (
-    picked: readonly ReachBacking[],
-    chosenHooks?: readonly string[],
+    all: readonly ReachBacking[],
+    allHooks?: readonly string[],
   ): Promise<MadeDrafts> => {
+    if (all.length > WORKSHOP_ADD_MAX) {
+      // Сервер принимает до WORKSHOP_ADD_MAX подложек за раз: «со всеми подложками» шлём частями.
+      let drafts: WorkshopDraft[] = [];
+      for (let from = 0; from < all.length; from += WORKSHOP_ADD_MAX) {
+        const part = await addDrafts(
+          all.slice(from, from + WORKSHOP_ADD_MAX),
+          allHooks ? allHooks.slice(from, from + WORKSHOP_ADD_MAX) : undefined,
+        );
+        if (part.error) return { error: part.error, drafts: part.drafts.length ? part.drafts : drafts };
+        drafts = part.drafts;
+      }
+      return { error: "", drafts };
+    }
+    const picked = all;
+    const chosenHooks = allHooks;
     const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
     let hooks: string[] = chosenHooks ? [...chosenHooks] : [];
     if (!hooks.length) {
@@ -396,12 +438,15 @@ export function WorkshopDrafts({
     }
     const res = await add({
       data: {
+        // Автопринятие: в базе остаётся пометка «нажато Собрать» - после перезагрузки сборка продолжится (1.391).
+        ...(autoAccept ? { buildRequested: true } : {}),
         items: picked.map((b, i) => ({
           path: b.path,
           name: b.name,
           size: b.size,
           contentType: b.contentType,
           hookText: hookForVideo(hooks[i] ?? ""),
+          ...textStyleField("simple"),
           // Слово, оффер и описание под тему ролика подберёт fillWorkshopDrafts сразу после добавления.
           caption: "",
           codeWord: "",
@@ -417,7 +462,18 @@ export function WorkshopDrafts({
     return { error: "", drafts: res.drafts };
   };
 
-  const addScenarioDrafts = async (picked: readonly ReachBacking[]): Promise<MadeDrafts> => {
+  const addScenarioDrafts = async (all: readonly ReachBacking[]): Promise<MadeDrafts> => {
+    if (all.length > WORKSHOP_ADD_MAX) {
+      // Сервер принимает до WORKSHOP_ADD_MAX подложек за раз: «со всеми подложками» шлём частями.
+      let drafts: WorkshopDraft[] = [];
+      for (let from = 0; from < all.length; from += WORKSHOP_ADD_MAX) {
+        const part = await addScenarioDrafts(all.slice(from, from + WORKSHOP_ADD_MAX));
+        if (part.error) return { error: part.error, drafts: part.drafts.length ? part.drafts : drafts };
+        drafts = part.drafts;
+      }
+      return { error: "", drafts };
+    }
+    const picked = all;
     const res = await makeScenario({
       data: {
         items: picked.map((b) => ({
@@ -427,6 +483,8 @@ export function WorkshopDrafts({
           contentType: b.contentType,
         })),
         brief: scenarioBriefInput(brief, lang),
+        ...(autoAccept ? { buildRequested: true } : {}),
+        ...textStyleField("scenario"),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
           ? { allowUnbound: true }
           : {}),
@@ -492,25 +550,32 @@ export function WorkshopDrafts({
       const readyChoices = choicesMatch(hookChoices, picked);
       if (!readyChoices) {
         const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
-        const res = await generate({
-          data: {
-            niche: brief.niche || null,
-            nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
-            codeWord: codeWord || "",
-            product: brief.product.slice(0, 200),
-            audience: brief.audience.slice(0, 200),
-            tone: brief.tone,
-            notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-            about: brief.about.slice(0, 600),
-            lang,
-            count: picked.length * HOOK_VARIANTS_PER_BACKING,
-          },
-        });
-        if ("unpackRequired" in res && res.unpackRequired) {
-          setMakeError(res.error);
-          return;
+        // Генератор хуков отдаёт до 10 текстов за раз, поэтому больше 3 подложек (по 3 варианта)
+        // запрашиваем группами: так «со всеми подложками» получает варианты для каждой.
+        const perRequest = Math.max(1, Math.floor(10 / HOOK_VARIANTS_PER_BACKING));
+        const groups: string[][] = [];
+        for (let from = 0; from < picked.length; from += perRequest) {
+          const size = Math.min(perRequest, picked.length - from);
+          const res = await generate({
+            data: {
+              niche: brief.niche || null,
+              nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+              codeWord: codeWord || "",
+              product: brief.product.slice(0, 200),
+              audience: brief.audience.slice(0, 200),
+              tone: brief.tone,
+              notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+              about: brief.about.slice(0, 600),
+              lang,
+              count: size * HOOK_VARIANTS_PER_BACKING,
+            },
+          });
+          if ("unpackRequired" in res && res.unpackRequired) {
+            setMakeError(res.error);
+            return;
+          }
+          groups.push(...splitHookVariants(res.hooks, size));
         }
-        const groups = splitHookVariants(res.hooks, picked.length);
         if (groups.every((g) => g.length === 0)) {
           setMakeError(w.generateError);
           return;
@@ -549,8 +614,11 @@ export function WorkshopDrafts({
   const scenarioPicked = scenarioOn && scenarioAvailable;
   // Сколько роликов можно собрать за раз: отмеченные видео, потолок партии (UPLOAD_MAX) и остаток демо
   // (но не меньше одного, чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
+  // «Сделать со всеми подложками»: потолок партии не действует, берём все загруженные
+  // (до WORKSHOP_DRAFTS_MAX - столько несобранных заготовок держит «Цех»), остаток демо учитываем как раньше.
+  const perRunMax = useAllBackings ? WORKSHOP_DRAFTS_MAX : UPLOAD_MAX;
   const maxCount = selected.length
-    ? Math.max(1, Math.min(selected.length, UPLOAD_MAX, demoRemaining ?? UPLOAD_MAX))
+    ? Math.max(1, Math.min(selected.length, perRunMax, demoRemaining ?? perRunMax))
     : 0;
   const buildCount = maxCount ? Math.min(Math.max(1, wantedCount ?? maxCount), maxCount) : 0;
   const pickedCount = buildCount;
@@ -562,15 +630,22 @@ export function WorkshopDrafts({
     setHookChoices(null);
   }, [pickedKey, scenarioPicked]);
   const failedDrafts = pending.some((d) => d.failed);
-  // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): дальше ролик собирается и сам уходит
-  // в «Мой контент» (0072 ставит approved_at), поэтому в «Цехе» сборку подтверждённых не показываем.
+  // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): готовый ролик сам уходит в «Мой контент».
+  // Идущую сборку (очередь, монтаж, «пишу описание») показываем карточкой «Производится» (1.391): после перезагрузки
+  // страница находит её по базе, а не по памяти вкладки, и человек видит, что ролик собирается.
   const reels = useMemo(
-    () =>
-      workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }).filter(
-        (r) => r.stage !== "producing",
-      ),
+    () => workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }),
     [drafts, batches, items, justApproved],
   );
+  // Не собралось (сбой воркера, оборванная сборка): карточка с «Собрать заново» - она в базе и переживает перезагрузку.
+  const failedReels = useMemo(() => failedDraftList(shown), [shown]);
+  // Подложка, у которой заготовка уже записана и показана «Производится», вторую карточку «Пишу текст» не получает.
+  const pendingCards = useMemo(() => {
+    const covered = new Set(
+      reels.flatMap((r) => (r.stage === "producing" && r.draft ? [r.draft.path] : [])),
+    );
+    return pendingPicks.filter((b) => !covered.has(b.path));
+  }, [pendingPicks, reels]);
   const approveOne: WorkshopApprove | undefined = onApprove
     ? async (id) => {
         const res = await onApprove(id);
@@ -629,25 +704,17 @@ export function WorkshopDrafts({
           title={f.step1Title}
           done={selected.length > 0}
           testId="workshop-step-1"
-          aside={selected.length > 0 ? f.selected(selected.length) : undefined}
+          aside={
+            selected.length > 0
+              ? useAllBackings
+                ? f.allBackingsAside(selected.length)
+                : f.selected(selected.length)
+              : undefined
+          }
         >
           <p className="text-sm text-muted-foreground">
             {useAllBackings ? f.useAllBackingsHint : f.step1Hint}
           </p>
-          {onUseAllBackings ? (
-            <label
-              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
-              data-testid="workshop-use-all"
-            >
-              <Switch
-                checked={useAllBackings}
-                onCheckedChange={onUseAllBackings}
-                aria-label={f.useAllBackings}
-                className="data-[state=checked]:bg-brand"
-              />
-              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
-            </label>
-          ) : null}
           {unbuilt.length > 0 && (
             <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <Button
@@ -686,6 +753,35 @@ export function WorkshopDrafts({
             </div>
           )}
           <div className="mt-3 min-w-0">{backingsSlot}</div>
+          {/* Тумблер «Сделать со всеми подложками» - под блоком подложек. */}
+          {onUseAllBackings ? (
+            <label
+              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
+              data-testid="workshop-use-all"
+            >
+              <Switch
+                checked={useAllBackings}
+                onCheckedChange={onUseAllBackings}
+                aria-label={f.useAllBackings}
+                className="data-[state=checked]:bg-brand"
+              />
+              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
+            </label>
+          ) : null}
+          {useAllBackings && selected.length > 0 ? (
+            <p
+              className="mt-2 flex min-w-0 items-start gap-1.5 text-sm font-medium text-brand"
+              data-testid="workshop-use-all-status"
+              role="status"
+            >
+              <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                {buildCount < selected.length
+                  ? f.allBackingsLimited(buildCount, selected.length)
+                  : f.allBackingsStatus(selected.length)}
+              </span>
+            </p>
+          ) : null}
         </StepCard>
 
         <StepCard n={2} title={f.step2Title} done={selected.length > 0} testId="workshop-step-2">
@@ -711,6 +807,22 @@ export function WorkshopDrafts({
                       ? f.typeScenarioLater
                       : f.typeHooksHint}
               </p>
+              <TextStyleControls
+                mode={scenarioPicked ? "scenario" : "simple"}
+                value={textStyles[scenarioPicked ? "scenario" : "simple"]}
+                onChange={(next) =>
+                  setTextStyles((cur) => ({ ...cur, [scenarioPicked ? "scenario" : "simple"]: next }))
+                }
+                disabled={making}
+                labels={{
+                  title: f.textStyleTitle,
+                  backgroundAria: f.textBackgroundAria,
+                  alignAria: f.textAlignAria,
+                  background: { none: f.textBgNone, semi: f.textBgSemi, solid: f.textBgSolid },
+                  align: { left: f.textAlignLeft, center: f.textAlignCenter, right: f.textAlignRight },
+                  pendingNote: f.textStylePending,
+                }}
+              />
           {scenarioUnpacked && scenarioDraft && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
@@ -781,6 +893,7 @@ export function WorkshopDrafts({
                 posterUrl={selected[0]?.posterUrl ?? selected[0]?.fallbackPosterUrl}
                 text={previewText}
                 mode={scenarioPicked ? "scenario" : "simple"}
+                textStyle={textStyles[scenarioPicked ? "scenario" : "simple"]}
                 emptyLabel={f.previewEmpty}
                 testId="workshop-live-preview"
               />
@@ -953,7 +1066,10 @@ export function WorkshopDrafts({
           )}
           <WorkshopReelsList
             reels={reels}
-            pending={pendingPicks}
+            pending={pendingCards}
+            failed={failedReels}
+            onRebuild={building !== null || making ? undefined : (id) => void buildOne(id)}
+            rebuildBusy={building}
             backings={byPath}
             onApprove={approveOne}
             onSaveCaption={onSaveCaption}

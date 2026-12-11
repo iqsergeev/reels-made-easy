@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { mediaPathKey } from "@/lib/saved-video";
-import { CheckCircle2, Clock, Film, Library, LoaderCircle, Play } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Film, Library, LoaderCircle, Play, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,6 +10,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { ReachBacking } from "@/lib/reach-section.functions";
 import { CAPTION_MAX, calendarEditBlock } from "@/lib/calendar-caption";
 import { hookForVideo } from "@/lib/hook-text";
+import type { WorkshopDraft } from "@/lib/workshop-drafts";
 import { HookStatText } from "./HookStatText";
 import {
   stageCounts,
@@ -81,8 +82,17 @@ export function WorkshopReelsList({
   onSaveCaption,
   captionEditable = true,
   onOpenLibrary,
+  failed = [],
+  onRebuild,
+  rebuildBusy = null,
 }: {
   reels: readonly Reel[];
+  /** Не собралось: заготовки с пометкой сбоя. Из базы, поэтому видны и после перезагрузки. */
+  failed?: readonly WorkshopDraft[];
+  /** «Собрать заново» у карточки сбоя. Без него (идёт другая сборка) кнопка неактивна. */
+  onRebuild?: ((id: string) => void) | undefined;
+  /** id заготовок, которые прямо сейчас уходят в сборку. */
+  rebuildBusy?: readonly string[] | null;
   /** Подложки, для которых прямо сейчас пишутся тексты (ещё до сборки). */
   pending?: readonly ReachBacking[];
   backings: ReadonlyMap<string, ReachBacking>;
@@ -102,9 +112,12 @@ export function WorkshopReelsList({
   const shownReels =
     filter === "all" ? reels : reels.filter((r) => reelIsScenario(r) === (filter === "scenario"));
   const shownPending = filter === "all" ? pending : [];
+  const shownFailed = failed.filter(
+    (d) => filter === "all" || (d.style === "scenario") === (filter === "scenario"),
+  );
   const counts = stageCounts(reels);
   counts.producing += pending.length;
-  const total = reels.length + pending.length;
+  const total = reels.length + pending.length + failed.length;
 
   // Общая кнопка «Подтвердить все»: каждая карточка сама знает свою правку описания, поэтому
   // кнопка просит карточки подтвердить себя по очереди (описание сохраняется перед подтверждением).
@@ -155,6 +168,14 @@ export function WorkshopReelsList({
                     <span className="font-semibold text-foreground">{counts[stage]}</span>
                   </li>
                 ) : null,
+              )}
+              {failed.length > 0 && (
+                <li
+                  className="rounded-full border border-destructive/40 bg-card px-2.5 py-1 text-destructive"
+                  data-testid="workshop-count-failed"
+                >
+                  {f.failedCard.count}: <span className="font-semibold">{failed.length}</span>
+                </li>
               )}
             </ul>
           )}
@@ -224,7 +245,7 @@ export function WorkshopReelsList({
         </div>
       )}
 
-      {total === 0 ? null : shownReels.length + shownPending.length === 0 ? (
+      {total === 0 ? null : shownReels.length + shownPending.length + shownFailed.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground" data-testid="workshop-style-empty">
           {f.filterEmpty}
         </p>
@@ -238,6 +259,16 @@ export function WorkshopReelsList({
               data-stage="producing"
             >
               <ProducingCard backing={b} hook="" step="writing" />
+            </li>
+          ))}
+          {shownFailed.map((d) => (
+            <li key={`failed-${d.id}`} className="min-w-0" data-testid="workshop-reel" data-stage="failed">
+              <FailedCard
+                draft={d}
+                backing={backings.get(d.path)}
+                onRebuild={onRebuild}
+                busy={Boolean(rebuildBusy?.includes(d.id))}
+              />
             </li>
           ))}
           {shownReels.map((r) => (
@@ -266,6 +297,69 @@ export function WorkshopReelsList({
         </ul>
       )}
     </section>
+  );
+}
+
+function FailedCard({
+  draft,
+  backing,
+  onRebuild,
+  busy,
+}: {
+  draft: WorkshopDraft;
+  backing: ReachBacking | undefined;
+  onRebuild: ((id: string) => void) | undefined;
+  busy: boolean;
+}) {
+  const f = useT().workshopFlow;
+  const scenario = draft.style === "scenario";
+  const text = scenario ? (draft.hookText.split(/\n\s*\n/)[0] ?? "") : hookForVideo(draft.hookText);
+  return (
+    <div
+      className="flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-destructive/40 bg-card"
+      data-testid="workshop-failed-card"
+    >
+      <div className="relative aspect-[9/16] w-full overflow-hidden bg-muted">
+        {backing ? (
+          <BackingThumb backing={backing} className="opacity-60" />
+        ) : (
+          <span className="flex size-full items-center justify-center text-muted-foreground">
+            <Film className="size-8" aria-hidden="true" />
+          </span>
+        )}
+        <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)]">
+          <span className="inline-flex max-w-full items-start gap-1 rounded-xl bg-destructive px-2 py-1 text-left text-[11px] font-semibold leading-tight text-destructive-foreground">
+            <AlertCircle className="mt-px size-3 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{f.failedCard.badge}</span>
+          </span>
+        </span>
+        {text && (
+          <span className="absolute inset-x-2 top-1/2 line-clamp-4 -translate-y-1/2 overflow-hidden rounded-md bg-black/55 p-1.5 text-center text-[11px] font-semibold leading-tight text-white">
+            {scenario ? text : <HookStatText text={text} />}
+          </span>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-end gap-2 p-3">
+        <p role="alert" className="min-w-0 text-[13px] leading-snug text-muted-foreground">
+          {f.failedCard.hint}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full min-w-0 gap-2 rounded-xl"
+          disabled={!onRebuild || busy}
+          onClick={() => onRebuild?.(draft.id)}
+          data-testid="workshop-rebuild"
+        >
+          {busy ? (
+            <LoaderCircle className="animate-spin" aria-hidden="true" />
+          ) : (
+            <RotateCcw aria-hidden="true" />
+          )}{" "}
+          {busy ? f.failedCard.rebuilding : f.failedCard.rebuild}
+        </Button>
+      </div>
+    </div>
   );
 }
 

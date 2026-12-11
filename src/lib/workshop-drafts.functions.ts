@@ -27,11 +27,30 @@ import {
   type WorkshopDraft,
   type WorkshopDraftRow,
 } from "./workshop-drafts";
+import { isStaleBuildingWithoutBatch, isStaleRequest } from "./workshop-resume";
 import { cleanScenarioText } from "./scenario-samples";
 import { optionalCodeWord } from "./hook-text";
+import { serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
 
 const COLUMNS =
-  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
+  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style, text_style";
+/** С полем «нажато Собрать» (0082): до миграции его нет, тогда читаем COLUMNS. */
+const COLUMNS_RESUME = `${COLUMNS}, build_requested_at`;
+/** Без text_style (0083): если миграция вида текста ещё не применена, читаем без него. */
+const COLUMNS_NO_TEXT_STYLE = COLUMNS.replace(", text_style", "");
+const COLUMNS_RESUME_NO_TEXT_STYLE = `${COLUMNS_NO_TEXT_STYLE}, build_requested_at`;
+
+function missingTextStyleColumn(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  return Boolean(error) && /text_style/i.test(error?.message ?? "");
+}
+
+function missingResumeColumn(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  return Boolean(error) && /build_requested_at|processing_started_at/i.test(error?.message ?? "");
+}
 
 const ID = z.string().uuid();
 
@@ -59,14 +78,39 @@ async function admin(): Promise<SupabaseClient> {
 export type WorkshopListResult =
   { ok: true; drafts: WorkshopDraft[] } | { ok: false; error: "load" | "not_ready" };
 
-/** Сверяет заготовки «в сборке» с партиями: готово - built, сбой или партии нет - снова draft. */
+/**
+ * Сверяет заготовки с тем, что реально происходит (1.391):
+ * - «в сборке»: партия готова - built; сбой, нет партии или воркер потерял партию - снова draft с пометкой сбоя;
+ * - «Собрать» нажато (build_requested_at), а в очередь заготовка за полчаса так и не ушла - сбой с кнопкой «Собрать заново».
+ */
 async function syncBuilding(
   db: SupabaseClient,
   userId: string,
   rows: WorkshopDraftRow[],
 ): Promise<WorkshopDraftRow[]> {
-  const building = rows.filter((r) => r.status === "building");
-  if (!building.length) return rows;
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const next = [...rows];
+
+  // Просьба «Собрать» зависла: страница не вернулась довести её. Не оставляем «Производится» навсегда.
+  for (const [i, row] of next.entries()) {
+    if (row.status !== "draft" || !row.build_requested_at) continue;
+    if (!isStaleRequest(row.build_requested_at, nowMs)) continue;
+    const patch = { build_requested_at: null, last_error: "build_failed", updated_at: now };
+    const { error } = await db
+      .from("workshop_drafts")
+      .update(patch)
+      .eq("id", row.id)
+      .eq("user_id", userId)
+      .eq("status", "draft")
+      .not("build_requested_at", "is", null);
+    if (!error) next[i] = { ...row, ...patch } as WorkshopDraftRow;
+  }
+
+  const building = next.filter((r) => r.status === "building");
+  if (!building.length) return next;
+  // Партию, которую воркер взял и не закрыл, помечаем сбоем до сверки: заготовки не застрянут «в монтаже».
+  await import("./stale-batches.server").then((m) => m.failStaleBatches(userId, nowMs));
   const ids = [
     ...new Set(building.map((r) => r.batch_id).filter((id): id is string => Boolean(id))),
   ];
@@ -77,16 +121,14 @@ async function syncBuilding(
       .select("id, status")
       .eq("user_id", userId)
       .in("id", ids);
-    if (error) return rows;
+    if (error) return next;
     for (const b of (data ?? []) as { id: string; status: string }[])
       statusById.set(b.id, b.status);
   }
-  const now = new Date().toISOString();
-  const next = [...rows];
   for (const [i, row] of next.entries()) {
     if (row.status !== "building") continue;
     // Партию ещё записывают (batch_id появится через секунду) - не трогаем свежие.
-    if (!row.batch_id && Date.now() - Date.parse(row.updated_at ?? row.created_at) < 10 * 60 * 1000)
+    if (!row.batch_id && !isStaleBuildingWithoutBatch(row.updated_at, row.created_at, nowMs))
       continue;
     const outcome = draftAfterBatch(row.batch_id ? statusById.get(row.batch_id) : null);
     if (outcome === "building") continue;
@@ -107,15 +149,24 @@ async function syncBuilding(
 
 async function loadDrafts(db: SupabaseClient, userId: string): Promise<WorkshopListResult> {
   const since = new Date(Date.now() - WORKSHOP_BUILT_SHOW_MS).toISOString();
-  const { data, error } = await db
-    .from("workshop_drafts")
-    .select(COLUMNS)
-    .eq("user_id", userId)
-    .or(`status.neq.built,built_at.gte.${since}`)
-    .order("created_at", { ascending: false })
-    .limit(WORKSHOP_DRAFTS_MAX + 40);
+  const read = (columns: string) =>
+    db
+      .from("workshop_drafts")
+      .select(columns)
+      .eq("user_id", userId)
+      .or(`status.neq.built,built_at.gte.${since}`)
+      .order("created_at", { ascending: false })
+      .limit(WORKSHOP_DRAFTS_MAX + 40);
+  let { data, error } = await read(COLUMNS_RESUME);
+  // До миграции 0082 поля «нажато Собрать» нет: читаем как раньше.
+  if (error && missingResumeColumn(error)) ({ data, error } = await read(COLUMNS));
+  // До миграции 0083 поля «вид текста» нет: читаем без него, вид прежний.
+  if (error && missingTextStyleColumn(error)) {
+    ({ data, error } = await read(COLUMNS_RESUME_NO_TEXT_STYLE));
+    if (error && missingResumeColumn(error)) ({ data, error } = await read(COLUMNS_NO_TEXT_STYLE));
+  }
   if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
-  const rows = await syncBuilding(db, userId, (data ?? []) as WorkshopDraftRow[]);
+  const rows = await syncBuilding(db, userId, (data ?? []) as unknown as WorkshopDraftRow[]);
   return { ok: true, drafts: rows.map(draftFromRow) };
 }
 
@@ -153,10 +204,14 @@ const addSchema = z.object({
         caption: z.string().max(4400).default(""),
         codeWord: z.string().max(60).default(""),
         reward: z.string().max(200).default(""),
+        /** Фон и выравнивание текста; нет - прежний вид. */
+        textStyle: textStyleSchema.optional(),
       }),
     )
     .min(1)
     .max(WORKSHOP_ADD_MAX),
+  /** «Собрать» с автопринятием: заготовки уйдут в сборку сами, даже если страницу перезагрузят (0082). */
+  buildRequested: z.boolean().optional(),
 });
 
 export type WorkshopMutationResult =
@@ -199,8 +254,14 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       hook_text: cleanHookText(it.hookText),
       caption: cleanCaption(it.caption),
       ...cleanDraftPatch({ codeWord: it.codeWord, reward: it.reward }),
+      ...textStyleColumn(it.textStyle, "simple"),
     }));
-    const { error } = await db.from("workshop_drafts").insert(rows);
+    const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
+    let { error } = await db
+      .from("workshop_drafts")
+      .insert(rows.map((r) => ({ ...r, ...requested })));
+    // До миграции 0082 поля нет: добавляем как раньше, без пометки.
+    if (error && missingResumeColumn(error)) ({ error } = await db.from("workshop_drafts").insert(rows));
     if (error) {
       console.error("workshop drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
@@ -307,19 +368,43 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     const userId = context.userId;
     const { requireUnpack } = await import("./unpack.server");
     const blocked = await requireUnpack(userId, data.lang);
-    if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
+    if (blocked) {
+      // Без «Распаковки» заготовки не соберутся: пометка «нажато Собрать» не должна держать их в «Производится».
+      const { error: clearError } = await (await admin())
+        .from("workshop_drafts")
+        .update({ build_requested_at: null })
+        .eq("user_id", userId)
+        .eq("status", "draft")
+        .in("id", [...new Set(data.ids)]);
+      if (clearError && !missingResumeColumn(clearError)) console.error("workshop requested clear failed");
+      return { ok: false, error: blocked.error, unpackRequired: true };
+    }
 
     const db = await admin();
     const now = () => new Date().toISOString();
     // Захватываем заготовки: draft -> building одним запросом, повторное нажатие их уже не возьмёт.
-    const { data: claimed, error: claimError } = await db
-      .from("workshop_drafts")
-      .update({ status: "building", last_error: null, updated_at: now() })
-      .eq("user_id", userId)
-      .eq("status", "draft")
-      .in("id", [...new Set(data.ids)])
-      .neq("hook_text", "")
-      .select(COLUMNS);
+    const claim = (patch: Record<string, unknown>) =>
+      db
+        .from("workshop_drafts")
+        .update(patch)
+        .eq("user_id", userId)
+        .eq("status", "draft")
+        .in("id", [...new Set(data.ids)])
+        .neq("hook_text", "")
+        .select(COLUMNS);
+    // Заготовку взяли в сборку - пометка «нажато Собрать» больше не нужна (0082).
+    let { data: claimed, error: claimError } = await claim({
+      status: "building",
+      last_error: null,
+      updated_at: now(),
+      build_requested_at: null,
+    });
+    if (claimError && missingResumeColumn(claimError))
+      ({ data: claimed, error: claimError } = await claim({
+        status: "building",
+        last_error: null,
+        updated_at: now(),
+      }));
     if (claimError) return { ok: false, error: "Не удалось начать сборку. Попробуй ещё раз." };
     const rows = (claimed ?? []) as WorkshopDraftRow[];
     if (!rows.length)
@@ -330,11 +415,11 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
 
     const release = async (ids: string[], lastError: string | null) => {
       if (!ids.length) return;
-      await db
-        .from("workshop_drafts")
-        .update({ status: "draft", batch_id: null, last_error: lastError, updated_at: now() })
-        .eq("user_id", userId)
-        .in("id", ids);
+      const back = (patch: Record<string, unknown>) =>
+        db.from("workshop_drafts").update(patch).eq("user_id", userId).in("id", ids);
+      const base = { status: "draft", batch_id: null, last_error: lastError, updated_at: now() };
+      const { error } = await back({ ...base, build_requested_at: null });
+      if (error && missingResumeColumn(error)) await back(base);
     };
 
     const { queueRegularReelBatch } = await import("./reel-batches.functions");
@@ -365,6 +450,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
               hookText: cleanScenarioText(r.hook_text),
               scenarioCaption: cleanCaption(r.caption),
               videoOptions: optionsFor(r.id),
+              textStyle: serializeTextStyle(r.text_style, "scenario"),
             };
           }
           const word = r.code_word ?? "";
@@ -380,6 +466,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
             ...(word && reward ? { codeWordReward: reward } : {}),
             ...(caption ? { postCaption: caption } : {}),
             videoOptions: optionsFor(r.id),
+            textStyle: serializeTextStyle(r.text_style, "simple"),
           };
         }),
       });

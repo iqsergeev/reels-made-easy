@@ -465,3 +465,25 @@ describe("GalleryHooksStep («Ролики с заголовками»)", () => 
     expect(onEnable).not.toHaveBeenCalled();
   });
 });
+
+describe("SharedBackingsView: тумблер «Сделать со всеми подложками» включён", () => {
+  it("свёрнутый блок: заголовок «Используются все подложки: N»", () => {
+    renderBlock({ backings: [b, a], selectedPaths: [b.path, a.path], useAll: true }, { expand: false });
+    expect(screen.getByText("Используются все подложки: 2")).toBeTruthy();
+    expect(screen.queryByText("Подложки для видео: 2")).toBeNull();
+  });
+
+  it("раскрытый блок: «Отмечены все», все галочки стоят и ручной выбор закрыт", () => {
+    const props = renderBlock({ backings: [b, a], selectedPaths: [b.path, a.path], useAll: true });
+    expect(screen.getByText("Используются все подложки: 2")).toBeTruthy();
+    expect(screen.getByText("Отмечены все")).toBeTruthy();
+    const picks = screen.getAllByRole("button", { name: /включено «Сделать со всеми подложками»/ });
+    expect(picks).toHaveLength(2);
+    for (const pick of picks) {
+      expect(pick.getAttribute("aria-pressed")).toBe("true");
+      expect(pick.getAttribute("aria-disabled")).toBe("true");
+      fireEvent.click(pick);
+    }
+    expect(props.onToggle).not.toHaveBeenCalled();
+  });
+});

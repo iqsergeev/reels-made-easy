@@ -19,6 +19,7 @@ import {
 } from "./workshop-drafts";
 import { joinScenarioText, SCENARIO_SAMPLES_MIN } from "./scenario-samples";
 import { kitCaption, kitComplete } from "./author-unpack";
+import { textStyleColumn, textStyleSchema } from "./text-style";
 
 const briefSchema = z.object({
   niche: z.enum(NICHE_IDS).nullable(),
@@ -33,7 +34,7 @@ const briefSchema = z.object({
 type BriefInput = z.infer<typeof briefSchema>;
 
 const DRAFT_COLUMNS =
-  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
+  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style, text_style";
 
 async function admin(): Promise<SupabaseClient> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -165,6 +166,9 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
         items: z.array(itemSchema).min(1).max(WORKSHOP_ADD_MAX),
         brief: briefSchema,
         allowUnbound: z.boolean().optional(),
+        /** Автопринятие: заготовки уйдут в сборку сами, даже если страницу перезагрузят (0082). */
+        buildRequested: z.boolean().optional(),
+        textStyle: textStyleSchema.optional(),
       })
       .parse(d),
   )
@@ -240,9 +244,16 @@ export const makeScenarioDrafts = createServerFn({ method: "POST" })
       code_word_reward: "",
       reel_style: "scenario",
       autofill_done: true,
+      ...textStyleColumn(data.textStyle, "scenario"),
       };
     });
-    const { error } = await db.from("workshop_drafts").insert(rows);
+    const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
+    let { error } = await db
+      .from("workshop_drafts")
+      .insert(rows.map((r) => ({ ...r, ...requested })));
+    // До миграции 0082 поля «нажато Собрать» нет: добавляем как раньше.
+    if (error && /build_requested_at/i.test(error.message ?? ""))
+      ({ error } = await db.from("workshop_drafts").insert(rows));
     if (error) {
       console.error("scenario drafts insert failed", error.message);
       return { ok: false, error: "Не удалось добавить заготовки. Попробуй ещё раз." };
