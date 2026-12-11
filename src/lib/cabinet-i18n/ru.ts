@@ -1218,6 +1218,9 @@ export const ru = {
     loadError: "Не удалось загрузить подложки.",
     retry: "Повторить",
     countLine: (n: number) => `Подложки для видео: ${n}`,
+    allInUse: (n: number) => `Используются все подложки: ${n}`,
+    allSelected: "Отмечены все",
+    pickLocked: (name: string) => `Подложка ${name} используется: включено «Сделать со всеми подложками»`,
     interrupted: (names: string) =>
       `Загрузка не завершилась, страница перезагрузилась: ${names}. Загрузи видео ещё раз.`,
     interruptedDismiss: "Скрыть",
@@ -2162,6 +2165,10 @@ export const ru = {
     step1Hint: "Выбери видео, где ты в кадре, - из него соберём ролик.",
     useAllBackings: "Сделать со всеми подложками",
     useAllBackingsHint: "OKI соберёт ролики сразу со всех загруженных подложек, без ручного выбора.",
+    allBackingsAside: (n: number) => `Все подложки: ${n}`,
+    allBackingsStatus: (n: number) => `Включено: в сборку пойдут все загруженные подложки - ${n}.`,
+    allBackingsLimited: (k: number, n: number) =>
+      `Включено: сейчас в сборку пойдут ${k} из ${n} подложек - больше за один раз не получится. Остальные собери следующим запуском.`,
     selected: (n: number) => `Выбрано: ${n}`,
     step2Title: "Собери",
     modeSimple: "Простой",

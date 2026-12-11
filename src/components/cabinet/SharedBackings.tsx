@@ -436,6 +436,8 @@ type ViewProps = {
   onUploadMore?: (() => void) | undefined;
   autopilot?: (AutopilotPanelState & { onOpen: () => void }) | undefined;
   hideUpload?: boolean | undefined;
+  /** Тумблер «Сделать со всеми подложками» включён: все подложки отмечены, ручной выбор закрыт. */
+  useAll?: boolean | undefined;
 };
 
 type LocalUpload = {
@@ -468,6 +470,7 @@ export function SharedBackingsView({
   onUploadMore,
   autopilot,
   hideUpload = false,
+  useAll = false,
 }: ViewProps) {
   const t = useT();
   const [error, setError] = useState<string | null>(null);
@@ -724,7 +727,7 @@ export function SharedBackingsView({
               >
                 {thumb ? <SummaryThumb backing={thumb} /> : null}
                 <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight">
-                  {t.backings.countLine(backings.length)}
+                  {useAll ? t.backings.allInUse(backings.length) : t.backings.countLine(backings.length)}
                 </span>
                 <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
@@ -786,7 +789,9 @@ export function SharedBackingsView({
             className="flex min-w-0 w-full items-center gap-1.5 rounded-md py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-1"
           >
             {thumb ? <SummaryThumb backing={thumb} /> : null}
-            <h2 className="min-w-0 flex-1 text-[17px] font-semibold leading-tight">{t.backings.countLine(backings.length)}</h2>
+            <h2 className="min-w-0 flex-1 text-[17px] font-semibold leading-tight">
+              {useAll ? t.backings.allInUse(backings.length) : t.backings.countLine(backings.length)}
+            </h2>
             <ChevronUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           </button>
         ) : (
@@ -794,7 +799,9 @@ export function SharedBackingsView({
         )}
         <div className="flex min-w-0 items-center justify-between gap-2 pl-[2.625rem] sm:pl-0">
           {backings.length > 0 && (
-            <span className="text-[11px] leading-none text-muted-foreground sm:text-xs" aria-live="polite">{t.backings.selectedCount(selectedPaths.length)}</span>
+            <span className="text-[11px] leading-none text-muted-foreground sm:text-xs" aria-live="polite">
+              {useAll ? t.backings.allSelected : t.backings.selectedCount(selectedPaths.length)}
+            </span>
           )}
           {onUploadMore && (
             <button
@@ -911,11 +918,15 @@ export function SharedBackingsView({
                   <button
                     type="button"
                     aria-pressed={on}
-                    aria-label={t.backings.pick(b.name)}
-                    onClick={() => onToggle(b.path)}
+                    aria-disabled={useAll || undefined}
+                    aria-label={useAll ? t.backings.pickLocked(b.name) : t.backings.pick(b.name)}
+                    onClick={() => {
+                      if (!useAll) onToggle(b.path);
+                    }}
                     className={cn(
                       "absolute right-1 top-1 flex size-7 items-center justify-center rounded-full border-2",
                       on ? "border-peach bg-peach text-peach-foreground" : "border-white/80 bg-black/45 text-transparent hover:bg-black/60",
+                      useAll && "cursor-default opacity-70",
                     )}
                   >
                     <Check className="size-4" aria-hidden="true" />
@@ -1033,6 +1044,7 @@ export function SharedBackings({
       onUploadMore={onUploadMore}
       autopilot={autopilot}
       hideUpload={hideUpload}
+      useAll={store.useAllBackings}
     />
   );
   if (!store.interrupted.length) return view;
