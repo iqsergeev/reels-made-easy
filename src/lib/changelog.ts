@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.402",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Внизу меню теперь виден твой баланс кредитов на месяц. По нажатию - остаток, сколько израсходовано и на сколько каруселей, видео, разборов и ответов OKI его хватит"],
+      en: ["Your monthly credit balance is now shown at the bottom of the menu. Tap it to see what's left, what's used and how many carousels, videos, reviews and OKI answers it covers"],
+    },
+  },
+  {
     version: "1.401",
     date: "2026-12-11",
     bullets: {
