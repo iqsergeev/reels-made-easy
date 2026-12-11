@@ -323,6 +323,25 @@ export function normalizeScenarioParagraphs(raw: unknown): string[] {
   return list;
 }
 
+/**
+ * Абзац длиннее лимита: отбрасываем предложения с конца, пока не влезет (первое остаётся всегда).
+ * Один длинный абзац не повод заново писать весь текст; если не влезло - вернём как есть.
+ */
+export function fitParagraph(p: string, max: number): string {
+  if (paragraphLength(p) <= max) return p;
+  const tail = /\.{3}$|…$/u.test(p) ? "..." : "";
+  const parts = p
+    .replace(/(\.{3}|…)$/u, "")
+    .split(/(?<=[.!?»])\s+/u)
+    .filter(Boolean);
+  while (parts.length > 1) {
+    parts.pop();
+    const cand = (tail ? parts.join(" ").replace(/[.!?]+$/u, "") : parts.join(" ")) + tail;
+    if (paragraphLength(cand) <= max) return cand;
+  }
+  return p;
+}
+
 /** Что не так с абзацами (пусто - всё хорошо). */
 export function scenarioParagraphProblems(paragraphs: readonly string[]): string[] {
   const out: string[] = [];
@@ -385,8 +404,18 @@ const FUNCTION_WORDS = new Set(
   ),
 );
 
+/** Ходовые слова времени и счёта: «весь день», «через неделю», «3 года» - обычная речь, не авторская находка. */
+const COMMON_WORDS = new Set(
+  "день дня дней днём недели неделю неделя недели месяц месяца год года лет раз два три утром вечером ночью потом через после следующий следующим следующее весь вся всю всех каждый каждую один одна одну тот та те этот".split(
+    " ",
+  ),
+);
+
 function meaningfulRun(run: string): boolean {
-  return run.split(" ").filter((w) => !FUNCTION_WORDS.has(w)).length >= 3;
+  return (
+    run.split(" ").filter((w) => !FUNCTION_WORDS.has(w) && !COMMON_WORDS.has(w) && !/^\d+$/.test(w))
+      .length >= 3
+  );
 }
 
 /** Первая цепочка из n слов, совпавшая с образцами (не из одних служебных слов), или null. */

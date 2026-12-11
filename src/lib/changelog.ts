@@ -17,11 +17,27 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.397",
+    version: "1.399",
     date: "2026-12-11",
     bullets: {
       ru: ["Телефон: панель генерации в «Моём контенте» стоит вплотную к низу экрана и когда роликов мало или ещё нет"],
       en: ["Phone: the generation panel in My content sits flush with the bottom of the screen even when there are few or no reels"],
+    },
+  },
+  {
+    version: "1.398",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: сценарные тексты пишутся надёжнее - слишком длинный абзац сокращается сам, лишние отказы по похожим оборотам убраны, больше попыток"],
+      en: ["Workshop: scenario texts are written more reliably - an overlong paragraph is trimmed automatically, false rejects on common phrases are gone, more attempts"],
+    },
+  },
+  {
+    version: "1.397",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Основной адрес сайта теперь xreels.fun: подключение соцсетей и подтверждение почты работают на xreels.fun, canonical и превью ссылок ведут на xreels.fun"],
+      en: ["The main site address is now xreels.fun: social account connection and email confirmation work on xreels.fun, canonical and link previews point to xreels.fun"],
     },
   },
   {

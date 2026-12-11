@@ -20,6 +20,7 @@ import {
   cleanScenarioCaption,
   collectedStatus,
   copiedRun,
+  fitParagraph,
   hasBannedWords,
   looksLikeCsv,
   normalizeScenarioParagraphs,
@@ -229,7 +230,7 @@ export async function generateSampleScenario(
   allRuns: ReadonlySet<string>,
   options?: SampleScenarioOptions,
 ): Promise<SampleScenarioItem> {
-  const attempts = Math.max(1, options?.attempts ?? 3);
+  const attempts = Math.max(1, options?.attempts ?? 4);
   // Вариант стиля свой у каждого текста: ритм и лексика не сходятся в один шаблон.
   const input = sampleScenarioPrompt(brief, samples, styleVariant("ru"));
   let lastProblem = "";
@@ -249,7 +250,9 @@ export async function generateSampleScenario(
       lastProblem = "ответ не JSON";
       continue;
     }
-    const paragraphs = normalizeScenarioParagraphs(parsed.paragraphs);
+    const paragraphs = normalizeScenarioParagraphs(parsed.paragraphs).map((p, i) =>
+      fitParagraph(p, SCENARIO_PARAGRAPH_LIMITS[i]!.max),
+    );
     const caption = cleanScenarioCaption(parsed.caption);
     const problems = [
       ...scenarioParagraphProblems(paragraphs),
@@ -260,7 +263,8 @@ export async function generateSampleScenario(
       (p) => !["caption_blocks", "caption_short"].includes(p) || caption.length < 600,
     );
     if (hard.length) {
-      lastProblem = `нарушены лимиты (${hard.join(", ")})`;
+      const lens = paragraphs.map((p) => p.length).join("/");
+      lastProblem = `нарушены лимиты (${hard.join(", ")}); длины абзацев ${lens}, максимум ${SCENARIO_PARAGRAPH_LIMITS.map((l) => l.max).join("/")}`;
       continue;
     }
     const all = [...paragraphs, caption].join("\n");

@@ -53,8 +53,8 @@ describe("статьи и FAQ для поиска и ИИ", () => {
     const { links, meta } = guideHead(g);
     expect(links).toEqual(
       expect.arrayContaining([
-        { rel: "canonical", href: "https://xreels.one/guides/kak-uvelichit-ohvaty-v-instagram" },
-        { rel: "alternate", hrefLang: "en", href: "https://xreels.one/en/guides/how-to-increase-instagram-reach" },
+        { rel: "canonical", href: "https://xreels.fun/guides/kak-uvelichit-ohvaty-v-instagram" },
+        { rel: "alternate", hrefLang: "en", href: "https://xreels.fun/en/guides/how-to-increase-instagram-reach" },
       ]),
     );
     expect(JSON.stringify(meta)).not.toMatch(/noindex/);
@@ -79,12 +79,12 @@ describe("статьи и FAQ для поиска и ИИ", () => {
     const llms = readFileSync(resolve(process.cwd(), "public/llms.txt"), "utf8");
     for (const lang of ["ru", "en"] as const) {
       for (const g of GUIDES[lang]) {
-        const url = `https://xreels.one${guidePath(lang, g.slug)}`;
+        const url = `https://xreels.fun${guidePath(lang, g.slug)}`;
         expect(xml).toContain(`<loc>${url}</loc>`);
         expect(llms).toContain(url);
       }
     }
-    expect(xml).toContain("<loc>https://xreels.one/faq</loc>");
+    expect(xml).toContain("<loc>https://xreels.fun/faq</loc>");
     expect(llms).not.toMatch(/[\u2013\u2014]/);
     expect(llms).not.toMatch(/Zernio|Lovable|Supabase|lava/i);
   });
