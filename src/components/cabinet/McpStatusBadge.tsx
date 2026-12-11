@@ -33,6 +33,9 @@ const T = {
   },
 };
 
+/** Последний полученный статус на эту вкладку (общий для всех плашек). */
+let lastStatus: McpStatus | null = null;
+
 export function McpStatusBadge({
   onOpen,
   className,
@@ -45,7 +48,15 @@ export function McpStatusBadge({
 }) {
   const { lang: rawLang } = useLang();
   const t = T[rawLang === "en" ? "en" : "ru"];
-  const [status, setStatus] = useState<McpStatus | null>(null);
+  // Прошлый статус - сразу при повторном открытии чата, без появления плашки через долю секунды.
+  const [status, setStatusState] = useState<McpStatus | null>(() => lastStatus);
+  const setStatus = useCallback((next: McpStatus | null | ((prev: McpStatus | null) => McpStatus | null)) => {
+    setStatusState((prev) => {
+      const v = typeof next === "function" ? next(prev) : next;
+      lastStatus = v;
+      return v;
+    });
+  }, []);
   const [checking, setChecking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
@@ -67,7 +78,15 @@ export function McpStatusBadge({
     return () => window.clearInterval(id);
   }, [load]);
 
-  if (!status) return null;
+  // Пока статус грузится - пустое место той же высоты: поле ввода и стартовый экран не сдвигаются, когда плашка появится.
+  if (!status)
+    return (
+      <div
+        aria-hidden="true"
+        className={cn(variant === "tab" ? "mx-auto h-[52px] w-[calc(100%-40px)]" : "h-7", className)}
+        data-testid="mcp-status-badge-placeholder"
+      />
+    );
   const down = status.reachable === false;
   const on = status.connected && !down;
   const label = down

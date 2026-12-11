@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.385",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Чат OKI открывается без скачков: сразу на последнем сообщении, без промежуточного стартового экрана и прокрутки сверху вниз; поле ввода не сдвигается, на телефоне клавиатура не выезжает сама после ответа"],
+      en: ["OKI chat opens without jumps: right at the latest message, with no interim start screen or top-to-bottom scroll; the input stays put and on phones the keyboard no longer pops up by itself after a reply"],
+    },
+  },
+  {
     version: "1.384",
     date: "2026-12-11",
     bullets: {
