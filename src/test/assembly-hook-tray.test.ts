@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  DESKTOP_HOOK_TRAY,
-  MOBILE_HOOK_TRAY,
+  desktopLayout,
   hookSlotRect,
+  mobileLayout,
   type HookTrayLayout,
 } from "@/components/landing/assembly-scene";
 
@@ -31,11 +31,31 @@ function assertTray(layout: HookTrayLayout, pad: number) {
 }
 
 describe("assembly hook tray layout", () => {
-  it("keeps mobile hook cards inside the tile without overlapping", () => {
-    assertTray(MOBILE_HOOK_TRAY, 8);
+  it("keeps mobile hook cards inside the tile without overlapping on common phones", () => {
+    for (const [w, h] of [[375, 455], [390, 620], [430, 700], [768, 800]] as const) {
+      assertTray(mobileLayout(w, h).tray, 8);
+    }
   });
 
-  it("keeps desktop hook cards inside the tile without overlapping", () => {
-    assertTray(DESKTOP_HOOK_TRAY, 8);
+  it("keeps desktop hook cards inside the tile without overlapping on common screens", () => {
+    for (const [w, h] of [[1024, 480], [1280, 560], [1440, 680], [1920, 800]] as const) {
+      assertTray(desktopLayout(w, h).tray, 8);
+    }
+  });
+
+  it("fills the width and keeps every part of the scene inside the canvas", () => {
+    for (const [w, h, fn] of [[1280, 560, desktopLayout], [390, 620, mobileLayout], [375, 455, mobileLayout]] as const) {
+      const l = fn(w, h);
+      for (const p of [l.tray.panel, l.backs, l.ready]) {
+        expect(p.x).toBeGreaterThanOrEqual(0);
+        expect(p.y).toBeGreaterThanOrEqual(0);
+        expect(p.x + p.w).toBeLessThanOrEqual(w);
+        expect(p.y + p.h).toBeLessThanOrEqual(h);
+      }
+      const right = Math.max(l.tray.panel.x + l.tray.panel.w, l.ready.x + l.ready.w);
+      expect(right).toBeGreaterThan(w * 0.9);
+      const gridBottom = l.grid.y + l.grid.rows * l.grid.cardH + (l.grid.rows - 1) * l.grid.gapY;
+      expect(gridBottom).toBeLessThanOrEqual(l.ready.y + l.ready.h);
+    }
   });
 });

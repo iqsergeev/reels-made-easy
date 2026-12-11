@@ -453,32 +453,6 @@ html[data-landing] {
 }
 .cinematic-hero .hero-cta { justify-content: flex-start; }
 .cinematic-hero .eyebrow { display: none; }
-/* OKI: на телефоне и планшете - крупная фигура справа, она заходит за правый край (без горизонтального переполнения:
-   герой обрезает по overflow), текст держится слева. */
-.cinematic-hero-scene {
-  position: absolute;
-  z-index: 0;
-  display: block;
-  top: calc(var(--landing-header-height) + 0.25rem);
-  right: -28vw;
-  width: min(120vw, 88svh);
-  height: min(78svh, 132vw);
-  max-width: none;
-  object-fit: cover;
-  object-position: 93% 45%;
-  pointer-events: none;
-  user-select: none;
-  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 52% 50%, #000 58%, transparent 100%);
-  mask-image: radial-gradient(ellipse 50% 50% at 52% 50%, #000 58%, transparent 100%);
-}
-.cinematic-hero-shade {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  /* Слева плотнее под текст, справа открыт OKI. */
-  background: linear-gradient(90deg, rgb(8 10 14 / 0.55) 0%, rgb(8 10 14 / 0.25) 45%, rgb(8 10 14 / 0) 70%);
-}
 @media (max-width: 639px) {
   /* Один блок - один экран: высота вьюпорта, текст и кнопка под шапкой. Плавающей кнопки на первом экране нет. */
   .cinematic-hero {
@@ -505,20 +479,6 @@ html[data-landing] {
   .cinematic-hero h1 { font-size: clamp(6rem, 13vw, 8rem); }
   .cinematic-hero .hero-sub { max-width: none; font-size: 2rem; margin-top: 0.75rem; }
   .cinematic-hero .hero-lead { margin-top: 1.5rem; }
-  .cinematic-hero-scene { top: calc(var(--landing-header-height) + 1rem); right: -6vw; width: min(74vw, 78svh); height: min(78svh, 92vw); }
-  .cinematic-hero-shade { background: linear-gradient(90deg, rgb(8 10 14 / 0.6) 0%, rgb(8 10 14 / 0.3) 50%, rgb(8 10 14 / 0) 75%); }
-}
-@media (min-width: 1024px) {
-  /* Компьютер: сцена на всю ширину героя, OKI справа, слева текст. */
-  .cinematic-hero-scene {
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-position: 52% 50%;
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-  .cinematic-hero-shade { background: linear-gradient(90deg, rgb(8 10 14 / 0.72) 0%, rgb(8 10 14 / 0.45) 34%, rgb(8 10 14 / 0.12) 58%, rgb(8 10 14 / 0.02) 100%); }
 }
 .sticky-payment-bar {
   padding-bottom: calc(8px + env(safe-area-inset-bottom));
@@ -548,9 +508,9 @@ html[data-landing] {
 .assembly-screen .assembly-intro {
   flex: 0 0 auto;
   width: 100%;
-  max-width: 48rem;
+  max-width: 64rem;
   margin: 0 auto;
-  padding: 0.35rem 1.25rem 0.4rem;
+  padding: 0.5rem 1.25rem 0.5rem;
   text-align: center;
 }
 .assembly-screen .assembly-intro h2 {
@@ -559,23 +519,29 @@ html[data-landing] {
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
-.assembly-screen .assembly-intro p {
+/* Подзаголовок, счётчик и заметка отдают место самой схеме: на низких экранах и телефоне подзаголовка и заметки нет. */
+.assembly-screen .assembly-intro .assembly-lead {
+  display: none;
   margin: 0.3rem auto 0;
   max-width: 40rem;
-  font-size: clamp(0.8rem, 0.4vw + 0.7rem, 0.95rem);
+  font-size: 0.95rem;
   line-height: 1.35;
   color: var(--muted-foreground);
 }
+.assembly-screen .assembly-note { display: none; }
+.assembly-screen .assembly-count { padding-top: 0.25rem; padding-bottom: 0.3rem; }
+@media (min-width: 640px) and (min-height: 820px) {
+  .assembly-screen .assembly-intro .assembly-lead { display: block; }
+  .assembly-screen .assembly-note { display: block; }
+}
 @media (max-width: 639px) {
   .assembly-screen .assembly-intro {
-    padding: 0.2rem 1rem 0.3rem;
+    padding: 0.35rem 1rem 0.35rem;
   }
-  .assembly-screen .assembly-intro h2 {
-    font-size: 1.15rem;
-  }
-  .assembly-screen .assembly-intro p {
-    font-size: 0.8rem;
-    line-height: 1.3;
+  .cinematic-site .assembly-screen .assembly-intro h2 {
+    margin-top: 0;
+    font-size: 1.375rem;
+    line-height: 1.12;
   }
 }
 .assembly-screen .assembly-demo {
@@ -1325,6 +1291,56 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   [data-landing-slide="gallery"] > h2{ grid-column: 1 / -1; grid-row: 3; margin-top: 1.25rem; font-size: 2.5rem; line-height: 1.1; }
   [data-landing-slide="gallery"] > p.mt-4 { grid-column: 1 / -1; grid-row: 4; margin-top: 0.5rem; }
   [data-landing-slide="gallery"] > div.-mx-5{ grid-column: 1 / -1; grid-row: 5; margin-top: 1rem; }
+}
+
+/* Компьютер: «OKI», «Активность», «Статистика» и «Мемы» - ровно один экран, без прокрутки внутри блока. Телефон и планшет
+   настроены выше; здесь только широкие экраны (1280x800, 1440x900 и выше). */
+@media (min-width: 1024px) {
+  .cinematic-site > [data-landing-slide="oki"],
+  .cinematic-site > [data-landing-slide="activity"],
+  .cinematic-site > [data-landing-slide="stats"],
+  .cinematic-site > [data-landing-slide="memes"] { height: 100svh; max-height: 100svh; overflow: hidden; }
+  .cinematic-site > [data-landing-slide="oki"] { display: flex; flex-direction: column; justify-content: center; }
+  [data-landing-slide="oki"] .relative.z-10 { padding-top: 0 !important; padding-bottom: 0 !important; }
+  [data-landing-slide="oki"] h2 { margin-top: 0.25rem; font-size: 2.25rem; line-height: 1.1; }
+  [data-landing-slide="oki"] p.mt-5 { margin-top: 0.625rem; font-size: 1.0625rem; line-height: 1.4; }
+  [data-landing-slide="oki"] ul.space-y-3 { margin-top: 1rem; }
+  [data-landing-slide="oki"] ul.space-y-3 > li { padding: 0.625rem 1rem; }
+  [data-landing-slide="oki"] ul.space-y-3 > li p { margin-top: 0.125rem; font-size: 0.9375rem; line-height: 1.35; }
+  [data-landing-slide="oki"] ul.space-y-3 > li > * { margin-top: 0; }
+  [data-landing-slide="oki"] ul.space-y-3 > li p + p, [data-landing-slide="oki"] ul.space-y-3 > li h3 + p { margin-top: 0.125rem; }
+  /* Телефон в «Активности» и «Статистике»: высота по экрану, ширина по пропорции. */
+  [data-landing-slide="activity"] > :last-child,
+  [data-landing-slide="stats"] > :first-child {
+    width: auto;
+    max-width: 100%;
+    height: calc(100svh - var(--landing-header-height) - var(--landing-cta-height) - 2.5rem);
+    max-height: 44rem;
+    justify-self: center;
+  }
+  [data-landing-slide="activity"],
+  [data-landing-slide="stats"] { align-content: center; }
+  /* Мемы: ролики 9:16 по высоте экрана, подписи карточек короче. */
+  [data-landing-slide="memes"] .grid.grid-cols-3 {
+    margin-top: 1rem;
+    grid-template-columns: repeat(3, calc(max(9rem, 100svh - 27rem) * 9 / 16));
+    justify-content: center;
+    gap: 1rem;
+  }
+  [data-landing-slide="memes"] > p.mt-4 { display: none; }
+  [data-landing-slide="memes"] .grid.md\:grid-cols-3 { margin-top: 1rem; gap: 0.75rem; }
+  [data-landing-slide="memes"] .grid.md\:grid-cols-3 > div { padding: 0.75rem 1rem; border-radius: 1rem; }
+  [data-landing-slide="memes"] .grid.md\:grid-cols-3 > div > span { display: none; }
+  [data-landing-slide="memes"] .grid.md\:grid-cols-3 > div > h3 { margin: 0; font-size: 1rem; }
+  [data-landing-slide="memes"] .grid.md\:grid-cols-3 > div > p { margin-top: 0.125rem; font-size: 0.875rem; line-height: 1.3; }
+}
+
+/* Невысокий экран компьютера (например 1280x720): второстепенные строки убираем, чтобы блок оставался в один экран. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  [data-landing-slide="steps"] > p.text-sm { display: none; }
+  [data-landing-slide="oki"] h2 { font-size: 2rem; }
+  [data-landing-slide="oki"] ul.space-y-3 { margin-top: 0.75rem; }
+  [data-landing-slide="oki"] ul.space-y-3 > li p { font-size: 0.875rem; }
 }
 
 /* Чат главного экрана: плавающая плашка «OKI» сверху по центру и тонкие детали ленты. */

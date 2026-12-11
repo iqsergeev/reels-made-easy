@@ -131,8 +131,8 @@ function Landing() {
         </div>
       </header>
 
-      {/* Герой - один экран: слева заголовок «OKI», подзаголовок, переключатель и кнопка, справа OKI на серебристой
-          3D-сцене. Сверху место под меню; снизу только безопасный отступ, потому что плавающая кнопка на первом
+      {/* Герой - один экран: слева заголовок «OKI», подзаголовок, переключатель и кнопка, по центру мягкий серый
+          градиент (без картинки). Сверху место под меню; снизу только безопасный отступ, потому что плавающая кнопка на первом
           экране скрыта. */}
       <section className="cinematic-hero px-5" data-landing-slide="hero">
         {/* Подложка как на стартовом экране «Чата»: свечение, точки (::before) и градиент снизу (::after). */}
@@ -141,17 +141,6 @@ function Landing() {
           data-testid="assistant-glow"
           className="cinematic-hero-glow pointer-events-none absolute inset-0 -z-10"
         />
-        <img
-          src="/oki-hero.webp"
-          alt={c.heroAlt}
-          width={1672}
-          height={941}
-          fetchPriority="high"
-          decoding="async"
-          data-testid="hero-oki"
-          className="cinematic-hero-scene"
-        />
-        <div aria-hidden="true" className="cinematic-hero-shade" />
         <div className="hero-inner mx-auto max-w-6xl">
           <div className="hero-copy">
             <p className="eyebrow">{c.eyebrow}</p>
@@ -170,7 +159,7 @@ function Landing() {
       <section className="assembly-screen" data-assembly-screen="1" data-landing-slide="assembly">
         <div className="assembly-intro">
           <h2>{c.demoHeading}</h2>
-          <p>{c.demoLead}</p>
+          <p className="assembly-lead">{c.demoLead}</p>
         </div>
         <AssemblyDemo />
       </section>

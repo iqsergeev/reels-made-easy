@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.401",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Главная: на первом экране вместо картинки с OKI мягкий серый градиент по центру",
+        "Главная: схема сборки «Хуки / Подложки / Готовые рилс» стала крупнее и почти во всю ширину экрана, текст в карточках и превью рилс читаются; каждый блок занимает один экран без прокрутки",
+      ],
+      en: [
+        "Home: the first screen shows a soft grey gradient in the centre instead of the OKI picture",
+        "Home: the Hooks / Clips / Ready Reels assembly diagram is larger and almost full width, card text and reel previews are readable; every block fits one screen without scrolling",
+      ],
+    },
+  },
+  {
     version: "1.400",
     date: "2026-12-11",
     bullets: {
