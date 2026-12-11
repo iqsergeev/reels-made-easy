@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.394",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Телефон: панель генерации в «Моём контенте» и кнопки «Цеха» стали компактнее и стоят вплотную к низу экрана", "Панель генерации сворачивается при прокрутке вниз и по тапу на ручку - остаются промпт и нижняя строка с кнопками; разворачивается тапом или прокруткой вверх"],
+      en: ["Phone: the generation panel in My content and the Workshop buttons are more compact and sit flush with the bottom of the screen", "The generation panel collapses when you scroll down or tap the handle - the prompt and the bottom button row stay; tap it or scroll up to expand"],
+    },
+  },
+  {
     version: "1.393",
     date: "2026-12-11",
     bullets: {
@@ -47,16 +55,11 @@ export const CHANGELOG: ChangelogEntry[] = [
     },
   },
   {
-    version: "1.394",
+    version: "1.390",
     date: "2026-12-11",
     bullets: {
       ru: ["«Цех»: тумблер «Сделать со всеми подложками» теперь стоит прямо под блоком подложек", "«Цех»: включённый режим «со всеми подложками» виден сразу, берутся все загруженные подложки"],
       en: ["Workshop: the «Use all backings» toggle now sits right under the backings block", "Workshop: when «use all backings» is on it is clearly visible, and every uploaded backing is used"],
-    version: "1.390",
-    date: "2026-12-11",
-    bullets: {
-      ru: ["Телефон: панель генерации в «Моём контенте» и кнопки «Цеха» стали компактнее и стоят вплотную к низу экрана", "Панель генерации сворачивается при прокрутке вниз и по тапу на ручку - остаются промпт и нижняя строка с кнопками; разворачивается тапом или прокруткой вверх"],
-      en: ["Phone: the generation panel in My content and the Workshop buttons are more compact and sit flush with the bottom of the screen", "The generation panel collapses when you scroll down or tap the handle - the prompt and the bottom button row stay; tap it or scroll up to expand"],
     },
   },
   {
