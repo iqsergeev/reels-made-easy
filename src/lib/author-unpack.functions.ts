@@ -397,7 +397,10 @@ export const buildAuthorProfile = createServerFn({ method: "POST" })
       const answers = await s.loadAnswers(context.userId);
       const prev = parseAuthorProfile(res.row.profile);
       const built = await s.extractProfile(answers, prev);
-      if (!built) return { ok: false, error: "Не получилось собрать профиль. Попробуй ещё раз." };
+      if (!built) {
+        console.error("[author-profile]", JSON.stringify({ step: "build-null", answers: answers.length, stage: res.row.stage }));
+        return { ok: false, error: "Не получилось собрать профиль. Попробуй ещё раз." };
+      }
       if (isExpressMode(res.row.stage, res.row.batch)) {
         // Экспресс: профиль сразу сохраняется как черновик (без проверки человеком), хуки и заголовки пишутся по нему.
         const profile: AuthorProfile = { ...built, draft: true };
@@ -408,7 +411,10 @@ export const buildAuthorProfile = createServerFn({ method: "POST" })
           current: null,
           batch: [],
         });
-        if (!ok) return { ok: false, error: FAIL };
+        if (!ok) {
+          console.error("[author-profile]", JSON.stringify({ step: "save-failed", mode: "express" }));
+          return { ok: false, error: FAIL };
+        }
         await syncNiche(context.userId, profile);
         return await buildState(context.userId);
       }

@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.389",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Распаковка»: профиль собирается, даже если ответы очень короткие - вместо ошибки «Не получилось собрать профиль» берутся твои слова с пометкой «[уточнить]»"],
+      en: ["Unpacking: the profile is built even from very short answers - instead of an error it uses your own words marked as to-clarify"],
+    },
+  },
+  {
     version: "1.388",
     date: "2026-12-11",
     bullets: {

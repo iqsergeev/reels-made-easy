@@ -207,7 +207,35 @@ async function askJson<T>(
     r.output_text ??
     r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
     "";
-  return JSON.parse(text) as T;
+  return parseJsonLoose<T>(text, name);
+}
+
+/** JSON из ответа модели: снимает ```json-обёртку и лишний текст вокруг объекта. Пустой ответ или не JSON - ошибка с кодом (без текста). */
+export function parseJsonLoose<T>(raw: string, name = "json"): T {
+  let t = (raw ?? "").trim();
+  if (!t) {
+    console.error("[ai-parse]", JSON.stringify({ name, step: "empty", len: 0 }));
+    throw new Error("empty response");
+  }
+  const fence = t.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  if (fence) t = fence[1]!.trim();
+  try {
+    return JSON.parse(t) as T;
+  } catch {
+    const a = t.indexOf("{");
+    const b = t.lastIndexOf("}");
+    if (a >= 0 && b > a) {
+      try {
+        const v = JSON.parse(t.slice(a, b + 1)) as T;
+        console.error("[ai-parse]", JSON.stringify({ name, step: "extracted", len: t.length }));
+        return v;
+      } catch {
+        /* ниже */
+      }
+    }
+    console.error("[ai-parse]", JSON.stringify({ name, step: "bad-json", len: t.length }));
+    throw new Error("bad json");
+  }
 }
 
 const PLAIN_RULES =
@@ -434,21 +462,46 @@ export async function extractProfile(
     PLAIN_RULES,
   ].join("\n");
   try {
-    const raw = await askJson<Record<string, unknown>>(
-      SMART_MODEL,
-      "author_profile",
-      instructions,
-      numberedAnswers(answers),
-      PROFILE_SCHEMA,
-    );
-    const parsed = parseAuthorProfile(
-      { ...raw, generatedAt: new Date().toISOString() },
-      answers.length,
-    );
-    if (!parsed) return null;
+    // Один повтор: Grok мог вернуть пустой объект или отклонить схему - тогда парсер даёт пусто.
+    let parsed: AuthorProfile | null = null;
+    for (let attempt = 1; attempt <= 2 && !parsed; attempt++) {
+      try {
+        const raw = await askJson<Record<string, unknown>>(
+          SMART_MODEL,
+          "author_profile",
+          instructions,
+          numberedAnswers(answers),
+          PROFILE_SCHEMA,
+        );
+        parsed = parseAuthorProfile({ ...raw, generatedAt: new Date().toISOString() }, answers.length);
+        if (!parsed)
+          console.error(
+            "[author-profile]",
+            JSON.stringify({ step: "parsed-empty", attempt, keys: raw && typeof raw === "object" ? Object.keys(raw).length : 0, answers: answers.length }),
+          );
+      } catch (e) {
+        console.error("[author-profile]", JSON.stringify({ step: "ask-failed", attempt, err: e instanceof Error ? e.message.slice(0, 40) : "error" }));
+        if (attempt === 2) throw e;
+      }
+    }
+    if (!parsed) {
+      // Модель честно вернула пустой профиль (в ответах нечего взять): не ломаем «Распаковку» ошибкой,
+      // а берём слова самого человека из первого ответа как «Кто ты» с пометкой «[уточнить]» - дальше можно поправить.
+      const first = answers.map((a) => a.answer.trim()).find(Boolean);
+      if (!first) return null;
+      console.error("[author-profile]", JSON.stringify({ step: "fallback-from-answer", answers: answers.length }));
+      const empty = parseAuthorProfile({ about: { text: first.slice(0, 300), src: [1] }, generatedAt: new Date().toISOString() }, answers.length);
+      if (!empty) return null;
+      parsed = empty;
+      parsed.summary = { text: `Пока мало данных: ${UNCLEAR}`, src: [] };
+    }
     const texts = answers.map((a) => a.answer);
     let checked = verifyProfile(parsed, texts);
     checked = await verifyWithModel(checked, texts);
+    console.info(
+      "[author-profile]",
+      JSON.stringify({ step: "built", answers: answers.length, about: checked.about.text.length, offer: checked.offer.text.length, pains: checked.pains.length, desires: checked.desires.length }),
+    );
     // Правки, которые человек сделал сам (src 0), при повторной сборке не теряем.
     if (prev) {
       for (const f of ["summary", "about", "offer", "client", "tone"] as const)
