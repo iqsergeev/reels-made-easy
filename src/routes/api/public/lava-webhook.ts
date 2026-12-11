@@ -35,14 +35,22 @@ export const Route = createFileRoute("/api/public/lava-webhook")({
               return data;
             },
             onPaid: async (paid) => {
-              // Реферальное начисление (0023, 20% с 0049). Без миграции - тихо пропускаем.
+              // Реферальное начисление: 20% только с первой оплаты (0087, пороги - referral-config.ts).
               const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-              const { error } = await supabaseAdmin.rpc("record_referral_earning", {
+              const { REFERRAL_CONFIG: c } = await import("@/lib/referral-config");
+              const { error } = await supabaseAdmin.rpc("record_referral_first_payment", {
                 p_email: paid.email,
                 p_payment_id: paid.paymentId,
                 p_event_type: paid.eventType,
                 p_amount: paid.amount,
                 p_currency: paid.currency,
+                p_paid_at: paid.paidAt,
+                p_percent: c.rewardPercent,
+                p_min_amount: c.minPaymentRub,
+                p_hold_days: c.holdDays,
+                p_payment_window_days: c.paymentWindowDays,
+                p_max_day: c.maxRewardedPerReferrerPerDay,
+                p_max_month: c.maxRewardedPerReferrerPerMonth,
               });
               if (error && error.code !== "PGRST202") throw new Error("Referral earning failed");
             },

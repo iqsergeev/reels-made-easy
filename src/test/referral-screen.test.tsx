@@ -20,7 +20,7 @@ function wrap(node: React.ReactNode, lang: "ru" | "en" = "ru") {
 }
 
 const fresh: ReferralSummary = {
-  code: "abcd1234", invited: 0, paid: 0, balance: 0, currency: "RUB", clicks: 0, earned: 0, percent: 20,
+  code: "abcd1234", invited: 0, paid: 0, hold: 0, available: 0, review: 0, currency: "RUB", clicks: 0, earned: 0, percent: 20,
 };
 
 afterEach(cleanup);
@@ -37,13 +37,14 @@ describe("«Пригласи друга»", () => {
     expect(screen.getByRole("button", { name: "Поделиться" })).toBeInTheDocument();
     expect(screen.getAllByText(/20%/).length).toBeGreaterThan(0);
     const stats = screen.getByTestId("referral-stats");
-    for (const label of ["Переходы", "Регистрации", "Оплатили", "Баланс", "Всего заработано"]) {
+    for (const label of ["Переходы", "Регистрации", "Оплатили", "На удержании", "Доступно", "Всего начислено"]) {
       expect(within(stats).getByText(label)).toBeInTheDocument();
     }
-    expect(within(stats).getAllByText("0 ₽")).toHaveLength(2);
+    expect(within(stats).getAllByText("0 ₽")).toHaveLength(3);
+    expect(within(stats).queryByText("На проверке")).toBeNull();
     expect(screen.getByTestId("referral-history-empty")).toHaveTextContent(/Пока начислений нет/);
     expect(screen.getByTestId("referral-balance-note")).toHaveTextContent(
-      "Баланс нельзя вывести - им можно оплатить свою подписку. Для этого напиши администратору.",
+      "Доступные начисления выплачиваются вручную. Чтобы получить их, напиши администратору.",
     );
     const admin = screen.getByRole("link", { name: "Написать администратору" });
     expect(admin).toHaveAttribute("href", "https://t.me/trygrowing_support");
@@ -55,8 +56,8 @@ describe("«Пригласи друга»", () => {
   it("shows earnings with a masked friend email, and share on phones", () => {
     wrap(
       <ReferralScreenView
-        summary={{ ...fresh, clicks: 5, invited: 2, paid: 1, balance: 318, earned: 318 }}
-        history={[{ at: "2026-11-20T10:00:00Z", amount: 318, payment: 1590, friend: "iq***@gmail.com", kind: "first" }]}
+        summary={{ ...fresh, clicks: 5, invited: 2, paid: 1, hold: 318, earned: 318 }}
+        history={[{ at: "2026-11-20T10:00:00Z", amount: 318, payment: 1590, friend: "iq***@gmail.com", status: "hold", holdUntil: "2026-12-04T10:00:00Z" }]}
         origin="https://xreels.one"
         canShare
       />,
@@ -66,6 +67,7 @@ describe("«Пригласи друга»", () => {
     expect(within(list).getByText("iq***@gmail.com")).toBeInTheDocument();
     expect(within(list).getByText("+318 ₽")).toBeInTheDocument();
     expect(within(list).getByText(/Первая оплата 1 590 ₽/)).toBeInTheDocument();
+    expect(within(list).getByTestId("referral-status")).toHaveTextContent("На удержании до 4 декабря 2026");
     expect(screen.getByText("Переходы").nextSibling).toHaveTextContent("5");
   });
 

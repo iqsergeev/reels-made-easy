@@ -14,6 +14,7 @@ import {
   type ReferralSummary,
 } from "@/lib/referral";
 import { getReferralHistory, getReferralSummary } from "@/lib/referral.functions";
+import { browserDeviceId } from "@/lib/referral-capture";
 
 const card = "rounded-2xl border border-border bg-card p-4 sm:p-5";
 const blackBtn =
@@ -122,8 +123,10 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
         ["clicks", r.clicks, String(summary.clicks)],
         ["invited", r.invited, String(summary.invited)],
         ["paid", r.paid, String(summary.paid)],
-        ["balance", r.balance, formatRub(summary.balance)],
+        ["hold", r.hold, formatRub(summary.hold)],
+        ["available", r.available, formatRub(summary.available)],
         ["earned", r.earned, formatRub(summary.earned)],
+        ...(summary.review > 0 ? ([["review", r.review, formatRub(summary.review)]] as [string, string, string][]) : []),
       ]
     : [];
 
@@ -189,9 +192,9 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
 
           <section className="mt-6" aria-label={r.statsTitle}>
             <h2 className="px-1 text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">{r.statsTitle}</h2>
-            <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="referral-stats">
+            <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="referral-stats">
               {stats.map(([id, label, value]) => (
-                <div key={id} data-stat={id} className={cn("rounded-2xl border border-border bg-card p-3", id === "earned" && "col-span-2 sm:col-span-1")}>
+                <div key={id} data-stat={id} className="min-w-0 rounded-2xl border border-border bg-card p-3">
                   <dt className="text-[12px] text-muted-foreground">{label}</dt>
                   <dd className="mt-1 text-[18px] font-semibold text-foreground">{value}</dd>
                 </div>
@@ -225,13 +228,17 @@ export function ReferralScreenView({ summary, history, origin, loading, canShare
                     <div className="min-w-0">
                       <p className="truncate text-[14px] font-medium">{h.friend}</p>
                       <p className="text-[12px] text-muted-foreground">
-                        {formatDate(h.at, lang)} · {h.kind === "renewal" ? r.kindRenewal : r.kindFirst}
+                        {formatDate(h.at, lang)} · {r.firstPayment}
                         {h.payment > 0 ? ` ${formatRub(h.payment)}` : ""}
                       </p>
+                      <p className="text-[12px] text-muted-foreground" data-status={h.status} data-testid="referral-status">
+                        {h.status === "hold"
+                          ? r.status.hold(h.holdUntil ? formatDate(h.holdUntil, lang) : "")
+                          : r.status[h.status]}
+                      </p>
                     </div>
-                    <span className={cn("shrink-0 text-[15px] font-semibold", h.amount < 0 && "text-destructive")}>
-                      {h.amount < 0 ? "-" : "+"}
-                      {formatRub(Math.abs(h.amount))}
+                    <span className={cn("shrink-0 text-[15px] font-semibold", h.status === "reversed" && "text-muted-foreground line-through")}>
+                      +{formatRub(Math.abs(h.amount))}
                     </span>
                   </li>
                 ))}
@@ -256,7 +263,7 @@ export function ReferralScreen() {
   useEffect(() => {
     setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
     let alive = true;
-    void Promise.all([loadSummary().catch(() => null), loadHistory().catch(() => [] as ReferralHistoryItem[])]).then(([s, h]) => {
+    void Promise.all([loadSummary({ data: { device: browserDeviceId() } }).catch(() => null), loadHistory().catch(() => [] as ReferralHistoryItem[])]).then(([s, h]) => {
       if (!alive) return;
       setSummary(s);
       setHistory(h);

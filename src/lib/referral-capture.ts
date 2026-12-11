@@ -1,5 +1,6 @@
 /** Код реферальной ссылки в браузере: запомнить при заходе, отдать кабинету, забыть после привязки. */
 import {
+  deviceId,
   clearRefCode,
   clearRefCookie,
   markClickTracked,
@@ -48,4 +49,10 @@ export function forgetRefCode(): void {
   const s = storage();
   if (s) clearRefCode(s);
   document.cookie = clearRefCookie();
+}
+
+/** Id этого браузера для лимита регистраций с одного устройства. */
+export function browserDeviceId(): string | null {
+  const s = storage();
+  return s ? deviceId(s) : null;
 }

@@ -2179,15 +2179,71 @@ export type Database = {
         }[]
       }
       oki_local_voice_set_url: { Args: { p_url: string }; Returns: undefined }
-      record_referral_earning: {
+      record_referral_first_payment: {
         Args: {
           p_amount: number
           p_currency: string
           p_email: string
           p_event_type: string
+          p_hold_days: number
+          p_is_test?: boolean
+          p_max_day: number
+          p_max_month: number
+          p_min_amount: number
+          p_paid_at: string
           p_payment_id: string
+          p_payment_window_days: number
+          p_percent: number
         }
         Returns: string
+      }
+      referral_touch_fingerprint: {
+        Args: { p_device_hash: string; p_ip_hash: string; p_uid: string }
+        Returns: undefined
+      }
+      referral_summary_v2: {
+        Args: { p_uid: string }
+        Returns: {
+          available: number
+          clicks: number
+          code: string
+          earned: number
+          hold: number
+          invited: number
+          paid: number
+          reversed: number
+          review: number
+          reward_percent: number
+        }[]
+      }
+      referral_history_v2: {
+        Args: { p_uid: string }
+        Returns: {
+          amount: number
+          created_at: string
+          currency: string
+          friend: string
+          hold_until: string
+          payment_amount: number
+          status: string
+        }[]
+      }
+      claim_referral_v2: {
+        Args: {
+          p_code: string
+          p_device_hash: string
+          p_ip_hash: string
+          p_max_age_days: number
+          p_max_per_device: number
+          p_max_per_ip: number
+          p_max_per_referrer: number
+          p_uid: string
+        }
+        Returns: string
+      }
+      track_referral_click_v2: {
+        Args: { p_code: string; p_ip_hash: string; p_max_per_hour: number }
+        Returns: boolean
       }
       referral_history: {
         Args: Record<PropertyKey, never>
