@@ -145,10 +145,10 @@ export function SettingsModulesBlock() {
 }
 
 /** Вкладка Zernio в кабинете (?section=zernio): открывается кликом по карточке модуля, «Модули» - назад. */
-export function ZernioSection({ onBack }: { onBack?: () => void }) {
+export function ZernioSection({ onBack, backLabel }: { onBack?: () => void; backLabel?: string }) {
   const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
   useEffect(() => {
     setZernioMock(parseZernioMock(window.location.search));
   }, []);
-  return <ZernioAccountsTab key={`zernio-tab-${zernioMock ?? "live"}`} initial={zernioMock} {...(onBack ? { onBack } : {})} />;
+  return <ZernioAccountsTab key={`zernio-tab-${zernioMock ?? "live"}`} initial={zernioMock} {...(onBack ? { onBack } : {})} {...(backLabel ? { backLabel } : {})} />;
 }
