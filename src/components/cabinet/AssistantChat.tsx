@@ -68,7 +68,6 @@ import { OkiFace, type OkiFaceState } from "./OkiFace";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
-import { OKI_AVATAR } from "@/lib/author-unpack";
 import { NEW_CHAT_EVENT, SINCE_KEY } from "@/lib/chat-session";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
@@ -1152,13 +1151,7 @@ export function AssistantChat({
             {oki && !oki.welcome && !unpack.active && (
               <div className="space-y-2" data-testid="assistant-oki">
                 <div className="flex min-w-0 items-end gap-2">
-                  <img
-                    src={OKI_AVATAR}
-                    alt="OKI"
-                    width={32}
-                    height={32}
-                    className="size-8 shrink-0 rounded-full border border-border object-cover"
-                  />
+                  <OkiFace state="idle" size={32} label="OKI" />
                   <div className={BOT_CARD}>
                     {oki.started
                       ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Цехе»: на них собираются ролики."
@@ -1474,13 +1467,7 @@ function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () 
   return (
     <div className="space-y-2" data-testid="assistant-backings-nudge">
       <div className="flex min-w-0 items-end gap-2">
-        <img
-          src={OKI_AVATAR}
-          alt="OKI"
-          width={32}
-          height={32}
-          className="size-8 shrink-0 rounded-full border border-border object-cover"
-        />
+        <OkiFace state="idle" size={32} label="OKI" />
         <div className={cn(bubble, "chat-bot-bubble min-w-0 text-foreground")}>
           {BACKINGS_NUDGE_RU.text}
         </div>

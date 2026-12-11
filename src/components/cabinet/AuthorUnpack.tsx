@@ -6,6 +6,7 @@
  * После подтверждённого профиля ведём в «Цех»: там на подложках пишутся сценарии и собираются ролики (1.338).
  * Логика - src/lib/author-unpack*.ts.
  */
+import { OkiFace } from "./OkiFace";
 import { useStickToBottom } from "@/lib/feed-scroll";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { CharCounter } from "./CharCounter";
@@ -17,7 +18,6 @@ import { ArrowUp, Check, LoaderCircle, Lock, Pencil, RotateCcw } from "lucide-re
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
 import {
-  OKI_AVATAR,
   OKI_NAME,
   UNCLEAR,
   firstExpressQuestion,
@@ -254,14 +254,7 @@ const bubble =
 
 function OkiAvatar({ size = 36 }: { size?: number }) {
   return (
-    <img
-      src={OKI_AVATAR}
-      alt={OKI_NAME}
-      width={size}
-      height={size}
-      className="shrink-0 rounded-full border border-border object-cover"
-      style={{ width: size, height: size }}
-    />
+    <OkiFace state="idle" size={size} label={OKI_NAME} />
   );
 }
 

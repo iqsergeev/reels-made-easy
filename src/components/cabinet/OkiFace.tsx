@@ -280,7 +280,7 @@ export function OkiFace({
     const reduced = reduce || prefersReduced();
     const speaking = state === "speaking";
     if (reduced) {
-      look(GAZES.center!);
+      look(GAZES["center"]!);
       const loop = () => {
         blink();
         later(loop, 3200 + Math.random() * 2200);

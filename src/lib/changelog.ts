@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.409",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["OKI теперь живой: белый круг с глазами, которые смотрят по сторонам и моргают, а когда OKI слушает или думает - круг перетекает в три точки с бегущей волной"],
+      en: ["OKI is alive now: a white face with eyes that look around and blink; while OKI listens or thinks the face melts into three dots with a travelling wave"],
+    },
+  },
+  {
     version: "1.408",
     date: "2026-12-11",
     bullets: {
