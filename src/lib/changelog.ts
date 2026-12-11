@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.406",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Вход больше не слетает: «Выйти» закрывает сессию только на этом устройстве и не выкидывает тебя на других устройствах."],
+      en: ["You no longer get signed out by surprise: Sign out now ends the session only on this device and does not sign you out on your other devices."],
+    },
+  },
+  {
     version: "1.405",
     date: "2026-12-11",
     bullets: {

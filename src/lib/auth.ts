@@ -69,9 +69,14 @@ export async function hasSession(): Promise<boolean> {
   }
 }
 
+/**
+ * Обычный «Выйти»: закрывает сессию только на этом устройстве (scope "local").
+ * По умолчанию supabase-js делает scope "global" и убивал сессии на всех остальных устройствах -
+ * там человека выкидывало на вход при следующем обновлении токена.
+ */
 export async function signOut(): Promise<void> {
   forgetAuthUser(supabase);
-  await supabase.auth.signOut();
+  await supabase.auth.signOut({ scope: "local" });
 }
 
 /** Минимальная проверка почты на стороне формы, чтобы не слать заведомо плохие данные. */
