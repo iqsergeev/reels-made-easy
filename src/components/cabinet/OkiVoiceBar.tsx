@@ -79,6 +79,7 @@ import {
   writeStoredOkiVoiceId,
 } from "@/lib/oki-voices";
 import { useLang } from "@/lib/i18n";
+import { OkiFace } from "./OkiFace";
 import { cn } from "@/lib/utils";
 import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
@@ -124,37 +125,8 @@ function seedLevels(level: number): number[] {
   });
 }
 
-function smoothBlobPath(cx: number, cy: number, r: number, t: number, amp: number): string {
-  const n = 8;
-  const pts: [number, number][] = [];
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-    const wobble =
-      amp *
-      (Math.sin(t * 2.15 + a * 2) * 0.55 +
-        Math.sin(t * 3.05 + a * 3 + 0.4) * 0.28 +
-        Math.sin(t * 1.35 + a + 1.1) * 0.22);
-    pts.push([cx + Math.cos(a) * r * (1 + wobble), cy + Math.sin(a) * r * (1 + wobble) * 1.04]);
-  }
-  let d = `M ${pts[0]![0].toFixed(2)} ${pts[0]![1].toFixed(2)}`;
-  for (let i = 0; i < n; i++) {
-    const p0 = pts[(i - 1 + n) % n]!;
-    const p1 = pts[i]!;
-    const p2 = pts[(i + 1) % n]!;
-    const p3 = pts[(i + 2) % n]!;
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)}, ${c2x.toFixed(2)} ${c2y.toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
-  }
-  return `${d} Z`;
-}
-
 function OkiCallAvatar({
   state,
-  level,
-  reduce,
   label,
 }: {
   state: OkiCallState;
@@ -162,73 +134,18 @@ function OkiCallAvatar({
   reduce: boolean;
   label: string;
 }) {
-  const pathRef = useRef<SVGPathElement>(null);
-  const eyeL = useRef<SVGEllipseElement>(null);
-  const eyeR = useRef<SVGEllipseElement>(null);
-  const levelRef = useRef(level);
-  const stateRef = useRef(state);
-  levelRef.current = level;
-  stateRef.current = state;
-
-  useEffect(() => {
-    let raf = 0;
-    const origin = performance.now();
-    const tick = (now: number) => {
-      const path = pathRef.current;
-      if (!path) return;
-      const st = stateRef.current;
-      const lv = levelRef.current;
-      const t = (now - origin) / 1000;
-      const live = st === "listening" || st === "speaking";
-      const amp = reduce
-        ? 0.012
-        : live
-          ? 0.055 + Math.min(0.16, lv * 0.22)
-          : st === "thinking"
-            ? 0.03
-            : 0.016;
-      path.setAttribute("d", smoothBlobPath(16, 16.2, 13.2, t, amp));
-      const eyeH = live && !reduce ? 3.1 + Math.min(1.6, lv * 2.2) : 3.2;
-      const eyeW = live && !reduce ? 2.15 - Math.min(0.35, lv * 0.4) : 2.2;
-      const eyeY = 15.1;
-      if (eyeL.current && eyeR.current) {
-        eyeL.current.setAttribute("ry", eyeH.toFixed(2));
-        eyeR.current.setAttribute("ry", eyeH.toFixed(2));
-        eyeL.current.setAttribute("rx", eyeW.toFixed(2));
-        eyeR.current.setAttribute("rx", eyeW.toFixed(2));
-        eyeL.current.setAttribute("cy", eyeY.toFixed(2));
-        eyeR.current.setAttribute("cy", eyeY.toFixed(2));
-      }
-      raf = window.requestAnimationFrame(tick);
-    };
-    raf = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(raf);
-  }, [reduce]);
-
+  // Лицо OKI по референсу: покой и речь - глаза, слушает и думает - три точки с волной.
   return (
-    <div
-      className="relative size-11 shrink-0"
-      data-testid="oki-voice-avatar"
-      data-state={state}
-      aria-label={label}
-    >
-      <svg
-        viewBox="0 0 32 32"
-        width={44}
-        height={44}
-        className="size-11"
-        aria-hidden="true"
-        data-testid="oki-voice-blob"
-      >
-        <path
-          ref={pathRef}
-          d={smoothBlobPath(16, 16.2, 13.2, 0, reduce ? 0.01 : 0.02)}
-          fill="#fff"
-        />
-        <ellipse ref={eyeL} cx="12.2" cy="15.1" rx="2.2" ry="3.2" fill="#111" />
-        <ellipse ref={eyeR} cx="19.8" cy="15.1" rx="2.2" ry="3.2" fill="#111" />
-      </svg>
-    </div>
+    <OkiFace
+      state={state}
+      size={44}
+      testId="oki-voice-avatar"
+      svgTestId="oki-voice-blob"
+      label={label}
+      fill="#ffffff"
+      cut="#1c1c1e"
+      className="size-11"
+    />
   );
 }
 

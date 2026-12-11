@@ -1448,3 +1448,19 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   .product-ticker-track { animation: none; }
   .product-ticker-half[aria-hidden="true"] { display: none; }
 }
+
+/* Лицо OKI: цвета круга и глаз-вырезов, волна по трём точкам «слушает / думает». */
+.oki-face { --oki-face-fill: #ffffff; --oki-face-cut: var(--chat-bg, #1f1f1f); }
+:root[data-theme="light"] .oki-face { --oki-face-fill: #111111; }
+.oki-face-wave .oki-face-dot { animation: oki-face-wave 1.2s ease-in-out infinite; opacity: 0.3; }
+.oki-face-wave .oki-face-dot-l { animation-delay: 0s; }
+.oki-face-wave .oki-face-dot-c { animation-delay: 0.4s; }
+.oki-face-wave .oki-face-dot-r { animation-delay: 0.8s; }
+@keyframes oki-face-wave {
+  0%, 66%, 100% { opacity: 0.3; }
+  33% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oki-face-wave .oki-face-dot { animation: none; opacity: 0.45; }
+  .oki-face-wave .oki-face-dot-c { opacity: 1; }
+}
