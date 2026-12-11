@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.395",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: тексты для сценарных роликов снова пишутся - исправлена ошибка «Не получилось написать сценарии», из-за которой генерация обрывалась на обычных оборотах вроде «а на следующий день»"],
+      en: ["Workshop: scenario texts are written again - fixed the «Could not write scenarios» error that cut generation off on common phrases like «the next day»"],
+    },
+  },
+  {
     version: "1.394",
     date: "2026-12-11",
     bullets: {
