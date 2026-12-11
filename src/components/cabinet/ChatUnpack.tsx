@@ -4,6 +4,7 @@
  * OKI задаёт вопросы по одному карточками, человек отвечает в поле чата, ответы сохраняются после каждого.
  * Состояние и действия - в хуке useChatUnpack, карточки - в ChatUnpackFeed.
  */
+import { useStickToBottom } from "@/lib/feed-scroll";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, LoaderCircle } from "lucide-react";
@@ -259,9 +260,12 @@ export function ChatUnpackFeed({
 }) {
   const { t, state } = u;
   const endRef = useRef<HTMLDivElement>(null);
+  const stickToEnd = useStickToBottom(endRef);
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: "end", behavior: "smooth" });
-  }, [state?.history.length, state?.current?.text, u.busy, u.needChoice, state?.status, u.pending]);
+    // Только лента и только если человек у низа (порог 80 px): не дёргаем экран, когда листают вверх (1.388).
+    stickToEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state?.history.length, state?.current?.text, u.busy, u.needChoice, state?.status, u.pending, u.error]);
 
   if (!u.active) return null;
   const helloText = u.resumed
@@ -275,18 +279,6 @@ export function ChatUnpackFeed({
     <div className="space-y-4" data-testid="chat-unpack">
       <UserBubble>{u.lang === "en" ? "Start unpacking" : "Пройти распаковку"}</UserBubble>
       {u.busy === "load" && <Working label={t.thinking} />}
-
-      {u.error && planLimit && <PlanLimitCard reason="plan" {...(onOpenSubscription ? { onOpenPlan: onOpenSubscription } : {})} />}
-      {u.error && !planLimit && (
-        <div className="space-y-2" data-testid="chat-unpack-error">
-          <OkiCard>{u.error}</OkiCard>
-          <div className="flex flex-wrap gap-2 pl-1">
-            <button type="button" className={quick} onClick={u.open} data-testid="chat-unpack-retry">
-              {t.retry}
-            </button>
-          </div>
-        </div>
-      )}
 
       {state && !state.available && <OkiCard>{t.soon}</OkiCard>}
 
@@ -358,6 +350,19 @@ export function ChatUnpackFeed({
           <button type="button" className={quickMain} onClick={u.retryBuild} data-testid="chat-unpack-build">
             {t.buildRetry}
           </button>
+        </div>
+      )}
+
+      {/* Ошибка - там, где она случилась по ходу разговора: после вопросов и ответов, а не над приветствием OKI (1.388). */}
+      {u.error && planLimit && <PlanLimitCard reason="plan" {...(onOpenSubscription ? { onOpenPlan: onOpenSubscription } : {})} />}
+      {u.error && !planLimit && (
+        <div className="space-y-2" data-testid="chat-unpack-error">
+          <OkiCard>{u.error}</OkiCard>
+          <div className="flex flex-wrap gap-2 pl-1">
+            <button type="button" className={quick} onClick={u.open} data-testid="chat-unpack-retry">
+              {t.retry}
+            </button>
+          </div>
         </div>
       )}
 

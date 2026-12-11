@@ -316,21 +316,10 @@ export function AssistantChat({
   const readyRef = useRef(false);
   /** Лента прокручена вверх: показываем круглую «↓» над полем ввода. */
   const [scrolledUp, setScrolledUp] = useState(false);
-  /**
-   * Где стоит поле ввода (1.385): внизу (обычный режим) или по центру экрана - когда ленту долистали до самого верха.
-   * Гистерезис: в центр - у самого верха (<= 4 px), обратно вниз - только после 64 px, чтобы на границе не дёргалось.
-   */
-  const [dock, setDock] = useState<"center" | "bottom">("bottom");
-  const [dockShift, setDockShift] = useState(0);
   const onFeedScroll = () => {
     const el = feedRef.current;
     if (!el) return;
     setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 160);
-    const scrollable = el.scrollHeight - el.clientHeight > 48;
-    if (scrollable && el.scrollTop <= 4) {
-      setDockShift(Math.round(el.clientHeight / 2));
-      setDock("center");
-    } else if (!scrollable || el.scrollTop >= 64) setDock("bottom");
   };
   const scrollToEnd = () => {
     const el = feedRef.current;
@@ -720,8 +709,8 @@ export function AssistantChat({
   /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
   const booting = !historyLoaded && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
-  // В центре поле стоит только без клавиатуры и вне голосового разговора: иначе всегда внизу, под рукой.
-  const centered = dock === "center" && !focused && !okiVoiceOpen;
+  // Поле по центру - только на пустом чате (стартовый экран). Есть хоть одно сообщение - поле закреплено внизу,
+  // лента прокручивается над ним и ничего не перекрывает (1.388: убран переезд в центр у верха ленты).
 
   // FLIP: при смене стартового экрана на ленту (и обратно) поле не телепортируется, а плавно едет со старого места.
   const composerBoxRef = useRef<HTMLDivElement>(null);
@@ -1391,13 +1380,11 @@ export function AssistantChat({
         <div
           ref={composerBoxRef}
           data-testid="assistant-composer"
-          data-dock={centered ? "center" : "bottom"}
+          data-dock="bottom"
           className={cn(
             "chat-surface relative z-10 shrink-0 overflow-x-visible px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4",
-            "transition-[transform,box-shadow] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-            centered ? "shadow-none" : "shadow-[0_-14px_28px_-18px_rgba(0,0,0,0.55)]",
+            "shadow-[0_-14px_28px_-18px_rgba(0,0,0,0.55)]",
           )}
-          style={centered ? { transform: `translateY(-${dockShift}px)` } : undefined}
         >
           {scrolledUp && (
             <button

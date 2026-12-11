@@ -6,6 +6,7 @@
  * После подтверждённого профиля ведём в «Цех»: там на подложках пишутся сценарии и собираются ролики (1.338).
  * Логика - src/lib/author-unpack*.ts.
  */
+import { useStickToBottom } from "@/lib/feed-scroll";
 import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { CharCounter } from "./CharCounter";
 import { PlanLimitCard } from "./PlanLimitCard";
@@ -354,6 +355,7 @@ export function AuthorUnpack({
   /** Ответы были уже при открытии раздела - OKI говорит «продолжаем», а не здоровается заново. */
   const resumed = useRef<boolean | null>(null);
   const feedEnd = useRef<HTMLDivElement>(null);
+  const stickFeedToEnd = useStickToBottom(feedEnd);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const loadFailed = useRef(false);
 
@@ -411,8 +413,9 @@ export function AuthorUnpack({
   }, [state?.needsProfile, busy, build, run]);
 
   useEffect(() => {
-    if (state?.status === "interview")
-      feedEnd.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    // Только лента и только если человек у низа (порог 80 px): scrollIntoView двигал и страницу, экран прыгал при прокрутке (1.388).
+    if (state?.status === "interview") stickFeedToEnd();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state?.history.length, state?.current?.text, busy, state?.status]);
 
   // Не ждём кнопку «Начать»: если вопроса ещё нет, сеем его на сервере, а на экране уже запасной первый вопрос.
