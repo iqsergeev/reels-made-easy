@@ -145,6 +145,20 @@ export function readAutoplay(): boolean {
   }
 }
 
+/**
+ * Голосовой разговор: если человек сам не выключал озвучку (значения нет), OKI отвечает вслух.
+ * Иначе голосовой разговор без звука выглядит как «OKI молчит». Текстовый чат по-прежнему молчит, пока озвучку не включат.
+ */
+export function readVoiceAutoplay(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = window.localStorage.getItem(OKI_VOICE_AUTOPLAY_KEY);
+    return raw == null || raw === "" ? true : parseAutoplay(raw);
+  } catch {
+    return true;
+  }
+}
+
 const autoplayListeners = new Set<() => void>();
 
 export function writeAutoplay(on: boolean) {
