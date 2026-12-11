@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.388",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Чат OKI: поле ввода по центру только на пустом чате, с сообщениями всегда внизу и не перекрывает переписку", "Распаковка: ошибка «Не получилось собрать профиль» стоит после вопросов, а не над приветствием OKI", "Распаковка: лента не дёргается при прокрутке - сама прокручивается вниз, только если ты уже у низа"],
+      en: ["OKI chat: the input is centered only in an empty chat; with messages it stays at the bottom and never covers them", "Unpacking: the «could not build the profile» error now appears after the questions, not above OKI's greeting", "Unpacking: the feed no longer jumps while you scroll - it auto-scrolls only when you are already at the bottom"],
+    },
+  },
+  {
     version: "1.387",
     date: "2026-12-11",
     bullets: {
