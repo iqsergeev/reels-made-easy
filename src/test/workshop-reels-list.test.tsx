@@ -58,7 +58,7 @@ describe("WorkshopReelsList", () => {
     expect(badges).toEqual(["Производится", "Ждёт проверки", "В моём контенте"]);
     expect(screen.getByTestId("workshop-count-producing").textContent).toContain("1");
     expect(screen.getByText("Монтаж видео")).toBeTruthy();
-    expect(screen.getByTestId("workshop-approved-note").textContent).toContain("Ролик в «Библиотеке»");
+    expect(screen.getByTestId("workshop-approved-note").textContent).toContain("Ролик в «Моём контенте»");
   });
 
   it("«Подтвердить» saves the edited caption and approves without publishing", async () => {
