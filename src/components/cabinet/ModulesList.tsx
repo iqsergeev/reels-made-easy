@@ -6,8 +6,7 @@ import { parseZernioMock } from "@/lib/zernio-mock";
 
 /**
  * «Модули»: внешние сервисы, которые подключаются ключом клиента.
- * Один список данных и одна вёрстка карточек для блока «Модули» в окне «Мой аккаунт».
- * Отдельный раздел «Модули» (?section=modules) убран, старая ссылка открывает этот блок. Владелец разрешил называть здесь эти три сервиса.
+ * Один список данных и одна вёрстка карточек для раздела «Модули» (?section=modules). Владелец разрешил называть здесь эти три сервиса.
  * Подключение пока закрыто: статус «Скоро», поле ключа и кнопка неактивны, ничего не сохраняется.
  */
 type ModuleId = "zernio" | "elevenlabs" | "heygen";
@@ -26,7 +25,7 @@ const MODULE_ICON: Record<ModuleId, typeof Send> = {
   heygen: ScanFace,
 };
 
-/** Карточки трёх модулей: блок «Модули» в окне «Мой аккаунт». */
+/** Карточки трёх модулей: раздел «Модули». */
 export function ModulesList({
   compact = false,
   zernioMock = null,
@@ -119,26 +118,28 @@ export function ModulesList({
   );
 }
 
-/** Блок «Модули» в окне «Мой аккаунт»: единственное место с модулями (отдельный раздел ?section=modules убран). */
-export function SettingsModulesBlock() {
+/** Отдельный раздел кабинета «Модули» (?section=modules): пункт «Модули» в боковой панели и в меню профиля. */
+export function ModulesSection() {
   const c = useT().modules;
+  // Макет Zernio: читаем ?mock= после загрузки в браузере, чтобы не было расхождения с сервером.
   const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
   useEffect(() => {
     setZernioMock(parseZernioMock(window.location.search));
   }, []);
   return (
     <section
-      id="settings-modules"
-      className="mt-8 scroll-mt-4"
-      aria-labelledby="settings-modules-title"
-      data-testid="settings-modules"
+      aria-labelledby="modules-title"
+      className="mx-auto w-full min-w-0 max-w-[1000px] overflow-x-hidden"
+      data-testid="modules-section"
     >
-      <h2 id="settings-modules-title" className="text-[17px]">
-        {c.title}
-      </h2>
-      <p className="mt-1.5 text-[13px] leading-snug text-muted-foreground">{c.lead}</p>
+      <header className="min-w-0">
+        <h2 id="modules-title" className="text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]">
+          {c.title}
+        </h2>
+        <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
+      </header>
       <div className="mt-4">
-        <ModulesList compact zernioMock={zernioMock} />
+        <ModulesList zernioMock={zernioMock} />
       </div>
     </section>
   );

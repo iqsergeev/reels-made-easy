@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronRight, CreditCard, FileText, HandCoins, Info, LifeBuoy, Lock, LogOut, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, Blocks, CreditCard, FileText, HandCoins, Info, LifeBuoy, Lock, LogOut, MessageCircle, UserRound, type LucideIcon } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -127,6 +127,7 @@ export function ProfileMenu({
   onAccount,
   onBilling,
   onPartner,
+  onModules,
   collapsed = false,
   locked = false,
   onLocked,
@@ -135,6 +136,8 @@ export function ProfileMenu({
   onAccount: () => void;
   onBilling: () => void;
   onPartner: () => void;
+  /** «Модули»: раздел внешних сервисов (?section=modules). */
+  onModules?: () => void;
   /** Свёрнутая панель: виден только аватар. */
   collapsed?: boolean;
   /** До распаковки разделы закрыты: «Оплата» и «Партнерская программа» недоступны. «Мой аккаунт», «Язык», «Поддержка» и «Выйти» работают всегда. */
@@ -211,6 +214,12 @@ export function ProfileMenu({
           <UserRound aria-hidden="true" />
           {t.profileMenu.account}
         </DropdownMenuItem>
+        {onModules && (
+          <DropdownMenuItem onSelect={onModules} className={itemClass} data-testid="profile-menu-modules">
+            <Blocks aria-hidden="true" />
+            {t.nav.modules}
+          </DropdownMenuItem>
+        )}
         {/* До распаковки: замок и подсказка, нажатие ведёт в чат (как закрытые пункты меню). */}
         <DropdownMenuItem
           onSelect={() => (locked ? onLocked?.() : onBilling())}

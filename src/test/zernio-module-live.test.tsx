@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { SettingsModulesBlock, ZernioSection } from "@/components/cabinet/ModulesList";
+import { ModulesSection, ZernioSection } from "@/components/cabinet/ModulesList";
 import {
   ZernioModuleLiveContext,
   buildZernioLiveAccounts,
@@ -43,7 +43,7 @@ function make(
   const ui = (l: ZernioModuleLive) => (
     <LangProvider initialLang="ru" initialSource="saved">
       <ZernioModuleLiveContext.Provider value={l}>
-        {card ? <SettingsModulesBlock /> : <ZernioSection />}
+        {card ? <ModulesSection /> : <ZernioSection />}
       </ZernioModuleLiveContext.Provider>
     </LangProvider>
   );

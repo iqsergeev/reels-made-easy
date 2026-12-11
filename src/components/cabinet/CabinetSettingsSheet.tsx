@@ -12,7 +12,6 @@ import { LanguageSettings } from "./LanguageSettings";
 import { OkiAutoplayToggle, useOkiVoiceAvailable } from "./OkiVoiceControls";
 import { OkiVoicePicker } from "./OkiVoicePicker";
 import { OkiActSettings } from "./OkiActSettings";
-import { SettingsModulesBlock } from "./ModulesList";
 import { profileInitial, profileName } from "./ProfileMenu";
 
 /**
@@ -205,8 +204,6 @@ export function CabinetSettingsSheet({
               )}
 
               <OkiActSettings />
-
-              <SettingsModulesBlock />
             </>
           )}
         </div>
