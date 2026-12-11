@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.400",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Мой контент»: картинки, видео и аватары генерируются по-настоящему - готовый файл появляется в ленте сам",
+        "Генерация доступна на подписке, до 10 в сутки",
+      ],
+      en: [
+        "My content: images, videos and avatars are generated for real - the finished file shows up in the feed by itself",
+        "Generation is part of the subscription, up to 10 per day",
+      ],
+    },
+  },
+  {
     version: "1.399",
     date: "2026-12-11",
     bullets: {

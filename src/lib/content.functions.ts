@@ -1,13 +1,14 @@
 /**
- * «Мой контент» (1.367): список генераций, новая генерация (заглушка) и «Скрыть».
- * Таблица public.generated_content (миграция 0080): пользователь читает свои строки по RLS,
+ * «Мой контент» (1.367, реальная генерация с 1.400): список генераций, новая генерация и «Скрыть».
+ * Таблица public.generated_content (миграции 0080, 0085): пользователь читает свои строки по RLS,
  * пишет только сервер. Нет таблицы (миграция ещё не применена) - отдаём пустой список.
+ * Генерация: подписка (или админ) и не больше GENERATION_DAILY_CAP в сутки - проверка на сервере.
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CONTENT_MODELS, contentModel, kindOfModel } from "./content-models";
-import { CONTENT_GENERATION_LIVE, startGeneration } from "./kie-client.server";
+import { CONTENT_GENERATION_LIVE, buildKieTask, startGeneration, type KieRefs } from "./kie-client.server";
 
 export type ContentParams = Record<string, string | number | boolean | string[]>;
 
@@ -19,12 +20,15 @@ export type GeneratedItem = {
   params: ContentParams;
   status: "queued" | "processing" | "ready" | "failed";
   url: string | null;
+  /** Задача у провайдера уже создана (реальная генерация, а не старая заглушка). */
+  live: boolean;
   aspect: string | null;
   hidden: boolean;
   createdAt: string;
 };
 
-const COLS = "id, kind, model, prompt, params, status, file_path, aspect, hidden, created_at";
+// «*»: колонки миграции 0085 (task_id, error, finished_at) читаем, если они есть.
+const COLS = "*";
 const MODEL_IDS = CONTENT_MODELS.map((m) => m.id) as [string, ...string[]];
 
 type Row = {
@@ -38,9 +42,11 @@ type Row = {
   aspect: string | null;
   hidden: boolean;
   created_at: string;
+  user_id?: string;
+  task_id?: string | null;
 };
 
-function toItem(r: Row): GeneratedItem {
+function toItem(r: Row, url: string | null = null): GeneratedItem {
   return {
     id: r.id,
     kind: (["image", "carousel", "video", "avatar"].includes(r.kind) ? r.kind : "image") as GeneratedItem["kind"],
@@ -48,8 +54,8 @@ function toItem(r: Row): GeneratedItem {
     prompt: r.prompt,
     params: r.params && typeof r.params === "object" && !Array.isArray(r.params) ? (r.params as ContentParams) : {},
     status: (["queued", "processing", "ready", "failed"].includes(r.status) ? r.status : "queued") as GeneratedItem["status"],
-    // TODO: подписанная ссылка на файл, когда генерация начнёт сохранять результат.
-    url: null,
+    url,
+    live: Boolean(r.task_id),
     aspect: r.aspect,
     hidden: r.hidden,
     createdAt: r.created_at,
@@ -68,7 +74,28 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
       console.error("generated content list failed", error.message);
       return { ok: true as const, items: [] as GeneratedItem[], live: CONTENT_GENERATION_LIVE };
     }
-    return { ok: true as const, items: (data ?? []).map((r) => toItem(r as Row)), live: CONTENT_GENERATION_LIVE };
+    const rows = (data ?? []) as unknown as Row[];
+    let urls = new Map<string, string>();
+    if (CONTENT_GENERATION_LIVE) {
+      const gen = await import("./content-generation.server");
+      // Досматриваем незавершённые (например, после перезапуска сервера): один шаг опроса на каждую.
+      const pending = rows.filter((r) => r.task_id && (r.status === "processing" || r.status === "queued"));
+      if (pending.length) {
+        await Promise.all(
+          pending.slice(0, 5).map((r) =>
+            gen.refreshGeneration({ id: r.id, user_id: context.userId, kind: r.kind, task_id: r.task_id ?? null, status: r.status, created_at: r.created_at }),
+          ),
+        );
+        const again = await context.supabase.from("generated_content").select(COLS).order("created_at", { ascending: false }).limit(200);
+        if (!again.error && again.data) rows.splice(0, rows.length, ...(again.data as unknown as Row[]));
+      }
+      urls = await gen.signGenerated(rows.filter((r) => r.status === "ready" && r.file_path).map((r) => r.file_path!)).catch(() => new Map());
+    }
+    return {
+      ok: true as const,
+      items: rows.map((r) => toItem(r, r.file_path ? (urls.get(r.file_path) ?? null) : null)),
+      live: CONTENT_GENERATION_LIVE,
+    };
   });
 
 export const createGeneration = createServerFn({ method: "POST" })
@@ -86,27 +113,76 @@ export const createGeneration = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const model = contentModel(data.model);
     if (model.later) return { ok: false as const, error: "later" as const };
-    const start = await startGeneration({ model: model.id, prompt: data.prompt, params: data.params });
-    if (!start.ok) return { ok: false as const, error: "disabled" as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await supabaseAdmin
-      .from("generated_content")
-      .insert({
-        user_id: context.userId,
-        kind: kindOfModel(model),
-        model: model.id,
-        prompt: data.prompt,
-        params: data.params,
-        status: "queued",
-        aspect: data.aspect,
-      })
-      .select(COLS)
-      .single();
-    if (error || !row) {
-      console.error("generated content insert failed", error?.message);
+
+    if (!CONTENT_GENERATION_LIVE) {
+      const start = await startGeneration({ model: model.id, prompt: data.prompt, params: data.params });
+      if (!start.ok) return { ok: false as const, error: "disabled" as const };
+      const { data: row, error } = await supabaseAdmin
+        .from("generated_content")
+        .insert({ user_id: context.userId, kind: kindOfModel(model), model: model.id, prompt: data.prompt, params: data.params, status: "queued", aspect: data.aspect })
+        .select(COLS)
+        .single();
+      if (error || !row) return { ok: false as const, error: "save" as const };
+      const item = toItem(row as unknown as Row);
+      return { ok: true as const, item, items: [item], stub: true };
+    }
+
+    const gen = await import("./content-generation.server");
+    const block = await gen.checkGenerationAccess(context.userId);
+    if (block) return { ok: false as const, error: block };
+    const want = model.group === "image" ? Math.min(4, Math.max(1, Number(data.params["count"]) || 1)) : 1;
+    let used: number;
+    try {
+      used = await gen.countGenerationsToday(context.userId);
+    } catch {
       return { ok: false as const, error: "save" as const };
     }
-    return { ok: true as const, item: toItem(row as Row), stub: start.stub };
+    if (!gen.capAllows(used, want)) return { ok: false as const, error: "limit" as const, cap: gen.GENERATION_DAILY_CAP };
+
+    // Референсы: params.ref_<слот> = storage://... или подписанная ссылка на свою готовую картинку.
+    const refs: KieRefs = {};
+    for (const [k, v] of Object.entries(data.params)) {
+      if (!k.startsWith("ref_") || typeof v !== "string") continue;
+      const slot = k.slice(4) as keyof KieRefs;
+      if (!(model.slots as readonly string[]).includes(slot)) continue;
+      const url = await gen.resolveRefUrl(v, context.userId);
+      if (url) refs[slot] = [...(refs[slot] ?? []), url];
+    }
+    const built = buildKieTask({ model: model.id, prompt: data.prompt, aspect: data.aspect, params: data.params, refs });
+    if (!built.ok) return { ok: false as const, error: built.error };
+
+    const items: GeneratedItem[] = [];
+    for (let i = 0; i < want; i++) {
+      const task = await gen.createKieTask(built.body);
+      if (!task.ok) {
+        console.error("generation start failed", model.id, task.error, task.message);
+        if (items.length) break;
+        return { ok: false as const, error: task.error === "busy" ? ("busy" as const) : ("unavailable" as const) };
+      }
+      const { data: row, error } = await supabaseAdmin
+        .from("generated_content")
+        .insert({
+          user_id: context.userId,
+          kind: kindOfModel(model),
+          model: model.id,
+          prompt: data.prompt,
+          params: data.params,
+          status: "processing",
+          aspect: data.aspect,
+          task_id: task.taskId,
+        } as never)
+        .select(COLS)
+        .single();
+      if (error || !row) {
+        console.error("generated content insert failed", error?.message);
+        return { ok: false as const, error: "save" as const };
+      }
+      const r = row as unknown as Row;
+      gen.pollInBackground({ id: r.id, user_id: context.userId, kind: r.kind, task_id: task.taskId, status: "processing", created_at: r.created_at });
+      items.push(toItem(r));
+    }
+    return { ok: true as const, item: items[0]!, items, stub: false };
   });
 
 export const setGeneratedHidden = createServerFn({ method: "POST" })

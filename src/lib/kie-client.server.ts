@@ -1,24 +1,200 @@
 /**
- * Клиент генерации (1.367) - пока заглушка.
- * TODO: подключить внешний API генерации, когда владелец даст ключ и разрешение:
- *  - ключ только из переменной окружения сервера, в коде и логах его нет;
- *  - создать задачу, опрашивать статус в воркере, сразу забирать файл в своё хранилище
- *    (у сервиса файлы живут 14 дней);
- *  - списания кредитов нет: система баланса - отдельная задача с согласия владельца.
- * Пока флаг выключен, сеть не трогаем и ключ не читаем.
+ * Клиент генерации «Моего контента» (1.400): внешний API генерации картинок, видео и аватаров.
+ *  - ключ только из переменной окружения сервера KIE_API_KEY, в коде, логах и ответах его нет;
+ *  - задача создаётся здесь, статус опрашивает content-generation.server.ts,
+ *    готовый файл сразу копируется в своё хранилище (у провайдера файлы живут 14 дней);
+ *  - списания кредитов нет: цена в интерфейсе - только оценка.
  */
-export const CONTENT_GENERATION_LIVE = false;
+import { contentModel, videoAspects, videoQualities } from "./content-models";
 
-export type GenerationRequest = {
+/** Главный выключатель. false - генерация как раньше: строка «в очереди», сеть не трогаем. */
+export const CONTENT_GENERATION_LIVE = true;
+
+const KIE_BASE = "https://api.kie.ai";
+
+export function isKieConfigured(): boolean {
+  return Boolean(process.env["KIE_API_KEY"]?.trim());
+}
+
+function kieKey(): string {
+  return process.env["KIE_API_KEY"]?.trim() ?? "";
+}
+
+/** Ссылки на референсы уже подписаны сервером (публичные https), по слотам панели. */
+export type KieRefs = Partial<Record<"refs" | "firstFrame" | "lastFrame" | "imageRefs" | "videoRefs" | "audioRefs" | "speaker" | "speech", string[]>>;
+
+export type KieBuildInput = {
   model: string;
   prompt: string;
+  aspect: string;
   params: Record<string, unknown>;
+  refs: KieRefs;
 };
 
-export type GenerationStart = { ok: true; status: "queued"; stub: true } | { ok: false; error: "disabled" };
+export type KieTaskBody = { model: string; input: Record<string, unknown> };
 
+/** Id моделей у провайдера. Нет в списке - модель недоступна (в каталоге она «Подключим позже»). */
+export const KIE_MODEL_IDS: Record<string, string> = {
+  "nano-banana-2-lite": "nano-banana-2-lite",
+  "nano-banana-2": "nano-banana-2",
+  "nano-banana-pro": "nano-banana-pro",
+  "gpt-image-2": "gpt-image-2-text-to-image",
+  "seedance-2-mini": "bytedance/seedance-2-mini",
+  "seedance-2-fast": "bytedance/seedance-2-fast",
+  "seedance-2-pro": "bytedance/seedance-2",
+  "seedance-2-5": "bytedance/seedance-2-5",
+  "google-omni-flash": "google/gemini-omni-flash-1-2",
+  "kling-avatar": "kling/ai-avatar-standard",
+};
+
+const str = (v: unknown, d: string) => (typeof v === "string" && v ? v : d);
+const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);
+const first = (a: string[] | undefined) => (a && a.length ? a[0] : undefined);
+
+/** Чистая сборка тела запроса createTask: без сети, проверяется тестами. null - модель недоступна или не хватает файлов. */
+export function buildKieTask(req: KieBuildInput): { ok: true; body: KieTaskBody } | { ok: false; error: "unavailable" | "refs" } {
+  const kieModel = KIE_MODEL_IDS[req.model];
+  const model = contentModel(req.model);
+  if (!kieModel || model.id !== req.model || model.later) return { ok: false, error: "unavailable" };
+  const prompt = req.prompt.trim();
+  const p = req.params;
+
+  if (model.group === "image") {
+    const size = model.sizes?.includes(str(p["size"], "1K")) ? str(p["size"], "1K") : "1K";
+    const refs = (req.refs.refs ?? []).slice(0, model.id === "nano-banana-pro" ? 8 : 10);
+    if (model.id === "nano-banana-2-lite") {
+      return { ok: true, body: { model: kieModel, input: { prompt, aspect_ratio: req.aspect || "auto", ...(refs.length ? { image_urls: refs } : {}) } } };
+    }
+    if (model.id === "gpt-image-2") {
+      // 2K не умеет 4:5 - такую картинку делаем в 1K, а не меняем кадр.
+      const resolution = size === "2K" && req.aspect === "4:5" ? "1K" : size;
+      const input: Record<string, unknown> = { prompt, aspect_ratio: req.aspect || "auto", resolution };
+      if (refs.length) return { ok: true, body: { model: "gpt-image-2-image-to-image", input: { ...input, input_urls: refs } } };
+      return { ok: true, body: { model: kieModel, input } };
+    }
+    return {
+      ok: true,
+      body: { model: kieModel, input: { prompt, aspect_ratio: req.aspect || "auto", resolution: size, output_format: "jpg", ...(refs.length ? { image_input: refs } : {}) } },
+    };
+  }
+
+  if (model.group === "avatar") {
+    const image_url = first(req.refs.speaker);
+    const audio_url = first(req.refs.speech);
+    if (!image_url || !audio_url) return { ok: false, error: "refs" };
+    return { ok: true, body: { model: kieModel, input: { image_url, audio_url, prompt: prompt.slice(0, 5000) } } };
+  }
+
+  // Видео.
+  const d = model.duration ?? { min: 4, max: 15, def: 5 };
+  const duration = Math.round(Math.min(d.max, Math.max(d.min, num(p["duration"], d.def))));
+  const aspects = videoAspects(model);
+  const aspect_ratio = aspects.includes(req.aspect) ? req.aspect : aspects[0];
+  const qualities = videoQualities(model);
+  const q = str(p["quality"], "720p");
+  const resolution = (qualities.includes(q) ? q : "720p").toLowerCase();
+  const firstFrame = first(req.refs.firstFrame);
+  const lastFrame = first(req.refs.lastFrame);
+  const imageRefs = req.refs.imageRefs ?? [];
+
+  if (model.id === "google-omni-flash") {
+    const input: Record<string, unknown> = { prompt, duration, aspect_ratio, resolution };
+    if (firstFrame) input["first_frame_url"] = firstFrame;
+    else if (imageRefs.length) input["image_urls"] = imageRefs.slice(0, 6);
+    return { ok: true, body: { model: kieModel, input } };
+  }
+
+  const input: Record<string, unknown> = { prompt, duration, aspect_ratio, resolution, generate_audio: p["sound"] !== false };
+  if (firstFrame) {
+    input["first_frame_url"] = firstFrame;
+    if (lastFrame) input["last_frame_url"] = lastFrame;
+  }
+  // Seedance 2.5: первый кадр нельзя вместе с референсами - кадр важнее.
+  const refsAllowed = !(model.id === "seedance-2-5" && firstFrame);
+  if (refsAllowed) {
+    if (imageRefs.length) input["reference_image_urls"] = imageRefs.slice(0, 9);
+    if (req.refs.videoRefs?.length) input["reference_video_urls"] = req.refs.videoRefs.slice(0, 3);
+    if (req.refs.audioRefs?.length) input["reference_audio_urls"] = req.refs.audioRefs.slice(0, 3);
+  }
+  return { ok: true, body: { model: kieModel, input } };
+}
+
+export type KieError = "no_credits" | "auth" | "busy" | "provider" | "not_configured";
+export type KieCreate = { ok: true; taskId: string } | { ok: false; error: KieError; message: string };
+
+type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
+
+/** Код ответа провайдера -> наша причина. Текст ошибки провайдера без ключа (ключ в ответах не бывает). */
+export function kieErrorOf(code: number): KieError {
+  if (code === 401 || code === 403) return "auth";
+  if (code === 402) return "no_credits";
+  if (code === 429 || code === 455 || code === 503) return "busy";
+  return "provider";
+}
+
+async function kieFetch(path: string, init: RequestInit, fetchImpl: FetchLike): Promise<{ code: number; msg: string; data: unknown }> {
+  const res = await fetchImpl(`${KIE_BASE}${path}`, {
+    ...init,
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${kieKey()}`, ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout(30_000),
+  });
+  let json: { code?: number; msg?: string; message?: string; data?: unknown } = {};
+  try {
+    json = (await res.json()) as typeof json;
+  } catch {
+    json = {};
+  }
+  const code = typeof json.code === "number" ? json.code : res.status;
+  return { code, msg: String(json.msg ?? json.message ?? res.statusText ?? "").slice(0, 300), data: json.data };
+}
+
+export async function createKieTask(body: KieTaskBody, fetchImpl: FetchLike = fetch): Promise<KieCreate> {
+  if (!isKieConfigured()) return { ok: false, error: "not_configured", message: "not configured" };
+  try {
+    const r = await kieFetch("/api/v1/jobs/createTask", { method: "POST", body: JSON.stringify(body) }, fetchImpl);
+    const taskId = (r.data as { taskId?: unknown } | null)?.taskId;
+    if (r.code === 200 && typeof taskId === "string" && taskId) return { ok: true, taskId };
+    return { ok: false, error: kieErrorOf(r.code), message: `${r.code} ${r.msg}`.trim() };
+  } catch (e) {
+    return { ok: false, error: "provider", message: e instanceof Error ? e.message.slice(0, 200) : "network" };
+  }
+}
+
+export type KieTaskState =
+  | { state: "pending" }
+  | { state: "success"; urls: string[] }
+  | { state: "fail"; message: string };
+
+export async function getKieTask(taskId: string, fetchImpl: FetchLike = fetch): Promise<KieTaskState> {
+  try {
+    const r = await kieFetch(`/api/v1/jobs/recordInfo?taskId=${encodeURIComponent(taskId)}`, { method: "GET" }, fetchImpl);
+    if (r.code !== 200) {
+      // 422 - задачи нет у провайдера: дальше ждать нечего.
+      if (r.code === 422) return { state: "fail", message: `${r.code} ${r.msg}`.trim() };
+      return { state: "pending" };
+    }
+    const d = (r.data ?? {}) as { state?: string; resultJson?: string | null; failMsg?: string | null; failCode?: string | null };
+    if (d.state === "success") {
+      let urls: string[] = [];
+      try {
+        const parsed = JSON.parse(d.resultJson || "{}") as { resultUrls?: unknown };
+        if (Array.isArray(parsed.resultUrls)) urls = parsed.resultUrls.filter((u): u is string => typeof u === "string" && /^https:\/\//.test(u));
+      } catch {
+        urls = [];
+      }
+      return urls.length ? { state: "success", urls } : { state: "fail", message: "empty result" };
+    }
+    if (d.state === "fail") return { state: "fail", message: `${d.failCode ?? ""} ${d.failMsg ?? ""}`.trim().slice(0, 300) || "fail" };
+    return { state: "pending" };
+  } catch {
+    return { state: "pending" };
+  }
+}
+
+// Совместимость со старой заглушкой (когда CONTENT_GENERATION_LIVE = false).
+export type GenerationRequest = { model: string; prompt: string; params: Record<string, unknown> };
+export type GenerationStart = { ok: true; status: "queued"; stub: true } | { ok: false; error: "disabled" };
 export async function startGeneration(_req: GenerationRequest): Promise<GenerationStart> {
   if (!CONTENT_GENERATION_LIVE) return { ok: true, status: "queued", stub: true };
-  // TODO: реальный вызов появится вместе с ключом. До этого ветка недостижима.
   return { ok: false, error: "disabled" };
 }

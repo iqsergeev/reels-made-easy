@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONTENT_MODELS } from "@/lib/content-models";
+import { KIE_MODEL_IDS, buildKieTask, createKieTask, getKieTask, kieErrorOf } from "@/lib/kie-client.server";
+import { capAllows, checkGenerationAccess, GENERATION_DAILY_CAP, moscowDayStart } from "@/lib/content-generation.server";
+
+const base = { prompt: "кот на подоконнике", aspect: "4:5", params: { size: "1K", count: 1 }, refs: {} };
+
+describe("генерация «Мой контент»: сборка запроса к провайдеру (без сети)", () => {
+  it("у каждой доступной модели есть id провайдера, недоступные - «Подключим позже»", () => {
+    for (const m of CONTENT_MODELS) expect(Boolean(KIE_MODEL_IDS[m.id])).toBe(!m.later);
+    expect(buildKieTask({ ...base, model: "heygen-avatar" })).toEqual({ ok: false, error: "unavailable" });
+  });
+
+  it("картинки: модель, соотношение, размер, референсы", () => {
+    const r = buildKieTask({ ...base, model: "nano-banana-pro", params: { size: "2K" }, refs: { refs: ["https://x/a.jpg"] } });
+    expect(r).toEqual({ ok: true, body: { model: "nano-banana-pro", input: { prompt: "кот на подоконнике", aspect_ratio: "4:5", resolution: "2K", output_format: "jpg", image_input: ["https://x/a.jpg"] } } });
+    const lite = buildKieTask({ ...base, model: "nano-banana-2-lite" });
+    expect(lite.ok && lite.body).toEqual({ model: "nano-banana-2-lite", input: { prompt: "кот на подоконнике", aspect_ratio: "4:5" } });
+    const gpt = buildKieTask({ ...base, model: "gpt-image-2", params: { size: "2K" } });
+    expect(gpt.ok && gpt.body).toEqual({ model: "gpt-image-2-text-to-image", input: { prompt: "кот на подоконнике", aspect_ratio: "4:5", resolution: "1K" } });
+    const gptRef = buildKieTask({ ...base, model: "gpt-image-2", refs: { refs: ["https://x/a.jpg"] } });
+    expect(gptRef.ok && gptRef.body.model).toBe("gpt-image-2-image-to-image");
+  });
+
+  it("видео: длительность в пределах, разрешение по модели, звук", () => {
+    const r = buildKieTask({ ...base, model: "seedance-2-mini", aspect: "9:16", params: { duration: 99, quality: "1080p", sound: false } });
+    expect(r.ok && r.body).toEqual({ model: "bytedance/seedance-2-mini", input: { prompt: "кот на подоконнике", duration: 15, aspect_ratio: "9:16", resolution: "720p", generate_audio: false } });
+    const pro = buildKieTask({ ...base, model: "seedance-2-pro", aspect: "1:1", params: { duration: 4, quality: "4K", sound: true } });
+    expect(pro.ok && pro.body.input).toMatchObject({ resolution: "4k", aspect_ratio: "1:1", duration: 4 });
+    const omni = buildKieTask({ ...base, model: "google-omni-flash", aspect: "1:1", params: { duration: 5 }, refs: { firstFrame: ["https://x/f.jpg"], imageRefs: ["https://x/r.jpg"] } });
+    expect(omni.ok && omni.body).toEqual({ model: "google/gemini-omni-flash-1-2", input: { prompt: "кот на подоконнике", duration: 5, aspect_ratio: "9:16", resolution: "720p", first_frame_url: "https://x/f.jpg" } });
+    const s25 = buildKieTask({ ...base, model: "seedance-2-5", aspect: "9:16", params: { duration: 5 }, refs: { firstFrame: ["https://x/f.jpg"], imageRefs: ["https://x/r.jpg"] } });
+    expect(s25.ok && s25.body.input["reference_image_urls"]).toBeUndefined();
+  });
+
+  it("аватар: без портрета и аудио не запускаем", () => {
+    expect(buildKieTask({ ...base, model: "kling-avatar" })).toEqual({ ok: false, error: "refs" });
+    const r = buildKieTask({ ...base, model: "kling-avatar", refs: { speaker: ["https://x/p.jpg"], speech: ["https://x/s.mp3"] } });
+    expect(r.ok && r.body).toEqual({ model: "kling/ai-avatar-standard", input: { image_url: "https://x/p.jpg", audio_url: "https://x/s.mp3", prompt: "кот на подоконнике" } });
+  });
+});
+
+describe("подставной провайдер", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const json = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+
+  it("без ключа сеть не трогаем", async () => {
+    vi.stubEnv("KIE_API_KEY", "");
+    const f = vi.fn();
+    expect(await createKieTask({ model: "nano-banana-2", input: {} }, f)).toMatchObject({ ok: false, error: "not_configured" });
+    expect(f).not.toHaveBeenCalled();
+  });
+
+  it("создание задачи и разбор статуса", async () => {
+    vi.stubEnv("KIE_API_KEY", "test-key");
+    const f = vi.fn(() => json({ code: 200, msg: "success", data: { taskId: "t1" } }));
+    expect(await createKieTask({ model: "nano-banana-2", input: { prompt: "a" } }, f)).toEqual({ ok: true, taskId: "t1" });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.kie.ai/api/v1/jobs/createTask");
+    expect(JSON.parse(String(init.body))).toEqual({ model: "nano-banana-2", input: { prompt: "a" } });
+    expect(await createKieTask({ model: "x", input: {} }, () => json({ code: 402, msg: "Credits insufficient" }))).toEqual({ ok: false, error: "no_credits", message: "402 Credits insufficient" });
+    expect(await getKieTask("t1", () => json({ code: 200, data: { state: "generating" } }))).toEqual({ state: "pending" });
+    expect(await getKieTask("t1", () => json({ code: 200, data: { state: "success", resultJson: '{"resultUrls":["https://f/1.jpg"]}' } }))).toEqual({ state: "success", urls: ["https://f/1.jpg"] });
+    expect(await getKieTask("t1", () => json({ code: 200, data: { state: "fail", failCode: "500", failMsg: "bad" } }))).toEqual({ state: "fail", message: "500 bad" });
+    expect(kieErrorOf(401)).toBe("auth");
+  });
+});
+
+describe("защита от трат", () => {
+  const deps = (o: { paid?: boolean; admin?: boolean; configured?: boolean }) => ({
+    isPaid: async () => o.paid ?? false,
+    isAdmin: async () => o.admin ?? false,
+    isConfigured: () => o.configured ?? true,
+  });
+  it("только подписка или админ, без ключа - не настроено", async () => {
+    expect(await checkGenerationAccess("u", deps({}))).toBe("subscription");
+    expect(await checkGenerationAccess("u", deps({ paid: true }))).toBeNull();
+    expect(await checkGenerationAccess("u", deps({ admin: true }))).toBeNull();
+    expect(await checkGenerationAccess("u", deps({ paid: true, configured: false }))).toBe("not_configured");
+  });
+  it("суточный лимит и начало суток по Москве", () => {
+    expect(GENERATION_DAILY_CAP).toBe(10);
+    expect(capAllows(9, 1)).toBe(true);
+    expect(capAllows(9, 2)).toBe(false);
+    expect(moscowDayStart(Date.parse("2026-12-11T22:30:00Z"))).toBe("2026-12-11T21:00:00.000Z");
+    expect(moscowDayStart(Date.parse("2026-12-11T20:30:00Z"))).toBe("2026-12-10T21:00:00.000Z");
+  });
+});
