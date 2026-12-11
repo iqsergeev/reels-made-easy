@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.409",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Обновили оферту и политику конфиденциальности: везде указан адрес xreels.fun, добавлены разделы про акцепт, возвраты, форс-мажор, претензии и споры, согласие на обработку данных и твои права."],
+      en: ["We updated the terms of service and the privacy policy: the xreels.fun address everywhere, new sections on acceptance, refunds, force majeure, claims and disputes, consent to data processing and your rights."],
+    },
+  },
+  {
     version: "1.408",
     date: "2026-12-11",
     bullets: {
