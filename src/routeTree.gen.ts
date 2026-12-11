@@ -25,6 +25,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
 import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-answer'
+import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesSlugRouteImport } from './routes/guides.$slug'
@@ -131,6 +132,11 @@ const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
 const ApiOkiVoiceAnswerRoute = ApiOkiVoiceAnswerRouteImport.update({
   id: '/api/oki-voice-answer',
   path: '/api/oki-voice-answer',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthVerifyRoute = AuthVerifyRouteImport.update({
+  id: '/auth/verify',
+  path: '/auth/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnFaqRoute = EnFaqRouteImport.update({
@@ -300,6 +306,7 @@ export interface FileRoutesByFullPath {
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
+  '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
@@ -345,6 +352,7 @@ export interface FileRoutesByTo {
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
+  '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
@@ -392,6 +400,7 @@ export interface FileRoutesById {
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
+  '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
   '/guides/$slug': typeof GuidesSlugRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
@@ -439,6 +448,7 @@ export interface FileRouteTypes {
     | '/cabinet'
     | '/api/oki-speech'
     | '/api/oki-voice-answer'
+    | '/auth/verify'
     | '/en/faq'
     | '/guides/$slug'
     | '/oauth/authorize'
@@ -484,6 +494,7 @@ export interface FileRouteTypes {
     | '/cabinet'
     | '/api/oki-speech'
     | '/api/oki-voice-answer'
+    | '/auth/verify'
     | '/en/faq'
     | '/guides/$slug'
     | '/oauth/authorize'
@@ -530,6 +541,7 @@ export interface FileRouteTypes {
     | '/_authenticated/cabinet'
     | '/api/oki-speech'
     | '/api/oki-voice-answer'
+    | '/auth/verify'
     | '/en/faq'
     | '/guides/$slug'
     | '/oauth/authorize'
@@ -575,6 +587,7 @@ export interface RootRouteChildren {
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
   ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
+  AuthVerifyRoute: typeof AuthVerifyRoute
   EnFaqRoute: typeof EnFaqRoute
   GuidesSlugRoute: typeof GuidesSlugRoute
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
@@ -717,6 +730,13 @@ declare module '@tanstack/react-router' {
       path: '/api/oki-voice-answer'
       fullPath: '/api/oki-voice-answer'
       preLoaderRoute: typeof ApiOkiVoiceAnswerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/verify': {
+      id: '/auth/verify'
+      path: '/auth/verify'
+      fullPath: '/auth/verify'
+      preLoaderRoute: typeof AuthVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/en/faq': {
@@ -946,6 +966,7 @@ const rootRouteChildren: RootRouteChildren = {
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
   ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
+  AuthVerifyRoute: AuthVerifyRoute,
   EnFaqRoute: EnFaqRoute,
   GuidesSlugRoute: GuidesSlugRoute,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
