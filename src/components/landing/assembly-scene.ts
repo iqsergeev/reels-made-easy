@@ -547,6 +547,16 @@ function intakeShrink(q: number, to: number): number {
   return mix(1, to, Math.pow(q, 0.65));
 }
 
+// Хуки и подложки летят к машине на одной линии: к доле пути LINE_JOIN карточка
+// выходит на общую высоту lineY, дальше обе идут по одной траектории к центру машины.
+const LINE_JOIN = 0.45;
+
+function intakeLineY(srcY: number, lineY: number, endY: number, q: number, e: number): number {
+  if (q < LINE_JOIN) return mix(srcY, lineY, ease(q / LINE_JOIN));
+  const u = (q - LINE_JOIN) / (1 - LINE_JOIN);
+  return mix(lineY, endY, ease(u));
+}
+
 function drawIntakeSprite(ctx: CanvasRenderingContext2D, sprite: IntakeSprite) {
   if (sprite.kind === "hook") {
     drawHookCard(ctx, sprite.x, sprite.y, sprite.w, sprite.h, sprite.label);
@@ -597,7 +607,8 @@ function drawScene(
   const intake: IntakeSprite[] = [];
   const [intakeFirst, intakeLast] = intakeRange(t, total);
   for (let i = intakeFirst; i <= intakeLast; i += 1) {
-    const q = intakeProgress(t, i);
+    // На телефоне хук и подложка одной пары летят вместе, чтобы идти на одной высоте.
+    const q = intakeProgress(t, mobile ? i - (i % 2) : i);
     if (q <= 0 || q >= 1) continue;
     const e = ease(q);
     if (i % 2 === 0) {
@@ -606,7 +617,7 @@ function drawScene(
       intake.push({
         kind: "hook",
         x: mix(s.x, mobile ? machine.cx - 40 : machine.cx - machine.w * 0.3, e),
-        y: mix(s.y, mobile ? machine.cy : machine.cy - 20, e),
+        y: intakeLineY(s.y, mobile ? backs.y + backs.h * 0.62 : machine.cy, machine.cy, q, e),
         w: tray.cardW * sc,
         h: tray.cardH * sc,
         label: hookLabel(hooks, i),
@@ -617,7 +628,7 @@ function drawScene(
       intake.push({
         kind: "back",
         x: mix(slot.x, mobile ? machine.cx + 40 : machine.cx - machine.w * 0.25, e),
-        y: mix(slot.y, mobile ? machine.cy : machine.cy + 30, e),
+        y: intakeLineY(slot.y, mobile ? backs.y + backs.h * 0.62 : machine.cy, machine.cy, q, e),
         w: slot.w * sc,
         h: slot.h * sc,
         image: imageAt(materials.images, i),
