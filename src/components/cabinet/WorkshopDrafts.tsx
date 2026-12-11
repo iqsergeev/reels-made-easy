@@ -49,6 +49,8 @@ import {
 } from "@/lib/workshop-drafts.functions";
 import {
   HOOK_VARIANTS_PER_BACKING,
+  WORKSHOP_ADD_MAX,
+  WORKSHOP_DRAFTS_MAX,
   draftReady,
   retargetCaption,
   splitHookVariants,
@@ -367,9 +369,24 @@ export function WorkshopDrafts({
   };
 
   const addDrafts = async (
-    picked: readonly ReachBacking[],
-    chosenHooks?: readonly string[],
+    all: readonly ReachBacking[],
+    allHooks?: readonly string[],
   ): Promise<MadeDrafts> => {
+    if (all.length > WORKSHOP_ADD_MAX) {
+      // Сервер принимает до WORKSHOP_ADD_MAX подложек за раз: «со всеми подложками» шлём частями.
+      let drafts: WorkshopDraft[] = [];
+      for (let from = 0; from < all.length; from += WORKSHOP_ADD_MAX) {
+        const part = await addDrafts(
+          all.slice(from, from + WORKSHOP_ADD_MAX),
+          allHooks ? allHooks.slice(from, from + WORKSHOP_ADD_MAX) : undefined,
+        );
+        if (part.error) return { error: part.error, drafts: part.drafts.length ? part.drafts : drafts };
+        drafts = part.drafts;
+      }
+      return { error: "", drafts };
+    }
+    const picked = all;
+    const chosenHooks = allHooks;
     const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
     let hooks: string[] = chosenHooks ? [...chosenHooks] : [];
     if (!hooks.length) {
@@ -417,7 +434,18 @@ export function WorkshopDrafts({
     return { error: "", drafts: res.drafts };
   };
 
-  const addScenarioDrafts = async (picked: readonly ReachBacking[]): Promise<MadeDrafts> => {
+  const addScenarioDrafts = async (all: readonly ReachBacking[]): Promise<MadeDrafts> => {
+    if (all.length > WORKSHOP_ADD_MAX) {
+      // Сервер принимает до WORKSHOP_ADD_MAX подложек за раз: «со всеми подложками» шлём частями.
+      let drafts: WorkshopDraft[] = [];
+      for (let from = 0; from < all.length; from += WORKSHOP_ADD_MAX) {
+        const part = await addScenarioDrafts(all.slice(from, from + WORKSHOP_ADD_MAX));
+        if (part.error) return { error: part.error, drafts: part.drafts.length ? part.drafts : drafts };
+        drafts = part.drafts;
+      }
+      return { error: "", drafts };
+    }
+    const picked = all;
     const res = await makeScenario({
       data: {
         items: picked.map((b) => ({
@@ -492,25 +520,32 @@ export function WorkshopDrafts({
       const readyChoices = choicesMatch(hookChoices, picked);
       if (!readyChoices) {
         const codeWord = brief.codeWordMode === "none" ? "" : optionalCodeWord(brief.codeWord);
-        const res = await generate({
-          data: {
-            niche: brief.niche || null,
-            nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
-            codeWord: codeWord || "",
-            product: brief.product.slice(0, 200),
-            audience: brief.audience.slice(0, 200),
-            tone: brief.tone,
-            notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
-            about: brief.about.slice(0, 600),
-            lang,
-            count: picked.length * HOOK_VARIANTS_PER_BACKING,
-          },
-        });
-        if ("unpackRequired" in res && res.unpackRequired) {
-          setMakeError(res.error);
-          return;
+        // Генератор хуков отдаёт до 10 текстов за раз, поэтому больше 3 подложек (по 3 варианта)
+        // запрашиваем группами: так «со всеми подложками» получает варианты для каждой.
+        const perRequest = Math.max(1, Math.floor(10 / HOOK_VARIANTS_PER_BACKING));
+        const groups: string[][] = [];
+        for (let from = 0; from < picked.length; from += perRequest) {
+          const size = Math.min(perRequest, picked.length - from);
+          const res = await generate({
+            data: {
+              niche: brief.niche || null,
+              nicheSubtype: cleanSubtype(brief.niche, brief.nicheSubtype),
+              codeWord: codeWord || "",
+              product: brief.product.slice(0, 200),
+              audience: brief.audience.slice(0, 200),
+              tone: brief.tone,
+              notes: brief.notes.slice(0, 5).map((n) => n.slice(0, 300)),
+              about: brief.about.slice(0, 600),
+              lang,
+              count: size * HOOK_VARIANTS_PER_BACKING,
+            },
+          });
+          if ("unpackRequired" in res && res.unpackRequired) {
+            setMakeError(res.error);
+            return;
+          }
+          groups.push(...splitHookVariants(res.hooks, size));
         }
-        const groups = splitHookVariants(res.hooks, picked.length);
         if (groups.every((g) => g.length === 0)) {
           setMakeError(w.generateError);
           return;
@@ -549,8 +584,11 @@ export function WorkshopDrafts({
   const scenarioPicked = scenarioOn && scenarioAvailable;
   // Сколько роликов можно собрать за раз: отмеченные видео, потолок партии (UPLOAD_MAX) и остаток демо
   // (но не меньше одного, чтобы при исчерпанном демо сервер показал оплату, а не молча блокировал кнопку).
+  // «Сделать со всеми подложками»: потолок партии не действует, берём все загруженные
+  // (до WORKSHOP_DRAFTS_MAX - столько несобранных заготовок держит «Цех»), остаток демо учитываем как раньше.
+  const perRunMax = useAllBackings ? WORKSHOP_DRAFTS_MAX : UPLOAD_MAX;
   const maxCount = selected.length
-    ? Math.max(1, Math.min(selected.length, UPLOAD_MAX, demoRemaining ?? UPLOAD_MAX))
+    ? Math.max(1, Math.min(selected.length, perRunMax, demoRemaining ?? perRunMax))
     : 0;
   const buildCount = maxCount ? Math.min(Math.max(1, wantedCount ?? maxCount), maxCount) : 0;
   const pickedCount = buildCount;
@@ -629,25 +667,17 @@ export function WorkshopDrafts({
           title={f.step1Title}
           done={selected.length > 0}
           testId="workshop-step-1"
-          aside={selected.length > 0 ? f.selected(selected.length) : undefined}
+          aside={
+            selected.length > 0
+              ? useAllBackings
+                ? f.allBackingsAside(selected.length)
+                : f.selected(selected.length)
+              : undefined
+          }
         >
           <p className="text-sm text-muted-foreground">
             {useAllBackings ? f.useAllBackingsHint : f.step1Hint}
           </p>
-          {onUseAllBackings ? (
-            <label
-              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
-              data-testid="workshop-use-all"
-            >
-              <Switch
-                checked={useAllBackings}
-                onCheckedChange={onUseAllBackings}
-                aria-label={f.useAllBackings}
-                className="data-[state=checked]:bg-brand"
-              />
-              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
-            </label>
-          ) : null}
           {unbuilt.length > 0 && (
             <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <Button
@@ -686,6 +716,35 @@ export function WorkshopDrafts({
             </div>
           )}
           <div className="mt-3 min-w-0">{backingsSlot}</div>
+          {/* Тумблер «Сделать со всеми подложками» - под блоком подложек. */}
+          {onUseAllBackings ? (
+            <label
+              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
+              data-testid="workshop-use-all"
+            >
+              <Switch
+                checked={useAllBackings}
+                onCheckedChange={onUseAllBackings}
+                aria-label={f.useAllBackings}
+                className="data-[state=checked]:bg-brand"
+              />
+              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
+            </label>
+          ) : null}
+          {useAllBackings && selected.length > 0 ? (
+            <p
+              className="mt-2 flex min-w-0 items-start gap-1.5 text-sm font-medium text-brand"
+              data-testid="workshop-use-all-status"
+              role="status"
+            >
+              <Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">
+                {buildCount < selected.length
+                  ? f.allBackingsLimited(buildCount, selected.length)
+                  : f.allBackingsStatus(selected.length)}
+              </span>
+            </p>
+          ) : null}
         </StepCard>
 
         <StepCard n={2} title={f.step2Title} done={selected.length > 0} testId="workshop-step-2">

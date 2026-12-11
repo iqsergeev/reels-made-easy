@@ -1236,6 +1236,9 @@ export const en: CabinetDict = {
     loadError: "Couldn't load your clips.",
     retry: "Retry",
     countLine: (n: number) => `Video backgrounds: ${n}`,
+    allInUse: (n: number) => `All backings in use: ${n}`,
+    allSelected: "All picked",
+    pickLocked: (name: string) => `Backing ${name} is in use: "Use all backings" is on`,
     interrupted: (names: string) =>
       `The upload did not finish, the page reloaded: ${names}. Upload the video again.`,
     interruptedDismiss: "Hide",
@@ -2175,6 +2178,10 @@ export const en: CabinetDict = {
     step1Hint: "Pick a video with you in the frame - we build the reel from it.",
     useAllBackings: "Use all backings",
     useAllBackingsHint: "OKI will build reels from every uploaded backing, without picking them by hand.",
+    allBackingsAside: (n: number) => `All backings: ${n}`,
+    allBackingsStatus: (n: number) => `On: all uploaded backings go into the build - ${n}.`,
+    allBackingsLimited: (k: number, n: number) =>
+      `On: ${k} of ${n} backings go into this build - more won't fit in one run. Build the rest next time.`,
     selected: (n: number) => `Selected: ${n}`,
     step2Title: "Build",
     modeSimple: "Simple",
