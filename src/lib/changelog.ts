@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.369",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«MCP-подключение»: у каждого ключа переключатель «Действия» - он разрешает сборку и хуки, если есть право записи на раздел",
+        "У нового ключа действия выключены, у созданных раньше ключей включены; переключатель можно менять в любой момент",
+      ],
+      en: [
+        "MCP connection: each key has an Actions switch that allows builds and hooks if the key has write access to the section",
+        "New keys start with actions off, earlier keys have them on; you can change the switch at any time",
+      ],
+    },
+  },
+  {
     version: "1.367",
     date: "2026-12-11",
     bullets: {

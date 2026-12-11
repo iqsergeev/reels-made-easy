@@ -5,7 +5,7 @@ import { useLang } from "@/lib/i18n";
 import { MCP_SERVER_URL, type ApiKeyItem } from "@/lib/api-keys";
 import { isExpired, normalizeScopes, scopesSummary } from "@/lib/mcp-scopes";
 import { McpKeyDialog, type NewKeyInput } from "./McpKeyDialog";
-import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
+import { createApiKey, listApiKeys, revokeApiKey, setApiKeyActions } from "@/lib/api-keys.functions";
 import { cn } from "@/lib/utils";
 import { ago } from "@/lib/mcp-ago";
 import { getMcpStatus } from "@/lib/mcp-status.functions";
@@ -141,11 +141,14 @@ const COPY = {
     keysTitle: "Твои API-ключи",
     keysLead: "Ключ даёт ассистенту доступ к разделам кабинета, которые ты выбрал. Не публикуй его; если ключ утёк - отзови его.",
     transport: "Транспорт: Streamable HTTP. Заголовок: Authorization: Bearer ТВОЙ_КЛЮЧ.",
-    writeOff: "Сейчас работает только чтение. Действия (сборка, генерация, публикации) выключены, их включит владелец.",
+    writeOff: "У каждого ключа есть переключатель «Действия»: он разрешает сборку и хуки. Действие проходит, только если у ключа включены действия и есть право записи на нужный раздел. У нового ключа действия выключены.",
     access: "Доступ",
     expires: "Действует до",
     noExpiry: "без срока",
     expired: "срок истёк",
+    actions: "Действия",
+    actionsOn: "Действия включены",
+    actionsOff: "Действия выключены",
     namePlaceholder: "Название, например «Ноутбук»",
     nameLabel: "Название ключа",
     newKeyTitle: "Твой новый ключ",
@@ -255,11 +258,14 @@ const COPY = {
     keysTitle: "Your API keys",
     keysLead: "A key gives the assistant access to the sections you choose. Do not share it; if a key leaks, revoke it.",
     transport: "Transport: Streamable HTTP. Header: Authorization: Bearer YOUR_KEY.",
-    writeOff: "Only reading works right now. Actions (builds, generation, publishing) are off until the owner turns them on.",
+    writeOff: "Each key has an Actions switch that allows builds and hooks. An action runs only if the key has actions on and write access to that section. New keys start with actions off.",
     access: "Access",
     expires: "Valid until",
     noExpiry: "no expiry",
     expired: "expired",
+    actions: "Actions",
+    actionsOn: "Actions on",
+    actionsOff: "Actions off",
     namePlaceholder: "Name, e.g. «Laptop»",
     nameLabel: "Key name",
     newKeyTitle: "Your new key",
@@ -457,6 +463,17 @@ export function McpConnect() {
       setDialogError(lang === "en" ? "Could not create a key. Try again." : "Не получилось создать ключ. Попробуй ещё раз.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Переключатель «Действия»: сохраняем на сервере, при ошибке возвращаем как было. */
+  async function toggleActions(id: string, enabled: boolean) {
+    setError(null);
+    setKeys((k) => (k ?? []).map((x) => (x.id === id ? { ...x, actionsEnabled: enabled } : x)));
+    const res = await setApiKeyActions({ data: { id, enabled } }).catch(() => ({ ok: false, error: undefined }));
+    if (!res.ok) {
+      setKeys((k) => (k ?? []).map((x) => (x.id === id ? { ...x, actionsEnabled: !enabled } : x)));
+      setError(res.error ?? (lang === "en" ? "Could not save the Actions switch." : "Не получилось сохранить переключатель «Действия»."));
     }
   }
 
@@ -783,6 +800,33 @@ export function McpConnect() {
                   {c.access}: {scopesSummary(normalizeScopes(k.scopes ?? null), lang)}
                 </p>
               </div>
+              {confirmId !== k.id && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(k.actionsEnabled)}
+                  aria-label={`${c.actions}: ${k.name || "MCP"}`}
+                  onClick={() => void toggleActions(k.id, !k.actionsEnabled)}
+                  data-testid="api-key-actions"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full px-1 py-1 text-[13px] text-muted-foreground hover:text-foreground"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "relative inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors",
+                      k.actionsEnabled ? "border-foreground bg-foreground" : "border-border bg-muted dark:bg-[#2a2a2a]",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "inline-block size-4 rounded-full transition-transform",
+                        k.actionsEnabled ? "translate-x-[18px] bg-background" : "translate-x-[3px] bg-muted-foreground",
+                      )}
+                    />
+                  </span>
+                  <span className={cn(k.actionsEnabled && "text-foreground")}>{c.actions}</span>
+                </button>
+              )}
               {confirmId === k.id ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="text-[13px] text-muted-foreground">{c.revokeConfirm}</span>

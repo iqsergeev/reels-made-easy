@@ -9,7 +9,7 @@ import { MCP_RATE_LIMIT, MCP_RATE_WINDOW_SECONDS, bearerAccessToken, bearerApiKe
 import { isExpired, normalizeScopes, type McpScopes } from "./mcp-scopes";
 
 export type ApiKeyAuth =
-  | { ok: true; userId: string; keyId: string; scopes: McpScopes }
+  | { ok: true; userId: string; keyId: string; scopes: McpScopes; actionsEnabled: boolean }
   | { ok: false; status: 401 | 429 | 503 };
 
 async function admin(): Promise<SupabaseClient> {
@@ -18,21 +18,28 @@ async function admin(): Promise<SupabaseClient> {
 }
 
 /** Права и срок ключа. До миграции 0079 колонок нет - полный доступ, как раньше. */
-export async function keyScopes(keyId: string, userId: string): Promise<{ scopes: McpScopes; expired: boolean } | null> {
+export async function keyScopes(
+  keyId: string,
+  userId: string,
+): Promise<{ scopes: McpScopes; expired: boolean; actionsEnabled: boolean } | null> {
   const { data, error } = await (await admin())
     .from("api_keys")
-    .select("scopes, expires_at")
+    .select("scopes, expires_at, actions_enabled")
     .eq("id", keyId)
     .eq("user_id", userId)
     .maybeSingle();
   if (error) {
-    if (error.code === "42703") return { scopes: normalizeScopes(null), expired: false };
+    if (error.code === "42703") return { scopes: normalizeScopes(null), expired: false, actionsEnabled: false };
     console.error("mcp key scopes failed", error.code ?? "error");
     return null;
   }
-  const row = data as { scopes?: unknown; expires_at?: string | null } | null;
+  const row = data as { scopes?: unknown; expires_at?: string | null; actions_enabled?: boolean | null } | null;
   if (!row) return null;
-  return { scopes: normalizeScopes(row.scopes ?? null), expired: isExpired(row.expires_at ?? null) };
+  return {
+    scopes: normalizeScopes(row.scopes ?? null),
+    expired: isExpired(row.expires_at ?? null),
+    actionsEnabled: row.actions_enabled === true,
+  };
 }
 
 async function rawAuth(authorization: string | null): Promise<
@@ -65,5 +72,5 @@ export async function authenticateApiKey(authorization: string | null): Promise<
   const s = await keyScopes(who.keyId, who.userId);
   if (!s) return { ok: false, status: 503 };
   if (s.expired) return { ok: false, status: 401 };
-  return { ...who, scopes: s.scopes };
+  return { ...who, scopes: s.scopes, actionsEnabled: s.actionsEnabled };
 }

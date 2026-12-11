@@ -26,8 +26,9 @@ type Row = {
   last_used_at: string | null;
   scopes?: unknown;
   expires_at?: string | null;
+  actions_enabled?: boolean | null;
 };
-const COLUMNS = "id, name, prefix, created_at, last_used_at, scopes, expires_at";
+const COLUMNS = "id, name, prefix, created_at, last_used_at, scopes, expires_at, actions_enabled";
 /** До миграции 0079 колонок прав и срока нет: читаем без них. */
 const COLUMNS_OLD = "id, name, prefix, created_at, last_used_at";
 const isMissingColumn = (e: { code?: string; message?: string } | null) =>
@@ -43,6 +44,7 @@ function toItem(r: Row): ApiKeyItem {
     lastUsedAt: r.last_used_at,
     scopes: normalizeScopes(r.scopes ?? null),
     expiresAt: r.expires_at ?? null,
+    actionsEnabled: r.actions_enabled === true,
   };
 }
 
@@ -75,6 +77,8 @@ export async function insertApiKeyFor(
       key_hash: await hashApiKey(key),
       scopes,
       expires_at: expiryIso(opts.expiresInDays ?? null),
+      // Новый ключ: действия выключены, включаются переключателем в списке.
+      actions_enabled: false,
     })
     .select(COLUMNS)
     .single();
@@ -144,6 +148,25 @@ export const revokeApiKey = createServerFn({ method: "POST" })
     if (error) {
       console.error("api key revoke failed", error.code ?? "error");
       return { ok: false, error: "Не получилось отозвать ключ. Попробуй ещё раз." };
+    }
+    return { ok: true };
+  });
+
+/** Переключатель «Действия» у ключа: под RLS владельца, действует на MCP-сервере со следующего запроса. */
+export const setApiKeyActions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), enabled: z.boolean() }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: boolean; error?: string }> => {
+    const { data: row, error } = await keysTable(context.supabase)
+      .update({ actions_enabled: data.enabled })
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .is("revoked_at", null)
+      .select("id")
+      .maybeSingle();
+    if (error || !row) {
+      console.error("api key actions update failed", error?.code ?? "not found");
+      return { ok: false, error: "Не получилось сохранить переключатель «Действия». Попробуй ещё раз." };
     }
     return { ok: true };
   });

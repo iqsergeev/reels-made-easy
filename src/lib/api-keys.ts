@@ -78,4 +78,6 @@ export type ApiKeyItem = {
   scopes: import("./mcp-scopes").McpScopes;
   /** Срок действия; null - без срока. */
   expiresAt: string | null;
+  /** Переключатель «Действия» (0081): разрешает сборку, хуки, генерацию и запись. */
+  actionsEnabled: boolean;
 };
