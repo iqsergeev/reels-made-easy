@@ -532,7 +532,12 @@ function useVoiceCallEngine() {
             }
           } else if (help.blocked && !spoken) {
             // Заглушка без звука: текст карточки виден в разговоре (со звуком его произносит askCabinetHelpMaybeVoice).
-            appendOkiTurn(okiBlockText(help.blocked, /[a-z]/i.test(heard) && !/[а-яё]/i.test(heard) ? "en" : "ru"));
+            appendOkiTurn(
+              okiBlockText(
+                help.blocked,
+                /[a-z]/i.test(heard) && !/[а-яё]/i.test(heard) ? "en" : "ru",
+              ),
+            );
           }
         } catch {
           /* разговор остаётся в панели */
@@ -829,8 +834,8 @@ function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
           inline
             ? ""
             : slot
-            ? "text-muted-foreground hover:bg-[var(--chat-btn)] hover:text-foreground"
-            : "bg-[#1c1c1e] text-white shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-[#262628]",
+              ? "text-muted-foreground hover:bg-[var(--chat-btn)] hover:text-foreground"
+              : "bg-[#1c1c1e] text-white shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-[#262628]",
           open && (slot ? "bg-[var(--chat-btn)] text-foreground" : "bg-[#2e2e30]"),
         )}
       >
@@ -839,14 +844,16 @@ function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
         ) : (
           <Ellipsis className="size-5" aria-hidden="true" />
         )}
-        {/* Подсказка при наведении и фокусе (на телефоне достаточно aria-label). */}
-        <span
-          role="tooltip"
-          data-testid="oki-voice-menu-tip"
-          className="pointer-events-none absolute right-full top-1/2 z-[130] mr-1.5 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg group-hover/oki-menu:block group-focus-visible/oki-menu:block"
-        >
-          {label}
-        </span>
+        {/* Подсказка при наведении и фокусе (на телефоне достаточно aria-label). В панели (шестерёнка) не рисуем: слева она ложилась на микрофон. */}
+        {!inline && (
+          <span
+            role="tooltip"
+            data-testid="oki-voice-menu-tip"
+            className="pointer-events-none absolute right-full top-1/2 z-[130] mr-1.5 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg group-hover/oki-menu:block group-focus-visible/oki-menu:block"
+          >
+            {label}
+          </span>
+        )}
       </button>
     </div>
   );
@@ -1062,7 +1069,10 @@ function CallBarInner({ docked }: { docked: boolean }) {
       // Сколько места сверху ленты занимает панель: стартовый экран чата («OKI») опускается под неё и не перекрывается.
       const feed = document.querySelector<HTMLElement>("[data-testid=assistant-feed]");
       if (feed) {
-        const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - feed.getBoundingClientRect().top + 8));
+        const space = Math.max(
+          0,
+          Math.round(panel.getBoundingClientRect().bottom - feed.getBoundingClientRect().top + 8),
+        );
         document.documentElement.style.setProperty("--oki-bar-space", `${space}px`);
       }
     };

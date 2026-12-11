@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.387",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Голосовая панель OKI: у шестерёнки нет всплывающей подсказки поверх кнопки микрофона"],
+      en: ["OKI voice panel: the gear no longer shows a tooltip over the mic button"],
+    },
+  },
+  {
     version: "1.386",
     date: "2026-12-11",
     bullets: {
