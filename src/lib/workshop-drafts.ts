@@ -50,6 +50,8 @@ export type WorkshopDraft = {
   autofillPending: boolean;
   /** simple - обычный хук, scenario - сценарный ролик по образцам: 3 абзаца + описание (0057). */
   style?: WorkshopDraftStyle | undefined;
+  /** Нажато «Собрать», но в очередь сборки заготовка ещё не ушла - после перезагрузки её довозим (0082). */
+  buildRequested?: boolean | undefined;
 };
 
 export type WorkshopDraftStyle = "simple" | "scenario";
@@ -72,6 +74,8 @@ export type WorkshopDraftRow = {
   updated_at?: string | null;
   autofill_done?: boolean | null;
   reel_style?: string | null;
+  /** 0082: когда нажали «Собрать». До миграции поля нет. */
+  build_requested_at?: string | null;
 };
 
 export type WorkshopDraftPatch = {
@@ -136,6 +140,7 @@ export function draftFromRow(row: WorkshopDraftRow): WorkshopDraft {
     createdAt: row.created_at,
     autofillPending: row.status === "draft" && row.autofill_done === false,
     style: row.reel_style === "scenario" ? "scenario" : "simple",
+    buildRequested: row.status === "draft" && Boolean(row.build_requested_at),
   };
 }
 

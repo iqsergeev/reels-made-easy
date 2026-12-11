@@ -92,14 +92,17 @@ export function workshopReels<I extends ItemView>({
   justApproved?: ReadonlySet<string>;
 }): WorkshopReel<I>[] {
   const batchById = new Map(batches.map((b) => [b.id, b]));
-  const building = drafts.filter((d) => d.status === "building");
+  // «Собрать» нажато, а в очередь заготовка ещё не ушла (пишутся описания): после перезагрузки это тоже «Производится».
+  const building = drafts.filter(
+    (d) => d.status === "building" || (d.status === "draft" && d.buildRequested === true),
+  );
   const covered = new Set(building.map((d) => d.batchId).filter((id): id is string => Boolean(id)));
 
   const producing: WorkshopReel<I>[] = [
     ...building.map((d) => ({
       key: `draft-${d.id}`,
       stage: "producing" as const,
-      step: batchStep(d.batchId ? batchById.get(d.batchId)?.status : undefined),
+      step: d.status === "draft" ? ("writing" as const) : batchStep(d.batchId ? batchById.get(d.batchId)?.status : undefined),
       draft: d,
       batchId: d.batchId,
     })),

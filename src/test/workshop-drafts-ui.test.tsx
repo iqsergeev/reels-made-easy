@@ -218,7 +218,8 @@ describe("WorkshopDrafts", () => {
     expect(onMade).toHaveBeenCalledWith(["u/a.mp4"]);
     // Подтверждён один раз - дальше ролик собирается и сам уходит в «Библиотеку»: в «Цехе» его нет (1.305).
     await waitFor(() => expect(screen.queryByTestId("workshop-drafts-open")).toBeNull());
-    expect(screen.queryByTestId("workshop-reel")).toBeNull();
+    // 1.391: идущая сборка видна карточкой «Производится» (после перезагрузки её находят по базе).
+    expect(screen.getByTestId("workshop-reel").getAttribute("data-stage")).toBe("producing");
   });
 
   it("«Собрать» is disabled until a backing is ticked", async () => {
@@ -263,7 +264,8 @@ describe("WorkshopDrafts", () => {
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByTestId("workshop-drafts-open")).toBeNull());
-    expect(screen.queryByTestId("workshop-reel")).toBeNull();
+    // 1.391: идущая сборка видна карточкой «Производится» (после перезагрузки её находят по базе).
+    expect(screen.getByTestId("workshop-reel").getAttribute("data-stage")).toBe("producing");
   });
 
   it("a failed draft marks the «Черновики» button and is listed in the panel", async () => {

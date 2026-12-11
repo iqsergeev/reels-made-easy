@@ -48,6 +48,36 @@ function wrap(
 }
 
 describe("WorkshopReelsList", () => {
+  it("shows a failed build as a card with «Собрать заново» that survives a reload", () => {
+    const onRebuild = vi.fn();
+    wrap([], {
+      failed: [
+        {
+          id: "f1",
+          path: "u/a.mp4",
+          name: "a.mp4",
+          size: 1,
+          contentType: "video/mp4",
+          hookText: "Три ошибки",
+          caption: "",
+          codeWord: "",
+          reward: "",
+          status: "draft",
+          batchId: null,
+          failed: true,
+          builtAt: null,
+          createdAt: "2026-12-11T07:00:00.000Z",
+          autofillPending: false,
+        },
+      ],
+      onRebuild,
+    });
+    expect(screen.getByTestId("workshop-failed-card").textContent).toContain("Не собралось");
+    expect(screen.getByTestId("workshop-count-failed").textContent).toContain("1");
+    fireEvent.click(screen.getByTestId("workshop-rebuild"));
+    expect(onRebuild).toHaveBeenCalledWith("f1");
+  });
+
   it("shows a stage badge on each reel and counts per stage", () => {
     wrap([
       { key: "batch-b2", stage: "producing", step: "montage", draft: null, batchId: "b2" },
