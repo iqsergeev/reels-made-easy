@@ -21,7 +21,7 @@ export const scanProfile = createServerFn({ method: "POST" })
     return { images, lang: input?.lang === "en" ? "en" : "ru" };
   })
   .handler(async ({ data }): Promise<Out> => {
-    const { generateResponse, GatewayError } = await import("@lovable.dev/ai-gateway");
+    const { generateResponse, GatewayError } = await import("./ai-gateway.server");
     const ids = NICHES.map((n) => n.id);
     const list = NICHES.map((n) => `${n.id} — ${n.label}`).join("\n");
     try {

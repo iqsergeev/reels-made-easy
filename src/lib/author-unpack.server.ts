@@ -180,7 +180,7 @@ async function askJson<T>(
   schema: object,
   opts: { noReasoning?: boolean; timeoutMs?: number } = {},
 ): Promise<T> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const params: Record<string, unknown> = {
     model,
     instructions,

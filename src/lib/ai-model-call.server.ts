@@ -51,7 +51,7 @@ export async function callAiModelText(p: {
   kind?: string;
 }): Promise<string> {
   const ai = await import("./ai-client.server");
-  if (ai.xaiConfigured()) {
+  if (ai.useXai()) {
     const text = await ai.xaiChatText({
       userId: p.userId,
       kind: p.kind ?? "chat",

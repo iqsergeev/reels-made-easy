@@ -159,7 +159,7 @@ async function askClassifier(args: {
   text: string;
   clusters: ExistingCluster[];
 }): Promise<AskResult | null> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const sections = FEEDBACK_SECTIONS.map((s) => `${s} - ${SECTION_LABEL_RU[s]}`).join("; ");
   const instructions = [
     "Ты разбираешь обратную связь клиентов продукта xReels (кабинет для коротких роликов, помощник OKI). Тебе дают один ответ клиента.",

@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.384",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: сценарии, «Другой текст», хуки, заголовки и описания снова собираются; «Распаковка» и разбор профиля снова отвечают; голосовые в Telegram распознаются"],
+      en: ["Workshop: scenarios, «Other text», hooks, titles and captions are generated again; unpacking and profile scan answer again; Telegram voice notes are recognized"],
+    },
+  },
+  {
     version: "1.383",
     date: "2026-12-11",
     bullets: {
@@ -28,8 +36,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.382",
     date: "2026-12-11",
     bullets: {
-      ru: ["OKI: ответы подписчикам в чате и голосом приходят от ИИ, а не короткой подсказкой"],
-      en: ["OKI: subscriber answers in chat and by voice now come from the AI instead of a short hint"],
+      ru: ["OKI: подписчики снова получают полные ответы в чате и голосом, а не короткую подсказку"],
+      en: ["OKI: subscribers get full answers in chat and by voice again instead of a short hint"],
     },
   },
   {

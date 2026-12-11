@@ -121,7 +121,7 @@ export async function createCutsWorkerStore(): Promise<CutsWorkerStore> {
 
 /** Подписи с хэштегами к клипам через тот же AI gateway, что и хуки. Бросает ошибку при сбое. */
 export async function generateCutCaptions(input: CutCaptionInput): Promise<CutCaptionResult> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const clips = input.clips
     .map(
       (c) =>

@@ -50,7 +50,7 @@ async function askJson(args: {
   name: string;
   schema: Schema;
 }): Promise<Json> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
     model: MODEL,
     // Тексты для человека: ни одной модели и компании ИИ, ни в каком ответе.

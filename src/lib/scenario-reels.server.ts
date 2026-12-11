@@ -161,7 +161,7 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
 }
 
 async function askOne(brief: ScenarioBrief, archetype: string, avoid: string[], options?: ScenarioGenerateOptions): Promise<ScenarioItem> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
     instructions: instructions(brief.lang, nicheForPrompt(brief.niche, brief.nicheSubtype, brief).personal, Boolean(brief.honest)),

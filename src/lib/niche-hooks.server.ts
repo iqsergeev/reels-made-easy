@@ -14,7 +14,7 @@ export async function generateNicheHooks(
   count: number,
   nicheSubtype?: string | null,
 ): Promise<string[]> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const { id, label } = nichePrompt(niche, nicheSubtype);
   const examples = NICHE_HOOKS[id][lang].join("\n");
   const language = lang === "en" ? "English" : "Russian";
@@ -104,7 +104,7 @@ export type HookGenerateOptions = {
 /** Хуки для конкретных подложек: направление + бриф + разбор профиля, с кодовым словом.
  *  Бросает ошибку при сбое - вызывающий код подставляет заготовки. */
 export async function generateBriefHooks(brief: HookBrief, count: number, options?: HookGenerateOptions): Promise<unknown[]> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const { HOOK_TEXT_MAX } = await import("./hook-text");
   const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
@@ -168,7 +168,7 @@ export async function generateDraftExtras(
   items: readonly DraftExtrasRequest[],
   options?: HookGenerateOptions,
 ): Promise<DraftExtrasRaw[]> {
-  const { generateResponse } = await import("@lovable.dev/ai-gateway");
+  const { generateResponse } = await import("./ai-gateway.server");
   const language = brief.lang === "en" ? "English" : "Russian";
   const res = await generateResponse({
     model: options?.model ?? "openai/gpt-6-astra",
