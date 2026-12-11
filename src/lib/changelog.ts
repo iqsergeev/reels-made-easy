@@ -27,6 +27,10 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: [
         "Library is now My content: tabs All, Images, Carousels, Videos and Hidden, approved reels are in Videos",
         "A field at the bottom to generate images, videos and avatars: size, aspect ratio, count and references. Generation itself is coming soon",
+      ],
+    },
+  },
+  {
     version: "1.366",
     date: "2026-12-11",
     bullets: {

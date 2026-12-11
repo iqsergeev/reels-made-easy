@@ -1724,7 +1724,7 @@ function CabinetPage() {
     clearFunnel(storage(), userIdRef.current);
     setFunnel(FUNNEL_START);
     setIgReturn(null);
-    // После воронки - «Мой контент» (бывшая «Мой контент»).
+    // После воронки - «Мой контент» (бывшая «Библиотека»).
     setLibraryTab("ready");
     go("calendar", "ready");
     window.scrollTo({ top: 0 });
