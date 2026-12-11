@@ -5,6 +5,7 @@ import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import type { CalendarReelKind } from "@/lib/calendar-reel-kind";
 import { LangProvider } from "@/lib/i18n";
 
+vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async () => ({ ok: true, items: [], live: false })), createGeneration: vi.fn(), setGeneratedHidden: vi.fn() }));
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
   return { ...actual, useServerFn: (fn: unknown) => fn };

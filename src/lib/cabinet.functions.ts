@@ -72,7 +72,7 @@ export type CabinetOutput = {
 
 export type CabinetCalendarItem = {
   id: string;
-  /** Партия ролика: нужна, чтобы опубликовать из карточки «Библиотеки». */
+  /** Партия ролика: нужна, чтобы опубликовать из карточки «Моего контента». */
   batchId?: string;
   hook: string;
   /** Подпись к посту: сохранённая или собранная из хука и кодового слова. */
@@ -101,7 +101,7 @@ export type CabinetCalendarItem = {
   /** Свой выбор ролика: режим выхода и музыка («Цех», 0060). Нет - действуют значения аккаунта. */
   videoOptions?: VideoOptions;
   /**
-   * Ролик подтверждён в «Цехе» (0061): только такие видны в «Библиотеке», медиаплане и берутся автопилотом.
+   * Ролик подтверждён в «Цехе» (0061): только такие видны в «Моём контенте», медиаплане и берутся автопилотом.
    * false - ждёт проверки в «Цехе», слота нет (scheduledFor пустой). Без поля (до миграции) - как раньше.
    */
   approved?: boolean;
@@ -534,7 +534,7 @@ export async function cabinetStateFor(context: UserScope) {
       const studioRows = ready ? withSlots.filter((r) => r.batch_id === ready.id) : [];
       totalOutputs = studioRows.length;
       const visible = studioRows.slice(0, active ? undefined : DEMO_REELS);
-      // «Цех» видит неподтверждённые, «Библиотека» - подтверждённые без слота («Ещё не в плане»).
+      // «Цех» видит неподтверждённые, «Мой контент» - подтверждённые без слота («Ещё не в плане»).
       const pendingRows = approval.persistable
         ? withSlots.filter((r) => !isApproved(r) && !cutsIds.has(r.batch_id))
         : [];

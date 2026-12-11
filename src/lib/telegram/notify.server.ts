@@ -230,7 +230,7 @@ export async function notifyBatchReady(batchId: string): Promise<void> {
     const urlByPath = new Map(
       (signed.data ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]),
     );
-    const open = [[{ text: "Открыть в кабинете", url: cabinetUrl("library") }]];
+    const open = [[{ text: "Открыть в кабинете", url: cabinetUrl("content") }]];
     for (const o of outputs) {
       const url = urlByPath.get(o.object_path);
       const hook = (o.hook_text ?? "").trim();

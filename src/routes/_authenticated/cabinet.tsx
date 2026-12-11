@@ -28,7 +28,7 @@ import { CALENDAR_PLAN_CLIENT_MIN_MS } from "@/lib/calendar-plan-throttle";
 import {
   BarChart3,
   CalendarDays,
-  Library,
+  Images,
   LoaderCircle,
   MessageCircle,
   MessageSquareText,
@@ -312,7 +312,7 @@ function CabinetPage() {
   useEffect(() => () => document.documentElement.removeAttribute("data-chatdoc"), []);
   /** С экрана «Аккаунт» сразу открыть «Историю обновлений». */
   const [changelogOpen, setChangelogOpen] = useState(false);
-  /** «Библиотека» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
+  /** «Мой контент» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
@@ -1610,7 +1610,7 @@ function CabinetPage() {
             // Раньше ?day=, оставшийся от открытого дня, при обновлении перекрывал ?section=chat и т.п. - открывался «Медиаплан».
             setLibraryTab("calendar");
             setScreen("calendar");
-          } else if (openSectionParam === "mediaplan" || openSectionParam === "library") {
+          } else if (openSectionParam === "mediaplan" || openSectionParam === "content") {
             // ?section=mediaplan (и старый ?section=calendar) или ?section=library: раздел открывается и у нового пользователя - с пустым состоянием.
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
@@ -1724,7 +1724,7 @@ function CabinetPage() {
     clearFunnel(storage(), userIdRef.current);
     setFunnel(FUNNEL_START);
     setIgReturn(null);
-    // После воронки - «Библиотека», вкладка «Готовые ролики».
+    // После воронки - «Мой контент» (бывшая «Мой контент»).
     setLibraryTab("ready");
     go("calendar", "ready");
     window.scrollTo({ top: 0 });
@@ -1891,7 +1891,7 @@ function CabinetPage() {
     }).catch(() => undefined);
   };
 
-  /** tab - вкладка экрана "calendar": «Медиаплан» (calendar) или «Библиотека»; без неё - текущая. */
+  /** tab - вкладка экрана "calendar": «Медиаплан» (calendar) или «Мой контент»; без неё - текущая. */
   const go = (next: Screen, tab?: LibraryTab, opts?: { billing?: boolean }) => {
     if (next === "agent") {
       if (typeof window !== "undefined") window.location.assign(ADMIN_AGENTS_PATH);
@@ -1920,7 +1920,7 @@ function CabinetPage() {
         : next === "calendar"
           ? (tab ?? libraryTab) === "calendar"
             ? "mediaplan"
-            : "library"
+            : "content"
           : isReelsScreen(next)
             ? "studio"
             : null;
@@ -1978,7 +1978,7 @@ function CabinetPage() {
     return () => window.removeEventListener(OPEN_PLAN_EVENT, onOpenPlan);
   }, []);
 
-  /** «Профиль» сразу на нужном разделе: из «Студии» и «Библиотеки». "plan" - это экран «Подписка». */
+  /** «Профиль» сразу на нужном разделе: из «Студии» и «Моего контента». "plan" - это экран «Подписка». */
   const openProfile = (section: ProfileTarget | null = null) => {
     if (section === "plan") return openSubscription();
     if (section === "autopilot") {
@@ -2017,7 +2017,7 @@ function CabinetPage() {
 
   /** «Студия» в меню: сперва то, что уже есть — партии в работе или готовые ролики. */
   const openSection = (next: Screen) => {
-    // Пункт «Библиотека» в меню всегда открывает «Готовые ролики».
+    // Пункт «Мой контент» в меню всегда открывает вкладку «Все».
     if (next === "calendar") {
       setLibraryTab("ready");
       return go("calendar", "ready");
@@ -2052,7 +2052,7 @@ function CabinetPage() {
   /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки страницы. */
   const openChatSection = (id: ChatSectionId) => {
     if (id === "studio") openSection("start");
-    else if (id === "library") {
+    else if (id === "content") {
       setLibraryTab("ready");
       go("calendar", "ready");
     } else if (id === "mediaplan") {
@@ -2316,7 +2316,7 @@ function CabinetPage() {
     return res.ok ? { ok: true as const } : { ok: false as const, error: res.error };
   };
 
-  /** «Библиотека» и «Медиаплан» видят только подтверждённые в «Цехе» ролики (0061). */
+  /** «Мой контент» и «Медиаплан» видят только подтверждённые в «Цехе» ролики (0061). */
   const approvedItems = useMemo(
     () => calendarItems.filter((it) => it.approved !== false),
     [calendarItems],
@@ -2375,7 +2375,7 @@ function CabinetPage() {
           "",
           window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
         );
-      } else if (section === "mediaplan" || section === "library") {
+      } else if (section === "mediaplan" || section === "content") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
         setScreen("calendar");
       } else if (section === "studio") {
@@ -2448,9 +2448,9 @@ function CabinetPage() {
       group: t.nav.production,
     },
     {
-      id: "library",
+      id: "content",
       label: t.nav.library,
-      icon: Library,
+      icon: Images,
       active: screen === "calendar" && libraryTab !== "calendar",
       onSelect: () => {
         setLibraryTab("ready");
@@ -2894,7 +2894,7 @@ function CabinetPage() {
                       )}
 
 
-                      {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Библиотеку». */}
+                      {/* «Цех»: заготовки, которые ещё не собраны (0054). «Собрать ролик» - та же очередь сборки, готовое уходит в «Мой контент». */}
                       {/* Экран «Цеха» живёт в кабинете после первого показа (скрытый вне «Цеха»): заготовки, отметки и идущая сборка не теряются при переходах. */}
                       <KeepMounted on={workshopOn} allowed={loaded && !cabinetClosed} testId="workshop-keep">
                         <WorkshopDrafts
@@ -2964,13 +2964,13 @@ function CabinetPage() {
                         />
                       </KeepMounted>
 
-                      {/* Готовые ролики живут в «Библиотеке»: в «Цехе» их списка нет (1.164). */}
+                      {/* Готовые ролики живут в «Моём контенте»: в «Цехе» их списка нет (1.164). */}
 
                       {effectiveStudioKind === "regular" &&
                         loaded &&
                         !studioGated &&
                         screen === "start" &&
-                        // В «Цехе» кнопки «К готовым роликам» нет: готовое - в «Ждут проверки» и в «Библиотеке».
+                        // В «Цехе» кнопки «К готовым роликам» нет: готовое - в «Ждут проверки» и в «Моём контенте».
                         (latest?.status === "failed" || (batch && !workshopOn)) && (
                           <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm">
                             {latest?.status === "failed" && (
@@ -3154,11 +3154,12 @@ function CabinetPage() {
                       {loaded && screen === "calendar" && (
                         <Suspense fallback={<SectionLoading />}><AutopostCalendar
                           tab={libraryTab}
+                          onOpenChat={openChat}
                           loadViews={loadReelViews}
                           onTab={(next) => {
                             setLibraryTab(next);
-                            // Адрес раздела меняется вместе с вкладкой (день из «Библиотеки» открывается в медиаплане).
-                            const section = next === "calendar" ? "mediaplan" : "library";
+                            // Адрес раздела меняется вместе с вкладкой (день из «Моего контента» открывается в медиаплане).
+                            const section = next === "calendar" ? "mediaplan" : "content";
                             const url =
                               window.location.pathname +
                               cabinetSectionSearch(window.location.search, section);

@@ -11,7 +11,7 @@ type ApproveResult = { ok: true; approvedAt: string } | { ok: false; error: "not
 
 /**
  * Ролик готов: ставим approved_at. В «Куда опубликовать» не ведём и пост не создаём -
- * ролик просто появляется в «Библиотеке». Слот в медиаплане ему назначит загрузка кабинета.
+ * ролик просто появляется в «Моём контенте». Слот в медиаплане ему назначит загрузка кабинета.
  */
 export const approveReel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -49,7 +49,7 @@ export const approveReel = createServerFn({ method: "POST" })
     return { ok: true, approvedAt: now };
   });
 
-/** «Автоподтверждение»: каждый новый готовый ролик сам уходит в «Библиотеку» (триггер 0061). */
+/** «Автоподтверждение»: каждый новый готовый ролик сам уходит в «Мой контент» (триггер 0061). */
 export const setAutoApprove = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ enabled: z.boolean() }).parse(d))

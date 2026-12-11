@@ -180,7 +180,7 @@ export async function answerHelp(
     try {
       const items = await loadUserReels(context.userId);
       if (classified.intent === "library") {
-        // «Библиотека» - только подтверждённые в «Цехе» ролики (T-80); архива больше нет - есть фильтр «Вышли».
+        // «Мой контент» - только подтверждённые в «Цехе» ролики (T-80); архива больше нет - есть фильтр «Вышли».
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { filterApprovedOutputIds } = await import("./reel-approval");
         const approved = new Set(await filterApprovedOutputIds(supabaseAdmin, items.map((i) => i.id)));

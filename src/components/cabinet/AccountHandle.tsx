@@ -55,7 +55,7 @@ export function AccountHandle({
   );
 }
 
-/** Список подключённых аккаунтов под заголовком «Библиотека» / «Календарь». */
+/** Список подключённых аккаунтов под заголовком «Мой контент» / «Календарь». */
 export function AccountHandleList({ accounts, className }: { accounts: HandleAccount[]; className?: string }) {
   const unique = uniqueHandles(accounts);
   if (!unique.length) return null;

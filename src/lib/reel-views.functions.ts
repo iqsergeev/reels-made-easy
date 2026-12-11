@@ -1,4 +1,4 @@
-/** Просмотры вышедших роликов для «Медиаплана» и «Библиотеки»: только из кэша «Статистики», без новых запросов в Zernio. */
+/** Просмотры вышедших роликов для «Медиаплана» и «Моего контента»: только из кэша «Статистики», без новых запросов в Zernio. */
 import { createServerFn } from "@tanstack/react-start";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";

@@ -67,7 +67,7 @@ export function cabinetSectionLabel(
   }
 }
 
-/** Заголовок вкладки кабинета: «Цех - xReels», «Библиотека - xReels». */
+/** Заголовок вкладки кабинета: «Цех - xReels», «Мой контент - xReels». */
 export function cabinetDocumentTitle(
   t: TitleDict,
   screen: Screen,

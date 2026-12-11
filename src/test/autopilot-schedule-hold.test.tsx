@@ -7,6 +7,7 @@ import { assignCalendarSlots, DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { LangProvider } from "@/lib/i18n";
 import { ru } from "@/lib/cabinet-i18n/ru";
 
+vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async () => ({ ok: true, items: [], live: false })), createGeneration: vi.fn(), setGeneratedHidden: vi.fn() }));
 vi.mock("@/lib/zernio-key.server", () => ({
   // Выбор ключа покрыт в zernio-key.test.ts; здесь ключ - из окружения теста.
   zernioKeyOf: async () => process.env["ZERNIO_API_KEY"] || undefined,

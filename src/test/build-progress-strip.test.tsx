@@ -42,7 +42,7 @@ describe("BuildProgressStrip", () => {
     const onOpenLibrary = vi.fn();
     const { rerender } = render(view([b("1")], onOpenLibrary));
     rerender(view([], onOpenLibrary));
-    expect(screen.getByTestId("build-strip-done").textContent).toContain("ролики в «Библиотеке»");
+    expect(screen.getByTestId("build-strip-done").textContent).toContain("ролики в «Моём контенте»");
     fireEvent.click(screen.getByTestId("build-strip-library"));
     expect(onOpenLibrary).toHaveBeenCalled();
   });

@@ -1,13 +1,13 @@
-/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | library | stats | unpack | studio («Цех») | billing («Оплата и подписка») | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | keywords | mcp | modules («Модули») | zernio (вкладка Zernio: подключённые аккаунты). Старый ?section=socials («Социальные сети») открывает вкладку Zernio. Старые ?section=niche и ?section=direction открывают «Распаковку». Старый ?section=subscription открывает «Оплату и подписку». */
+/** Открытый раздел кабинета в адресе: ?section=referral | mediaplan | content («Мой контент», бывшая «Мой контент»: старые ?section=library и ?section=archive ведут сюда) | stats | unpack | studio («Цех») | billing («Оплата и подписка») | chat | agent (старый адрес, кабинет уводит на /admin?tab=agents) | keywords | mcp | modules («Модули») | zernio (вкладка Zernio: подключённые аккаунты). Старый ?section=socials («Социальные сети») открывает вкладку Zernio. Старые ?section=niche и ?section=direction открывают «Распаковку». Старый ?section=subscription открывает «Оплату и подписку». */
 
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "library", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "mcp", "modules", "zernio"] as const;
+export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "mcp", "modules", "zernio"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - экран «Оплата и подписка» (billing). */
-const SECTION_ALIASES: Record<string, CabinetSection> = { calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", subscription: "billing", socials: "zernio" };
+const SECTION_ALIASES: Record<string, CabinetSection> = { library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", subscription: "billing", socials: "zernio" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -

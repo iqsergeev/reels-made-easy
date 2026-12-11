@@ -146,7 +146,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(cab).not.toContain("<UnpackBanner");
     const chat = cab.indexOf('id: "chat"');
     const studio = cab.indexOf('id: "studio"');
-    const library = cab.indexOf('id: "library"');
+    const library = cab.indexOf('id: "content"');
     expect(chat).toBeGreaterThan(-1);
     expect(chat).toBeLessThan(studio);
     expect(studio).toBeLessThan(library);

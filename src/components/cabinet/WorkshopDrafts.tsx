@@ -73,8 +73,8 @@ import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unboun
 /**
  * «Цех» - заготовки, которые ещё не собраны (0054): подложка, текст на видео, описание,
  * кодовое слово и то, что получит подписчик. «Собрать ролик» ставит их в обычную очередь
- * сборки, готовый ролик попадает в «Библиотеку». Собранные заготовки, автосборка и старые
- * ролики в «Цехе» не показываются (1.164): всё готовое - в «Библиотеке».
+ * сборки, готовый ролик попадает в «Мой контент». Собранные заготовки, автосборка и старые
+ * ролики в «Цехе» не показываются (1.164): всё готовое - в «Моём контенте».
  */
 export function WorkshopDrafts({
   backings,
@@ -141,7 +141,7 @@ export function WorkshopDrafts({
   batches?: readonly CabinetBatch[];
   /** Собранные ролики кабинета - для карточек «Ждёт проверки» и строки «ушло в Библиотеку». */
   items?: readonly CabinetCalendarItem[];
-  /** «Подтвердить»: ролик уходит в «Библиотеку» без публикации (approveReel). */
+  /** «Подтвердить»: ролик уходит в «Мой контент» без публикации (approveReel). */
   onApprove?: WorkshopApprove | undefined;
   /** Правка описания готового ролика. */
   onSaveCaption?: WorkshopSaveCaption | undefined;
@@ -562,7 +562,7 @@ export function WorkshopDrafts({
   }, [pickedKey, scenarioPicked]);
   const failedDrafts = pending.some((d) => d.failed);
   // Подтверждение одно - на черновике («Подтвердить и собрать», 1.305): дальше ролик собирается и сам уходит
-  // в «Библиотеку» (0072 ставит approved_at), поэтому в «Цехе» сборку подтверждённых не показываем.
+  // в «Мой контент» (0072 ставит approved_at), поэтому в «Цехе» сборку подтверждённых не показываем.
   const reels = useMemo(
     () =>
       workshopReels({ drafts: drafts ?? [], batches, items, nowMs: Date.now(), justApproved }).filter(

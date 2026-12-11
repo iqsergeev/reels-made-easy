@@ -298,7 +298,7 @@ export type WorkshopBuildResult =
 
 /**
  * «Собрать ролик»: заготовки уходят в обычную очередь сборки (по WORKSHOP_BUILD_CHUNK в партии).
- * Готовый ролик воркер кладёт в «Библиотеку», как любой ролик с заголовком.
+ * Готовый ролик воркер кладёт в «Мой контент», как любой ролик с заголовком.
  */
 export const buildWorkshopDrafts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
