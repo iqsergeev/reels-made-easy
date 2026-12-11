@@ -350,7 +350,17 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
     const userId = context.userId;
     const { requireUnpack } = await import("./unpack.server");
     const blocked = await requireUnpack(userId, data.lang);
-    if (blocked) return { ok: false, error: blocked.error, unpackRequired: true };
+    if (blocked) {
+      // Без «Распаковки» заготовки не соберутся: пометка «нажато Собрать» не должна держать их в «Производится».
+      const { error: clearError } = await (await admin())
+        .from("workshop_drafts")
+        .update({ build_requested_at: null })
+        .eq("user_id", userId)
+        .eq("status", "draft")
+        .in("id", [...new Set(data.ids)]);
+      if (clearError && !missingResumeColumn(clearError)) console.error("workshop requested clear failed");
+      return { ok: false, error: blocked.error, unpackRequired: true };
+    }
 
     const db = await admin();
     const now = () => new Date().toISOString();
