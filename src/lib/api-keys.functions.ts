@@ -12,17 +12,38 @@ import {
   type ApiKeyItem,
 } from "./api-keys";
 import { isMissingRelation } from "./reel-batches.functions";
+import { KEY_EXPIRY_OPTIONS, MCP_AREAS, defaultScopes, expiryIso, hasAnyScope, normalizeScopes, type McpScopes } from "./mcp-scopes";
 
 /**
  * API-ключи для MCP в кабинете: список, создание (ключ отдаём один раз), отзыв.
  * Всё под RLS владельца (миграция 0070): клиент видит только свои ключи и не видит хеши.
  */
-type Row = { id: string; name: string | null; prefix: string; created_at: string; last_used_at: string | null };
-const COLUMNS = "id, name, prefix, created_at, last_used_at";
+type Row = {
+  id: string;
+  name: string | null;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  scopes?: unknown;
+  expires_at?: string | null;
+};
+const COLUMNS = "id, name, prefix, created_at, last_used_at, scopes, expires_at";
+/** До миграции 0079 колонок прав и срока нет: читаем без них. */
+const COLUMNS_OLD = "id, name, prefix, created_at, last_used_at";
+const isMissingColumn = (e: { code?: string; message?: string } | null) =>
+  Boolean(e && (e.code === "42703" || /column .* does not exist|scopes|expires_at/i.test(e.message ?? "")));
 const UNAVAILABLE = "API-ключи пока недоступны. Попробуй позже.";
 
 function toItem(r: Row): ApiKeyItem {
-  return { id: r.id, name: r.name ?? "", prefix: r.prefix, createdAt: r.created_at, lastUsedAt: r.last_used_at };
+  return {
+    id: r.id,
+    name: r.name ?? "",
+    prefix: r.prefix,
+    createdAt: r.created_at,
+    lastUsedAt: r.last_used_at,
+    scopes: normalizeScopes(r.scopes ?? null),
+    expiresAt: r.expires_at ?? null,
+  };
 }
 
 // Таблицы нет в сгенерированных типах: работаем без схемы.
@@ -33,7 +54,10 @@ export async function insertApiKeyFor(
   db: unknown,
   userId: string,
   name: string,
+  opts: { scopes?: McpScopes; expiresInDays?: number | null } = {},
 ): Promise<{ ok: true; key: string; item: ApiKeyItem } | { ok: false; error: string }> {
+  const scopes = opts.scopes ?? defaultScopes();
+  if (!hasAnyScope(scopes)) return { ok: false, error: "Включи хотя бы один раздел: чтение или запись." };
   const { count, error: countError } = await keysTable(db)
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
@@ -44,7 +68,14 @@ export async function insertApiKeyFor(
   }
   const key = generateApiKey();
   const { data: row, error } = await keysTable(db)
-    .insert({ user_id: userId, name: cleanKeyName(name) || "MCP", prefix: apiKeyPrefix(key), key_hash: await hashApiKey(key) })
+    .insert({
+      user_id: userId,
+      name: cleanKeyName(name) || "MCP",
+      prefix: apiKeyPrefix(key),
+      key_hash: await hashApiKey(key),
+      scopes,
+      expires_at: expiryIso(opts.expiresInDays ?? null),
+    })
     .select(COLUMNS)
     .single();
   if (error || !row) {
@@ -57,26 +88,48 @@ export async function insertApiKeyFor(
 export const listApiKeys = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ ok: boolean; keys: ApiKeyItem[]; error?: string }> => {
-    const { data, error } = await keysTable(context.supabase)
-      .select(COLUMNS)
-      .eq("user_id", context.userId)
-      .is("revoked_at", null)
-      .order("created_at", { ascending: false })
-      .limit(API_KEYS_MAX);
+    const query = (cols: string) =>
+      keysTable(context.supabase)
+        .select(cols)
+        .eq("user_id", context.userId)
+        .is("revoked_at", null)
+        .order("created_at", { ascending: false })
+        .limit(API_KEYS_MAX);
+    let { data, error } = await query(COLUMNS);
+    if (error && isMissingColumn(error)) ({ data, error } = await query(COLUMNS_OLD));
     if (error) {
       if (!isMissingRelation(error)) console.error("api keys list failed", error.code ?? "error");
       return { ok: false, keys: [], error: UNAVAILABLE };
     }
-    return { ok: true, keys: ((data ?? []) as Row[]).map(toItem) };
+    return { ok: true, keys: ((data ?? []) as unknown as Row[]).map(toItem) };
   });
 
 export const createApiKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ name: z.string().max(API_KEY_NAME_MAX * 2).default("") }).parse(d))
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        name: z.string().max(API_KEY_NAME_MAX * 2).default(""),
+        scopes: z
+          .object(Object.fromEntries(MCP_AREAS.map((a) => [a, z.object({ read: z.boolean(), write: z.boolean() })])))
+          .partial()
+          .optional(),
+        expiresInDays: z
+          .number()
+          .int()
+          .nullable()
+          .optional()
+          .refine((v) => v === undefined || (KEY_EXPIRY_OPTIONS as readonly (number | null)[]).includes(v), "Неверный срок"),
+      })
+      .parse(d),
+  )
   .handler(
     async ({ data, context }): Promise<{ ok: true; key: string; item: ApiKeyItem } | { ok: false; error: string }> =>
       // Ключ целиком уходит только в этот ответ: в базе и логах его нет.
-      insertApiKeyFor(context.supabase, context.userId, data.name),
+      insertApiKeyFor(context.supabase, context.userId, data.name, {
+        scopes: data.scopes ? normalizeScopes(data.scopes) : defaultScopes(),
+        expiresInDays: data.expiresInDays ?? null,
+      }),
   );
 
 export const revokeApiKey = createServerFn({ method: "POST" })

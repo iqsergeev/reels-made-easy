@@ -3,6 +3,8 @@ import { ArrowUpRight, Check, Clock3, Copy, KeyRound, LoaderCircle, RefreshCw } 
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/lib/i18n";
 import { MCP_SERVER_URL, type ApiKeyItem } from "@/lib/api-keys";
+import { isExpired, normalizeScopes, scopesSummary } from "@/lib/mcp-scopes";
+import { McpKeyDialog, type NewKeyInput } from "./McpKeyDialog";
 import { createApiKey, listApiKeys, revokeApiKey } from "@/lib/api-keys.functions";
 import { cn } from "@/lib/utils";
 import { ago } from "@/lib/mcp-ago";
@@ -18,7 +20,7 @@ import { ChatGptIcon, ClaudeCodeIcon, ClaudeIcon, GrokIcon } from "./mcp-client-
  * Ниже - блок «API-ключи». Без фиолетового, «ты», только короткое тире.
  */
 type ClientId = "claude" | "chatgpt" | "claudecode" | "grok";
-const CLIENTS: ClientId[] = ["claude", "chatgpt", "claudecode", "grok"];
+const CLIENTS: ClientId[] = ["grok", "claude", "chatgpt", "claudecode"];
 const KEY_PLACEHOLDER = { ru: "ТВОЙ_КЛЮЧ", en: "YOUR_KEY" } as const;
 const CLIENT_ICON: Record<ClientId, (p: { className?: string }) => ReactNode> = {
   claude: ClaudeIcon,
@@ -32,7 +34,7 @@ const CLIENT_LINK: Partial<Record<ClientId, string>> = {
   grok: "https://grok.com/connectors",
 };
 
-type StepAction = "url" | "link" | "key" | "command" | "grokForm" | "none";
+type StepAction = "url" | "link" | "key" | "command" | "cursorJson" | "grokForm" | "none";
 type StepText = { title: string; text: string; action: StepAction; link?: string };
 type ClientText = { name: string; how: string; time: string; steps: StepText[] };
 
@@ -82,15 +84,20 @@ const COPY = {
         ],
       },
       claudecode: {
-        name: "Claude Code",
-        how: "Одна команда в терминале",
+        name: "Claude Code и Cursor",
+        how: "Команда в терминале или mcp.json",
         time: "полминуты",
         steps: [
-          { title: "Создай ключ", text: "Он сразу встанет в команду ниже - ничего не нужно править руками.", action: "key" },
+          { title: "Создай ключ", text: "Он сразу встанет в команду и в файл ниже - ничего не нужно править руками.", action: "key" },
           {
-            title: "Запусти команду в терминале",
+            title: "Claude Code: запусти команду в терминале",
             text: "Она добавит xReels в Claude Code. Потом просто попроси Claude Code поработать с xReels.",
             action: "command",
+          },
+          {
+            title: "Cursor: добавь сервер в mcp.json",
+            text: "В Cursor открой Settings - MCP - Add new MCP server (или файл ~/.cursor/mcp.json) и вставь этот блок. Сохрани - xReels появится в списке серверов.",
+            action: "cursorJson",
           },
         ],
       },
@@ -131,8 +138,14 @@ const COPY = {
     createKeyFor: "Создать ключ для",
     copy: "Скопировать",
     copied: "Скопировано",
-    keysTitle: "API-ключи",
-    keysLead: "Ключ даёт доступ к твоему кабинету через MCP. Не публикуй его; если ключ утёк - отзови его.",
+    keysTitle: "Твои API-ключи",
+    keysLead: "Ключ даёт ассистенту доступ к разделам кабинета, которые ты выбрал. Не публикуй его; если ключ утёк - отзови его.",
+    transport: "Транспорт: Streamable HTTP. Заголовок: Authorization: Bearer ТВОЙ_КЛЮЧ.",
+    writeOff: "Сейчас работает только чтение. Действия (сборка, генерация, публикации) выключены, их включит владелец.",
+    access: "Доступ",
+    expires: "Действует до",
+    noExpiry: "без срока",
+    expired: "срок истёк",
     namePlaceholder: "Название, например «Ноутбук»",
     nameLabel: "Название ключа",
     newKeyTitle: "Твой новый ключ",
@@ -189,12 +202,17 @@ const COPY = {
         ],
       },
       claudecode: {
-        name: "Claude Code",
-        how: "One terminal command",
+        name: "Claude Code and Cursor",
+        how: "Terminal command or mcp.json",
         time: "half a minute",
         steps: [
-          { title: "Create a key", text: "It goes straight into the command below - no manual edits.", action: "key" },
-          { title: "Run the command in your terminal", text: "It adds xReels to Claude Code. Then just ask Claude Code to work with xReels.", action: "command" },
+          { title: "Create a key", text: "It goes straight into the command and the file below - no manual edits.", action: "key" },
+          { title: "Claude Code: run the command in your terminal", text: "It adds xReels to Claude Code. Then just ask Claude Code to work with xReels.", action: "command" },
+          {
+            title: "Cursor: add the server to mcp.json",
+            text: "In Cursor open Settings - MCP - Add new MCP server (or the file ~/.cursor/mcp.json) and paste this block. Save - xReels shows up in the server list.",
+            action: "cursorJson",
+          },
         ],
       },
       grok: {
@@ -234,8 +252,14 @@ const COPY = {
     createKeyFor: "Create key for",
     copy: "Copy",
     copied: "Copied",
-    keysTitle: "API keys",
-    keysLead: "A key gives access to your account via MCP. Do not share it; if a key leaks, revoke it.",
+    keysTitle: "Your API keys",
+    keysLead: "A key gives the assistant access to the sections you choose. Do not share it; if a key leaks, revoke it.",
+    transport: "Transport: Streamable HTTP. Header: Authorization: Bearer YOUR_KEY.",
+    writeOff: "Only reading works right now. Actions (builds, generation, publishing) are off until the owner turns them on.",
+    access: "Access",
+    expires: "Valid until",
+    noExpiry: "no expiry",
+    expired: "expired",
     namePlaceholder: "Name, e.g. «Laptop»",
     nameLabel: "Key name",
     newKeyTitle: "Your new key",
@@ -256,6 +280,11 @@ const COPY = {
 /** Команда для Claude Code: URL коннектора и заголовок с ключом. */
 export function mcpSnippet(key: string): string {
   return `claude mcp add --transport http xreels ${MCP_SERVER_URL} --header "Authorization: Bearer ${key}"`;
+}
+
+/** Блок для ~/.cursor/mcp.json. */
+export function cursorConfig(key: string): string {
+  return JSON.stringify({ mcpServers: { xreels: { url: MCP_SERVER_URL, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
 }
 
 /** Кнопка-иконка копирования внутри поля. */
@@ -334,12 +363,16 @@ export function McpConnect() {
   const { lang: rawLang } = useLang();
   const lang = rawLang === "en" ? "en" : "ru";
   const c = COPY[lang];
-  const [client, setClient] = useState<ClientId>("claude");
+  const [client, setClient] = useState<ClientId>("grok");
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [keys, setKeys] = useState<ApiKeyItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [fresh, setFresh] = useState<string | null>(null);
+  // Ключ из окна «Создать ключ»: показываем один раз над списком.
+  const [listFresh, setListFresh] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -401,6 +434,27 @@ export function McpConnect() {
       window.setTimeout(() => document.getElementById("mcp-fresh")?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 50);
     } catch {
       setError(lang === "en" ? "Could not create a key. Try again." : "Не получилось создать ключ. Попробуй ещё раз.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Окно «Создать ключ»: права по разделам и срок. */
+  async function createFromDialog(input: NewKeyInput) {
+    if (busy) return;
+    setBusy(true);
+    setDialogError(null);
+    try {
+      const res = await createApiKey({ data: input });
+      if (!res.ok) {
+        setDialogError(res.error);
+        return;
+      }
+      setDialogOpen(false);
+      setListFresh(res.key);
+      setKeys((k) => [res.item, ...(k ?? [])]);
+    } catch {
+      setDialogError(lang === "en" ? "Could not create a key. Try again." : "Не получилось создать ключ. Попробуй ещё раз.");
     } finally {
       setBusy(false);
     }
@@ -473,6 +527,17 @@ export function McpConnect() {
             {MCP_SERVER_URL}
           </code>
           <CopyIcon text={MCP_SERVER_URL} label={c.copy} done={c.copied} testId="mcp-copy-url" />
+        </div>
+      );
+    }
+    if (step.action === "cursorJson") {
+      const cfg = cursorConfig(fresh ?? KEY_PLACEHOLDER[lang]);
+      return (
+        <div className={cn(field, "h-auto items-start py-1")}>
+          <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre py-2 font-mono text-[12.5px] leading-relaxed" data-testid="mcp-cursor-json">
+            {cfg}
+          </pre>
+          <CopyIcon text={cfg} label={c.copy} done={c.copied} testId="mcp-copy-cursor" />
         </div>
       );
     }
@@ -644,26 +709,51 @@ export function McpConnect() {
         </h2>
         <p className="mt-1.5 text-[14px] leading-snug text-muted-foreground">{c.keysLead}</p>
 
-        <form
-          className="mt-4 flex min-w-0 flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void create();
-          }}
-        >
-          <input
-            aria-label={c.nameLabel}
-            value={name}
-            maxLength={60}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={c.namePlaceholder}
-            className="h-10 min-w-0 flex-1 basis-48 rounded-full border border-border bg-background px-4 text-[16px] sm:text-[14px]"
-          />
-          <Button type="submit" variant="outline" className="h-10 rounded-full px-4" disabled={busy} data-testid="api-key-create">
+        <p className="mt-2 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-transport">
+          {c.transport}
+        </p>
+        <p className="mt-1 text-[12.5px] leading-snug text-muted-foreground" data-testid="mcp-write-off">
+          {c.writeOff}
+        </p>
+        <div className="mt-4 flex min-w-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 rounded-full px-4"
+            disabled={busy}
+            onClick={() => {
+              setDialogError(null);
+              setDialogOpen(true);
+            }}
+            data-testid="api-key-create"
+          >
             <KeyRound className="size-4" aria-hidden="true" />
             {c.createKey}
           </Button>
-        </form>
+        </div>
+        <McpKeyDialog
+          open={dialogOpen}
+          onOpenChange={setDialogOpen}
+          onCreate={(input) => void createFromDialog(input)}
+          busy={busy}
+          error={dialogError}
+          lang={lang}
+        />
+        {listFresh && (
+          <div className="mt-3 min-w-0 rounded-xl border border-border bg-muted p-3 dark:bg-[#2a2a2a]" data-testid="api-key-fresh-list">
+            <p className="text-[14px] font-semibold">{c.newKeyTitle}</p>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">{c.newKeyHint}</p>
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+              <code className={cn(code, "flex-1 bg-background")} data-testid="api-key-list-value">
+                {listFresh}
+              </code>
+              <CopyButton text={listFresh} label={c.copy} done={c.copied} testId="api-key-list-copy" />
+            </div>
+            <Button type="button" variant="ghost" size="sm" className="mt-2 rounded-full" onClick={() => setListFresh(null)}>
+              {c.hide}
+            </Button>
+          </div>
+        )}
 
         {error && (
           <p role="alert" className="mt-3 text-sm text-destructive">
@@ -680,7 +770,17 @@ export function McpConnect() {
                 <p className="truncate text-[14px] font-medium">{k.name || "MCP"}</p>
                 <p className="text-[12.5px] text-muted-foreground">
                   <span className="font-mono">{k.prefix}…</span> · {c.created} {fmtDate(k.createdAt, lang)} ·{" "}
-                  {k.lastUsedAt ? `${c.lastUsed} ${fmtDate(k.lastUsedAt, lang)}` : c.never}
+                  {k.lastUsedAt ? `${c.lastUsed} ${fmtDate(k.lastUsedAt, lang)}` : c.never} ·{" "}
+                  <span data-testid="api-key-expiry">
+                    {k.expiresAt
+                      ? isExpired(k.expiresAt)
+                        ? c.expired
+                        : `${c.expires} ${fmtDate(k.expiresAt, lang)}`
+                      : c.noExpiry}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-[12.5px] leading-snug text-muted-foreground [overflow-wrap:anywhere]" data-testid="api-key-scopes-text">
+                  {c.access}: {scopesSummary(normalizeScopes(k.scopes ?? null), lang)}
                 </p>
               </div>
               {confirmId === k.id ? (

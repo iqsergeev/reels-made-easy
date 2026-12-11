@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.366",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«MCP-подключение»: ключ создаётся в окне с правами по разделам (чтение и запись отдельно) и сроком действия, ключ показываем один раз",
+        "В списке ключей видно права, срок и когда ключ использовался; пошаговые инструкции для популярных ассистентов и редакторов кода",
+        "Через MCP пока работает только чтение: сборка, генерация и публикации выключены",
+      ],
+      en: [
+        "MCP connection: create a key in a dialog with per-section access (read and write separately) and an expiry, the key is shown once",
+        "The key list shows access, expiry and last use; step-by-step setup for popular assistants and code editors",
+        "Over MCP only reading works for now: builds, generation and publishing are off",
+      ],
+    },
+  },
+  {
     version: "1.364",
     date: "2026-12-11",
     bullets: {
