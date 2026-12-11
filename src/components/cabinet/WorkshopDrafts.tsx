@@ -634,20 +634,6 @@ export function WorkshopDrafts({
           <p className="text-sm text-muted-foreground">
             {useAllBackings ? f.useAllBackingsHint : f.step1Hint}
           </p>
-          {onUseAllBackings ? (
-            <label
-              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
-              data-testid="workshop-use-all"
-            >
-              <Switch
-                checked={useAllBackings}
-                onCheckedChange={onUseAllBackings}
-                aria-label={f.useAllBackings}
-                className="data-[state=checked]:bg-brand"
-              />
-              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
-            </label>
-          ) : null}
           {unbuilt.length > 0 && (
             <div className="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
               <Button
@@ -686,6 +672,21 @@ export function WorkshopDrafts({
             </div>
           )}
           <div className="mt-3 min-w-0">{backingsSlot}</div>
+          {/* Тумблер «Сделать со всеми подложками» - под блоком подложек. */}
+          {onUseAllBackings ? (
+            <label
+              className="mt-3 flex min-h-11 min-w-0 cursor-pointer items-center gap-2"
+              data-testid="workshop-use-all"
+            >
+              <Switch
+                checked={useAllBackings}
+                onCheckedChange={onUseAllBackings}
+                aria-label={f.useAllBackings}
+                className="data-[state=checked]:bg-brand"
+              />
+              <span className="min-w-0 text-sm font-medium">{f.useAllBackings}</span>
+            </label>
+          ) : null}
         </StepCard>
 
         <StepCard n={2} title={f.step2Title} done={selected.length > 0} testId="workshop-step-2">
