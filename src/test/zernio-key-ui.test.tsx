@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { ModulesSection, ZernioSection } from "@/components/cabinet/ModulesList";
+import { SettingsModulesBlock, ZernioSection } from "@/components/cabinet/ModulesList";
 import {
   ZernioModuleLiveContext,
   type ZernioKeyUi,
@@ -35,7 +35,7 @@ function make(key: Partial<ZernioKeyUi> & { status: ZernioKeyUi["status"] }, car
   render(
     <LangProvider initialLang="ru" initialSource="saved">
       <ZernioModuleLiveContext.Provider value={live}>
-        {card ? <ModulesSection /> : <ZernioSection />}
+        {card ? <SettingsModulesBlock /> : <ZernioSection />}
       </ZernioModuleLiveContext.Provider>
     </LangProvider>,
   );

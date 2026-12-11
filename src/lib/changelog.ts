@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.372",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Модули» теперь только в одном месте - в блоке «Модули» окна «Мой аккаунт». Старая ссылка на отдельный раздел «Модули» открывает это окно",
+        "В «Моём аккаунте» почта показана один раз, в «Почте для входа»",
+      ],
+      en: [
+        "Modules now live in one place only - the Modules block in My account. The old link to the separate Modules section opens this window",
+        "In My account the email is shown once, under Sign-in email",
+      ],
+    },
+  },
+  {
     version: "1.371",
     date: "2026-12-11",
     bullets: {

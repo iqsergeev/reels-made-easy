@@ -241,7 +241,6 @@ const ProfileSettings = lazyNamed(() => import("@/components/cabinet/ProfileSett
 const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), "StatsScreen");
 const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "McpConnect");
-const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
 const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
 const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
@@ -414,8 +413,17 @@ function CabinetPage() {
   }, [profileFocus]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsFocus, setSettingsFocus] = useState<
-    "email" | "direction" | "language" | null
+    "email" | "direction" | "language" | "modules" | null
   >(null);
+
+  /**
+   * Старый отдельный раздел «Модули» (?section=modules) убран: «Модули» живут только в блоке
+   * «Модули» окна «Мой аккаунт». Старая ссылка открывает это окно сразу на блоке «Модули».
+   */
+  const openModulesInSettings = () => {
+    setSettingsFocus("modules");
+    setSettingsOpen(true);
+  };
   const [autopilotSheet, setAutopilotSheet] = useState(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = {
@@ -709,9 +717,12 @@ function CabinetPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const target = settingsLinkSection(params.get("settings"));
-    if (!target) return;
+    // Старый адрес отдельного раздела «Модули»: окно «Мой аккаунт» на блоке «Модули», адрес без ?section=modules.
+    const legacyModules = params.get("section") === "modules";
+    if (legacyModules) params.delete("section");
+    if (!target && !legacyModules) return;
     openSettings.current = true;
-    setSettingsFocus(target);
+    setSettingsFocus(legacyModules ? "modules" : target);
     setSettingsOpen(true);
     params.delete("settings");
     const token = params.get(VERIFY_PARAM);
@@ -1647,6 +1658,10 @@ function CabinetPage() {
               "",
               subscriptionBlockUrl(window.location.pathname, window.location.search),
             );
+          } else if (openSectionParam === "modules") {
+            // Старый ?section=modules: раздел убран, «Модули» открываются в окне «Мой аккаунт» (эффект выше).
+            if (!st.niche && !st.batch && !st.readyBatch && !st.activeBatches.length) setScreen("unpack");
+            else setScreen("start");
           } else if (openSectionParam) {
             // ?section=chat, ?section=referral - отдельный раздел кабинета.
             // Старые ?section=niche / direction уже разобраны как unpack.
@@ -2066,7 +2081,7 @@ function CabinetPage() {
     }
     else if (id === "keywords") go("keywords");
     else if (id === "mcp") go("mcp");
-    else if (id === "modules") go("modules");
+    else if (id === "modules") openModulesInSettings();
     else if (id === "subscription") {
       openSubscription();
       return;
@@ -2374,6 +2389,15 @@ function CabinetPage() {
           window.history.state,
           "",
           window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
+        );
+      } else if (section === "modules") {
+        // Старый ?section=modules: «Модули» теперь только в окне «Мой аккаунт».
+        openModulesInSettings();
+        setScreen((cur) => (cur === "modules" ? "start" : cur));
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + cabinetSectionSearch(window.location.search, null),
         );
       } else if (section === "mediaplan" || section === "content") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
@@ -3264,14 +3288,12 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}><McpConnect /></Suspense>
                       )}
 
-                      {loaded && screen === "modules" && (
-                        <Suspense fallback={<SectionLoading />}><ModulesSection /></Suspense>
-                      )}
-
                       {loaded && screen === "zernio" && (
                         <Suspense fallback={<SectionLoading />}><ZernioSection
                           onBack={() => {
-                            go("modules");
+                            // Отдельного раздела «Модули» больше нет: «назад» открывает блок «Модули» в «Моём аккаунте».
+                            go("start");
+                            openModulesInSettings();
                             window.scrollTo({ top: 0 });
                           }}
                         /></Suspense>

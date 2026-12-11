@@ -37,7 +37,7 @@ export function CabinetSettingsSheet({
   plan?: "active" | "demo" | undefined;
   onSubscription?: (() => void) | undefined;
   verifyToken?: string | null;
-  focus?: "email" | "direction" | "language" | null;
+  focus?: "email" | "direction" | "language" | "modules" | null;
   openChangelog?: boolean;
 }) {
   const t = useT();
@@ -77,7 +77,14 @@ export function CabinetSettingsSheet({
 
   useEffect(() => {
     if (!open || !focus) return;
-    const id = focus === "direction" ? "settings-direction" : focus === "language" ? "settings-language" : `settings-${focus}`;
+    const id =
+      focus === "direction"
+        ? "settings-direction"
+        : focus === "language"
+          ? "settings-language"
+          : focus === "modules"
+            ? "settings-modules"
+            : `settings-${focus}`;
     const timer = window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: "start" }), 50);
     return () => window.clearTimeout(timer);
   }, [open, focus, changelog]);
@@ -135,7 +142,7 @@ export function CabinetSettingsSheet({
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[14px] font-semibold tracking-wide">{profileName(email) || t.account.loading}</p>
-                      <p className="truncate text-[13px] text-muted-foreground">{email ?? ""}</p>
+                      {/* Почта здесь не повторяется: она показана один раз, ниже в «Почте для входа». */}
                       {plan && (
                         <p className="mt-0.5 text-[13px] text-muted-foreground" data-testid="settings-plan">
                           {plan === "active" ? t.profile.planActive : t.profile.planDemo}

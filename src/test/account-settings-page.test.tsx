@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => vi.fn(),
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -15,6 +16,8 @@ vi.mock("@/lib/auth", () => ({
     email: "a@b.c",
     newEmail: null,
   })),
+  currentEmail: vi.fn(async () => "a@b.c"),
+  signOut: vi.fn(),
   changeEmail: vi.fn(),
   saveLocale: vi.fn(),
   savedLocale: vi.fn(async () => null),
@@ -25,7 +28,8 @@ vi.mock("@/lib/oki-act.functions", () => ({
   setOkiActWithoutAsking: vi.fn(async () => ({ ok: true })),
 }));
 
-import { CabinetSettings } from "@/components/cabinet/CabinetSettings";
+import { CabinetSettingsSheet } from "@/components/cabinet/CabinetSettingsSheet";
+import { ProfileMenu } from "@/components/cabinet/ProfileMenu";
 import { LangProvider } from "@/lib/i18n";
 import { CURRENT_VERSION } from "@/lib/changelog";
 import { ACCOUNT_SETTINGS_SECTIONS, settingsAnchor } from "@/lib/profile-sections";
@@ -43,95 +47,60 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("Account settings (Аккаунт)", () => {
-  it("has a support block with a Telegram link opening in a new tab, after documents", () => {
-    wrap(<CabinetSettings />);
-    const heading = screen.getByRole("heading", { name: "Есть вопросы? Пиши в поддержку" });
-    const link = screen.getByRole("link", { name: /Написать в Telegram/ });
-    expect(link).toHaveAttribute("href", "https://t.me/trygrowing_support");
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link.getAttribute("rel")).toMatch(/noopener/);
-    expect(screen.getAllByText("@trygrowing_support").length).toBeGreaterThan(0);
-    const docs = screen.getByRole("heading", { name: "Документы" });
-    expect(docs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(heading.textContent).not.toMatch(/[—–]/);
-  });
+const Sheet = ({ openChangelog = false }: { openChangelog?: boolean }) => (
+  <CabinetSettingsSheet open onClose={() => undefined} openChangelog={openChangelog} />
+);
 
-  it("holds language, email and documents with the privacy policy", () => {
-    const onBack = vi.fn();
-    wrap(<CabinetSettings onBack={onBack} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки");
+describe("Account settings (Мой аккаунт)", () => {
+  it("holds account, email, theme, language and OKI; documents, support and version live in the profile menu", async () => {
+    wrap(<Sheet />);
+    expect(screen.getByRole("dialog", { name: "Мой аккаунт" })).toBeInTheDocument();
     for (const s of ACCOUNT_SETTINGS_SECTIONS) {
+      if (s === "documents") continue;
       expect(document.getElementById(settingsAnchor(s))).not.toBeNull();
     }
     expect(screen.getByText("Язык / Language")).toBeInTheDocument();
     expect(screen.getByLabelText("Делать без спроса")).toBeInTheDocument();
     expect(screen.getByTestId("oki-act-without-asking")).not.toBeChecked();
     expect(screen.getByText("Почта для входа")).toBeInTheDocument();
-    expect(screen.getByText("Документы")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Политика конфиденциальности/ })).toHaveAttribute(
-      "href",
-      "/privacy",
-    );
-    expect(screen.getByRole("link", { name: /Публичная оферта/ })).toHaveAttribute(
-      "href",
-      "/oferta",
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Назад/ }));
-    expect(onBack).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("heading", { name: "Документы" })).toBeNull();
+    expect(screen.queryByText(/Есть вопросы/)).toBeNull();
+  });
+
+  it("shows the sign-in email once: in «Почта для входа», not again in the account card", async () => {
+    wrap(<Sheet />);
+    expect(await screen.findByText("a@b.c")).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getAllByText("a@b.c")).toHaveLength(1);
+    const card = screen.getByTestId("settings-account-card");
+    expect(card.textContent).not.toContain("a@b.c");
   });
 
   it("renders in English", () => {
-    wrap(<CabinetSettings />, "en");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Settings");
-    expect(screen.getByRole("link", { name: /Privacy policy/ })).toBeInTheDocument();
+    wrap(<Sheet />, "en");
+    expect(screen.getByRole("dialog", { name: "My account" })).toBeInTheDocument();
   });
 
-  it("shows the current version under support and opens the update history", () => {
-    wrap(<CabinetSettings />);
-    const support = screen.getByRole("heading", { name: "Есть вопросы? Пиши в поддержку" });
-    const version = screen.getByRole("button", { name: /Открыть историю обновлений/ });
-    expect(support.compareDocumentPosition(version) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(version.textContent).toMatch(/18 ноября 2026|\d+ \S+ 2026/);
-    fireEvent.click(version);
+  it("opens the update history immediately when asked from the profile menu (О программе)", () => {
+    wrap(<Sheet openChangelog />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
     const versions = screen.getAllByRole("heading", { name: /Версия 1\.\d+/ });
     expect(versions[0]).toHaveTextContent(`Версия ${CURRENT_VERSION.version}`);
-    expect(versions.length).toBeGreaterThan(10);
-    expect(screen.getByText(/музыку из каталога Instagram/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Настройки$/ }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Настройки");
-  });
-
-  it("opens the update history immediately when asked from the account menu", () => {
-    wrap(<CabinetSettings openChangelog />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
-  });
-
-  it("scrolls to the top when the update history opens from the version row", () => {
-    const spy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    wrap(<CabinetSettings />);
-    fireEvent.click(screen.getByRole("button", { name: /Открыть историю обновлений/ }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("История обновлений");
-    expect(spy).toHaveBeenCalledWith({ top: 0 });
-    spy.mockRestore();
-  });
-
-  it("renders the update history in English", () => {
-    wrap(<CabinetSettings />, "en");
-    fireEvent.click(screen.getByRole("button", { name: /Open the update history/ }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Update history");
-    expect(screen.getByText(/pick a track from the Instagram catalog/)).toBeInTheDocument();
   });
 
   it("has no password block: sign-in is by a code from the email", async () => {
-    wrap(<CabinetSettings />);
+    wrap(<Sheet />);
     expect(await screen.findByText("a@b.c")).toBeInTheDocument();
     expect(screen.queryByText("Пароль")).toBeNull();
     expect(screen.queryByText("Задать пароль")).toBeNull();
     expect(screen.queryByLabelText(/парол/i)).toBeNull();
     expect(document.querySelector("input[type='password']")).toBeNull();
     expect(document.getElementById("settings-password")).toBeNull();
+  });
+
+  it("the old separate settings page is gone: one settings window only", () => {
+    const files = readdirSync(join(__dirname, "..", "components/cabinet"));
+    expect(files).not.toContain("CabinetSettings.tsx");
   });
 });
 
