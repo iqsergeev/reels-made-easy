@@ -232,7 +232,7 @@ export function ContentGenerationPanel({
       ref={rootRef}
       // Нижний отступ main - max(2rem, safe-area): липкая граница считается от него, поэтому на телефоне сдвигаем панель
       // на этот отступ вниз (как в «Цехе»): она стоит вплотную к низу экрана, safe-area держит сама панель.
-      className="pointer-events-none sticky bottom-0 z-30 mt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]"
+      className="pointer-events-none sticky bottom-0 z-30 mt-auto pt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]"
       data-testid="content-panel"
       data-collapsed={mobile ? String(collapsed) : undefined}
     >

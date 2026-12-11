@@ -150,7 +150,7 @@ export function MyContent({
   );
 
   return (
-    <div className="flex w-full min-w-0 flex-col" data-testid="my-content">
+    <div className="flex min-h-[calc(100%+max(2rem,env(safe-area-inset-bottom)))] w-full min-w-0 flex-col" data-testid="my-content">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">{c.title}</h1>
         {onOpenMediaplan && (
