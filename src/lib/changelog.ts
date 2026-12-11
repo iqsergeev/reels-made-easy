@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.407",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Модули» снова отдельный раздел: пункт «Модули» есть в боковой панели и в меню профиля, а из окна «Мой аккаунт» блок «Модули» убран. «Добавить ключ» в «Модулях» открывает экран подключения аккаунтов, «назад» оттуда и с прямой ссылки возвращает в «Модули». Из нового чата «назад» по-прежнему возвращает в чат"],
+      en: ["Modules is a separate section again: the Modules item is in the sidebar and in the profile menu, and the Modules block is removed from the My account window. Add key in Modules opens the account connection screen, and back from there or from a direct link returns to Modules. From a new chat, back still returns to the chat"],
+    },
+  },
+  {
     version: "1.406",
     date: "2026-12-11",
     bullets: {

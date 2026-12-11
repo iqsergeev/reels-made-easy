@@ -35,7 +35,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2, Sparkles, Plug, X
+  Wand2, Sparkles, Plug, X, Blocks
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
@@ -252,6 +252,7 @@ const StatsScreen = lazyNamed(() => import("@/components/cabinet/StatsScreen"), 
 const OkiWelcomeGate = lazyNamed(() => import("@/components/cabinet/OkiWelcome"), "OkiWelcomeGate");
 const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "McpConnect");
 const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
+const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
 const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
@@ -428,15 +429,12 @@ function CabinetPage() {
     "email" | "direction" | "language" | "modules" | null
   >(null);
 
-  /**
-   * Старый отдельный раздел «Модули» (?section=modules) убран: «Модули» живут только в блоке
-   * «Модули» окна «Мой аккаунт». Старая ссылка открывает это окно сразу на блоке «Модули».
-   */
-  const openModulesInSettings = () => {
-    setSettingsFocus("modules");
-    setSettingsOpen(true);
+  /** Раздел «Модули» (?section=modules): пункт «Модули» в боковой панели и в меню профиля. */
+  const openModulesSection = () => {
+    setSettingsOpen(false);
+    go("modules");
+    window.scrollTo({ top: 0 });
   };
-  /** Переход на вкладку zernio начат из блока «Модули» окна «Мой аккаунт». */
   const zernioFromSettingsRef = useRef(false);
   const [autopilotSheet, setAutopilotSheet] = useState(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
@@ -731,12 +729,10 @@ function CabinetPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const target = settingsLinkSection(params.get("settings"));
-    // Старый адрес отдельного раздела «Модули»: окно «Мой аккаунт» на блоке «Модули», адрес без ?section=modules.
-    const legacyModules = params.get("section") === "modules";
-    if (legacyModules) params.delete("section");
-    if (!target && !legacyModules) return;
+    // ?section=modules - снова отдельный раздел «Модули».
+    if (!target) return;
     openSettings.current = true;
-    setSettingsFocus(legacyModules ? "modules" : target);
+    setSettingsFocus(target);
     setSettingsOpen(true);
     params.delete("settings");
     const token = params.get(VERIFY_PARAM);
@@ -1672,10 +1668,6 @@ function CabinetPage() {
               "",
               subscriptionBlockUrl(window.location.pathname, window.location.search),
             );
-          } else if (openSectionParam === "modules") {
-            // Старый ?section=modules: раздел убран, «Модули» открываются в окне «Мой аккаунт» (эффект выше).
-            if (!st.niche && !st.batch && !st.readyBatch && !st.activeBatches.length) setScreen("unpack");
-            else setScreen("start");
           } else if (openSectionParam) {
             // ?section=chat, ?section=referral - отдельный раздел кабинета.
             // Старые ?section=niche / direction уже разобраны как unpack.
@@ -2125,7 +2117,7 @@ function CabinetPage() {
     }
     else if (id === "keywords") go("keywords");
     else if (id === "mcp") go("mcp");
-    else if (id === "modules") openModulesInSettings();
+    else if (id === "modules") openModulesSection();
     else if (id === "subscription") {
       openSubscription();
       return;
@@ -2365,8 +2357,8 @@ function CabinetPage() {
       return addon ? { ...a, addon } : a;
     }),
     openTab: () => {
+      // Карточка модуля аккаунтов в разделе «Модули»: «назад» вернёт в «Модули» по истории.
       setSettingsOpen(false);
-      zernioFromSettingsRef.current = true;
       go("zernio");
       window.scrollTo({ top: 0 });
     },
@@ -2481,12 +2473,20 @@ function CabinetPage() {
   /** Назад/вперёд по адресу: раздел из ?section=, старый ?section=subscription открывает блок в «Социальных сетях». */
   useEffect(() => {
     const onPop = () => {
-      // Системное «назад»/свайп со вкладки zernio, открытой из «Моего аккаунта»: снова «Мой аккаунт» на «Модулях».
-      if (isSettingsReturnEntry(window.history.state)) {
-        setSettingsFocus("modules");
-        setSettingsOpen(true);
-      } else if (parseCabinetSection(window.location.search) === "zernio") {
+      // Системное «назад»/свайп со вкладки zernio: окно «Мой аккаунт» закрыто, раздел берётся из адреса
+      // (старые служебные записи «Мой аккаунт → Модули» теперь ведут в раздел «Модули»).
+      if (isSettingsReturnEntry(window.history.state) || parseCabinetSection(window.location.search) === "zernio") {
         setSettingsOpen(false);
+      }
+      if (isSettingsReturnEntry(window.history.state)) {
+        // Старая служебная запись из времён блока «Модули» в «Моём аккаунте»: открываем раздел «Модули».
+        setScreen("modules");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + cabinetSectionSearch(window.location.search, "modules"),
+        );
+        return;
       }
       const section = parseCabinetSection(window.location.search);
       // Ушли со вкладки zernio по истории: запасная метка возврата больше не нужна.
@@ -2506,15 +2506,6 @@ function CabinetPage() {
           window.history.state,
           "",
           window.location.pathname + cabinetSectionSearch(window.location.search, "studio"),
-        );
-      } else if (section === "modules") {
-        // Старый ?section=modules: «Модули» теперь только в окне «Мой аккаунт».
-        openModulesInSettings();
-        setScreen((cur) => (cur === "modules" ? "start" : cur));
-        window.history.replaceState(
-          window.history.state,
-          "",
-          window.location.pathname + cabinetSectionSearch(window.location.search, null),
         );
       } else if (section === "mediaplan" || section === "content") {
         setLibraryTab(section === "mediaplan" ? "calendar" : "ready");
@@ -2653,6 +2644,14 @@ function CabinetPage() {
       },
       group: t.nav.settings,
     },
+    {
+      id: "modules",
+      label: t.nav.modules,
+      icon: Blocks,
+      active: screen === "modules" || screen === "zernio",
+      onSelect: () => openModulesSection(),
+      group: t.nav.settings,
+    },
   ];
   const navItems: SidebarItem[] = sidebarItems;
 
@@ -2752,6 +2751,7 @@ function CabinetPage() {
                         onChangelog={openChangelog}
                         onBilling={openSubscription}
                         onPartner={openReferral}
+                        onModules={openModulesSection}
                       />
                     )}
                   />
@@ -3418,6 +3418,10 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}><McpConnect /></Suspense>
                       )}
 
+                      {loaded && screen === "modules" && (
+                        <Suspense fallback={<SectionLoading />}><ModulesSection /></Suspense>
+                      )}
+
                       {loaded && screen === "zernio" && (
                         <Suspense fallback={<SectionLoading />}><ZernioSection
                           // Подпись «назад»: «Назад», если вернёмся туда, откуда пришли (чат OKI и др.);
@@ -3430,15 +3434,14 @@ function CabinetPage() {
                           })()}
                           onBack={() => {
                             // «Назад» возвращает туда, откуда пришли: в чат OKI, «Цех», медиаплан и т.д.
-                            // Пришли из «Моего аккаунта» или открыли по прямой ссылке - блок «Модули» в «Моём аккаунте».
+                            // Пришли из раздела «Модули» или открыли по прямой ссылке - раздел «Модули».
                             const mark = zernioBackMark();
-                            if (zernioBackAction(mark, window.history.length) === "history") {
+                            if (zernioBackAction(mark, window.history.length) === "history" && !mark?.settings) {
                               window.history.back();
                               return;
                             }
                             clearZernioBackMark();
-                            go("start");
-                            openModulesInSettings();
+                            go("modules");
                             window.scrollTo({ top: 0 });
                           }}
                         /></Suspense>

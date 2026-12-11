@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
-import { SettingsModulesBlock, ZernioSection } from "@/components/cabinet/ModulesList";
+import { ModulesSection, ZernioSection } from "@/components/cabinet/ModulesList";
 import { parseZernioMock } from "@/lib/zernio-mock";
 
 afterEach(() => {
@@ -13,7 +13,7 @@ function renderAt(search: string, tab = true) {
   window.history.replaceState(null, "", `/cabinet${search}`);
   return render(
     <LangProvider initialLang="ru" initialSource="saved">
-      {tab ? <ZernioSection /> : <SettingsModulesBlock />}
+      {tab ? <ZernioSection /> : <ModulesSection />}
     </LangProvider>,
   );
 }
