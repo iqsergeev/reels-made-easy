@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.377",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Боковое меню на невысоком экране компьютера стало компактнее: все пункты, включая «MCP-подключение», видны сразу"],
+      en: ["The side menu on shorter computer screens is more compact: all items, including MCP connection, are visible at once"],
+    },
+  },
+  {
     version: "1.376",
     date: "2026-12-11",
     bullets: {
