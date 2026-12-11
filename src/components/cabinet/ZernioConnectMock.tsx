@@ -271,10 +271,12 @@ function ZernioConnect({
   initial = null,
   variant,
   onBack,
+  backLabel,
 }: {
   initial?: ZernioMockState | null;
   variant: "card" | "tab";
   onBack?: (() => void) | undefined;
+  backLabel?: string | undefined;
 }) {
   const c = useCopy();
   const { lang } = useLang();
@@ -792,7 +794,7 @@ function ZernioConnect({
           className="-ml-1 mb-3 inline-flex h-9 cursor-pointer items-center gap-1 rounded-lg px-1 text-[14px] font-semibold text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          {c.toModules}
+          {backLabel ?? c.toModules}
         </button>
       )}
       <div
@@ -986,11 +988,21 @@ export function ZernioConnectCard({ initial = null }: { initial?: ZernioMockStat
 export function ZernioAccountsTab({
   initial = null,
   onBack,
+  backLabel,
 }: {
   initial?: ZernioMockState | null;
   onBack?: () => void;
+  /** Подпись кнопки «назад»: «Назад», если вернулись бы туда, откуда пришли; иначе «Модули». */
+  backLabel?: string;
 }) {
-  return <ZernioConnect initial={initial} variant="tab" onBack={onBack} />;
+  return (
+    <ZernioConnect
+      initial={initial}
+      variant="tab"
+      onBack={onBack}
+      {...(backLabel ? { backLabel } : {})}
+    />
+  );
 }
 
 function FlowHeader({

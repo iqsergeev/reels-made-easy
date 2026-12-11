@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.404",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Экран подключения аккаунтов, открытый из нового чата OKI по кнопке «Подключи аккаунт», больше не подписан «Модули»: кнопка «назад» там называется «Назад» и возвращает в этот чат. «Модули» остаются в окне «Мой аккаунт»"],
+      en: ["The account connection screen opened from a new OKI chat with Connect account is no longer labeled Modules: its back button is called Back and returns to that chat. Modules stay in the My account window"],
+    },
+  },
+  {
     version: "1.403",
     date: "2026-12-11",
     bullets: {

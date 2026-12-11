@@ -3420,6 +3420,14 @@ function CabinetPage() {
 
                       {loaded && screen === "zernio" && (
                         <Suspense fallback={<SectionLoading />}><ZernioSection
+                          // Подпись «назад»: «Назад», если вернёмся туда, откуда пришли (чат OKI и др.);
+                          // «Модули» - если вернёмся в блок «Модули» окна «Мой аккаунт» (из «Модулей» или по прямой ссылке).
+                          {...(() => {
+                            const mark = zernioBackMark();
+                            const toOrigin =
+                              zernioBackAction(mark, window.history.length) === "history" && !mark?.settings;
+                            return toOrigin ? { backLabel: lang === "en" ? "Back" : "Назад" } : {};
+                          })()}
                           onBack={() => {
                             // «Назад» возвращает туда, откуда пришли: в чат OKI, «Цех», медиаплан и т.д.
                             // Пришли из «Моего аккаунта» или открыли по прямой ссылке - блок «Модули» в «Моём аккаунте».
