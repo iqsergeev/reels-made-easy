@@ -5,6 +5,7 @@
  * и пишет результаты; браузер присылает только ответы человека.
  */
 import { keepAlive } from "./keep-alive.server";
+import { syncActiveConversation } from "./oki-conversations.server";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -225,6 +226,7 @@ export async function saveHelpTurnFor(userId: string, raw: unknown): Promise<boo
       if (ins) throw new Error(ins.message);
     }
     if (turn.answer) await mirrorTurn(userId, turn);
+    await syncActiveConversation(userId, turn);
     return true;
   } catch (e) {
     console.error("help turn save failed", e instanceof Error ? e.message : "error");
@@ -267,6 +269,7 @@ async function saveHelpTurnLegacy(
       .upsert({ user_id: userId, help_turns: list } as never, { onConflict: "user_id", ignoreDuplicates: true });
     if (ins) throw new Error(ins.message);
   }
+  await syncActiveConversation(userId, turn);
   return true;
 }
 
