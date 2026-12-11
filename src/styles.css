@@ -1411,3 +1411,17 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     height: 2.25rem;
   }
 }
+
+/* 1280x700: последнему пункту не хватало нескольких пикселей - убираем нижний отступ списка и делаем пункты 30px. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  [data-testid="cabinet-sidebar"] [data-nav-row] button {
+    height: 1.875rem;
+  }
+  [data-testid="cabinet-sidebar"] [data-nav-scroll="sidebar"] {
+    padding-bottom: 0;
+  }
+  [data-testid="cabinet-sidebar"] [data-nav-scroll="sidebar"] + div {
+    margin-top: 0.25rem;
+    padding-top: 0.375rem;
+  }
+}
