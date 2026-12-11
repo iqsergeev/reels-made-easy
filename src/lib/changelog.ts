@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.405",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Распаковка»: профиль больше не пропадает после нормального ответа OKI - если пункты не сошлись с твоими ответами, они подбираются заново, а при сбое связи сборка сама повторяется один раз"],
+      en: ["Unpacking: your profile no longer disappears after a normal OKI reply - items that do not match your answers are re-matched, and a connection hiccup is retried once automatically"],
+    },
+  },
+  {
     version: "1.404",
     date: "2026-12-11",
     bullets: {

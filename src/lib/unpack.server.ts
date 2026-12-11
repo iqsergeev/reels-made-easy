@@ -516,7 +516,9 @@ export async function synthesizeUnpack(
       r.output_text ??
       r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
       "";
-    const parsed = JSON.parse(text) as Record<string, unknown>;
+    // Ответ Grok бывает в ```json-обёртке или с лишним текстом вокруг - разбираем устойчиво, как в распаковке автора.
+    const { parseJsonLoose } = await import("./author-unpack.server");
+    const parsed = parseJsonLoose<Record<string, unknown>>(text, "full_unpack");
     return parseUnpackProfile({ ...parsed, generatedAt: new Date().toISOString() });
   } catch (e) {
     console.error("unpack synthesis failed", e instanceof Error ? e.message : "error");

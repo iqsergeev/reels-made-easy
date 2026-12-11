@@ -689,6 +689,57 @@ export function verifyProfile(p: AuthorProfile, answers: readonly string[]): Aut
   };
 }
 
+/** Слова текста для сопоставления с ответами: строчные, от 4 букв, обрезанные до 4 знаков (грубое сравнение по корню). */
+function stems(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const w of text.toLowerCase().split(/[^a-zа-яё0-9]+/i))
+    if (w.length >= 4 || /^\d+$/.test(w)) out.add(w.slice(0, 4));
+  return out;
+}
+
+/**
+ * Модель верно собрала профиль, но номера ответов в src указала мимо (за пределами списка или пустые):
+ * parseAuthorProfile их отбрасывает, а проверка кодом выкидывает пункты без источника - профиль выходит пустым.
+ * Здесь пункту без источника подбираем ответы по общим словам; нет общих слов - источник не ставим (пункт отсеется как выдумка).
+ */
+export function attachSources(p: AuthorProfile, answers: readonly string[]): AuthorProfile {
+  const stem = answers.map((a) => stems(a));
+  const find = (text: string): number[] => {
+    const t = stems(text.replace(UNCLEAR, ""));
+    if (t.size === 0) return [];
+    const scored = stem
+      .map((s, i) => ({ n: i + 1, hit: [...t].filter((w) => s.has(w)).length }))
+      // Одного общего корня мало (случайное совпадение): нужно два, а у короткого пункта - хотя бы один.
+      .filter((x) => x.hit >= 2 || (t.size <= 2 && x.hit >= 1))
+      .sort((a, b) => b.hit - a.hit || a.n - b.n)
+      .slice(0, 2)
+      .map((x) => x.n);
+    return scored.sort((a, b) => a - b);
+  };
+  const one = (it: Item): Item => (it.text && it.src.length === 0 ? { text: it.text, src: find(it.text) } : it);
+  const next: AuthorProfile = { ...p };
+  for (const f of PROFILE_TEXT_FIELDS) next[f] = one(p[f]);
+  for (const f of PROFILE_LIST_FIELDS) next[f] = p[f].map(one);
+  next.stories = p.stories.map((s) =>
+    s.src.length === 0 ? { ...s, src: find([s.title, s.failure, s.sharp, s.ending].join(" ")) } : s,
+  );
+  next.nowAfter = p.nowAfter.map((s) => (s.src.length === 0 ? { ...s, src: find(`${s.now} ${s.after}`) } : s));
+  return next;
+}
+
+/** В профиле нет ни одного пункта (после проверки всё отсеялось): сохранять такой нельзя - он не читается обратно. */
+export function profileIsEmpty(p: AuthorProfile): boolean {
+  return (
+    !p.about.text &&
+    !p.offer.text &&
+    !p.client.text &&
+    !p.summary.text &&
+    PROFILE_LIST_FIELDS.every((f) => p[f].length === 0) &&
+    p.stories.length === 0 &&
+    p.nowAfter.length === 0
+  );
+}
+
 /** Применить вердикт второй проверки: no - убрать, partial - пометить «[уточнить]». Ключи вида pains.0, about, stories.1. */
 export function applyVerdicts(
   p: AuthorProfile,
