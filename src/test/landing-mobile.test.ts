@@ -9,11 +9,11 @@ describe("landing on phones", () => {
   const slides = readFileSync("src/components/landing/LandingSlides.tsx", "utf8");
   const mobile = styles.split("/* Лендинг на телефоне: один блок - один экран")[1]?.split("/* Галерея на компьютере")[0] ?? "";
 
-  it("shows the OKI title and the voice producer subtitle on the first screen, in both languages", () => {
+  it("shows the OKI title and the content assistant subtitle on the first screen, in both languages", () => {
     expect(CONTENT.ru.heroTitle).toBe("OKI");
-    expect(CONTENT.ru.heroSub).toBe("голосовой продюсер");
+    expect(CONTENT.ru.heroSub).toBe("контент-ассистент");
     expect(CONTENT.en.heroTitle).toBe("OKI");
-    expect(CONTENT.en.heroSub).toBe("voice producer");
+    expect(CONTENT.en.heroSub).toBe("content assistant");
     expect(index).toContain("{c.heroTitle}");
     expect(index).toContain("{c.heroSub}");
   });
