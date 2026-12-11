@@ -3,7 +3,14 @@
  * Открывается кнопкой «Поговорить с OKI». На сайт не завязана, пока человек сам не начнёт разговор
  * (кроме страницы предпросмотра).
  */
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
@@ -12,17 +19,33 @@ import {
   Mic,
   MicOff,
   Phone,
-  PhoneOff,
+  Ellipsis,
+  Plus,
   Settings,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { useT } from "@/lib/cabinet-i18n";
 import { OKI_STT_MAX_SECONDS, isUsableUtterance } from "@/lib/oki-voice";
-import { createMicAnalyser, hookTtsAnalyser, readAnalyserLevel, resumeAudioContext } from "@/lib/oki-voice-analyser";
+import {
+  createMicAnalyser,
+  hookTtsAnalyser,
+  readAnalyserLevel,
+  resumeAudioContext,
+} from "@/lib/oki-voice-analyser";
 import { askCabinetHelpMaybeVoice } from "@/lib/oki-voice-help-client";
 import { okiStartSfxRemainingMs } from "@/lib/oki-sfx";
-import { cancelOkiVoice, getOkiAudioElement, getOkiVoiceEpoch, readAutoplay, stopOkiSpeech, subscribeAutoplay, subscribeOkiSpeech, unlockOkiAudio, writeAutoplay } from "@/lib/oki-voice-client";
+import {
+  cancelOkiVoice,
+  getOkiAudioElement,
+  getOkiVoiceEpoch,
+  readAutoplay,
+  stopOkiSpeech,
+  subscribeAutoplay,
+  subscribeOkiSpeech,
+  unlockOkiAudio,
+  writeAutoplay,
+} from "@/lib/oki-voice-client";
 import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
 import {
   appendOkiTurn,
@@ -39,6 +62,7 @@ import {
   setOkiMuted,
   setOkiVoiceLevel,
   subscribeOkiVoiceSession,
+  setOkiVoiceSettingsOpen,
   toggleOkiTranscript,
   toggleOkiVoiceSettings,
   upsertRecordingTurn,
@@ -98,7 +122,6 @@ function seedLevels(level: number): number[] {
   });
 }
 
-
 function smoothBlobPath(cx: number, cy: number, r: number, t: number, amp: number): string {
   const n = 8;
   const pts: [number, number][] = [];
@@ -106,7 +129,9 @@ function smoothBlobPath(cx: number, cy: number, r: number, t: number, amp: numbe
     const a = (i / n) * Math.PI * 2 - Math.PI / 2;
     const wobble =
       amp *
-      (Math.sin(t * 2.15 + a * 2) * 0.55 + Math.sin(t * 3.05 + a * 3 + 0.4) * 0.28 + Math.sin(t * 1.35 + a + 1.1) * 0.22);
+      (Math.sin(t * 2.15 + a * 2) * 0.55 +
+        Math.sin(t * 3.05 + a * 3 + 0.4) * 0.28 +
+        Math.sin(t * 1.35 + a + 1.1) * 0.22);
     pts.push([cx + Math.cos(a) * r * (1 + wobble), cy + Math.sin(a) * r * (1 + wobble) * 1.04]);
   }
   let d = `M ${pts[0]![0].toFixed(2)} ${pts[0]![1].toFixed(2)}`;
@@ -124,7 +149,17 @@ function smoothBlobPath(cx: number, cy: number, r: number, t: number, amp: numbe
   return `${d} Z`;
 }
 
-function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; level: number; reduce: boolean; label: string }) {
+function OkiCallAvatar({
+  state,
+  level,
+  reduce,
+  label,
+}: {
+  state: OkiCallState;
+  level: number;
+  reduce: boolean;
+  label: string;
+}) {
   const pathRef = useRef<SVGPathElement>(null);
   const eyeL = useRef<SVGEllipseElement>(null);
   const eyeR = useRef<SVGEllipseElement>(null);
@@ -143,7 +178,13 @@ function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; l
       const lv = levelRef.current;
       const t = (now - origin) / 1000;
       const live = st === "listening" || st === "speaking";
-      const amp = reduce ? 0.012 : live ? 0.055 + Math.min(0.16, lv * 0.22) : st === "thinking" ? 0.03 : 0.016;
+      const amp = reduce
+        ? 0.012
+        : live
+          ? 0.055 + Math.min(0.16, lv * 0.22)
+          : st === "thinking"
+            ? 0.03
+            : 0.016;
       path.setAttribute("d", smoothBlobPath(16, 16.2, 13.2, t, amp));
       const eyeH = live && !reduce ? 3.1 + Math.min(1.6, lv * 2.2) : 3.2;
       const eyeW = live && !reduce ? 2.15 - Math.min(0.35, lv * 0.4) : 2.2;
@@ -169,8 +210,19 @@ function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; l
       data-state={state}
       aria-label={label}
     >
-      <svg viewBox="0 0 32 32" width={44} height={44} className="size-11" aria-hidden="true" data-testid="oki-voice-blob">
-        <path ref={pathRef} d={smoothBlobPath(16, 16.2, 13.2, 0, reduce ? 0.01 : 0.02)} fill="#fff" />
+      <svg
+        viewBox="0 0 32 32"
+        width={44}
+        height={44}
+        className="size-11"
+        aria-hidden="true"
+        data-testid="oki-voice-blob"
+      >
+        <path
+          ref={pathRef}
+          d={smoothBlobPath(16, 16.2, 13.2, 0, reduce ? 0.01 : 0.02)}
+          fill="#fff"
+        />
         <ellipse ref={eyeL} cx="12.2" cy="15.1" rx="2.2" ry="3.2" fill="#111" />
         <ellipse ref={eyeR} cx="19.8" cy="15.1" rx="2.2" ry="3.2" fill="#111" />
       </svg>
@@ -178,7 +230,15 @@ function OkiCallAvatar({ state, level, reduce, label }: { state: OkiCallState; l
   );
 }
 
-function OkiCallWave({ levels, state, reduce }: { levels: number[]; state: OkiCallState; reduce: boolean }) {
+function OkiCallWave({
+  levels,
+  state,
+  reduce,
+}: {
+  levels: number[];
+  state: OkiCallState;
+  reduce: boolean;
+}) {
   const idle = state === "idle" || state === "thinking";
   return (
     <div
@@ -234,8 +294,12 @@ function RoundBtn({
       {...(expanded !== undefined ? { "aria-expanded": expanded } : {})}
       onClick={onClick}
       className={cn(
-        "inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors",
-        danger ? "bg-[#e23b3b] hover:bg-[#d13232]" : inverted ? "bg-white text-black hover:bg-white/90" : "bg-white/10 hover:bg-white/16",
+        "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white transition-colors",
+        danger
+          ? "bg-[#e23b3b] hover:bg-[#d13232]"
+          : inverted
+            ? "bg-white text-black hover:bg-white/90"
+            : "bg-white/10 hover:bg-white/16",
         pressed && !danger && !inverted && "bg-white/22",
       )}
     >
@@ -244,7 +308,13 @@ function RoundBtn({
   );
 }
 
-function TranscriptList({ turns, recordingLabel }: { turns: OkiVoiceTurn[]; recordingLabel: string }) {
+function TranscriptList({
+  turns,
+  recordingLabel,
+}: {
+  turns: OkiVoiceTurn[];
+  recordingLabel: string;
+}) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // Прокручиваем только саму расшифровку: scrollIntoView прокручивал и ленту стартового экрана,
@@ -262,10 +332,18 @@ function TranscriptList({ turns, recordingLabel }: { turns: OkiVoiceTurn[]; reco
         {turns.map((turn) => (
           <div
             key={turn.id}
-            data-testid={turn.recording ? "oki-voice-recording" : turn.role === "user" ? "oki-voice-turn-user" : "oki-voice-turn-oki"}
+            data-testid={
+              turn.recording
+                ? "oki-voice-recording"
+                : turn.role === "user"
+                  ? "oki-voice-turn-user"
+                  : "oki-voice-turn-oki"
+            }
             className={cn(
               "max-w-[85%] rounded-2xl px-3 py-2 text-[14px] leading-snug text-white",
-              turn.role === "user" ? "ml-auto rounded-br-md bg-white/16" : "mr-auto rounded-bl-md bg-white/10",
+              turn.role === "user"
+                ? "ml-auto rounded-br-md bg-white/16"
+                : "mr-auto rounded-bl-md bg-white/10",
               turn.recording && "italic text-white/70",
             )}
           >
@@ -403,7 +481,9 @@ function useVoiceCallEngine() {
     try {
       const b64 = await blobToBase64(blob);
       okiLatencyMark("audio_encoded");
-      const res = await transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" } });
+      const res = await transcribeOkiSpeech({
+        data: { audio: b64, mime: blob.type || "audio/webm" },
+      });
       if (hungUp()) {
         clearRecordingTurn();
         finishingRef.current = false;
@@ -443,8 +523,7 @@ function useVoiceCallEngine() {
           }
           if (help.ok) {
             const answer = help.answer;
-            const speech =
-              answer.kind === "cards" ? answer.summary : answer.text;
+            const speech = answer.kind === "cards" ? answer.summary : answer.text;
             if (!spoken && speech.trim()) appendOkiTurn(speech);
             if (answer.kind !== "text" || help.intent === "hooks") {
               deliverOkiTranscript(heard);
@@ -458,7 +537,8 @@ function useVoiceCallEngine() {
       /* ответ не получился - остаёмся в разговоре */
     }
     finishingRef.current = false;
-    if (getOkiVoiceSession().open && getOkiVoiceSession().state === "thinking") setOkiCallState("idle");
+    if (getOkiVoiceSession().open && getOkiVoiceSession().state === "thinking")
+      setOkiCallState("idle");
   };
 
   /** Микрофон выключен кнопкой: запись и поток гасим, начатую фразу выбрасываем, на распознавание ничего не уходит. */
@@ -630,83 +710,290 @@ function useVoiceCallEngine() {
   };
 }
 
-/** Меню шестерёнки: выбор голоса, озвучка ответов, «Отключить» (завершить сессию). */
-function OkiVoiceMenu({ onDisconnect }: { onDisconnect: () => void }) {
+/** Событие «Новый чат» из меню «⋯»: его слушает чат OKI и начинает новый чат так же, как кнопка «Новый чат». */
+export const OKI_NEW_CHAT_EVENT = "oki-new-chat";
+/** Слот в шапке чата, куда встаёт кнопка «⋯». */
+export const OKI_VOICE_MENU_SLOT_ID = "oki-voice-menu-slot";
+
+/**
+ * Меню «⋯» в шапке чата (раньше - шестерёнка в панели): выбор голоса, звук ответов, «Новый чат».
+ * Кнопка видна, пока открыта панель разговора. Если в шапке нет слота (другой экран), кнопка рисуется
+ * запасным вариантом справа сверху под строкой аккаунта, чтобы настройки оставались доступны.
+ */
+function OkiVoiceHeaderMenu() {
   const t = useT().okiVoice;
+  const newChatLabel = useT().assistantChat.newChat;
   const { lang } = useLang();
+  const session = useSession();
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [voicesOpen, setVoicesOpen] = useState(false);
   const [voiceId, setVoiceId] = useState(readStoredOkiVoiceId);
   const [autoplay, setAutoplay] = useState(false);
+  const [fallbackTop, setFallbackTop] = useState<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const open = session.settingsOpen;
+
+  useLayoutEffect(() => {
+    if (!session.open) return;
+    const sync = () => setSlot(document.getElementById(OKI_VOICE_MENU_SLOT_ID));
+    sync();
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(sync) : null;
+    mo?.observe(document.body, { childList: true, subtree: true });
+    return () => mo?.disconnect();
+  }, [session.open]);
+
   useEffect(() => {
     const sync = () => setAutoplay(readAutoplay());
     sync();
     return subscribeAutoplay(sync);
   }, []);
+
+  useEffect(() => {
+    if (!open) setVoicesOpen(false);
+  }, [open]);
+
+  // Разговор закончился с открытым меню: при следующем включении меню закрыто.
+  useEffect(() => {
+    if (!session.open && open) setOkiVoiceSettingsOpen(false);
+  }, [session.open, open]);
+
+  // Запасное место кнопки: справа под строкой аккаунта.
+  useLayoutEffect(() => {
+    if (slot || !session.open) return;
+    const place = () => {
+      const account = document.querySelector<HTMLElement>("[data-testid=chat-account-bar]");
+      const bottom =
+        account && account.getBoundingClientRect().height > 0
+          ? account.getBoundingClientRect().bottom
+          : 8;
+      setFallbackTop(Math.round(bottom + 8));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [slot, session.open]);
+
+  // Закрытие по нажатию снаружи и по Escape.
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOkiVoiceSettingsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOkiVoiceSettingsOpen(false);
+        btnRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  if (!session.open) return null;
   const current = okiVoiceById(voiceId);
-  const row = "flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[14px] text-white hover:bg-white/8";
-  return (
-    <div className="min-w-0 border-t border-white/10 px-2 py-2" data-testid="oki-voice-settings" role="menu">
+  const label = open ? t.settingsHide : t.settingsShow;
+  const row =
+    "flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-3 rounded-xl px-3 text-left text-[14px] text-white hover:bg-white/8";
+
+  const button = (
+    <div ref={wrapRef} className="relative flex shrink-0 items-center">
       <button
+        ref={btnRef}
         type="button"
-        role="menuitem"
-        data-testid="oki-voice-menu-voice"
-        aria-expanded={voicesOpen}
-        onClick={() => setVoicesOpen((v) => !v)}
-        className={row}
+        data-testid="oki-voice-menu-btn"
+        aria-label={t.settingsShow}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={label}
+        onClick={() => toggleOkiVoiceSettings()}
+        className={cn(
+          "group/oki-menu relative inline-flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors",
+          slot
+            ? "text-muted-foreground hover:bg-[var(--chat-btn)] hover:text-foreground"
+            : "bg-[#1c1c1e] text-white shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-[#262628]",
+          open && (slot ? "bg-[var(--chat-btn)] text-foreground" : "bg-[#2e2e30]"),
+        )}
       >
-        <span className="min-w-0 flex-1 truncate">{t.menuVoice}</span>
-        <span className="shrink-0 text-[13px] text-white/60">{current.name[lang]}</span>
-        <ChevronRight className={cn("size-4 shrink-0 text-white/50 transition-transform", voicesOpen && "rotate-90")} aria-hidden="true" />
-      </button>
-      {voicesOpen && (
-        <ul className="mb-1 ml-3 flex min-w-0 flex-col gap-0.5 border-l border-white/10 pl-2" data-testid="oki-voice-menu-voice-list">
-          {OKI_VOICES.map((v) => {
-            const selected = v.id === current.id;
-            return (
-              <li key={v.id}>
-                <button
-                  type="button"
-                  data-testid="oki-voice-menu-voice-option"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    writeStoredOkiVoiceId(v.id);
-                    setVoiceId(v.id);
-                  }}
-                  className={cn(row, "min-h-10")}
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {v.name[lang]} <span className="text-white/50">- {v.hint[lang]}</span>
-                  </span>
-                  {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        aria-checked={autoplay}
-        data-testid="oki-voice-menu-sound"
-        onClick={() => {
-          const next = !autoplay;
-          void unlockOkiAudio();
-          writeAutoplay(next);
-          setAutoplay(next);
-          if (!next) stopOkiSpeech();
-        }}
-        className={row}
-      >
-        {autoplay ? <Volume2 className="size-4 shrink-0" aria-hidden="true" /> : <VolumeX className="size-4 shrink-0" aria-hidden="true" />}
-        <span className="min-w-0 flex-1 truncate">{autoplay ? t.menuSoundOff : t.menuSoundOn}</span>
-      </button>
-      <button type="button" role="menuitem" data-testid="oki-voice-menu-disconnect" onClick={onDisconnect} className={cn(row, "text-[#ff6b6b]")}>
-        <PhoneOff className="size-4 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 flex-1 truncate">{t.menuDisconnect}</span>
+        <Ellipsis className="size-5" aria-hidden="true" />
+        {/* Подсказка при наведении и фокусе (на телефоне достаточно aria-label). */}
+        <span
+          role="tooltip"
+          data-testid="oki-voice-menu-tip"
+          className="pointer-events-none absolute right-full top-1/2 z-[130] mr-1.5 hidden -translate-y-1/2 whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg group-hover/oki-menu:block group-focus-visible/oki-menu:block"
+        >
+          {label}
+        </span>
       </button>
     </div>
   );
+
+  const menu = open
+    ? createPortal(
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={t.settingsShow}
+          data-testid="oki-voice-settings"
+          className="fixed right-3 z-[125] w-[min(284px,calc(100vw-24px))] rounded-[18px] border border-white/10 bg-[#232325] p-1.5 text-white shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
+          style={{ top: "var(--oki-menu-top, 120px)" }}
+        >
+          <div className="px-3 pb-0.5 pt-2 text-[13px] font-semibold text-[#e6e6e6]">
+            {t.settingsShow}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="oki-voice-menu-voice"
+            aria-expanded={voicesOpen}
+            onClick={() => setVoicesOpen((v) => !v)}
+            className={cn(row, "bg-white/[0.07]")}
+          >
+            <Settings className="size-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{t.menuVoice}</span>
+            <span className="shrink-0 text-[13px] text-white/60">{current.name[lang]}</span>
+            <ChevronRight
+              className={cn(
+                "size-4 shrink-0 text-white/50 transition-transform",
+                voicesOpen && "rotate-90",
+              )}
+              aria-hidden="true"
+            />
+          </button>
+          {voicesOpen && (
+            <ul
+              className="mb-1 ml-3 mt-1 flex min-w-0 flex-col gap-0.5 border-l border-white/10 pl-2"
+              data-testid="oki-voice-menu-voice-list"
+            >
+              {OKI_VOICES.map((v) => {
+                const selected = v.id === current.id;
+                return (
+                  <li key={v.id}>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      data-testid="oki-voice-menu-voice-option"
+                      onClick={() => {
+                        writeStoredOkiVoiceId(v.id);
+                        setVoiceId(v.id);
+                      }}
+                      className={cn(row, "min-h-10")}
+                    >
+                      <span className="min-w-0 flex-1 truncate">
+                        {v.name[lang]} <span className="text-white/50">- {v.hint[lang]}</span>
+                      </span>
+                      {selected && <Check className="size-4 shrink-0" aria-hidden="true" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={autoplay}
+            data-testid="oki-voice-menu-sound"
+            onClick={() => {
+              const next = !autoplay;
+              void unlockOkiAudio();
+              writeAutoplay(next);
+              setAutoplay(next);
+              if (!next) stopOkiSpeech();
+            }}
+            className={row}
+          >
+            {autoplay ? (
+              <Volume2 className="size-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <VolumeX className="size-4 shrink-0" aria-hidden="true" />
+            )}
+            <span className="min-w-0 flex-1 truncate">
+              {autoplay ? t.menuSoundOff : t.menuSoundOn}
+            </span>
+          </button>
+          <div className="mx-2 my-1 h-px bg-white/8" role="separator" />
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="oki-voice-menu-new-chat"
+            onClick={() => {
+              setOkiVoiceSettingsOpen(false);
+              window.dispatchEvent(new CustomEvent(OKI_NEW_CHAT_EVENT));
+            }}
+            className={row}
+          >
+            <span className="min-w-0 flex-1 truncate">{newChatLabel}</span>
+            <Plus className="size-4 shrink-0 text-white/60" aria-hidden="true" />
+          </button>
+        </div>,
+        document.body,
+      )
+    : null;
+
+  return (
+    <>
+      {slot
+        ? createPortal(button, slot)
+        : createPortal(
+            <div
+              className="fixed right-3 z-[95]"
+              style={{ top: fallbackTop ?? 64 }}
+              data-testid="oki-voice-menu-fallback"
+            >
+              {button}
+            </div>,
+            document.body,
+          )}
+      {menu}
+    </>
+  );
+}
+
+/** Ставит меню под кнопку «⋯», но не выше низа панели разговора, чтобы не закрывать её кнопки. */
+function useOkiMenuPlacement(open: boolean) {
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const btn = document.querySelector<HTMLElement>("[data-testid=oki-voice-menu-btn]");
+      const menu = document.querySelector<HTMLElement>("[data-testid=oki-voice-settings]");
+      if (!btn || !menu) return;
+      const b = btn.getBoundingClientRect();
+      const panel = document.querySelector<HTMLElement>("[data-testid=oki-voice-bar]");
+      const below = panel ? panel.getBoundingClientRect().bottom + 8 : b.bottom + 8;
+      const top = Math.max(b.bottom + 8, below);
+      menu.style.setProperty("--oki-menu-top", `${Math.round(top)}px`);
+      // Меню выравниваем по правому краю кнопки, но не выпускаем за края экрана.
+      const mw = menu.getBoundingClientRect().width;
+      const right = Math.min(
+        Math.max(8, window.innerWidth - b.right),
+        Math.max(8, window.innerWidth - mw - 8),
+      );
+      menu.style.right = `${Math.round(right)}px`;
+    };
+    place();
+    const raf = window.requestAnimationFrame(place);
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    const panel = document.querySelector<HTMLElement>("[data-testid=oki-voice-bar]");
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(place) : null;
+    if (panel) ro?.observe(panel);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      ro?.disconnect();
+    };
+  }, [open]);
 }
 
 function CallBarInner({ docked }: { docked: boolean }) {
@@ -733,9 +1020,17 @@ function CallBarInner({ docked }: { docked: boolean }) {
       const account = document.querySelector<HTMLElement>("[data-testid=chat-account-bar]");
       const newChat = document.querySelector<HTMLElement>("[data-testid=assistant-new-chat]");
       let headerBottom: number | null = null;
-      if (account && account.getBoundingClientRect().height > 0) headerBottom = account.getBoundingClientRect().bottom;
+      if (account && account.getBoundingClientRect().height > 0)
+        headerBottom = account.getBoundingClientRect().bottom;
       if (newChat && newChat.getBoundingClientRect().height > 0) {
         headerBottom = Math.max(headerBottom ?? -Infinity, newChat.getBoundingClientRect().bottom);
+      } // Строка шапки чата с кнопкой «⋯» (есть и на пустом чате, пока идёт разговор): панель встаёт под ней.
+      const headerRow = document.querySelector<HTMLElement>("[data-testid=assistant-header]");
+      if (headerRow && headerRow.getBoundingClientRect().height > 0) {
+        headerBottom = Math.max(
+          headerBottom ?? -Infinity,
+          headerRow.getBoundingClientRect().bottom,
+        );
       }
       if (headerBottom !== null) {
         rootEl.style.top = `${Math.max(0, Math.round(headerBottom - base))}px`;
@@ -789,7 +1084,14 @@ function CallBarInner({ docked }: { docked: boolean }) {
     }
   }, [session.state]);
 
-  const label = session.state === "listening" ? t.listening : session.state === "speaking" ? t.speaking : session.state === "thinking" ? t.thinking : t.call;
+  const label =
+    session.state === "listening"
+      ? t.listening
+      : session.state === "speaking"
+        ? t.speaking
+        : session.state === "thinking"
+          ? t.thinking
+          : t.call;
   const muted = session.muted;
 
   const requestHangup = () => {
@@ -807,80 +1109,85 @@ function CallBarInner({ docked }: { docked: boolean }) {
     }, 200);
   };
 
+  useOkiMenuPlacement(session.settingsOpen && !leaving);
+
   if (!session.open) return null;
 
   return (
-    <div
-      className={cn(
-        // Без overflow-x-hidden: он превращает overflow-y в auto, и тень панели обрезается ровной горизонтальной линией.
-        "pointer-events-none z-[90] flex w-full min-w-0 justify-center px-2",
-        docked
-          ? // В слоте колонки (уже под шапкой): не занимает поток, лента остаётся на месте.
-            "absolute inset-x-0 top-0 pb-2 pt-2 lg:pt-[max(0.5rem,env(safe-area-inset-top))]"
-          : // Запасной режим вне кабинета: под безопасной зоной, без наезда на край.
-            "fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] ",
-      )}
-      ref={rootRef}
-      data-testid="oki-voice-bar-root"
-      data-docked={docked ? "true" : "false"}
-    >
+    <>
+      <OkiVoiceHeaderMenu />
       <div
         className={cn(
-          "pointer-events-auto flex w-full min-w-0 max-h-[min(24rem,calc(100%-0.5rem))] max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
-          // Анимация только на уход: при повторном включении панель появляется сразу, без проявления из прозрачности.
-          !reduce && leaving && "transition-[transform,opacity] duration-200 ease-in",
-          leaving && "scale-75 opacity-0",
+          // Без overflow-x-hidden: он превращает overflow-y в auto, и тень панели обрезается ровной горизонтальной линией.
+          "pointer-events-none z-[90] flex w-full min-w-0 justify-center px-2",
+          docked
+            ? // В слоте колонки (уже под шапкой): не занимает поток, лента остаётся на месте.
+              "absolute inset-x-0 top-0 pb-2 pt-2 lg:pt-[max(0.5rem,env(safe-area-inset-top))]"
+            : // Запасной режим вне кабинета: под безопасной зоной, без наезда на край.
+              "fixed inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] ",
         )}
-        style={{ transformOrigin: "center" }}
-        ref={panelRef}
-        data-testid="oki-voice-bar"
-        data-state={session.state}
-        data-leaving={leaving ? "true" : "false"}
-        role="region"
-        aria-label={label}
+        ref={rootRef}
+        data-testid="oki-voice-bar-root"
+        data-docked={docked ? "true" : "false"}
       >
-        <div className="flex min-h-[4.25rem] min-w-0 items-center gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3" data-testid="oki-voice-row">
-          <OkiCallAvatar state={session.state} level={session.level} reduce={reduce} label={label} />
-          <OkiCallWave levels={levels} state={session.state} reduce={reduce} />
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-            <RoundBtn
-              testId="oki-voice-gear"
-              label={session.settingsOpen ? t.settingsHide : t.settingsShow}
-              pressed={session.settingsOpen}
-              expanded={session.settingsOpen}
-              onClick={() => toggleOkiVoiceSettings()}
-            >
-              <Settings className="size-4" aria-hidden="true" />
-            </RoundBtn>
-            <RoundBtn
-              testId="oki-voice-chat"
-              label={session.transcriptOpen ? t.transcriptHide : t.transcriptShow}
-              pressed={session.transcriptOpen}
-              expanded={session.transcriptOpen}
-              onClick={() => toggleOkiTranscript()}
-            >
-              <MessageCircle className="size-4" aria-hidden="true" />
-            </RoundBtn>
-            <RoundBtn
-              testId="oki-voice-mic"
-              label={muted ? t.micUnmute : t.micMute}
-              pressed={muted}
-              inverted={muted}
-              onClick={() => toggleMic()}
-            >
-              {muted ? (
-                <MicOff className="size-4" aria-hidden="true" />
-              ) : (
-                <Mic className="size-4" aria-hidden="true" />
-              )}
-            </RoundBtn>
-            <HangupWithTip label={t.hangup} onClick={requestHangup} />
+        <div
+          className={cn(
+            "pointer-events-auto flex w-full min-w-0 max-h-[min(24rem,calc(100%-0.5rem))] max-w-[min(36rem,100%)] flex-col overflow-hidden rounded-[28px] border border-white/10 bg-[#1c1c1e] text-white shadow-[0_12px_40px_rgba(0,0,0,0.45)]",
+            // Анимация только на уход: при повторном включении панель появляется сразу, без проявления из прозрачности.
+            !reduce && leaving && "transition-[transform,opacity] duration-200 ease-in",
+            leaving && "scale-75 opacity-0",
+          )}
+          style={{ transformOrigin: "center" }}
+          ref={panelRef}
+          data-testid="oki-voice-bar"
+          data-state={session.state}
+          data-leaving={leaving ? "true" : "false"}
+          role="region"
+          aria-label={label}
+        >
+          <div
+            className="flex min-h-[4.25rem] min-w-0 items-center gap-1.5 px-2.5 py-2 sm:gap-2 sm:px-3"
+            data-testid="oki-voice-row"
+          >
+            <OkiCallAvatar
+              state={session.state}
+              level={session.level}
+              reduce={reduce}
+              label={label}
+            />
+            <OkiCallWave levels={levels} state={session.state} reduce={reduce} />
+            <div className="flex shrink-0 items-center gap-2">
+              <RoundBtn
+                testId="oki-voice-mic"
+                label={muted ? t.micUnmute : t.micMute}
+                pressed={muted}
+                inverted={muted}
+                onClick={() => toggleMic()}
+              >
+                {muted ? (
+                  <MicOff className="size-[18px]" aria-hidden="true" />
+                ) : (
+                  <Mic className="size-[18px]" aria-hidden="true" />
+                )}
+              </RoundBtn>
+              <RoundBtn
+                testId="oki-voice-chat"
+                label={session.transcriptOpen ? t.transcriptHide : t.transcriptShow}
+                pressed={session.transcriptOpen}
+                expanded={session.transcriptOpen}
+                onClick={() => toggleOkiTranscript()}
+              >
+                <MessageCircle className="size-[18px]" aria-hidden="true" />
+              </RoundBtn>
+              <HangupWithTip label={t.hangup} onClick={requestHangup} />
+            </div>
           </div>
+          {session.transcriptOpen && !leaving && (
+            <TranscriptList turns={session.turns} recordingLabel={t.recording} />
+          )}
         </div>
-        {session.settingsOpen && !leaving && <OkiVoiceMenu onDisconnect={requestHangup} />}
-        {session.transcriptOpen && !leaving && <TranscriptList turns={session.turns} recordingLabel={t.recording} />}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -922,7 +1229,7 @@ function HangupWithTip({ label, onClick }: { label: string; onClick: () => void 
       onBlur={() => setOpen(false)}
     >
       <RoundBtn testId="oki-voice-hangup" label={label} danger onClick={onClick}>
-        <Phone className="size-4 rotate-[135deg]" aria-hidden="true" />
+        <Phone className="size-[18px] rotate-[135deg]" aria-hidden="true" />
       </RoundBtn>
       {typeof document !== "undefined" &&
         createPortal(
@@ -936,7 +1243,10 @@ function HangupWithTip({ label, onClick }: { label: string; onClick: () => void 
             style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
           >
             <span
-              className={cn("absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-black", pos?.above ? "-bottom-1" : "-top-1")}
+              className={cn(
+                "absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-black",
+                pos?.above ? "-bottom-1" : "-top-1",
+              )}
               aria-hidden="true"
             />
             <span className="relative block whitespace-nowrap rounded-lg bg-black px-2.5 py-1 text-[12px] leading-tight text-white shadow-lg">

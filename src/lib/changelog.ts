@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.373",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "OKI: в панели разговора три кнопки - микрофон, чат и красная «завершить», аватар слева показывает, что OKI слушает или говорит",
+        "Настройки голоса (выбор голоса, звук ответов) и «Новый чат» теперь в меню «⋯» в шапке чата",
+      ],
+      en: [
+        "OKI: the call panel now has three buttons - microphone, chat and the red end button; the avatar on the left shows when OKI is listening or speaking",
+        "Voice settings (voice choice, reply sound) and New chat are now in the ⋯ menu in the chat header",
+      ],
+    },
+  },
+  {
     version: "1.372",
     date: "2026-12-11",
     bullets: {

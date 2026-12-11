@@ -56,7 +56,8 @@ describe("отбой разговора", () => {
 describe("подключение в коде", () => {
   const bar = readFileSync("src/components/cabinet/OkiVoiceBar.tsx", "utf8");
   it("кнопка отбоя гасит звук сразу, до анимации ухода панели", () => {
-    const req = bar.slice(bar.indexOf("const requestHangup"), bar.indexOf("if (!session.open) return null;"));
+    const start = bar.indexOf("const requestHangup");
+    const req = bar.slice(start, bar.indexOf("\n  };", start));
     expect(req.indexOf("cancelOkiVoice()")).toBeGreaterThan(-1);
     expect(req.indexOf("cancelOkiVoice()")).toBeLessThan(req.indexOf("setLeaving(true)"));
   });
