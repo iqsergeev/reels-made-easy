@@ -505,6 +505,11 @@ export function AssistantChat({
     return () => window.clearInterval(id);
   }, [hasPending]);
 
+  useEffect(() => {
+    turnsRef.current = turns.length;
+    if (turns.length > 0) stickToEndRef.current = true;
+  }, [turns]);
+
   // Новое сообщение - вниз ленты.
   useEffect(() => {
     const el = feedRef.current;
@@ -519,6 +524,56 @@ export function AssistantChat({
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
   }, [turns]);
+
+  // Клавиатура на телефоне меняет высоту ленты. Держим ленту на последнем сообщении без плавной прокрутки,
+  // если до изменения пользователь был внизу: иначе после выезда клавиатуры видно старые сообщения или пустоту.
+  const stickToEndRef = useRef(true);
+  const lastScrollTopRef = useRef(0);
+  useEffect(() => {
+    const el = feedRef.current;
+    if (!el) return;
+    const distance = () => el.scrollHeight - el.scrollTop - el.clientHeight;
+    const onScroll = () => {
+      const top = el.scrollTop;
+      // Ушли вверх сами - не тянем вниз; вернулись к низу - снова держим.
+      if (top < lastScrollTopRef.current - 2 && distance() > 24) stickToEndRef.current = false;
+      if (distance() <= 24) stickToEndRef.current = true;
+      lastScrollTopRef.current = top;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    let raf = 0;
+    const pin = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        if (!stickToEndRef.current || turnsRef.current === 0) return;
+        el.scrollTop = el.scrollHeight;
+        lastScrollTopRef.current = el.scrollTop;
+      });
+    };
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(pin) : null;
+    ro?.observe(el);
+    // Содержимое ленты тоже меняет высоту: карточки (например, приглашение на «Распаковку») и картинки появляются позже сообщений.
+    // Следим за высотой самих блоков, иначе при открытии клавиатуры лента прыгает с последнего сообщения на добавленный блок.
+    const watchChildren = () => {
+      if (!ro) return;
+      for (const child of Array.from(el.children)) ro.observe(child);
+    };
+    watchChildren();
+    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(() => { watchChildren(); pin(); }) : null;
+    mo?.observe(el, { childList: true, subtree: true });
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", pin);
+    window.addEventListener("resize", pin);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener("scroll", onScroll);
+      ro?.disconnect();
+      mo?.disconnect();
+      vv?.removeEventListener("resize", pin);
+      window.removeEventListener("resize", pin);
+    };
+  }, []);
+  const turnsRef = useRef(0);
 
   const send = (value?: string) => {
     const typed = (value ?? text).trim();

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.378",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "«Мой контент» на телефоне: панель генерации во всю ширину, крупные плитки референсов, настройки под кнопкой-шестерёнкой",
+        "На телефоне выбор в панели генерации больше не поднимает клавиатуру - она появляется только по тапу в поле ввода",
+        "Чат на телефоне держит ленту на последнем сообщении, когда выезжает клавиатура",
+      ],
+      en: [
+        "My content on phones: full-width generation panel, large reference tiles, settings behind a gear button",
+        "On phones, choosing settings or references no longer opens the keyboard - it opens only when you tap the input",
+        "The chat on phones keeps the feed on the latest message when the keyboard slides up",
+      ],
+    },
+  },
+  {
     version: "1.377",
     date: "2026-12-11",
     bullets: {
