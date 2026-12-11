@@ -1514,6 +1514,8 @@ export const ru = {
     qualitySection: "Качество",
     soundSection: "Звук",
     panelAria: "Генерация",
+    panelExpand: "Развернуть панель генерации",
+    panelCollapse: "Свернуть панель генерации",
   },
 
   library: {

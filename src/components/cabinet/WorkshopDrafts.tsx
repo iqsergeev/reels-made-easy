@@ -1085,15 +1085,15 @@ export function WorkshopDrafts({
         <div
           // Нижний отступ main («Цех» прокручивается в нём) - max(2rem, safe-area): липкая граница считается от него,
           // поэтому сдвигаем панель на этот отступ вниз, чтобы она стояла вплотную к низу экрана, и сами держим safe-area.
-          className="sticky bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] z-30 -mb-[max(2rem,env(safe-area-inset-bottom))] mt-6 min-w-0 border-t border-border bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3"
+          className="sticky bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] z-30 -mb-[max(2rem,env(safe-area-inset-bottom))] mt-6 min-w-0 border-t border-border bg-background pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 max-sm:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-sm:pt-2"
           data-testid="workshop-sticky-build"
         >
-          <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
             {ready.length > 0 && (
               <Button
                 variant="hero"
                 size="xl"
-                className="h-14 w-full min-w-0 text-base sm:w-auto sm:min-w-[300px]"
+                className="h-14 w-full min-w-0 text-base max-sm:h-11 max-sm:text-[15px] sm:w-auto sm:min-w-[300px]"
                 disabled={building !== null || making}
                 onClick={() => void buildAllDrafts()}
                 data-testid="workshop-build-all"
@@ -1106,7 +1106,7 @@ export function WorkshopDrafts({
               <Button
                 variant={ready.length > 0 ? "outline" : "hero"}
                 size="xl"
-                className="h-14 w-full min-w-0 text-base sm:w-auto sm:min-w-[300px]"
+                className="h-14 w-full min-w-0 text-base max-sm:h-11 max-sm:text-[15px] sm:w-auto sm:min-w-[300px]"
                 disabled={making || selected.length === 0}
                 onClick={() => void collect()}
                 data-testid="workshop-make"

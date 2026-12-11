@@ -1525,6 +1525,8 @@ export const en: CabinetDict = {
     qualitySection: "Quality",
     soundSection: "Sound",
     panelAria: "Generation",
+    panelExpand: "Expand the generation panel",
+    panelCollapse: "Collapse the generation panel",
   },
 
   library: {

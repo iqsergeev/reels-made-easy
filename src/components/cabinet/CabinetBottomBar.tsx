@@ -50,12 +50,12 @@ export function CabinetBottomBar({
       className={
         variant === "docked"
           ? "w-full"
-          : "pointer-events-none relative z-[80] mt-auto shrink-0 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 lg:px-6"
+          : "pointer-events-none relative z-[80] mt-auto shrink-0 px-3 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 lg:px-6"
       }
     >
       <div className={variant === "docked" ? "flex w-full items-center gap-2" : "pointer-events-auto mx-auto flex max-w-3xl items-center justify-center gap-2"}>
         <form
-          className="flex min-h-11 min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-4 pr-1 shadow-md"
+          className="flex min-h-10 min-w-0 flex-1 items-center gap-1 rounded-full border border-border bg-background py-0.5 pl-4 pr-1 shadow-md"
           onSubmit={(e) => submit(e)}
         >
           <input
