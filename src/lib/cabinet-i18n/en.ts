@@ -39,7 +39,7 @@ const SERVER_ERRORS: Record<string, string> = {
   [DEMO_HOOK_LIMIT_MESSAGE]:
     "On the free plan each clip gets one headline or one scenario reel per clip. Another one on the same clip comes with a subscription.",
   [FREE_EXPRESS_LIMIT_MESSAGE]:
-    "On the free plan express unpacking is up to five questions. The rest come with a subscription.",
+    "On the free plan quick memory is up to five questions. The rest come with a subscription.",
   [AUTOPILOT_LOCKED_RU]: AUTOPILOT_LOCKED_EN,
   "Оплата временно недоступна": "Payments are temporarily unavailable",
   "Оплата скоро откроется": "Payments will open soon",
@@ -166,7 +166,7 @@ export const en: CabinetDict = {
     calendar: "Media plan",
     socials: "Social networks",
     direction: "Niche",
-    unpack: "Unpacking",
+    unpack: "Memory",
     keywords: "Keywords",
     mcp: "Connect MCP",
     modules: "Modules",
@@ -181,7 +181,7 @@ export const en: CabinetDict = {
     closeMenu: "Close menu",
     chat: "Chat",
     chatBeta: "beta",
-    lockedHint: "Opens after the unpacking",
+    lockedHint: "Opens after the memory",
     production: "Production",
     sections: "Dashboard sections",
     reels: "Workshop",
@@ -323,7 +323,7 @@ export const en: CabinetDict = {
   },
 
   unpack: {
-    title: "Full unpacking",
+    title: "Full memory",
     lead: "5 short steps about you, your audience and competitors. After that I fit hooks, headlines and scripts to you.",
     stepOf: (i: number, n: number) => `Step ${i} of ${n}`,
     steps: {
@@ -366,7 +366,7 @@ export const en: CabinetDict = {
       'Check it. If it\'s right, tap "All correct" and hooks, headlines and scripts will be built on it.',
     confirm: "All correct",
     edit: "Edit answers",
-    done: "Unpacking done. Hooks, headlines and scripts are now built on it.",
+    done: "Memory done. Hooks, headlines and scripts are now built on it.",
     toStudio: "Go to Workshop",
     redo: "Start over",
     sections: {
@@ -383,25 +383,25 @@ export const en: CabinetDict = {
       hookAngles: "Hooks for you",
       assumptions: "Assumptions for now - correct them if wrong",
     },
-    loadError: "Couldn't load the unpacking.",
+    loadError: "Couldn't load the memory.",
     retry: "Try again",
-    unavailable: "Unpacking will be available soon. Try a bit later.",
+    unavailable: "Memory will be available soon. Try a bit later.",
     banner: {
-      title: "Do your unpacking",
-      text: "The express unpacking is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
+      title: "Fill in your memory",
+      text: "The quick memory is free: tell me in the chat what you do - I'll pick your direction and hooks, and you'll build your first three reels.",
       textAutopilot:
-        "Publishing autopilot keeps working as before; new builds open after the express unpacking.",
-      cta: "Do the unpacking",
-      badge: "Do your unpacking",
+        "Publishing autopilot keeps working as before; new builds open after the quick memory.",
+      cta: "Fill in the memory",
+      badge: "Fill in your memory",
     },
     gate: {
-      title: "Express unpacking first",
+      title: "Quick memory first",
       text: "I build reels, hooks and scripts for you. Tell me in the chat what you do - I'll pick your direction and hooks, and you can build your first three reels.",
-      cta: "Do the unpacking",
+      cta: "Fill in the memory",
     },
     paywall: {
       lead: "5 short steps about you, your audience and competitors - available with a subscription.",
-      title: "Full unpacking - with a subscription",
+      title: "Full memory - with a subscription",
       points: [
         "I'll analyze your audience: pains, desires, doubts and their own words",
         "I'll find how you differ from competitors",
@@ -637,16 +637,16 @@ export const en: CabinetDict = {
       examples: [
         "Build 5 reels with catchy hooks from my videos",
         "Which videos work as backings for reels?",
-        "Walk me through unpacking and find my strong side",
+        "Walk me through memory and find my strong side",
         "Help me pick a niche and topics for my reels",
         "Show which reels are in my calendar this week",
       ],
       plus: "Add a video",
       chipsLabel: "Quick actions",
       chipVideo: "Drop your video",
-      chipUnpack: "Start unpacking",
+      chipUnpack: "Update memory",
       chipCalendar: "Open the calendar",
-      pathHint: "The order is simple: first unpacking - I build your profile, then backing videos in the Workshop - reels are built on them.",
+      pathHint: "The order is simple: first memory - I build your profile, then backing videos in the Workshop - reels are built on them.",
       planTitle: (price: string) => `xReels subscription - ${price} a month`,
       planText: (n: number) =>
         `Unlimited builds, autopilot and calendar publishing. Without a subscription - up to ${n} clips, one headline or scenario per clip.`,
@@ -702,9 +702,9 @@ export const en: CabinetDict = {
 
   onboardingChat: {
     title: "Let's get to know you",
-    lead: "Look, first we need to do the unpacking to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
+    lead: "Look, first we need to do the memory to figure out which hooks go on your videos. Here is the plan: I ask short questions one by one - you answer in your own words or tap a ready option. Then I'll define your focus and prepare headlines, hooks and scripts for you. Let's start with the first question.",
     leadFree:
-      "Let's start with the express unpacking - so I can pick hooks and headlines.\n1. Tell me in a few words what you do.\n2. Upload backing videos - clips from your gallery.",
+      "Let's start with the quick memory - so I can pick hooks and headlines.\n1. Tell me in a few words what you do.\n2. Upload backing videos - clips from your gallery.",
     botName: "xReels",
     progress: (p: number) => `${p}% done`,
     placeholder: "Type here",
@@ -720,13 +720,13 @@ export const en: CabinetDict = {
     retry: "Try again",
     unavailable: "The chat is not available yet. Try a bit later.",
     casualReply:
-      "I can help you around the cabinet right away. If you want sharper hooks, go through Unpacking or tell me in your own words what you do.",
+      "I can help you around the cabinet right away. If you want sharper hooks, go through Memory or tell me in your own words what you do.",
     q: {
       who: "Who are you? Tell me in a few words what you do.",
       focus: "What is your niche? Tell me in your own words what you do.",
       extend:
-        "With a subscription we can do the full unpacking - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
-      generatingFree: "Analyzing you and putting together your express unpacking…",
+        "With a subscription we can do the full memory - and the hooks will fit your audience more closely. We'll continue from what you already told me.",
+      generatingFree: "Analyzing you and putting together your quick memory…",
       what: "What do you sell: a service, a product, or do you just run a blog for now?",
       whom: "Who needs it? Describe your audience.",
       goal: "What do you want from your reels?",
@@ -853,18 +853,18 @@ export const en: CabinetDict = {
       assumptions:
         "Where you skipped, I used general phrasing. You can adjust it right in the chat.",
       upsell:
-        "With a subscription we'll do the full unpacking - and the hooks will 100% fit your audience",
+        "With a subscription we'll do the full memory - and the hooks will 100% fit your audience",
       upsellButton: "Subscribe",
-      extendButton: "Continue the full unpacking",
+      extendButton: "Continue the full memory",
       upsellAfterReels:
-        "Your free reels are used up. Subscribe to build as many as you need, plus the full unpacking.",
+        "Your free reels are used up. Subscribe to build as many as you need, plus the full memory.",
       upsellAfterVideo:
-        "Want the full unpacking and a full analysis? Switch to the paid version - we'll perfect your headlines, hooks and scripts, and your conversion will be super.",
+        "Want the full memory and a full analysis? Switch to the paid version - we'll perfect your headlines, hooks and scripts, and your conversion will be super.",
     },
-    profileTitle: "Unpacking",
+    profileTitle: "Memory",
     profileLead:
       "Correct what the service understood about you or answer the questions again - headlines, hooks and scripts will adapt.",
-    profileButton: "Retake the unpacking",
+    profileButton: "Update the memory",
     profileRefine: "Clarify",
   },
 
@@ -876,11 +876,11 @@ export const en: CabinetDict = {
     autopilotHintLocked: "Opens after your first reels and subscription payment",
     schedule: "Posting schedule",
     scheduleHint: "Media plan",
-    onboarding: "Unpacking",
+    onboarding: "Memory",
     onboardingHint: "You are here",
     cuts: "Video cuts",
     cutsHint: "Short clips from a long video",
-    afterOnboarding: "Opens after unpacking",
+    afterOnboarding: "Opens after memory",
     settings: "Settings",
     theme: "Theme",
     themeDark: "Dark",
@@ -1859,7 +1859,7 @@ export const en: CabinetDict = {
     retry: "Try again",
     cancel: "Cancel",
     payment:
-      "Your free reels are used up. Subscribe to build as many as you need, plus the full unpacking.",
+      "Your free reels are used up. Subscribe to build as many as you need, plus the full memory.",
     select: "Select",
     selected: "Selected",
     download: "Save",
@@ -1895,7 +1895,7 @@ export const en: CabinetDict = {
       "Publish reels now or on a media plan schedule: 3 slots a day, and you can change the slot times",
       "Publishing autopilot builds reels from your clips and puts them in the media plan, up to 3 a day",
       "When you publish to Instagram you can pick trial Reels or the main feed and add trending music from the catalog",
-      "Full unpacking: a review of your socials and help refining your focus, hooks and tone",
+      "Full memory: a review of your socials and help refining your focus, hooks and tone",
       "Autoposting to a connected account is extra - $7.32/mo per account",
     ],
     includesNote:
@@ -1926,14 +1926,14 @@ export const en: CabinetDict = {
     leadPlan: "This isn't included in your plan.",
     leadDemo: "Your free clips are used up.",
     leadHook: "On the free plan each clip gets one headline or one scenario reel.",
-    leadExpress: "On the free plan express unpacking is up to five questions.",
+    leadExpress: "On the free plan quick memory is up to five questions.",
     leadSub: "A subscription unlocks all of this:",
     title: "xReels subscription",
     perMonth: (price: string) => `${price} a month`,
     items: (n: number) => [
       { title: "Unlimited builds", text: `More than ${n} clips and as many headlines and scenarios per clip as you like` },
       { title: "Calendar publishing", text: "Reels go out on your media plan, autopilot builds the approved ones" },
-      { title: "Full unpacking", text: "All questions with no cap, a breakdown of your socials, niche, hooks and tone, made for you" },
+      { title: "Full memory", text: "All questions with no cap, a breakdown of your socials, niche, hooks and tone, made for you" },
     ],
     button: "Subscribe",
   },
@@ -2228,14 +2228,14 @@ export const en: CabinetDict = {
     typeScenario: "Story reels",
     typeScenarioHint: "A three-paragraph story on the video, the payoff in the caption",
     typeScenarioNeedUnpack:
-      "Go through Unpacking first - then the story texts will match your direction.",
+      "Go through Memory first - then the story texts will match your direction.",
     typeScenarioLater: "Story reels can't be built just yet. Try again a bit later.",
-    toUnpack: "Go to Unpacking",
+    toUnpack: "Go to Memory",
     typeScenarioUnbound:
-      "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking.",
+      "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Memory.",
     typeScenarioKit:
-      "We take the texts for the clips from your quick kit - they are made of your own words. It gets deeper and more precise after full unpacking.",
-    assembleUnbound: "Build story reels without unpacking",
+      "We take the texts for the clips from your quick kit - they are made of your own words. It gets deeper and more precise after full memory.",
+    assembleUnbound: "Build story reels without filling in memory",
     step3Title: "Build",
     build: "Approve and build",
     pickHooks: "Build",

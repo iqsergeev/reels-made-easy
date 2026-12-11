@@ -19,6 +19,7 @@ describe("parseCabinetSection", () => {
     // «Ниша» и старое «Направление» открывают «Распаковку».
     expect(parseCabinetSection("?section=direction")).toBe("unpack");
     expect(parseCabinetSection("?section=niche")).toBe("unpack");
+    expect(parseCabinetSection("?section=memory")).toBe("unpack");
     expect(isLegacyNicheSectionParam("?section=direction")).toBe(true);
     expect(isLegacyNicheSectionParam("?section=niche")).toBe(true);
     expect(isLegacyNicheSectionParam("?section=unpack")).toBe(false);

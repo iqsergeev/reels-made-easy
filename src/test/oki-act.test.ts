@@ -22,7 +22,7 @@ describe("detectOkiAction", () => {
     expect(detectOkiAction("Напиши мне хуки")).toBe("hooks");
     expect(detectOkiAction("Собери ролики из подложек")).toBe("collect");
     expect(detectOkiAction("Опубликуй ролики")).toBe("publish");
-    expect(detectOkiAction("Пройди за меня распаковку")).toBe("unpack");
+    expect(detectOkiAction("Пройди за меня память")).toBe("unpack");
     expect(detectOkiAction("Привет, OKI, что мне сделать первым?")).toBeNull();
     expect(detectOkiAction("Как загрузить подложки?")).toBeNull();
   });

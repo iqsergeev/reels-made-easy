@@ -64,7 +64,7 @@ describe("первое знакомство с OKI (1.238)", () => {
     expect(parseWelcome("{oops")).toEqual({ choice: null, laterUntil: 0 });
   });
 
-  it("«Познакомимся» открывает распаковку и запоминает выбор", () => {
+  it("«Познакомимся» открывает память и запоминает выбор", () => {
     const open = vi.fn();
     wrap(<OkiWelcome userId="u9" variant="chat" onOpenSection={open} />);
     fireEvent.click(screen.getByTestId("oki-welcome-meet"));
@@ -98,7 +98,7 @@ describe("первое знакомство с OKI (1.238)", () => {
     expect(screen.queryByTestId("oki-welcome")).toBeNull();
   });
 
-  it("не показывается тем, кто уже начал распаковку", async () => {
+  it("не показывается тем, кто уже начал память", async () => {
     brief.value = { show: true, started: true, userId: "u9" };
     wrap(<OkiWelcomeGate onOpenSection={vi.fn()} />);
     await new Promise((r) => setTimeout(r, 30));

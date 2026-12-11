@@ -114,7 +114,7 @@ function prompt(brief: ScenarioBrief, archetype: string, avoid: string[], varian
     `Герой истории: ${archetype}.`,
     unpackPromptBlock(brief.unpack, brief.lang),
     brief.unpack
-      ? "Ситуация истории - про одну конкретную боль, желание или сомнение из распаковки; в подписи говори словами аудитории и покажи, чем автор отличается от других."
+      ? "Ситуация истории - про одну конкретную боль, желание или сомнение из памяти; в подписи говори словами аудитории и покажи, чем автор отличается от других."
       : "",
     brief.honest ? HONEST_RULES_RU : "",
     [...avoid, ...(brief.history ?? []).slice(0, 20)].length

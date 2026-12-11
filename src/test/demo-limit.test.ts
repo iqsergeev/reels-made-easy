@@ -102,7 +102,7 @@ describe("бесплатный тариф: пять подложек и один
     expect(checkFreeExpressQuestion({ active: true, answered: 20 }).ok).toBe(true);
   });
 
-  it("экспресс-распаковка: шестой вопрос бесплатно нельзя", () => {
+  it("быстрая память: шестой вопрос бесплатно нельзя", () => {
     expect(checkFreeExpressQuestion({ active: false, answered: 4 }).ok).toBe(true);
     expect(checkFreeExpressQuestion({ active: false, answered: 5 })).toMatchObject({ ok: false, code: "express", error: FREE_EXPRESS_LIMIT_MESSAGE });
   });

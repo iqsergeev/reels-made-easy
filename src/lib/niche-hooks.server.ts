@@ -86,7 +86,7 @@ export function briefHooksInput(brief: HookBrief, count: number): string {
     context,
     `${brief.unpack ? "Заготовки под этого автора (стиль, не копируй дословно)" : "Примеры стиля"}:\n${examples.join("\n")}`,
     brief.unpack
-      ? `Каждый хук - на своём механизме, по кругу: ${HOOK_MECHANISMS_RU.join(", ")}. Каждый хук бьёт в конкретную боль, желание или сомнение из распаковки.`
+      ? `Каждый хук - на своём механизме, по кругу: ${HOOK_MECHANISMS_RU.join(", ")}. Каждый хук бьёт в конкретную боль, желание или сомнение из памяти.`
       : "",
     avoid.length ? `Эти хуки у автора уже были - не повторяй и не пересказывай их:\n${avoid.join("\n")}` : "",
     `Write exactly ${count} hooks. Return JSON.`,

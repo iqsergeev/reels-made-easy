@@ -165,7 +165,7 @@ export const getUnpack = createServerFn({ method: "GET" })
       console.error("unpack get failed", e instanceof Error ? e.message : "error");
       return {
         ok: false,
-        error: "Не получилось загрузить распаковку. Попробуй ещё раз.",
+        error: "Не получилось загрузить память. Попробуй ещё раз.",
         code: "failed",
       };
     }
@@ -249,7 +249,7 @@ export const analyzeUnpack = createServerFn({ method: "POST" })
       return {
         ok: false,
         code: "failed",
-        error: "Не получилось сохранить распаковку. Попробуй ещё раз.",
+        error: "Не получилось сохранить память. Попробуй ещё раз.",
       };
     return state(context.userId);
   });

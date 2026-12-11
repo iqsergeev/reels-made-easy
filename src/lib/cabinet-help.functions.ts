@@ -86,7 +86,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
   });
 
 const HOOKS_IN_STUDIO =
-  "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Распаковку](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
+  "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Память](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
 
 
 async function resolveOkiAction(
@@ -108,6 +108,22 @@ async function resolveOkiAction(
     return { ok: true, intent: "help", answer: { kind: "text", text: await withTask(userId, okiActPerformText(action, lang)) } };
   }
   return { ok: true, intent: "help", answer: { kind: "ask_act", text: okiActQuestion(lang), action } };
+}
+
+/** «Память» человека (портрет, сохранённый или собранный из профиля) для промпта OKI. Сбой - пусто. */
+async function loadPortraitLine(userId: string): Promise<string> {
+  try {
+    const server = await import("./author-unpack.server");
+    const { memoryPortraitPromptLine, buildMemoryPortrait } = await import("./memory-portrait");
+    const saved = await server.loadMemoryPortrait(userId);
+    if (saved.text) return memoryPortraitPromptLine(saved.text);
+    const res = await server.loadAuthorRow(userId);
+    if (!res?.row?.confirmed_at) return "";
+    const { parseAuthorProfile } = await import("./author-unpack");
+    return memoryPortraitPromptLine(buildMemoryPortrait(parseAuthorProfile(res.row.profile), "ru"));
+  } catch {
+    return "";
+  }
 }
 
 export async function answerHelp(
@@ -132,7 +148,12 @@ function rememberLater(userId: string, message: string, source: "chat" | "voice"
 /** Сжатая память OKI для промпта; не дольше ms, чтобы ответ не ждал базу. */
 async function okiMemory(userId: string, ms: number): Promise<string | null> {
   try {
-    return await (await import("./oki-memory.server")).memoryBlockWithin(userId, ms);
+    const [block, portrait] = await Promise.all([
+      (await import("./oki-memory.server")).memoryBlockWithin(userId, ms).catch(() => null),
+      // Портрет из раздела «Память» (сохранённый или собранный из профиля) - в каждом ответе, текст и голос.
+      Promise.race([loadPortraitLine(userId), new Promise<string>((r) => setTimeout(() => r(""), ms))]),
+    ]);
+    return [block, portrait].filter(Boolean).join("\n\n") || null;
   } catch {
     return null;
   }

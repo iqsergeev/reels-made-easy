@@ -38,7 +38,7 @@ describe("следующее задание по состоянию аккаун
     expect(nextStep({ ...base, published: 0 }).id).toBe("fresh_backings");
   });
 
-  it("без профиля первое задание - мягкая распаковка по желанию, дальше Цех, не онбординг", () => {
+  it("без профиля первое задание - мягкая память по желанию, дальше Цех, не онбординг", () => {
     expect(nextStep({ ...base, direction: false, backings: 0 }).id).toBe("direction");
     expect(nextStep({ ...base, direction: false }).text).toMatch(/по желанию/);
     expect(nextStep({ ...base, direction: false }).text).not.toMatch(/Сначала|пока не/i);
@@ -68,7 +68,7 @@ describe("следующее задание по состоянию аккаун
       { published: 0 },
     ])
       all.push(nextStep({ ...base, ...f }).text);
-    expect(all[0]).toMatch(/Распаковку.*по желанию/s);
+    expect(all[0]).toMatch(/Память.*по желанию/s);
     expect(all[0]).not.toMatch(/Сначала|пока не/i);
     for (const t of all) {
       expect(t).not.toMatch(/[—–]|парти[яи]|42/i);

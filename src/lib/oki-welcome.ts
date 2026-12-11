@@ -34,11 +34,11 @@ export function shouldWelcome(mem: WelcomeMemory, brief: { show: boolean; starte
 }
 
 export const WELCOME_RU = {
-  text: "Привет, я OKI! Я всегда рядом, пока ты в xReels. Могу сделать за тебя всё, что делается словами: познакомиться с тобой, собрать твой профиль, написать хуки, заголовки и описания. Порядок простой: сначала распаковка, потом подложки в «Цехе». Хочешь делать сам - делай, а если что-то непонятно, просто спроси, я подскажу. Как тебе удобнее?",
+  text: "Привет, я OKI! Я всегда рядом, пока ты в xReels. Могу сделать за тебя всё, что делается словами: познакомиться с тобой, собрать твой профиль, написать хуки, заголовки и описания. Порядок простой: сначала память, потом подложки в «Цехе». Хочешь делать сам - делай, а если что-то непонятно, просто спроси, я подскажу. Как тебе удобнее?",
   choices: {
     forme: "Сделай за меня",
     self: "Разберусь сам, подсказывай",
-    meet: "Познакомимся (распаковка)",
+    meet: "Познакомимся (память)",
   },
   later: "Позже",
   replies: {
@@ -50,11 +50,11 @@ export const WELCOME_RU = {
 } as const;
 
 export const WELCOME_EN = {
-  text: "Hi, I'm OKI! I'm always around while you use xReels. I can do for you everything that's done with words: get to know you, build your profile, write hooks, titles and captions. The order is simple: first unpacking, then backing videos in the Workshop. Want to do it yourself - go ahead, and if something is unclear, just ask and I'll help. What suits you?",
+  text: "Hi, I'm OKI! I'm always around while you use xReels. I can do for you everything that's done with words: get to know you, build your profile, write hooks, titles and captions. The order is simple: first memory, then backing videos in the Workshop. Want to do it yourself - go ahead, and if something is unclear, just ask and I'll help. What suits you?",
   choices: {
     forme: "Do it for me",
     self: "I'll figure it out, just guide me",
-    meet: "Let's get acquainted (unpacking)",
+    meet: "Let's get acquainted (memory)",
   },
   later: "Later",
   replies: {

@@ -7,7 +7,7 @@ export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stat
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - экран «Оплата и подписка» (billing). */
-const SECTION_ALIASES: Record<string, CabinetSection> = { library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", subscription: "billing", socials: "zernio" };
+const SECTION_ALIASES: Record<string, CabinetSection> = { library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", memory: "unpack", subscription: "billing", socials: "zernio" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -

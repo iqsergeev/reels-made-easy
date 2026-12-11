@@ -90,8 +90,8 @@ async function isPaidUser(userId: string): Promise<boolean> {
 
 function paidOnlyError(en: boolean): string {
   return en
-    ? "Full unpacking is available with a subscription."
-    : "Полная распаковка доступна с подпиской.";
+    ? "Full memory is available with a subscription."
+    : "Полная память доступна с подпиской.";
 }
 
 async function loadRow(userId: string): Promise<{ row: Row | null; missing: boolean }> {
@@ -431,7 +431,7 @@ export async function runOnboardingAct(
       );
     }
     if (loaded.missing)
-      return fail(en ? "Unpacking is not available yet." : "Распаковка пока недоступна.", "failed");
+      return fail(en ? "Memory is not available yet." : "Память пока недоступна.", "failed");
     const row = loaded.row;
     const paid = await isPaidUser(context.userId);
     let state = applyOnboardingTier(parseOnboardingState(row?.state), paid);
