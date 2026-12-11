@@ -25,12 +25,12 @@ export function HeroAutopilot() {
     return () => window.clearTimeout(end);
   }, []);
   return (
-    <div className="hero-autopilot mx-auto mt-[clamp(1rem,3svh,1.75rem)] flex max-w-xl flex-col items-center px-1 sm:mt-8">
+    <div className="hero-autopilot">
       <Link
         to="/register"
         aria-label={c.heroToggleGo}
         className={cn(
-          "inline-flex max-w-full min-h-11 cursor-pointer items-center gap-3 rounded-full border border-white/20 bg-black/45 px-4 py-2 shadow-soft backdrop-blur-sm transition-colors",
+          "mt-5 inline-flex max-w-full min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/20 bg-black/55 px-3 py-1.5 sm:gap-3 sm:px-4 sm:py-2 shadow-soft backdrop-blur-sm transition-colors",
           "hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
         )}
         onClick={(e) => {
@@ -79,13 +79,13 @@ export function HeroAutopilot() {
           {c.heroToggleOnLabel}
         </span>
       </Link>
-      <p className="mt-[clamp(0.75rem,2svh,1.25rem)] max-w-xl text-center text-base font-semibold leading-snug text-foreground sm:mt-5 sm:text-xl">
+      <p className="hero-lead mt-4 max-w-xl text-left text-base font-semibold leading-snug text-foreground sm:text-xl">
         {c.heroLead}
       </p>
-      <p className="mt-2 max-w-xl text-center text-sm leading-relaxed text-muted-foreground sm:mt-3 sm:text-lg sm:leading-relaxed">
+      <p className="mt-3 hidden max-w-xl text-left text-lg leading-relaxed text-muted-foreground sm:block">
         {c.heroText}
       </p>
-      <p className="mt-2 max-w-xl text-center text-sm leading-relaxed text-muted-foreground sm:mt-3 sm:text-lg sm:leading-relaxed">
+      <p className="mt-3 hidden max-w-xl text-left text-lg leading-relaxed text-muted-foreground sm:block">
         {c.heroAfter}
       </p>
     </div>

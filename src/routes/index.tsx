@@ -130,8 +130,9 @@ function Landing() {
         </div>
       </header>
 
-      {/* Герой - один экран с подложкой стартового экрана «Чата». Сверху место под меню;
-          снизу только безопасный отступ, потому что плавающая кнопка на первом экране скрыта. */}
+      {/* Герой - один экран: слева заголовок «OKI», подзаголовок, переключатель и кнопка, справа OKI на серебристой
+          3D-сцене. Сверху место под меню; снизу только безопасный отступ, потому что плавающая кнопка на первом
+          экране скрыта. */}
       <section className="cinematic-hero px-5" data-landing-slide="hero">
         {/* Подложка как на стартовом экране «Чата»: свечение, точки (::before) и градиент снизу (::after). */}
         <div
@@ -139,10 +140,22 @@ function Landing() {
           data-testid="assistant-glow"
           className="cinematic-hero-glow pointer-events-none absolute inset-0 -z-10"
         />
+        <img
+          src="/oki-hero.webp"
+          alt={c.heroAlt}
+          width={1672}
+          height={941}
+          fetchPriority="high"
+          decoding="async"
+          data-testid="hero-oki"
+          className="cinematic-hero-scene"
+        />
+        <div aria-hidden="true" className="cinematic-hero-shade" />
         <div className="hero-inner mx-auto max-w-6xl">
           <div className="hero-copy">
             <p className="eyebrow">{c.eyebrow}</p>
-            <h1 className="font-display font-bold tracking-tight">{c.subtitle}</h1>
+            <h1 className="font-display font-bold tracking-tight">{c.heroTitle}</h1>
+            <p className="hero-sub">{c.heroSub}</p>
             <HeroAutopilot />
             <div className="hero-cta">
               <Button asChild className="hero-start-btn" id="hero-start-button">
