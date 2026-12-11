@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.374",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Главная страница на телефоне: первый экран с крупным OKI справа и заголовком «OKI - голосовой продюсер», крупный текст, каждый блок ровно в один экран",
+      ],
+      en: [
+        "Home page on phones: a first screen with a big OKI on the right and the title “OKI - voice producer”, larger text, every block fits exactly one screen",
+      ],
+    },
+  },
+  {
     version: "1.373",
     date: "2026-12-11",
     bullets: {

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SLIDE_SELECTOR = "[data-landing-slide]";
-const MIN_SCALE = 0.8;
 const PHONE = "(max-width: 639px)";
 
 function prefersReducedMotion() {
@@ -24,75 +23,10 @@ function allSlides(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>(SLIDE_SELECTOR));
 }
 
-function kindOf(el: HTMLElement) {
-  return el.getAttribute("data-landing-slide") ?? "";
-}
-
-function isPhone() {
-  return typeof window !== "undefined" && window.matchMedia(PHONE).matches;
-}
-
 function navSlides(): HTMLElement[] {
   return allSlides();
 }
 
-
-const INNER_SELECTOR = ".landing-slide-inner";
-
-const DISPLAY_CLASSES = ["hidden", "contents"];
-
-/** Содержимое блока - один внутренний контейнер на всю ширину, его можно сжать и растянуть обратно. */
-function ensureInner(slide: HTMLElement): HTMLElement {
-  const existing = slide.querySelector<HTMLElement>(`:scope > ${INNER_SELECTOR}`);
-  if (existing) return existing;
-  const inner = document.createElement("div");
-  inner.className = `landing-slide-inner ${slide.className}`;
-  for (const c of DISPLAY_CLASSES) inner.classList.remove(c);
-  inner.removeAttribute("id");
-  inner.removeAttribute("data-landing-slide");
-  slide.insertBefore(inner, slide.firstChild);
-  return inner;
-}
-
-/** Переносит в контейнер прямых детей блока, кроме самого контейнера и привязанных полос (фон, бегущая строка). */
-function adoptChildren(slide: HTMLElement, inner: HTMLElement) {
-  for (const child of Array.from(slide.childNodes)) {
-    if (child === inner) continue;
-    if (child instanceof HTMLElement && child.hasAttribute("data-landing-loan")) continue;
-    inner.appendChild(child);
-  }
-}
-
-function clearFit(slide: HTMLElement) {
-  const inner = slide.querySelector<HTMLElement>(`:scope > ${INNER_SELECTOR}`);
-  if (!inner) return;
-  inner.style.zoom = "";
-  inner.style.width = "";
-}
-
-/**
- * Телефон: если содержимое блока выше доступной высоты экрана, внутренний контейнер сжимается (zoom),
- * а ширина ему задаётся 100/s %, чтобы после сжатия блок снова был во всю ширину экрана.
- * Фон блока не сжимается: один блок = один экран без внутренней прокрутки.
- */
-function fitSlide(slide: HTMLElement) {
-  const inner = ensureInner(slide);
-  adoptChildren(slide, inner);
-  clearFit(slide);
-  const cs = getComputedStyle(slide);
-  const padTop = parseFloat(cs.paddingTop) || 0;
-  const padBottom = parseFloat(cs.paddingBottom) || 0;
-  const room = slide.clientHeight - padTop - padBottom;
-  if (room <= 0) return;
-  let s = 1;
-  while (s > MIN_SCALE) {
-    const used = inner.getBoundingClientRect().height;
-    if (used <= room + 1) break;
-    s = Math.round((s - 0.03) * 100) / 100;
-    inner.style.zoom = String(s);
-    inner.style.width = `${(100 / s).toFixed(3)}%`;
-  }
-}
 
 /**
  * Лендинг как презентация: полоски-индикаторы сбоку (кликабельные, показывают текущий блок),
@@ -233,37 +167,6 @@ export function LandingSlides() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [goTo]);
-
-  // Телефон: подгонка высоких блоков под экран.
-  useEffect(() => {
-    let timer = 0;
-    const fit = () => {
-      const phone = isPhone();
-      for (const slide of allSlides()) {
-        const kind = kindOf(slide);
-        if (!phone || kind === "hero" || kind === "assembly" || kind === "tour") {
-          clearFit(slide);
-          continue;
-        }
-        fitSlide(slide);
-      }
-    };
-    const schedule = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(fit, 80);
-    };
-    schedule();
-    const late = window.setTimeout(fit, 1600);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("load", schedule);
-    void document.fonts?.ready.then(schedule);
-    return () => {
-      window.clearTimeout(timer);
-      window.clearTimeout(late);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("load", schedule);
-    };
-  }, [count]);
 
   if (count < 2) return null;
   const en = typeof document !== "undefined" && document.documentElement.lang.startsWith("en");
