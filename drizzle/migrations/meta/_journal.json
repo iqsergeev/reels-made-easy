@@ -559,7 +559,14 @@
       "idx": 79,
       "version": "7",
       "when": 1795034000079,
-      "tag": "0079_generated_content",
+      "tag": "0079_api_key_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795034000080,
+      "tag": "0080_generated_content",
       "breakpoints": true
     }
   ]
