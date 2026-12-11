@@ -18,11 +18,13 @@ describe("landing on phones", () => {
     expect(index).toContain("{c.heroSub}");
   });
 
-  it("puts the OKI scene next to the copy and keeps the Autopilot switch and the start button in the hero", () => {
-    expect(index).toMatch(/<img[\s\S]*?src="\/oki-hero\.webp"[\s\S]*?cinematic-hero-scene/);
+  it("shows no OKI picture in the hero, only the grey glow, and keeps the Autopilot switch and the start button", () => {
+    expect(index).not.toContain("oki-hero.webp");
+    expect(index).not.toContain("cinematic-hero-scene");
+    expect(index).toContain('data-testid="assistant-glow"');
     expect(index).toContain('id="hero-start-button"');
     expect(index).toContain("<HeroAutopilot />");
-    expect(styles).toMatch(/\.cinematic-hero-scene \{[^}]*right: -\d+vw/);
+    expect(styles).not.toContain("cinematic-hero-scene");
   });
 
   it("does not shrink block content with zoom on phones any more", () => {

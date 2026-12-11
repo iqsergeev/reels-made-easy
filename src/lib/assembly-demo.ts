@@ -23,7 +23,7 @@ export const FLOW = {
 /** Хвост после последней посадки, чтобы зритель успел увидеть финал. */
 export const LOOP_TAIL_PAUSE_SEC = 2.4;
 
-export const MOBILE_MAX_WIDTH_PX = 760;
+export const MOBILE_MAX_WIDTH_PX = 900;
 export const DESKTOP_SCENE = { width: 1600, height: 714 } as const;
 export const MOBILE_SCENE = { width: 720, height: 1210 } as const;
 export const FRAME_INTERVAL_MS = 32;

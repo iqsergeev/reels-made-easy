@@ -129,18 +129,13 @@ export function AssemblyDemo() {
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
       size();
-      const scene = mobileNow ? MOBILE_SCENE : DESKTOP_SCENE;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const cssW = canvas.width / dpr;
       const cssH = canvas.height / dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.fillStyle = "#f5f5f5";
       ctx.fillRect(0, 0, cssW, cssH);
-      const scale = Math.min(cssW / scene.width, cssH / scene.height);
-      const ox = (cssW - scene.width * scale) / 2;
-      const oy = (cssH - scene.height * scale) / 2;
-      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
-      drawAssemblyScene(ctx, time, { hooks, images, copy }, mobileNow);
+      drawAssemblyScene(ctx, time, { hooks, images, copy }, mobileNow, cssW, cssH);
       const total = Math.min(TOTAL_REELS, hooks.length * Math.max(1, images.length || 30));
       const count = readyCount(time, total);
       canvas.dataset['assemblyTime'] = time.toFixed(3);
@@ -247,17 +242,17 @@ export function AssemblyDemo() {
           height={scene.height}
         />
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-center gap-3 px-3 py-2">
-        <strong className="font-display min-w-14 text-center text-3xl font-bold tabular-nums text-foreground sm:text-4xl">
+      <div className="assembly-count flex shrink-0 items-center justify-center gap-3 px-3">
+        <strong className="font-display min-w-12 text-center text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
           {ready}
         </strong>
-        <span className="text-left text-xs leading-snug text-muted-foreground sm:text-sm">
+        <span className="text-left text-xs leading-tight text-muted-foreground sm:text-sm">
           {c.demoCount[0]}
           <br />
           {c.demoCount[1]}
         </span>
       </div>
-      <p className="shrink-0 px-3 pb-2 text-center text-[10px] text-muted-foreground sm:text-xs">{c.demoNote}</p>
+      <p className="assembly-note shrink-0 px-3 pb-2 text-center text-xs text-muted-foreground">{c.demoNote}</p>
     </div>
   );
 }
