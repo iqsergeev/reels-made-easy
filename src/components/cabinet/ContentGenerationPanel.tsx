@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Check, ChevronDown, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, ChevronUp, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useCollapsibleBar } from "@/lib/use-collapsible-bar";
 import { useT } from "@/lib/cabinet-i18n";
 import {
   COUNT_OPTIONS,
@@ -146,6 +147,10 @@ export function ContentGenerationPanel({
   const [modelQuery, setModelQuery] = useState("");
   const [modelTab, setModelTab] = useState<ContentModelGroup>(model.group);
   const fileRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Телефон: верхняя часть (подсказка про OKI и плитки референсов) сворачивается, остаётся полоска с промптом и строкой модели.
+  const { collapsed, toggle: toggleCollapsed } = useCollapsibleBar(rootRef, mobile, true);
+  const refCount = Object.values(refs).filter(Boolean).length;
 
   const cost = estimateCost(model, settings);
   const models = useMemo(() => filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? ""), [modelQuery, modelTab, c.modelDesc]);
@@ -224,16 +229,42 @@ export function ContentGenerationPanel({
 
   return (
     <div
-      className="pointer-events-none sticky bottom-0 z-30 mt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:-mx-4 max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]"
+      ref={rootRef}
+      // Нижний отступ main - max(2rem, safe-area): липкая граница считается от него, поэтому на телефоне сдвигаем панель
+      // на этот отступ вниз (как в «Цехе»): она стоит вплотную к низу экрана, safe-area держит сама панель.
+      className="pointer-events-none sticky bottom-0 z-30 mt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:bottom-[calc(-1*max(2rem,env(safe-area-inset-bottom)))] max-lg:-mx-4 max-lg:-mb-[max(2rem,env(safe-area-inset-bottom))] max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]"
       data-testid="content-panel"
+      data-collapsed={mobile ? String(collapsed) : undefined}
     >
       <div
-        className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-border bg-card/95 p-2.5 shadow-lg backdrop-blur max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#202024]/95 max-lg:text-white max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pt-3"
+        className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-border bg-card/95 p-2.5 shadow-lg backdrop-blur max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#202024]/95 max-lg:text-white max-lg:px-4 max-lg:pb-[calc(env(safe-area-inset-bottom)+0.375rem)] max-lg:pt-0"
         role="region"
         aria-label={c.panelAria}
       >
+        <button
+          type="button"
+          onClick={toggleCollapsed}
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? c.panelExpand : c.panelCollapse}
+          className="mx-auto hidden h-6 w-full cursor-pointer items-center justify-center gap-1.5 text-white/50 max-lg:flex"
+          data-testid="content-panel-toggle"
+        >
+          <span className="h-1 w-9 rounded-full bg-white/25" aria-hidden="true" />
+          {collapsed ? <ChevronUp className="size-4" aria-hidden="true" /> : <ChevronDown className="size-4" aria-hidden="true" />}
+          {collapsed && refCount > 0 ? <span className="text-[11px] font-semibold text-white/70">{refCount}</span> : null}
+        </button>
+
+        {/* Телефон: эта часть сворачивается (0fr) и прячется от касаний и фокуса; на компьютере всегда на виду. */}
+        <div
+          className={cn(
+            "grid transition-[grid-template-rows,visibility] duration-200 ease-out lg:grid-rows-[1fr]",
+            collapsed ? "max-lg:invisible max-lg:grid-rows-[0fr]" : "max-lg:grid-rows-[1fr]",
+          )}
+          data-testid="content-panel-upper"
+        >
+        <div className="min-h-0 min-w-0 max-lg:overflow-hidden">
         {!bannerHidden && (
-          <div className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:-mx-4 max-lg:-mt-3 max-lg:mb-3 max-lg:gap-2 max-lg:rounded-none max-lg:border-b max-lg:border-white/[0.08] max-lg:bg-transparent max-lg:px-4 max-lg:pb-2.5 max-lg:pt-2 max-lg:text-white/60">
+          <div className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:mb-1.5 max-lg:gap-2 max-lg:rounded-none max-lg:bg-transparent max-lg:px-0 max-lg:py-1 max-lg:text-[12px] max-lg:text-white/60">
             <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">{c.banner}</span>
             <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white">
               {c.bannerLink}
@@ -245,21 +276,21 @@ export function ContentGenerationPanel({
           </div>
         )}
 
-        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-2">
+        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-1.5">
           {model.slots.map((s) => {
             const Icon = slotIcon(s);
             const v = refs[s];
             return v ? (
               <span
                 key={s}
-                className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold max-lg:relative max-lg:size-32 max-lg:max-w-none max-lg:flex-col max-lg:justify-center max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-white/[0.06] max-lg:px-2 max-lg:text-center max-lg:text-[11px] max-lg:font-normal"
+                className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold max-lg:relative max-lg:size-20 max-lg:max-w-none max-lg:flex-col max-lg:justify-center max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-white/[0.06] max-lg:px-2 max-lg:text-center max-lg:text-[11px] max-lg:font-normal"
               >
-                <Icon className="size-3.5 shrink-0 max-lg:size-5" aria-hidden="true" />
+                <Icon className="size-3.5 shrink-0 max-lg:size-4" aria-hidden="true" />
                 <span className="min-w-0 truncate max-lg:max-w-full">{v.name}</span>
                 <button
                   type="button"
                   aria-label={c.removeRef}
-                  className="shrink-0 cursor-pointer max-lg:absolute max-lg:right-1.5 max-lg:top-1.5 max-lg:inline-flex max-lg:size-6 max-lg:items-center max-lg:justify-center max-lg:rounded-full max-lg:bg-black/60"
+                  className="shrink-0 cursor-pointer max-lg:absolute max-lg:right-1.5 max-lg:top-1.5 max-lg:inline-flex max-lg:size-5 max-lg:items-center max-lg:justify-center max-lg:rounded-full max-lg:bg-black/60"
                   onClick={() => setRefs((r) => ({ ...r, [s]: undefined }))}
                 >
                   <X className="size-3.5" aria-hidden="true" />
@@ -274,15 +305,17 @@ export function ContentGenerationPanel({
                   blurPromptOnMobile();
                   setSlotOpen(s);
                 }}
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-32 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-20 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
                 data-testid={`content-slot-${s}`}
               >
                 <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
-                <Icon className="hidden size-5 max-lg:block" aria-hidden="true" />
+                <Icon className="hidden size-4 max-lg:block" aria-hidden="true" />
                 <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
               </button>
             );
           })}
+        </div>
+        </div>
         </div>
 
         <textarea
@@ -296,11 +329,11 @@ export function ContentGenerationPanel({
           }}
           placeholder={placeholder}
           rows={2}
-          className="mt-1 block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:mt-0 max-lg:placeholder:text-white/50 max-lg:min-h-12 max-lg:px-0 max-lg:py-0 max-lg:leading-6"
+          className="mt-1 block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:mt-0 max-lg:placeholder:text-white/50 max-lg:min-h-10 max-lg:px-0 max-lg:py-0 max-lg:leading-5"
           data-testid="content-prompt"
         />
 
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 max-lg:mt-2 max-lg:gap-2">
+        <div className="mt-1 flex min-w-0 items-center gap-1.5 max-lg:mt-1 max-lg:gap-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-lg:gap-2">
             <Popover
               open={modelOpen && !mobile}
@@ -327,7 +360,7 @@ export function ContentGenerationPanel({
                   className={cn(
                     chipClass,
                     "bg-foreground text-background hover:border-foreground",
-                    "max-lg:h-8 max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-transparent max-lg:px-3 max-lg:text-[14px] max-lg:font-medium max-lg:text-white",
+                    "max-lg:h-7 max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-transparent max-lg:px-2.5 max-lg:text-[13px] max-lg:font-medium max-lg:text-white",
                   )}
                   aria-label={`${c.modelAria}: ${model.name}`}
                   aria-haspopup="dialog"
@@ -512,7 +545,7 @@ export function ContentGenerationPanel({
                 aria-label={c.settingsAria}
                 aria-haspopup="dialog"
                 className={cn(
-                  "hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border text-foreground max-lg:inline-flex max-lg:text-white",
+                  "hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border text-foreground max-lg:size-7 max-lg:inline-flex max-lg:text-white",
                   settingsOpen ? "border-white/30 bg-white/10" : "border-white/20",
                 )}
                 data-testid="content-settings-mobile"
@@ -522,8 +555,8 @@ export function ContentGenerationPanel({
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-8 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]">
-            <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground max-lg:h-8 max-lg:gap-1 max-lg:pl-3 max-lg:pr-2 max-lg:text-[12px] max-lg:text-white" title={c.costHint} aria-label={c.costAria(cost)} data-testid="content-cost">
+          <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-7 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground max-lg:h-7 max-lg:gap-1 max-lg:pl-2.5 max-lg:pr-2 max-lg:text-[12px] max-lg:text-white" title={c.costHint} aria-label={c.costAria(cost)} data-testid="content-cost">
               <Coins className="size-3.5" aria-hidden="true" /> {cost}
             </span>
             <button
@@ -532,10 +565,10 @@ export function ContentGenerationPanel({
               disabled={!canGenerate}
               aria-label={c.generate}
               title={model.later ? c.avatarLater : c.generate}
-              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-8 max-lg:bg-[#2f6fed] max-lg:text-white max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
+              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-7 max-lg:bg-[#2f6fed] max-lg:text-white max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
               data-testid="content-generate"
             >
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4 max-lg:size-[18px]" aria-hidden="true" />}
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
             </button>
           </div>
         </div>

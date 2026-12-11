@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.390",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Телефон: панель генерации в «Моём контенте» и кнопки «Цеха» стали компактнее и стоят вплотную к низу экрана", "Панель генерации сворачивается при прокрутке вниз и по тапу на ручку - остаются промпт и нижняя строка с кнопками; разворачивается тапом или прокруткой вверх"],
+      en: ["Phone: the generation panel in My content and the Workshop buttons are more compact and sit flush with the bottom of the screen", "The generation panel collapses when you scroll down or tap the handle - the prompt and the bottom button row stay; tap it or scroll up to expand"],
+    },
+  },
+  {
     version: "1.389",
     date: "2026-12-11",
     bullets: {
