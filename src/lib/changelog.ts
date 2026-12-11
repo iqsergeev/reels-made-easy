@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.393",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: на превью текста можно выбрать фон - без фона, полупрозрачная или плотная плашка - и выравнивание: слева, по центру или справа", "«Цех»: в готовом видео пока прежний вид текста, выбор виден на превью"],
+      en: ["Workshop: on the text preview you can pick the background - none, semi-transparent or solid plate - and alignment: left, center or right", "Workshop: the finished video still uses the previous text look; your choice shows on the preview"],
+    },
+  },
+  {
     version: "1.392",
     date: "2026-12-11",
     bullets: {

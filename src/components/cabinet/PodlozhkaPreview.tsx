@@ -1,6 +1,7 @@
 import { Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { previewParagraphs, type HookMode } from "@/lib/podlozhka-project";
+import { plateColor, resolveTextStyle, textGlow, type TextStyle } from "@/lib/text-style";
 import { ScenarioTextOverlay } from "./ScenarioTextOverlay";
 
 /**
@@ -15,6 +16,7 @@ export function PodlozhkaPreview({
   className,
   emptyLabel = "Здесь будет превью",
   testId = "podlozhka-preview",
+  textStyle,
 }: {
   videoUrl?: string | null | undefined;
   posterUrl?: string | null | undefined;
@@ -23,7 +25,10 @@ export function PodlozhkaPreview({
   className?: string | undefined;
   emptyLabel?: string;
   testId?: string;
+  /** Фон и выравнивание текста («Цех»); нет - прежний вид: плотная белая плашка. */
+  textStyle?: Partial<TextStyle> | null | undefined;
 }) {
+  const style = resolveTextStyle(textStyle, mode);
   const paragraphs = previewParagraphs(text, mode);
   return (
     <div
@@ -65,12 +70,30 @@ export function PodlozhkaPreview({
         </span>
       )}
       {mode === "scenario" ? (
-        <ScenarioTextOverlay paragraphs={paragraphs} />
+        <ScenarioTextOverlay paragraphs={paragraphs} textStyle={textStyle} />
       ) : paragraphs[0] ? (
-        <div className="pointer-events-none absolute inset-x-0 top-[18%] flex justify-center px-[8%]">
+        <div
+          className={cn(
+            "pointer-events-none absolute inset-x-0 top-[18%] flex px-[8%]",
+            style.align === "left" && "justify-start",
+            style.align === "center" && "justify-center",
+            style.align === "right" && "justify-end",
+          )}
+        >
           <p
-            className="max-w-full rounded-lg bg-white px-3 py-2 text-center text-[clamp(12px,4.2cqw,20px)] font-bold leading-tight text-black [overflow-wrap:anywhere]"
+            className={cn(
+              "max-w-full rounded-lg px-3 py-2 text-[clamp(12px,4.2cqw,20px)] font-bold leading-tight text-black [overflow-wrap:anywhere]",
+              style.align === "left" && "text-left",
+              style.align === "center" && "text-center",
+              style.align === "right" && "text-right",
+            )}
+            style={{
+              backgroundColor: plateColor(style.background),
+              textShadow: textGlow(style.background, "simple"),
+            }}
             data-testid={`${testId}-hook`}
+            data-text-bg={style.background}
+            data-text-align={style.align}
           >
             {paragraphs[0]}
           </p>

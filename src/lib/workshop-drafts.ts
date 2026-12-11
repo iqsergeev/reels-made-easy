@@ -18,6 +18,7 @@ import { SCENARIO_CAPTION_MAX } from "./scenario-reels";
 import { UPLOAD_MAX } from "./upload-limits";
 import { cleanScenarioText } from "./scenario-samples";
 import { humanizeCaption, humanizeHook } from "./humanize-text";
+import { parseTextStyle, type TextStyle } from "./text-style";
 
 /** Сколько несобранных заготовок может лежать в цехе у одного человека. */
 export const WORKSHOP_DRAFTS_MAX = 30;
@@ -52,6 +53,8 @@ export type WorkshopDraft = {
   style?: WorkshopDraftStyle | undefined;
   /** Нажато «Собрать», но в очередь сборки заготовка ещё не ушла - после перезагрузки её довозим (0082). */
   buildRequested?: boolean | undefined;
+  /** Фон и выравнивание текста на ролике (0083). Нет - прежний вид. */
+  textStyle?: Partial<TextStyle> | null | undefined;
 };
 
 export type WorkshopDraftStyle = "simple" | "scenario";
@@ -76,6 +79,7 @@ export type WorkshopDraftRow = {
   reel_style?: string | null;
   /** 0082: когда нажали «Собрать». До миграции поля нет. */
   build_requested_at?: string | null;
+  text_style?: unknown;
 };
 
 export type WorkshopDraftPatch = {
@@ -141,6 +145,7 @@ export function draftFromRow(row: WorkshopDraftRow): WorkshopDraft {
     autofillPending: row.status === "draft" && row.autofill_done === false,
     style: row.reel_style === "scenario" ? "scenario" : "simple",
     buildRequested: row.status === "draft" && Boolean(row.build_requested_at),
+    textStyle: parseTextStyle(row.text_style),
   };
 }
 

@@ -71,6 +71,8 @@ import {
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
+import { TextStyleControls } from "./TextStyleControls";
+import { serializeTextStyle, type TextStyle, type TextStyleMode } from "@/lib/text-style";
 import { samplePreviewText } from "@/lib/podlozhka-project";
 import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
 
@@ -203,6 +205,8 @@ export function WorkshopDrafts({
   const [scenarioKit, setScenarioKit] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
+  /** Вид текста на ролике (фон и выравнивание) - свой для простого и сценарного режима; нет - прежний вид. */
+  const [textStyles, setTextStyles] = useState<Partial<Record<TextStyleMode, TextStyle>>>({});
 
   useEffect(() => {
     let alive = true;
@@ -383,6 +387,12 @@ export function WorkshopDrafts({
     if (ids.length) await runBuild(ids);
   };
 
+  /** Выбор вида текста для сервера; совпал с нынешним видом - поле не шлём, заготовка остаётся «как раньше». */
+  const textStyleField = (mode: TextStyleMode) => {
+    const textStyle = serializeTextStyle(textStyles[mode], mode);
+    return textStyle ? { textStyle } : {};
+  };
+
   const addDrafts = async (
     all: readonly ReachBacking[],
     allHooks?: readonly string[],
@@ -436,6 +446,7 @@ export function WorkshopDrafts({
           size: b.size,
           contentType: b.contentType,
           hookText: hookForVideo(hooks[i] ?? ""),
+          ...textStyleField("simple"),
           // Слово, оффер и описание под тему ролика подберёт fillWorkshopDrafts сразу после добавления.
           caption: "",
           codeWord: "",
@@ -473,6 +484,7 @@ export function WorkshopDrafts({
         })),
         brief: scenarioBriefInput(brief, lang),
         ...(autoAccept ? { buildRequested: true } : {}),
+        ...textStyleField("scenario"),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
           ? { allowUnbound: true }
           : {}),
@@ -795,6 +807,22 @@ export function WorkshopDrafts({
                       ? f.typeScenarioLater
                       : f.typeHooksHint}
               </p>
+              <TextStyleControls
+                mode={scenarioPicked ? "scenario" : "simple"}
+                value={textStyles[scenarioPicked ? "scenario" : "simple"]}
+                onChange={(next) =>
+                  setTextStyles((cur) => ({ ...cur, [scenarioPicked ? "scenario" : "simple"]: next }))
+                }
+                disabled={making}
+                labels={{
+                  title: f.textStyleTitle,
+                  backgroundAria: f.textBackgroundAria,
+                  alignAria: f.textAlignAria,
+                  background: { none: f.textBgNone, semi: f.textBgSemi, solid: f.textBgSolid },
+                  align: { left: f.textAlignLeft, center: f.textAlignCenter, right: f.textAlignRight },
+                  pendingNote: f.textStylePending,
+                }}
+              />
           {scenarioUnpacked && scenarioDraft && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
@@ -865,6 +893,7 @@ export function WorkshopDrafts({
                 posterUrl={selected[0]?.posterUrl ?? selected[0]?.fallbackPosterUrl}
                 text={previewText}
                 mode={scenarioPicked ? "scenario" : "simple"}
+                textStyle={textStyles[scenarioPicked ? "scenario" : "simple"]}
                 emptyLabel={f.previewEmpty}
                 testId="workshop-live-preview"
               />

@@ -30,11 +30,21 @@ import {
 import { isStaleBuildingWithoutBatch, isStaleRequest } from "./workshop-resume";
 import { cleanScenarioText } from "./scenario-samples";
 import { optionalCodeWord } from "./hook-text";
+import { serializeTextStyle, textStyleColumn, textStyleSchema } from "./text-style";
 
 const COLUMNS =
-  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style";
+  "id, object_path, file_name, file_size, content_type, hook_text, caption, code_word, code_word_reward, status, batch_id, last_error, built_at, created_at, updated_at, autofill_done, reel_style, text_style";
 /** С полем «нажато Собрать» (0082): до миграции его нет, тогда читаем COLUMNS. */
 const COLUMNS_RESUME = `${COLUMNS}, build_requested_at`;
+/** Без text_style (0083): если миграция вида текста ещё не применена, читаем без него. */
+const COLUMNS_NO_TEXT_STYLE = COLUMNS.replace(", text_style", "");
+const COLUMNS_RESUME_NO_TEXT_STYLE = `${COLUMNS_NO_TEXT_STYLE}, build_requested_at`;
+
+function missingTextStyleColumn(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+): boolean {
+  return Boolean(error) && /text_style/i.test(error?.message ?? "");
+}
 
 function missingResumeColumn(
   error: { code?: string | null; message?: string | null } | null | undefined,
@@ -150,6 +160,11 @@ async function loadDrafts(db: SupabaseClient, userId: string): Promise<WorkshopL
   let { data, error } = await read(COLUMNS_RESUME);
   // До миграции 0082 поля «нажато Собрать» нет: читаем как раньше.
   if (error && missingResumeColumn(error)) ({ data, error } = await read(COLUMNS));
+  // До миграции 0083 поля «вид текста» нет: читаем без него, вид прежний.
+  if (error && missingTextStyleColumn(error)) {
+    ({ data, error } = await read(COLUMNS_RESUME_NO_TEXT_STYLE));
+    if (error && missingResumeColumn(error)) ({ data, error } = await read(COLUMNS_NO_TEXT_STYLE));
+  }
   if (error) return { ok: false, error: missingTable(error) ? "not_ready" : "load" };
   const rows = await syncBuilding(db, userId, (data ?? []) as unknown as WorkshopDraftRow[]);
   return { ok: true, drafts: rows.map(draftFromRow) };
@@ -189,6 +204,8 @@ const addSchema = z.object({
         caption: z.string().max(4400).default(""),
         codeWord: z.string().max(60).default(""),
         reward: z.string().max(200).default(""),
+        /** Фон и выравнивание текста; нет - прежний вид. */
+        textStyle: textStyleSchema.optional(),
       }),
     )
     .min(1)
@@ -237,6 +254,7 @@ export const addWorkshopDrafts = createServerFn({ method: "POST" })
       hook_text: cleanHookText(it.hookText),
       caption: cleanCaption(it.caption),
       ...cleanDraftPatch({ codeWord: it.codeWord, reward: it.reward }),
+      ...textStyleColumn(it.textStyle, "simple"),
     }));
     const requested = data.buildRequested ? { build_requested_at: new Date().toISOString() } : {};
     let { error } = await db
@@ -432,6 +450,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
               hookText: cleanScenarioText(r.hook_text),
               scenarioCaption: cleanCaption(r.caption),
               videoOptions: optionsFor(r.id),
+              textStyle: serializeTextStyle(r.text_style, "scenario"),
             };
           }
           const word = r.code_word ?? "";
@@ -447,6 +466,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
             ...(word && reward ? { codeWordReward: reward } : {}),
             ...(caption ? { postCaption: caption } : {}),
             videoOptions: optionsFor(r.id),
+            textStyle: serializeTextStyle(r.text_style, "simple"),
           };
         }),
       });
