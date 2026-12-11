@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.390",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: тумблер «Сделать со всеми подложками» теперь стоит прямо под блоком подложек", "«Цех»: включённый режим «со всеми подложками» виден сразу, берутся все загруженные подложки"],
+      en: ["Workshop: the «Use all backings» toggle now sits right under the backings block", "Workshop: when «use all backings» is on it is clearly visible, and every uploaded backing is used"],
+    },
+  },
+  {
     version: "1.389",
     date: "2026-12-11",
     bullets: {
