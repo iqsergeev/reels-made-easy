@@ -9,8 +9,6 @@ import {
   FileText,
   Hammer,
   LoaderCircle,
-  Minus,
-  Plus,
   RefreshCw,
   Sparkles,
   Trash2,
@@ -68,6 +66,9 @@ import {
   type WorkshopSaveCaption,
 } from "./WorkshopReelsList";
 import { useKeywordBotCovers } from "./keyword-bots/words-context";
+import { HookModeSwitch } from "./HookModeSwitch";
+import { PodlozhkaPreview } from "./PodlozhkaPreview";
+import { samplePreviewText } from "@/lib/podlozhka-project";
 import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
 
 /**
@@ -603,6 +604,11 @@ export function WorkshopDrafts({
   }, [workBusy]);
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
+  // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
+  const firstChoice = hookChoices?.find((c) => c.path === selected[0]?.path);
+  const previewText = scenarioPicked
+    ? samplePreviewText("scenario")
+    : (firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple"));
   const awaitingPick = Boolean(hookChoices?.length) && !scenarioPicked;
   const buildLabel =
     phase === "writing"
@@ -684,33 +690,27 @@ export function WorkshopDrafts({
 
         <StepCard n={2} title={f.step2Title} done={selected.length > 0} testId="workshop-step-2">
           <div
-            role="radiogroup"
-            aria-label={f.typeAria}
-            className="grid min-w-0 gap-2 sm:grid-cols-2"
+            className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,300px)] md:items-start"
+            data-testid="workshop-podlozhka"
           >
-            <TypeOption
-              checked={!scenarioPicked}
-              disabled={making}
-              title={f.typeHooks}
-              hint={f.typeHooksHint}
-              onSelect={() => scenarioOn && toggleScenario(false)}
-              testId="workshop-type-hooks"
-            />
-            <TypeOption
-              checked={scenarioPicked}
-              disabled={making || !scenarioAvailable}
-              title={f.typeScenario}
-              hint={
-                scenarioAvailable
+            <div className="order-2 min-w-0 space-y-3 md:order-1">
+              <HookModeSwitch
+                value={scenarioPicked ? "scenario" : "simple"}
+                disabled={making}
+                scenarioLocked={!scenarioAvailable}
+                labels={{ simple: f.modeSimple, scenario: f.modeScenario, aria: f.typeAria }}
+                onChange={(mode) => toggleScenario(mode === "scenario")}
+                testId="workshop-hook-mode"
+              />
+              <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-hook-mode-hint">
+                {scenarioPicked
                   ? f.typeScenarioHint
-                  : scenarioUnpacked
-                    ? f.typeScenarioLater
-                    : f.typeScenarioNeedUnpack
-              }
-              onSelect={() => !scenarioOn && toggleScenario(true)}
-              testId="workshop-scenario-toggle"
-            />
-          </div>
+                  : scenarioAvailable
+                    ? f.typeHooksHint
+                    : scenarioUnpacked
+                      ? f.typeScenarioLater
+                      : f.typeHooksHint}
+              </p>
           {scenarioUnpacked && scenarioDraft && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
@@ -774,55 +774,18 @@ export function WorkshopDrafts({
               </div>
             </div>
           )}
-        </StepCard>
-
-        <StepCard n={3} title={f.step3Title} done={false} testId="workshop-step-build">
-          {maxCount > 1 && (
-            <div className="mb-4 min-w-0" data-testid="workshop-count">
-              <p id="workshop-count-label" className="text-sm font-semibold">
-                {f.countTitle}
-              </p>
-              <div
-                role="group"
-                aria-labelledby="workshop-count-label"
-                className="mt-2 flex min-w-0 flex-wrap items-center gap-3"
-              >
-                <div className="inline-flex items-center overflow-hidden rounded-xl border border-border bg-background">
-                  <button
-                    type="button"
-                    className="flex size-12 items-center justify-center text-xl font-semibold disabled:opacity-40"
-                    aria-label={f.countDec}
-                    disabled={making || buildCount <= 1}
-                    onClick={() => setWantedCount(Math.max(1, buildCount - 1))}
-                    data-testid="workshop-count-dec"
-                  >
-                    <Minus className="size-4" aria-hidden="true" />
-                  </button>
-                  <output
-                    className="min-w-[4.5rem] px-2 text-center text-[15px] font-semibold tabular-nums"
-                    aria-live="polite"
-                    data-testid="workshop-count-value"
-                  >
-                    {f.countOf(buildCount, maxCount)}
-                  </output>
-                  <button
-                    type="button"
-                    className="flex size-12 items-center justify-center text-xl font-semibold disabled:opacity-40"
-                    aria-label={f.countInc}
-                    disabled={making || buildCount >= maxCount}
-                    onClick={() => setWantedCount(Math.min(maxCount, buildCount + 1))}
-                    data-testid="workshop-count-inc"
-                  >
-                    <Plus className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-                  {f.countHint}
-                  {demoRemaining !== undefined ? ` ${f.countDemo(demoRemaining)}` : ""}
-                </p>
-              </div>
             </div>
-          )}
+            <div className="order-1 mx-auto w-full max-w-[200px] min-w-0 md:order-2 md:max-w-[300px]">
+              <PodlozhkaPreview
+                videoUrl={selected[0]?.url}
+                posterUrl={selected[0]?.posterUrl ?? selected[0]?.fallbackPosterUrl}
+                text={previewText}
+                mode={scenarioPicked ? "scenario" : "simple"}
+                emptyLabel={f.previewEmpty}
+                testId="workshop-live-preview"
+              />
+            </div>
+          </div>
           {awaitingPick && hookChoices ? (
             <HookVariantPicker
               choices={hookChoices}
@@ -1105,51 +1068,6 @@ function StepCard({
 }
 
 /** Выбор типа роликов: крупная карточка-переключатель (зона касания не меньше 64px). */
-function TypeOption({
-  checked,
-  disabled,
-  title,
-  hint,
-  onSelect,
-  testId,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  title: string;
-  hint: string;
-  onSelect: () => void;
-  testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={checked}
-      disabled={disabled}
-      onClick={onSelect}
-      data-testid={testId}
-      className={cn(
-        "flex min-h-16 w-full min-w-0 items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55",
-        checked ? "border-foreground bg-accent" : "border-border bg-background hover:bg-accent/60",
-      )}
-    >
-      <span
-        className={cn(
-          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2",
-          checked ? "border-foreground" : "border-muted-foreground/50",
-        )}
-        aria-hidden="true"
-      >
-        {checked ? <span className="size-2.5 rounded-full bg-foreground" /> : null}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[15px] font-semibold leading-tight">{title}</span>
-        <span className="mt-1 block text-xs leading-snug text-muted-foreground">{hint}</span>
-      </span>
-    </button>
-  );
-}
-
 function HookVariantPicker({
   choices,
   backings,
