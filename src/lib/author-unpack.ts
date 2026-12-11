@@ -97,8 +97,8 @@ export const QUICK_TOPICS: Topic[] = [
 export const EXPRESS_MARK = "express";
 /** На бесплатном тарифе экспресс - максимум 5 вопросов (проверка на сервере); у подписчика и владельца - все 6. */
 export const EXPRESS_FREE_LIMIT = 5;
-export const FULL_UNPACK_NEEDS_PLAN_RU = "Полная распаковка доступна с подпиской.";
-export const FULL_UNPACK_NEEDS_PLAN_EN = "Full unpacking is available with a subscription.";
+export const FULL_UNPACK_NEEDS_PLAN_RU = "Полная память доступна с подпиской.";
+export const FULL_UNPACK_NEEDS_PLAN_EN = "Full memory is available with a subscription.";
 export const EXPRESS_TOPICS: Topic[] = [
   {
     id: "who",
@@ -134,13 +134,13 @@ export const EXPRESS_TOPICS: Topic[] = [
 
 /** Приписка к сценарным роликам без профиля ниши: «просто так» и экспресс-черновик. */
 export const DEEP_SCENARIOS_ONLY_FULL_RU =
-  "Глубокие сценарии роликов открываются после полной распаковки.";
-export const DEEP_SCENARIOS_ONLY_FULL_EN = "Deep video scripts open after full unpacking.";
+  "Глубокие сценарии роликов открываются после полной памяти.";
+export const DEEP_SCENARIOS_ONLY_FULL_EN = "Deep video scripts open after full memory.";
 
 export function scenarioNoNicheNote(lang: "ru" | "en"): string {
   return lang === "en"
-    ? "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Unpacking."
-    : "Сценарии собраны просто так, без привязки к нише. Чтобы ролики были под твою нишу - пройди «Распаковку».";
+    ? "These stories were put together just so, not tied to your niche. To get reels for your niche - go through Memory."
+    : "Сценарии собраны просто так, без привязки к нише. Чтобы ролики были под твою нишу - пройди «Память».";
 }
 
 /** Экспресс-режим включён в этапе quick, если в batch стоит метка. */
@@ -1296,10 +1296,10 @@ export function unpackTaskReply(args: {
   const about = TOPIC_ABOUT[args.topic] ?? TOPIC_ABOUT.who;
   if (args.lang === "en")
     return sanitizeDashes(
-      `We're building your unpacking: question ${args.n} of ${args.total} - about ${about.en}. Answer in your own words and we'll move on.`,
+      `We're building your memory: question ${args.n} of ${args.total} - about ${about.en}. Answer in your own words and we'll move on.`,
     );
   return sanitizeDashes(
-    `Собираем твою распаковку: вопрос ${args.n} из ${args.total} - про ${about.ru}. Ответь своими словами, и идём дальше.`,
+    `Собираем твою память: вопрос ${args.n} из ${args.total} - про ${about.ru}. Ответь своими словами, и идём дальше.`,
   );
 }
 

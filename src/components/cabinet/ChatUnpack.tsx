@@ -278,7 +278,7 @@ export function ChatUnpackFeed({
 
   return (
     <div className="space-y-4" data-testid="chat-unpack">
-      <UserBubble>{u.lang === "en" ? "Start unpacking" : "Пройти распаковку"}</UserBubble>
+      <UserBubble>{u.lang === "en" ? "Update memory" : "Обновить память"}</UserBubble>
       {u.busy === "load" && <Working label={t.thinking} />}
 
       {state && !state.available && <OkiCard>{t.soon}</OkiCard>}
@@ -367,7 +367,7 @@ export function ChatUnpackFeed({
         </div>
       )}
 
-      {/* Итог: профиль собран только из ответов; подтверждение сохраняет его так же, как в разделе «Распаковка». */}
+      {/* Итог: профиль собран только из ответов; подтверждение сохраняет его так же, как в разделе «Память». */}
       {state?.available && u.draft && state.status !== "interview" && (
         <div className="space-y-2" data-testid="chat-unpack-profile">
           <div className={cn(BOT_CARD, "space-y-3")}>

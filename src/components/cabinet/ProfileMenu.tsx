@@ -220,7 +220,7 @@ export function ProfileMenu({
             {t.nav.modules}
           </DropdownMenuItem>
         )}
-        {/* До распаковки: замок и подсказка, нажатие ведёт в чат (как закрытые пункты меню). */}
+        {/* До памяти: замок и подсказка, нажатие ведёт в чат (как закрытые пункты меню). */}
         <DropdownMenuItem
           onSelect={() => (locked ? onLocked?.() : onBilling())}
           disabled={locked && !onLocked}

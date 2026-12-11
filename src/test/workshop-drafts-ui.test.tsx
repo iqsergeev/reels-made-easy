@@ -377,14 +377,14 @@ describe("WorkshopDrafts", () => {
     expect(screen.getByText("Ещё не собран")).toBeTruthy();
   });
 
-  it("«Сценарные»: locked without unpack, with a link to «Распаковка»; available after unpack", async () => {
+  it("«Сценарные»: locked without unpack, with a link to «Память»; available after unpack", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     const onOpenUnpack = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onOpenUnpack });
     const locked = await screen.findByTestId("workshop-hook-mode-scenario");
     expect((locked as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Сначала пройди «Распаковку»");
-    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Распаковку");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Сначала пройди «Память»");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Память");
     fireEvent.click(screen.getByTestId("workshop-open-unpack"));
     expect(onOpenUnpack).toHaveBeenCalled();
     cleanup();

@@ -109,7 +109,7 @@ function renderPage() {
   );
 }
 
-describe("распаковка: старт интервью (1.243)", () => {
+describe("память: старт интервью (1.243)", () => {
   it("сразу после приветствия показывает первый вопрос и поле ввода, даже если старт ещё идёт", async () => {
     getAuthorUnpack.mockResolvedValue(idle());
     startAuthorUnpack.mockReturnValue(new Promise(() => {}));
@@ -120,7 +120,7 @@ describe("распаковка: старт интервью (1.243)", () => {
     expect(screen.getByTestId("oki-hello").textContent).toContain("Начнём - ответь на первый вопрос ниже");
     expect(screen.getByTestId("oki-hello").textContent).not.toContain("Давай за 5 минут познакомимся");
     expect(screen.getByTestId("unpack-why").textContent).toBe(
-      "Порядок такой: сначала распаковка - я собираю твой профиль, потом подложки в «Цехе». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
+      "Порядок такой: сначала память - я собираю твой профиль, потом подложки в «Цехе». На подложках пишутся тексты и собираются ролики под тебя и твоих клиентов, а не общие шаблоны.",
     );
     expect(screen.getByTestId("unpack-why").textContent).not.toMatch(/\d|—/);
     expect(await screen.findByTestId("oki-question")).toHaveTextContent(firstQ);
@@ -227,7 +227,7 @@ describe("распаковка: старт интервью (1.243)", () => {
   });
 });
 
-describe("распаковка: экспресс-режим (1.273)", () => {
+describe("память: экспресс-режим (1.273)", () => {
   const expressQ = EXPRESS_TOPICS[0]!.q;
 
   it("на старте показывает выбор «Быстро, ~5 мин» и «Подробно», пока нет ответов", async () => {
@@ -275,7 +275,7 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     expect(screen.queryByTestId("unpack-mode-choice")).toBeNull();
   });
 
-  it("после экспресса показывает пометку «черновик» и ведёт к полной распаковке", async () => {
+  it("после экспресса показывает пометку «черновик» и ведёт к полной памяти", async () => {
     const profile = emptyProfile();
     profile.about = { text: "Тренер", src: [1] };
     profile.draft = true;
@@ -314,7 +314,7 @@ describe("распаковка: экспресс-режим (1.273)", () => {
     expect(screen.queryByTestId("unpack-draft-note")).toBeNull();
   });
 
-  it("на бесплатном тарифе экспресс - 5 вопросов, а для полной распаковки вместо кнопки карточка подписки", async () => {
+  it("на бесплатном тарифе экспресс - 5 вопросов, а для полной памяти вместо кнопки карточка подписки", async () => {
     getAuthorUnpack.mockResolvedValue(idle({ expressLimit: 5, canFull: false }));
     startAuthorUnpack.mockResolvedValue(
       idle({
@@ -415,11 +415,11 @@ describe("распаковка: экспресс-режим (1.273)", () => {
   });
 });
 
-describe("распаковка: реплика-вопрос к OKI (1.355)", () => {
+describe("память: реплика-вопрос к OKI (1.355)", () => {
   it("показывает реплику человека и объяснение с тем же вопросом, счётчик не двигается", async () => {
     const pain = "С какой проблемой к тебе приходят? Напиши так, как говорит сам клиент.";
     const ack =
-      "Собираем твою распаковку: вопрос 4 из 7 - про то, с чем к тебе приходят клиенты. Ответь своими словами, и идём дальше.";
+      "Собираем твою память: вопрос 4 из 7 - про то, с чем к тебе приходят клиенты. Ответь своими словами, и идём дальше.";
     getAuthorUnpack.mockResolvedValue(
       idle({
         started: true,

@@ -175,6 +175,66 @@ export const getAuthorUnpack = createServerFn({ method: "GET" })
     }
   });
 
+export type MemoryPortraitResult =
+  | {
+      ok: true;
+      /** Есть профиль, из которого можно собрать портрет. */
+      hasProfile: boolean;
+      /** Портрет, собранный из профиля сейчас. */
+      built: string;
+      /** Сохранённый человеком портрет или null. */
+      saved: string | null;
+      savedAt: string | null;
+    }
+  | { ok: false; error: string };
+
+/** «Память»: портрет автора - сохранённый или собранный из профиля. */
+export const getMemoryPortrait = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ lang: langSchema }).parse(d))
+  .handler(async ({ data, context }): Promise<MemoryPortraitResult> => {
+    try {
+      const s = await server();
+      const res = await s.loadAuthorRow(context.userId);
+      if (!res) return { ok: false, error: FAIL };
+      const profile = res.row ? parseAuthorProfile(res.row.profile) : null;
+      const { buildMemoryPortrait } = await import("./memory-portrait");
+      const saved = await s.loadMemoryPortrait(context.userId);
+      return {
+        ok: true,
+        hasProfile: Boolean(profile),
+        built: buildMemoryPortrait(profile, data.lang),
+        saved: saved.text,
+        savedAt: saved.savedAt,
+      };
+    } catch (e) {
+      console.error("memory portrait get failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
+/** «Память»: «Сохранить» - портрет в одном поле до 10 000 символов. */
+export const saveMemoryPortrait = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ text: z.string().max(20000) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ ok: true; saved: string | null; savedAt: string | null } | { ok: false; error: string }> => {
+    try {
+      const { clampPortrait, MEMORY_PORTRAIT_MAX } = await import("./memory-portrait");
+      if (data.text.length > MEMORY_PORTRAIT_MAX)
+        return { ok: false, error: "Слишком длинно: в памяти до 10 000 символов." };
+      const text = clampPortrait(data.text).trim();
+      const s = await server();
+      // Пустое поле - сброс: память снова собирается из профиля.
+      const done = await s.saveMemoryPortrait(context.userId, text || null);
+      if (!done) return { ok: false, error: FAIL };
+      const saved = await s.loadMemoryPortrait(context.userId);
+      return { ok: true, saved: saved.text, savedAt: saved.savedAt };
+    } catch (e) {
+      console.error("memory portrait save failed", e instanceof Error ? e.message : "error");
+      return { ok: false, error: FAIL };
+    }
+  });
+
 /** Начать быструю распаковку (или вернуть текущий вопрос, если уже идёт). */
 export const startAuthorUnpack = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -665,8 +725,8 @@ export const generateAuthorKit = createServerFn({ method: "POST" })
       const res = await s.loadAuthorRow(context.userId);
       const row = res?.row;
       const profile = parseAuthorProfile(row?.profile);
-      if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала пройди распаковку." };
-      if (!profile.draft) return { ok: false, error: "Набор нужен только после быстрой распаковки." };
+      if (!row?.confirmed_at || !profile) return { ok: false, error: "Сначала обнови память." };
+      if (!profile.draft) return { ok: false, error: "Набор нужен только после быстрой памяти." };
       if (profile.kit && !data.force) return await buildState(context.userId);
       const answers = await s.loadAnswers(context.userId);
       const kit = await s.generateExpressKit(profile, answers);

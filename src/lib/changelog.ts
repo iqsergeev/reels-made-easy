@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.411",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Раздел «Распаковка» теперь называется «Память»: что OKI знает о тебе и твоём аккаунте.",
+        "В «Памяти» - портрет из пяти блоков: кто ты, аудитория и её боли, голос, подход и запреты, правила общения. Его можно править в одном поле до 10 000 символов и сохранить.",
+        "OKI использует портрет в каждом ответе, текстом и голосом. Пройти заново можно кнопкой «Пройти заново» в том же разделе.",
+      ],
+      en: [
+        "The Unpacking section is now called Memory: what OKI knows about you and your account.",
+        "Memory holds a five-block portrait: who you are, audience and its pains, voice, approach and taboos, how to talk. Edit it in one field of up to 10,000 characters and save.",
+        "OKI uses the portrait in every answer, text and voice. You can start over with the Start over button in the same section.",
+      ],
+    },
+  },
+  {
     version: "1.410",
     date: "2026-12-11",
     bullets: {

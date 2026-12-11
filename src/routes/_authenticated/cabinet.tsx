@@ -2767,7 +2767,7 @@ function CabinetPage() {
                       className={cn(
                         "min-w-0 flex-1",
                         screen === "chat" || screen === "unpack"
-                          ? // Чат и распаковка: поле ввода стыкуется с низом видимой области (--vvh / 100dvh).
+                          ? // Чат и память: поле ввода стыкуется с низом видимой области (--vvh / 100dvh).
                             "flex h-full min-h-0 w-full flex-col overflow-hidden"
                           : cn(
                               // На остальных экранах контент идёт до низа, с учётом safe-area.

@@ -114,12 +114,12 @@ export async function loadDerivedMemory(userId: string, db?: Db): Promise<string
         const add = (label: string, s: string) => {
           if (clip(s)) out.push(`${label}: ${clip(s)}`);
         };
-        add("Распаковка - кто он", ap.summary.text || ap.about.text);
-        add("Распаковка - предложение", ap.offer.text);
-        add("Распаковка - клиент", ap.client.text);
-        add("Распаковка - тон", ap.tone.text);
+        add("Профиль - кто он", ap.summary.text || ap.about.text);
+        add("Профиль - предложение", ap.offer.text);
+        add("Профиль - клиент", ap.client.text);
+        add("Профиль - тон", ap.tone.text);
         const taboo = ap.taboo.map((t) => clip(t.text, 60)).filter(Boolean).slice(0, 2);
-        if (taboo.length) out.push(`Распаковка - табу: ${taboo.join("; ")}`);
+        if (taboo.length) out.push(`Профиль - табу: ${taboo.join("; ")}`);
       }
     }
 

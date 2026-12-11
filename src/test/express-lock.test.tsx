@@ -7,12 +7,12 @@ import { cabinetLocked, expressComplete, expressDone } from "@/lib/unpack";
 
 afterEach(cleanup);
 
-describe("кабинет закрыт до конца экспресс-распаковки", () => {
+describe("кабинет закрыт до конца быстрой памяти", () => {
   const fresh = { tier: "free", step: "focus" };
   const atBackings = { tier: "free", step: "backings", direction: { confirmed: true }, results: { hooks: [{ text: "x" }] } };
   const hooksShown = { tier: "free", step: "results", backingsAt: "2026-11-29T00:00:00Z" };
 
-  it("полная распаковка или первый ролик открывают кабинет", () => {
+  it("полная память или первый ролик открывают кабинет", () => {
     expect(expressComplete({ fullDone: true })).toBe(true);
     expect(expressComplete({ batches: 1, chatState: fresh })).toBe(true);
   });
@@ -24,7 +24,7 @@ describe("кабинет закрыт до конца экспресс-расп�
     expect(expressComplete({ chatCompletedAt: "2026-11-29T00:00:01Z", chatState: hooksShown, batches: 1 })).toBe(true);
   });
 
-  it("старые завершённые распаковки (без шага подложек) и полный чат не закрываются", () => {
+  it("старые завершённые памяти (без шага подложек) и полный чат не закрываются", () => {
     expect(expressComplete({ chatCompletedAt: "2026-11-01T00:00:00Z", chatState: { tier: "free", step: "results" } })).toBe(true);
     expect(expressComplete({ chatCompletedAt: "2026-11-01T00:00:00Z", chatState: { tier: "paid", step: "results" } })).toBe(true);
   });
@@ -57,7 +57,7 @@ describe("кабинет закрыт до конца экспресс-расп�
               onSelect: toChat,
               badge: 2,
               locked: true,
-              lockedHint: "Откроется после распаковки",
+              lockedHint: "Откроется после памяти",
             },
           ]}
         />
@@ -73,7 +73,7 @@ describe("кабинет закрыт до конца экспресс-расп�
   });
 });
 
-describe("«Пригласить друга» до распаковки", () => {
+describe("«Пригласить друга» до памяти", () => {
   it("замок и подсказка, нажатие уходит в обработчик кабинета (чат)", async () => {
     const { InviteFriendButton } = await import("@/components/cabinet/ReferralScreen");
     const toChat = vi.fn();
@@ -84,7 +84,7 @@ describe("«Пригласить друга» до распаковки", () => 
     );
     const btn = screen.getByTestId("invite-friend");
     expect(btn.getAttribute("data-locked")).toBe("true");
-    expect(btn.getAttribute("aria-label")).toBe("Пригласить друга. Откроется после распаковки");
+    expect(btn.getAttribute("aria-label")).toBe("Пригласить друга. Откроется после памяти");
     expect(screen.getByTestId("invite-friend-lock")).toBeTruthy();
     fireEvent.click(btn);
     expect(toChat).toHaveBeenCalled();

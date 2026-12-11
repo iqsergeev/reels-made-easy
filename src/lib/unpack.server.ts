@@ -450,8 +450,8 @@ export function unpackInstructions(lang: "ru" | "en"): string {
   const ru = lang !== "en";
   return [
     ru
-      ? "Ты маркетолог-стратег. По ответам автора анкеты делаешь его полную распаковку для коротких роликов Reels и TikTok. Пиши по-русски, обращайся к автору на «ты»."
-      : "You are a marketing strategist. From the author's questionnaire you build their full unpacking for short Reels and TikTok videos. Write in English.",
+      ? "Ты маркетолог-стратег. По ответам автора анкеты делаешь его полную память для коротких роликов Reels и TikTok. Пиши по-русски, обращайся к автору на «ты»."
+      : "You are a marketing strategist. From the author's questionnaire you build their full memory for short Reels and TikTok videos. Write in English.",
     "Метод: аудитория описывается через её задачи, боли и желания, а не через демографию. Язык аудитории - это её собственные слова и фразы, а не маркетинговые формулировки: бери формулировки из ответов, можно чуть сократить.",
     "Позиционирование - одна фраза: для кого автор, какую задачу решает и чем не похож на альтернативы (конкурентов или «ничего не делать»).",
     "Профиль идеального клиента: кто он, в какой он ситуации, что уже пробовал и почему не сработало, что для него успех.",

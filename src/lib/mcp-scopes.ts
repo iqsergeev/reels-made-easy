@@ -10,7 +10,7 @@ export type McpAccess = { read: boolean; write: boolean };
 export type McpScopes = Record<McpArea, McpAccess>;
 
 export const MCP_AREA_LABEL: Record<McpArea, { ru: string; en: string }> = {
-  profile: { ru: "Профиль и распаковка", en: "Profile and unpacking" },
+  profile: { ru: "Профиль и память", en: "Profile and memory" },
   niche: { ru: "Ниша", en: "Niche" },
   workshop: { ru: "Цех и сценарии", en: "Workshop and scripts" },
   content: { ru: "Мой контент", en: "My content" },

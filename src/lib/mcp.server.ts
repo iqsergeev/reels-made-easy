@@ -50,7 +50,7 @@ export function refusalText(error: string, paymentRequired = false): string {
   if (paymentRequired || planLimitReason(msg) || isDemoLimitError({ message: msg })) {
     return `${msg}\n\nЭто ограничение подписки. Подписка и оплата: ${PLANS_URL}`;
   }
-  if (/распаков/i.test(msg)) return `${msg}\n\nПройти распаковку: ${UNPACK_URL}`;
+  if (/(распаков|памят)/i.test(msg)) return `${msg}\n\nОбновить память: ${UNPACK_URL}`;
   return msg;
 }
 
@@ -86,9 +86,9 @@ async function cabinet() {
 export const MCP_TOOLS: Tool[] = [
   {
     name: "get_profile",
-    title: "Профиль и распаковка",
+    title: "Профиль и память",
     description:
-      "Профиль автора в xReels: подписка, остаток бесплатных роликов, ниша, бриф, кодовое слово, время публикаций, очередь сборок и распаковка (ответы и профиль автора). Только чтение.",
+      "Профиль автора в xReels: подписка, остаток бесплатных роликов, ниша, бриф, кодовое слово, время публикаций, очередь сборок и память (ответы и профиль автора). Только чтение.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     args: empty,
     readOnly: true,
@@ -324,7 +324,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "generate_hooks",
     title: "Сгенерировать хуки",
     description:
-      "Генерирует хуки (заголовки на видео) под нишу и распаковку автора, без повторов с прошлыми. Хуки можно передать в start_reel_build. Ничего не публикует.",
+      "Генерирует хуки (заголовки на видео) под нишу и память автора, без повторов с прошлыми. Хуки можно передать в start_reel_build. Ничего не публикует.",
     inputSchema: {
       type: "object",
       properties: {
@@ -448,7 +448,7 @@ export function toolList(scopes: McpScopes = fullScopes(), actionsOn = false, fl
 }
 
 const INSTRUCTIONS =
-  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и распаковку (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков и сборка) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; генерация медиа и публикации пока выключены. Доступ ограничен правами ключа по разделам.";
+  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и память (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков и сборка) работают, если у ключа включён переключатель «Действия» и есть право записи на раздел; генерация медиа и публикации пока выключены. Доступ ограничен правами ключа по разделам.";
 
 async function callTool(scope: Scope, params: Record<string, unknown> | undefined): Promise<ToolResult | null> {
   const name = typeof params?.["name"] === "string" ? params["name"] : "";

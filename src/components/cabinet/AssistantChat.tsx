@@ -1044,7 +1044,7 @@ export function AssistantChat({
                     onOpen={() => onOpenSection?.("mcp")}
                   />
                 </div>
-                {/* Одна строка под полем ввода: тонкая иконка и серый текст, без рамки и заливки. «Пройти распаковку» стартует интервью здесь же, в чате. */}
+                {/* Одна строка под полем ввода: тонкая иконка и серый текст, без рамки и заливки. «Обновить память» стартует интервью здесь же, в чате. */}
                 <ul
                   className="flex w-full min-w-0 flex-col items-stretch text-left"
                   aria-label={S.chipsLabel}
@@ -1062,7 +1062,7 @@ export function AssistantChat({
                     </button>
                   </li>
                 </ul>
-                {/* Мягко ведём по порядку: сначала распаковка, потом подложки (1.338). Только пока распаковка не пройдена. */}
+                {/* Мягко ведём по порядку: сначала память, потом подложки (1.338). Только пока память не пройдена. */}
                 {oki && (
                   <p
                     className="w-full min-w-0 px-3 text-left text-[13px] leading-snug text-muted-foreground"
@@ -1155,7 +1155,7 @@ export function AssistantChat({
                   <div className={BOT_CARD}>
                     {oki.started
                       ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Цехе»: на них собираются ролики."
-                      : "Если захочешь, познакомимся: сначала распаковка - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Цехе». Так ролики получаются под тебя."}
+                      : "Если захочешь, познакомимся: сначала память - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Цехе». Так ролики получаются под тебя."}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-2 pl-10">
@@ -1165,7 +1165,7 @@ export function AssistantChat({
                     data-testid="assistant-oki-start"
                     className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
                   >
-                    {oki.started ? "Продолжить распаковку" : "Начать распаковку"}
+                    {oki.started ? "Продолжить заполнение памяти" : "Заполнить память"}
                   </button>
                   <button
                     type="button"
@@ -1281,14 +1281,14 @@ export function AssistantChat({
                 )}
               </div>
             ))}
-            {/* Распаковка в чате: вопросы OKI по одному, ответы в поле ввода ниже. */}
+            {/* Память в чате: вопросы OKI по одному, ответы в поле ввода ниже. */}
             <ChatUnpackFeed
               u={unpack}
               onFillInput={insertLine}
               onOpenSection={onOpenSection}
               onOpenSubscription={() => onOpenSection?.("subscription")}
             />
-            {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с распаковки» не показываем (1.237). */}
+            {/* Пока на экране приглашение OKI на память, подсказку «Давай начнём с памяти» не показываем (1.237). */}
             {hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
               <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
                 <div className="flex items-start justify-start gap-1">
@@ -1337,7 +1337,7 @@ export function AssistantChat({
                 </div>
               </div>
             )}
-            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
+            {/* Мягкое напоминание про подложки: память заполнена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
             {!empty && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
               <BackingsNudgeCard
                 onAdd={() => {
