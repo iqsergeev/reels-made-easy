@@ -61,12 +61,13 @@ import {
   OkiComposerDictation,
   OkiSpeakButton,
   OkiTalkButton,
+  useOkiVoiceCallState,
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
+import { OkiFace, type OkiFaceState } from "./OkiFace";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
-import { OKI_AVATAR } from "@/lib/author-unpack";
 import { NEW_CHAT_EVENT, SINCE_KEY } from "@/lib/chat-session";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
@@ -142,14 +143,7 @@ function ChatWorking({ label }: { label: string }) {
       aria-live="polite"
       data-testid="assistant-working"
     >
-      <img
-        src="/favicon.svg"
-        alt=""
-        width={28}
-        height={28}
-        aria-hidden="true"
-        className="chat-working-avatar size-7 shrink-0 rounded-full"
-      />
+      <OkiFace state="thinking" size={28} testId="assistant-working-face" />
       <span className="chat-working-text text-[16px] font-medium leading-none">{label}</span>
     </div>
   );
@@ -709,6 +703,10 @@ export function AssistantChat({
   /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
   const booting = !historyLoaded && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
+  const okiCallState = useOkiVoiceCallState();
+  // Лицо OKI в плашке и на старте: в разговоре - состояние голоса, иначе пока готовит ответ - точки, в покое - глаза.
+  const pillState: OkiFaceState =
+    okiCallState ?? (busy || unpack.busy !== null || turns.some((x) => x.pending) ? "thinking" : "idle");
   // Поле по центру - только на пустом чате (стартовый экран). Есть хоть одно сообщение - поле закреплено внизу,
   // лента прокручивается над ним и ничего не перекрывает (1.388: убран переезд в центр у верха ленты).
 
@@ -951,13 +949,11 @@ export function AssistantChat({
               className="chat-pill inline-flex min-h-10 max-w-[60%] items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[15px] font-medium"
               data-testid="assistant-pill"
             >
-              <img
-                src={OKI_AVATAR}
-                alt=""
-                width={32}
-                height={32}
-                aria-hidden="true"
-                className="size-8 shrink-0 rounded-full object-cover"
+              <OkiFace
+                state={pillState}
+                size={32}
+                testId="assistant-pill-face"
+                cut="var(--chat-capsule)"
               />
               <span className="min-w-0 truncate">OKI</span>
             </div>
@@ -1024,6 +1020,13 @@ export function AssistantChat({
                 data-testid="assistant-start"
                 className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
               >
+                {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
+                <OkiFace
+                  state={pillState}
+                  size={56}
+                  testId="assistant-start-face"
+                  className="-mb-1"
+                />
                 <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">
                   {S.title}
                 </h1>
@@ -1148,13 +1151,7 @@ export function AssistantChat({
             {oki && !oki.welcome && !unpack.active && (
               <div className="space-y-2" data-testid="assistant-oki">
                 <div className="flex min-w-0 items-end gap-2">
-                  <img
-                    src={OKI_AVATAR}
-                    alt="OKI"
-                    width={32}
-                    height={32}
-                    className="size-8 shrink-0 rounded-full border border-border object-cover"
-                  />
+                  <OkiFace state="idle" size={32} label="OKI" />
                   <div className={BOT_CARD}>
                     {oki.started
                       ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Цехе»: на них собираются ролики."
@@ -1470,13 +1467,7 @@ function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () 
   return (
     <div className="space-y-2" data-testid="assistant-backings-nudge">
       <div className="flex min-w-0 items-end gap-2">
-        <img
-          src={OKI_AVATAR}
-          alt="OKI"
-          width={32}
-          height={32}
-          className="size-8 shrink-0 rounded-full border border-border object-cover"
-        />
+        <OkiFace state="idle" size={32} label="OKI" />
         <div className={cn(bubble, "chat-bot-bubble min-w-0 text-foreground")}>
           {BACKINGS_NUDGE_RU.text}
         </div>
