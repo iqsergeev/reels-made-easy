@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowUp, Check, ChevronDown, Coins, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Coins, Settings2, Film, Image as ImageIcon, ImagePlus, Loader2, Mic, Plus, Search, Upload, UserRound, Volume2, VolumeX, X } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -26,6 +26,42 @@ import { uploadChatAttachment, storageRef } from "@/lib/chat-attachments";
 import { createGeneration, type GeneratedItem } from "@/lib/content.functions";
 
 const BANNER_KEY = "xreels:content-oki-banner-hidden";
+
+/**
+ * Телефон и планшет (уже lg): клавиатура должна подниматься только по тапу в поле ввода.
+ * Radix при открытии Popover/Dialog/Sheet ставит фокус на первый элемент внутри (поле «Поиск моделей»),
+ * а при закрытии возвращает фокус на кнопку-триггер или на то, что было в фокусе раньше (поле промпта).
+ * На сенсорном экране и то и другое может поднять клавиатуру, поэтому на мобиле гасим оба автофокуса.
+ */
+const MOBILE_FOCUS_QUERY = "(max-width: 1023px), (pointer: coarse)";
+
+function isMobileFocus(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(MOBILE_FOCUS_QUERY).matches;
+}
+
+function noMobileAutoFocus(e: Event) {
+  if (isMobileFocus()) e.preventDefault();
+}
+
+/** Тап по модели, чипу или слоту не должен оставлять фокус в поле промпта: иначе клавиатура остаётся открытой. */
+function blurPromptOnMobile() {
+  if (!isMobileFocus()) return;
+  const ae = document.activeElement;
+  if (ae instanceof HTMLElement && ae.matches("textarea, input:not([type=file])")) ae.blur();
+}
+
+function useIsMobileLayout(): boolean {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return mobile;
+}
 
 type SlotRef = { name: string; ref: string };
 
@@ -60,7 +96,13 @@ function Chip({ label, aria, children }: { label: string; aria: string; children
           {label}
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-64 p-1.5" onClick={(e) => {
+      <PopoverContent
+        side="top"
+        align="start"
+        className="w-64 p-1.5"
+        onOpenAutoFocus={noMobileAutoFocus}
+        onCloseAutoFocus={noMobileAutoFocus}
+        onClick={(e) => {
         if ((e.target as HTMLElement).closest("[data-close-chip]")) setOpen(false);
       }}>
         {children}
@@ -98,6 +140,8 @@ export function ContentGenerationPanel({
       return false;
     }
   });
+  const mobile = useIsMobileLayout();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [modelOpen, setModelOpen] = useState(false);
   const [modelQuery, setModelQuery] = useState("");
   const [modelTab, setModelTab] = useState<ContentModelGroup>(model.group);
@@ -114,6 +158,7 @@ export function ContentGenerationPanel({
     setSettings((s) => adaptSettings(s, next));
     setRefs((r) => Object.fromEntries(Object.entries(r).filter(([k]) => next.slots.includes(k as ContentSlot))));
     setModelOpen(false);
+    blurPromptOnMobile();
   };
 
   const set = (patch: Partial<GenerationSettings>) => setSettings((s) => ({ ...s, ...patch }));
@@ -178,29 +223,45 @@ export function ContentGenerationPanel({
   ).filter((it) => it.url);
 
   return (
-    <div className="pointer-events-none sticky bottom-0 z-30 mt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]" data-testid="content-panel">
-      <div className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-border bg-card/95 p-2.5 shadow-lg backdrop-blur" role="region" aria-label={c.panelAria}>
+    <div
+      className="pointer-events-none sticky bottom-0 z-30 mt-4 w-full min-w-0 pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:-mx-4 max-lg:w-[calc(100%+2rem)] max-lg:pb-0 sm:max-lg:-mx-6 sm:max-lg:w-[calc(100%+3rem)]"
+      data-testid="content-panel"
+    >
+      <div
+        className="pointer-events-auto mx-auto w-full max-w-[760px] rounded-3xl border border-border bg-card/95 p-2.5 shadow-lg backdrop-blur max-lg:max-w-none max-lg:rounded-b-none max-lg:rounded-t-[24px] max-lg:border-x-0 max-lg:border-b-0 max-lg:bg-[#202024]/95 max-lg:text-white max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pt-3"
+        role="region"
+        aria-label={c.panelAria}
+      >
         {!bannerHidden && (
-          <div className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px]">
-            <span className="min-w-0 flex-1 truncate font-semibold">{c.banner}</span>
-            <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2">
+          <div className="mb-2 flex min-w-0 items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-[13px] max-lg:-mx-4 max-lg:-mt-3 max-lg:mb-3 max-lg:gap-2 max-lg:rounded-none max-lg:border-b max-lg:border-white/[0.08] max-lg:bg-transparent max-lg:px-4 max-lg:pb-2.5 max-lg:pt-2 max-lg:text-white/60">
+            <span className="min-w-0 flex-1 truncate font-semibold max-lg:font-normal">{c.banner}</span>
+            <button type="button" onClick={onOpenChat} className="shrink-0 cursor-pointer font-semibold underline underline-offset-2 max-lg:text-white">
               {c.bannerLink}
             </button>
-            <button type="button" onClick={hideBanner} className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
-              {c.bannerHide}
+            <button type="button" onClick={hideBanner} aria-label={c.bannerHide} className="shrink-0 cursor-pointer text-muted-foreground hover:text-foreground">
+              <span className="max-lg:hidden">{c.bannerHide}</span>
+              <X className="hidden size-3 max-lg:block" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
+        <div className="flex min-w-0 gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] max-lg:mb-1 max-lg:gap-2 max-lg:pb-2">
           {model.slots.map((s) => {
             const Icon = slotIcon(s);
             const v = refs[s];
             return v ? (
-              <span key={s} className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold">
-                <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 truncate">{v.name}</span>
-                <button type="button" aria-label={c.removeRef} className="shrink-0 cursor-pointer" onClick={() => setRefs((r) => ({ ...r, [s]: undefined }))}>
+              <span
+                key={s}
+                className="inline-flex h-9 max-w-[180px] shrink-0 items-center gap-1 rounded-xl border border-foreground/40 bg-background px-2 text-[12px] font-semibold max-lg:relative max-lg:size-32 max-lg:max-w-none max-lg:flex-col max-lg:justify-center max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-white/[0.06] max-lg:px-2 max-lg:text-center max-lg:text-[11px] max-lg:font-normal"
+              >
+                <Icon className="size-3.5 shrink-0 max-lg:size-5" aria-hidden="true" />
+                <span className="min-w-0 truncate max-lg:max-w-full">{v.name}</span>
+                <button
+                  type="button"
+                  aria-label={c.removeRef}
+                  className="shrink-0 cursor-pointer max-lg:absolute max-lg:right-1.5 max-lg:top-1.5 max-lg:inline-flex max-lg:size-6 max-lg:items-center max-lg:justify-center max-lg:rounded-full max-lg:bg-black/60"
+                  onClick={() => setRefs((r) => ({ ...r, [s]: undefined }))}
+                >
                   <X className="size-3.5" aria-hidden="true" />
                 </button>
               </span>
@@ -208,11 +269,17 @@ export function ContentGenerationPanel({
               <button
                 key={s}
                 type="button"
-                onClick={() => setSlotOpen(s)}
-                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+                onPointerDown={blurPromptOnMobile}
+                onClick={() => {
+                  blurPromptOnMobile();
+                  setSlotOpen(s);
+                }}
+                className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-dashed border-border px-2.5 text-[12px] font-semibold text-muted-foreground hover:border-foreground/40 hover:text-foreground max-lg:size-32 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:rounded-[8px] max-lg:border-0 max-lg:bg-white/[0.06] max-lg:p-1.5 max-lg:text-[11px] max-lg:font-normal max-lg:text-white/70"
                 data-testid={`content-slot-${s}`}
               >
-                <Plus className="size-3.5" aria-hidden="true" /> {c.slots[s]}
+                <Plus className="size-3.5 max-lg:hidden" aria-hidden="true" />
+                <Icon className="hidden size-5 max-lg:block" aria-hidden="true" />
+                <span className="max-lg:max-w-full max-lg:truncate">{c.slots[s]}</span>
               </button>
             );
           })}
@@ -229,21 +296,55 @@ export function ContentGenerationPanel({
           }}
           placeholder={placeholder}
           rows={2}
-          className="mt-1 block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground"
+          className="mt-1 block w-full min-w-0 resize-none bg-transparent px-1.5 py-1 text-[16px] leading-snug outline-none placeholder:text-muted-foreground max-lg:mt-0 max-lg:placeholder:text-white/50 max-lg:min-h-12 max-lg:px-0 max-lg:py-0 max-lg:leading-6"
           data-testid="content-prompt"
         />
 
-        <div className="mt-1 flex min-w-0 items-center gap-1.5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
-            <Popover open={modelOpen} onOpenChange={(o) => { setModelOpen(o); if (o) { setModelTab(model.group); setModelQuery(""); } }}>
+        <div className="mt-1 flex min-w-0 items-center gap-1.5 max-lg:mt-2 max-lg:gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] max-lg:gap-2">
+            <Popover
+              open={modelOpen && !mobile}
+              onOpenChange={(o) => {
+                setModelOpen(o);
+                if (o) {
+                  setModelTab(model.group);
+                  setModelQuery("");
+                }
+              }}
+            >
               <PopoverTrigger asChild>
-                <button type="button" className={cn(chipClass, "bg-foreground text-background hover:border-foreground")} aria-label={`${c.modelAria}: ${model.name}`} data-testid="content-model">
-                  <ModelIcon className="size-3.5" aria-hidden="true" />
+                <button
+                  type="button"
+                  onPointerDown={blurPromptOnMobile}
+                  onClick={() => {
+                    blurPromptOnMobile();
+                    if (mobile) {
+                      setModelTab(model.group);
+                      setModelQuery("");
+                      setModelOpen(true);
+                    }
+                  }}
+                  className={cn(
+                    chipClass,
+                    "bg-foreground text-background hover:border-foreground",
+                    "max-lg:h-8 max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-white/20 max-lg:bg-transparent max-lg:px-3 max-lg:text-[14px] max-lg:font-medium max-lg:text-white",
+                  )}
+                  aria-label={`${c.modelAria}: ${model.name}`}
+                  aria-haspopup="dialog"
+                  data-testid="content-model"
+                >
+                  <ModelIcon className="size-3.5 max-lg:size-[18px]" aria-hidden="true" />
                   {model.name}
-                  <ChevronDown className="size-3.5" aria-hidden="true" />
+                  <ChevronDown className="size-3.5 max-lg:hidden" aria-hidden="true" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent side="top" align="start" className="w-[min(340px,calc(100vw-1.5rem))] p-2">
+              <PopoverContent
+                side="top"
+                align="start"
+                className="w-[min(340px,calc(100vw-1.5rem))] p-2"
+                onOpenAutoFocus={noMobileAutoFocus}
+                onCloseAutoFocus={noMobileAutoFocus}
+              >
                 <label className="flex items-center gap-2 rounded-lg border border-border px-2.5">
                   <Search className="size-4 text-muted-foreground" aria-hidden="true" />
                   <input
@@ -298,6 +399,8 @@ export function ContentGenerationPanel({
               </PopoverContent>
             </Popover>
 
+            {/* На телефоне настройки собраны в одну кнопку-шестерёнку (как в мобильной студии), на компьютере - чипы. */}
+            <div className="contents max-lg:hidden" data-testid="content-chips-desktop">
             {model.group === "image" && (
               <>
                 {model.quality && (
@@ -397,28 +500,54 @@ export function ContentGenerationPanel({
                 <span className={cn(chipClass, "cursor-default")}>1080p</span>
               </>
             )}
+            </div>
+            {model.group !== "avatar" && (
+              <button
+                type="button"
+                onPointerDown={blurPromptOnMobile}
+                onClick={() => {
+                  blurPromptOnMobile();
+                  setSettingsOpen(true);
+                }}
+                aria-label={c.settingsAria}
+                aria-haspopup="dialog"
+                className={cn(
+                  "hidden size-8 shrink-0 cursor-pointer items-center justify-center rounded-[8px] border text-foreground max-lg:inline-flex max-lg:text-white",
+                  settingsOpen ? "border-white/30 bg-white/10" : "border-white/20",
+                )}
+                data-testid="content-settings-mobile"
+              >
+                <Settings2 className="size-[18px]" aria-hidden="true" />
+              </button>
+            )}
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground" title={c.costHint} aria-label={c.costAria(cost)} data-testid="content-cost">
-            <Coins className="size-3.5" aria-hidden="true" /> {cost}
-          </span>
-          <button
-            type="button"
-            onClick={() => void submit()}
-            disabled={!canGenerate}
-            aria-label={c.generate}
-            title={model.later ? c.avatarLater : c.generate}
-            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
-            data-testid="content-generate"
-          >
-            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4" aria-hidden="true" />}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5 max-lg:ml-auto max-lg:h-8 max-lg:gap-0 max-lg:rounded-full max-lg:bg-white/[0.08]">
+            <span className="inline-flex shrink-0 items-center gap-1 text-[13px] font-semibold text-muted-foreground max-lg:h-8 max-lg:gap-1 max-lg:pl-3 max-lg:pr-2 max-lg:text-[12px] max-lg:text-white" title={c.costHint} aria-label={c.costAria(cost)} data-testid="content-cost">
+              <Coins className="size-3.5" aria-hidden="true" /> {cost}
+            </span>
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={!canGenerate}
+              aria-label={c.generate}
+              title={model.later ? c.avatarLater : c.generate}
+              className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-foreground text-background transition-opacity disabled:cursor-not-allowed disabled:opacity-35 max-lg:size-8 max-lg:bg-[#2f6fed] max-lg:text-white max-lg:disabled:bg-white/20 max-lg:disabled:text-white/50 max-lg:disabled:opacity-100"
+              data-testid="content-generate"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowUp className="size-4 max-lg:size-[18px]" aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         {model.later && <p className="mt-1.5 px-1.5 text-[12px] text-muted-foreground">{c.avatarLater}</p>}
       </div>
 
       <Dialog open={slotOpen !== null} onOpenChange={(o) => !o && setSlotOpen(null)}>
-        <DialogContent className="max-w-[calc(100vw-2rem)] rounded-2xl sm:max-w-[440px]">
+        <DialogContent
+          className="max-w-[calc(100vw-2rem)] rounded-2xl sm:max-w-[440px]"
+          onOpenAutoFocus={noMobileAutoFocus}
+          onCloseAutoFocus={noMobileAutoFocus}
+        >
           <DialogTitle>{slotOpen ? c.slotTitle[slotOpen] : ""}</DialogTitle>
           <DialogDescription>{c.slotLead}</DialogDescription>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -459,7 +588,13 @@ export function ContentGenerationPanel({
       </Dialog>
 
       <Sheet open={pickOpen} onOpenChange={setPickOpen}>
-        <SheetContent side="bottom" className="max-h-[80dvh] overflow-y-auto rounded-t-3xl px-4 pb-6 pt-4" aria-describedby={undefined}>
+        <SheetContent
+          side="bottom"
+          className="max-h-[80dvh] overflow-y-auto rounded-t-3xl px-4 pb-6 pt-4"
+          aria-describedby={undefined}
+          onOpenAutoFocus={noMobileAutoFocus}
+          onCloseAutoFocus={noMobileAutoFocus}
+        >
           <SheetTitle className="text-[16px] font-semibold">{c.pickTitle}</SheetTitle>
           <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
             {(["all", "images", "series", "carousels"] as const).map((f) => (
@@ -495,6 +630,247 @@ export function ContentGenerationPanel({
           )}
         </SheetContent>
       </Sheet>
+
+      {/* Телефон: «Выбор модели» - нижняя шторка во всю ширину (поиск, вкладки, строки с иконкой). */}
+      <Sheet open={modelOpen && mobile} onOpenChange={setModelOpen}>
+        <SheetContent
+          side="bottom"
+          className="flex max-h-[calc(100dvh-5rem)] flex-col gap-0 overflow-hidden rounded-t-[16px] border-border bg-[#1e1e1e] px-0 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 text-white [&>button]:hidden"
+          aria-describedby={undefined}
+          onOpenAutoFocus={noMobileAutoFocus}
+          onCloseAutoFocus={noMobileAutoFocus}
+          data-testid="content-model-sheet"
+        >
+          <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30" aria-hidden="true" />
+          <SheetTitle className="mt-3 px-4 text-center text-[16px] font-semibold leading-6 text-white">{c.pickModelTitle}</SheetTitle>
+          <div className="mt-3 shrink-0 px-3 pt-2">
+            <label className="flex h-8 items-center gap-2 rounded-[8px] bg-white/[0.05] px-2.5">
+              <Search className="size-4 shrink-0 text-white/60" aria-hidden="true" />
+              <input
+                value={modelQuery}
+                onChange={(e) => setModelQuery(e.target.value)}
+                placeholder={c.modelSearch}
+                aria-label={c.modelSearch}
+                className="h-5 min-w-0 flex-1 bg-transparent text-[16px] outline-none"
+                data-testid="content-model-search"
+              />
+            </label>
+            {!modelQuery.trim() && (
+              <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-[12px] bg-white/[0.06] p-1" role="tablist">
+                {(["image", "video", "avatar"] as const).map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    role="tab"
+                    aria-selected={modelTab === g}
+                    onClick={() => setModelTab(g)}
+                    className={cn(
+                      "h-8 cursor-pointer rounded-[8px] text-[13px] font-medium",
+                      modelTab === g ? "bg-white text-[#111]" : "text-white/60",
+                    )}
+                  >
+                    {c.modelTabs[g]}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-2 pb-2" data-testid="content-model-sheet-list">
+            {models.length === 0 ? (
+              <p className="p-3 text-[13px] text-white/60">{c.modelNone}</p>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                {models.map((m) => {
+                  const Icon = groupIcon(m.group);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => pickModel(m.id)}
+                      className={cn("flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2 text-left", m.id === model.id && "bg-white/10")}
+                      data-testid={`content-model-option-${m.id}`}
+                    >
+                      <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-white/[0.06]">
+                        <Icon className="size-[22px]" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-medium leading-[17px]">
+                          {m.name}
+                          {m.later ? (
+                            <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-white/60">{c.laterBadge}</span>
+                          ) : null}
+                        </span>
+                        <span className="mt-[3px] block text-[12px] leading-[16px] text-white/60">{c.modelDesc[m.id]}</span>
+                      </span>
+                      {m.id === model.id ? <Check className="size-4 shrink-0 text-[#5b9bff]" aria-hidden="true" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* Телефон: «Настройки» - шторка с разделами: соотношение сторон, размер, количество (у видео - длительность, качество, звук). */}
+      <Sheet open={settingsOpen && mobile} onOpenChange={setSettingsOpen}>
+        <SheetContent
+          side="bottom"
+          className="flex max-h-[calc(100dvh-5rem)] flex-col gap-0 overflow-hidden rounded-t-[16px] border-border bg-[#1e1e1e] px-0 pb-[max(1rem,env(safe-area-inset-bottom))] pt-1 text-white [&>button]:hidden"
+          aria-describedby={undefined}
+          onOpenAutoFocus={noMobileAutoFocus}
+          onCloseAutoFocus={noMobileAutoFocus}
+          data-testid="content-settings-sheet"
+        >
+          <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-white/30" aria-hidden="true" />
+          <SheetTitle className="mt-3 px-4 text-center text-[16px] font-semibold leading-6 text-white">{c.settingsTitle}</SheetTitle>
+          <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+            {model.group === "image" && (
+              <>
+                <SettingsSection label={c.aspectSection}>
+                  {IMAGE_ASPECTS.map((a) => (
+                    <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} label={undefined} hint={c.aspectHints[a]} aspect={a} />
+                  ))}
+                </SettingsSection>
+                {model.quality && (
+                  <SettingsSection label={c.qualitySection}>
+                    {IMAGE_QUALITIES.map((q) => (
+                      <SettingsRow key={q} active={settings.quality === q} onClick={() => set({ quality: q })} title={c.qualities[q]} hint={c.qualityHints[q]} />
+                    ))}
+                  </SettingsSection>
+                )}
+                <SettingsSection label={c.sizeSection}>
+                  {(model.sizes ?? []).map((sz) => (
+                    <SettingsRow key={sz} active={settings.size === sz} onClick={() => set({ size: sz })} title={sz} />
+                  ))}
+                </SettingsSection>
+                <SettingsSection label={c.countSection} last>
+                  <div className="grid grid-cols-4 gap-1.5 py-1">
+                    {COUNT_OPTIONS.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={settings.count === n}
+                        onClick={() => set({ count: n })}
+                        className={cn(
+                          "h-9 cursor-pointer rounded-[8px] border text-[14px] font-medium",
+                          settings.count === n ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/60",
+                        )}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </SettingsSection>
+              </>
+            )}
+            {model.group === "video" && model.duration && (
+              <>
+                <SettingsSection label={c.aspectSection}>
+                  {VIDEO_ASPECTS.map((a) => (
+                    <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} aspect={a} />
+                  ))}
+                </SettingsSection>
+                <SettingsSection label={c.durationSection}>
+                  <div className="px-1 py-2">
+                    <div className="mb-2 text-[14px] font-medium">{c.seconds(settings.duration)}</div>
+                    <input
+                      type="range"
+                      min={model.duration.min}
+                      max={model.duration.max}
+                      step={1}
+                      value={settings.duration}
+                      onChange={(e) => set({ duration: Number(e.target.value) })}
+                      aria-label={c.duration}
+                      className="w-full accent-[#2f6fed]"
+                    />
+                    <div className="mt-1 flex justify-between text-[12px] text-white/60">
+                      <span>{c.seconds(model.duration.min)}</span>
+                      <span>{c.seconds(model.duration.max)}</span>
+                    </div>
+                  </div>
+                </SettingsSection>
+                <SettingsSection label={c.qualitySection}>
+                  {VIDEO_QUALITIES.map((q) => (
+                    <SettingsRow key={q} active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
+                  ))}
+                </SettingsSection>
+                <SettingsSection label={c.soundSection} last>
+                  <div className="grid grid-cols-2 gap-1.5 py-1">
+                    {[true, false].map((on) => (
+                      <button
+                        key={String(on)}
+                        type="button"
+                        aria-pressed={settings.sound === on}
+                        onClick={() => set({ sound: on })}
+                        className={cn(
+                          "inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[14px] font-medium",
+                          settings.sound === on ? "border-white/30 bg-white/10 text-white" : "border-white/10 text-white/60",
+                        )}
+                      >
+                        {on ? <Volume2 className="size-4" aria-hidden="true" /> : <VolumeX className="size-4" aria-hidden="true" />}
+                        {on ? c.soundOn : c.soundOff}
+                      </button>
+                    ))}
+                  </div>
+                </SettingsSection>
+              </>
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+const sheetSectionLabel = "px-2 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wide text-white/60";
+
+function SettingsSection({ label, last, children }: { label: string; last?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cn("px-4 pb-3", !last && "mb-3 border-b border-white/[0.08]")}>
+      <div className={sheetSectionLabel}>{label}</div>
+      <div className="flex flex-col gap-1">{children}</div>
+    </div>
+  );
+}
+
+/** Строка настройки: маленькая иконка пропорции, значение, подсказка. Выбранная - светлее и с синей галочкой. */
+function SettingsRow({
+  active,
+  onClick,
+  title,
+  hint,
+  aspect,
+}: {
+  active: boolean;
+  onClick: () => void;
+  title: string;
+  label?: string | undefined;
+  hint?: string | undefined;
+  aspect?: string | undefined;
+}) {
+  const m = aspect ? /^(\d+):(\d+)$/.exec(aspect) : null;
+  const w = m ? Number(m[1]) : 1;
+  const h = m ? Number(m[2]) : 1;
+  const iw = w >= h ? 16 : Math.round((16 * w) / h);
+  const ih = h >= w ? 16 : Math.round((16 * h) / w);
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn("flex min-h-[52px] w-full cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-2 text-left", active ? "bg-white/10" : "hover:bg-white/[0.05]")}
+    >
+      {aspect ? (
+        <span className="inline-flex size-[18px] shrink-0 items-center justify-center" aria-hidden="true">
+          <span className="block rounded-[2px] border-[1.5px] border-white/60" style={{ width: iw, height: ih }} />
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium leading-[20px]">{title}</span>
+        {hint ? <span className="block text-[11px] leading-[15px] text-white/60">{hint}</span> : null}
+      </span>
+      {active ? <Check className="size-4 shrink-0 text-[#5b9bff]" aria-hidden="true" /> : null}
+    </button>
   );
 }
