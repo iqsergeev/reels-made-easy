@@ -117,7 +117,31 @@ export async function answerHelp(
   // Серверная заглушка: проверка подписки и ключа ИИ ДО любого обращения к модели (экономит токены).
   const blocked = await (await import("./oki-gate.server")).checkOkiAccess(userId);
   if (blocked) return { ok: false, error: okiBlockText(blocked, questionLang(data.question)), blocked };
-  if (data.voice) return answerHelpVoice(data, userId);
+  const res = data.voice ? await answerHelpVoice(data, userId) : await answerHelpPaid(data, userId);
+  // Память: после ответа - фоном достать факты о человеке из его сообщения (только платным, проверка внутри).
+  if (res.ok) rememberLater(userId, data.question, data.voice ? "voice" : "chat");
+  return res;
+}
+
+function rememberLater(userId: string, message: string, source: "chat" | "voice"): void {
+  void import("./oki-memory.server")
+    .then((m) => m.rememberFromMessage(userId, message, source))
+    .catch(() => {});
+}
+
+/** Сжатая память OKI для промпта; не дольше ms, чтобы ответ не ждал базу. */
+async function okiMemory(userId: string, ms: number): Promise<string | null> {
+  try {
+    return await (await import("./oki-memory.server")).memoryBlockWithin(userId, ms);
+  } catch {
+    return null;
+  }
+}
+
+async function answerHelpPaid(
+  data: { question: string; context: z.infer<typeof contextSchema>; voice?: boolean | undefined; model?: string | undefined },
+  userId: string,
+): Promise<{ ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string; blocked?: OkiBlock }> {
   const context = { userId };
   {
     // «Кто тебя создал?», «На какой модели ты работаешь?» - всегда один ответ, без ИИ и без названий моделей.
@@ -140,7 +164,11 @@ export async function answerHelp(
     let classified: Awaited<ReturnType<typeof classifyHelp>>;
     // Тариф и профиль человека: OKI честно и лично отвечает про платную версию, платным ничего не продаёт (oki-sales.ts).
     const sales = await import("./oki-sales.server");
-    const [facts, salesCtx] = await Promise.all([loadFacts(context.userId), sales.loadSalesContext(context.userId)]);
+    const [facts, salesCtx, memory] = await Promise.all([
+      loadFacts(context.userId),
+      sales.loadSalesContext(context.userId),
+      okiMemory(context.userId, 1500),
+    ]);
     if (isPlanQuestion(data.question)) {
       const lang = /[а-яё]/i.test(data.question) ? "ru" : "en";
       const text = await sales.answerPlanQuestion(data.question, salesCtx, lang, data.model);
@@ -154,6 +182,7 @@ export async function answerHelp(
           [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null,
           data.model,
           context.userId,
+          memory,
         ),
         CLASSIFY_TIMEOUT_MS,
       );
@@ -241,6 +270,8 @@ async function withTask(userId: string, text: string): Promise<string> {
 type HelpResult = { ok: true; intent: "hooks" | "help"; answer: HelpAnswer } | { ok: false; error: string };
 
 async function voiceInstructions(userId: string): Promise<string> {
+  // Память берём из кэша или ждём совсем недолго: голос должен начать отвечать сразу.
+  const memoryP = okiMemory(userId, 600);
   const cached = peekCachedFacts(userId);
   const facts = cached ? await cached : null;
   if (!facts) {
@@ -254,7 +285,7 @@ async function voiceInstructions(userId: string): Promise<string> {
     const { nextStep } = await import("./next-step");
     next = nextStep(facts)?.text ?? null;
   }
-  return voiceGuideRu(state, next);
+  return voiceGuideRu(state, next, await memoryP);
 }
 
 function finalizeVoiceText(question: string, raw: string): string {
@@ -308,6 +339,14 @@ export async function streamAnswerHelpVoice(
   if (blockedVoice) {
     emit({ type: "done", ok: false, error: okiBlockText(blockedVoice, questionLang(data.question)), blocked: blockedVoice });
     return;
+  }
+  {
+    // Память: после готового ответа - фоном достать факты из сказанного (только платным, проверка внутри).
+    const outer = emit;
+    emit = (ev) => {
+      outer(ev);
+      if (ev.type === "done" && ev.ok) rememberLater(userId, data.question, "voice");
+    };
   }
   const { firstReadySentence } = await import("./oki-voice");
   const { createServerStageTimer } = await import("./oki-latency");

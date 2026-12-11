@@ -80,6 +80,8 @@ export async function classifyHelp(
   accountState?: string | null,
   modelChoice?: string | null,
   userId?: string | null,
+  /** Долгосрочная память OKI о человеке (oki-memory.ts), уже сжатая. */
+  memory?: string | null,
 ): Promise<{
   intent: HelpIntent;
   day: string | null;
@@ -96,6 +98,7 @@ export async function classifyHelp(
           `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`,
         ]
       : []),
+    ...(memory ? [memory] : []),
     "Классифицируй вопрос. intent=schedule - какие ролики запланированы на день или период; published - что уже вышло; library - сколько роликов в библиотеке или архиве; hooks - просит новые хуки; help - как пользоваться кабинетом или другой вопрос без запроса списка роликов.",
     "Если intent=help, напиши короткий ответ в поле answer (на «ты», короткое тире). Если направляешь в раздел меню, вставь ссылку [Название](cabinet:id) только когда это уместно по запросу, без перечня всех разделов. Если нужны данные из базы (список роликов), answer оставь null - список подставит сервер, не выдумывай ролики.",
   ].join("\n");
@@ -169,7 +172,7 @@ function reelWord(n: number): string {
 }
 
 /** Короткий промпт для голосового ответа: без полного гида кабинета, чтобы модель начала писать раньше. */
-export function voiceGuideRu(accountState?: string | null, nextTask?: string | null): string {
+export function voiceGuideRu(accountState?: string | null, nextTask?: string | null, memory?: string | null): string {
   return [
     "Ты OKI, помощник кабинета xReels. Отвечай как вслух: 1-2 коротких предложения, на «ты», только короткое тире.",
     "Первое предложение - сразу ответ по делу, короткое (до 12 слов), законченное и полезное само по себе: его сразу озвучат.",
@@ -181,6 +184,7 @@ export function voiceGuideRu(accountState?: string | null, nextTask?: string | n
     accountState
       ? `Состояние аккаунта сейчас: ${accountState}. Опирайся на него, когда советуешь, что делать дальше, но не перечисляй эти цифры без запроса.`
       : "",
+    memory ?? "",
     nextTask
       ? `В конце одной короткой фразой назови следующее конкретное действие: ${nextTask}`
       : "",
