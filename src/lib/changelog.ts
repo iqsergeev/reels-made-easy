@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.399",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Телефон: панель генерации в «Моём контенте» стоит вплотную к низу экрана и когда роликов мало или ещё нет"],
+      en: ["Phone: the generation panel in My content sits flush with the bottom of the screen even when there are few or no reels"],
+    },
+  },
+  {
     version: "1.398",
     date: "2026-12-11",
     bullets: {
