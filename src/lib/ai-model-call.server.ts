@@ -45,7 +45,26 @@ export async function callAiModelText(p: {
   json?: JsonSchema;
   maxOutputTokens?: number;
   signal?: AbortSignal;
+  /** Чей запрос: при ключе OKI_XAI_API_KEY обёртка сама проверяет платную подписку перед вызовом. */
+  userId?: string | null | undefined;
+  /** Метка для лога токенов (без текста). */
+  kind?: string;
 }): Promise<string> {
+  const ai = await import("./ai-client.server");
+  if (ai.xaiConfigured()) {
+    const text = await ai.xaiChatText({
+      userId: p.userId,
+      kind: p.kind ?? "chat",
+      messages: [
+        { role: "system", content: p.instructions },
+        { role: "user", content: p.input },
+      ],
+      json: p.json,
+      maxTokens: p.maxOutputTokens,
+      signal: p.signal,
+    });
+    return p.json ? stripJsonFence(text) : text;
+  }
   const gw = await import("@lovable.dev/ai-gateway");
   const options = p.signal ? { signal: p.signal } : undefined;
   if (p.call.surface === "chat") {

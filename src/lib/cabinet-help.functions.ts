@@ -153,6 +153,7 @@ export async function answerHelp(
           data.context as HelpContext,
           [facts ? stateLine(facts) : "", sales.salesStateLine(salesCtx)].filter(Boolean).join(". ") || null,
           data.model,
+          context.userId,
         ),
         CLASSIFY_TIMEOUT_MS,
       );
@@ -280,7 +281,7 @@ async function answerHelpVoice(
   try {
     const instructions = await voiceInstructions(userId);
     const started = Date.now();
-    const raw = await generateVoiceHelpText(data.question, instructions);
+    const raw = await generateVoiceHelpText(data.question, instructions, userId);
     console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice", ms: Date.now() - started, chars: raw.length }));
     const text = finalizeVoiceText(data.question, raw);
     return { ok: true, intent: "help", answer: { kind: "text", text } };
@@ -365,7 +366,7 @@ export async function streamAnswerHelpVoice(
         emit({ type: "sentence", text: sanitizeDashes(first) });
         console.info("[oki-voice]", JSON.stringify({ stage: "llm-first-sentence", ms: Date.now() - started, chars: first.length }));
       }
-    });
+    }, userId);
     console.info("[oki-voice]", JSON.stringify({ stage: "llm", mode: "voice-stream", ms: Date.now() - started, chars: raw.length }));
     const text = finalizeVoiceText(data.question, raw || fallbackHelpText(data.question));
     if (!sentFirst) emit({ type: "sentence", text });

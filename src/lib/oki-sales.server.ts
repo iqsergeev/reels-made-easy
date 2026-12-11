@@ -110,6 +110,8 @@ export async function answerPlanQuestion(
     ].join("\n");
     const raw = await callAiModelText({
       call: resolveGatewayCall(modelChoice, question),
+      userId: c.userId || null,
+      kind: "chat-plan",
       instructions,
       input: question,
       json: {

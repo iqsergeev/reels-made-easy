@@ -1,6 +1,6 @@
 import { askCabinetHelp } from "@/lib/cabinet-help.functions";
 import type { HelpAnswer } from "@/lib/cabinet-help";
-import type { OkiBlock } from "@/lib/oki-gate";
+import { okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { firstReadySentence, isUsableUtterance } from "./oki-voice";
 import { authHeaders, getOkiVoiceEpoch, markOkiAutoplayToken, speakOkiText, trackOkiAbort } from "./oki-voice-client";
 import { okiLatencyMark, okiLatencyServer } from "./oki-latency";
@@ -42,10 +42,18 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
       data: { question: args.question, context: args.context as never, turn: args.turn, ...(args.model ? { model: args.model } : {}) },
     });
   }
+  // Заглушка (нет подписки или настройка не завершена): ответа модели нет, но OKI произносит текст карточки, а не молчит.
+  const sayBlocked = (res: HelpRes): HelpRes => {
+    if (speak && !res.ok && res.blocked && !cancelled()) {
+      if (args.autoPlayToken) markOkiAutoplayToken(args.autoPlayToken);
+      void speakOkiText(okiBlockText(res.blocked, /[а-яё]/i.test(args.question) || !/[a-z]/i.test(args.question) ? "ru" : "en"), undefined, { epoch });
+    }
+    return res;
+  };
   try {
     const streamed = await streamVoiceHelp(args, speak, epoch);
     if (cancelled()) return { ok: false, error: "cancelled" };
-    if (streamed) return streamed;
+    if (streamed) return sayBlocked(streamed);
   } catch {
     /* ниже запасной путь */
   }
@@ -58,7 +66,7 @@ export async function askCabinetHelpMaybeVoice(args: AskArgs): Promise<HelpRes> 
     markOkiAutoplayToken(args.autoPlayToken);
     void speakOkiText(res.answer.text, undefined, { epoch });
   }
-  return res;
+  return sayBlocked(res);
 }
 
 async function streamVoiceHelp(args: AskArgs, speak: boolean, epoch: number): Promise<HelpRes | null> {
