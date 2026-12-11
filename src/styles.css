@@ -429,12 +429,14 @@ html[data-landing] {
 .cinematic-hero .hero-start-btn:hover {
   opacity: 0.9;
 }
+/* Первый блок выровнен по центру на телефоне и на десктопе: заголовок, подзаголовок, переключатель, тексты и кнопка. */
 .cinematic-hero .hero-copy {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
+  align-items: center;
+  text-align: center;
 }
+.cinematic-hero .hero-copy p { text-align: center; }
 .cinematic-hero .hero-autopilot { display: contents; }
 .cinematic-hero h1 {
   font-size: clamp(4.75rem, 26vw, 7rem);
@@ -451,7 +453,7 @@ html[data-landing] {
   letter-spacing: -0.01em;
   color: var(--foreground);
 }
-.cinematic-hero .hero-cta { justify-content: flex-start; }
+.cinematic-hero .hero-cta { justify-content: center; }
 .cinematic-hero .eyebrow { display: none; }
 @media (max-width: 639px) {
   /* Один блок - один экран: высота вьюпорта, текст и кнопка под шапкой. Плавающей кнопки на первом экране нет. */
@@ -474,7 +476,7 @@ html[data-landing] {
 }
 @media (min-width: 640px) {
   .cinematic-hero .hero-copy { max-width: 34rem; }
-  .cinematic-hero .hero-inner { align-items: flex-start; }
+  .cinematic-hero .hero-inner { align-items: center; }
   .cinematic-hero .hero-cta { margin-top: 1.75rem; }
   .cinematic-hero h1 { font-size: clamp(6rem, 13vw, 8rem); }
   .cinematic-hero .hero-sub { max-width: none; font-size: 2rem; margin-top: 0.75rem; }
