@@ -2471,6 +2471,28 @@ export const ru = {
       heygen: { role: "Аватар", text: "Говорящий аватар в кадре, без съёмки." },
     },
   },
+  credits: {
+    row: "ИИ-лимит",
+    rowAria: (left: string, total: string) => `ИИ-лимит: осталось ${left} из ${total} кредитов. Открыть баланс`,
+    title: "Баланс кредитов",
+    lead: "Твои кредиты на этот месяц. Они тратятся на генерации и ответы OKI.",
+    left: "осталось",
+    of: "из",
+    unit: "кредитов",
+    used: (p: number) => `Израсходовано ${p}%`,
+    renews: (date: string) => `Обновится ${date}`,
+    enough: "Хватит примерно на",
+    actions: {
+      carousel: "Карусели",
+      video: "Видео",
+      analysis: "Разборы профиля",
+      okiAnswer: "Ответы OKI",
+    },
+    per: (n: string) => `${n} за штуку`,
+    cta: "Подробнее о подписке",
+    loadError: "Не получилось загрузить баланс. Попробуй ещё раз позже.",
+    loading: "Загружаю баланс",
+  },
 };
 
 export type CabinetDict = typeof ru;

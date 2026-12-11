@@ -38,6 +38,7 @@ import {
   Wand2, Sparkles, Plug, X
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
+import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
 import { holdBoot, releaseBoot } from "@/lib/boot-loader";
 import { InviteFriendButton, ReferralScreen } from "@/components/cabinet/ReferralScreen";
 import { OPEN_PLAN_EVENT } from "@/lib/plan-limit";
@@ -2738,6 +2739,8 @@ function CabinetPage() {
                             onClick={cabinetClosed ? openExpressUnpack : openReferral}
                           />
                         ) : null}
+                        {/* «ИИ-лимит»: баланс кредитов этого пользователя, по нажатию - окно с балансом (1.402). */}
+                        {loaded && screen !== "onboard" ? <CreditsBalance onOpenSubscription={openSubscription} /> : null}
                       </>
                     }
                     account={(collapsed) => (
