@@ -1394,3 +1394,20 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
     scrollbar-color: color-mix(in oklab, var(--side-muted, #888) 45%, transparent) transparent;
   }
 }
+
+/* Ещё ниже (высота окна до 760px, например 1280x700): пункты 32px, подсказка под закрытым автопилотом
+   в боковом меню скрыта (она остаётся в выпадающем меню автопилота), чтобы все пункты были видны сразу. */
+@media (min-width: 1024px) and (max-height: 760px) {
+  [data-testid="cabinet-sidebar"] [data-nav-row] button {
+    height: 2rem;
+  }
+  [data-testid="cabinet-sidebar"] [data-testid="sidebar-new-chat"] {
+    height: 2.25rem;
+  }
+  [data-testid="cabinet-sidebar"] [data-testid="autopilot-locked-hint"] {
+    display: none;
+  }
+  [data-testid="cabinet-sidebar"] [data-testid="invite-friend"] {
+    height: 2.25rem;
+  }
+}

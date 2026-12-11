@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.379",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Боковое меню на низком экране компьютера: все пункты видны и при высоте окна 700"],
+      en: ["Side menu on short computer screens: all items are visible even at a 700 px window height"],
+    },
+  },
+  {
     version: "1.378",
     date: "2026-12-11",
     bullets: {
