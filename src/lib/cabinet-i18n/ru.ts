@@ -127,7 +127,7 @@ export const ru = {
     direction: "Ниша",
     unpack: "Распаковка",
     keywords: "Кодовые слова",
-    mcp: "Подключить MCP",
+    mcp: "MCP-подключение",
     modules: "Модули",
     settings: "Настройки",
     subscription: "Подписка",

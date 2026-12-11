@@ -14,7 +14,7 @@ vi.mock("@/lib/api-keys.functions", () => ({
 const mcpStatus = vi.fn();
 vi.mock("@/lib/mcp-status.functions", () => ({ getMcpStatus: (...a: unknown[]) => mcpStatus(...a) }));
 
-import { McpConnect, mcpSnippet } from "@/components/cabinet/McpConnect";
+import { McpConnect, cursorConfig, mcpSnippet } from "@/components/cabinet/McpConnect";
 
 beforeEach(() => {
   cleanup();
@@ -34,7 +34,10 @@ describe("«Подключить MCP»", () => {
     list.mockResolvedValue({ ok: true, keys: [item] });
     wrap();
     expect(screen.getByRole("heading", { name: "Подключи к xReels свою нейросетку" })).toBeTruthy();
-    expect(screen.getAllByRole("tab").map((t) => t.querySelector("span span")?.textContent)).toEqual(["Claude", "ChatGPT", "Claude Code", "Grok"]);
+    expect(screen.getAllByRole("tab").map((t) => t.querySelector("span span")?.textContent)).toEqual(["Grok", "Claude", "ChatGPT", "Claude Code и Cursor"]);
+    // По умолчанию открыт Grok.
+    expect(screen.getByTestId("mcp-tab-grok").getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByTestId("mcp-tab-claude"));
     // Claude: 3 карточки, URL, ссылка на коннекторы, жёлтая кнопка.
     expect(stepTitles()).toEqual([
       "Возьми адрес сервера",
@@ -51,8 +54,10 @@ describe("«Подключить MCP»", () => {
     expect(screen.getByTestId("mcp-open-client").textContent).toBe("Открыть настройки ChatGPT");
     // Claude Code: 2 карточки и команда
     fireEvent.click(screen.getByTestId("mcp-tab-claudecode"));
-    expect(stepTitles()).toEqual(["Создай ключ", "Запусти команду в терминале"]);
+    expect(stepTitles()).toEqual(["Создай ключ", "Claude Code: запусти команду в терминале", "Cursor: добавь сервер в mcp.json"]);
     expect(screen.getByTestId("mcp-snippet").textContent).toBe(mcpSnippet("ТВОЙ_КЛЮЧ"));
+    expect(screen.getByTestId("mcp-cursor-json").textContent).toBe(cursorConfig("ТВОЙ_КЛЮЧ"));
+    expect(JSON.parse(cursorConfig("K")).mcpServers.xreels).toEqual({ url: "https://xreels.one/mcp", headers: { Authorization: "Bearer K" } });
     // Grok
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
     expect(stepTitles()).toEqual(["Открой Connect Apps - Добавить сервер MCP", "Перенеси поля в форму", "Сохрани сервер"]);
@@ -113,6 +118,7 @@ describe("«Подключить MCP»", () => {
     mcpStatus.mockResolvedValue({ ok: true, connected: true, lastUsedAt: fiveMin, client: "Grok", keys: 1, reachable: null, clients: { grok: fiveMin } });
     wrap();
     await waitFor(() => expect(screen.getAllByTestId("api-key-item")).toHaveLength(1));
+    fireEvent.click(screen.getByTestId("mcp-tab-claude"));
     await waitFor(() => expect(screen.getByTestId("mcp-status-text").textContent).toBe("Не подключено - ещё не было запросов от этого клиента"));
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
     await waitFor(() => expect(screen.getByTestId("mcp-status-text").textContent).toBe("Подключено - последний запрос 5 мин назад"));
@@ -149,5 +155,60 @@ describe("кнопки подключения в шагах", () => {
     expect(screen.getByTestId("mcp-grok-form")).toBeTruthy();
     fireEvent.click(screen.getByTestId("mcp-tab-claude"));
     expect(screen.getByTestId("mcp-create-key")).toBeTruthy();
+  });
+});
+
+describe("окно «Создать ключ»", () => {
+  it("права по разделам, срок, ключ один раз над списком", async () => {
+    list.mockResolvedValue({ ok: true, keys: [] });
+    const scoped = {
+      ...item,
+      expiresAt: "2027-01-10T10:00:00Z",
+      scopes: {
+        profile: { read: true, write: false },
+        niche: { read: true, write: true },
+        workshop: { read: false, write: false },
+        content: { read: false, write: false },
+        plan: { read: false, write: false },
+        stats: { read: false, write: false },
+        chat: { read: false, write: false },
+      },
+    };
+    create.mockResolvedValue({ ok: true, key: "xr_" + "d".repeat(43), item: scoped });
+    wrap();
+    await waitFor(() => expect(screen.getByText("Ключей пока нет.")).toBeTruthy());
+    expect(screen.getByTestId("mcp-write-off").textContent).toContain("Действия (сборка, генерация, публикации) выключены");
+    fireEvent.click(screen.getByTestId("api-key-create"));
+    const dialog = await screen.findByTestId("api-key-dialog");
+    expect(dialog.querySelectorAll("[data-testid^=scope-][data-testid$=-read]")).toHaveLength(7);
+    expect(screen.getByTestId("scope-profile-read").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("scope-profile-write").getAttribute("aria-pressed")).toBe("false");
+    fireEvent.change(screen.getByTestId("api-key-name"), { target: { value: "Grok" } });
+    for (const a of ["workshop", "content", "plan", "stats", "chat"]) fireEvent.click(screen.getByTestId(`scope-${a}-read`));
+    fireEvent.click(screen.getByTestId("scope-niche-write"));
+    fireEvent.click(screen.getByTestId("expiry-30"));
+    fireEvent.click(screen.getByTestId("api-key-dialog-create"));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    const arg = create.mock.calls[0]![0] as { data: { name: string; scopes: Record<string, { read: boolean; write: boolean }>; expiresInDays: number } };
+    expect(arg.data.name).toBe("Grok");
+    expect(arg.data.expiresInDays).toBe(30);
+    expect(arg.data.scopes["niche"]).toEqual({ read: true, write: true });
+    expect(arg.data.scopes["workshop"]).toEqual({ read: false, write: false });
+    await waitFor(() => expect(screen.getByTestId("api-key-list-value").textContent).toBe("xr_" + "d".repeat(43)));
+    expect(screen.getByTestId("api-key-scopes-text").textContent).toBe("Доступ: Профиль и распаковка: чтение, Ниша: чтение и запись");
+    expect(screen.getByTestId("api-key-expiry").textContent).toContain("Действует до");
+    fireEvent.click(screen.getByText("Готово, я сохранил"));
+    expect(screen.queryByTestId("api-key-list-value")).toBeNull();
+    expect(document.body.textContent).not.toContain("—");
+  });
+
+  it("без разделов создать нельзя", async () => {
+    list.mockResolvedValue({ ok: true, keys: [] });
+    wrap();
+    fireEvent.click(screen.getByTestId("api-key-create"));
+    await screen.findByTestId("api-key-dialog");
+    for (const a of ["profile", "niche", "workshop", "content", "plan", "stats", "chat"]) fireEvent.click(screen.getByTestId(`scope-${a}-read`));
+    expect((screen.getByTestId("api-key-dialog-create") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Включи хотя бы один раздел.")).toBeTruthy();
   });
 });

@@ -74,4 +74,8 @@ export type ApiKeyItem = {
   prefix: string;
   createdAt: string;
   lastUsedAt: string | null;
+  /** Права по разделам (mcp-scopes.ts); у ключей до 0079 - полный доступ. */
+  scopes: import("./mcp-scopes").McpScopes;
+  /** Срок действия; null - без срока. */
+  expiresAt: string | null;
 };

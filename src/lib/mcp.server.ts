@@ -15,11 +15,23 @@ import { wwwAuthenticate } from "./mcp-oauth";
 import { isDemoLimitError } from "./demo-limit";
 import { CHANGELOG } from "./changelog";
 import { UPLOAD_MAX } from "./upload-limits";
+import { MCP_AREA_LABEL, canUse, fullScopes, type McpArea, type McpScopes } from "./mcp-scopes";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const DEFAULT_PROTOCOL = "2025-06-18";
 
-type Scope = { supabase: SupabaseClient<Database>; userId: string };
+/** scopes - права ключа по разделам (0079); нет - полный доступ (тесты, старые ключи). */
+type Scope = { supabase: SupabaseClient<Database>; userId: string; scopes?: McpScopes };
+
+/**
+ * Инструменты с действиями (сборка, генерация, публикация) включаются только флагом сервера
+ * MCP_WRITE_TOOLS_ENABLED=true. Без флага они видны в списке, но отвечают, что выключены.
+ */
+export function writeToolsEnabled(): boolean {
+  const v = typeof process !== "undefined" ? process.env?.["MCP_WRITE_TOOLS_ENABLED"] : undefined;
+  return (v ?? "").trim().toLowerCase() === "true";
+}
+export const TOOL_DISABLED_TEXT = "Инструмент пока выключен, его включит владелец.";
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 const STATUS_RU: Record<string, string> = {
@@ -57,6 +69,10 @@ type Tool = {
   inputSchema: Record<string, unknown>;
   args: z.ZodTypeAny;
   readOnly: boolean;
+  /** Раздел xReels, права на который нужны ключу. */
+  area: McpArea;
+  /** Заглушка: инструмента ещё нет, всегда отвечает «выключен». */
+  stub?: boolean;
   run: (scope: Scope, args: never) => Promise<ToolResult>;
 };
 
@@ -73,20 +89,21 @@ export const MCP_TOOLS: Tool[] = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     args: empty,
     readOnly: true,
+    area: "profile",
     run: async (scope) => {
       const { workshopStateFor } = await cabinet();
       const { buildState } = await import("./author-unpack.functions");
       const [ws, unpack] = await Promise.all([workshopStateFor(scope), buildState(scope.userId)]);
+      // Ниша, бриф и кодовое слово - только если у ключа есть чтение раздела «Ниша».
+      const niche = canUse(scope.scopes ?? fullScopes(), "niche", "read");
       return ok({
         plan: ws.plan === "active" ? "подписка активна" : "бесплатный тариф",
         subscriptionExpiresAt: ws.subscriptionExpiresAt,
         freeVideosLeft: ws.plan === "active" ? null : ws.remainingDemoVideos,
         paymentRequired: ws.paymentRequired,
-        niche: ws.niche,
-        nicheSubtype: ws.nicheSubtype,
-        brief: ws.brief,
-        codeWord: ws.codeWord,
-        codeWordMode: ws.codeWordMode,
+        ...(niche
+          ? { niche: ws.niche, nicheSubtype: ws.nicheSubtype, brief: ws.brief, codeWord: ws.codeWord, codeWordMode: ws.codeWordMode }
+          : {}),
         postingSlotsMoscow: ws.postingSlots,
         queue: ws.queue,
         unpack: unpack.ok
@@ -116,6 +133,7 @@ export const MCP_TOOLS: Tool[] = [
     },
     args: z.object({ limit: limitArg(50, 20) }),
     readOnly: true,
+    area: "workshop",
     run: async (scope, args: { limit: number }) => {
       const { loadBackingCards } = await import("./reach-section.functions");
       const { backings } = await loadBackingCards(scope.supabase, scope.userId);
@@ -144,6 +162,7 @@ export const MCP_TOOLS: Tool[] = [
     },
     args: z.object({ limit: limitArg(50, 20) }),
     readOnly: true,
+    area: "content",
     run: async (scope, args: { limit: number }) => {
       const { cabinetStateFor } = await cabinet();
       const state = await cabinetStateFor(scope);
@@ -186,6 +205,7 @@ export const MCP_TOOLS: Tool[] = [
     },
     args: z.object({ from: dateArg.optional(), to: dateArg.optional() }),
     readOnly: true,
+    area: "plan",
     run: async (scope, args: { from?: string; to?: string }) => {
       const { cabinetStateFor } = await cabinet();
       const state = await cabinetStateFor(scope);
@@ -237,6 +257,7 @@ export const MCP_TOOLS: Tool[] = [
       lang: z.enum(["ru", "en"]).default("ru"),
     }),
     readOnly: false,
+    area: "workshop",
     run: async (scope, args: { backings: string[]; hooks?: string[]; lang: "ru" | "en" }) => {
       const { loadBackingCards } = await import("./reach-section.functions");
       const { workshopStateFor } = await cabinet();
@@ -278,6 +299,7 @@ export const MCP_TOOLS: Tool[] = [
     },
     args: z.object({ batchId: z.string().uuid().optional() }),
     readOnly: true,
+    area: "workshop",
     run: async (scope, args: { batchId?: string }) => {
       const { batchStatusesFor } = await cabinet();
       const res = await batchStatusesFor(scope);
@@ -310,6 +332,7 @@ export const MCP_TOOLS: Tool[] = [
     },
     args: z.object({ count: limitArg(10, 3), lang: z.enum(["ru", "en"]).default("ru") }),
     readOnly: false,
+    area: "workshop",
     run: async (scope, args: { count: number; lang: "ru" | "en" }) => {
       const { workshopStateFor } = await cabinet();
       const { hookPreviewFor, hookPreviewInput } = await import("./hook-preview.functions");
@@ -332,7 +355,65 @@ export const MCP_TOOLS: Tool[] = [
       return ok({ hooks: res.hooks });
     },
   },
+  {
+    name: "get_niche",
+    title: "Ниша",
+    description: "Ниша автора, уточнение ниши, бриф (продукт, аудитория, тон, заметки) и кодовое слово. Только чтение.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    args: empty,
+    readOnly: true,
+    area: "niche",
+    run: async (scope) => {
+      const { workshopStateFor } = await cabinet();
+      const ws = await workshopStateFor(scope);
+      return ok({
+        niche: ws.niche,
+        nicheSubtype: ws.nicheSubtype,
+        brief: ws.brief,
+        codeWord: ws.codeWord,
+        codeWordMode: ws.codeWordMode,
+      });
+    },
+  },
+  {
+    name: "generate_media",
+    title: "Создать картинку или видео",
+    description: "Генерация картинки или видео в «Моём контенте» по промпту. Пока выключено.",
+    inputSchema: {
+      type: "object",
+      properties: { prompt: { type: "string", description: "Что сгенерировать" } },
+      additionalProperties: false,
+    },
+    args: z.object({ prompt: z.string().max(4000).optional() }).passthrough(),
+    readOnly: false,
+    area: "content",
+    stub: true,
+    run: async () => fail(TOOL_DISABLED_TEXT),
+  },
+  {
+    name: "schedule_reel",
+    title: "Запланировать публикацию",
+    description: "Ставит готовый ролик в медиаплан на дату и время. Пока выключено.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        reelId: { type: "string", description: "id ролика из list_library" },
+        at: { type: "string", description: "Дата и время, ISO 8601" },
+      },
+      additionalProperties: false,
+    },
+    args: z.object({ reelId: z.string().max(100).optional(), at: z.string().max(40).optional() }).passthrough(),
+    readOnly: false,
+    area: "plan",
+    stub: true,
+    run: async () => fail(TOOL_DISABLED_TEXT),
+  },
 ];
+
+/** Инструмент сейчас выключен: заглушка или запись без флага сервера. */
+export function toolDisabled(t: Pick<Tool, "readOnly" | "stub">, writeOn = writeToolsEnabled()): boolean {
+  return Boolean(t.stub) || (!t.readOnly && !writeOn);
+}
 
 type JsonRpcId = string | number | null;
 type JsonRpcMessage = { jsonrpc?: string; id?: JsonRpcId; method?: string; params?: Record<string, unknown> };
@@ -344,23 +425,32 @@ function rpcError(id: JsonRpcId, code: number, message: string) {
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
-export function toolList() {
-  return MCP_TOOLS.map((t) => ({
+/** Инструменты, доступные ключу: чтение - по праву чтения раздела, действия - по праву записи. */
+export function toolList(scopes: McpScopes = fullScopes(), writeOn = writeToolsEnabled()) {
+  return MCP_TOOLS.filter((t) => canUse(scopes, t.area, t.readOnly ? "read" : "write")).map((t) => ({
     name: t.name,
     title: t.title,
-    description: t.description,
+    description: toolDisabled(t, writeOn) ? `${t.description} Сейчас выключен: ${TOOL_DISABLED_TEXT}` : t.description,
     inputSchema: t.inputSchema,
     annotations: { title: t.title, readOnlyHint: t.readOnly, destructiveHint: false, openWorldHint: false },
   }));
 }
 
 const INSTRUCTIONS =
-  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и распаковку (get_profile), подложки (list_backings), библиотеку роликов (list_library), медиаплан (get_calendar), сгенерировать хуки (generate_hooks), запустить сборку (start_reel_build) и проверить её статус (get_build_status). Лимиты тарифа те же, что в кабинете.";
+  "xReels - сервис, который собирает Reels из твоих видео. Здесь можно прочитать профиль и распаковку (get_profile), нишу (get_niche), подложки (list_backings), готовые ролики (list_library), медиаплан (get_calendar) и статус сборок (get_build_status). Действия (генерация хуков, сборка, генерация медиа, публикации) пока выключены владельцем. Доступ ограничен правами ключа по разделам.";
 
 async function callTool(scope: Scope, params: Record<string, unknown> | undefined): Promise<ToolResult | null> {
   const name = typeof params?.["name"] === "string" ? params["name"] : "";
   const tool = MCP_TOOLS.find((t) => t.name === name);
   if (!tool) return null;
+  const need = tool.readOnly ? "read" : "write";
+  if (!canUse(scope.scopes ?? fullScopes(), tool.area, need)) {
+    const what = need === "write" ? "запись" : "чтение";
+    return fail(
+      `У этого ключа нет права на ${what} в разделе «${MCP_AREA_LABEL[tool.area].ru}». Создай ключ с нужными правами: https://xreels.one/cabinet?section=mcp`,
+    );
+  }
+  if (toolDisabled(tool)) return fail(TOOL_DISABLED_TEXT);
   const parsed = tool.args.safeParse(params?.["arguments"] ?? {});
   if (!parsed.success) {
     return fail(`Неверные параметры: ${parsed.error.issues.map((i) => `${i.path.join(".") || "аргументы"} - ${i.message}`).join("; ")}`);
@@ -395,7 +485,7 @@ export async function handleRpc(scope: Scope, msg: JsonRpcMessage): Promise<obje
     case "ping":
       return rpcResult(id, {});
     case "tools/list":
-      return rpcResult(id, { tools: toolList() });
+      return rpcResult(id, { tools: toolList(scope.scopes ?? fullScopes()) });
     case "tools/call": {
       const res = await callTool(scope, msg.params);
       if (!res) return rpcError(id, -32602, "Unknown tool");
@@ -432,7 +522,7 @@ const AUTH_TEXT: Record<number, string> = {
 };
 
 export type McpAuth = (authorization: string | null) => Promise<
-  { ok: true; userId: string } | { ok: false; status: 401 | 429 | 503 }
+  { ok: true; userId: string; scopes?: McpScopes } | { ok: false; status: 401 | 429 | 503 }
 >;
 
 /** Точка входа маршрута /mcp. auth и scope подменяются в тестах. */
@@ -469,12 +559,13 @@ export async function handleMcpRequest(
     return json(rpcError(null, -32700, "Parse error"), 400);
   }
   const authHeader = authorization;
-  const scope = deps?.scope
+  const base = deps?.scope
     ? await deps.scope(who.userId)
     : {
         supabase: (await import("@/integrations/supabase/client.server")).supabaseAdmin as unknown as SupabaseClient<Database>,
         userId: who.userId,
       };
+  const scope: Scope = { ...base, ...(who.scopes ? { scopes: who.scopes } : {}) };
   // Учёт клиента (Claude / ChatGPT / Claude Code / Grok) для статуса в кабинете - не задерживает ответ.
   if (!deps?.auth) {
     const track = import("./mcp-client-usage.server")

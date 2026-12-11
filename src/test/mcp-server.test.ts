@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { handleMcpRequest, refusalText, toolList, MCP_TOOLS } from "@/lib/mcp.server";
+import { handleMcpRequest, refusalText, toolList, MCP_TOOLS, TOOL_DISABLED_TEXT, toolDisabled, writeToolsEnabled } from "@/lib/mcp.server";
+import { isExpired, normalizeScopes } from "@/lib/mcp-scopes";
 import { apiKeyPrefix, bearerApiKey, generateApiKey, hashApiKey, looksLikeApiKey, PLANS_URL } from "@/lib/api-keys";
 import { DEMO_LIMIT_MESSAGE } from "@/lib/demo-limit";
 
@@ -79,6 +80,9 @@ describe("mcp server", () => {
       "start_reel_build",
       "get_build_status",
       "generate_hooks",
+      "get_niche",
+      "generate_media",
+      "schedule_reel",
     ]);
   });
 
@@ -112,6 +116,61 @@ describe("mcp server", () => {
       "list_library",
       "get_calendar",
       "get_build_status",
+      "get_niche",
     ]);
+  });
+});
+
+describe("права ключа и выключенные действия", () => {
+  const readOnly = {
+    profile: { read: true, write: false },
+    niche: { read: false, write: false },
+    workshop: { read: false, write: false },
+    content: { read: true, write: false },
+    plan: { read: false, write: false },
+    stats: { read: false, write: false },
+    chat: { read: false, write: false },
+  };
+  const scopedAuth = async () => ({ ok: true as const, userId: "u1", scopes: readOnly });
+  const call = (name: string, args: unknown = {}) =>
+    post({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name, arguments: args } });
+
+  it("tools/list показывает только инструменты разделов ключа", async () => {
+    const res = await handleMcpRequest(post({ jsonrpc: "2.0", id: 2, method: "tools/list" }), { auth: scopedAuth, scope });
+    const names = ((await res.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+    expect(names).toEqual(["get_profile", "list_library"]);
+  });
+
+  it("инструмент чужого раздела - отказ с подсказкой", async () => {
+    const res = await handleMcpRequest(call("get_calendar"), { auth: scopedAuth, scope });
+    const body = (await res.json()) as { result: { isError: boolean; content: { text: string }[] } };
+    expect(body.result.isError).toBe(true);
+    expect(body.result.content[0]!.text).toContain("«Медиаплан и публикации»");
+  });
+
+  it("действия выключены без MCP_WRITE_TOOLS_ENABLED, даже с полным доступом", async () => {
+    expect(writeToolsEnabled()).toBe(false);
+    for (const name of ["start_reel_build", "generate_hooks", "generate_media", "schedule_reel"]) {
+      const args = name === "start_reel_build" ? { backings: ["a.mp4"] } : {};
+      const res = await handleMcpRequest(call(name, args), { auth: okAuth, scope });
+      const body = (await res.json()) as { result: { isError: boolean; content: { text: string }[] } };
+      expect(body.result.isError).toBe(true);
+      expect(body.result.content[0]!.text).toBe(TOOL_DISABLED_TEXT);
+    }
+    const list = toolList();
+    expect(list.find((t) => t.name === "start_reel_build")!.description).toContain("Сейчас выключен");
+    expect(list.find((t) => t.name === "get_profile")!.description).not.toContain("выключен");
+    expect(toolDisabled({ readOnly: false }, true)).toBe(false);
+    expect(toolDisabled({ readOnly: false, stub: true }, true)).toBe(true);
+  });
+
+  it("scopes: нормализация, запись включает чтение, старые ключи - полный доступ", () => {
+    expect(normalizeScopes(null).chat).toEqual({ read: true, write: true });
+    const n = normalizeScopes({ niche: { write: true }, bogus: { read: true } });
+    expect(n.niche).toEqual({ read: true, write: true });
+    expect(n.profile).toEqual({ read: false, write: false });
+    expect(Object.keys(n)).not.toContain("bogus");
+    expect(isExpired("2000-01-01T00:00:00Z")).toBe(true);
+    expect(isExpired(null)).toBe(false);
   });
 });
