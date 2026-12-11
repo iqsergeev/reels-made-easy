@@ -143,7 +143,8 @@ const nodeTransport: XaiTransport = async ({ body, signal, onSse }) => {
           "Content-Length": Buffer.byteLength(payload),
           Accept: onSse ? "text/event-stream" : "application/json",
         },
-        ...(socket ? { createConnection: () => socket, agent: false } : {}),
+        // Без agent: с agent:false Node создаёт свой агент и игнорирует createConnection - запрос ушёл бы мимо релея.
+        ...(socket ? { createConnection: () => socket } : {}),
       },
       (res) => {
         const status = res.statusCode ?? 0;

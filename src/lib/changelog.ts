@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.382",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["OKI: ответы подписчикам в чате и голосом приходят от ИИ, а не короткой подсказкой"],
+      en: ["OKI: subscriber answers in chat and by voice now come from the AI instead of a short hint"],
+    },
+  },
+  {
     version: "1.381",
     date: "2026-12-11",
     bullets: {
