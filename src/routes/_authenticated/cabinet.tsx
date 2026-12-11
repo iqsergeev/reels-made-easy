@@ -226,6 +226,14 @@ import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
 import { cabinetDocumentTitle } from "@/lib/cabinet-tab-title";
+import {
+  clearZernioBackMark,
+  commitZernioOrigin,
+  isSettingsReturnEntry,
+  rememberZernioOrigin,
+  zernioBackAction,
+  zernioBackMark,
+} from "@/lib/zernio-back";
 
 /** Разделы, которых нет на первом экране: свои чанки, грузятся при открытии или заранее в простое (preloadCabinetSections). */
 const CabinetSettingsSheet = lazyNamed(() => import("@/components/cabinet/CabinetSettingsSheet"), "CabinetSettingsSheet");
@@ -427,6 +435,8 @@ function CabinetPage() {
     setSettingsFocus("modules");
     setSettingsOpen(true);
   };
+  /** Переход на вкладку zernio начат из блока «Модули» окна «Мой аккаунт». */
+  const zernioFromSettingsRef = useRef(false);
   const [autopilotSheet, setAutopilotSheet] = useState(false);
   /** Подключение/отключение соцсетей в «Профиле»: занятость и ошибка по каждой сети. */
   type SocialStatus = {
@@ -802,7 +812,7 @@ function CabinetPage() {
     // Вход начат во вкладке Zernio (?ig=modules): возвращаем в неё. Раздела «Социальные сети» больше нет.
     const fromModules = (pick?.from ?? ret?.from) === "modules";
     window.history.replaceState(
-      {},
+      window.history.state,
       "",
       window.location.pathname + cabinetSectionSearch(cleaned, "zernio"),
     );
@@ -1911,6 +1921,14 @@ function CabinetPage() {
 
   /** tab - вкладка экрана "calendar": «Медиаплан» (calendar) или «Мой контент»; без неё - текущая. */
   const go = (next: Screen, tab?: LibraryTab, opts?: { billing?: boolean }) => {
+    // «Назад» со вкладки подключения аккаунтов: запоминаем, откуда пришли (см. lib/zernio-back).
+    const zernioFromSettings = zernioFromSettingsRef.current;
+    zernioFromSettingsRef.current = false;
+    const enteringZernio =
+      typeof window !== "undefined" &&
+      (next === "zernio" || (next === "socials" && !opts?.billing)) &&
+      screenRef.current !== "zernio";
+    if (enteringZernio) rememberZernioOrigin(window.history, zernioFromSettings);
     if (next === "agent") {
       if (typeof window !== "undefined") window.location.assign(ADMIN_AGENTS_PATH);
       return;
@@ -1953,6 +1971,8 @@ function CabinetPage() {
     if (current !== nextUrl) {
       window.history.pushState({ screen: next }, "", nextUrl);
     }
+    if (enteringZernio) commitZernioOrigin();
+    else if (next !== "zernio" && !(next === "socials" && opts?.billing)) clearZernioBackMark();
   };
 
   /** «Пригласи друга»: отдельный раздел ?section=referral, кнопка под тумблером автопилота. */
@@ -2345,6 +2365,7 @@ function CabinetPage() {
     }),
     openTab: () => {
       setSettingsOpen(false);
+      zernioFromSettingsRef.current = true;
       go("zernio");
       window.scrollTo({ top: 0 });
     },
@@ -2459,7 +2480,16 @@ function CabinetPage() {
   /** Назад/вперёд по адресу: раздел из ?section=, старый ?section=subscription открывает блок в «Социальных сетях». */
   useEffect(() => {
     const onPop = () => {
+      // Системное «назад»/свайп со вкладки zernio, открытой из «Моего аккаунта»: снова «Мой аккаунт» на «Модулях».
+      if (isSettingsReturnEntry(window.history.state)) {
+        setSettingsFocus("modules");
+        setSettingsOpen(true);
+      } else if (parseCabinetSection(window.location.search) === "zernio") {
+        setSettingsOpen(false);
+      }
       const section = parseCabinetSection(window.location.search);
+      // Ушли со вкладки zernio по истории: запасная метка возврата больше не нужна.
+      if (section !== "zernio" && !isSettingsReturnEntry(window.history.state)) clearZernioBackMark();
       if (wantsSubscriptionBlock(window.location.search, window.location.hash)) {
         setScreen("socials");
         setBillingView(true);
@@ -3388,7 +3418,14 @@ function CabinetPage() {
                       {loaded && screen === "zernio" && (
                         <Suspense fallback={<SectionLoading />}><ZernioSection
                           onBack={() => {
-                            // Отдельного раздела «Модули» больше нет: «назад» открывает блок «Модули» в «Моём аккаунте».
+                            // «Назад» возвращает туда, откуда пришли: в чат OKI, «Цех», медиаплан и т.д.
+                            // Пришли из «Моего аккаунта» или открыли по прямой ссылке - блок «Модули» в «Моём аккаунте».
+                            const mark = zernioBackMark();
+                            if (zernioBackAction(mark, window.history.length) === "history") {
+                              window.history.back();
+                              return;
+                            }
+                            clearZernioBackMark();
                             go("start");
                             openModulesInSettings();
                             window.scrollTo({ top: 0 });
