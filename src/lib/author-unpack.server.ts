@@ -10,6 +10,7 @@ import {
   SCENARIO_TYPE_LABEL,
   UNCLEAR,
   applyVerdicts,
+  attachSources,
   TOPIC_ABOUT,
   cleanAnswer,
   cleanText,
@@ -22,6 +23,7 @@ import {
   parseExpressKit,
   parseScenario,
   profileClaims,
+  profileIsEmpty,
   verifyProfile,
   type AuthorProfile,
   type ExpressKit,
@@ -189,7 +191,14 @@ async function askJson<T>(
   };
   // Без «размышлений»: ход интервью должен быть быстрым.
   if (opts.noReasoning) params["reasoning"] = { effort: "none" };
-  const call = (generateResponse as (p: Record<string, unknown>) => Promise<unknown>)(params);
+  const gen = generateResponse as (p: Record<string, unknown>) => Promise<unknown>;
+  // Сбой самого запроса (перегрузка, 5xx, обрыв) - один повтор через паузу: ответ Grok ещё не получен, терять сборку из-за этого нечего.
+  const call = gen(params).catch(async (e: unknown) => {
+    if (!isTransientAiError(e)) throw e;
+    console.error("[ai-retry]", JSON.stringify({ name, err: e instanceof Error ? e.message.slice(0, 40) : "error" }));
+    await new Promise((r) => setTimeout(r, 1500));
+    return gen(params);
+  });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const res = opts.timeoutMs
     ? await Promise.race([
@@ -208,6 +217,16 @@ async function askJson<T>(
     r.output?.flatMap((o) => o.content ?? []).find((c) => c.type === "output_text")?.text ??
     "";
   return parseJsonLoose<T>(text, name);
+}
+
+/** Ошибка запроса к ИИ, после которой есть смысл повторить: перегрузка (429), сбой сервера (5xx), обрыв или таймаут. */
+export function isTransientAiError(e: unknown): boolean {
+  const o = e as { code?: unknown; status?: unknown; message?: unknown } | null;
+  if (!o || typeof o !== "object") return false;
+  if (o.code === "rate_limited") return true;
+  if (typeof o.status === "number") return o.status >= 500 || o.status === 429 || o.status === 408;
+  const m = typeof o.message === "string" ? o.message : "";
+  return /timeout|timed out|ECONNRESET|ETIMEDOUT|socket hang up|fetch failed|aborted/i.test(m);
 }
 
 /** JSON из ответа модели: снимает ```json-обёртку и лишний текст вокруг объекта. Пустой ответ или не JSON - ошибка с кодом (без текста). */
@@ -474,6 +493,8 @@ export async function extractProfile(
           PROFILE_SCHEMA,
         );
         parsed = parseAuthorProfile({ ...raw, generatedAt: new Date().toISOString() }, answers.length);
+        // Номера ответов от модели бывают мимо: подбираем источники по общим словам, иначе проверка кодом вычистит весь профиль.
+        if (parsed) parsed = attachSources(parsed, answers.map((a) => a.answer));
         if (!parsed)
           console.error(
             "[author-profile]",
@@ -484,20 +505,33 @@ export async function extractProfile(
         if (attempt === 2) throw e;
       }
     }
+    // Модель честно вернула пустой профиль (в ответах нечего взять) или проверка вычистила всё: не ломаем «Распаковку» ошибкой,
+    // а берём слова самого человека из первого ответа как «Кто ты» с пометкой «[уточнить]» - дальше можно поправить.
+    const fallback = (why: string): AuthorProfile | null => {
+      const idx = answers.findIndex((a) => a.answer.trim());
+      if (idx < 0) return null;
+      console.error("[author-profile]", JSON.stringify({ step: "fallback-from-answer", why, answers: answers.length }));
+      const base = parseAuthorProfile(
+        { about: { text: answers[idx]!.answer.trim().slice(0, 300), src: [idx + 1] }, generatedAt: new Date().toISOString() },
+        answers.length,
+      );
+      if (!base) return null;
+      base.summary = { text: `Пока мало данных: ${UNCLEAR}`, src: [] };
+      return base;
+    };
     if (!parsed) {
-      // Модель честно вернула пустой профиль (в ответах нечего взять): не ломаем «Распаковку» ошибкой,
-      // а берём слова самого человека из первого ответа как «Кто ты» с пометкой «[уточнить]» - дальше можно поправить.
-      const first = answers.map((a) => a.answer.trim()).find(Boolean);
-      if (!first) return null;
-      console.error("[author-profile]", JSON.stringify({ step: "fallback-from-answer", answers: answers.length }));
-      const empty = parseAuthorProfile({ about: { text: first.slice(0, 300), src: [1] }, generatedAt: new Date().toISOString() }, answers.length);
-      if (!empty) return null;
-      parsed = empty;
-      parsed.summary = { text: `Пока мало данных: ${UNCLEAR}`, src: [] };
+      parsed = fallback("parsed-empty");
+      if (!parsed) return null;
     }
     const texts = answers.map((a) => a.answer);
     let checked = verifyProfile(parsed, texts);
     checked = await verifyWithModel(checked, texts);
+    if (profileIsEmpty(checked)) {
+      // Пустой профиль в базе не читается обратно (сборка «падает» после нормального ответа Grok) - сохраняем хотя бы слова автора.
+      const fb = fallback("checked-empty");
+      if (!fb) return null;
+      checked = fb;
+    }
     console.info(
       "[author-profile]",
       JSON.stringify({ step: "built", answers: answers.length, about: checked.about.text.length, offer: checked.offer.text.length, pains: checked.pains.length, desires: checked.desires.length }),
