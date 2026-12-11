@@ -33,7 +33,6 @@ import {
   CalendarDays,
   Images,
   LoaderCircle,
-  MessageCircle,
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
@@ -163,7 +162,7 @@ import {
 } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
-import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/TelegramConnect";
+import { TelegramChatStrip } from "@/components/cabinet/TelegramConnect";
 import {
   ADMIN_AGENTS_PATH,
   cabinetSectionSearch,
@@ -2562,15 +2561,6 @@ function CabinetPage() {
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
-    {
-      id: "chat",
-      label: t.nav.chat,
-      icon: MessageCircle,
-      active: screen === "chat",
-      onSelect: openChat,
-      mark: t.nav.chatBeta,
-      accessory: <TelegramMenuStatus />,
-    },
     {
       id: "studio",
       label: t.nav.reels,
