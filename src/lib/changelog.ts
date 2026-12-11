@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.389",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["OKI: браузер спрашивает доступ к микрофону один раз - дальше микрофон в панели включается и выключается без запроса"],
+      en: ["OKI: the browser asks for the microphone once - after that the microphone in the panel turns on and off without asking again"],
+    },
+  },
+  {
     version: "1.388",
     date: "2026-12-11",
     bullets: {

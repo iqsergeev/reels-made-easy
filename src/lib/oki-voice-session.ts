@@ -119,14 +119,98 @@ export function gateOkiVoiceMic(stream: MediaStream | null | undefined, ms: numb
   }
 }
 
-function streamAlive(stream: MediaStream): boolean {
+function streamAlive(stream: MediaStream | null | undefined): stream is MediaStream {
+  if (!stream) return false;
   const tracks = stream.getAudioTracks();
   return tracks.length > 0 && tracks.some((t) => t.readyState === "live");
+}
+
+/**
+ * Один поток микрофона на всю жизнь страницы. Браузер спрашивает доступ при каждом новом getUserMedia
+ * (Safari и iPhone - особенно упорно), поэтому поток не отпускаем: выключили микрофон, закончили фразу,
+ * завершили разговор - дорожки только глушим (enabled = false), а следующее включение берёт этот же поток
+ * без запроса. По-настоящему поток закрывается при уходе со страницы, через OKI_MIC_PARK_MS после завершения
+ * разговора (чтобы значок записи в браузере не висел вечно) и когда пользователь отозвал доступ.
+ */
+let sharedMic: MediaStream | null = null;
+let parkTimer = 0;
+/** Сколько держим выключенный микрофон после завершения разговора, не снимая значок записи в браузере. */
+export const OKI_MIC_PARK_MS = 3 * 60 * 1000;
+let micWatching = false;
+
+function clearParkTimer() {
+  if (parkTimer) {
+    window.clearTimeout(parkTimer);
+    parkTimer = 0;
+  }
+}
+
+/** Закрыть микрофон по-настоящему: дорожки останавливаются, значок записи в браузере гаснет. */
+export function stopOkiVoiceMic() {
+  clearParkTimer();
+  const s = sharedMic;
+  sharedMic = null;
+  s?.getTracks().forEach((t) => {
+    gatedTracks.delete(t);
+    t.stop();
+  });
+}
+
+/** Следим за уходом со страницы и за отзывом доступа: тогда держать поток нет смысла. */
+function watchMic() {
+  if (micWatching || typeof window === "undefined") return;
+  micWatching = true;
+  window.addEventListener("pagehide", () => stopOkiVoiceMic());
+  try {
+    void navigator.permissions
+      ?.query({ name: "microphone" as PermissionName })
+      .then((st) => {
+        st.onchange = () => {
+          if (st.state === "denied") stopOkiVoiceMic();
+        };
+      })
+      .catch(() => {});
+  } catch {
+    /* permissions API без «microphone» (Safari до 16) - ничего не отслеживаем */
+  }
+}
+
+/** Принять поток от getUserMedia как общий. Если общий уже есть и жив, лишний поток закрываем. */
+function adoptMic(stream: MediaStream): MediaStream {
+  if (sharedMic && sharedMic !== stream && streamAlive(sharedMic)) {
+    stream.getTracks().forEach((t) => t.stop());
+    return sharedMic;
+  }
+  sharedMic = stream;
+  watchMic();
+  return stream;
+}
+
+/** Микрофон больше не нужен сейчас: дорожки глушим, но поток держим - следующее включение без запроса. */
+export function parkOkiVoiceMic(stream: MediaStream | null | undefined) {
+  if (!stream) return;
+  if (stream !== sharedMic) {
+    // Чужой поток (не общий) никому не пригодится.
+    stream.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  for (const track of stream.getAudioTracks()) {
+    gatedTracks.delete(track);
+    track.enabled = false;
+  }
+  clearParkTimer();
+  parkTimer = window.setTimeout(() => {
+    parkTimer = 0;
+    // За это время микрофон могли включить снова - тогда дорожки уже enabled.
+    if (sharedMic && sharedMic.getAudioTracks().every((t) => !t.enabled)) stopOkiVoiceMic();
+  }, OKI_MIC_PARK_MS);
 }
 
 export function primeOkiVoiceMic() {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
   if (primedMic) return;
+  // Общий поток уже есть: спрашивать микрофон второй раз не нужно.
+  if (streamAlive(sharedMic)) return;
   try {
     primedMic = navigator.mediaDevices.getUserMedia({ audio: OKI_MIC_CONSTRAINTS });
     // Отказ в доступе обработает движок, когда заберёт поток.
@@ -136,26 +220,38 @@ export function primeOkiVoiceMic() {
   }
 }
 
-/** Поток микрофона: прогретый нажатием, если он ещё жив, иначе новый запрос. */
+/** Поток микрофона: общий (если жив), прогретый нажатием или, в последнюю очередь, новый запрос. */
 export async function acquireOkiVoiceMic(): Promise<MediaStream> {
+  clearParkTimer();
+  if (streamAlive(sharedMic)) {
+    sharedMic.getAudioTracks().forEach((t) => {
+      if (t.readyState === "live") t.enabled = true;
+    });
+    return sharedMic;
+  }
   const primed = primedMic;
   primedMic = null;
   if (primed) {
     try {
       const stream = await primed;
-      if (streamAlive(stream)) return stream;
+      if (streamAlive(stream)) return adoptMic(stream);
     } catch {
       /* спросим ещё раз ниже */
     }
   }
-  return navigator.mediaDevices.getUserMedia({ audio: OKI_MIC_CONSTRAINTS });
+  return adoptMic(await navigator.mediaDevices.getUserMedia({ audio: OKI_MIC_CONSTRAINTS }));
 }
 
-/** OKI выключили: прогретый, но не использованный поток больше не нужен. */
+/** OKI выключили: прогретый, но не использованный поток не закрываем, а прячем в общий (микрофон выключен). */
 export function releasePrimedOkiVoiceMic() {
   const primed = primedMic;
   primedMic = null;
-  primed?.then((s) => s.getTracks().forEach((t) => t.stop())).catch(() => {});
+  primed
+    ?.then((s) => {
+      if (!streamAlive(s)) return;
+      parkOkiVoiceMic(adoptMic(s));
+    })
+    .catch(() => {});
 }
 
 export function startOkiVoiceSession(handler: (text: string) => void, source: OkiVoiceSource = "chat") {
@@ -260,6 +356,8 @@ export function appendOkiTurn(text: string) {
 }
 
 export function resetOkiVoiceSession() {
+  stopOkiVoiceMic();
+  primedMic = null;
   onTranscript = null;
   preview = null;
   session = { ...INITIAL, turns: [] };

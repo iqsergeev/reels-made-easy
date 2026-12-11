@@ -29,6 +29,7 @@ import {
   startOkiVoiceSession,
   endOkiVoiceSession,
   getOkiVoiceSession,
+  stopOkiVoiceMic,
 } from "@/lib/oki-voice-session";
 import { waitFor, act } from "@testing-library/react";
 
@@ -416,7 +417,7 @@ describe("панель голоса OKI", () => {
     expect(chat.getAttribute("aria-expanded")).toBe("false");
   });
   function installMic() {
-    const tracks: { stop: ReturnType<typeof vi.fn>; readyState: string }[] = [];
+    const tracks: { stop: ReturnType<typeof vi.fn>; readyState: string; enabled: boolean }[] = [];
     class FakeRecorder {
       static instances: FakeRecorder[] = [];
       static isTypeSupported() {
@@ -443,7 +444,7 @@ describe("панель голоса OKI", () => {
       }
     }
     const getUserMedia = vi.fn(async () => {
-      const track = { stop: vi.fn(), readyState: "live" };
+      const track = { stop: vi.fn(), readyState: "live", enabled: true };
       tracks.push(track);
       return { getTracks: () => [track], getAudioTracks: () => [track] };
     });
@@ -495,23 +496,25 @@ describe("панель голоса OKI", () => {
       expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(0),
     );
     expect(vi.mocked(transcribeOkiSpeech)).not.toHaveBeenCalled();
-    // Выключенный микрофон отпущен совсем: звук не снимается.
-    expect(tracks[0]!.stop).toHaveBeenCalled();
-    // Включили: слушает снова (новый поток по нажатию - это жест пользователя).
+    // Выключенный микрофон не закрываем (иначе браузер спросит доступ заново): дорожка только заглушена.
+    expect(tracks[0]!.stop).not.toHaveBeenCalled();
+    expect(tracks[0]!.enabled).toBe(false);
+    // Включили: слушает снова на том же потоке, без нового запроса микрофона.
     fireEvent.click(screen.getByTestId("oki-voice-mic"));
     await waitFor(() => expect(getOkiVoiceSession().muted).toBe(false));
     await waitFor(() =>
       expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(1),
     );
     expect(getOkiVoiceSession().open).toBe(true);
-    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(tracks[0]!.enabled).toBe(true);
     vi.unstubAllGlobals();
   });
 
   it("гонка: OKI выключили, пока браузер ещё выдавал микрофон - поздний поток гасится и OKI не включается", async () => {
     const { FakeRecorder } = installMic();
     let resolveMic: (s: unknown) => void = () => {};
-    const track = { stop: vi.fn(), readyState: "live" };
+    const track = { stop: vi.fn(), readyState: "live", enabled: true };
     const getUserMedia = vi.fn(() => new Promise((res) => (resolveMic = res)));
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
@@ -526,8 +529,48 @@ describe("панель голоса OKI", () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     expect(getOkiVoiceSession().open).toBe(false);
-    expect(track.stop).toHaveBeenCalled();
+    // Поздний поток глушим (микрофон не снимает звук), но не закрываем: он пригодится при следующем включении.
+    expect(track.enabled).toBe(false);
     expect(FakeRecorder.instances.filter((r) => r.state === "recording")).toHaveLength(0);
+    vi.unstubAllGlobals();
+  });
+
+  it("микрофон спрашивается один раз: выключили, завершили разговор, включили снова - тот же поток, getUserMedia один", async () => {
+    const { tracks, getUserMedia } = installMic();
+    wrap();
+    act(() => startOkiVoiceSession(() => {}));
+    await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
+    for (let i = 0; i < 3; i++) {
+      fireEvent.click(screen.getByTestId("oki-voice-mic"));
+      await waitFor(() => expect(getOkiVoiceSession().muted).toBe(true));
+      expect(tracks[0]!.enabled).toBe(false);
+      fireEvent.click(screen.getByTestId("oki-voice-mic"));
+      await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
+      expect(tracks[0]!.enabled).toBe(true);
+    }
+    fireEvent.click(screen.getByTestId("oki-voice-hangup"));
+    await waitFor(() => expect(getOkiVoiceSession().open).toBe(false));
+    expect(tracks[0]!.stop).not.toHaveBeenCalled();
+    expect(tracks[0]!.enabled).toBe(false);
+    act(() => startOkiVoiceSession(() => {}));
+    await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
+    expect(tracks[0]!.enabled).toBe(true);
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(tracks).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("поток закрывается при уходе со страницы и если доступ отозвали (мёртвая дорожка - новый запрос)", async () => {
+    const { tracks, getUserMedia } = installMic();
+    wrap();
+    act(() => startOkiVoiceSession(() => {}));
+    await waitFor(() => expect(getOkiVoiceSession().state).toBe("listening"));
+    act(() => stopOkiVoiceMic());
+    expect(tracks[0]!.stop).toHaveBeenCalled();
+    (tracks[0] as { readyState: string }).readyState = "ended";
+    act(() => endOkiVoiceSession());
+    act(() => startOkiVoiceSession(() => {}));
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(2));
     vi.unstubAllGlobals();
   });
 });

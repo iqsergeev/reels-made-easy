@@ -54,6 +54,7 @@ import {
   clearRecordingTurn,
   deliverOkiTranscript,
   acquireOkiVoiceMic,
+  parkOkiVoiceMic,
   endOkiVoiceSession,
   gateOkiVoiceMic,
   finalizeRecordingTurn,
@@ -430,7 +431,8 @@ function useVoiceCallEngine() {
     if (keepStream && streamAlive(streamRef.current)) return;
     micAnalyserRef.current?.stop();
     micAnalyserRef.current = null;
-    streamRef.current?.getTracks().forEach((tr) => tr.stop());
+    // Поток не закрываем: дорожки глушим и держим, чтобы следующее включение не спрашивало микрофон снова.
+    parkOkiVoiceMic(streamRef.current);
     streamRef.current = null;
   };
 
@@ -582,12 +584,12 @@ function useVoiceCallEngine() {
       }
       const now = getOkiVoiceSession();
       if (gen !== startGenRef.current || !now.open || now.muted) {
-        if (stream !== streamRef.current) stream.getTracks().forEach((tr) => tr.stop());
+        if (stream !== streamRef.current) parkOkiVoiceMic(stream);
         if (gen === startGenRef.current) startingRef.current = false;
         return;
       }
       if (stream !== streamRef.current) {
-        streamRef.current?.getTracks().forEach((tr) => tr.stop());
+        if (streamRef.current && streamRef.current !== stream) streamRef.current.getTracks().forEach((tr) => tr.stop());
         micAnalyserRef.current?.stop();
         streamRef.current = stream;
         // Пока звучит стартовый «пип-пип», микрофон OKI выключен: сигнал не попадёт в распознавание.
