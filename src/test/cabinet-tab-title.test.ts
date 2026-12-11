@@ -6,8 +6,8 @@ import { en } from "@/lib/cabinet-i18n/en";
 describe("cabinetDocumentTitle", () => {
   it("ставит название раздела и xReels для вкладок кабинета", () => {
     expect(cabinetDocumentTitle(ru, "start")).toBe("Цех - xReels");
-    expect(cabinetDocumentTitle(ru, "calendar", "ready")).toBe("Библиотека - xReels");
-    expect(cabinetDocumentTitle(ru, "calendar", "archive")).toBe("Библиотека - xReels");
+    expect(cabinetDocumentTitle(ru, "calendar", "ready")).toBe("Мой контент - xReels");
+    expect(cabinetDocumentTitle(ru, "calendar", "archive")).toBe("Мой контент - xReels");
     expect(cabinetDocumentTitle(ru, "calendar", "calendar")).toBe("Медиаплан - xReels");
     expect(cabinetDocumentTitle(ru, "niche")).toBe("Полная распаковка - xReels");
     expect(cabinetDocumentTitle(ru, "chat")).toBe("Чат - xReels");

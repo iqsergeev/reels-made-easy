@@ -164,7 +164,7 @@ describe("approve hint follows «Цех» 2.0", () => {
     const { PROACTIVE_HINTS } = await import("./chat-proactive");
     const hint = PROACTIVE_HINTS.approve;
     expect(hint.text).toContain("ждут проверки");
-    expect(hint.text).toContain("«Библиотеку»");
+    expect(hint.text).toContain("«Мой контент»");
     expect(hint.text).not.toMatch(/вышли по расписанию/);
     expect(hint.chips[0]).toMatchObject({ kind: "section", section: "studio" });
   });

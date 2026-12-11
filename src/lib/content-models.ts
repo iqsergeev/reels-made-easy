@@ -1,0 +1,159 @@
+/**
+ * «Мой контент» (1.367): каталог моделей генерации в порядке, как в образце.
+ * Генерация пока заглушка (см. kie-client.server.ts): цена - только оценка для показа,
+ * баланса и списаний в продукте нет.
+ */
+
+export type ContentModelGroup = "image" | "video" | "avatar";
+export type ContentSlot =
+  | "refs"
+  | "firstFrame"
+  | "lastFrame"
+  | "imageRefs"
+  | "videoRefs"
+  | "audioRefs"
+  | "speaker"
+  | "speech";
+export type ImageQuality = "low" | "medium" | "high";
+
+export type ContentModel = {
+  id: string;
+  name: string;
+  group: ContentModelGroup;
+  /** Ключ описания в словаре: t.myContent.modelDesc[id]. */
+  slots: readonly ContentSlot[];
+  /** Картинки: размеры 1K/2K/4K. */
+  sizes?: readonly string[];
+  /** GPT Image 2: чип качества первым. */
+  quality?: boolean;
+  /** Видео: длительность, секунды. */
+  duration?: { min: number; max: number; def: number };
+  /** «Подключим позже»: выбрать можно, сгенерировать нельзя. */
+  later?: boolean;
+};
+
+export const IMAGE_ASPECTS = ["4:5", "2:3", "3:4", "16:9", "9:16", "1:1"] as const;
+export const VIDEO_ASPECTS = ["9:16", "16:9", "1:1"] as const;
+export const VIDEO_QUALITIES = ["720p", "1080p", "4K"] as const;
+export const IMAGE_QUALITIES: readonly ImageQuality[] = ["low", "medium", "high"];
+export const COUNT_OPTIONS = [1, 2, 3, 4] as const;
+
+const SEEDANCE_SLOTS: readonly ContentSlot[] = ["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"];
+
+export const CONTENT_MODELS: readonly ContentModel[] = [
+  { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
+  { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
+  { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
+  { id: "gpt-image-2", name: "GPT Image 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"], quality: true },
+  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 } },
+  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 } },
+  { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 } },
+  { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 5 } },
+  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs"], duration: { min: 4, max: 15, def: 5 } },
+  { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
+];
+
+export const DEFAULT_MODEL_ID = "nano-banana-pro";
+
+export function contentModel(id: string | null | undefined): ContentModel {
+  return CONTENT_MODELS.find((m) => m.id === id) ?? CONTENT_MODELS.find((m) => m.id === DEFAULT_MODEL_ID)!;
+}
+
+export function isContentModelId(id: unknown): id is string {
+  return typeof id === "string" && CONTENT_MODELS.some((m) => m.id === id);
+}
+
+export type GenerationSettings = {
+  size: string;
+  aspect: string;
+  count: number;
+  quality: ImageQuality;
+  duration: number;
+  videoQuality: string;
+  sound: boolean;
+};
+
+export function defaultSettings(model: ContentModel): GenerationSettings {
+  if (model.group === "image")
+    return { size: "1K", aspect: "4:5", count: 1, quality: "high", duration: 5, videoQuality: "720p", sound: false };
+  if (model.group === "avatar")
+    return { size: "1K", aspect: "9:16", count: 1, quality: "high", duration: 5, videoQuality: "1080p", sound: true };
+  return { size: "1K", aspect: "9:16", count: 1, quality: "high", duration: model.duration?.def ?? 5, videoQuality: "720p", sound: true };
+}
+
+/** Настройки при смене модели: что подходит новой модели, оставляем. */
+export function adaptSettings(prev: GenerationSettings, model: ContentModel): GenerationSettings {
+  const base = defaultSettings(model);
+  if (model.group === "image") {
+    return {
+      ...base,
+      size: model.sizes?.includes(prev.size) ? prev.size : base.size,
+      aspect: (IMAGE_ASPECTS as readonly string[]).includes(prev.aspect) ? prev.aspect : base.aspect,
+      count: prev.count,
+      quality: prev.quality,
+    };
+  }
+  if (model.group === "video") {
+    const d = model.duration ?? { min: 4, max: 15, def: 5 };
+    return {
+      ...base,
+      aspect: (VIDEO_ASPECTS as readonly string[]).includes(prev.aspect) ? prev.aspect : base.aspect,
+      duration: Math.min(d.max, Math.max(d.min, prev.duration)),
+      videoQuality: prev.videoQuality,
+      sound: prev.sound,
+    };
+  }
+  return base;
+}
+
+/**
+ * Оценка цены в кредитах - только для показа (опорные точки из образца).
+ * Nano Banana 2 1K = 5, Nano Banana Pro 2K = 17, GPT Image 2 «Высокое» 1K = 20,
+ * Seedance 2.0 Pro 5 с 720p со звуком = 96, Google Omni Flash 5 с 720p = 64, HeyGen ≈ 32.
+ */
+const IMAGE_BASE: Record<string, number> = {
+  "nano-banana-2-lite": 3,
+  "nano-banana-2": 5,
+  "nano-banana-pro": 12,
+  "gpt-image-2": 20,
+};
+const SIZE_MULT: Record<string, number> = { "1K": 1, "2K": 1.4, "4K": 2 };
+const GPT_QUALITY_MULT: Record<ImageQuality, number> = { low: 0.25, medium: 0.5, high: 1 };
+/** Цена секунды 720p со звуком. */
+const VIDEO_PER_SEC: Record<string, number> = {
+  "seedance-2-mini": 8,
+  "seedance-2-fast": 12,
+  "seedance-2-pro": 19.2,
+  "seedance-2-5": 22,
+  "google-omni-flash": 12.8,
+};
+const VIDEO_QUALITY_MULT: Record<string, number> = { "720p": 1, "1080p": 1.5, "4K": 3 };
+
+export function estimateCost(model: ContentModel, s: GenerationSettings): number {
+  if (model.group === "avatar") return 32;
+  if (model.group === "image") {
+    const base = IMAGE_BASE[model.id] ?? 5;
+    const q = model.quality ? GPT_QUALITY_MULT[s.quality] : 1;
+    return Math.max(1, Math.round(base * (SIZE_MULT[s.size] ?? 1) * q)) * s.count;
+  }
+  const perSec = VIDEO_PER_SEC[model.id] ?? 12;
+  const sound = s.sound || model.id === "google-omni-flash" ? 1 : 0.8;
+  return Math.max(1, Math.round(perSec * s.duration * (VIDEO_QUALITY_MULT[s.videoQuality] ?? 1) * sound));
+}
+
+/** Тип записи в «Моём контенте». */
+export type ContentKind = "image" | "carousel" | "video" | "avatar";
+
+export function kindOfModel(model: ContentModel): ContentKind {
+  return model.group === "image" ? "image" : model.group === "avatar" ? "avatar" : "video";
+}
+
+export const CONTENT_FILTERS = ["all", "images", "carousels", "videos", "hidden"] as const;
+export type ContentFilter = (typeof CONTENT_FILTERS)[number];
+
+export function filterModels(query: string, group: ContentModelGroup, describe: (id: string) => string) {
+  const q = query.trim().toLowerCase();
+  return CONTENT_MODELS.filter((m) =>
+    q ? `${m.name} ${describe(m.id)}`.toLowerCase().includes(q) : m.group === group,
+  );
+}

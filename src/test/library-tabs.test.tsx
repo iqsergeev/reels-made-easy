@@ -7,6 +7,7 @@ import { SECTIONS } from "@/components/cabinet/CabinetNav";
 import { ru } from "@/lib/cabinet-i18n/ru";
 import { en } from "@/lib/cabinet-i18n/en";
 
+vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async () => ({ ok: true, items: [], live: false })), createGeneration: vi.fn(), setGeneratedHidden: vi.fn() }));
 vi.mock("@tanstack/react-start", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tanstack/react-start")>();
   return { ...actual, useServerFn: (fn: unknown) => fn };
@@ -37,8 +38,8 @@ afterEach(() => {
 describe("«Библиотека»", () => {
   it("называется «Библиотека» в меню (ru и en)", () => {
     expect(SECTIONS.map((s) => s.key)).toEqual(["chat", "reels", "library", "stats"]);
-    expect(ru.nav.library).toBe("Библиотека");
-    expect(en.nav.library).toBe("Library");
+    expect(ru.nav.library).toBe("Мой контент");
+    expect(en.nav.library).toBe("My content");
   });
 
   it("«Библиотека» - сетка с фильтрами, «Медиаплан» - план по площадкам и дням", () => {
@@ -51,8 +52,8 @@ describe("«Библиотека»", () => {
         <AutopostCalendar items={items} autopostActive={false} onOpenProfile={() => {}} onCreate={() => {}} now={now} />
       </LangProvider>,
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Библиотека");
-    expect(screen.getByText("подтверждённые ролики · 2")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
+    expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Картинки", "Карусели", "Видео2", "Скрытые"]);
     const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
     expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);

@@ -29,7 +29,7 @@ export function ReadyReelsGrid({
   hideRecent = false,
 }: {
   items: CabinetCalendarItem[];
-  /** Без ленты «Свежие ролики» (в «Цехе» её нет: готовые ролики смотрят в «Библиотеке»). */
+  /** Без ленты «Свежие ролики» (в «Цехе» её нет: готовые ролики смотрят в «Моём контенте»). */
   hideRecent?: boolean;
   className?: string;
   nowMs?: number;

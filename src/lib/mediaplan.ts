@@ -1,4 +1,4 @@
-/** «Медиаплан» и «Библиотека»: чистые функции поверх роликов календаря (без запросов к серверу). */
+/** «Медиаплан» и «Мой контент»: чистые функции поверх роликов календаря (без запросов к серверу). */
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { isPublishedReel } from "@/lib/ready-archive";
 import { moscowDateKey, shiftMoscowDateKey } from "@/lib/calendar-slots";
@@ -221,7 +221,7 @@ export function countdownParts(deltaMs: number): { days: number; hours: number; 
   };
 }
 
-/** Фильтры «Библиотеки». */
+/** Фильтры «Моего контента». */
 export const LIBRARY_FILTERS = ["all", "planned", "unplanned", "published", "failed", "reach", "cuts"] as const;
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number];
 /** Эти фильтры показываем только когда в них что-то есть. */

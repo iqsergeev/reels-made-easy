@@ -291,6 +291,49 @@ export type Database = {
         }
         Relationships: []
       }
+      generated_content: {
+        Row: {
+          aspect: string | null
+          created_at: string
+          file_path: string | null
+          hidden: boolean
+          id: string
+          kind: string
+          model: string
+          params: Json
+          prompt: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aspect?: string | null
+          created_at?: string
+          file_path?: string | null
+          hidden?: boolean
+          id?: string
+          kind: string
+          model: string
+          params?: Json
+          prompt?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          aspect?: string | null
+          created_at?: string
+          file_path?: string | null
+          hidden?: boolean
+          id?: string
+          kind?: string
+          model?: string
+          params?: Json
+          prompt?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       keyword_bot_followups: {
         Row: {
           bot_id: string

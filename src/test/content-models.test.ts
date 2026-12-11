@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { CONTENT_MODELS, DEFAULT_MODEL_ID, contentModel, defaultSettings, estimateCost, filterModels } from "@/lib/content-models";
+import { ru } from "@/lib/cabinet-i18n/ru";
+
+describe("«Мой контент»: каталог моделей", () => {
+  it("порядок как в образце, по умолчанию Nano Banana Pro, 4:5, одна генерация", () => {
+    expect(CONTENT_MODELS.map((m) => m.name)).toEqual([
+      "Nano Banana 2 Lite", "Nano Banana 2", "Nano Banana Pro", "GPT Image 2",
+      "Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash",
+      "HeyGen Avatar",
+    ]);
+    const m = contentModel(DEFAULT_MODEL_ID);
+    expect(m.name).toBe("Nano Banana Pro");
+    expect(defaultSettings(m)).toMatchObject({ aspect: "4:5", count: 1, size: "1K" });
+    expect(contentModel("heygen-avatar").later).toBe(true);
+  });
+
+  it("оценка цены совпадает с опорными точками", () => {
+    const s = (id: string, patch = {}) => estimateCost(contentModel(id), { ...defaultSettings(contentModel(id)), ...patch });
+    expect(s("nano-banana-2")).toBe(5);
+    expect(s("nano-banana-pro", { size: "2K" })).toBe(17);
+    expect(s("gpt-image-2")).toBe(20);
+    expect(s("seedance-2-pro")).toBe(96);
+    expect(s("google-omni-flash")).toBe(64);
+    expect(s("heygen-avatar")).toBe(32);
+  });
+
+  it("поиск по названию и описанию, у каждой модели есть описание", () => {
+    const d = (id: string) => ru.myContent.modelDesc[id] ?? "";
+    for (const m of CONTENT_MODELS) expect(d(m.id)).not.toBe("");
+    expect(filterModels("", "video", d)).toHaveLength(5);
+    expect(filterModels("портрет", "image", d).map((m) => m.id)).toEqual(["nano-banana-pro", "heygen-avatar"]);
+  });
+});

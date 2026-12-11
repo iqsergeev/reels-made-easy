@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import type { AutopilotPanelState } from "./AutopilotPanel";
 
 /**
- * Компактный индикатор автопилота в «Студии» и «Библиотеке».
+ * Компактный индикатор автопилота в «Студии» и «Моём контенте».
  * Клик открывает карточку настроек вверху «Профиля».
  */
 export function AutopilotStatusIndicator({

@@ -2,7 +2,7 @@
 export const CHAT_SECTION_IDS = [
   "chat",
   "studio",
-  "library",
+  "content",
   "mediaplan",
   "stats",
   "socials",
@@ -22,7 +22,8 @@ const SECTION_SET = new Set<string>(CHAT_SECTION_IDS);
 const SECTION_ALIASES: Record<string, ChatSectionId> = {
   start: "studio",
   reels: "studio",
-  archive: "library",
+  archive: "content",
+  library: "content",
   calendar: "mediaplan",
   statistics: "stats",
   social: "socials",

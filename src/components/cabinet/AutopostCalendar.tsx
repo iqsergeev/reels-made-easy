@@ -28,14 +28,14 @@ import { subscriptionDaysLeft, subscriptionRenewSoon } from "@/lib/subscription"
 import { AccountHandleList, type HandleAccount } from "./AccountHandle";
 import { MediaPlan } from "./MediaPlan";
 import { AutopilotHoldNote, type AutopilotHold } from "./AutopilotHoldNote";
-import { LibraryGrid } from "./LibraryGrid";
+import { MyContent } from "./MyContent";
 import { ReelVideoOptionsRow, type SaveReelVideoOptions } from "./ReelVideoOptionsRow";
 import { UnplannedReels, type PlanReels } from "./UnplannedReels";
 import type { VideoOptions } from "@/lib/video-mode";
 import type { ReelViewsResult } from "@/lib/reel-views.functions";
 import { planStatus, publishedPostKeys, viewsKey, type PlanPlatform } from "@/lib/mediaplan";
 
-/** Экран "calendar": «Библиотека» (ready; archive - старый адрес фильтра «Вышли») и «Медиаплан» (calendar). */
+/** Экран "calendar": «Мой контент» (ready; archive - старый адрес фильтра «Вышли») и «Медиаплан» (calendar). */
 export type LibraryTab = "ready" | "calendar" | "archive";
 export const LIBRARY_TABS: readonly LibraryTab[] = ["ready", "calendar", "archive"];
 
@@ -68,6 +68,7 @@ export function AutopostCalendar({
   onOpenProfile,
   onOpenStats,
   onCreate,
+  onOpenChat,
   onAddReels,
   now,
   slots = DEFAULT_SLOT_TIMES,
@@ -113,6 +114,8 @@ export function AutopostCalendar({
   /** Карточка «Вышло» открывает раздел «Статистика» (?section=stats). */
   onOpenStats?: () => void;
   onCreate: () => void;
+  /** «Мой контент»: баннер «Промпт может написать OKI» ведёт в «Чат». */
+  onOpenChat?: () => void;
   /** «Добавить ролики» в пустом дне (сегодня или позже): открыть «Студию». */
   onAddReels?: () => void;
   /** Для скриншотов и тестов; по умолчанию текущий момент. */
@@ -131,7 +134,7 @@ export function AutopostCalendar({
   onCaptionSaved?: (p: { id: string; caption: string; codeWord: string; reward: string }) => void;
   /** «Удалить» в карточке ролика: сервер удаляет ролик, родитель убирает его из списка. */
   onDeleteReel?: (id: string) => Promise<CalendarDeleteResult>;
-  /** Открытая вкладка «Библиотеки». Без неё - своя: «Готовые ролики», а по ссылке на день - «Календарь». */
+  /** Открытая вкладка «Моего контента». Без неё - своя: «Готовые ролики», а по ссылке на день - «Календарь». */
   tab?: LibraryTab;
   onTab?: (tab: LibraryTab) => void;
   connected?: ConnectedNetworks;
@@ -164,7 +167,7 @@ export function AutopostCalendar({
         ? null
         : "off";
 
-  /** Медиаплан - только ролики со слотом. В «Библиотеке» видны и подтверждённые без слота («Ещё не в плане»). */
+  /** Медиаплан - только ролики со слотом. В «Моём контенте» видны и подтверждённые без слота («Ещё не в плане»). */
   const planItems = useMemo(() => items.filter((it) => Boolean(it.scheduledFor)), [items]);
   const unplannedItems = useMemo(
     () => items.filter((it) => !it.scheduledFor && it.publishStatus !== "published" && Boolean(it.url)),
@@ -403,8 +406,9 @@ export function AutopostCalendar({
 
   return (
     <>
-      {/* «Медиаплан» (бывший «Календарь») и «Библиотека» - отдельные пункты меню (1.83). Архива больше нет:
-          вышедшие ролики - фильтр «Вышли» в «Библиотеке»; старый адрес архива открывает этот фильтр. */}
+      {/* «Медиаплан» и «Мой контент» (бывшая «Библиотека», 1.367) - отдельные пункты меню. У «Моего контента»
+          свой заголовок и вкладки; вышедшие ролики - во вкладке «Видео», старый адрес архива открывает её с фильтром «Вышли». */}
+      {tab === "calendar" && (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[32px] leading-tight">
@@ -415,7 +419,7 @@ export function AutopostCalendar({
           ) : items.length > 0 ? (
             <p className="mt-0.5 text-[14px] text-muted-foreground">{t.library.lead(items.length)}</p>
           ) : null}
-          {/* Аккаунты и автопилот публикации - только в «Медиаплане»: «Библиотека» - витрина роликов. */}
+          {/* Аккаунты и автопилот публикации - только в «Медиаплане»: «Мой контент» - витрина роликов. */}
           {tab === "calendar" &&
             (accounts.length ? <AccountHandleList accounts={accounts} /> : username ? <AccountHandleList accounts={[{ platform: "instagram", username }]} /> : null)}
         </div>
@@ -438,6 +442,7 @@ export function AutopostCalendar({
           )}
         </div>
       </div>
+      )}
 
       {tab === "calendar" && autopilot && (
         <AutopilotStatusIndicator className="mt-4" state={autopilot} onOpen={autopilot.onOpen} />
@@ -467,17 +472,19 @@ export function AutopostCalendar({
       )}
 
       {tab !== "calendar" ? (
-        <LibraryGrid
+        <MyContent
           items={items}
           nowMs={nowMs}
           views={views}
-          initialFilter={tab === "archive" ? "published" : "all"}
+          initialReelFilter={tab === "archive" ? "published" : "all"}
           reelCard={(item) => reelCard(item, "library")}
           onOpenDay={(day) => {
             pickTab("calendar");
             openDayScreen(day);
           }}
           onCreate={onCreate}
+          onOpenChat={onOpenChat ?? (() => undefined)}
+          onOpenMediaplan={() => pickTab("calendar")}
         />
       ) : openDay ? (
         <div className="mt-6 w-full min-w-0" data-testid="mediaplan-day">
