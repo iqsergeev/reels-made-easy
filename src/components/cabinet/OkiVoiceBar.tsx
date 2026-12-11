@@ -725,7 +725,8 @@ export const OKI_VOICE_MENU_SLOT_ID = "oki-voice-menu-slot";
  * Кнопка видна, пока открыта панель разговора. Если в шапке нет слота (другой экран), кнопка рисуется
  * запасным вариантом справа сверху под строкой аккаунта, чтобы настройки оставались доступны.
  */
-function OkiVoiceHeaderMenu() {
+/** Меню настроек разговора. inline (1.385) - кнопка-шестерёнка прямо в панели OKI, рядом с микрофоном. */
+function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
   const t = useT().okiVoice;
   const newChatLabel = useT().assistantChat.newChat;
   const { lang } = useLang();
@@ -766,7 +767,7 @@ function OkiVoiceHeaderMenu() {
 
   // Запасное место кнопки: справа под строкой аккаунта.
   useLayoutEffect(() => {
-    if (slot || !session.open) return;
+    if (inline || slot || !session.open) return;
     const place = () => {
       const account = document.querySelector<HTMLElement>("[data-testid=chat-account-bar]");
       const bottom =
@@ -815,20 +816,29 @@ function OkiVoiceHeaderMenu() {
         ref={btnRef}
         type="button"
         data-testid="oki-voice-menu-btn"
-        aria-label={t.settingsShow}
+        aria-label={inline ? (lang === "en" ? "Settings" : "Настройки") : t.settingsShow}
         aria-haspopup="menu"
         aria-expanded={open}
         title={label}
         onClick={() => toggleOkiVoiceSettings()}
         className={cn(
-          "group/oki-menu relative inline-flex size-10 cursor-pointer items-center justify-center rounded-full transition-colors",
-          slot
+          "group/oki-menu relative inline-flex cursor-pointer items-center justify-center rounded-full transition-colors",
+          inline
+            ? cn("size-11 text-white hover:bg-white/16", open ? "bg-white/22" : "bg-white/10")
+            : "size-10",
+          inline
+            ? ""
+            : slot
             ? "text-muted-foreground hover:bg-[var(--chat-btn)] hover:text-foreground"
             : "bg-[#1c1c1e] text-white shadow-[0_8px_24px_rgba(0,0,0,0.4)] hover:bg-[#262628]",
           open && (slot ? "bg-[var(--chat-btn)] text-foreground" : "bg-[#2e2e30]"),
         )}
       >
-        <Ellipsis className="size-5" aria-hidden="true" />
+        {inline ? (
+          <Settings className="size-[18px]" aria-hidden="true" />
+        ) : (
+          <Ellipsis className="size-5" aria-hidden="true" />
+        )}
         {/* Подсказка при наведении и фокусе (на телефоне достаточно aria-label). */}
         <span
           role="tooltip"
@@ -945,6 +955,13 @@ function OkiVoiceHeaderMenu() {
       )
     : null;
 
+  if (inline)
+    return (
+      <>
+        {button}
+        {menu}
+      </>
+    );
   return (
     <>
       {slot
@@ -1042,6 +1059,12 @@ function CallBarInner({ docked }: { docked: boolean }) {
       } else {
         rootEl.style.removeProperty("top");
       }
+      // Сколько места сверху ленты занимает панель: стартовый экран чата («OKI») опускается под неё и не перекрывается.
+      const feed = document.querySelector<HTMLElement>("[data-testid=assistant-feed]");
+      if (feed) {
+        const space = Math.max(0, Math.round(panel.getBoundingClientRect().bottom - feed.getBoundingClientRect().top + 8));
+        document.documentElement.style.setProperty("--oki-bar-space", `${space}px`);
+      }
     };
     update();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
@@ -1053,6 +1076,7 @@ function CallBarInner({ docked }: { docked: boolean }) {
       ro?.disconnect();
       window.removeEventListener("resize", update);
       rootEl.style.removeProperty("top");
+      document.documentElement.style.removeProperty("--oki-bar-space");
     };
   }, [session.open, session.transcriptOpen, session.settingsOpen]);
   // Пока панель открыта, под ней замирает всё, что двигается (подсказка-печатная машинка, свечение, переходы размеров):
@@ -1120,7 +1144,6 @@ function CallBarInner({ docked }: { docked: boolean }) {
 
   return (
     <>
-      <OkiVoiceHeaderMenu />
       <div
         className={cn(
           // Без overflow-x-hidden: он превращает overflow-y в auto, и тень панели обрезается ровной горизонтальной линией.
@@ -1175,6 +1198,8 @@ function CallBarInner({ docked }: { docked: boolean }) {
                   <Mic className="size-[18px]" aria-hidden="true" />
                 )}
               </RoundBtn>
+              {/* Настройки разговора - шестерёнка в самой панели (раньше «⋯» в отдельной строке над чатом). */}
+              <OkiVoiceHeaderMenu inline />
               <RoundBtn
                 testId="oki-voice-chat"
                 label={session.transcriptOpen ? t.transcriptHide : t.transcriptShow}

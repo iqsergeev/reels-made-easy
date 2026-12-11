@@ -20,8 +20,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: "1.385",
     date: "2026-12-11",
     bullets: {
-      ru: ["Чат OKI открывается без скачков: сразу на последнем сообщении, без промежуточного стартового экрана и прокрутки сверху вниз; поле ввода не сдвигается, на телефоне клавиатура не выезжает сама после ответа"],
-      en: ["OKI chat opens without jumps: right at the latest message, with no interim start screen or top-to-bottom scroll; the input stays put and on phones the keyboard no longer pops up by itself after a reply"],
+      ru: ["Чат OKI открывается без скачков: сразу на последнем сообщении, без промежуточного стартового экрана и прокрутки сверху вниз; поле ввода не сдвигается, на телефоне клавиатура не выезжает сама после ответа", "Поле ввода OKI плавно переезжает из центра вниз и обратно у самого верха ленты", "Голосовая панель OKI не перекрывает заголовок, настройки разговора - шестерёнка в самой панели вместо отдельной строки с «⋯»"],
+      en: ["OKI chat opens without jumps: right at the latest message, with no interim start screen or top-to-bottom scroll; the input stays put and on phones the keyboard no longer pops up by itself after a reply", "The OKI input glides from the center to the bottom and back at the top of the feed", "The OKI voice panel no longer covers the title; call settings are a gear in the panel instead of a separate «⋯» row"],
     },
   },
   {
