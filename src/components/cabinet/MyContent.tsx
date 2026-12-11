@@ -68,6 +68,26 @@ export function MyContent({
     };
   }, []);
 
+  // Пока что-то генерируется, раз в 5 секунд обновляем список: готовый файл появится сам.
+  const pending = generated.some((g) => g.live && (g.status === "queued" || g.status === "processing"));
+  useEffect(() => {
+    if (!pending) return;
+    let alive = true;
+    const id = window.setInterval(() => {
+      listGeneratedContent()
+        .then((res) => {
+          if (alive && res.ok) setGenerated(res.items);
+        })
+        .catch(() => undefined);
+    }, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [pending]);
+
+  const statusText = (g: GeneratedItem) => (g.status === "failed" ? c.failed : g.live ? c.generating : c.queued);
+
   const visibleGen = useMemo(() => generated.filter((g) => !g.hidden), [generated]);
   const counts: Record<ContentFilter, number> = {
     all: visibleGen.length + items.length,
@@ -119,8 +139,8 @@ export function MyContent({
           {g.url ? (
             g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" /> : <video src={g.url} muted playsInline preload="metadata" className="size-full object-cover" />
           ) : (
-            <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-[12px] font-semibold text-muted-foreground">
-              {c.queued}
+            <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-[12px] font-semibold text-muted-foreground" data-testid="content-card-status">
+              {statusText(g)}
             </span>
           )}
         </span>
@@ -282,7 +302,7 @@ export function MyContent({
                   )
                 ) : (
                   <div className="flex w-full max-w-[360px] items-center justify-center rounded-xl bg-background/60 p-6 text-center text-[14px] font-semibold text-muted-foreground" style={{ aspectRatio: ratio(open.aspect) }}>
-                    {c.queued}
+                    {statusText(open)}
                   </div>
                 )}
               </div>

@@ -1,7 +1,7 @@
 /**
  * «Мой контент» (1.367): каталог моделей генерации в порядке, как в образце.
- * Генерация пока заглушка (см. kie-client.server.ts): цена - только оценка для показа,
- * баланса и списаний в продукте нет.
+ * Реальная генерация (1.400, kie-client.server.ts): у каждой модели свой id у провайдера.
+ * Цена - только оценка для показа, баланса и списаний в продукте нет.
  */
 
 export type ContentModelGroup = "image" | "video" | "avatar";
@@ -28,7 +28,11 @@ export type ContentModel = {
   quality?: boolean;
   /** Видео: длительность, секунды. */
   duration?: { min: number; max: number; def: number };
-  /** «Подключим позже»: выбрать можно, сгенерировать нельзя. */
+  /** Видео: какие соотношения сторон умеет модель (по умолчанию VIDEO_ASPECTS). */
+  aspects?: readonly string[];
+  /** Видео: какие разрешения умеет модель (по умолчанию VIDEO_QUALITIES). */
+  videoQualities?: readonly string[];
+  /** «Подключим позже»: выбрать можно, сгенерировать нельзя (у провайдера нет такой модели). */
   later?: boolean;
 };
 
@@ -41,15 +45,16 @@ export const COUNT_OPTIONS = [1, 2, 3, 4] as const;
 const SEEDANCE_SLOTS: readonly ContentSlot[] = ["firstFrame", "lastFrame", "imageRefs", "videoRefs", "audioRefs"];
 
 export const CONTENT_MODELS: readonly ContentModel[] = [
-  { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
+  { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], sizes: ["1K"] },
   { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
   { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
-  { id: "gpt-image-2", name: "GPT Image 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"], quality: true },
-  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 } },
-  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 } },
+  { id: "gpt-image-2", name: "GPT Image 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"] },
+  { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 }, videoQualities: ["720p"] },
+  { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 }, videoQualities: ["720p"] },
   { id: "seedance-2-pro", name: "Seedance 2.0 Pro", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 } },
   { id: "seedance-2-5", name: "Seedance 2.5", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 30, def: 5 } },
-  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs", "videoRefs"], duration: { min: 4, max: 15, def: 5 } },
+  { id: "google-omni-flash", name: "Google Omni Flash", group: "video", slots: ["firstFrame", "imageRefs"], duration: { min: 4, max: 15, def: 5 }, aspects: ["9:16", "16:9"] },
+  { id: "kling-avatar", name: "Kling Avatar", group: "avatar", slots: ["speaker", "speech"] },
   { id: "heygen-avatar", name: "HeyGen Avatar", group: "avatar", slots: ["speaker", "speech"], later: true },
 ];
 
@@ -81,6 +86,14 @@ export function defaultSettings(model: ContentModel): GenerationSettings {
   return { size: "1K", aspect: "9:16", count: 1, quality: "high", duration: model.duration?.def ?? 5, videoQuality: "720p", sound: true };
 }
 
+export function videoAspects(model: ContentModel): readonly string[] {
+  return model.aspects ?? VIDEO_ASPECTS;
+}
+
+export function videoQualities(model: ContentModel): readonly string[] {
+  return model.videoQualities ?? VIDEO_QUALITIES;
+}
+
 /** Настройки при смене модели: что подходит новой модели, оставляем. */
 export function adaptSettings(prev: GenerationSettings, model: ContentModel): GenerationSettings {
   const base = defaultSettings(model);
@@ -97,9 +110,9 @@ export function adaptSettings(prev: GenerationSettings, model: ContentModel): Ge
     const d = model.duration ?? { min: 4, max: 15, def: 5 };
     return {
       ...base,
-      aspect: (VIDEO_ASPECTS as readonly string[]).includes(prev.aspect) ? prev.aspect : base.aspect,
+      aspect: videoAspects(model).includes(prev.aspect) ? prev.aspect : base.aspect,
       duration: Math.min(d.max, Math.max(d.min, prev.duration)),
-      videoQuality: prev.videoQuality,
+      videoQuality: videoQualities(model).includes(prev.videoQuality) ? prev.videoQuality : base.videoQuality,
       sound: prev.sound,
     };
   }
@@ -127,10 +140,11 @@ const VIDEO_PER_SEC: Record<string, number> = {
   "seedance-2-5": 22,
   "google-omni-flash": 12.8,
 };
+const AVATAR_COST: Record<string, number> = { "kling-avatar": 32, "heygen-avatar": 32 };
 const VIDEO_QUALITY_MULT: Record<string, number> = { "720p": 1, "1080p": 1.5, "4K": 3 };
 
 export function estimateCost(model: ContentModel, s: GenerationSettings): number {
-  if (model.group === "avatar") return 32;
+  if (model.group === "avatar") return AVATAR_COST[model.id] ?? 32;
   if (model.group === "image") {
     const base = IMAGE_BASE[model.id] ?? 5;
     const q = model.quality ? GPT_QUALITY_MULT[s.quality] : 1;

@@ -11,8 +11,8 @@ import {
   COUNT_OPTIONS,
   IMAGE_ASPECTS,
   IMAGE_QUALITIES,
-  VIDEO_ASPECTS,
-  VIDEO_QUALITIES,
+  videoAspects,
+  videoQualities,
   adaptSettings,
   contentModel,
   defaultSettings,
@@ -204,10 +204,22 @@ export function ContentGenerationPanel({
       for (const [slot, v] of Object.entries(refs)) if (v) params[`ref_${slot}`] = v.ref;
       const res = await createGeneration({ data: { model: model.id, prompt: prompt.trim(), aspect: settings.aspect, params } });
       if (!res.ok) {
-        toast.error(res.error === "later" ? c.avatarLater : c.error);
+        const msg =
+          res.error === "later"
+            ? c.avatarLater
+            : res.error === "subscription"
+              ? c.needSubscription
+              : res.error === "limit"
+                ? c.dailyLimit
+                : res.error === "refs"
+                  ? c.needAvatarFiles
+                  : res.error === "unavailable" || res.error === "not_configured" || res.error === "busy"
+                    ? c.unavailable
+                    : c.error;
+        toast.error(msg);
         return;
       }
-      onCreated(res.item);
+      for (const it of [...res.items].reverse()) onCreated(it);
       setPrompt("");
       toast(c.queuedToast);
     } catch {
@@ -499,14 +511,14 @@ export function ContentGenerationPanel({
                   </div>
                 </Chip>
                 <Chip label={settings.aspect} aria={c.aspect}>
-                  {VIDEO_ASPECTS.map((a) => (
+                  {videoAspects(model).map((a) => (
                     <div key={a} data-close-chip>
                       <Option active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} />
                     </div>
                   ))}
                 </Chip>
                 <Chip label={settings.videoQuality} aria={c.quality}>
-                  {VIDEO_QUALITIES.map((q) => (
+                  {videoQualities(model).map((q) => (
                     <div key={q} data-close-chip>
                       <Option active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
                     </div>
@@ -800,7 +812,7 @@ export function ContentGenerationPanel({
             {model.group === "video" && model.duration && (
               <>
                 <SettingsSection label={c.aspectSection}>
-                  {VIDEO_ASPECTS.map((a) => (
+                  {videoAspects(model).map((a) => (
                     <SettingsRow key={a} active={settings.aspect === a} onClick={() => set({ aspect: a })} title={a} hint={c.aspectHints[a]} aspect={a} />
                   ))}
                 </SettingsSection>
@@ -824,7 +836,7 @@ export function ContentGenerationPanel({
                   </div>
                 </SettingsSection>
                 <SettingsSection label={c.qualitySection}>
-                  {VIDEO_QUALITIES.map((q) => (
+                  {videoQualities(model).map((q) => (
                     <SettingsRow key={q} active={settings.videoQuality === q} onClick={() => set({ videoQuality: q })} title={q} />
                   ))}
                 </SettingsSection>
