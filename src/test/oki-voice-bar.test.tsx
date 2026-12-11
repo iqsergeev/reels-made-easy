@@ -316,7 +316,8 @@ describe("панель голоса OKI", () => {
     expect(order.indexOf("oki-voice-mic")).toBeLessThan(order.indexOf("oki-voice-menu-btn"));
     expect(order.indexOf("oki-voice-menu-btn")).toBeLessThan(order.indexOf("oki-voice-chat"));
     expect(order.indexOf("oki-voice-chat")).toBeLessThan(order.indexOf("oki-voice-hangup"));
-    expect(screen.getByTestId("oki-voice-menu-tip").textContent).toBe("Настройки голоса");
+    // Подсказки поверх соседних кнопок у шестерёнки нет (1.387).
+    expect(screen.queryByTestId("oki-voice-menu-tip")).toBeNull();
     expect(screen.queryByTestId("oki-voice-settings")).toBeNull();
     fireEvent.click(btn);
     expect(btn.getAttribute("aria-expanded")).toBe("true");
