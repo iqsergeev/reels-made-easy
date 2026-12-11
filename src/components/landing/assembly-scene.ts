@@ -230,18 +230,6 @@ function clipRound(
   ctx.clip();
 }
 
-function clipOutsidePanels(
-  ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  panels: { x: number; y: number; w: number; h: number; r: number }[],
-) {
-  ctx.beginPath();
-  ctx.rect(0, 0, width, height);
-  for (const p of panels) ctx.roundRect(p.x, p.y, p.w, p.h, p.r);
-  ctx.clip("evenodd");
-}
-
 
 export type SceneMaterials = {
   hooks: string[];
@@ -656,10 +644,7 @@ function drawScene(
   }
   ctx.restore();
 
-  ctx.save();
-  clipOutsidePanels(ctx, width, height, [tray.panel, backs, ready]);
   for (const sprite of intake) drawIntakeSprite(ctx, sprite);
-  ctx.restore();
 
   if (mobile) drawMobileMachine(ctx, machine, t, total, copy);
   else drawDesktopMachine(ctx, machine, t, total, copy);

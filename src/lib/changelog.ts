@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.410",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Лендинг, блок про автопилот: хуки и подложки теперь видны на всём пути до машины xReels, а не только в щелях между плитками.", "Лендинг на телефоне: бегущая строка с продуктами доходит до правого края экрана."],
+      en: ["Landing, autopilot block: hooks and backgrounds are now visible along the whole path to the xReels machine, not only in the gaps between tiles.", "Landing on phone: the product ticker now reaches the right edge of the screen."],
+    },
+  },
+  {
     version: "1.409",
     date: "2026-12-11",
     bullets: {
