@@ -1198,6 +1198,7 @@ export type Database = {
           kind: string | null
           object_path: string
           scenario_caption: string | null
+          text_style: Json | null
           video_options: Json | null
         }
         ComputedFields: never
@@ -1215,6 +1216,7 @@ export type Database = {
           kind?: never
           object_path: string
           scenario_caption?: string | null
+          text_style?: Json | null
           video_options?: Json | null
         }
         Update: {
@@ -1231,6 +1233,7 @@ export type Database = {
           kind?: never
           object_path?: string
           scenario_caption?: string | null
+          text_style?: Json | null
           video_options?: Json | null
         }
         Relationships: [
@@ -1941,6 +1944,7 @@ export type Database = {
           object_path: string
           reel_style: string
           status: string
+          text_style: Json | null
           updated_at: string
           user_id: string
         }
@@ -1962,6 +1966,7 @@ export type Database = {
           object_path: string
           reel_style?: string
           status?: string
+          text_style?: Json | null
           updated_at?: string
           user_id: string
         }
@@ -1982,6 +1987,7 @@ export type Database = {
           object_path?: string
           reel_style?: string
           status?: string
+          text_style?: Json | null
           updated_at?: string
           user_id?: string
         }

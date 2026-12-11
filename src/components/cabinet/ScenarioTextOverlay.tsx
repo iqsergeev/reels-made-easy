@@ -3,11 +3,16 @@ import {
   FRAME_WIDTH,
   SCENARIO_BOX_PADDING,
   SCENARIO_LINE_HEIGHT_RATIO,
-  SCENARIO_OVERLAY_ALIGN,
   layoutScenarioPreview,
 } from "@/lib/scenario-overlay-layout";
-
-type Align = "left" | "right";
+import {
+  plateColor,
+  plateX,
+  resolveTextStyle,
+  textGlow,
+  type TextAlign,
+  type TextStyle,
+} from "@/lib/text-style";
 
 /**
  * Текстовый оверлей сценарных роликов в «Цехе».
@@ -15,36 +20,44 @@ type Align = "left" | "right";
  */
 export function ScenarioTextOverlay({
   paragraphs,
-  align = SCENARIO_OVERLAY_ALIGN,
+  textStyle,
 }: {
   paragraphs: string[];
-  align?: Align;
+  /** Фон и выравнивание из «Цеха»; нет - прежний вид (плотная плашка у левого края колонки). */
+  textStyle?: Partial<TextStyle> | null | undefined;
 }) {
-  const placed = layoutScenarioPreview(paragraphs.filter(Boolean), { align });
+  const style = resolveTextStyle(textStyle, "scenario");
+  const align: TextAlign = style.align;
+  // Перенос и высота считаются как у воркера; по горизонтали плашки ставим сами (по центру воркер пока не умеет).
+  const placed = layoutScenarioPreview(paragraphs.filter(Boolean), {
+    align: align === "right" ? "right" : "left",
+  });
   if (!placed) return null;
   return (
     <div
       className="pointer-events-none absolute inset-0 overflow-hidden"
       style={{ containerType: "size" }}
       data-testid="workshop-scenario-overlay"
-      data-overlay-align={placed.align}
+      data-overlay-align={align}
+      data-text-bg={style.background}
     >
       {placed.blocks.map((block, i) => (
         <div
           key={i}
-          className="absolute box-border bg-white font-semibold text-black"
+          className="absolute box-border font-semibold text-black"
           style={{
             top: `${(block.y / FRAME_HEIGHT) * 100}%`,
-            left: `${(block.x / FRAME_WIDTH) * 100}%`,
+            left: `${((align === "center" ? plateX(block.w, "center") : block.x) / FRAME_WIDTH) * 100}%`,
+            backgroundColor: plateColor(style.background),
             width: `${(block.w / FRAME_WIDTH) * 100}%`,
             // Высота - не меньше расчётной, но текст не обрезаем (1.305): строки переносятся по словам.
             minHeight: `${(block.h / FRAME_HEIGHT) * 100}%`,
             padding: `${(SCENARIO_BOX_PADDING / FRAME_WIDTH) * 100}cqw`,
             fontSize: `${(placed.fontsize / FRAME_WIDTH) * 100}cqw`,
             lineHeight: SCENARIO_LINE_HEIGHT_RATIO,
-            textAlign: placed.align,
+            textAlign: align,
             // Белая обводка букв, как в рендере (borderw 3 на 1080 px).
-            textShadow: "0 0 0.12em #fff, 0 0 0.06em #fff",
+            textShadow: textGlow(style.background, "scenario"),
           }}
         >
           {block.lines.map((line, j) => (

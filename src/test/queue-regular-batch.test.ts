@@ -33,6 +33,10 @@ type Opts = {
   usedPaths?: string[];
   copyFail?: boolean;
   assetsError?: { code?: string; message?: string } | null;
+  /** Ошибка только на первую вставку reel_batch_assets (дальше успех) - для проверки повтора без колонки. */
+  assetsErrorOnce?: { code?: string; message?: string } | null;
+  /** Сюда складываем то, что вставили в reel_batch_assets. */
+  assetRows?: Record<string, unknown>[][];
 };
 
 function thenable<T extends object>(obj: T, result: () => Promise<{ data: unknown; error: unknown }>) {
@@ -67,6 +71,8 @@ function makeDb(log: string[], opts: Opts = {}) {
         return { data: { id: "batch-1" }, error: null };
       }
       if (table === "reel_batch_assets" && last === "insert") {
+        opts.assetRows?.push(inserted as Record<string, unknown>[]);
+        if (opts.assetsErrorOnce && opts.assetRows?.length === 1) return { data: inserted, error: opts.assetsErrorOnce };
         return { data: inserted, error: opts.assetsError ?? null };
       }
       return { data: null, error: null };
@@ -155,5 +161,67 @@ describe("queueRegularReelBatch: копии до записи партии", () 
     expect(log).toContain("insert:reel_batches");
     expect(discarded).toEqual(["batch-1"]);
     expect(log).toContain("remove");
+  });
+
+  it("вид текста («Цех», 0083) уходит в reel_batch_assets.text_style; прежний вид колонку не пишет", async () => {
+    const assetRows: Record<string, unknown>[][] = [];
+    const db = makeDb([], { assetRows });
+    const style = { background: "none", align: "right" };
+    const res = await queueRegularReelBatch({
+      supabase: db as never,
+      ...baseArgs,
+      assets: [{ ...asset, textStyle: style }],
+    });
+    expect(res.ok).toBe(true);
+    expect(assetRows[0]![0]!["text_style"]).toEqual(style);
+
+    const plain: Record<string, unknown>[][] = [];
+    await queueRegularReelBatch({
+      supabase: makeDb([], { assetRows: plain }) as never,
+      ...baseArgs,
+      assets: [{ ...asset, textStyle: { background: "solid", align: "center" } }],
+    });
+    expect("text_style" in plain[0]![0]!).toBe(false);
+    const none: Record<string, unknown>[][] = [];
+    await queueRegularReelBatch({
+      supabase: makeDb([], { assetRows: none }) as never,
+      ...baseArgs,
+      assets: [{ ...asset, textStyle: null }],
+    });
+    expect("text_style" in none[0]![0]!).toBe(false);
+  });
+
+  it("сценарный ролик: left у сценарного - прежний вид, колонка не пишется", async () => {
+    const rows: Record<string, unknown>[][] = [];
+    await queueRegularReelBatch({
+      supabase: makeDb([], { assetRows: rows }) as never,
+      ...baseArgs,
+      style: "scenario",
+      assets: [
+        {
+          ...asset,
+          hookText: "Первый абзац.\n\nВторой абзац.\n\nТретий абзац.",
+          scenarioCaption: "Описание",
+          textStyle: { background: "solid", align: "left" },
+        },
+      ],
+    });
+    expect("text_style" in rows[0]![0]!).toBe(false);
+  });
+
+  it("миграции 0083 ещё нет: партия всё равно создаётся, без text_style", async () => {
+    const assetRows: Record<string, unknown>[][] = [];
+    const db = makeDb([], {
+      assetRows,
+      assetsErrorOnce: { code: "PGRST204", message: "Could not find the 'text_style' column" },
+    });
+    const res = await queueRegularReelBatch({
+      supabase: db as never,
+      ...baseArgs,
+      assets: [{ ...asset, textStyle: { background: "semi", align: "left" } }],
+    });
+    expect(res.ok).toBe(true);
+    expect(assetRows).toHaveLength(2);
+    expect("text_style" in assetRows[1]![0]!).toBe(false);
   });
 });

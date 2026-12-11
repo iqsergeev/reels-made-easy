@@ -2,6 +2,7 @@ import { funnelCopyKey, isFunnelSourcePath } from "./funnel-clean";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { parseVideoOptions } from "./video-mode";
+import { textStyleColumn } from "./text-style";
 import { NICHE_IDS, type NicheId } from "./cabinet-content";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasActiveSubscription } from "./subscription";
@@ -81,6 +82,8 @@ const inputSchema = z.object({
         postCaption: z.string().trim().max(SCENARIO_CAPTION_MAX).optional(),
         /** Режим выхода и музыка этого ролика («Цех», 0060). Нет - действуют значения аккаунта. */
         videoOptions: z.unknown().optional(),
+        /** Фон и выравнивание текста на ролике (reel_batch_assets.text_style, 0083). */
+        textStyle: z.unknown().optional(),
       }),
     )
     .min(1)
@@ -105,6 +108,8 @@ export type RegularBatchAsset = {
   postCaption?: string | undefined;
   /** Выбор ролика: режим выхода и музыка (reel_batch_assets.video_options, 0060). */
   videoOptions?: unknown;
+  /** Вид текста на ролике (0083); нет - прежний вид. */
+  textStyle?: unknown;
 };
 
 export type QueueRegularReelBatchResult =
@@ -318,8 +323,16 @@ export async function queueRegularReelBatch(args: {
       ? { code_word_reward: optionalReward(asset.codeWordReward) }
       : {}),
     ...(parseVideoOptions(asset.videoOptions) ? { video_options: parseVideoOptions(asset.videoOptions) } : {}),
+    ...textStyleColumn(asset.textStyle, scenario ? "scenario" : "simple"),
   }));
   let { error: assetsError } = await supabase.from("reel_batch_assets").insert(rows);
+  if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "text_style" in row)) {
+    // Миграция 0083 ещё не применена: ролики собираем в прежнем виде текста.
+    console.error("reel_batch_assets.text_style missing, retrying without it");
+    ({ error: assetsError } = await supabase
+      .from("reel_batch_assets")
+      .insert(rows.map(({ text_style: _skip, ...row }) => row)));
+  }
   if (assetsError && isMissingColumn(assetsError) && rows.some((row) => "video_options" in row)) {
     // Миграция 0060 ещё не применена: ролики собираем с настройками аккаунта.
     console.error("reel_batch_assets.video_options missing, retrying without it");
