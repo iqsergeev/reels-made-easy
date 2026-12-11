@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.398",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["«Цех»: сценарные тексты пишутся надёжнее - слишком длинный абзац сокращается сам, лишние отказы по похожим оборотам убраны, больше попыток"],
+      en: ["Workshop: scenario texts are written more reliably - an overlong paragraph is trimmed automatically, false rejects on common phrases are gone, more attempts"],
+    },
+  },
+  {
     version: "1.397",
     date: "2026-12-11",
     bullets: {
