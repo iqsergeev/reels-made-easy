@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.408",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["OKI теперь помнит тебя: что ты рассказываешь о себе в чате - нишу, стиль, цели, что нравится и что нет - он учитывает в любом новом чате и в голосе.", "В «Мой аккаунт» появился блок «Что OKI помнит обо мне»: там видно, что он знает, и любой факт можно удалить."],
+      en: ["OKI now remembers you: what you tell him about yourself in chat - your niche, style, goals, likes and dislikes - he uses in any new chat and in voice.", "My account has a new block, What OKI remembers about me: see what he knows and delete any fact."],
+    },
+  },
+  {
     version: "1.407",
     date: "2026-12-11",
     bullets: {
@@ -24,7 +32,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       en: ["Modules is a separate section again: the Modules item is in the sidebar and in the profile menu, and the Modules block is removed from the My account window. Add key in Modules opens the account connection screen, and back from there or from a direct link returns to Modules. From a new chat, back still returns to the chat"],
     },
   },
-  {
+{
     version: "1.406",
     date: "2026-12-11",
     bullets: {
