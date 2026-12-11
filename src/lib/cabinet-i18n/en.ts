@@ -29,7 +29,7 @@ const SERVER_ERRORS: Record<string, string> = {
     "No TikTok or Instagram account is connected.",
   "Не удалось подтвердить владельца загруженных видео.":
     "Couldn't verify the owner of the uploaded videos.",
-  "Не удалось проверить тариф. Попробуй ещё раз.": "Couldn't check your plan. Please try again.",
+  "Не удалось проверить подписку. Попробуй ещё раз.": "Couldn't check your subscription. Please try again.",
   "Не удалось поставить ролики в очередь. Попробуй ещё раз.":
     "Couldn't queue the reels. Please try again.",
   "Видео загружены, но не удалось начать сборку. Попробуй ещё раз.":
@@ -591,7 +591,7 @@ export const en: CabinetDict = {
       add: "Add account",
       menuLabel: "Choose account",
     },
-    placeholder: "Describe your idea...",
+    placeholder: "Message OKI",
     send: "Send",
     typing: "Typing…",
     working: "Working",
@@ -621,10 +621,11 @@ export const en: CabinetDict = {
       "Want no limits? Connect MCP - it is your own ChatGPT, Grok or Claude subscription connected to xReels. You work through your own AI, and xReels limits do not hold you back.",
     mcpButton: "Connect MCP",
     newChat: "New chat",
+    block: { pick: "Choose subscription", more: "About the subscription", setup: "Open MCP setup" },
+    scrollDown: "Scroll to latest",
     start: {
-      title: "xReels.",
-      subtitle:
-        "Builds reels from your videos, writes hooks and scripts, and runs your posting calendar",
+      title: "OKI",
+      subtitle: "voice producer",
       examples: [
         "Build 5 reels with catchy hooks from my videos",
         "Which videos work as backings for reels?",

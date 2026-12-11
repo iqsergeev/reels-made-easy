@@ -199,7 +199,7 @@ export async function queueRegularReelBatch(args: {
       .in("status", [...COUNTED_BATCH_STATUSES]);
     if (countError) {
       console.error("count reel batches failed", countError);
-      return { ok: false, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+      return { ok: false, error: "Не удалось проверить подписку. Попробуй ещё раз." };
     }
     const usedVideos = usedVideosFromBatches(counted);
     // Подложки, на которые уже была сборка: бесплатно на каждую - один заголовок или один сценарий.
@@ -214,7 +214,7 @@ export async function queueRegularReelBatch(args: {
         .in("batch_id", countedIds);
       if (usedAssetsError) {
         console.error("read used backings failed", usedAssetsError);
-        return { ok: false, error: "Не удалось проверить тариф. Попробуй ещё раз." };
+        return { ok: false, error: "Не удалось проверить подписку. Попробуй ещё раз." };
       }
       usedPaths = (usedAssets ?? []).map((row: { object_path: string }) => row.object_path);
     }

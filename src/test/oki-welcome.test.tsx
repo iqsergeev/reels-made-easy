@@ -8,7 +8,16 @@ vi.mock("@/lib/onboarding-chat.functions", () => ({
 }));
 vi.mock("@/lib/oki-sales.functions", () => ({ getOkiSalesContext: vi.fn(async () => null) }));
 const brief = vi.hoisted(() => ({ value: { show: true, started: false, userId: "u9" } as { show: boolean; started: boolean; userId: string } }));
-vi.mock("@/lib/author-unpack.functions", () => ({ getAuthorUnpackBrief: vi.fn(async () => brief.value) }));
+vi.mock("@/lib/author-unpack.functions", () => ({
+  getAuthorUnpackBrief: vi.fn(async () => brief.value),
+  getAuthorUnpack: vi.fn(),
+  startAuthorUnpack: vi.fn(),
+  answerAuthorUnpack: vi.fn(),
+  buildAuthorProfile: vi.fn(),
+  confirmAuthorProfile: vi.fn(),
+  continueToFullUnpack: vi.fn(),
+  generateAuthorKit: vi.fn(),
+}));
 vi.mock("@/lib/oki-voice.functions", () => ({
   getOkiVoiceStatus: vi.fn(async () => ({ available: false })),
   transcribeOkiSpeech: vi.fn(),

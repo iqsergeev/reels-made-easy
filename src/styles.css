@@ -1326,3 +1326,31 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   [data-landing-slide="gallery"] > p.mt-4 { grid-column: 1 / -1; grid-row: 4; margin-top: 0.5rem; }
   [data-landing-slide="gallery"] > div.-mx-5{ grid-column: 1 / -1; grid-row: 5; margin-top: 1rem; }
 }
+
+/* Чат главного экрана: плавающая плашка «OKI» сверху по центру и тонкие детали ленты. */
+.chat-pill {
+  background-color: var(--chat-capsule);
+  border: 1px solid var(--chat-capsule-border);
+  color: var(--foreground);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+
+/* Левое меню кабинета в стиле референса владельца: фон, разделитель, активная строка, синий акцент. */
+:root {
+  --side-bg: #1f1f1f;
+  --side-border: #2e2e2e;
+  --side-active: #333333;
+  --side-text: #ececec;
+  --side-muted: #8e8e8e;
+  --side-pill-border: #3a3a3a;
+  --side-accent: #2f80ff;
+}
+:root[data-theme="light"] {
+  --side-bg: #ffffff;
+  --side-border: #e6e6e6;
+  --side-active: #efefef;
+  --side-text: #1a1a1a;
+  --side-muted: #7a7a7a;
+  --side-pill-border: #d6d6d6;
+  --side-accent: #1a73e8;
+}

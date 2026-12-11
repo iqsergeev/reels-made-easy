@@ -103,7 +103,7 @@ describe("mcp server", () => {
   it("plan refusals point to the plans page, in Russian, with a short dash only", () => {
     const text = refusalText(DEMO_LIMIT_MESSAGE);
     expect(text).toContain(PLANS_URL);
-    expect(text).toContain("тариф");
+    expect(text).toContain("подписк");
     expect(refusalText("Доступно с подпиской")).toContain(PLANS_URL);
     expect(refusalText("Сеть недоступна")).not.toContain(PLANS_URL);
     for (const t of toolList()) {

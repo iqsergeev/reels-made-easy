@@ -51,9 +51,12 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
   it("пустой чат: приветствие, частые вопросы и поле ввода, без шагов распаковки", async () => {
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
-    // Стартовый экран: заголовок-бренд, поле с примерами и «Закинь своё видео» вместо приветствия-пузыря.
-    expect(screen.getByTestId("assistant-start").textContent).toContain("xReels.");
-    expect(screen.getByTestId("assistant-start-video").textContent).toContain("Закинь своё видео");
+    // Стартовый экран: заголовок OKI, подзаголовок, поле с примерами и одна строка «Пройти распаковку» вместо других кнопок.
+    expect(screen.getByTestId("assistant-start").textContent).toContain("OKI");
+    expect(screen.getByTestId("assistant-start-subtitle").textContent).toBe("голосовой продюсер");
+    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Пройти распаковку");
+    expect(screen.queryByTestId("assistant-start-video")).toBeNull();
+    expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(1);
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
     expect(all).not.toMatch(/Шаг \d|чем занимаешься/i);
@@ -212,11 +215,9 @@ describe("голос OKI в чате", () => {
 });
 
 describe("стартовый экран чата", () => {
-  it("чип «Закинь своё видео» открывает загрузку, плашка тарифа - оплату; «+» открывает меню вложений", async () => {
+  it("плашка подписки - оплату; «+» открывает меню вложений", async () => {
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], plan: "demo", onOpenSection });
-    fireEvent.click(screen.getByTestId("assistant-start-video"));
-    expect(onOpenSection).toHaveBeenNthCalledWith(1, "studio");
     fireEvent.keyDown(screen.getByTestId("assistant-start-plus"), { key: "Enter" });
     const menu = await screen.findByTestId("chat-attach-menu");
     expect(menu.textContent).toContain("Добавить изображение");
@@ -225,7 +226,7 @@ describe("стартовый экран чата", () => {
     expect(menu.textContent).toContain("MP4, MOV, WEBM - до 200 МБ");
     expect(menu.textContent).toContain("Добавить контент");
     expect(menu.textContent).not.toMatch(/—/);
-    expect(onOpenSection).toHaveBeenCalledTimes(1);
+    expect(onOpenSection).not.toHaveBeenCalled();
     expect(screen.getByTestId("assistant-start-plan").textContent).toContain("1\u00a0590\u00a0₽");
     fireEvent.click(screen.getByTestId("assistant-start-plan-pay"));
     expect(onOpenSection).toHaveBeenLastCalledWith("subscription");
@@ -252,7 +253,7 @@ describe("стартовый экран чата", () => {
       fireEvent.focus(screen.getByTestId("assistant-input"));
       expect(screen.queryByTestId("assistant-typing")).toBeNull();
       expect(screen.getByTestId("assistant-input").getAttribute("placeholder")).toBe(ru.assistantChat.placeholder);
-      expect(ru.assistantChat.placeholder).toBe("Опиши идею...");
+      expect(ru.assistantChat.placeholder).toBe("Сообщение OKI");
     } finally {
       vi.useRealTimers();
     }

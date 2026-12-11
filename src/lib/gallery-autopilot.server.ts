@@ -641,7 +641,7 @@ export async function runGalleryAutopilot(args: {
       ...EMPTY,
       available: true,
       enabled: true,
-      error: "Не удалось проверить тариф. Попробуй ещё раз.",
+      error: "Не удалось проверить подписку. Попробуй ещё раз.",
       shortage,
     };
   }
@@ -671,7 +671,7 @@ export async function runGalleryAutopilot(args: {
         ...EMPTY,
         available: true,
         enabled: true,
-        error: "Не удалось проверить тариф. Попробуй ещё раз.",
+        error: "Не удалось проверить подписку. Попробуй ещё раз.",
         shortage,
       };
     }

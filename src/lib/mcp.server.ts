@@ -48,7 +48,7 @@ const STATUS_RU: Record<string, string> = {
 export function refusalText(error: string, paymentRequired = false): string {
   const msg = error.trim() || "Не получилось. Попробуй ещё раз.";
   if (paymentRequired || planLimitReason(msg) || isDemoLimitError({ message: msg })) {
-    return `${msg}\n\nЭто ограничение тарифа. Тарифы и оплата: ${PLANS_URL}`;
+    return `${msg}\n\nЭто ограничение подписки. Подписка и оплата: ${PLANS_URL}`;
   }
   if (/распаков/i.test(msg)) return `${msg}\n\nПройти распаковку: ${UNPACK_URL}`;
   return msg;
@@ -88,7 +88,7 @@ export const MCP_TOOLS: Tool[] = [
     name: "get_profile",
     title: "Профиль и распаковка",
     description:
-      "Профиль автора в xReels: тариф, остаток бесплатных роликов, ниша, бриф, кодовое слово, время публикаций, очередь сборок и распаковка (ответы и профиль автора). Только чтение.",
+      "Профиль автора в xReels: подписка, остаток бесплатных роликов, ниша, бриф, кодовое слово, время публикаций, очередь сборок и распаковка (ответы и профиль автора). Только чтение.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     args: empty,
     readOnly: true,
@@ -100,7 +100,7 @@ export const MCP_TOOLS: Tool[] = [
       // Ниша, бриф и кодовое слово - только если у ключа есть чтение раздела «Ниша».
       const niche = canUse(scope.scopes ?? fullScopes(), "niche", "read");
       return ok({
-        plan: ws.plan === "active" ? "подписка активна" : "бесплатный тариф",
+        plan: ws.plan === "active" ? "подписка активна" : "без подписки",
         subscriptionExpiresAt: ws.subscriptionExpiresAt,
         freeVideosLeft: ws.plan === "active" ? null : ws.remainingDemoVideos,
         paymentRequired: ws.paymentRequired,
@@ -233,7 +233,7 @@ export const MCP_TOOLS: Tool[] = [
   {
     name: "start_reel_build",
     title: "Запустить сборку роликов",
-    description: `Запускает сборку роликов с хуками из подложек (по одной на ролик, до ${UPLOAD_MAX} за раз). Подложки - path из list_backings. Хуки можно передать свои (например, из generate_hooks), иначе их подберёт xReels. Действуют те же лимиты тарифа, что в кабинете. Возвращает batchId для get_build_status.`,
+    description: `Запускает сборку роликов с хуками из подложек (по одной на ролик, до ${UPLOAD_MAX} за раз). Подложки - path из list_backings. Хуки можно передать свои (например, из generate_hooks), иначе их подберёт xReels. Действуют те же лимиты подписки, что в кабинете. Возвращает batchId для get_build_status.`,
     inputSchema: {
       type: "object",
       properties: {

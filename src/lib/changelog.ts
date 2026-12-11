@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.375",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Новый вид чата с OKI: заголовок «OKI - голосовой продюсер», широкое поле ввода с микрофоном и кнопкой голоса, плашка OKI сверху",
+        "Распаковку можно пройти прямо в чате: вопросы по одному, ответы кнопками или текстом, профиль сохраняется как раньше",
+        "Без подписки OKI отвечает карточкой с кнопкой «Выбрать подписку»",
+      ],
+      en: [
+        "A new look for the OKI chat: the title «OKI - voice producer», a wide input with a microphone and a voice button, the OKI badge on top",
+        "You can now do the unpacking right in the chat: one question at a time, answer with buttons or text, the profile is saved as before",
+        "Without a subscription OKI replies with a card and a «Choose a subscription» button",
+      ],
+    },
+  },
+  {
     version: "1.374",
     date: "2026-12-11",
     bullets: {
