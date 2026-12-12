@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.425",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Черновики: если «Подтвердить и собрать» не сработало, причина теперь видна на карточке и в панели черновиков. Если на одну подложку уже был ролик, остальные черновики всё равно уйдут в сборку."],
+      en: ["Drafts: if «Approve and build» doesn't go through, the reason now shows on the card and in the drafts panel. If a backing already has a reel, the other drafts are still sent to build."],
+    },
+  },
+  {
     version: "1.424",
     date: "2026-12-12",
     bullets: {
