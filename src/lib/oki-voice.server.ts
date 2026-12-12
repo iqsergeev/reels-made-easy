@@ -508,13 +508,18 @@ export async function transcribeOkiSpeech(
   if (provider !== "eleven") {
     const cfg = await loadLocalVoiceConfig();
     if (cfg && localBreaker.allow()) {
+      const sttStarted = Date.now();
       const text = await localTranscribe(cfg, bytes, safeMime);
+      // Текст речи в журнал не пишем: только исход, размер и время.
+      console.info("[oki-voice]", JSON.stringify({ stage: "stt", provider: "local", ok: Boolean(text), kb: Math.round(bytes.byteLength / 1024), mime: safeMime, ms: Date.now() - sttStarted }));
       if (text) {
         localBreaker.ok();
         return { ok: true, text: correctOkiTranscript(text) };
       }
       localBreaker.fail();
       resetLocalVoiceConfigCache();
+    } else {
+      console.info("[oki-voice]", JSON.stringify({ stage: "stt", provider: "local", skipped: cfg ? "breaker" : "no_config" }));
     }
     if (provider === "local") return { ok: false, status: 503, error: "unavailable" };
   }
