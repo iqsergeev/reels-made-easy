@@ -13,8 +13,8 @@ export type OkiBlock = "subscription" | "not_configured";
 
 export const OKI_BLOCK_TEXT: Record<OkiBlock, { ru: string; en: string }> = {
   subscription: {
-    ru: "Я бы с радостью, но это доступно на подписке. Подключи подписку - и я сразу возьмусь.",
-    en: "I'd love to, but this is part of the subscription. Get the subscription and I'll jump right in.",
+    ru: "Чтобы OKI отвечал, оформи подписку. Чат и голос OKI работают по подписке - оформи её, и я сразу отвечу.",
+    en: "To get OKI answers, get a subscription. OKI chat and voice work with a subscription - get one and I'll answer right away.",
   },
   not_configured: {
     ru: "Настройка OKI не завершена. Как только её закончат, я отвечу.",
@@ -22,11 +22,18 @@ export const OKI_BLOCK_TEXT: Record<OkiBlock, { ru: string; en: string }> = {
   },
 };
 
+/** Прежние тексты заглушки: уже лежат в истории чатов, карточка с кнопками должна узнаваться и по ним. */
+const OKI_BLOCK_LEGACY_TEXT = [
+  "Я бы с радостью, но это доступно на подписке. Подключи подписку - и я сразу возьмусь.",
+  "I'd love to, but this is part of the subscription. Get the subscription and I'll jump right in.",
+];
+
 /** Тексты карточки совпадают с тем, что сервер кладёт в историю: после перезагрузки карточка снова с кнопками. */
 export function okiBlockFromText(text: string): OkiBlock | null {
   for (const kind of ["subscription", "not_configured"] as const) {
     const t = OKI_BLOCK_TEXT[kind];
     if (text === t.ru || text === t.en) return kind;
+    if (kind === "subscription" && OKI_BLOCK_LEGACY_TEXT.includes(text)) return kind;
   }
   return null;
 }

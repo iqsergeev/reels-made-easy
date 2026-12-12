@@ -629,7 +629,7 @@ export const en: CabinetDict = {
       "Want no limits? Connect MCP - it is your own ChatGPT, Grok or Claude subscription connected to xReels. You work through your own AI, and xReels limits do not hold you back.",
     mcpButton: "Connect MCP",
     newChat: "New chat",
-    block: { pick: "Choose subscription", more: "About the subscription", setup: "Open MCP setup" },
+    block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup" },
     scrollDown: "Scroll to latest",
     start: {
       title: "OKI",
