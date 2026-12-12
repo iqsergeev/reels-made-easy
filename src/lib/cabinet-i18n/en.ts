@@ -675,6 +675,7 @@ export const en: CabinetDict = {
     listening: "OKI is listening",
     speaking: "OKI is speaking",
     thinking: "Processing…",
+    listen: "Listen",
     call: "Talking with OKI",
     hangup: "End the call",
     micMute: "Turn the microphone off",

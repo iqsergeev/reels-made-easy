@@ -25,6 +25,7 @@ import { localSpeakerFor, parseOkiVoiceProvider, type OkiVoiceProvider } from ".
 import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe, resetLocalVoiceConfigCache } from "./oki-local-voice.server";
 import { cloneBreaker, cloneSpeech, loadCloneVoiceConfig } from "./oki-clone-voice.server";
 import { grokBreaker, grokSpeech, loadGrokVoiceConfig } from "./oki-grok-voice.server";
+import { createSttRunner, type SttOutcome } from "./oki-stt-dedupe";
 
 function ttsUrl(voiceId?: string): string {
   const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
@@ -591,4 +592,23 @@ export async function writeProfileOkiVoiceId(userId: string, voiceId: string): P
   } catch {
     return false;
   }
+}
+
+/**
+ * Распознавание одной реплики с лимитом (1.423). С номером запроса от клиента повтор после обрыва не
+ * запускает второе распознавание и не списывает суточный лимит второй раз: он подхватывает первое.
+ * Память процесса: на нескольких экземплярах сервера защита работает в пределах одного экземпляра.
+ */
+const sttRunner = createSttRunner({
+  available: () => isOkiVoiceAvailable(),
+  consume: (userId) => consumeSttCall(userId),
+  transcribe: async (bytes, mime) => {
+    const res = await transcribeOkiSpeech(bytes, mime);
+    return res.ok ? { ok: true, text: res.text } : { ok: false, error: res.error };
+  },
+  log: (event) => console.info("[oki-voice]", JSON.stringify(event)),
+});
+
+export function runOkiStt(userId: string, reqId: string | undefined, bytes: Uint8Array, mime: string): Promise<SttOutcome> {
+  return sttRunner.run(userId, reqId, bytes, mime);
 }
