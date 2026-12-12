@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.424",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: в Chrome голосовой ответ снова звучит. Раньше звук мог не запускаться совсем."],
+      en: ["OKI: the voice reply plays again in Chrome. Previously the sound could fail to start at all."],
+    },
+  },
+  {
     version: "1.423",
     date: "2026-12-12",
     bullets: {
