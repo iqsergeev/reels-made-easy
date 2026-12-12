@@ -53,6 +53,7 @@ import {
   writeAutoplay,
 } from "@/lib/oki-voice-client";
 import { reportOkiVoiceIssue, transcribeOkiSpeech } from "@/lib/oki-voice.functions";
+import { createVadCalibration, vadSample, vadThreshold, type VadCalibration } from "@/lib/oki-voice-vad";
 import { transcribeWithRetry } from "@/lib/oki-stt-retry";
 import {
   appendOkiTurn,
@@ -97,6 +98,8 @@ const NO_SPEECH_HINT_MS = 5000;
 const SILENCE_MS = 1100;
 /** Меньше такого звучания (сумма кадров громче порога) - это щелчок или вдох, а не фраза: не отправляем. */
 const MIN_VOICED_MS = 400;
+/** 1.422: если речь была, запись не тянется дольше ~12 с после её начала - даже если тишину не удалось определить. */
+const MAX_AFTER_SPEECH_MS = 12000;
 
 function streamAlive(stream: MediaStream | null): stream is MediaStream {
   if (!stream) return false;
@@ -306,26 +309,37 @@ function useVoiceCallEngine() {
   const maxLevelRef = useRef(0);
   const noSpeechShownRef = useRef(false);
   const reportedRef = useRef(new Set<string>());
+  /** 1.422: калибровка шумового фона и адаптивный порог речи для текущей записи. */
+  const vadRef = useRef<VadCalibration>(createVadCalibration());
+  const endReasonRef = useRef<"silence" | "cap" | "limit">("limit");
 
   /** Клиентская отметка в журнал сервера: причина и числа, без текста речи. Одна на причину за сессию. */
   const reportVoiceIssue = (
-    reason: "no_speech" | "empty_record" | "stt_retry" | "stt_failed",
+    reason: "no_speech" | "empty_record" | "stt_retry" | "stt_failed" | "turn",
     extra: { bytes?: number; mime?: string; detail?: string } = {},
   ) => {
-    if (reportedRef.current.has(reason)) return;
-    reportedRef.current.add(reason);
+    // 1.422: отметка «turn» пишется на каждой реплике, остальные - одна на причину за сессию.
+    if (reason !== "turn") {
+      if (reportedRef.current.has(reason)) return;
+      reportedRef.current.add(reason);
+    }
     const track = streamRef.current?.getAudioTracks()[0];
     const payload = {
       reason,
-      ctx: micAnalyserRef.current?.ctxState() ?? "none",
+      ctx: (typeof micAnalyserRef.current?.ctxState === "function" ? micAnalyserRef.current.ctxState() : "none"),
       track: track ? (track.readyState + (track.enabled ? "" : "-off")).slice(0, 20) : "none",
       maxLevel: Math.min(1, Math.max(0, Math.round(maxLevelRef.current * 100) / 100)),
+      threshold: Math.round(vadThreshold(vadRef.current) * 1000) / 1000,
       sec: listenSinceRef.current ? Math.round((performance.now() - listenSinceRef.current) / 100) / 10 : 0,
       ...(extra.bytes !== undefined ? { bytes: Math.max(0, Math.round(extra.bytes)) } : {}),
       ...(extra.mime ? { mime: extra.mime.slice(0, 40) } : {}),
       ...(extra.detail ? { detail: extra.detail.slice(0, 20) } : {}),
     };
-    void reportOkiVoiceIssue({ data: payload }).catch(() => undefined);
+    try {
+      void reportOkiVoiceIssue({ data: payload }).catch(() => undefined);
+    } catch {
+      /* optional */
+    }
   };
   const timerRef = useRef(0);
   const speechAtRef = useRef(0);
@@ -426,6 +440,8 @@ function useVoiceCallEngine() {
       return;
     }
     okiLatencyMark("recorder_stopped");
+    // 1.422: на каждой отправленной реплике - длительность записи, громкость, порог и формат. Без текста речи и секретов.
+    reportVoiceIssue("turn", { bytes: blob.size, mime: blob.type, detail: endReasonRef.current });
     if (blob.size < 200) {
       reportVoiceIssue("empty_record", { bytes: blob.size, mime: blob.type });
       setOkiVoiceNotice("noSpeech");
@@ -577,6 +593,8 @@ function useVoiceCallEngine() {
       lastTickRef.current = 0;
       listenSinceRef.current = performance.now();
       maxLevelRef.current = 0;
+      vadRef.current = createVadCalibration();
+      endReasonRef.current = "limit";
       noSpeechShownRef.current = false;
       if (getOkiVoiceNotice() === "noSpeech") setOkiVoiceNotice(null);
       upsertRecordingTurn();
@@ -624,7 +642,18 @@ function useVoiceCallEngine() {
         const dt = lastTickRef.current ? Math.min(100, now - lastTickRef.current) : 0;
         lastTickRef.current = now;
         maxLevelRef.current = Math.max(maxLevelRef.current, level);
-        if (level > 0.12) {
+        // 1.422: первые ~400 мс - калибровка фона; пока звучит стартовый сигнал, микрофон приглушён и замеры не считаем.
+        vadSample(vadRef.current, level, listenSinceRef.current ? now - listenSinceRef.current : 0, okiStartSfxRemainingMs() > 0);
+        const threshold = vadThreshold(vadRef.current);
+        if (speechAtRef.current && now - speechAtRef.current > MAX_AFTER_SPEECH_MS) {
+          // 1.422: потолок ~12 с после начала речи - запись уходит, даже если тишина так и не определилась.
+          endReasonRef.current = "cap";
+          okiLatencyStartTurn(now);
+          okiLatencyMark("silence_detected");
+          void finish(true);
+          return;
+        }
+        if (level > threshold) {
           if (noSpeechShownRef.current) {
             noSpeechShownRef.current = false;
             if (getOkiVoiceNotice() === "noSpeech") setOkiVoiceNotice(null);
@@ -650,6 +679,7 @@ function useVoiceCallEngine() {
               void finish(false);
               return;
             }
+            endReasonRef.current = "silence";
             okiLatencyStartTurn(silentAtRef.current);
             okiLatencyMark("silence_detected");
             void finish(true);

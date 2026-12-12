@@ -67,7 +67,8 @@ export const reportOkiVoiceIssue = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z
       .object({
-        reason: z.enum(["no_speech", "empty_record", "stt_retry", "stt_failed"]),
+        reason: z.enum(["no_speech", "empty_record", "stt_retry", "stt_failed", "turn"]),
+        threshold: z.number().min(0).max(1).optional(),
         ctx: z.string().max(20).optional(),
         track: z.string().max(20).optional(),
         maxLevel: z.number().min(0).max(1).optional(),
