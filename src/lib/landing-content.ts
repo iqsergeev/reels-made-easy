@@ -181,7 +181,7 @@ const ru = {
   okiGreeting: "Я OKI. Помогу во всех разделах xReels - пиши мне, когда будет нужно",
   okiGreetingCaption: "Так OKI встречается с тобой на экране загрузки кабинета",
   okiAvatarAlt: "OKI, ассистент xReels",
-  okiSceneAlt: "OKI сидит на светлой поверхности и указывает на кнопку воспроизведения",
+  okiSceneAlt: "Живое лицо OKI: белый круг с глазами, который моргает, превращается в три точки, пока OKI думает, и пульсирует, когда говорит",
   okiItems: [
     {
       t: "Помогает везде",
@@ -553,7 +553,7 @@ const en: Content = {
   okiGreeting: "I'm OKI. I'll help in every section of xReels - write to me when you need me",
   okiGreetingCaption: "This is how OKI greets you on the cabinet loading screen",
   okiAvatarAlt: "OKI, the xReels assistant",
-  okiSceneAlt: "OKI sitting on a light surface, pointing at a play button",
+  okiSceneAlt: "The living OKI face: a white circle with eyes that blinks, turns into three dots while OKI thinks, and pulses while it speaks",
   okiItems: [
     {
       t: "Help everywhere",

@@ -127,6 +127,7 @@ function seedLevels(level: number): number[] {
 
 function OkiCallAvatar({
   state,
+  level,
   label,
 }: {
   state: OkiCallState;
@@ -145,6 +146,8 @@ function OkiCallAvatar({
       fill="#ffffff"
       cut="#1c1c1e"
       className="size-11"
+      pulse="live"
+      level={level}
     />
   );
 }

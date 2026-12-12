@@ -1,11 +1,11 @@
-import { OKI_SCENE } from "@/lib/author-unpack";
+import { OkiLandingFace } from "./OkiLandingFace";
 import { useContent } from "@/lib/landing-content";
 
 /**
  * Блок про OKI на главной: помощник во всех разделах, голос в «Чате» и «Распаковке»,
- * мягкие подсказки. На компьютере сцена заполняет правую колонку и растворяется
- * в фон. На телефоне заголовок сверху, затем сцена на всю ширину (персонаж целиком
- * виден), затем лид и карточки - текст не наезжает на персонажа.
+ * мягкие подсказки. Вместо статичной картинки - живое лицо OKI (то же, что в чате):
+ * петля «покой - три точки - говорит». На компьютере оно стоит в правой колонке на мягком свечении.
+ * На телефоне заголовок сверху, затем сцена с лицом на всю ширину, затем лид и карточки.
  */
 export function OkiSection() {
   const c = useContent();
@@ -17,19 +17,13 @@ export function OkiSection() {
       className="relative overflow-hidden scroll-mt-10"
       data-landing-slide="oki"
     >
-      {/* Desktop: full-bleed scene in the right half, fades into the page on the left. */}
+      {/* Desktop: the living face in the right half, on a soft glow that fades into the page. */}
       <div
-        className="pointer-events-none absolute inset-y-0 right-0 hidden w-[56%] md:block"
+        className="oki-stage oki-stage-desktop pointer-events-none absolute inset-y-0 right-0 hidden w-[56%] items-center justify-center md:flex"
         aria-hidden="true"
         data-landing-loan="bg"
       >
-        <img
-          src={OKI_SCENE}
-          alt=""
-          width={683}
-          height={1151}
-          className="oki-scene-desktop h-full w-full object-cover object-[48%_40%]"
-        />
+        <OkiLandingFace className="w-[min(24vw,40vh)]" />
       </div>
 
       <div className="relative z-10 mx-auto max-w-6xl px-5 py-16">
@@ -38,17 +32,12 @@ export function OkiSection() {
             <p className="eyebrow">{c.okiEyebrow}</p>
             <h2 className="mt-4 text-3xl font-bold sm:text-4xl">{c.okiTitle}</h2>
 
-            {/* Mobile: full-width scene banner under the heading. Natural crop
-                aspect so the mascot (head, headphones, hand, play card) stays
-                fully visible; lead and cards start below. */}
-            <div className="relative -mx-5 mt-5 md:hidden" aria-hidden="true">
-              <img
-                src={OKI_SCENE}
-                alt=""
-                width={683}
-                height={1151}
-                className="oki-scene-mobile block aspect-[2/3] h-auto w-full object-cover object-[center_top]"
-              />
+            {/* Mobile: the living face on a glow under the heading; lead and cards start below. */}
+            <div
+              className="oki-stage oki-stage-mobile relative -mx-5 mt-5 flex items-center justify-center md:hidden"
+              aria-hidden="true"
+            >
+              <OkiLandingFace className="h-[78%]" />
             </div>
 
             <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
