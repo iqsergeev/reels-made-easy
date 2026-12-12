@@ -1,0 +1,4 @@
+models
+.venv
+phrases/
+__pycache__/
