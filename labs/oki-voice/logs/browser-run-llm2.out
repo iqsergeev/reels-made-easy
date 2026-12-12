@@ -1,0 +1,67 @@
+<torch_package_0>.multi_acc_v3_package.py:180: SyntaxWarning: invalid escape sequence '\^'
+  text = re.sub(r'[^{}]'.format(self.symbols[3:] + '\^'), '', text)
+== test4_llm: речь [(3.0, 4.575), (17.575, 20.5), (23.5, 24.7)]
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [console] Failed to load resource: the server responded with a status of 404 (Not Found)
+   {"k": "ws", "type": "hello", "m": {"type": "hello", "sr_out": 24000, "stt": "gigaam-v3-e2e-rnnt (onnx-asr)", "tts": "silero-v5-cis", "llm": "grok-4.20-0309-non-reasoning"}, "t_rel_ms": -211}
+   {"k": "mic_speech_onset", "amp": 7216, "t_rel_ms": 3000}
+   {"k": "ws", "type": "vad_start", "turn": 1, "barge_in": false, "m": {"type": "vad_start", "turn": 1, "barge_in": false, "t": 1797035365599.0671}, "t_rel_ms": 3097}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Привет!", "t_rel_ms": 3860}
+   {"k": "ws", "type": "partial", "turn": 1, "text": "Привет! Кто ты?", "t_rel_ms": 4649}
+   {"k": "ws", "type": "vad_end", "turn": 1, "m": {"type": "vad_end", "turn": 1, "t": 1797035367230.9316}, "t_rel_ms": 4729}
+   {"k": "ws", "type": "final", "turn": 1, "text": "Привет! Кто ты?", "m": {"type": "final", "turn": 1, "text": "Привет! Кто ты?", "t_vad_end": 1797035367230.929, "t_stt": 1797035367356.5532, "t": 179703
+   {"k": "ws", "type": "llm_request", "turn": 1, "m": {"type": "llm_request", "turn": 1, "t": 1797035367356.9346}, "t_rel_ms": 4855}
+   {"k": "ws", "type": "llm_first_token", "turn": 1, "m": {"type": "llm_first_token", "turn": 1, "t": 1797035367826.2214}, "t_rel_ms": 5324}
+   {"k": "ws", "type": "sentence", "turn": 1, "text": "Привет я Oki.", "m": {"type": "sentence", "turn": 1, "idx": 0, "text": "Привет я Oki.", "t": 1797035367888.6992}, "t_rel_ms": 5387}
+   {"k": "ws", "type": "tts_first", "turn": 1, "m": {"type": "tts_first", "turn": 1, "t_tts_first": 1797035367944.1108, "t": 1797035367944.1125}, "t_rel_ms": 5442}
+   {"k": "ws", "type": "sentence", "turn": 1, "text": "Контент-ассистент xReels для коротких роликов.", "m": {"type": "sentence", "turn": 1, "idx": 1, "text": "Контент-ассистент xReels для коротких ролик
+   {"k": "ws", "type": "sentence", "turn": 1, "text": "Спрашивай что нужно.", "m": {"type": "sentence", "turn": 1, "idx": 2, "text": "Спрашивай что нужно.", "t": 1797035368061.9458}, "t_rel_ms": 5560}
+   {"k": "ws", "type": "llm_done", "turn": 1, "m": {"type": "llm_done", "turn": 1, "chars": 83, "t": 1797035368062.0254}, "t_rel_ms": 5560}
+   {"k": "ws", "type": "tts_done", "turn": 1, "m": {"type": "tts_done", "turn": 1, "t": 1797035372951.0415}, "t_rel_ms": 10449}
+   {"k": "ws", "type": "spoken", "turn": 1, "m": {"type": "spoken", "turn": 1, "interrupted": false, "full": "Привет я Oki. \nКонтент-ассистент xReels для коротких роликов. \nСпрашивай что нужно.", "spok
+   {"k": "mic_speech_onset", "amp": 4581, "t_rel_ms": 17591}
+   {"k": "ws", "type": "vad_start", "turn": 2, "barge_in": false, "m": {"type": "vad_start", "turn": 2, "barge_in": false, "t": 1797035380158.2686}, "t_rel_ms": 17656}
+   {"k": "ws", "type": "partial", "turn": 2, "text": "Придумай хук.", "t_rel_ms": 18419}
+   {"k": "ws", "type": "partial", "turn": 2, "text": "Придумай хук для Рилса про", "t_rel_ms": 19175}
+   {"k": "ws", "type": "partial", "turn": 2, "text": "Придумай хук для Рилса про утренние привычки.", "t_rel_ms": 19930}
+   {"k": "ws", "type": "vad_end", "turn": 2, "m": {"type": "vad_end", "turn": 2, "t": 1797035383102.0046}, "t_rel_ms": 20600}
+   {"k": "ws", "type": "partial", "turn": 2, "text": "Придумай хук для Рилса про утренние привычки.", "t_rel_ms": 20734}
+   {"k": "ws", "type": "final", "turn": 2, "text": "Придумай хук для Рилса про утренние привычки.", "m": {"type": "final", "turn": 2, "text": "Придумай хук для Рилса про утренние привычки.", "t_vad_end":
+   {"k": "ws", "type": "llm_request", "turn": 2, "m": {"type": "llm_request", "turn": 2, "t": 1797035383313.5828}, "t_rel_ms": 20812}
+   {"k": "ws", "type": "llm_first_token", "turn": 2, "m": {"type": "llm_first_token", "turn": 2, "t": 1797035383931.6094}, "t_rel_ms": 21429}
+   {"k": "ws", "type": "sentence", "turn": 2, "text": "Утром ты просыпаешься разбитым или сразу в потоке?", "m": {"type": "sentence", "turn": 2, "idx": 0, "text": "Утром ты просыпаешься разбитым или сраз
+   {"k": "ws", "type": "tts_first", "turn": 2, "m": {"type": "tts_first", "turn": 2, "t_tts_first": 1797035384094.0544, "t": 1797035384094.0557}, "t_rel_ms": 21592}
+   {"k": "ws", "type": "sentence", "turn": 2, "text": "Вот хук, который цепляет: «Я заменил кофе на одну привычку и теперь просыпаюсь в 5 без будильника».", "m": {"type": "sentence", "turn": 2, "idx": 1,
+   {"k": "ws", "type": "sentence", "turn": 2, "text": "Хочешь ещё варианты?", "m": {"type": "sentence", "turn": 2, "idx": 2, "text": "Хочешь ещё варианты?", "t": 1797035384276.3733}, "t_rel_ms": 21774}
+   {"k": "ws", "type": "llm_done", "turn": 2, "m": {"type": "llm_done", "turn": 2, "chars": 175, "t": 1797035384276.4478}, "t_rel_ms": 21774}
+   {"k": "mic_speech_onset", "amp": 671, "t_rel_ms": 23415}
+   {"k": "ws", "type": "stop", "turn": 2, "t_detect": 1797035386013.814, "m": {"type": "stop", "turn": 2, "t_detect": 1797035386013.814, "t": 1797035386014.223}, "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "src_stop", "t_rel_ms": 23512}
+   {"k": "ws", "type": "spoken", "turn": 2, "m": {"type": "spoken", "turn": 2, "interrupted": true, "full": "Утром ты просыпаешься разбитым или сразу в потоке?  \nВот хук, который цепляет: «Я заменил коф
+   {"k": "ws", "type": "vad_start", "turn": 3, "barge_in": true, "m": {"type": "vad_start", "turn": 3, "barge_in": true, "t": 1797035386014.4502}, "t_rel_ms": 23512}
+   {"k": "ws", "type": "partial", "turn": 3, "text": "Стоп, короче.", "t_rel_ms": 24275}
+   {"k": "ws", "type": "vad_end", "turn": 3, "m": {"type": "vad_end", "turn": 3, "t": 1797035387293.8062}, "t_rel_ms": 24792}
+   {"k": "ws", "type": "final", "turn": 3, "text": "Стоп, короче.", "m": {"type": "final", "turn": 3, "text": "Стоп, короче.", "t_vad_end": 1797035387293.8035, "t_stt": 1797035387434.9734, "t": 179703538
+   {"k": "ws", "type": "llm_request", "turn": 3, "m": {"type": "llm_request", "turn": 3, "t": 1797035387435.6985}, "t_rel_ms": 24934}
+   {"k": "ws", "type": "llm_first_token", "turn": 3, "m": {"type": "llm_first_token", "turn": 3, "t": 1797035387900.1423}, "t_rel_ms": 25398}
+   {"k": "ws", "type": "sentence", "turn": 3, "text": "Хук такой: проснулся, а жизнь уже катится под откос.", "m": {"type": "sentence", "turn": 3, "idx": 0, "text": "Хук такой: проснулся, а жизнь уже кат
+   {"k": "ws", "type": "llm_done", "turn": 3, "m": {"type": "llm_done", "turn": 3, "chars": 52, "t": 1797035388046.4744}, "t_rel_ms": 25544}
+   {"k": "ws", "type": "tts_first", "turn": 3, "m": {"type": "tts_first", "turn": 3, "t_tts_first": 1797035388288.7144, "t": 1797035388288.7158}, "t_rel_ms": 25786}
+   {"k": "ws", "type": "tts_done", "turn": 3, "m": {"type": "tts_done", "turn": 3, "t": 1797035393156.74}, "t_rel_ms": 30654}
+   {"k": "ws", "type": "spoken", "turn": 3, "m": {"type": "spoken", "turn": 3, "interrupted": false, "full": "Хук такой: проснулся, а жизнь уже катится под откос.", "spoken": "Хук такой: проснулся, а жиз
+  audio_frame_count 631
+  turns {"1": {"recognized": "Привет! Кто ты?", "reply_text": "", "vad_start_rel_ms": 3097, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 5442, "play_start_rel_ms": 5442}, "2": {"recognized": "Придумай хук для Рилса про утренние привычки.", "reply_text": "", "vad_start_rel_ms": 17656, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 21592, "play_start_rel_ms": 21592}, "3": {"recognized": "Стоп, короче.", "reply_text": "", "vad_start_rel_ms": 23512, "stt_final_after_vad_end_ms": null, "first_audio_frame_rel_ms": 25787, "play_start_rel_ms": 25787}}

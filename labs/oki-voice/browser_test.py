@@ -18,7 +18,7 @@ def write_wav(path, y):
     with wave.open(path, "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
 
-def build(tts, parts, total=40.0):
+def build(tts, parts, total=float(os.environ.get("OKI_WAV_TOTAL", "60"))):
     """parts: [(смещение_от_начала_с, текст)] -> (путь не нужен, массив, [(начало_речи_с, конец_речи_с)])"""
     y = np.zeros(int(total * SR), np.float32); marks = []
     for off, text in parts:
@@ -38,7 +38,7 @@ INIT = """
         if (mx > 400) { const n = Date.now(); if (!window.__lastLoud || n - window.__lastLoud > 700) E({k: 'mic_speech_onset', amp: mx}); window.__lastLoud = n; } }
       return os(d); };
     ws.addEventListener('message', (e) => {
-      if (typeof e.data === 'string') { const m = JSON.parse(e.data); E({k: 'ws', type: m.type, turn: m.turn, state: m.state, text: m.text, barge_in: m.barge_in, ts: m.t, t_detect: m.t_detect}); }
+      if (typeof e.data === 'string') { const m = JSON.parse(e.data); E({k: 'ws', type: m.type, turn: m.turn, state: m.state, text: m.text, barge_in: m.barge_in, ts: m.t, t_detect: m.t_detect, m: (m.type === 'partial' ? undefined : m)}); }
       else { const dv = new DataView(e.data); E({k: 'audio_frame', turn: dv.getUint32(0, true), bytes: e.data.byteLength - 4}); }
     });
     return ws;
@@ -50,7 +50,7 @@ INIT = """
 })();
 """
 
-async def run_test(pw, name, wav, expect_turns, max_s):
+async def run_test(pw, name, wav, expect_turns, max_s, llm_mode=False):
     browser = await pw.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True, args=[
         "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={wav}",
         "--autoplay-policy=no-user-gesture-required", "--no-sandbox"])
@@ -62,6 +62,10 @@ async def run_test(pw, name, wav, expect_turns, max_s):
     while time.time() - t0 < max_s:
         await asyncio.sleep(0.5)
         ev = await page.evaluate("window.__ev")
+        if llm_mode:
+            if sum(1 for e in ev if e["k"] == "ws" and e["type"] == "final") >= expect_turns and sum(1 for e in ev if e["k"] == "ws" and e["type"] == "spoken") >= expect_turns:
+                await asyncio.sleep(1.0); break
+            continue
         if sum(1 for e in ev if e["k"] == "ws" and e["type"] == "final") >= expect_turns and any(e["k"] == "src_start" and e["t"] > max(x["t"] for x in ev if x["k"] == "ws" and x["type"] == "final") for e in ev):
             await asyncio.sleep(1.5); break
     ev = await page.evaluate("window.__ev"); uilog = await page.evaluate("document.getElementById('log').textContent")
@@ -97,6 +101,7 @@ async def main():
     tests = {
         "test1_question": [(LEAD, "Что ты умеешь?")],
         "test2_command": [(LEAD, "Сделай карусель про утренние привычки.")],
+        "test4_llm": [(LEAD, "Привет, кто ты?"), (None, "Придумай хук для рилса про утренние привычки."), (None, os.environ.get("OKI_BARGE4", "Стоп короче."))],
         "test3_barge": [(LEAD, "Расскажи подробно как ты умеешь помогать с рилс."), (None, os.environ.get("OKI_BARGE_TEXT", "Стоп, подожди."))],
     }
     results = {}
@@ -106,12 +111,17 @@ async def main():
             if only and name != only: continue
             # для перебивания вторая реплика ставится через GAP секунд после конца первой (ответ стартует ~1 с после конца, перебиваем на 1,5 с его звучания)
             GAP = float(os.environ.get("OKI_BARGE_GAP", "2.7"))
-            if parts[1:] if len(parts) > 1 else False:
+            if name == "test4_llm":
+                g1, g2 = float(os.environ.get("OKI_GAP1", "13")), float(os.environ.get("OKI_GAP2", "3.0"))
+                d1 = len(resample(tts.synth(parts[0][1]), 24000, SR)) / SR; off2 = parts[0][0] + d1 + g1
+                d2 = len(resample(tts.synth(parts[1][1]), 24000, SR)) / SR; off3 = off2 + d2 + g2
+                parts = [parts[0], (off2, parts[1][1]), (off3, parts[2][1])]
+            elif parts[1:] if len(parts) > 1 else False:
                 s1 = resample(tts.synth(parts[0][1]), 24000, SR); off2 = parts[0][0] + len(s1) / SR + GAP
                 parts = [parts[0], (off2, parts[1][1])]
             y, marks = build(tts, parts); wav = os.path.join(WAVD, name + ".wav"); write_wav(wav, y)
             print(f"== {name}: речь {marks}", flush=True)
-            ev, uilog, st = await run_test(pw, name, wav, len(parts), 30)
+            ev, uilog, st = await run_test(pw, name, wav, len(parts), 90 if name == "test4_llm" else 30, name == "test4_llm")
             res, cap0 = analyse(ev, marks); res["wav_speech_marks_s"] = marks; res["ui_log"] = uilog.strip().split("\n")[::-1]; res["ui_state_last"] = st
             json.dump(res, open(os.path.join(HERE, "logs", f"browser-{name}" + os.environ.get("OKI_SUFFIX", "") + ".json"), "w"), ensure_ascii=False, indent=1)
             results[name] = (res, marks)

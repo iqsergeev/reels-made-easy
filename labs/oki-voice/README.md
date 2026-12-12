@@ -23,3 +23,7 @@ bash setup.sh                          # окружение + модели + т�
 - headless.py - для машины без микрофона: подаёт wav в реальном времени, вставляет вторую реплику через 1,2 с ответа, пишет лог с таймстемпами в logs/headless-*.log.
 
 Переменные: OKI_STT (gigaam|vosk|fw-base|...), OKI_TTS (silero|piper), OKI_END_SILENCE_MS (400), OKI_START_WINDOWS/OKI_BARGE_WINDOWS (3), OKI_PORT (8787), OKI_LAB_THREADS (4).
+
+## Диалог с Grok
+
+Ключ xAI берётся только из переменной окружения OKI_XAI_API_KEY (в файлы не пишется, не коммитится): `OKI_XAI_API_KEY=... .venv/bin/python server.py`. Модель OKI_LLM_MODEL (по умолчанию grok-4.20-0309-non-reasoning как в проде). Без ключа или с OKI_LLM=stub работает прежняя заглушка. Проверка в браузере: `OKI_ONLY=test4_llm .venv/bin/python browser_test.py` и `python3 analyze_llm.py`.
