@@ -23,6 +23,7 @@ import { loadUserFeatures } from "./user-features";
 import { keepAlive } from "./keep-alive.server";
 import { localSpeakerFor, parseOkiVoiceProvider, type OkiVoiceProvider } from "./oki-local-voice";
 import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe, resetLocalVoiceConfigCache } from "./oki-local-voice.server";
+import { cloneBreaker, cloneSpeech, loadCloneVoiceConfig } from "./oki-clone-voice.server";
 
 function ttsUrl(voiceId?: string): string {
   const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
@@ -325,6 +326,24 @@ export async function streamOkiSpeech(text: string, voiceId?: string): Promise<{
   const started = Date.now();
   const spoken = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
   if (!spoken) return { ok: false, status: 400, error: "empty" };
+
+  // Свой голос OKI (клон) на отдельном сервере, если он задан. Медленно или недоступен - дальше текущий голос.
+  const clone = loadCloneVoiceConfig();
+  if (clone && cloneBreaker.allow()) {
+    const got = await cloneSpeech(clone, spoken);
+    if (got && got !== "skip") {
+      cloneBreaker.ok();
+      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "clone", chars: spoken.length, ms: Date.now() - started }));
+      return {
+        ok: true,
+        response: new Response(got.bytes, { status: 200, headers: { "Content-Type": got.type, "Cache-Control": "no-store" } }),
+      };
+    }
+    if (got === null) {
+      cloneBreaker.fail();
+      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "clone", fallback: true, ms: Date.now() - started }));
+    }
+  }
 
   const provider = okiVoiceProvider();
   if (provider !== "eleven") {
