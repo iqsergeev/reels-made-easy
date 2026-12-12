@@ -194,8 +194,26 @@ class PiperTTS:
         parts = [c.audio_float_array for c in self.v.synthesize(text)]
         return np.concatenate(parts).astype(np.float32) if parts else np.zeros(0, np.float32)
 
+def split_first(text: str, limit: int):
+    """Режет первую фразу по запятой/пробелу не дальше limit символов, чтобы первый звук пришёл раньше (остаток идёт следующим куском)."""
+    text = text.strip()
+    if not limit or len(text) <= limit:
+        return [text]
+    cut = text.rfind(",", 0, limit)
+    cut = cut + 1 if cut >= 12 else text.rfind(" ", 0, limit)
+    if cut < 12:
+        return [text]
+    return [text[:cut].strip(), text[cut:].strip()]
+
 def make_tts(name: str):
-    return SileroTTS() if name.startswith("silero") else PiperTTS()
+    """piper и silero - как раньше (бенчмарки); любое другое имя (по умолчанию "engine") - движок из OKI_TTS_ENGINE
+    (qwen3 по умолчанию | yandex | xai | silero) с запасными, см. tts_engines.py."""
+    if name.startswith("piper"):
+        return PiperTTS()
+    if name.startswith("silero"):
+        return SileroTTS()
+    from tts_engines import make_engine
+    return make_engine()
 
 def resample(y: np.ndarray, sr_from: int, sr_to: int) -> np.ndarray:
     if sr_from == sr_to:

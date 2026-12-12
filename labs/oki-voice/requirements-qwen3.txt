@@ -1,0 +1,8 @@
+# Движок qwen3 (по умолчанию): отдельное окружение, чтобы не ломать остальной прототип
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchaudio
+qwen-tts==0.1.1
+soundfile
+onnx-asr[cpu,hub]
+jiwer
