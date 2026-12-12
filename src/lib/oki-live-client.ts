@@ -57,20 +57,31 @@ export class OkiLiveSession {
     this.h.onState(s);
   }
 
-  async start(url: string): Promise<void> {
-    this.set("connecting");
+  private micPromise: Promise<MediaStream> | null = null;
+
+  /**
+   * Вызывать синхронно в обработчике нажатия, до любых await (1.419): Safari и iOS запускают звук и микрофон
+   * только по жесту. Контекст - на родной частоте устройства (на iOS 48 кГц), до 24 кГц пережимает ворклет.
+   */
+  prepare(): void {
+    if (this.ctx) return;
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    let ctx: AudioContext;
-    try {
-      ctx = new Ctx({ sampleRate: OKI_LIVE_RATE });
-    } catch {
-      ctx = new Ctx();
-    }
+    const ctx = new Ctx();
     this.ctx = ctx;
-    await ctx.resume().catch(() => undefined);
-    this.stream = await navigator.mediaDevices.getUserMedia({
+    void ctx.resume().catch(() => undefined);
+    const p = navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
     });
+    p.catch(() => undefined);
+    this.micPromise = p;
+  }
+
+  async start(url: string): Promise<void> {
+    this.set("connecting");
+    this.prepare();
+    const ctx = this.ctx!;
+    this.stream = await this.micPromise!;
+    if (ctx.state !== "running") await ctx.resume().catch(() => undefined);
     await ctx.audioWorklet.addModule("/oki-live-worklet.js");
     const ratio = ctx.sampleRate / OKI_LIVE_RATE;
     this.node = new AudioWorkletNode(ctx, "oki-live-mic", { processorOptions: { ratio } });
@@ -90,7 +101,7 @@ export class OkiLiveSession {
     ws.onclose = (e) => {
       if (this.ended) return;
       const reason: OkiLiveEnd =
-        e.code === 4000 ? "limit" : e.code === 1000 || e.code === 1005 ? "user" : "error";
+        e.code === 4000 ? "limit" : e.code === 4429 ? "daily_limit" : e.code === 4409 ? "busy" : e.code === 1000 || e.code === 1005 ? "user" : "error";
       this.finish(reason);
     };
     ws.onerror = () => {
@@ -140,8 +151,11 @@ export class OkiLiveSession {
       case "response.done":
         this.responding = false;
         break;
-      case "error":
       case "oki.error":
+        // Связь с голосом пропала - запасных голосов нет (1.419), показываем «Голос временно недоступен».
+        this.finish("error");
+        break;
+      case "error":
         if (this.state === "connecting") this.finish("error");
         break;
     }

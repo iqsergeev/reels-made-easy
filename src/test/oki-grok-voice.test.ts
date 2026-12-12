@@ -115,13 +115,16 @@ describe("цепочка озвучки OKI", () => {
     expect(fetchCalls).toHaveLength(0);
   });
 
-  it("xAI недоступен - прежний запасной голос", async () => {
+  it("xAI недоступен - запасных голосов нет (1.419): 503, клон и свой сервер не вызываются", async () => {
     __setXaiTestDeps({ paidCheck: async () => true });
     __setGrokTtsTransport(async () => Promise.reject(new Error("relay down")));
     const res = await streamOkiSpeech("Вторая фраза для теста.", undefined, { userId: "u-paid-2" });
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.response.headers.get("Content-Type")).toBe("audio/x-clone");
-    expect(fetchCalls[0]).toBe("https://clone.example.test/tts");
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.status).toBe(503);
+      expect(res.error).toBe("unavailable");
+    }
+    expect(fetchCalls).toHaveLength(0);
   });
 
   it("без подписки xAI не вызывается", async () => {
@@ -130,7 +133,8 @@ describe("цепочка озвучки OKI", () => {
     __setGrokTtsTransport(transport);
     const res = await streamOkiSpeech("Третья фраза для теста.", undefined, { userId: "u-free" });
     expect(transport).not.toHaveBeenCalled();
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.response.headers.get("Content-Type")).toBe("audio/x-clone");
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.status).toBe(402);
+    expect(fetchCalls).toHaveLength(0);
   });
 });

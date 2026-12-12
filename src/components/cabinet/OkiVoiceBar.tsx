@@ -45,6 +45,9 @@ import {
   stopOkiSpeech,
   subscribeAutoplay,
   subscribeOkiSpeech,
+  getOkiVoiceNotice,
+  subscribeOkiVoiceNotice,
+  type OkiVoiceNotice,
   unlockOkiAudio,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
@@ -989,6 +992,8 @@ function useOkiMenuPlacement(open: boolean) {
 function CallBarInner({ docked }: { docked: boolean }) {
   const t = useT().okiVoice;
   const session = useSession();
+  const [voiceNotice, setVoiceNotice] = useState<OkiVoiceNotice>(getOkiVoiceNotice());
+  useEffect(() => subscribeOkiVoiceNotice(setVoiceNotice), []);
   const reduce = usePrefersReducedMotion();
   const { hangup, toggleMic } = useVoiceCallEngine();
   const [levels, setLevels] = useState(() => seedLevels(0));
@@ -1085,7 +1090,11 @@ function CallBarInner({ docked }: { docked: boolean }) {
   }, [session.state]);
 
   const label =
-    session.state === "listening"
+    voiceNotice && session.state !== "speaking" && session.state !== "thinking"
+      ? voiceNotice === "subscription"
+        ? t.subscription
+        : t.unavailable
+      : session.state === "listening"
       ? t.listening
       : session.state === "speaking"
         ? t.speaking

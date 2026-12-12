@@ -85,8 +85,15 @@ export function okiVoiceProvider(): OkiVoiceProvider {
   return parseOkiVoiceProvider(readServerSecret("OKI_VOICE_PROVIDER"));
 }
 
+/**
+ * Прежняя цепочка озвучки (клон на Mac -> свой сервер -> облачный голос). С 1.419 выключена решением владельца:
+ * голос OKI - только leo, при сбое панель показывает «Голос временно недоступен». Код оставлен, включать не нужно.
+ */
+export const OKI_LEGACY_TTS_CHAIN = false;
+
 /** Голос доступен, если настроен свой сервер или облачный ключ (с учётом выбранного провайдера). */
 export async function isOkiVoiceAvailable(): Promise<boolean> {
+  if (!OKI_LEGACY_TTS_CHAIN) return Boolean(loadGrokVoiceConfig());
   const provider = okiVoiceProvider();
   if (provider !== "local" && isOkiVoiceConfigured()) return true;
   if (provider === "eleven") return false;
@@ -347,9 +354,14 @@ export async function streamOkiSpeech(
   const spoken = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
   if (!spoken) return { ok: false, status: 400, error: "empty" };
 
-  // Голос по умолчанию (1.417): мужской leo через xAI, чуть быстрее обычного. Только платным.
-  // Ошибка, долгий ответ или нет подписки - дальше прежняя цепочка: клон, свой сервер, облачный голос.
+  // Голос OKI (1.417): мужской leo через xAI, чуть быстрее обычного. Только платным.
+  // С 1.419 запасных голосов нет: нет подписки - 402, сбой или долгий ответ - 503 («Голос временно недоступен»).
   const grok = opts.userId ? loadGrokVoiceConfig() : null;
+  if (!OKI_LEGACY_TTS_CHAIN) {
+    if (!grok || !opts.userId) return { ok: false, status: 503, error: "unavailable" };
+    if (!(await paidForGrokVoice(opts.userId))) return { ok: false, status: 402, error: "subscription" };
+    if (!grokBreaker.allow()) return { ok: false, status: 503, error: "unavailable" };
+  }
   if (grok && opts.userId && grokBreaker.allow() && (await paidForGrokVoice(opts.userId))) {
     const gKey = "grok:" + grok.voice + ":" + grok.speed + ":" + spoken;
     const hit = ttsCacheGet(gKey);
@@ -369,8 +381,10 @@ export async function streamOkiSpeech(
       return { ok: true, response: audioResponse(got.bytes, got.type) };
     }
     grokBreaker.fail();
-    console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", fallback: true, ms: Date.now() - started }));
+    console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", fallback: OKI_LEGACY_TTS_CHAIN, ms: Date.now() - started }));
+    if (!OKI_LEGACY_TTS_CHAIN) return { ok: false, status: 503, error: "unavailable" };
   }
+  if (!OKI_LEGACY_TTS_CHAIN) return { ok: false, status: 503, error: "unavailable" };
 
   // Свой голос OKI (клон) на отдельном сервере, если он задан. Медленно или недоступен - дальше текущий голос.
   const clone = loadCloneVoiceConfig();
