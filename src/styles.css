@@ -2,11 +2,20 @@
 @source "../src";
 @import "tw-animate-css";
 
+/* Шрифт Inter лежит на нашем сервере (public/fonts), без запросов к сторонним сайтам: он грузится заранее вместе со страницей.
+   font-display: optional - если файл не успел к первой отрисовке, страница остаётся на запасном шрифте (Arial с подгонкой
+   размера и высот строки) и текст НЕ перерисовывается шрифтом посреди прокрутки; со следующего захода Inter берётся из кэша. */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: optional; src: url("/fonts/inter-cyrillic-ext.woff2") format("woff2"); unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: optional; src: url("/fonts/inter-cyrillic.woff2") format("woff2"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: optional; src: url("/fonts/inter-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: optional; src: url("/fonts/inter-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Inter Fallback"; src: local("Arial"), local("Helvetica Neue"), local("Helvetica"); size-adjust: 107.4%; ascent-override: 90.2%; descent-override: 22.48%; line-gap-override: 0%; }
+
 @custom-variant dark (&:is([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-  --font-display: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -655,10 +664,12 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-.gallery-wall-bg { background-size: 520px auto; background-repeat: repeat; animation: gallery-pan 60s linear infinite; }
+/* Фон галереи ездит вверх через transform (без перерисовки блока), ровно на высоту плитки: цикл без скачка.
+   Раньше сдвиг был 1180px при плитке 1104px - раз в минуту фон дёргался. */
+.gallery-wall-bg { bottom: -1104px; background-size: 520px 1104px; background-repeat: repeat; animation: gallery-pan 60s linear infinite; will-change: transform; }
 .gallery-phone { animation: float 6s ease-in-out infinite; }
 .gallery-bubble { animation: gallery-bubble 4s ease-in-out infinite; }
-@keyframes gallery-pan { from { background-position: 0 0; } to { background-position: 0 -1180px; } }
+@keyframes gallery-pan { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -1104px, 0); } }
 @keyframes gallery-bubble { 0%,100% { opacity: .55; translate: 0 6px; } 50% { opacity: 1; translate: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .gallery-wall-bg, .gallery-phone, .gallery-bubble { animation: none; } }
 
@@ -1467,4 +1478,19 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 @media (prefers-reduced-motion: reduce) {
   .oki-face-wave .oki-face-dot { animation: none; opacity: 0.45; }
   .oki-face-wave .oki-face-dot-c { opacity: 1; }
+}
+
+/* Низкие экраны: один блок остаётся одним экраном и не обрезается.
+   Телефон до 700px высотой (iPhone SE, маленькие Android): меньше отступы сверху и снизу, плотнее финальный блок. */
+@media (max-width: 639px) and (max-height: 700px) {
+  .cinematic-site > [data-landing-slide]:not(.cinematic-hero):not(.assembly-screen):not(.cabinet-tour) {
+    padding-top: calc(var(--landing-header-height) + 0.25rem);
+    padding-bottom: calc(var(--landing-cta-height) + 0.25rem);
+  }
+  [data-landing-slide="buy"] > div { gap: 0.75rem; padding: 1rem; border-radius: 1.5rem; }
+  [data-landing-slide="buy"] ul.space-y-2 { margin-top: 0.75rem; }
+  [data-landing-slide="buy"] .eyebrow { margin-top: 0.75rem; }
+  [data-landing-slide="buy"] #order-form { padding: 0.75rem; }
+  [data-landing-slide="buy"] #order-form > a, [data-landing-slide="buy"] #form-payment-button { margin-top: 0.75rem; }
+  [data-landing-slide="buy"] #order-form > p { margin-top: 0.5rem; }
 }

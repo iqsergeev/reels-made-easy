@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.427",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Главная страница не прыгает при прокрутке: шрифт грузится заранее и не подменяется на ходу, блок сборки и блок про OKI рисуются плавно, видео играют только когда до них доехал экран."],
+      en: ["The home page no longer jumps while you scroll: the font loads up front and is not swapped mid-scroll, the assembly and OKI blocks render smoothly, and videos play only when they come near the screen."],
+    },
+  },
+  {
     version: "1.426",
     date: "2026-12-12",
     bullets: {
