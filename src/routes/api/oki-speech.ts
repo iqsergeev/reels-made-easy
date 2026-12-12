@@ -36,7 +36,7 @@ export const Route = createFileRoute("/api/oki-speech")({
         const saved = requestedVoice ? null : await readProfileOkiVoiceId(auth.userId);
         timer.mark("voice_prefs");
         const voiceId = resolveOkiVoiceId(requestedVoice ?? saved);
-        const spoken = await streamOkiSpeech(text, voiceId);
+        const spoken = await streamOkiSpeech(text, voiceId, { userId: auth.userId });
         timer.mark("tts_headers");
         if (!spoken.ok) return Response.json({ error: spoken.error }, { status: spoken.status });
         const headers = new Headers(spoken.response.headers);

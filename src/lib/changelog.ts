@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.417",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Голос OKI: новый мужской голос по умолчанию, чуть быстрее и живее. Если он недоступен - звучит прежний голос, озвучка не пропадает."],
+      en: ["OKI voice: a new default male voice, a bit faster and livelier. If it is unavailable, the previous voice plays, so voicing never drops."],
+    },
+  },
+  {
     version: "1.416",
     date: "2026-12-12",
     bullets: {

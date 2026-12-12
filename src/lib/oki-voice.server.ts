@@ -24,6 +24,7 @@ import { keepAlive } from "./keep-alive.server";
 import { localSpeakerFor, parseOkiVoiceProvider, type OkiVoiceProvider } from "./oki-local-voice";
 import { loadLocalVoiceConfig, localBreaker, localSpeech, localTranscribe, resetLocalVoiceConfigCache } from "./oki-local-voice.server";
 import { cloneBreaker, cloneSpeech, loadCloneVoiceConfig } from "./oki-clone-voice.server";
+import { grokBreaker, grokSpeech, loadGrokVoiceConfig } from "./oki-grok-voice.server";
 
 function ttsUrl(voiceId?: string): string {
   const id = resolveOkiVoiceId(voiceId ?? OKI_VOICE_ID);
@@ -322,10 +323,54 @@ function ttsCacheSet(text: string, entry: TtsCacheEntry) {
   }
 }
 
-export async function streamOkiSpeech(text: string, voiceId?: string): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
+/** Голос leo через xAI - только платным (или владельцу), проверка на сервере. */
+async function paidForGrokVoice(userId: string): Promise<boolean> {
+  try {
+    const { assertOkiPaid } = await import("./ai-client.server");
+    await assertOkiPaid(userId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function audioResponse(bytes: Uint8Array<ArrayBuffer>, type: string): Response {
+  return new Response(bytes, { status: 200, headers: { "Content-Type": type, "Cache-Control": "no-store" } });
+}
+
+export async function streamOkiSpeech(
+  text: string,
+  voiceId?: string,
+  opts: { userId?: string | undefined } = {},
+): Promise<{ ok: true; response: Response } | { ok: false; status: number; error: string }> {
   const started = Date.now();
   const spoken = spokenText(text).slice(0, OKI_TTS_TEXT_MAX);
   if (!spoken) return { ok: false, status: 400, error: "empty" };
+
+  // Голос по умолчанию (1.417): мужской leo через xAI, чуть быстрее обычного. Только платным.
+  // Ошибка, долгий ответ или нет подписки - дальше прежняя цепочка: клон, свой сервер, облачный голос.
+  const grok = opts.userId ? loadGrokVoiceConfig() : null;
+  if (grok && opts.userId && grokBreaker.allow() && (await paidForGrokVoice(opts.userId))) {
+    const gKey = "grok:" + grok.voice + ":" + grok.speed + ":" + spoken;
+    const hit = ttsCacheGet(gKey);
+    if (hit) {
+      const copy = new Uint8Array(hit.bytes.byteLength);
+      copy.set(hit.bytes);
+      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", cache: true, chars: spoken.length, ms: Date.now() - started }));
+      return { ok: true, response: audioResponse(copy, hit.type) };
+    }
+    const got = await grokSpeech(grok, spoken);
+    if (got) {
+      grokBreaker.ok();
+      const keep = new Uint8Array(got.bytes.byteLength);
+      keep.set(got.bytes);
+      ttsCacheSet(gKey, { at: Date.now(), bytes: keep, type: got.type });
+      console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", chars: spoken.length, ms: Date.now() - started }));
+      return { ok: true, response: audioResponse(got.bytes, got.type) };
+    }
+    grokBreaker.fail();
+    console.info("[oki-voice]", JSON.stringify({ stage: "tts", provider: "grok", fallback: true, ms: Date.now() - started }));
+  }
 
   // Свой голос OKI (клон) на отдельном сервере, если он задан. Медленно или недоступен - дальше текущий голос.
   const clone = loadCloneVoiceConfig();
