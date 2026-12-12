@@ -19,6 +19,8 @@ import {
   WORKSHOP_BUILT_SHOW_MS,
   WORKSHOP_DRAFTS_MAX,
   buildChunks,
+  splitReusedBackings,
+  type WorkshopBuildReason,
   cleanCaption,
   cleanDraftPatch,
   cleanHookText,
@@ -347,15 +349,32 @@ const buildSchema = z.object({
 });
 
 export type WorkshopBuildResult =
-  | { ok: true; built: number; drafts: WorkshopDraft[] }
+  | {
+      ok: true;
+      built: number;
+      drafts: WorkshopDraft[];
+      /** Часть заготовок не ушла в сборку: id и причина (остальные ушли). */
+      skipped?: { id: string; reason: WorkshopBuildReason }[];
+    }
   | {
       ok: false;
       error: string;
+      /** Короткий код причины отказа - его же пишем в лог сервера. */
+      reason: WorkshopBuildReason;
       paymentRequired?: true;
       unpackRequired?: true;
       built?: number;
       drafts?: WorkshopDraft[];
+      skipped?: { id: string; reason: WorkshopBuildReason }[];
     };
+
+/** Отказ сборки в лог сервера: кто (первые 8 символов id), сколько заготовок и почему. Без текстов и секретов. */
+function logBuildRefused(userId: string, reason: WorkshopBuildReason, count: number, detail?: string) {
+  console.warn(
+    "[workshop-build] refused " +
+      JSON.stringify({ user: userId.slice(0, 8), reason, drafts: count, ...(detail ? { detail } : {}) }),
+  );
+}
 
 /**
  * «Собрать ролик»: заготовки уходят в обычную очередь сборки (по WORKSHOP_BUILD_CHUNK в партии).
@@ -377,10 +396,79 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
         .eq("status", "draft")
         .in("id", [...new Set(data.ids)]);
       if (clearError && !missingResumeColumn(clearError)) console.error("workshop requested clear failed");
-      return { ok: false, error: blocked.error, unpackRequired: true };
+      logBuildRefused(userId, "unpack_required", data.ids.length);
+      return { ok: false, error: blocked.error, reason: "unpack_required", unpackRequired: true };
     }
 
     const db = await admin();
+    let ids = [...new Set(data.ids)];
+    const skipped: { id: string; reason: WorkshopBuildReason }[] = [];
+    // Без подписки на подложку один ролик: заготовки на уже использованные подложки не тянут за собой остальные.
+    {
+      const { hasActiveSubscription } = await import("./subscription");
+      const { COUNTED_BATCH_STATUSES } = await import("./demo-limit");
+      const { data: profile } = await db
+        .from("profiles")
+        .select("subscription_status, subscription_expires_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (!hasActiveSubscription(profile)) {
+        const { data: counted } = await db
+          .from("reel_batches")
+          .select("id, kind")
+          .eq("user_id", userId)
+          .in("status", [...COUNTED_BATCH_STATUSES]);
+        const countedIds = (counted ?? [])
+          .filter((row: { kind?: string | null }) => row.kind !== "cuts")
+          .map((row: { id: string }) => row.id);
+        let usedPaths: string[] = [];
+        if (countedIds.length) {
+          const { data: usedAssets } = await db
+            .from("reel_batch_assets")
+            .select("object_path")
+            .in("batch_id", countedIds);
+          usedPaths = (usedAssets ?? []).map((row: { object_path: string }) => row.object_path);
+        }
+        const { data: candidates } = await db
+          .from("workshop_drafts")
+          .select("id, object_path")
+          .eq("user_id", userId)
+          .eq("status", "draft")
+          .in("id", ids);
+        const byId = new Map(
+          ((candidates ?? []) as { id: string; object_path: string }[]).map((r) => [r.id, r.object_path]),
+        );
+        const split = splitReusedBackings(
+          ids.flatMap((id) => (byId.has(id) ? [{ id, path: byId.get(id) as string }] : [])),
+          usedPaths,
+        );
+        if (split.reused.length) {
+          const reusedSet = new Set(split.reused);
+          for (const id of split.reused) skipped.push({ id, reason: "hooks_limit" });
+          ids = ids.filter((id) => !reusedSet.has(id));
+          const { error: clearError } = await db
+            .from("workshop_drafts")
+            .update({ build_requested_at: null })
+            .eq("user_id", userId)
+            .eq("status", "draft")
+            .in("id", split.reused);
+          if (clearError && !missingResumeColumn(clearError)) console.error("workshop requested clear failed");
+          logBuildRefused(userId, "hooks_limit", split.reused.length, "backing already built, no subscription");
+          if (!ids.length) {
+            const list = await loadDrafts(db, userId);
+            const { DEMO_HOOK_LIMIT_MESSAGE } = await import("./demo-limit");
+            return {
+              ok: false,
+              error: DEMO_HOOK_LIMIT_MESSAGE,
+              reason: "hooks_limit",
+              paymentRequired: true,
+              skipped,
+              ...(list.ok ? { drafts: list.drafts } : {}),
+            };
+          }
+        }
+      }
+    }
     const now = () => new Date().toISOString();
     // Захватываем заготовки: draft -> building одним запросом, повторное нажатие их уже не возьмёт.
     const claim = (patch: Record<string, unknown>) =>
@@ -389,7 +477,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
         .update(patch)
         .eq("user_id", userId)
         .eq("status", "draft")
-        .in("id", [...new Set(data.ids)])
+        .in("id", ids)
         .neq("hook_text", "")
         .select(COLUMNS);
     // Заготовку взяли в сборку - пометка «нажато Собрать» больше не нужна (0082).
@@ -405,10 +493,19 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
         last_error: null,
         updated_at: now(),
       }));
-    if (claimError) return { ok: false, error: "Не удалось начать сборку. Попробуй ещё раз." };
+    if (claimError) {
+      logBuildRefused(userId, "claim_failed", ids.length, String(claimError.code ?? "db"));
+      return { ok: false, error: "Не удалось начать сборку. Попробуй ещё раз.", reason: "claim_failed" };
+    }
     const rows = (claimed ?? []) as WorkshopDraftRow[];
-    if (!rows.length)
-      return { ok: false, error: "Нечего собирать: добавь текст на видео или обнови страницу." };
+    if (!rows.length) {
+      logBuildRefused(userId, "nothing_to_build", ids.length, "not in draft status or empty text");
+      return {
+        ok: false,
+        error: "Нечего собирать: черновик уже в сборке, без текста на видео или удалён. Обнови страницу.",
+        reason: "nothing_to_build",
+      };
+    }
     // Порядок как на экране.
     const order = new Map(data.ids.map((id, i) => [id, i]));
     rows.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
@@ -480,10 +577,18 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
           null,
         );
         const list = await loadDrafts(db, userId);
+        logBuildRefused(
+          userId,
+          res.paymentRequired ? "payment_required" : "queue_refused",
+          chunks.slice(i).flat().length,
+          res.error.slice(0, 80),
+        );
         return {
           ok: false,
           error: res.error,
+          reason: res.paymentRequired ? ("payment_required" as const) : ("queue_refused" as const),
           ...(res.paymentRequired ? { paymentRequired: true as const } : {}),
+          ...(skipped.length ? { skipped } : {}),
           built,
           ...(list.ok ? { drafts: list.drafts } : {}),
         };
@@ -499,7 +604,7 @@ export const buildWorkshopDrafts = createServerFn({ method: "POST" })
       built += chunk.length;
     }
     const list = await loadDrafts(db, userId);
-    return { ok: true, built, drafts: list.ok ? list.drafts : [] };
+    return { ok: true, built, drafts: list.ok ? list.drafts : [], ...(skipped.length ? { skipped } : {}) };
   });
 
 const briefSchema = z.object({
