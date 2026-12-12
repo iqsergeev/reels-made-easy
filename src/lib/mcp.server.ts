@@ -1,5 +1,5 @@
 /**
- * MCP-сервер xReels (Streamable HTTP, без сессий): https://xreels.one/mcp.
+ * MCP-сервер xReels (Streamable HTTP, без сессий): https://xreels.fun/mcp (MCP_SERVER_URL).
  * Обратная модель: пользователь подключает наш сервер в своего ИИ-ассистента по URL и API-ключу.
  * Авторизация - Bearer API-ключ (api-keys.server.ts), лимит запросов на ключ.
  * Инструменты не дублируют логику кабинета: зовут те же функции, что и серверные функции кабинета
@@ -9,7 +9,7 @@
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { MCP_RATE_WINDOW_SECONDS, PLANS_URL, UNPACK_URL } from "./api-keys";
+import { MCP_RATE_WINDOW_SECONDS, MCP_SECTION_URL, PLANS_URL, UNPACK_URL } from "./api-keys";
 import { planLimitReason } from "./plan-limit";
 import { wwwAuthenticate } from "./mcp-oauth";
 import { isDemoLimitError } from "./demo-limit";
@@ -34,7 +34,7 @@ export function writeToolsEnabled(): boolean {
 }
 export const TOOL_DISABLED_TEXT = "Инструмент пока выключен, его включит владелец.";
 export const ACTIONS_OFF_TEXT =
-  "У этого ключа выключены действия. Включи переключатель «Действия» у ключа в разделе «MCP-подключение»: https://xreels.one/cabinet?section=mcp";
+  `У этого ключа выключены действия. Включи переключатель «Действия» у ключа в разделе «MCP-подключение»: ${MCP_SECTION_URL}`;
 type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 const STATUS_RU: Record<string, string> = {
@@ -458,7 +458,7 @@ async function callTool(scope: Scope, params: Record<string, unknown> | undefine
   if (!canUse(scope.scopes ?? fullScopes(), tool.area, need)) {
     const what = need === "write" ? "запись" : "чтение";
     return fail(
-      `У этого ключа нет права на ${what} в разделе «${MCP_AREA_LABEL[tool.area].ru}». Создай ключ с нужными правами: https://xreels.one/cabinet?section=mcp`,
+      `У этого ключа нет права на ${what} в разделе «${MCP_AREA_LABEL[tool.area].ru}». Создай ключ с нужными правами: ${MCP_SECTION_URL}`,
     );
   }
   const blocked = actionBlocked(tool, scope.actionsEnabled === true);
@@ -528,7 +528,7 @@ function json(body: unknown, status = 200, extra: Record<string, string> = {}): 
 }
 
 const AUTH_TEXT: Record<number, string> = {
-  401: "Нужен действующий API-ключ xReels в заголовке Authorization: Bearer. Создай ключ в кабинете: https://xreels.one/cabinet?section=mcp",
+  401: "Нужен действующий API-ключ xReels в заголовке Authorization: Bearer. Создай ключ в кабинете: " + MCP_SECTION_URL,
   429: "Слишком много запросов с этим ключом. Подожди минуту.",
   503: "Сервис временно недоступен. Попробуй позже.",
 };
