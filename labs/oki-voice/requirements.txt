@@ -13,3 +13,4 @@ piper-tts
 pywhispercpp
 soundfile
 jiwer
+playwright
