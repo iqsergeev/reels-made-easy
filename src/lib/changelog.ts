@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.421",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: голосовой разговор надёжнее слышит тебя в Safari и на iPhone. Если речь не слышна 5 секунд, OKI подсказывает проверить микрофон, а распознавание ждёт дольше и один раз повторяет запрос."],
+      en: ["OKI: voice talk hears you more reliably in Safari and on iPhone. If no speech is heard for 5 seconds, OKI suggests checking the microphone, and recognition waits longer and retries once."],
+    },
+  },
+  {
     version: "1.420",
     date: "2026-12-12",
     bullets: {

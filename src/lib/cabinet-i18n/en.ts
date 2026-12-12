@@ -668,6 +668,7 @@ export const en: CabinetDict = {
     limit: "Today's voice limit is used up. Type your message or come back tomorrow.",
     unavailable: "Voice is temporarily unavailable. Type your message instead.",
     subscription: "OKI voice is part of the subscription. You can type for now.",
+    noSpeech: "I can't hear you. Check your microphone or type instead.",
     playback: "Couldn't start the sound. Tap again.",
     empty: "I couldn't catch that. Try again.",
     micDenied: "No microphone access. Allow it in your browser settings.",
