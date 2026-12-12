@@ -80,6 +80,8 @@ import {
 } from "@/lib/oki-voices";
 import { useLang } from "@/lib/i18n";
 import { OkiFace } from "./OkiFace";
+import { OKI_LIVE_OPEN_EVENT, OkiLiveTalk } from "./OkiLiveTalk";
+import { getOkiLiveAccess } from "@/lib/oki-live.functions";
 import { cn } from "@/lib/utils";
 import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
@@ -647,6 +649,31 @@ export const OKI_VOICE_MENU_SLOT_ID = "oki-voice-menu-slot";
  * Кнопка видна, пока открыта панель разговора. Если в шапке нет слота (другой экран), кнопка рисуется
  * запасным вариантом справа сверху под строкой аккаунта, чтобы настройки оставались доступны.
  */
+let liveAccessCache: { at: number; available: boolean } | null = null;
+
+/** «Живой разговор» в меню - только если сервер подтвердил подписку (ИИ при этом не вызывается). */
+function useOkiLiveAvailable(menuOpen: boolean): boolean {
+  const [available, setAvailable] = useState(liveAccessCache?.available ?? false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    if (liveAccessCache && Date.now() - liveAccessCache.at < 60_000) {
+      setAvailable(liveAccessCache.available);
+      return;
+    }
+    let alive = true;
+    getOkiLiveAccess()
+      .then((r) => {
+        liveAccessCache = { at: Date.now(), available: r.available };
+        if (alive) setAvailable(r.available);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [menuOpen]);
+  return available;
+}
+
 /** Меню настроек разговора. inline (1.385) - кнопка-шестерёнка прямо в панели OKI, рядом с микрофоном. */
 function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
   const t = useT().okiVoice;
@@ -662,6 +689,7 @@ function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const open = session.settingsOpen;
+  const liveAvailable = useOkiLiveAvailable(open);
 
   useLayoutEffect(() => {
     if (!session.open) return;
@@ -860,6 +888,22 @@ function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
               {autoplay ? t.menuSoundOff : t.menuSoundOn}
             </span>
           </button>
+          {liveAvailable && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="oki-voice-menu-live"
+              onClick={() => {
+                setOkiVoiceSettingsOpen(false);
+                endOkiVoiceSession();
+                window.dispatchEvent(new CustomEvent(OKI_LIVE_OPEN_EVENT));
+              }}
+              className={row}
+            >
+              <Mic className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{lang === "en" ? "Live talk" : "Живой разговор"}</span>
+            </button>
+          )}
           <div className="mx-2 my-1 h-px bg-white/8" role="separator" />
           <button
             type="button"
@@ -1253,5 +1297,10 @@ export function OkiVoiceBar() {
     });
   }, [active]);
   if (!active || !target) return null;
-  return createPortal(<CallBarInner docked={docked} />, target);
+  return (
+    <>
+      {createPortal(<CallBarInner docked={docked} />, target)}
+      <OkiLiveTalk />
+    </>
+  );
 }
