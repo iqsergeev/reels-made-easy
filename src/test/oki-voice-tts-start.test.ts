@@ -94,4 +94,53 @@ describe("озвучка ответа OKI (1.423)", () => {
     await vi.advanceTimersByTimeAsync(c.OKI_PLAY_WATCHDOG_MS + 1000);
     expect(c.getOkiPlayPending()).toBeNull();
   });
+
+  it("WAV-ответ (голос leo) не идёт через MediaSource: он принимает только MP3, и звук молчал", async () => {
+    const created: string[] = [];
+    class FakeMediaSource {
+      static isTypeSupported() {
+        return true;
+      }
+      constructor() {
+        created.push("ms");
+      }
+    }
+    vi.stubGlobal("MediaSource", FakeMediaSource);
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(function (this: HTMLMediaElement) {
+      queueMicrotask(() => this.dispatchEvent(new Event("playing")));
+      return Promise.resolve();
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array([82, 73, 70, 70]), { status: 200, headers: { "Content-Type": "audio/wav" } })),
+    );
+    const c = await load();
+    await c.unlockOkiAudio();
+    await c.speakOkiText(TEXT);
+    expect(created).toEqual([]);
+    expect(play.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(c.getOkiPlayPending()).toBeNull();
+  });
+
+  it("MP3-ответ по-прежнему может идти потоком через MediaSource", async () => {
+    const created: string[] = [];
+    class FakeMediaSource {
+      static isTypeSupported() {
+        return true;
+      }
+      readyState = "closed";
+      addEventListener() {}
+      constructor() {
+        created.push("ms");
+      }
+    }
+    vi.stubGlobal("MediaSource", FakeMediaSource);
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => Promise.resolve());
+    vi.stubGlobal("fetch", vi.fn(async () => audioResponse()));
+    const c = await load();
+    await c.unlockOkiAudio();
+    void c.speakOkiText(TEXT);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(created).toEqual(["ms"]);
+  });
 });
