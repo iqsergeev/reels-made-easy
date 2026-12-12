@@ -1,0 +1,132 @@
+{
+ "v5_cis_base_nostress__ru_igor": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_igor",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.997,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет! Я голосовой ассистент. Помогу придумать идеи для ролика."
+ },
+ "v5_cis_base_nostress__ru_eduard": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_eduard",
+  "wer": 0.0,
+  "whisper_top": "ru",
+  "p_ru": 0.994,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет. Я голосовой ассистент, помогу придумать идею для ролика."
+ },
+ "v5_cis_base_nostress__ru_marat": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_marat",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.889,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идею для ролика."
+ },
+ "v5_cis_base_nostress__ru_alexandr": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_alexandr",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.975,
+  "p_uk": 0.001,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идею для ролика."
+ },
+ "v5_cis_base_nostress__ru_bogdan": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_bogdan",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.994,
+  "p_uk": 0.001,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идею для ролика."
+ },
+ "v5_cis_base_nostress__ru_dmitriy": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_dmitriy",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.992,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет. Я голосовой ассистент. Помогу придумать идею для ролика."
+ },
+ "v5_cis_base_nostress__ru_roman": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ru_roman",
+  "wer": 0.0,
+  "whisper_top": "ru",
+  "p_ru": 0.997,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идею для ролика."
+ },
+ "v5_cis_base_nostress__ukr_igor": {
+  "model": "v5_cis_base_nostress.pt",
+  "speaker": "ukr_igor",
+  "wer": 0.0,
+  "whisper_top": "ru",
+  "p_ru": 0.919,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет. Я голосовой ассистент. Помогу придумать идею для ролика."
+ },
+ "v5_cis_base__ru_igor": {
+  "model": "v5_cis_base.pt",
+  "speaker": "ru_igor",
+  "wer": 0.054,
+  "whisper_top": "ru",
+  "p_ru": 0.995,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет. Я голосовой ассистент. Помогу придумать идею для ролика."
+ },
+ "v5_ru__eugene": {
+  "model": "v5_ru.pt",
+  "speaker": "eugene",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.751,
+  "p_uk": 0.0,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идеи для ролика."
+ },
+ "v5_ru__aidar": {
+  "model": "v5_ru.pt",
+  "speaker": "aidar",
+  "wer": 0.0,
+  "whisper_top": "ru",
+  "p_ru": 0.955,
+  "p_uk": 0.001,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идею для ролика."
+ },
+ "v4_ru__eugene": {
+  "model": "v4_ru.pt",
+  "speaker": "eugene",
+  "wer": 0.027,
+  "whisper_top": "ru",
+  "p_ru": 0.98,
+  "p_uk": 0.001,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идеи для ролика."
+ },
+ "v4_ru__aidar": {
+  "model": "v4_ru.pt",
+  "speaker": "aidar",
+  "wer": 0.0,
+  "whisper_top": "ru",
+  "p_ru": 0.957,
+  "p_uk": 0.001,
+  "p_hy": 0.0,
+  "sample_hyp": "Привет, я голосовой ассистент, помогу придумать идею для ролика."
+ }
+}

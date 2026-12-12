@@ -131,41 +131,53 @@ def tighten(y: "np.ndarray", sr: int) -> "np.ndarray":
     return y[keep]
 
 class SileroTTS:
-    """style="igor" (по умолчанию с этого шага) - настройки прода для ru_igor; style="legacy" - как прототип до выравнивания."""
+    """style="igor" (по умолчанию) - настройки прода для голоса; style="legacy" - как прототип до выравнивания.
+    Модель и спикер: OKI_TTS_MODEL (по умолчанию v5_cis_base_nostress.pt, как в проде) и OKI_TTS_SPEAKER (ru_igor).
+    Для v5_ru.pt / v4_ru.pt (только русские дикторы: aidar, eugene...) ударения ставит сама модель (put_accent)."""
     name = "silero-v5-cis"
-    def __init__(self, speaker="ru_igor", sr=24000, stress=True, style=None):
+    def __init__(self, speaker=None, sr=24000, stress=True, style=None, model=None):
         import torch
         torch.set_num_threads(THREADS)
-        imp = torch.package.PackageImporter(os.path.join(MODELS, "v5_cis_base_nostress.pt"))
+        self.model_file = model or os.environ.get("OKI_TTS_MODEL", "v5_cis_base_nostress.pt")
+        speaker = speaker or os.environ.get("OKI_TTS_SPEAKER", "ru_igor")
+        imp = torch.package.PackageImporter(os.path.join(MODELS, self.model_file))
         self.m = imp.load_pickle("tts_models", "model"); self.m.to(torch.device("cpu"))
+        if speaker not in list(self.m.speakers):
+            raise ValueError(f"спикера {speaker} нет в {self.model_file}: {list(self.m.speakers)[:12]}...")
+        self.native_ru = self.model_file in ("v5_ru.pt", "v4_ru.pt")
         self.speaker, self.sr = speaker, sr
+        self.name = f"silero {self.model_file[:-3]} / {speaker}"
         self.style = style or os.environ.get("OKI_TTS_STYLE", "igor")
         self.gap_s = PAUSE_TARGET if self.style == "igor" else 0.0     # пауза между кусками, вставляется в tts_stream
         self.acc = None
-        if stress:
+        if stress and not self.native_ru:
             from silero_stress import load_accentor
             self.acc = load_accentor()
     def synth(self, text: str) -> np.ndarray:
         from xml.sax.saxutils import escape as xml_escape
         with _lock:
-            pro = PROSODY.get(self.speaker) if self.style == "igor" else None
-            if self.style == "igor":
+            igor = self.style == "igor"
+            pro = ({"rate": "110%", "pitch": "high"} if self.native_ru else PROSODY.get(self.speaker)) if igor else None
+            if igor:
                 text = russify(expand_numbers(text) if os.environ.get("OKI_TTS_NUMBERS", "1") == "1" else text)
             if self.acc:
                 try:
                     text = self.acc(text)
                 except Exception:
                     pass
+            kw = dict(speaker=self.speaker, sample_rate=self.sr)
+            if self.native_ru:
+                kw.update(put_accent=True, put_yo=True)
             audio = None
             if pro:
                 try:
                     attrs = " ".join(f'{k}="{v}"' for k, v in pro.items())
-                    audio = self.m.apply_tts(ssml_text=f"<speak><prosody {attrs}>{xml_escape(text)}</prosody></speak>", speaker=self.speaker, sample_rate=self.sr)
+                    audio = self.m.apply_tts(ssml_text=f"<speak><prosody {attrs}>{xml_escape(text)}</prosody></speak>", **kw)
                 except Exception:
                     audio = None
             if audio is None:
                 try:
-                    audio = self.m.apply_tts(text=text, speaker=self.speaker, sample_rate=self.sr)
+                    audio = self.m.apply_tts(text=text, **kw)
                 except Exception:
                     return np.zeros(0, np.float32)      # кусок без произносимых символов
         y = audio.clamp(-1, 1).numpy().astype(np.float32)
