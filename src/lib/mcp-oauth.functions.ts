@@ -3,11 +3,13 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { insertApiKeyFor } from "./api-keys.functions";
 import { authorizeParamsProblem, redirectUriMatches, redirectWith, type AuthorizeParams } from "./mcp-oauth";
+import { oauthScopes } from "./mcp-scopes";
 
 /**
  * Страница /oauth/authorize: проверка запроса клиента и выдача кода.
  * Два способа: вставить свой API-ключ xr_ или (если уже вошёл в кабинет) подтвердить -
  * тогда создаём отдельный ключ с именем клиента, его видно и можно отозвать в «Подключить MCP».
+ * У такого ключа «Действия» включены сразу и есть запись в «Цех и сценарии»: можно собирать ролики без ручных настроек.
  */
 const paramsSchema = z.object({
   response_type: z.string().max(40),
@@ -44,6 +46,9 @@ async function codeRedirect(p: AuthorizeParams, apiKeyId: string): Promise<{ ok:
   return { ok: true, redirect: redirectWith(p.redirect_uri, { code, state: p.state }) };
 }
 
+/** Настройки ключа, который создаётся при подтверждении входа через OAuth. */
+export const OAUTH_KEY_OPTIONS = { scopes: oauthScopes(), actionsEnabled: true } as const;
+
 export const oauthCheckRequest = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => paramsSchema.parse(d))
   .handler(async ({ data }): Promise<Checked> => check(data));
@@ -66,7 +71,7 @@ export const oauthApproveSession = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const checked = await check(data);
     if (!checked.ok) return { ok: false as const, error: "Запрос на подключение устарел. Начни подключение заново." };
-    const created = await insertApiKeyFor(context.supabase, context.userId, checked.clientName || "MCP");
+    const created = await insertApiKeyFor(context.supabase, context.userId, checked.clientName || "MCP", OAUTH_KEY_OPTIONS);
     if (!created.ok) return { ok: false as const, error: created.error };
     return codeRedirect(data, created.item.id);
   });

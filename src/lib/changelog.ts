@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.426",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["MCP-подключение работает на адресе https://xreels.fun/mcp. Если подключаешь xReels через вход в своём ассистенте, действия включены сразу: можно собирать ролики без ручных настроек."],
+      en: ["The MCP connection now works at https://xreels.fun/mcp. When you connect xReels by signing in from your assistant, actions are on right away, so you can build reels with no manual setup."],
+    },
+  },
+  {
     version: "1.425",
     date: "2026-12-12",
     bullets: {

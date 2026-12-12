@@ -7,7 +7,7 @@ import { DEMO_LIMIT_MESSAGE } from "@/lib/demo-limit";
 const okAuth = async () => ({ ok: true as const, userId: "u1" });
 const scope = async (userId: string) => ({ supabase: {} as never, userId });
 const post = (body: unknown, headers: Record<string, string> = {}) =>
-  new Request("https://xreels.one/mcp", {
+  new Request("https://xreels.fun/mcp", {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream", authorization: "Bearer xr_test", ...headers },
     body: JSON.stringify(body),
@@ -96,7 +96,7 @@ describe("mcp server", () => {
     const badBody = (await bad.json()) as { result: { isError: boolean; content: { text: string }[] } };
     expect(badBody.result.isError).toBe(true);
     expect(badBody.result.content[0]!.text).toContain("Неверные параметры");
-    const get = await handleMcpRequest(new Request("https://xreels.one/mcp", { headers: { authorization: "Bearer x" } }), { auth: okAuth, scope });
+    const get = await handleMcpRequest(new Request("https://xreels.fun/mcp", { headers: { authorization: "Bearer x" } }), { auth: okAuth, scope });
     expect(get.status).toBe(405);
   });
 
