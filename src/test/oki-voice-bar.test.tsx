@@ -12,7 +12,32 @@ vi.mock("@/lib/oki-voice.functions", () => ({
   getOkiVoicePrefs: vi.fn(async () => ({ voiceId: "SAz9YHcvj6GT2YYXdXww" })),
   saveOkiVoicePrefs: vi.fn(async () => ({ ok: true, voiceId: "SAz9YHcvj6GT2YYXdXww" })),
   transcribeOkiSpeech: vi.fn(),
+  reportOkiVoiceIssue: vi.fn(async () => ({ ok: true })),
+  reportOkiLatency: vi.fn(async () => ({ ok: true })),
 }));
+
+// 1.423: запись уходит бинарным телом на /api/oki-stt; токен в тестах не нужен.
+vi.mock("@/lib/oki-voice-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/oki-voice-client")>()),
+  authHeaders: async () => ({}),
+}));
+
+const stt = vi.hoisted(() => ({ calls: [] as Array<{ url: string; size: number; reqId: string | null }> }));
+function installSttFetch() {
+  stt.calls.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/api/oki-stt")) {
+        const body = init?.body as Blob;
+        const h = new Headers(init?.headers);
+        stt.calls.push({ url: String(url), size: body.size, reqId: h.get("x-oki-req") });
+        return new Response(JSON.stringify({ ok: true, text: "привет" }), { status: 200 });
+      }
+      return new Response("{}", { status: 404 });
+    }),
+  );
+}
 
 const ctl = vi.hoisted(() => ({ mic: false, level: 0 }));
 
@@ -162,8 +187,7 @@ describe("панель голоса OKI", () => {
         })),
       },
     });
-    const mocked = vi.mocked(transcribeOkiSpeech);
-    mocked.mockResolvedValue({ ok: true, text: "привет" } as never);
+    installSttFetch();
     act(() => startOkiVoiceSession(() => {}));
     wrap();
     ctl.mic = true;
@@ -172,9 +196,12 @@ describe("панель голоса OKI", () => {
     ctl.level = 0.5;
     await new Promise((r) => setTimeout(r, 900));
     ctl.level = 0;
-    await waitFor(() => expect(mocked).toHaveBeenCalled(), { timeout: 5000 });
-    const arg = mocked.mock.calls[0]![0] as unknown as { data: { audio: string } };
-    expect(arg.data.audio.length).toBeGreaterThan(1000);
+    await waitFor(() => expect(stt.calls.length).toBeGreaterThan(0), { timeout: 5000 });
+    // Бинарное тело (не base64) и номер запроса для защиты от дублей при повторе.
+    expect(stt.calls[0]!.url).toBe("/api/oki-stt");
+    expect(stt.calls[0]!.size).toBeGreaterThan(1000);
+    expect(stt.calls[0]!.reqId).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(vi.mocked(transcribeOkiSpeech)).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
@@ -211,8 +238,7 @@ describe("панель голоса OKI", () => {
         })),
       },
     });
-    const mocked = vi.mocked(transcribeOkiSpeech);
-    mocked.mockClear();
+    installSttFetch();
     ctl.mic = true;
     act(() => startOkiVoiceSession(() => {}));
     wrap();
@@ -221,7 +247,7 @@ describe("панель голоса OKI", () => {
     await new Promise((r) => setTimeout(r, 120));
     ctl.level = 0;
     await new Promise((r) => setTimeout(r, 2200));
-    expect(mocked).not.toHaveBeenCalled();
+    expect(stt.calls).toHaveLength(0);
     expect(getOkiVoiceSession().open).toBe(true);
     vi.unstubAllGlobals();
   });

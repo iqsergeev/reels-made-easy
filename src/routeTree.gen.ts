@@ -24,6 +24,7 @@ import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
+import { Route as ApiOkiSttRouteImport } from './routes/api/oki-stt'
 import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-answer'
 import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
@@ -128,6 +129,11 @@ const AuthenticatedCabinetRoute = AuthenticatedCabinetRouteImport.update({
 const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
   id: '/api/oki-speech',
   path: '/api/oki-speech',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiOkiSttRoute = ApiOkiSttRouteImport.update({
+  id: '/api/oki-stt',
+  path: '/api/oki-stt',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiOkiVoiceAnswerRoute = ApiOkiVoiceAnswerRouteImport.update({
@@ -311,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
@@ -358,6 +365,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
@@ -407,6 +415,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
@@ -456,6 +465,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
     | '/en/faq'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
     | '/en/faq'
@@ -551,6 +562,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
     | '/en/faq'
@@ -598,6 +610,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
+  ApiOkiSttRoute: typeof ApiOkiSttRoute
   ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
   AuthVerifyRoute: typeof AuthVerifyRoute
   EnFaqRoute: typeof EnFaqRoute
@@ -736,6 +749,13 @@ declare module '@tanstack/react-router' {
       path: '/api/oki-speech'
       fullPath: '/api/oki-speech'
       preLoaderRoute: typeof ApiOkiSpeechRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/oki-stt': {
+      id: '/api/oki-stt'
+      path: '/api/oki-stt'
+      fullPath: '/api/oki-stt'
+      preLoaderRoute: typeof ApiOkiSttRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/oki-voice-answer': {
@@ -985,6 +1005,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
+  ApiOkiSttRoute: ApiOkiSttRoute,
   ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
   AuthVerifyRoute: AuthVerifyRoute,
   EnFaqRoute: EnFaqRoute,

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { OKI_STT_AUDIO_MAX_BYTES, type OkiVoiceStatus } from "./oki-voice";
+import { OKI_STT_REQ_ID_RE } from "./oki-stt-dedupe";
 
 export const getOkiVoiceStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -17,17 +18,13 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
       .object({
         audio: z.string().min(1).max(Math.ceil((OKI_STT_AUDIO_MAX_BYTES * 4) / 3) + 64),
         mime: z.string().max(80).optional(),
+        /** 1.423: номер запроса. Повтор с тем же номером не распознаёт запись второй раз и не списывает лимит. */
+        reqId: z.string().regex(OKI_STT_REQ_ID_RE).optional(),
       })
       .parse(data),
   )
   .handler(async ({ data, context }): Promise<{ ok: true; text: string; timing?: Record<string, number> } | { ok: false; error: string }> => {
-    const { consumeSttCall, transcribeOkiSpeech: transcribe, isOkiVoiceAvailable } = await import("./oki-voice.server");
-    const { createServerStageTimer } = await import("./oki-latency");
-    const timer = createServerStageTimer();
-    if (!(await isOkiVoiceAvailable())) return { ok: false, error: "unavailable" };
-    const quota = await consumeSttCall(context.userId);
-    timer.mark("quota");
-    if (!quota.ok) return { ok: false, error: "limit" };
+    const { runOkiStt } = await import("./oki-voice.server");
     let bytes: Uint8Array;
     try {
       const buf = Buffer.from(data.audio, "base64");
@@ -35,11 +32,7 @@ export const transcribeOkiSpeech = createServerFn({ method: "POST" })
     } catch {
       return { ok: false, error: "audio" };
     }
-    const sttAt = Date.now();
-    const res = await transcribe(bytes, data.mime ?? "audio/webm");
-    timer.span("stt", sttAt);
-    if (!res.ok) return { ok: false, error: res.error };
-    return { ok: true, text: res.text, timing: { ...timer.stages, kb: Math.round(bytes.byteLength / 1024) } };
+    return runOkiStt(context.userId, data.reqId, bytes, data.mime ?? "audio/webm");
   });
 
 
@@ -81,5 +74,28 @@ export const reportOkiVoiceIssue = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<{ ok: true }> => {
     console.info("[oki-voice]", JSON.stringify({ stage: "client", user: context.userId.slice(0, 8), ...data }));
+    return { ok: true };
+  });
+
+const latencyMap = z
+  .record(z.string().regex(/^[a-z0-9_]{1,32}$/), z.number().finite().min(-3_600_000).max(3_600_000))
+  .refine((m) => Object.keys(m).length <= 40);
+
+/** 1.423: тайминги реплики с клиента (мс по этапам от конца речи). Только числа: без текста речи, токенов и ссылок. */
+export const reportOkiLatency = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        turn: z.number().int().min(0).max(1_000_000),
+        outcome: z.enum(["played", "stuck", "abandoned"]),
+        from_speech_end: latencyMap,
+        server: latencyMap,
+        extra: latencyMap,
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    console.info("[oki-voice]", JSON.stringify({ stage: "client-timing", user: context.userId.slice(0, 8), ...data }));
     return { ok: true };
   });

@@ -651,6 +651,7 @@ export const ru = {
     listening: "OKI слушает",
     speaking: "OKI говорит",
     thinking: "Обрабатываю…",
+    listen: "Прослушать",
     call: "Разговор с OKI",
     hangup: "Завершить разговор",
     micMute: "Выключить микрофон",
