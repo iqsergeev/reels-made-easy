@@ -18,7 +18,7 @@ const TEXT = {
     title: "Живой разговор",
     connecting: "Подключаюсь...",
     listening: "Слушаю - говори",
-    thinking: "Думаю...",
+    thinking: "Обрабатываю...",
     speaking: "Говорю - можешь перебить",
     mute: "Выключить микрофон",
     unmute: "Включить микрофон",
@@ -30,7 +30,7 @@ const TEXT = {
       limit: "Время разговора закончилось. Можно начать новый.",
       daily_limit: "На сегодня живой разговор закончился. Обычный разговор работает как раньше.",
       busy: "Живой разговор уже идёт в другой вкладке.",
-      error: "Живой разговор сейчас не подключился. Обычный разговор работает как раньше.",
+      error: "Голос временно недоступен. Попробуй чуть позже.",
       subscription: "Живой разговор доступен на подписке.",
       mic: "Нет доступа к микрофону. Разреши его в браузере.",
     },
@@ -39,7 +39,7 @@ const TEXT = {
     title: "Live talk",
     connecting: "Connecting...",
     listening: "Listening - go ahead",
-    thinking: "Thinking...",
+    thinking: "Processing...",
     speaking: "Speaking - you can interrupt",
     mute: "Mute microphone",
     unmute: "Unmute microphone",
@@ -51,7 +51,7 @@ const TEXT = {
       limit: "Talk time is over. You can start a new one.",
       daily_limit: "Live talk is over for today. Regular voice still works.",
       busy: "Live talk is already running in another tab.",
-      error: "Live talk could not connect. Regular voice still works.",
+      error: "Voice is temporarily unavailable. Try again a bit later.",
       subscription: "Live talk is part of the subscription.",
       mic: "No microphone access. Allow it in the browser.",
     },
@@ -85,7 +85,14 @@ export function OkiLiveTalk() {
       setMuted(false);
       setLeft(null);
       setState("connecting");
-      void begin();
+      // Звук и микрофон - синхронно в нажатии, иначе Safari и iOS держат их выключенными.
+      const s = makeSession();
+      try {
+        s.prepare();
+      } catch {
+        /* старый браузер - ошибку покажет start */
+      }
+      void begin(s);
     };
     window.addEventListener(OKI_LIVE_OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OKI_LIVE_OPEN_EVENT, onOpen);
@@ -102,21 +109,8 @@ export function OkiLiveTalk() {
     return () => window.clearInterval(id);
   }, [open, end, left === null]);
 
-  async function begin() {
-    let res: Awaited<ReturnType<typeof startOkiLive>>;
-    try {
-      res = await startOkiLive();
-    } catch {
-      setEnd("error");
-      setState("error");
-      return;
-    }
-    if (!res.ok) {
-      setEnd(res.error === "subscription" ? "subscription" : "error");
-      setState("error");
-      return;
-    }
-    const s = new OkiLiveSession({
+  function makeSession(): OkiLiveSession {
+    return new OkiLiveSession({
       onState: setState,
       onLevel: (l) => setLevel(l),
       onMaxSeconds: (sec) => {
@@ -128,7 +122,23 @@ export function OkiLiveTalk() {
         setEnd(reason);
       },
     });
+  }
+
+  async function begin(s: OkiLiveSession) {
     sessionRef.current = s;
+    let res: Awaited<ReturnType<typeof startOkiLive>>;
+    try {
+      res = await startOkiLive();
+    } catch {
+      res = { ok: false, error: "unavailable" };
+    }
+    if (!res.ok) {
+      sessionRef.current = null;
+      s.stop();
+      setEnd(res.error === "subscription" ? "subscription" : "error");
+      setState("error");
+      return;
+    }
     try {
       await s.start(res.url);
     } catch (e) {

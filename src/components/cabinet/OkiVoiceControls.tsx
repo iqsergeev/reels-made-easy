@@ -102,8 +102,9 @@ export function OkiComposerDictation({
 
 function errorText(
   t: ReturnType<typeof useT>["okiVoice"],
-  err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio",
+  err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio" | "subscription",
 ): string {
+  if (err === "subscription") return t.subscription;
   if (err === "limit") return t.limit;
   if (err === "playback") return t.playback;
   if (err === "empty") return t.empty;

@@ -186,7 +186,26 @@ export async function authHeaders(): Promise<HeadersInit> {
 
 export type SpeakResult =
   | { ok: true }
-  | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" };
+  | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "subscription" };
+
+/** Статус голоса для панели разговора (1.419): запасных голосов нет - при сбое честно пишем, что голос недоступен. */
+export type OkiVoiceNotice = "unavailable" | "subscription" | null;
+let voiceNotice: OkiVoiceNotice = null;
+const noticeListeners = new Set<(n: OkiVoiceNotice) => void>();
+export function getOkiVoiceNotice(): OkiVoiceNotice {
+  return voiceNotice;
+}
+export function setOkiVoiceNotice(n: OkiVoiceNotice) {
+  if (voiceNotice === n) return;
+  voiceNotice = n;
+  for (const fn of noticeListeners) fn(n);
+}
+export function subscribeOkiVoiceNotice(fn: (n: OkiVoiceNotice) => void): () => void {
+  noticeListeners.add(fn);
+  return () => {
+    noticeListeners.delete(fn);
+  };
+}
 
 async function fetchOkiSpeech(
   text: string,
@@ -215,6 +234,7 @@ async function fetchOkiSpeech(
   okiLatencyServer(Object.fromEntries(Object.entries(parseServerTiming(res.headers.get("Server-Timing"))).map(([k, v]) => [`tts_${k}`, v])));
   if (res.status === 401) return { ok: false, error: "unauthorized" };
   if (res.status === 429) return { ok: false, error: "limit" };
+  if (res.status === 402) return { ok: false, error: "subscription" };
   if (!res.ok) return { ok: false, error: "unavailable" };
   return res;
 }
@@ -382,6 +402,13 @@ function waitChunkEnded(gen: number): Promise<void> {
 
 /** Озвучивает текст через сервер. Предыдущее воспроизведение останавливается. */
 export async function speakOkiText(text: string, voiceId?: string, opts?: { epoch?: number }): Promise<SpeakResult> {
+  const res = await speakOkiTextRaw(text, voiceId, opts);
+  if (res.ok) setOkiVoiceNotice(null);
+  else if (res.error === "unavailable" || res.error === "subscription") setOkiVoiceNotice(res.error);
+  return res;
+}
+
+async function speakOkiTextRaw(text: string, voiceId?: string, opts?: { epoch?: number }): Promise<SpeakResult> {
   // Вызов из запроса, начатого до отбоя (ответ потоком, фоновая озвучка), после отбоя не стартует.
   const epoch = opts?.epoch ?? voiceEpoch;
   if (epoch !== voiceEpoch) return { ok: true };

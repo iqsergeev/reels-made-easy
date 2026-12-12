@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.419",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: живой разговор стабильнее запускается в Safari и на iPhone. Если голос временно недоступен, OKI честно об этом пишет, а пока готовит ответ - показывает «Обрабатываю…»."],
+      en: ["OKI: live talk starts more reliably in Safari and on iPhone. If the voice is temporarily unavailable, OKI says so, and shows «Processing…» while it prepares a reply."],
+    },
+  },
+  {
     version: "1.418",
     date: "2026-12-12",
     bullets: {
