@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.422",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: голосовой разговор быстрее понимает, что ты договорил, в том числе при тихом микрофоне в Safari. Ответ больше не задерживается из-за долгой записи."],
+      en: ["OKI: voice talk detects the end of your phrase faster, including with a quiet microphone in Safari. The reply is no longer delayed by a long recording."],
+    },
+  },
+  {
     version: "1.421",
     date: "2026-12-12",
     bullets: {
