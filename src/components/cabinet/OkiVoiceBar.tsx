@@ -52,7 +52,8 @@ import {
   unlockOkiAudio,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
-import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
+import { reportOkiVoiceIssue, transcribeOkiSpeech } from "@/lib/oki-voice.functions";
+import { transcribeWithRetry } from "@/lib/oki-stt-retry";
 import {
   appendOkiTurn,
   clearRecordingTurn,
@@ -91,6 +92,8 @@ import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki
 
 const WAVE_BARS = 22;
 /** Пауза после речи, по которой считаем, что человек договорил (дольше, чтобы не рубить фразу на вдохе). */
+/** Сколько ждём начала речи, прежде чем подсказать про микрофон. */
+const NO_SPEECH_HINT_MS = 5000;
 const SILENCE_MS = 1100;
 /** Меньше такого звучания (сумма кадров громче порога) - это щелчок или вдох, а не фраза: не отправляем. */
 const MIN_VOICED_MS = 400;
@@ -298,6 +301,32 @@ function useVoiceCallEngine() {
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const micAnalyserRef = useRef<ReturnType<typeof createMicAnalyser>>(null);
+  /** Когда началось прослушивание, и самый громкий уровень с тех пор: для подсказки «Не слышу тебя». */
+  const listenSinceRef = useRef(0);
+  const maxLevelRef = useRef(0);
+  const noSpeechShownRef = useRef(false);
+  const reportedRef = useRef(new Set<string>());
+
+  /** Клиентская отметка в журнал сервера: причина и числа, без текста речи. Одна на причину за сессию. */
+  const reportVoiceIssue = (
+    reason: "no_speech" | "empty_record" | "stt_retry" | "stt_failed",
+    extra: { bytes?: number; mime?: string; detail?: string } = {},
+  ) => {
+    if (reportedRef.current.has(reason)) return;
+    reportedRef.current.add(reason);
+    const track = streamRef.current?.getAudioTracks()[0];
+    const payload = {
+      reason,
+      ctx: micAnalyserRef.current?.ctxState() ?? "none",
+      track: track ? (track.readyState + (track.enabled ? "" : "-off")).slice(0, 20) : "none",
+      maxLevel: Math.min(1, Math.max(0, Math.round(maxLevelRef.current * 100) / 100)),
+      sec: listenSinceRef.current ? Math.round((performance.now() - listenSinceRef.current) / 100) / 10 : 0,
+      ...(extra.bytes !== undefined ? { bytes: Math.max(0, Math.round(extra.bytes)) } : {}),
+      ...(extra.mime ? { mime: extra.mime.slice(0, 40) } : {}),
+      ...(extra.detail ? { detail: extra.detail.slice(0, 20) } : {}),
+    };
+    void reportOkiVoiceIssue({ data: payload }).catch(() => undefined);
+  };
   const timerRef = useRef(0);
   const speechAtRef = useRef(0);
   /** Сколько миллисекунд в текущей записи было громче порога, и время прошлого кадра. */
@@ -398,6 +427,8 @@ function useVoiceCallEngine() {
     }
     okiLatencyMark("recorder_stopped");
     if (blob.size < 200) {
+      reportVoiceIssue("empty_record", { bytes: blob.size, mime: blob.type });
+      setOkiVoiceNotice("noSpeech");
       finishingRef.current = false;
       if (getOkiVoiceSession().open && !getOkiVoiceSession().muted) setOkiCallState("idle");
       else setOkiCallState("idle");
@@ -406,9 +437,14 @@ function useVoiceCallEngine() {
     try {
       const b64 = await blobToBase64(blob);
       okiLatencyMark("audio_encoded");
-      const res = await transcribeOkiSpeech({
-        data: { audio: b64, mime: blob.type || "audio/webm" },
-      });
+      const res = await transcribeWithRetry(
+        (signal) => transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" }, signal }),
+        {
+          isCancelled: hungUp,
+          onRetry: (r) => reportVoiceIssue("stt_retry", { detail: r.reason, bytes: blob.size, mime: blob.type }),
+        },
+      );
+      if (!res.ok) reportVoiceIssue("stt_failed", { detail: res.error.slice(0, 20), bytes: blob.size, mime: blob.type });
       if (hungUp()) {
         clearRecordingTurn();
         finishingRef.current = false;
@@ -539,6 +575,10 @@ function useVoiceCallEngine() {
       silentAtRef.current = 0;
       voicedMsRef.current = 0;
       lastTickRef.current = 0;
+      listenSinceRef.current = performance.now();
+      maxLevelRef.current = 0;
+      noSpeechShownRef.current = false;
+      if (getOkiVoiceNotice() === "noSpeech") setOkiVoiceNotice(null);
       upsertRecordingTurn();
       setOkiCallState("listening");
       startingRef.current = false;
@@ -583,10 +623,25 @@ function useVoiceCallEngine() {
         const now = performance.now();
         const dt = lastTickRef.current ? Math.min(100, now - lastTickRef.current) : 0;
         lastTickRef.current = now;
+        maxLevelRef.current = Math.max(maxLevelRef.current, level);
         if (level > 0.12) {
+          if (noSpeechShownRef.current) {
+            noSpeechShownRef.current = false;
+            if (getOkiVoiceNotice() === "noSpeech") setOkiVoiceNotice(null);
+          }
           if (!speechAtRef.current) speechAtRef.current = now;
           silentAtRef.current = 0;
           voicedMsRef.current += dt;
+        } else if (
+          !speechAtRef.current &&
+          !noSpeechShownRef.current &&
+          listenSinceRef.current &&
+          now - listenSinceRef.current > NO_SPEECH_HINT_MS
+        ) {
+          // 1.421: за 5 с речи не слышно - подсказка вместо тишины и отметка в журнал сервера.
+          noSpeechShownRef.current = true;
+          setOkiVoiceNotice("noSpeech");
+          reportVoiceIssue("no_speech");
         } else if (speechAtRef.current && now - speechAtRef.current > MIN_SPEECH_MS) {
           if (!silentAtRef.current) silentAtRef.current = now;
           if (now - silentAtRef.current > SILENCE_MS) {
@@ -1098,7 +1153,9 @@ function CallBarInner({ docked }: { docked: boolean }) {
     voiceNotice && session.state !== "speaking" && session.state !== "thinking"
       ? voiceNotice === "subscription"
         ? t.subscription
-        : t.unavailable
+        : voiceNotice === "noSpeech"
+          ? t.noSpeech
+          : t.unavailable
       : session.state === "listening"
       ? t.listening
       : session.state === "speaking"

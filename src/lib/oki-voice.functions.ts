@@ -60,3 +60,25 @@ export const saveOkiVoicePrefs = createServerFn({ method: "POST" })
     const ok = await writeProfileOkiVoiceId(context.userId, voiceId);
     return { ok, voiceId };
   });
+
+/** Отметка о том, что запись не дошла до распознавания (1.421). Только причина и технические числа: ни текста речи, ни секретов. */
+export const reportOkiVoiceIssue = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        reason: z.enum(["no_speech", "empty_record", "stt_retry", "stt_failed"]),
+        ctx: z.string().max(20).optional(),
+        track: z.string().max(20).optional(),
+        maxLevel: z.number().min(0).max(1).optional(),
+        sec: z.number().min(0).max(600).optional(),
+        bytes: z.number().min(0).max(50_000_000).optional(),
+        mime: z.string().max(40).optional(),
+        detail: z.string().max(20).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }): Promise<{ ok: true }> => {
+    console.info("[oki-voice]", JSON.stringify({ stage: "client", user: context.userId.slice(0, 8), ...data }));
+    return { ok: true };
+  });

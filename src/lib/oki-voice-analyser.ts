@@ -13,10 +13,33 @@ export function readAnalyserLevel(analyser: AnalyserNode): number {
   return Math.min(1, Math.sqrt(sum / data.length) * 3.4);
 }
 
-export function createMicAnalyser(stream: MediaStream): { analyser: AnalyserNode; stop: () => void } | null {
+let primedMicCtx: AudioContext | null = null;
+
+/**
+ * Вызывать синхронно в нажатии «Поговорить с OKI» (1.421): Safari и iOS открывают AudioContext только по жесту.
+ * Контекст, созданный позже (после ожидания микрофона), остаётся «suspended» - уровень звука всегда 0,
+ * конец фразы не находится, и запись не уходит на распознавание.
+ */
+export function primeMicAnalyserContext(): void {
+  if (typeof AudioContext === "undefined") return;
+  try {
+    if (!primedMicCtx || primedMicCtx.state === "closed") primedMicCtx = new AudioContext();
+    void primedMicCtx.resume().catch(() => undefined);
+  } catch {
+    primedMicCtx = null;
+  }
+}
+
+export type MicAnalyser = { analyser: AnalyserNode; stop: () => void; ctxState: () => string };
+
+export function createMicAnalyser(stream: MediaStream): MicAnalyser | null {
   if (typeof AudioContext === "undefined") return null;
   try {
-    const ctx = new AudioContext();
+    const primed = primedMicCtx && primedMicCtx.state !== "closed" ? primedMicCtx : null;
+    primedMicCtx = null;
+    const ctx = primed ?? new AudioContext();
+    // Если контекст всё же уснул (создан не в нажатии), будим его ещё раз.
+    if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
     const src = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
@@ -24,8 +47,9 @@ export function createMicAnalyser(stream: MediaStream): { analyser: AnalyserNode
     src.connect(analyser);
     return {
       analyser,
+      ctxState: () => ctx.state,
       stop: () => {
-        void ctx.close();
+        void ctx.close().catch(() => undefined);
       },
     };
   } catch {
@@ -70,6 +94,11 @@ export async function resumeAudioContext(): Promise<void> {
       /* жест уже был, но контекст не открылся - волна просто не будет живой */
     }
   }
+}
+
+/** Только для тестов: сбросить подготовленный контекст. */
+export function resetPrimedMicContext() {
+  primedMicCtx = null;
 }
 
 /** Только для тестов: сбросить граф, чтобы повторный хук не падал. */

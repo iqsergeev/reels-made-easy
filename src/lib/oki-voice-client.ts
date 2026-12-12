@@ -189,7 +189,7 @@ export type SpeakResult =
   | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "subscription" };
 
 /** Статус голоса для панели разговора (1.419): запасных голосов нет - при сбое честно пишем, что голос недоступен. */
-export type OkiVoiceNotice = "unavailable" | "subscription" | null;
+export type OkiVoiceNotice = "unavailable" | "subscription" | "noSpeech" | null;
 let voiceNotice: OkiVoiceNotice = null;
 const noticeListeners = new Set<(n: OkiVoiceNotice) => void>();
 export function getOkiVoiceNotice(): OkiVoiceNotice {
