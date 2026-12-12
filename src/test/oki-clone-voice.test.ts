@@ -70,3 +70,29 @@ describe("озвучка клоном", () => {
     expect(await cloneSpeech(cfg, "Да.", { fetchImpl: async () => new Response("{}", { status: 413 }) })).toBe("skip");
   });
 });
+
+import { isAllowedCloneTunnelUrl, loadCloneVoiceConfig, setReportedCloneUrl } from "@/lib/oki-clone-voice.server";
+
+describe("смена адреса клона", () => {
+  it("только https-туннели без пути и порта", () => {
+    expect(isAllowedCloneTunnelUrl("https://abc123.app.lhr.life")).toBe(true);
+    expect(isAllowedCloneTunnelUrl("https://some-words-here.trycloudflare.com/")).toBe(true);
+    expect(isAllowedCloneTunnelUrl("https://evil.example.com")).toBe(false);
+    expect(isAllowedCloneTunnelUrl("https://abc.app.lhr.life:8443")).toBe(false);
+    expect(isAllowedCloneTunnelUrl("https://abc.app.lhr.life/x")).toBe(false);
+    expect(isAllowedCloneTunnelUrl("http://abc.app.lhr.life")).toBe(false);
+  });
+  it("сообщённый адрес важнее адреса из окружения", () => {
+    const prevUrl = process.env["OKI_TTS_URL"];
+    const prevTok = process.env["OKI_TTS_TOKEN"];
+    process.env["OKI_TTS_URL"] = "https://old.app.lhr.life";
+    process.env["OKI_TTS_TOKEN"] = "x".repeat(32);
+    expect(loadCloneVoiceConfig()?.url).toBe("https://old.app.lhr.life");
+    setReportedCloneUrl("https://new.app.lhr.life");
+    expect(loadCloneVoiceConfig()?.url).toBe("https://new.app.lhr.life");
+    setReportedCloneUrl(null);
+    if (prevUrl === undefined) delete process.env["OKI_TTS_URL"]; else process.env["OKI_TTS_URL"] = prevUrl;
+    if (prevTok === undefined) delete process.env["OKI_TTS_TOKEN"]; else process.env["OKI_TTS_TOKEN"] = prevTok;
+  });
+});
+
