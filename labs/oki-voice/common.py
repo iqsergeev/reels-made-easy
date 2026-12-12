@@ -51,27 +51,125 @@ def split_sentences(text: str):
 # ---------------- TTS ----------------
 _lock = threading.Lock()
 
+# Настройки голоса igor из прода (voice-server/app.py, origin/main): темп 110%, высокий тон, сжатые паузы, латиница -> кириллица.
+WORDS = {"oki": "Оки", "xreels": "Икс Рилс", "reels": "рилс", "reel": "рилс", "ok": "окей", "ai": "эй ай", "telegram": "телеграм", "instagram": "инстаграм", "tiktok": "тикток", "youtube": "ютуб"}
+LAT = {"a": "а", "b": "б", "c": "к", "d": "д", "e": "е", "f": "ф", "g": "г", "h": "х", "i": "и", "j": "дж", "k": "к", "l": "л", "m": "м", "n": "н", "o": "о", "p": "п", "q": "к", "r": "р", "s": "с", "t": "т", "u": "у", "v": "в", "w": "в", "x": "кс", "y": "й", "z": "з"}
+PROSODY = {"ru_igor": {"rate": "110%", "pitch": "high"}}
+PAUSE_MAX, PAUSE_TARGET, EDGE_KEEP = 0.35, 0.24, 0.03
+# Числительные цифрами Silero не произносит (пропускает), поэтому раскрываем их словами. В проде этого нет.
+ONES_M = ["", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"]
+ONES_F = ["", "одна", "две", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"]
+TEENS = ["десять", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать", "пятнадцать", "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать"]
+TENS = ["", "", "двадцать", "тридцать", "сорок", "пятьдесят", "шестьдесят", "семьдесят", "восемьдесят", "девяносто"]
+HUNDREDS = ["", "сто", "двести", "триста", "четыреста", "пятьсот", "шестьсот", "семьсот", "восемьсот", "девятьсот"]
+FEM_NOUNS = ("минут", "секунд", "недел", "тысяч", "штук", "част", "глав", "страниц")
+
+def num_words(n: int, fem: bool = False) -> str:
+    if n == 0:
+        return "ноль"
+    if n >= 1000:
+        th, rest = divmod(n, 1000)
+        w = (num_words(th, True) + " " + ("тысяча" if th % 10 == 1 and th % 100 != 11 else "тысячи" if th % 10 in (2, 3, 4) and th % 100 not in (12, 13, 14) else "тысяч")).strip()
+        return (w + " " + num_words(rest, fem)).strip() if rest else w
+    out = []
+    h, rest = divmod(n, 100)
+    if h:
+        out.append(HUNDREDS[h])
+    if 10 <= rest <= 19:
+        out.append(TEENS[rest - 10])
+    else:
+        t, o = divmod(rest, 10)
+        if t:
+            out.append(TENS[t])
+        if o:
+            out.append((ONES_F if fem else ONES_M)[o])
+    return " ".join(out)
+
+def expand_numbers(text: str) -> str:
+    def rep(m):
+        n = int(m.group(1)); tail = text[m.end():m.end() + 12].lower().lstrip()
+        return num_words(n, fem=tail.startswith(FEM_NOUNS))
+    return re.sub(r"(?<![\w])(\d{1,4})(?![\w])", rep, text)
+
+def russify(text: str) -> str:
+    def word(m):
+        w = m.group(0)
+        hit = WORDS.get(w.lower())
+        if hit:
+            return hit
+        if w.isupper() and len(w) <= 4:
+            return " ".join(LAT.get(ch.lower(), "") for ch in w)
+        return "".join(LAT.get(ch.lower(), "") for ch in w)
+    return re.sub(r"[A-Za-z]+", word, text)
+
+def tighten(y: "np.ndarray", sr: int) -> "np.ndarray":
+    """Как tighten() прода: срезает тишину по краям до 0,03 с и сжимает внутренние паузы длиннее 0,35 с до 0,24 с."""
+    win = int(0.01 * sr)
+    n = len(y) // win
+    if n < 3:
+        return y
+    e = np.sqrt(np.mean(y[: n * win].reshape(n, win) ** 2, axis=1))
+    db = 20 * np.log10(e + 1e-9)
+    silent = db < (db.max() - 40)
+    keep = np.ones(len(y), dtype=bool)
+    i = 0
+    while i < n:
+        if not silent[i]:
+            i += 1; continue
+        j = i
+        while j < n and silent[j]:
+            j += 1
+        dur = (j - i) * 0.01
+        if i == 0:
+            keep[: int(max(0, dur - EDGE_KEEP) / 0.01) * win] = False
+        elif j >= n:
+            keep[(j - int(max(0, dur - EDGE_KEEP) / 0.01)) * win : n * win] = False
+        elif dur > PAUSE_MAX:
+            half = int(round((PAUSE_TARGET / 2) / 0.01))
+            keep[(i + half) * win : (j - half) * win] = False
+        i = j
+    return y[keep]
+
 class SileroTTS:
+    """style="igor" (по умолчанию с этого шага) - настройки прода для ru_igor; style="legacy" - как прототип до выравнивания."""
     name = "silero-v5-cis"
-    def __init__(self, speaker="ru_igor", sr=24000, stress=True):
+    def __init__(self, speaker="ru_igor", sr=24000, stress=True, style=None):
         import torch
         torch.set_num_threads(THREADS)
         imp = torch.package.PackageImporter(os.path.join(MODELS, "v5_cis_base_nostress.pt"))
         self.m = imp.load_pickle("tts_models", "model"); self.m.to(torch.device("cpu"))
         self.speaker, self.sr = speaker, sr
+        self.style = style or os.environ.get("OKI_TTS_STYLE", "igor")
+        self.gap_s = PAUSE_TARGET if self.style == "igor" else 0.0     # пауза между кусками, вставляется в tts_stream
         self.acc = None
         if stress:
             from silero_stress import load_accentor
             self.acc = load_accentor()
     def synth(self, text: str) -> np.ndarray:
+        from xml.sax.saxutils import escape as xml_escape
         with _lock:
+            pro = PROSODY.get(self.speaker) if self.style == "igor" else None
+            if self.style == "igor":
+                text = russify(expand_numbers(text) if os.environ.get("OKI_TTS_NUMBERS", "1") == "1" else text)
             if self.acc:
                 try:
                     text = self.acc(text)
                 except Exception:
                     pass
-            y = self.m.apply_tts(text=text, speaker=self.speaker, sample_rate=self.sr)
-        return y.clamp(-1, 1).numpy().astype(np.float32)
+            audio = None
+            if pro:
+                try:
+                    attrs = " ".join(f'{k}="{v}"' for k, v in pro.items())
+                    audio = self.m.apply_tts(ssml_text=f"<speak><prosody {attrs}>{xml_escape(text)}</prosody></speak>", speaker=self.speaker, sample_rate=self.sr)
+                except Exception:
+                    audio = None
+            if audio is None:
+                try:
+                    audio = self.m.apply_tts(text=text, speaker=self.speaker, sample_rate=self.sr)
+                except Exception:
+                    return np.zeros(0, np.float32)      # кусок без произносимых символов
+        y = audio.clamp(-1, 1).numpy().astype(np.float32)
+        return tighten(y, self.sr) if pro else y
 
 class PiperTTS:
     name = "piper-ru_RU-denis-medium"

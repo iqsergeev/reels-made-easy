@@ -46,6 +46,9 @@ class TTSStream:
             if self.t_first_audio is None:
                 self.t_first_audio = time.perf_counter()
             self.durs[i] = len(y) / self.sr
+            gap = getattr(self.tts, "gap_s", 0.0)
+            if gap and i > 0:                                   # пауза между кусками как в проде (0,24 с)
+                y = np.concatenate([np.zeros(int(self.sr * gap), np.float32), y])
             for k in range(0, len(y), n):
                 self.q.put((i, y[k:k + n]))
         self.synth_busy_until = time.perf_counter()
