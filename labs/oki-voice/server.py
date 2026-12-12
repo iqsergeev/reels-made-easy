@@ -16,7 +16,7 @@ from llm import SentenceCutter, LLMError
 
 torch.set_num_threads(THREADS)
 STT_NAME = os.environ.get("OKI_STT", "gigaam")
-TTS_NAME = os.environ.get("OKI_TTS", "silero")
+TTS_NAME = os.environ.get("OKI_TTS", "engine")       # engine = OKI_TTS_ENGINE (qwen3 по умолчанию); silero|piper - прежние варианты
 END_SIL_MS = int(os.environ.get("OKI_END_SILENCE_MS", "400"))
 START_WIN = int(os.environ.get("OKI_START_WINDOWS", "3"))        # 3 окна по 32 мс подряд = начало речи
 BARGE_WIN = int(os.environ.get("OKI_BARGE_WINDOWS", "3"))
