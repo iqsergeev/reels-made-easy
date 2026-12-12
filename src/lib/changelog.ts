@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.420",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: если голос не распознался или сервер не ответил, в разговоре теперь видно «Голос временно недоступен», а не тишина."],
+      en: ["OKI: if speech wasn't recognised or the server didn't answer, the talk now shows «Voice is temporarily unavailable» instead of silence."],
+    },
+  },
+  {
     version: "1.419",
     date: "2026-12-12",
     bullets: {

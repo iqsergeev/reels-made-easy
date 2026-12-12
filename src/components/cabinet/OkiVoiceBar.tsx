@@ -46,6 +46,7 @@ import {
   subscribeAutoplay,
   subscribeOkiSpeech,
   getOkiVoiceNotice,
+  setOkiVoiceNotice,
   subscribeOkiVoiceNotice,
   type OkiVoiceNotice,
   unlockOkiAudio,
@@ -415,6 +416,9 @@ function useVoiceCallEngine() {
       }
       okiLatencyMark("stt_done");
       if (res.ok) okiLatencyServer(res.timing);
+      // 1.420: сбой распознавания больше не молчит - панель пишет «Голос временно недоступен».
+      if (res.ok) setOkiVoiceNotice(null);
+      else if (res.error === "unavailable") setOkiVoiceNotice("unavailable");
       // Шумовые пометки («[щелчки]», «[музыка]», «(кашель)») убираем: пустая после очистки реплика не показывается и не уходит модели.
       const heard = res.ok ? stripOkiNoiseTags(res.text) : "";
       // Обрывок («А?», «Ак.») - не реплика: не показываем, не отвечаем, слушаем дальше.
@@ -466,7 +470,8 @@ function useVoiceCallEngine() {
         }
       }
     } catch {
-      /* ответ не получился - остаёмся в разговоре */
+      /* ответ не получился - остаёмся в разговоре, но честно пишем про сбой */
+      setOkiVoiceNotice("unavailable");
     }
     finishingRef.current = false;
     if (getOkiVoiceSession().open && getOkiVoiceSession().state === "thinking")
