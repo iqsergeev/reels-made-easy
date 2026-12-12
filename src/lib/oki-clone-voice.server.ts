@@ -36,8 +36,34 @@ export function cloneConfigFrom(
   return { url: u, token: t, timeoutMs };
 }
 
+/** Адрес, который сервер клона сам сообщил после смены туннеля (живёт в памяти процесса до перезапуска). */
+let reportedUrl: string | null = null;
+
+export function setReportedCloneUrl(url: string | null) {
+  reportedUrl = url;
+}
+
 export function loadCloneVoiceConfig(): CloneVoiceConfig | null {
-  return cloneConfigFrom(readEnv("OKI_TTS_URL"), readEnv("OKI_TTS_TOKEN"), readEnv("OKI_TTS_TIMEOUT_MS"));
+  return cloneConfigFrom(reportedUrl ?? readEnv("OKI_TTS_URL"), readEnv("OKI_TTS_TOKEN"), readEnv("OKI_TTS_TIMEOUT_MS"));
+}
+
+/** Токен сервера клона из окружения, даже если адрес ещё не задан. */
+export function loadCloneVoiceToken(): string | null {
+  const t = readEnv("OKI_TTS_TOKEN") ?? "";
+  return t.length >= 16 ? t : null;
+}
+
+/** Куда можно перенаправить клон при смене туннеля: только https-туннели trycloudflare.com и lhr.life, без порта и пути. */
+export function isAllowedCloneTunnelUrl(raw: string | null | undefined): boolean {
+  const url = normalizeLocalVoiceUrl(raw);
+  if (!url) return false;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || u.port || u.pathname !== "/" || u.search || u.hash || u.username || u.password) return false;
+    return /^[a-z0-9-]+\.trycloudflare\.com$/.test(u.hostname) || /^[a-z0-9-]+\.(app\.)?lhr\.life$/.test(u.hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** После 3 сбоев подряд клон пропускается на минуту. */
