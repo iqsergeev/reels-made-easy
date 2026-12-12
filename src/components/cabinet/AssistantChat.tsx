@@ -68,9 +68,6 @@ import { OkiFace, type OkiFaceState } from "./OkiFace";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
-<<<<<<< HEAD
-import { NEW_CHAT_EVENT, SINCE_KEY } from "@/lib/chat-session";
-=======
 import { OKI_AVATAR } from "@/lib/author-unpack";
 import {
   NEW_CHAT_EVENT,
@@ -79,7 +76,6 @@ import {
   SINCE_KEY,
 } from "@/lib/chat-session";
 import { createOkiConversation, listOkiConversations } from "@/lib/oki-conversations.functions";
->>>>>>> 16f6279 (OKI: несколько чатов - список «Твои чаты» в боковом меню, «Новый чат» создаёт новый диалог)
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
