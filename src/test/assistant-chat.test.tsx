@@ -54,9 +54,18 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     // Стартовый экран: заголовок OKI, подзаголовок, поле с примерами и одна строка «Пройти распаковку» вместо других кнопок.
     // Логотип OKI: мордочка вместо «O», имя - в aria-label (текст УТП больше не содержит «OKI», 1.452).
     expect(screen.getByTestId("assistant-start-logo").getAttribute("aria-label")).toBe("OKI");
-    expect(screen.getByTestId("assistant-start-utp").textContent).toBe(
+    expect(screen.getByTestId("assistant-start-utp").textContent?.replace(/\s+/g, " ").trim()).toBe(
       "Делаю видео, картинки, карусели, аватары и озвучку. Закинь свой ролик - разберу его и соберу для тебя контент-план на месяц.",
     );
+    // УТП в две строки: первое предложение и второе - каждая на своей строке (правка владельца 14.12).
+    expect(screen.getByTestId("assistant-start-utp-line1").textContent).toBe(
+      "Делаю видео, картинки, карусели, аватары и озвучку.",
+    );
+    expect(screen.getByTestId("assistant-start-utp-line2").textContent).toBe(
+      "Закинь свой ролик - разберу его и соберу для тебя контент-план на месяц.",
+    );
+    expect(screen.getByTestId("assistant-start-utp-line1").className).toContain("block");
+    expect(screen.getByTestId("assistant-start-utp-line2").className).toContain("block");
     // Подпись «контент-ассистент» под логотипом OKI убрана (правка владельца в PR #578).
     expect(screen.queryByTestId("assistant-start-subtitle")).toBeNull();
     expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Обновить память");
