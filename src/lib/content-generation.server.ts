@@ -115,6 +115,8 @@ type PendingRow = { id: string; user_id: string; kind: string; task_id: string |
  */
 export async function refreshGeneration(row: PendingRow): Promise<boolean> {
   if (!row.task_id || (row.status !== "processing" && row.status !== "queued")) return true;
+  // Видео с аватаром (модуль HeyGen) опрашивает avatar-video.server.ts, не этот провайдер.
+  if (row.task_id.startsWith("heygen:")) return true;
   if (inFlight.has(row.id)) return false;
   inFlight.add(row.id);
   const db = await admin();

@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.446",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Модули»: HeyGen и ElevenLabs подключаются твоим ключом - «Добавить ключ» открывает экран подключения.",
+        "«Видео с аватаром» в модуле HeyGen: выбери аватар или своё фото, вставь текст, голос, формат, качество и субтитры.",
+        "Голоса ElevenLabs доступны в выборе голоса, готовые видео - в «Моём контенте».",
+      ],
+      en: [
+        "«Modules»: HeyGen and ElevenLabs connect with your own key - «Add key» opens the connect screen.",
+        "«Avatar video» in the HeyGen module: pick an avatar or your photo, add the script, voice, format, quality and captions.",
+        "ElevenLabs voices are available in the voice picker; finished videos appear in «My content».",
+      ],
+    },
+  },
+  {
     version: "1.445",
     date: "2026-12-13",
     bullets: {
