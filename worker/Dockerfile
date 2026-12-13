@@ -17,7 +17,7 @@ RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund \
   && find node_modules/onnxruntime-web/dist -type f \
     ! -name 'ort.node.min.mjs' ! -name 'ort-wasm-simd-threaded.mjs' ! -name 'ort-wasm-simd-threaded.wasm' -delete \
   && npm cache clean --force
-COPY index.mjs overlay.mjs scenario-layout.mjs font-metrics.mjs failure.mjs contrast.mjs analysis.mjs cut-detect.mjs reach-render.mjs reach-vision.mjs reach-pipeline.mjs reach-segment.mjs sanitize-dashes.mjs face-detect.mjs face-placement.mjs video-cuts.mjs music-mix.mjs scenario-collector.mjs clean-metadata.mjs ./
+COPY index.mjs overlay.mjs scenario-layout.mjs font-metrics.mjs failure.mjs contrast.mjs analysis.mjs cut-detect.mjs reach-render.mjs reach-vision.mjs reach-pipeline.mjs reach-segment.mjs sanitize-dashes.mjs face-detect.mjs face-placement.mjs video-cuts.mjs music-mix.mjs scenario-collector.mjs clean-metadata.mjs hook-position.mjs ./
 # YuNet (OpenCV Zoo, MIT), 227 КБ: детектор лиц для раскладки хука.
 COPY models/face_detection_yunet_2023mar.onnx ./models/
 

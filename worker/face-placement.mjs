@@ -2,6 +2,7 @@ import {
   FRAME_HEIGHT, FRAME_WIDTH, HOOK_BOX_PADDING, HOOK_FONT_SIZE, HOOK_TOP_CENTER_RATIO, HOOK_WRAP_CHARS,
   hookLayout, hookLineHeight, hookLines,
 } from "./overlay.mjs";
+import { plateCenterY } from "./hook-position.mjs";
 
 /**
  * Где поставить хук обычного ролика, чтобы он не закрывал лицо. Чистая функция без ffmpeg:
@@ -183,5 +184,24 @@ function finish(option, preferred, faceCount) {
     zone: option.zone,
     cost: Math.round(option.cost),
     faces: faceCount,
+  };
+}
+
+/**
+ * Позиция, выбранная человеком в превью («Сверху / По центру / Снизу»): ставим плашку ровно туда,
+ * без обхода лиц и смены кегля, иначе готовый ролик разойдётся с превью.
+ * Итог в том же виде, что у chooseHookPlacement; position - центр блока в пикселях.
+ */
+export function fixedHookPlacement({ hook, position = "center", metrics = null }) {
+  const lines = hookLines(hook, HOOK_WRAP_CHARS);
+  const { blockHeight } = hookLayout(lines.length ? lines : [""], metrics, HOOK_FONT_SIZE, hookLineHeight(HOOK_FONT_SIZE), FRAME_HEIGHT / 2);
+  const plateHeight = blockHeight + HOOK_BOX_PADDING * 2;
+  return {
+    position: plateCenterY(position, plateHeight),
+    fontsize: HOOK_FONT_SIZE,
+    lines,
+    zone: "fixed-" + position,
+    cost: 0,
+    faces: 0,
   };
 }

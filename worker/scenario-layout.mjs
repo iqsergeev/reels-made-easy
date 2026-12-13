@@ -77,6 +77,7 @@ export function scenarioStackTop(total) {
 export function scenarioTextXExpr(align = SCENARIO_OVERLAY_ALIGN, boxPadding = SCENARIO_BOX_PADDING) {
   const { left, right } = scenarioColumn();
   if (align === "left") return String(left + boxPadding);
+  if (align === "center") return "(w-text_w)/2";
   return `${right - boxPadding}-text_w`;
 }
 

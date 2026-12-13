@@ -17,11 +17,16 @@ export type TextBackground = (typeof TEXT_BACKGROUNDS)[number];
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
-export type TextStyle = { background: TextBackground; align: TextAlign };
+export const TEXT_POSITIONS = ["top", "center", "bottom"] as const;
+export type TextPosition = (typeof TEXT_POSITIONS)[number];
+
+export type TextStyle = { background: TextBackground; align: TextAlign; position?: TextPosition };
 export type TextStyleMode = "simple" | "scenario";
 
 /** Нынешний вид: плотная белая плашка; простой хук по центру, сценарные плашки у левого края колонки. */
 export const DEFAULT_TEXT_BACKGROUND: TextBackground = "solid";
+/** Позиция плашки простого хука по умолчанию: середина кадра, как у воркера без выбора (1.436). */
+export const DEFAULT_TEXT_POSITION: TextPosition = "center";
 export const DEFAULT_TEXT_ALIGN: Record<TextStyleMode, TextAlign> = {
   simple: "center",
   scenario: SCENARIO_OVERLAY_ALIGN,
@@ -31,14 +36,18 @@ export const DEFAULT_TEXT_ALIGN: Record<TextStyleMode, TextAlign> = {
  * Попадает ли выбор в готовый ролик. Пока воркер сборки не читает text_style, это false:
  * превью честно предупреждает, что в готовом видео вид текста ещё прежний. Когда воркер обновят - true.
  */
-export const TEXT_STYLE_IN_FINAL_VIDEO = false;
+export const TEXT_STYLE_IN_FINAL_VIDEO = true;
 
 /** Непрозрачность белой плашки под текстом: то же число воркер должен отдать в boxAlpha. */
 export const PLATE_ALPHA: Record<TextBackground, number> = { none: 0, semi: 0.6, solid: 1 };
 
 /** Проверка ввода от клиента: только два поля, значения из списка. Нет поля - заготовка остаётся «как раньше». */
 export const textStyleSchema = z
-  .object({ background: z.enum(TEXT_BACKGROUNDS), align: z.enum(TEXT_ALIGNS) })
+  .object({
+    background: z.enum(TEXT_BACKGROUNDS),
+    align: z.enum(TEXT_ALIGNS),
+    position: z.enum(TEXT_POSITIONS).optional(),
+  })
   .strict();
 
 export function defaultTextStyle(mode: TextStyleMode): TextStyle {
@@ -47,6 +56,10 @@ export function defaultTextStyle(mode: TextStyleMode): TextStyle {
 
 export function isTextBackground(v: unknown): v is TextBackground {
   return typeof v === "string" && (TEXT_BACKGROUNDS as readonly string[]).includes(v);
+}
+
+export function isTextPosition(v: unknown): v is TextPosition {
+  return typeof v === "string" && (TEXT_POSITIONS as readonly string[]).includes(v);
 }
 
 export function isTextAlign(v: unknown): v is TextAlign {
@@ -60,24 +73,32 @@ export function parseTextStyle(raw: unknown): Partial<TextStyle> | null {
   const out: Partial<TextStyle> = {};
   if (isTextBackground(r["background"])) out.background = r["background"];
   if (isTextAlign(r["align"])) out.align = r["align"];
-  return out.background || out.align ? out : null;
+  if (isTextPosition(r["position"])) out.position = r["position"];
+  return out.background || out.align || out.position ? out : null;
 }
 
 /** Полный вид с учётом вида ролика: чего нет в выборе - берём из нынешнего вида. */
 export function resolveTextStyle(raw: unknown, mode: TextStyleMode): TextStyle {
   const own = parseTextStyle(raw);
   const base = defaultTextStyle(mode);
-  return { background: own?.background ?? base.background, align: own?.align ?? base.align };
+  // Позиция - только если её выбрали явно: иначе прежний вид (воркер сам решает, где хук, превью - по центру).
+  return {
+    background: own?.background ?? base.background,
+    align: own?.align ?? base.align,
+    ...(own?.position ? { position: own.position } : {}),
+  };
 }
 
 export function isDefaultTextStyle(raw: unknown, mode: TextStyleMode): boolean {
   const s = resolveTextStyle(raw, mode);
   const d = defaultTextStyle(mode);
-  return s.background === d.background && s.align === d.align;
+  return s.background === d.background && s.align === d.align && (s.position ?? DEFAULT_TEXT_POSITION) === DEFAULT_TEXT_POSITION;
 }
 
 /** То, что пишем в базу: null, если выбор совпал с нынешним видом, иначе оба поля. */
 export function serializeTextStyle(raw: unknown, mode: TextStyleMode): TextStyle | null {
+  // Позиция выбрана явно (переключатель в превью): пишем всегда, чтобы воркер поставил плашку туда же, без обхода лиц.
+  if (parseTextStyle(raw)?.position) return resolveTextStyle(raw, mode);
   return isDefaultTextStyle(raw, mode) ? null : resolveTextStyle(raw, mode);
 }
 

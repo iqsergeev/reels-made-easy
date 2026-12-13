@@ -2,6 +2,15 @@ import { Film } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { previewParagraphs, type HookMode } from "@/lib/podlozhka-project";
 import { plateColor, resolveTextStyle, textGlow, type TextStyle } from "@/lib/text-style";
+import { hookForVideo } from "@/lib/hook-text";
+import {
+  PLATE_FONT_CQW,
+  PLATE_LINE_HEIGHT,
+  PLATE_PAD_CQW,
+  PLATE_SIDE_PCT,
+  platePlacementCss,
+  wrapPlateLines,
+} from "@/lib/hook-position";
 import { ScenarioTextOverlay } from "./ScenarioTextOverlay";
 
 /**
@@ -30,6 +39,9 @@ export function PodlozhkaPreview({
 }) {
   const style = resolveTextStyle(textStyle, mode);
   const paragraphs = previewParagraphs(text, mode);
+  // Простой хук: тот же текст и те же переносы строк, что получит воркер (hookForVideo + перенос по 22 знака).
+  const hookLines = mode === "simple" && paragraphs[0] ? wrapPlateLines(hookForVideo(paragraphs[0])) : [];
+  const position = style.position ?? "center";
   return (
     <div
       className={cn(
@@ -71,23 +83,29 @@ export function PodlozhkaPreview({
       )}
       {mode === "scenario" ? (
         <ScenarioTextOverlay paragraphs={paragraphs} textStyle={textStyle} />
-      ) : paragraphs[0] ? (
+      ) : hookLines.length ? (
         <div
           className={cn(
-            "pointer-events-none absolute inset-x-0 top-[18%] flex px-[8%]",
+            "pointer-events-none absolute inset-x-0 flex",
             style.align === "left" && "justify-start",
             style.align === "center" && "justify-center",
             style.align === "right" && "justify-end",
           )}
+          style={{ ...platePlacementCss(position), paddingInline: `${PLATE_SIDE_PCT}%` }}
+          data-testid={`${testId}-plate`}
+          data-position={position}
         >
           <p
             className={cn(
-              "max-w-full rounded-lg px-3 py-2 text-[clamp(12px,4.2cqw,20px)] font-bold leading-tight text-black [overflow-wrap:anywhere]",
+              "max-w-full whitespace-pre font-bold text-black",
               style.align === "left" && "text-left",
               style.align === "center" && "text-center",
               style.align === "right" && "text-right",
             )}
             style={{
+              fontSize: `${PLATE_FONT_CQW}cqw`,
+              lineHeight: PLATE_LINE_HEIGHT,
+              padding: `${PLATE_PAD_CQW}cqw`,
               backgroundColor: plateColor(style.background),
               textShadow: textGlow(style.background, "simple"),
             }}
@@ -95,7 +113,7 @@ export function PodlozhkaPreview({
             data-text-bg={style.background}
             data-text-align={style.align}
           >
-            {paragraphs[0]}
+            {hookLines.join("\n")}
           </p>
         </div>
       ) : null}

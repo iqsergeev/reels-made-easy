@@ -1,14 +1,17 @@
-import { AlignCenter, AlignLeft, AlignRight } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDownToLine, ArrowUpToLine, FoldVertical } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   TEXT_ALIGNS,
   TEXT_BACKGROUNDS,
+  TEXT_POSITIONS,
+  DEFAULT_TEXT_POSITION,
   TEXT_STYLE_IN_FINAL_VIDEO,
   isDefaultTextStyle,
   resolveTextStyle,
   type TextAlign,
   type TextBackground,
+  type TextPosition,
   type TextStyle,
   type TextStyleMode,
 } from "@/lib/text-style";
@@ -19,8 +22,17 @@ export type TextStyleLabels = {
   alignAria: string;
   background: Record<TextBackground, string>;
   align: Record<TextAlign, string>;
+  /** «Сверху / По центру / Снизу» - только у простого хука; нет - переключателя нет. */
+  positionAria?: string;
+  position?: Record<TextPosition, string>;
   /** Показывается, пока воркер сборки не учитывает выбор. */
   pendingNote: string;
+};
+
+const POSITION_ICONS: Record<TextPosition, ReactNode> = {
+  top: <ArrowUpToLine className="size-4 shrink-0" aria-hidden="true" />,
+  center: <FoldVertical className="size-4 shrink-0" aria-hidden="true" />,
+  bottom: <ArrowDownToLine className="size-4 shrink-0" aria-hidden="true" />,
 };
 
 const ALIGN_ICONS: Record<TextAlign, ReactNode> = {
@@ -102,6 +114,25 @@ export function TextStyleControls({
   return (
     <fieldset className="min-w-0 space-y-2" data-testid={testId} data-mode={mode}>
       <legend className="mb-1 text-xs font-semibold text-foreground">{labels.title}</legend>
+      {mode === "simple" && labels.position ? (
+        <Segmented
+          value={style.position ?? DEFAULT_TEXT_POSITION}
+          ariaLabel={labels.positionAria ?? ""}
+          disabled={disabled}
+          testId={`${testId}-position`}
+          onChange={(position) => onChange({ ...style, position })}
+          options={TEXT_POSITIONS.map((id) => ({
+            id,
+            label: labels.position![id],
+            content: (
+              <>
+                {POSITION_ICONS[id]}
+                <span className="min-w-0 [overflow-wrap:break-word]">{labels.position![id]}</span>
+              </>
+            ),
+          }))}
+        />
+      ) : null}
       <Segmented
         value={style.background}
         ariaLabel={labels.backgroundAria}

@@ -17,6 +17,24 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.436",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Цех»: закрытый «Сценарный» с замочком открывает окно-подсказку - для сценарных роликов нужна «Память». Мелкая подсказка под «Простым» убрана.",
+        "«Цех»: если без подписки сборка упёрлась в лимит, подписка предлагается окном поверх экрана, а не карточкой внутри «Собери».",
+        "«Цех»: плашку с текстом можно поставить «Сверху», «По центру» или «Снизу» - чтобы не ложилась на текст, вшитый в видео. Готовый ролик собирается ровно как превью: тот же текст, те же переносы строк, та же позиция, фон и выравнивание.",
+        "«Цех»: отдельного шага с черновиками больше нет - превью и есть черновик, «Собрать ролик» сразу запускает сборку.",
+      ],
+      en: [
+        "Workshop: the locked Story reels option with a lock opens a hint - story reels need Memory. The small hint under Simple is gone.",
+        "Workshop: when building without a subscription hits the limit, the subscription is offered in a window over the screen instead of a card inside Build.",
+        "Workshop: the text plate can sit at the Top, Center or Bottom so it does not cover text burned into the video. The finished reel matches the preview: same text, line breaks, position, background and alignment.",
+        "Workshop: no separate drafts step - the preview is the draft, Build reel starts the build right away.",
+      ],
+    },
+  },
+  {
     version: "1.435",
     date: "2026-12-13",
     bullets: {

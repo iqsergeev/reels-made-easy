@@ -19,6 +19,14 @@ export async function createWorkerStore(): Promise<WorkerStore> {
       return data?.[0] ?? null;
     },
     async assets(batchId) {
+      // 0083/0091: вид и позиция текста из превью едут воркеру вместе с исходником.
+      const withStyle = await db
+        .from("reel_batch_assets")
+        .select("object_path,file_name,content_type,hook_text,code_word,backing_kind,text_style")
+        .eq("batch_id", batchId)
+        .order("created_at")
+        .order("id");
+      if (!withStyle.error) return withStyle.data ?? [];
       // Since migration 0013 every asset may carry its own code word.
       const withKind = await db
         .from("reel_batch_assets")

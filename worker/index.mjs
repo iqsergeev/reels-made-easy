@@ -12,7 +12,8 @@ import { collectReel } from "./scenario-collector.mjs";
 import { sanitizeDashes } from "./sanitize-dashes.mjs";
 import { analyzeRegions, stylesFromAnalysis } from "./analysis.mjs";
 import { detectFaces } from "./face-detect.mjs";
-import { chooseHookPlacement } from "./face-placement.mjs";
+import { chooseHookPlacement, fixedHookPlacement } from "./face-placement.mjs";
+import { parseHookStyle, plateDrawStyle, plateTextX } from "./hook-position.mjs";
 import { readFontMetrics } from "./font-metrics.mjs";
 import { formatFailure, renderEachSkippingBroken } from "./failure.mjs";
 import { analyzeReachSource, pickBackingAsset, renderReachReel, runFfprobe, segmentFromClaim } from "./reach-pipeline.mjs";
@@ -312,11 +313,14 @@ async function processBatch(claimed) {
       input = `${input}${extension}`;
       // Сценарный ролик: белые плашки в левой колонке, без учёта лиц и фона.
       const scenario = isScenarioAsset(asset);
+      // Вид и позиция текста из превью (text_style, 1.436). Нет - прежнее поведение (место по умолчанию, обход лиц, автоконтраст).
+      const chosen = parseHookStyle(asset.text_style);
+      const scenarioDraw = chosen?.background ? { ...SCENARIO_STYLE, boxAlpha: plateDrawStyle(chosen.background).boxAlpha } : SCENARIO_STYLE;
       // Сценарий по образцам (1.168): 3 абзаца - отдельные плашки.
       const paragraphs = scenario ? scenarioParagraphs(asset) : [];
       let finalOutput = output;
       if (paragraphs.length >= 2) {
-        const placed = scenarioBlocksPlacement(paragraphs, fontMetrics);
+        const placed = scenarioBlocksPlacement(paragraphs, fontMetrics, chosen?.align ? { align: chosen.align } : {});
         const blocks = [];
         for (const [b, block] of placed.blocks.entries()) {
           const textFile = join(folder, `hook-${sequence}-p${b + 1}.txt`);
@@ -334,7 +338,7 @@ async function processBatch(claimed) {
           markFile = join(folder, `watermark-${sequence}.txt`);
           await writeFile(markFile, watermark, "utf8");
         }
-        const filter = buildScenarioBlocksFilter({ fontFile, blocks, metrics: fontMetrics, fontsize: placed.fontsize, watermarkTextFile: markFile, styles: { hook: SCENARIO_STYLE }, align: placed.align });
+        const filter = buildScenarioBlocksFilter({ fontFile, blocks, metrics: fontMetrics, fontsize: placed.fontsize, watermarkTextFile: markFile, styles: { hook: scenarioDraw }, align: placed.align });
         await execute("ffmpeg", buildRenderArgs({ input, output, filter, image }), { maxBuffer: 1024 * 1024 * 4 });
         console.log(`Batch ${batch.id} reel ${sequence}: scenario paragraphs ${paragraphs.length}, ${placed.fontsize}px`);
         if (musicFile) {
@@ -350,10 +354,13 @@ async function processBatch(claimed) {
         return { sequence, object_path: uploaded, hook_text: paragraphs.join("\n\n") };
       }
       // Лица на кадрах ролика → место и кегль хука. Ошибка или лиц нет — прежнее место.
-      const detection = !scenario && faceAware ? await detectFaces(input, { image }) : null;
+      const fixed = !scenario && chosen?.position ? chosen.position : null;
+      const detection = !scenario && !fixed && faceAware ? await detectFaces(input, { image }) : null;
       const placement = scenario
         ? scenarioPlacement(hook, { metrics: fontMetrics })
-        : chooseHookPlacement({ hook, detection, preferred: hookPosition, metrics: fontMetrics });
+        : fixed
+          ? fixedHookPlacement({ hook, position: fixed, metrics: fontMetrics })
+          : chooseHookPlacement({ hook, detection, preferred: hookPosition, metrics: fontMetrics });
       if (placement.faces) {
         console.log(`Batch ${batch.id} reel ${sequence}: face-aware hook ${placement.zone} at ${placement.position}, ${placement.fontsize}px, overlap ${placement.cost}`);
       }
@@ -379,15 +386,19 @@ async function processBatch(claimed) {
           lines, metrics: fontMetrics, position, fontsize, watermark: Boolean(watermarkTextFile),
         }), { image }))
         : {};
-      const styles = scenario ? { ...analyzed, hook: SCENARIO_STYLE } : analyzed;
+      // Выбран вид в превью: плашка как в превью (белая, плотность по выбору, чёрный текст), автоконтраст для хука не нужен.
+      const styles = scenario
+        ? { ...analyzed, hook: scenarioDraw }
+        : chosen ? { ...analyzed, hook: plateDrawStyle(chosen.background) } : analyzed;
       if (styles.hook) {
         console.log(`Batch ${batch.id} reel ${sequence}: text style ${styles.hook.name} (box ${styles.hook.boxAlpha}, contrast ${styles.hook.contrast})`);
       }
 
       const filter = buildVideoFilter({
         fontFile, hookTextFile: hookFile, hookLineFiles, lines, metrics: fontMetrics, watermarkTextFile, position, fontsize, styles,
+        ...(!scenario && chosen ? { textX: plateTextX(chosen.align ?? "center") } : {}),
         ...(scenario ? {
-          textX: scenarioTextXExpr(placement.align ?? SCENARIO_OVERLAY_ALIGN),
+          textX: scenarioTextXExpr(chosen?.align ?? placement.align ?? SCENARIO_OVERLAY_ALIGN),
           lineHeight: scenarioLineHeight(fontsize),
           boxPadding: SCENARIO_BOX_PADDING,
         } : {}),

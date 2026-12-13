@@ -137,10 +137,10 @@ describe("WorkshopDrafts: вид текста (фон и выравнивани�
     fireEvent.click(screen.getByTestId("workshop-make"));
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
-    expect(item.textStyle).toEqual({ background: "semi", align: "right" });
+    expect(item.textStyle).toEqual({ background: "semi", align: "right", position: "center" });
   });
 
-  it("simple: back to today's look - no textStyle is sent", async () => {
+  it("simple: back to today's look - only the explicit position is sent (1.436)", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Хук один", "Хук два", "Хук три"],
@@ -157,7 +157,11 @@ describe("WorkshopDrafts: вид текста (фон и выравнивани�
     await screen.findByTestId("workshop-hook-variants");
     fireEvent.click(screen.getByTestId("workshop-make"));
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
-    expect("textStyle" in api.addWorkshopDrafts.mock.calls[0]![0].data.items[0]).toBe(false);
+    expect(api.addWorkshopDrafts.mock.calls[0]![0].data.items[0].textStyle).toEqual({
+      background: "solid",
+      align: "center",
+      position: "center",
+    });
   });
 
   it("scenario: own choice (left is today's look), overlay follows, makeScenarioDrafts gets textStyle", async () => {

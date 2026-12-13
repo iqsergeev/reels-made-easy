@@ -5,6 +5,7 @@ import { isCleanFunnelBatch, isFunnelSourcePath } from "./funnel-clean";
 import { z } from "zod";
 import { fallbackHooks, type HookLang } from "./cabinet-content";
 import { HOOK_SCENARIO_MAX, hookForVideo } from "./hook-text";
+import { parseTextStyle } from "./text-style";
 
 export type WorkerAction = "claim" | "upload-url" | "complete" | "fail";
 export type WorkerBatch = {
@@ -90,6 +91,7 @@ export interface WorkerStore {
       hook_text?: string | null;
       code_word?: string | null;
       backing_kind?: string | null;
+      text_style?: unknown;
     }[]
   >;
   /** Шаблон охватного ролика (хвост, аудио, слои текста) — только для kind=reach. */
@@ -281,6 +283,8 @@ export async function handleRenderWorker(
             ...(asset.backing_kind ? { backing_kind: asset.backing_kind } : {}),
             // Сценарный ролик: белая плашка, чёрный текст, мельче кегль. Старые воркеры поле игнорируют.
             ...(scenario ? { hook_style: "scenario" } : {}),
+            // Вид и позиция плашки из превью (0083/0091): воркер ставит текст туда же. Старые воркеры поле игнорируют.
+            ...(parseTextStyle(asset.text_style) ? { text_style: parseTextStyle(asset.text_style) } : {}),
           })),
         );
         // Водяного знака нет ни у кого (v1.63): watermark_text воркеру больше не отправляем.

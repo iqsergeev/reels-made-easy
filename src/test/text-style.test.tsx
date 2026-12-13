@@ -270,10 +270,8 @@ describe("text style: preview and controls", () => {
         labels={LABELS}
       />,
     );
-    // Пока воркер не учитывает выбор, превью не обещает лишнего.
-    expect(TEXT_STYLE_IN_FINAL_VIDEO).toBe(false);
-    expect(screen.getByTestId("workshop-text-style-pending").textContent).toContain(
-      "Выбор сохранится",
-    );
+    // С 1.436 воркер собирает ролик с тем же видом текста: оговорка «в готовом видео прежний вид» не нужна.
+    expect(TEXT_STYLE_IN_FINAL_VIDEO).toBe(true);
+    expect(screen.queryByTestId("workshop-text-style-pending")).toBeNull();
   });
 });
