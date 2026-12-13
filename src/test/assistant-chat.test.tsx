@@ -147,11 +147,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(cab).not.toContain("<OnboardingChat");
     expect(cab).not.toContain("<UnpackGateCard");
     expect(cab).not.toContain("<UnpackBanner");
-    const chat = cab.indexOf('id: "chat"');
+    // Пункта «Чат» в боковом меню больше нет.
+    expect(cab).not.toContain('id: "chat"');
     const studio = cab.indexOf('id: "studio"');
     const library = cab.indexOf('id: "content"');
-    expect(chat).toBeGreaterThan(-1);
-    expect(chat).toBeLessThan(studio);
+    expect(studio).toBeGreaterThan(-1);
     expect(studio).toBeLessThan(library);
     expect(cab).toContain("group: t.nav.production");
   });
