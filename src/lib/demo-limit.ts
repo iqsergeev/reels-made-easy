@@ -43,7 +43,7 @@ export const DEMO_HOOK_LIMIT_MESSAGE =
 
 /** Шестой вопрос экспресс-распаковки - только по подписке. */
 export const FREE_EXPRESS_LIMIT_MESSAGE =
-  "Без подписки экспресс-распаковка - до пяти вопросов. Остальные вопросы - по подписке.";
+  "Без подписки быстрая память - до пяти вопросов. Остальные вопросы - по подписке.";
 
 export function countsTowardDemo(status: string): boolean {
   return (COUNTED_BATCH_STATUSES as readonly string[]).includes(status);

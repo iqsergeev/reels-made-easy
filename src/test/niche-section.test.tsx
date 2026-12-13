@@ -60,11 +60,11 @@ describe("страница «Ниша»", () => {
     expect(page.textContent).not.toMatch(/zernio|openai|gpt/i);
   });
 
-  it("shows «Распаковать» at the very top only while unpacking is not completed", async () => {
+  it("shows «Заполнить память» at the very top only while memory is not completed", async () => {
     getDirectionCard.mockResolvedValue({ ok: true, card: CARD });
     const { onUnpack } = renderPage({ unpackPending: true });
     const btn = await screen.findByTestId("niche-unpack-button");
-    expect(btn.textContent).toContain("Распаковать");
+    expect(btn.textContent).toContain("Заполнить память");
     // Кнопка - первое в странице, выше заголовка.
     const page = screen.getByTestId("niche-section");
     expect(page.firstElementChild).toBe(screen.getByTestId("niche-unpack"));
@@ -126,14 +126,14 @@ describe("страница «Ниша»", () => {
 
 describe("«Ниша» в кабинете", () => {
   const cabinet = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
-  it("the menu has unpacking and no niche item", () => {
+  it("the menu has memory and no niche item", () => {
     expect(cabinet).toMatch(/id: "unpack",\s+label: t\.nav\.unpack,/);
     expect(cabinet).not.toMatch(/id: "niche",\s+label: t\.nav\.direction,/);
     expect(cabinet).not.toContain("<NicheSection");
     expect(cabinet).toContain("onOpenNiche={() => openUnpack()}");
     expect(cabinet).toContain("if (next === \"niche\") next = \"unpack\"");
   });
-  it("old niche links go to unpacking", () => {
+  it("old niche links go to memory", () => {
     expect(cabinet).toContain("isLegacyNicheSectionParam");
     expect(cabinet).toContain("unpackSectionUrl");
   });

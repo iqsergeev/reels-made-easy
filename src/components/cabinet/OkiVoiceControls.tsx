@@ -16,7 +16,7 @@ import {
   writeAutoplay,
 } from "@/lib/oki-voice-client";
 import { playOkiStartSfx } from "@/lib/oki-sfx";
-import { getOkiVoiceSession, primeOkiVoiceMic, startOkiVoiceSession, subscribeOkiVoiceSession, type OkiVoiceSource } from "@/lib/oki-voice-session";
+import { getOkiVoiceSession, primeOkiVoiceMic, startOkiVoiceSession, subscribeOkiVoiceSession, type OkiCallState, type OkiVoiceSource } from "@/lib/oki-voice-session";
 import { cn } from "@/lib/utils";
 
 type VoiceAvail = "unknown" | "off" | "on";
@@ -66,6 +66,15 @@ export function useOkiVoiceAvailable(): boolean {
 }
 
 /** Голосовой помощник OKI включён (идёт разговор, панель сверху открыта). */
+/** Состояние голосового разговора OKI для живого лица (null - разговора нет). */
+export function useOkiVoiceCallState(): OkiCallState | null {
+  return useSyncExternalStore(
+    subscribeOkiVoiceSession,
+    () => (getOkiVoiceSession().open ? getOkiVoiceSession().state : null),
+    () => null,
+  );
+}
+
 export function useOkiVoiceSessionOpen(): boolean {
   return useSyncExternalStore(
     subscribeOkiVoiceSession,
@@ -93,8 +102,9 @@ export function OkiComposerDictation({
 
 function errorText(
   t: ReturnType<typeof useT>["okiVoice"],
-  err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio",
+  err: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "audio" | "subscription",
 ): string {
+  if (err === "subscription") return t.subscription;
   if (err === "limit") return t.limit;
   if (err === "playback") return t.playback;
   if (err === "empty") return t.empty;

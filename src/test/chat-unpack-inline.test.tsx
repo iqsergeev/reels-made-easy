@@ -71,7 +71,7 @@ const wrap = (props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) =
     </LangProvider>,
   );
 
-describe("«Пройти распаковку» прямо в чате", () => {
+describe("«Обновить память» прямо в чате", () => {
   it("строка под полем запускает интервью в этом же чате: вопросы OKI карточками, ответ уходит в ту же серверную функцию, раздел не открывается", async () => {
     const onOpenSection = vi.fn();
     const q1 = { topic: "about", text: "Расскажи коротко, кто ты и чем занимаешься?", followup: false };
@@ -105,7 +105,7 @@ describe("«Пройти распаковку» прямо в чате", () => {
 });
 
 describe("заглушка OKI без подписки", () => {
-  it("сервер ответил blocked: сообщение остаётся, карточка с кнопками, «Выбрать подписку» открывает экран подписки", async () => {
+  it("сервер ответил blocked: сообщение остаётся, карточка с кнопками, «Оформить подписку» открывает экран подписки", async () => {
     const onPickSubscription = vi.fn();
     const onOpenSection = vi.fn();
     ask.mockResolvedValue({ ok: false, error: "x", blocked: "subscription" });
@@ -113,7 +113,8 @@ describe("заглушка OKI без подписки", () => {
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "Собери рилс" } });
     fireEvent.submit(screen.getByTestId("assistant-start-form"));
     const card = await screen.findByTestId("oki-block");
-    expect(card.textContent).toContain("доступно на подписке");
+    expect(card.textContent).toContain("Чтобы OKI отвечал, оформи подписку");
+    expect(screen.getByTestId("oki-block-pick").textContent).toBe("Оформить подписку");
     expect(card.textContent).not.toMatch(/тариф|—/i);
     expect(screen.getByText("Собери рилс")).toBeTruthy();
     fireEvent.click(screen.getByTestId("oki-block-pick"));

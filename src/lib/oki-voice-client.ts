@@ -1,10 +1,19 @@
 import { supabase } from "@/integrations/supabase/client";
 import { createSpeechAudioCache, OKI_VOICE_AUTOPLAY_KEY, parseAutoplay, speakChunks, spokenText } from "./oki-voice";
 import { readStoredOkiVoiceId, resolveOkiVoiceId } from "./oki-voices";
-import { okiLatencyFinish, okiLatencyMark, okiLatencyServer, parseServerTiming } from "./oki-latency";
+import { okiLatencyFinish, okiLatencyFlush, okiLatencyMark, okiLatencyServer, parseServerTiming } from "./oki-latency";
 
 let audio: HTMLAudioElement | null = null;
 let unlocked = false;
+/** Беззвучная разблокировка звука (iOS/Safari) сейчас играет: её события «playing» за ответ не считаются. */
+let unlockActive = false;
+let unlockPromise: Promise<boolean> | null = null;
+let unlockToken = 0;
+/** Через сколько после готовности озвучки, если звук так и не пошёл, показываем кнопку «Прослушать». */
+export const OKI_PLAY_WATCHDOG_MS = 4000;
+/** Сколько ждём разблокировку перед воспроизведением, прежде чем отпустить элемент. */
+const UNLOCK_SETTLE_MS = 400;
+let playWatchdog = 0;
 let currentUrl: string | null = null;
 let playGen = 0;
 let forceNextAuto = false;
@@ -99,6 +108,10 @@ function getAudio(): HTMLAudioElement | null {
     audio = new Audio();
     audio.preload = "auto";
     audio.addEventListener("playing", () => {
+      // Беззвучная разблокировка - не ответ OKI: ни метки, ни снятия кнопки «Прослушать».
+      if (unlockActive) return;
+      clearPlayWatchdog();
+      clearOkiPlayPending();
       okiLatencyMark("playback_started");
       okiLatencyFinish();
     });
@@ -116,24 +129,60 @@ function getAudio(): HTMLAudioElement | null {
   return audio;
 }
 
-/** iOS Safari: звук можно запустить только после жеста. Вызывать из клика/нажатия. */
-export async function unlockOkiAudio(): Promise<boolean> {
+/**
+ * iOS Safari: звук можно запустить только после жеста. Вызывать из клика/нажатия.
+ * Не блокирует озвучку (1.423): повторные вызовы делят одну попытку, а зависшую разблокировку можно отпустить
+ * (cancelOkiUnlock), чтобы она не трогала уже играющий ответ.
+ */
+export function unlockOkiAudio(): Promise<boolean> {
   const el = getAudio();
-  if (!el) return false;
-  if (unlocked) return true;
-  try {
-    el.muted = true;
-    el.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
-    await el.play();
-    el.pause();
-    el.currentTime = 0;
-    el.muted = false;
-    unlocked = true;
-    return true;
-  } catch {
-    el.muted = false;
-    return false;
-  }
+  if (!el) return Promise.resolve(false);
+  if (unlocked) return Promise.resolve(true);
+  if (unlockPromise) return unlockPromise;
+  const token = ++unlockToken;
+  const run = (async () => {
+    try {
+      unlockActive = true;
+      el.muted = true;
+      el.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=";
+      await el.play();
+      if (token === unlockToken) {
+        el.pause();
+        el.currentTime = 0;
+      }
+      unlocked = true;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (token === unlockToken) {
+        unlockActive = false;
+        el.muted = false;
+        unlockPromise = null;
+      }
+    }
+  })();
+  unlockPromise = run;
+  return run;
+}
+
+function unlockPending(): boolean {
+  return unlockPromise !== null;
+}
+
+/** Отпускает зависшую разблокировку: звук ответа не будет приглушён и не будет остановлен её хвостом. */
+export function cancelOkiUnlock() {
+  unlockToken += 1;
+  unlockActive = false;
+  unlockPromise = null;
+  if (audio) audio.muted = false;
+}
+
+/** Ждёт разблокировку недолго; если она зависла (Safari), отпускает её и идёт дальше. */
+async function settleUnlock(p: Promise<boolean>): Promise<void> {
+  if (unlocked || !unlockPending()) return;
+  await Promise.race([p, new Promise<void>((resolve) => setTimeout(resolve, UNLOCK_SETTLE_MS))]);
+  if (!unlocked && unlockPending()) cancelOkiUnlock();
 }
 
 export function readAutoplay(): boolean {
@@ -186,7 +235,64 @@ export async function authHeaders(): Promise<HeadersInit> {
 
 export type SpeakResult =
   | { ok: true }
-  | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" };
+  | { ok: false; error: "unauthorized" | "limit" | "unavailable" | "empty" | "playback" | "subscription" };
+
+/** Статус голоса для панели разговора (1.419): запасных голосов нет - при сбое честно пишем, что голос недоступен. */
+export type OkiVoiceNotice = "unavailable" | "subscription" | "noSpeech" | null;
+let voiceNotice: OkiVoiceNotice = null;
+const noticeListeners = new Set<(n: OkiVoiceNotice) => void>();
+export function getOkiVoiceNotice(): OkiVoiceNotice {
+  return voiceNotice;
+}
+export function setOkiVoiceNotice(n: OkiVoiceNotice) {
+  if (voiceNotice === n) return;
+  voiceNotice = n;
+  for (const fn of noticeListeners) fn(n);
+}
+export function subscribeOkiVoiceNotice(fn: (n: OkiVoiceNotice) => void): () => void {
+  noticeListeners.add(fn);
+  return () => {
+    noticeListeners.delete(fn);
+  };
+}
+
+/** Озвучка готова, но звук не пошёл за ~4 с: панель показывает «Прослушать». Хранится текст, а не звук. */
+let playPending: string | null = null;
+const pendingListeners = new Set<(text: string | null) => void>();
+export function getOkiPlayPending(): string | null {
+  return playPending;
+}
+export function subscribeOkiPlayPending(fn: (text: string | null) => void): () => void {
+  pendingListeners.add(fn);
+  return () => {
+    pendingListeners.delete(fn);
+  };
+}
+function setOkiPlayPending(text: string | null) {
+  if (playPending === text) return;
+  playPending = text;
+  for (const fn of pendingListeners) fn(text);
+}
+export function clearOkiPlayPending() {
+  setOkiPlayPending(null);
+}
+function clearPlayWatchdog() {
+  if (playWatchdog) {
+    window.clearTimeout(playWatchdog);
+    playWatchdog = 0;
+  }
+}
+/** Нажатие «Прослушать» (жест пользователя): сбрасывает зависшее воспроизведение и озвучивает ответ заново. */
+export function playPendingOkiSpeech(): Promise<SpeakResult> {
+  const text = playPending;
+  clearOkiPlayPending();
+  clearPlayWatchdog();
+  if (!text) return Promise.resolve({ ok: true });
+  // Разблокировка запускается сразу, внутри жеста.
+  void unlockOkiAudio();
+  stopOkiSpeech();
+  return speakOkiText(text, undefined, { epoch: voiceEpoch });
+}
 
 async function fetchOkiSpeech(
   text: string,
@@ -215,12 +321,16 @@ async function fetchOkiSpeech(
   okiLatencyServer(Object.fromEntries(Object.entries(parseServerTiming(res.headers.get("Server-Timing"))).map(([k, v]) => [`tts_${k}`, v])));
   if (res.status === 401) return { ok: false, error: "unauthorized" };
   if (res.status === 429) return { ok: false, error: "limit" };
+  if (res.status === 402) return { ok: false, error: "subscription" };
   if (!res.ok) return { ok: false, error: "unavailable" };
   return res;
 }
 
 function canUseMediaSource(ctype: string): boolean {
   if (typeof MediaSource === "undefined" || typeof MediaSource.isTypeSupported !== "function") return false;
+  // 1.424: потоковая подача через MediaSource годится только для MP3. Голос leo приходит как WAV: в буфер audio/mpeg
+  // он не принимается, и в Chrome play() не отвечал совсем (ответ OKI молчал). WAV и прочее идут через обычный Blob.
+  if (!/mpe?g|mp3/i.test(ctype || "audio/mpeg")) return false;
   if (MediaSource.isTypeSupported("audio/mpeg")) return true;
   return Boolean(ctype && MediaSource.isTypeSupported(ctype));
 }
@@ -382,6 +492,13 @@ function waitChunkEnded(gen: number): Promise<void> {
 
 /** Озвучивает текст через сервер. Предыдущее воспроизведение останавливается. */
 export async function speakOkiText(text: string, voiceId?: string, opts?: { epoch?: number }): Promise<SpeakResult> {
+  const res = await speakOkiTextRaw(text, voiceId, opts);
+  if (res.ok) setOkiVoiceNotice(null);
+  else if (res.error === "unavailable" || res.error === "subscription") setOkiVoiceNotice(res.error);
+  return res;
+}
+
+async function speakOkiTextRaw(text: string, voiceId?: string, opts?: { epoch?: number }): Promise<SpeakResult> {
   // Вызов из запроса, начатого до отбоя (ответ потоком, фоновая озвучка), после отбоя не стартует.
   const epoch = opts?.epoch ?? voiceEpoch;
   if (epoch !== voiceEpoch) return { ok: true };
@@ -393,8 +510,9 @@ export async function speakOkiText(text: string, voiceId?: string, opts?: { epoc
   if (chunks.length === 0) return { ok: false, error: "empty" };
   const el = getAudio();
   if (!el) return { ok: false, error: "playback" };
-  await unlockOkiAudio();
-  if (epoch !== voiceEpoch) return { ok: true };
+  // 1.423: разблокировку звука не ждём - запрос озвучки уходит сразу. Если разблокировка зависла, перед
+  // воспроизведением она отпускается (settleUnlock), а звук, который так и не пошёл, ловит сторож ниже.
+  const unlockP = unlockOkiAudio();
   const gen = ++playGen;
   const prevEnded = endedHandler;
   // «ended» наружу - только когда доиграли все фразы.
@@ -413,6 +531,20 @@ export async function speakOkiText(text: string, voiceId?: string, opts?: { epoc
       prefetch = i + 1 < chunks.length ? load(chunks[i + 1]!) : null;
       const res = await incoming;
       if (gen !== playGen || epoch !== voiceEpoch) return { ok: true };
+      if (i === 0 && (res instanceof Response || res instanceof ArrayBuffer)) {
+        okiLatencyMark("tts_ready");
+        // Озвучка готова. Если звук не пошёл за ~4 с (Safari держит play() до жеста), показываем «Прослушать».
+        clearPlayWatchdog();
+        playWatchdog = window.setTimeout(() => {
+          playWatchdog = 0;
+          if (gen !== playGen || epoch !== voiceEpoch) return;
+          setOkiPlayPending(fullSpoken);
+          okiLatencyFlush("stuck");
+        }, OKI_PLAY_WATCHDOG_MS);
+        await settleUnlock(unlockP);
+        if (gen !== playGen || epoch !== voiceEpoch) return { ok: true };
+        okiLatencyMark("play_called");
+      }
       suppressEndedEmit = i + 1 < chunks.length;
       if (res instanceof ArrayBuffer) {
         const played = await playBuffer(res, "audio/mpeg", gen);
@@ -445,6 +577,10 @@ export async function speakOkiText(text: string, voiceId?: string, opts?: { epoc
     }
   } finally {
     for (const t of tracks) t.release();
+    if (!last.ok && gen === playGen) {
+      clearPlayWatchdog();
+      clearOkiPlayPending();
+    }
     suppressEndedEmit = false;
     if (!last.ok && gen === playGen) emitSpeech(false);
     endedHandler = prevEnded;
@@ -475,6 +611,8 @@ async function playChunk(res: Response, gen: number, cacheKey: string): Promise<
 
 export function stopOkiSpeech() {
   playGen += 1;
+  clearPlayWatchdog();
+  clearOkiPlayPending();
   suppressEndedEmit = false;
   emitSpeech(false);
   const el = getAudio();

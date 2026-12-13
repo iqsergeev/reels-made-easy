@@ -21,7 +21,9 @@ import {
 } from "@/lib/cabinet.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthUser } from "@/lib/auth-user";
-import { requestNewChat } from "@/lib/chat-session";
+import { notifyOkiConversationChanged, requestNewChat } from "@/lib/chat-session";
+import { createOkiConversation } from "@/lib/oki-conversations.functions";
+import { OkiChatList } from "@/components/cabinet/OkiChatList";
 import { batchStatusesChanged } from "@/lib/batch-status-diff";
 import { isPendingPublishState } from "@/lib/publish-status";
 import { usePublicationSync } from "@/lib/use-publication-sync";
@@ -31,7 +33,6 @@ import {
   CalendarDays,
   Images,
   LoaderCircle,
-  MessageCircle,
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
@@ -161,7 +162,7 @@ import {
 } from "@/lib/profile-sections";
 import { DEFAULT_SLOT_TIMES } from "@/lib/calendar-slots";
 import { calendarDaySearch, parseCalendarDay } from "@/lib/calendar-day";
-import { TelegramChatStrip, TelegramMenuStatus } from "@/components/cabinet/TelegramConnect";
+import { TelegramChatStrip } from "@/components/cabinet/TelegramConnect";
 import {
   ADMIN_AGENTS_PATH,
   cabinetSectionSearch,
@@ -2561,15 +2562,6 @@ function CabinetPage() {
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
   const sidebarItems: SidebarItem[] = [
     {
-      id: "chat",
-      label: t.nav.chat,
-      icon: MessageCircle,
-      active: screen === "chat",
-      onSelect: openChat,
-      mark: t.nav.chatBeta,
-      accessory: <TelegramMenuStatus />,
-    },
-    {
       id: "studio",
       label: t.nav.reels,
       icon: Wand2,
@@ -2704,11 +2696,35 @@ function CabinetPage() {
                     onNewChat={
                       loaded && screen !== "onboard"
                         ? () => {
-                            // Метка «с этого момента» пишется до перехода: чат, который ещё не открыт, прочитает её при открытии.
-                            if (screen !== "chat") go("chat");
-                            requestNewChat();
-                            window.scrollTo({ top: 0 });
+                            // «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты».
+                            // Пока диалоги недоступны (миграция не применена) - как раньше: пустой стартовый экран.
+                            void Promise.resolve()
+                              .then(() => createOkiConversation())
+                              .then((res) => {
+                                if (screen !== "chat") go("chat");
+                                if (res?.available) notifyOkiConversationChanged();
+                                else requestNewChat();
+                                window.scrollTo({ top: 0 });
+                              })
+                              .catch(() => {
+                                if (screen !== "chat") go("chat");
+                                requestNewChat();
+                              });
                           }
+                        : undefined
+                    }
+                    chatList={
+                      loaded && screen !== "onboard"
+                        ? (after) => (
+                            <OkiChatList
+                              chatOpen={screen === "chat"}
+                              onOpenChat={() => {
+                                if (screen !== "chat") go("chat");
+                                window.scrollTo({ top: 0 });
+                              }}
+                              onPicked={after}
+                            />
+                          )
                         : undefined
                     }
                     footer={
@@ -2767,7 +2783,7 @@ function CabinetPage() {
                       className={cn(
                         "min-w-0 flex-1",
                         screen === "chat" || screen === "unpack"
-                          ? // Чат и распаковка: поле ввода стыкуется с низом видимой области (--vvh / 100dvh).
+                          ? // Чат и память: поле ввода стыкуется с низом видимой области (--vvh / 100dvh).
                             "flex h-full min-h-0 w-full flex-col overflow-hidden"
                           : cn(
                               // На остальных экранах контент идёт до низа, с учётом safe-area.

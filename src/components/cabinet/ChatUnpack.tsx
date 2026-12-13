@@ -26,6 +26,7 @@ import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { OkiSpeakButton } from "./OkiVoiceControls";
+import { OkiFace } from "./OkiFace";
 import { EN, RU, ProfileView, type Dict } from "./AuthorUnpack";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
 
@@ -234,7 +235,7 @@ function UserBubble({ children }: { children: React.ReactNode }) {
 function Working({ label }: { label: string }) {
   return (
     <div className="flex items-center gap-2.5 py-1 pl-1" role="status" aria-live="polite" data-testid="chat-unpack-working">
-      <img src="/favicon.svg" alt="" width={28} height={28} aria-hidden="true" className="chat-working-avatar size-7 shrink-0 rounded-full" />
+      <OkiFace state="thinking" size={28} testId="chat-unpack-working-face" />
       <span className="chat-working-text text-[16px] font-medium leading-none">{label}</span>
     </div>
   );
@@ -277,7 +278,7 @@ export function ChatUnpackFeed({
 
   return (
     <div className="space-y-4" data-testid="chat-unpack">
-      <UserBubble>{u.lang === "en" ? "Start unpacking" : "Пройти распаковку"}</UserBubble>
+      <UserBubble>{u.lang === "en" ? "Update memory" : "Обновить память"}</UserBubble>
       {u.busy === "load" && <Working label={t.thinking} />}
 
       {state && !state.available && <OkiCard>{t.soon}</OkiCard>}
@@ -366,7 +367,7 @@ export function ChatUnpackFeed({
         </div>
       )}
 
-      {/* Итог: профиль собран только из ответов; подтверждение сохраняет его так же, как в разделе «Распаковка». */}
+      {/* Итог: профиль собран только из ответов; подтверждение сохраняет его так же, как в разделе «Память». */}
       {state?.available && u.draft && state.status !== "interview" && (
         <div className="space-y-2" data-testid="chat-unpack-profile">
           <div className={cn(BOT_CARD, "space-y-3")}>

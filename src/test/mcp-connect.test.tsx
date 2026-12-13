@@ -47,7 +47,7 @@ describe("«Подключить MCP»", () => {
       "Добавь коннектор в Claude",
       "Разреши доступ в окне xReels",
     ]);
-    expect(screen.getByTestId("mcp-url").textContent).toBe("https://xreels.one/mcp");
+    expect(screen.getByTestId("mcp-url").textContent).toBe("https://xreels.fun/mcp");
     expect(screen.getByTestId("mcp-open-client").getAttribute("href")).toBe("https://claude.ai/settings/connectors");
     expect(screen.getByTestId("mcp-open-client").textContent).toBe("Открыть настройки Claude");
     expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать ключ для Claude");
@@ -60,7 +60,7 @@ describe("«Подключить MCP»", () => {
     expect(stepTitles()).toEqual(["Создай ключ", "Claude Code: запусти команду в терминале", "Cursor: добавь сервер в mcp.json"]);
     expect(screen.getByTestId("mcp-snippet").textContent).toBe(mcpSnippet("ТВОЙ_КЛЮЧ"));
     expect(screen.getByTestId("mcp-cursor-json").textContent).toBe(cursorConfig("ТВОЙ_КЛЮЧ"));
-    expect(JSON.parse(cursorConfig("K")).mcpServers.xreels).toEqual({ url: "https://xreels.one/mcp", headers: { Authorization: "Bearer K" } });
+    expect(JSON.parse(cursorConfig("K")).mcpServers.xreels).toEqual({ url: "https://xreels.fun/mcp", headers: { Authorization: "Bearer K" } });
     // Grok
     fireEvent.click(screen.getByTestId("mcp-tab-grok"));
     expect(stepTitles()).toEqual(["Открой Connect Apps - Добавить сервер MCP", "Перенеси поля в форму", "Сохрани сервер"]);
@@ -74,7 +74,7 @@ describe("«Подключить MCP»", () => {
       "Значение",
     ]);
     expect((screen.getByTestId("mcp-grok-name") as HTMLInputElement).value).toBe("xreels");
-    expect((screen.getByTestId("mcp-grok-url") as HTMLInputElement).value).toBe("https://xreels.one/mcp");
+    expect((screen.getByTestId("mcp-grok-url") as HTMLInputElement).value).toBe("https://xreels.fun/mcp");
     expect((screen.getByTestId("mcp-grok-key") as HTMLInputElement).value).toBe("Authorization");
     expect((screen.getByTestId("mcp-grok-value") as HTMLInputElement).value).toBe("Bearer ТВОЙ_КЛЮЧ");
     expect(screen.getByTestId("mcp-create-key").textContent).toBe("Создать ключ для Grok");
@@ -135,7 +135,7 @@ describe("«Подключить MCP»", () => {
   });
 
   it("Claude Code command uses the server URL and the key", () => {
-    expect(mcpSnippet("K")).toBe('claude mcp add --transport http xreels https://xreels.one/mcp --header "Authorization: Bearer K"');
+    expect(mcpSnippet("K")).toBe('claude mcp add --transport http xreels https://xreels.fun/mcp --header "Authorization: Bearer K"');
   });
 });
 
@@ -198,7 +198,7 @@ describe("окно «Создать ключ»", () => {
     expect(arg.data.scopes["niche"]).toEqual({ read: true, write: true });
     expect(arg.data.scopes["workshop"]).toEqual({ read: false, write: false });
     await waitFor(() => expect(screen.getByTestId("api-key-list-value").textContent).toBe("xr_" + "d".repeat(43)));
-    expect(screen.getByTestId("api-key-scopes-text").textContent).toBe("Доступ: Профиль и распаковка: чтение, Ниша: чтение и запись");
+    expect(screen.getByTestId("api-key-scopes-text").textContent).toBe("Доступ: Профиль и память: чтение, Ниша: чтение и запись");
     expect(screen.getByTestId("api-key-expiry").textContent).toContain("Действует до");
     fireEvent.click(screen.getByText("Готово, я сохранил"));
     expect(screen.queryByTestId("api-key-list-value")).toBeNull();

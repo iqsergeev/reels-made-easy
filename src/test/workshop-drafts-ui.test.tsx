@@ -374,17 +374,19 @@ describe("WorkshopDrafts", () => {
     expect(await screen.findByTestId("plan-limit-card")).toBeTruthy();
     fireEvent.click(screen.getByTestId("plan-limit-pay"));
     expect(onOpenPlan).toHaveBeenCalled();
-    expect(screen.getByText("Ещё не собран")).toBeTruthy();
+    // Панель черновиков закрывается, чтобы не перекрывать оплату; сам черновик остаётся.
+    await waitFor(() => expect(screen.queryByTestId("workshop-drafts-sheet")).toBeNull());
+    expect(screen.getByTestId("workshop-drafts-count").textContent).toBe("1");
   });
 
-  it("«Сценарные»: locked without unpack, with a link to «Распаковка»; available after unpack", async () => {
+  it("«Сценарные»: locked without unpack, with a link to «Память»; available after unpack", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     const onOpenUnpack = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onOpenUnpack });
     const locked = await screen.findByTestId("workshop-hook-mode-scenario");
     expect((locked as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Сначала пройди «Распаковку»");
-    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Распаковку");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Сначала пройди «Память»");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Память");
     fireEvent.click(screen.getByTestId("workshop-open-unpack"));
     expect(onOpenUnpack).toHaveBeenCalled();
     cleanup();
@@ -620,4 +622,58 @@ describe("WorkshopDrafts", () => {
     expect(make.textContent).toContain("2");
     expect(screen.getByTestId("workshop-use-all-status").textContent).toContain("2 из 5");
   });
+
+  it("1.424: build refused for a draft shows the reason on the card and in the drafts panel (not hidden behind it)", async () => {
+    const a = d({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", path: "u/a.mp4", name: "a.mp4" });
+    const b = d({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", path: "u/b.mp4", name: "b.mp4" });
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [a, b] });
+    api.buildWorkshopDrafts.mockResolvedValue({
+      ok: false,
+      reason: "hooks_limit",
+      paymentRequired: true,
+      error: "Без подписки на одну подложку - один заголовок или один сценарный ролик. Ещё один на ту же подложку - по подписке.",
+      skipped: [{ id: a.id, reason: "hooks_limit" }],
+      drafts: [a, b],
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    wrap();
+    await openDrafts();
+    const buttons = await screen.findAllByTestId("workshop-build");
+    fireEvent.click(buttons[0]!);
+    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
+    // Причина видна и в панели, и на самой карточке; в консоль уходит код причины.
+    const reasons = await screen.findAllByTestId("workshop-build-reason");
+    expect(reasons[0]!.textContent).toContain("На эту подложку уже был ролик");
+    expect(reasons[0]!.getAttribute("role")).toBe("alert");
+    expect(screen.getByTestId("workshop-drafts-error")).toBeTruthy();
+    expect(warn.mock.calls.some((c) => String(c[0]).includes("[workshop-build]"))).toBe(true);
+    warn.mockRestore();
+  });
+
+  it("1.424: while one draft is being sent, the other cards say why their button is off", async () => {
+    const a = d({ id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", path: "u/a.mp4", name: "a.mp4" });
+    const b = d({ id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", path: "u/b.mp4", name: "b.mp4" });
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [a, b] });
+    let finish: (v: unknown) => void = () => undefined;
+    api.buildWorkshopDrafts.mockReturnValue(new Promise((r) => (finish = r)));
+    wrap();
+    await openDrafts();
+    const buttons = await screen.findAllByTestId("workshop-build");
+    fireEvent.click(buttons[0]!);
+    await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
+    const waits = await screen.findAllByTestId("workshop-build-reason");
+    expect(waits.some((el) => el.textContent?.includes("отправляю другой ролик"))).toBe(true);
+    expect((screen.getAllByTestId("workshop-build")[1] as HTMLButtonElement).disabled).toBe(true);
+    finish({ ok: true, built: 1, drafts: [{ ...a, status: "building", batchId: "x" }, b] });
+    await waitFor(() => expect(screen.queryByText(/отправляю другой ролик/)).toBeNull());
+  });
+
+  it("1.424: a draft without text says what to add instead of a silent dead button", async () => {
+    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [d({ hookText: "" })] });
+    wrap();
+    await openDrafts();
+    const reason = await screen.findByTestId("workshop-build-reason");
+    expect(reason.textContent).toContain("Добавь текст на видео");
+  });
+
 });

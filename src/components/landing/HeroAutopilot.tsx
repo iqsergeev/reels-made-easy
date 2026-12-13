@@ -79,13 +79,13 @@ export function HeroAutopilot() {
           {c.heroToggleOnLabel}
         </span>
       </Link>
-      <p className="hero-lead mt-4 max-w-xl text-left text-base font-semibold leading-snug text-foreground sm:text-xl">
+      <p className="hero-lead mt-4 max-w-xl text-center text-base font-semibold leading-snug text-foreground sm:text-xl">
         {c.heroLead}
       </p>
-      <p className="mt-3 hidden max-w-xl text-left text-lg leading-relaxed text-muted-foreground sm:block">
+      <p className="mt-3 hidden max-w-xl text-center text-lg leading-relaxed text-muted-foreground sm:block">
         {c.heroText}
       </p>
-      <p className="mt-3 hidden max-w-xl text-left text-lg leading-relaxed text-muted-foreground sm:block">
+      <p className="mt-3 hidden max-w-xl text-center text-lg leading-relaxed text-muted-foreground sm:block">
         {c.heroAfter}
       </p>
     </div>

@@ -82,7 +82,7 @@ export function detectOkiAction(text: string): OkiActKind | null {
     (imperative || /(собери|собрать|сгенер|build|collect|create)/.test(t))
   )
     return "collect";
-  if (/(распаков|unpack|профиль)/.test(t) && (imperative || /(пройд|заполни|проведи|собери)/.test(t))) return "unpack";
+  if (/(распаков|памят|unpack|memory|профиль)/.test(t) && (imperative || /(пройд|заполни|проведи|собери)/.test(t))) return "unpack";
   if (/^(сделай|сделать мне|собери|напиши|опубликуй|запусти|подбери)\b/.test(t)) return "generic";
   return null;
 }
@@ -94,46 +94,46 @@ export function okiActQuestion(lang: "ru" | "en"): string {
 export function okiActSelfText(kind: OkiActKind, lang: "ru" | "en"): string {
   if (lang === "en") {
     if (kind === "hooks")
-      return "Then do this: open the [Workshop](cabinet:studio), pick your clips and tap Collect - each one gets a hook. For sharper hooks, go through [Unpacking](cabinet:unpack) first.";
+      return "Then do this: open the [Workshop](cabinet:studio), pick your clips and tap Collect - each one gets a hook. For sharper hooks, go through [Memory](cabinet:unpack) first.";
     if (kind === "collect")
       return "Open the [Workshop](cabinet:studio): upload or pick clips, then tap Collect. I'll stay nearby if you get stuck.";
     if (kind === "publish")
       return "You can publish from the [Media plan](cabinet:mediaplan) or turn on publishing autopilot in your profile. There you pick what goes out and when.";
     if (kind === "unpack")
-      return "Open [Unpacking](cabinet:unpack) and pick «Quick, ~5 min» (a few short questions, then hook titles, clip text and a call to action) or «Detailed» for a precise profile. You can type or speak.";
-    return "Go to the section you need in the cabinet - [Workshop](cabinet:studio), [Unpacking](cabinet:unpack) or [Media plan](cabinet:mediaplan) - and do the steps there. If you get stuck, ask me.";
+      return "Open [Memory](cabinet:unpack) and pick «Quick, ~5 min» (a few short questions, then hook titles, clip text and a call to action) or «Detailed» for a precise profile. You can type or speak.";
+    return "Go to the section you need in the cabinet - [Workshop](cabinet:studio), [Memory](cabinet:unpack) or [Media plan](cabinet:mediaplan) - and do the steps there. If you get stuck, ask me.";
   }
   if (kind === "hooks")
-    return "Тогда так: открой [Цех](cabinet:studio), выбери подложки и нажми «Собрать» - к каждой подложке подберутся хуки. Чтобы они были точнее, сначала пройди [Распаковку](cabinet:unpack).";
+    return "Тогда так: открой [Цех](cabinet:studio), выбери подложки и нажми «Собрать» - к каждой подложке подберутся хуки. Чтобы они были точнее, сначала пройди [Память](cabinet:unpack).";
   if (kind === "collect")
     return "Открой [Цех](cabinet:studio): загрузи или отметь подложки и нажми «Собрать». Если застрянешь - спроси меня.";
   if (kind === "publish")
     return "Публиковать можно в [Медиаплане](cabinet:mediaplan) или через автопилот публикации в профиле. Там ты выбираешь, что выходит и когда.";
   if (kind === "unpack")
-    return "Открой [Распаковку](cabinet:unpack) и выбери «Быстро, ~5 мин» (несколько коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв к действию) или «Подробно» для точного профиля. Отвечать можно текстом или голосом.";
-  return "Зайди в нужный раздел кабинета - [Цех](cabinet:studio), [Распаковку](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
+    return "Открой [Память](cabinet:unpack) и выбери «Быстро, ~5 мин» (несколько коротких вопросов, и сразу хуки-заголовки, текст на подложку и призыв к действию) или «Подробно» для точного профиля. Отвечать можно текстом или голосом.";
+  return "Зайди в нужный раздел кабинета - [Цех](cabinet:studio), [Память](cabinet:unpack) или [Медиаплан](cabinet:mediaplan) - и сделай шаги там. Если застрянешь, спроси меня.";
 }
 
 export function okiActPerformText(kind: OkiActKind, lang: "ru" | "en"): string {
   if (lang === "en") {
     if (kind === "hooks")
-      return "Deal, I'll lead. Open the [Workshop](cabinet:studio), mark your clips, and I'll pick a hook for each. If you haven't done [Unpacking](cabinet:unpack) yet, start there - the hooks will be sharper.";
+      return "Deal, I'll lead. Open the [Workshop](cabinet:studio), mark your clips, and I'll pick a hook for each. If you haven't done [Memory](cabinet:unpack) yet, start there - the hooks will be sharper.";
     if (kind === "collect")
       return "Deal, I'll lead. Open the [Workshop](cabinet:studio): mark the clips, I'll walk you through Collect so the reels get assembled.";
     if (kind === "publish")
       return "Deal, I'll lead. Open the [Media plan](cabinet:mediaplan) - I'll show you what to put in the slots. You can also turn on publishing autopilot in your profile, and I'll keep the queue filled.";
     if (kind === "unpack")
-      return "Deal, I'll lead. Open [Unpacking](cabinet:unpack) - pick «Quick, ~5 min» and I'll ask a few short questions, then write hook titles, clip text and a call to action right away. Want it precise - pick «Detailed».";
+      return "Deal, I'll lead. Open [Memory](cabinet:unpack) - pick «Quick, ~5 min» and I'll ask a few short questions, then write hook titles, clip text and a call to action right away. Want it precise - pick «Detailed».";
     return "Deal, I'll lead. Tell me what to start with, or open the [Workshop](cabinet:studio) - I'll guide the next step.";
   }
   if (kind === "hooks")
-    return "Договорились, веду я. Открой [Цех](cabinet:studio), отметь подложки - я подберу хук к каждой. Если ещё не проходил [Распаковку](cabinet:unpack), лучше начать с неё: хуки будут точнее.";
+    return "Договорились, веду я. Открой [Цех](cabinet:studio), отметь подложки - я подберу хук к каждой. Если ещё не проходил [Память](cabinet:unpack), лучше начать с неё: хуки будут точнее.";
   if (kind === "collect")
     return "Договорились, веду я. Открой [Цех](cabinet:studio): отметь подложки, и я проведу тебя через «Собрать», чтобы ролики собрались.";
   if (kind === "publish")
     return "Договорились, веду я. Открой [Медиаплан](cabinet:mediaplan) - покажу, что поставить в слоты. Можно также включить автопилот публикации в профиле, и я буду поддерживать очередь.";
   if (kind === "unpack")
-    return "Договорились, веду я. Открой [Распаковку](cabinet:unpack) - выбери «Быстро, ~5 мин»: я задам несколько коротких вопросов и сразу напишу хуки-заголовки, текст на подложку и призыв к действию. Нужно точно - выбери «Подробно».";
+    return "Договорились, веду я. Открой [Память](cabinet:unpack) - выбери «Быстро, ~5 мин»: я задам несколько коротких вопросов и сразу напишу хуки-заголовки, текст на подложку и призыв к действию. Нужно точно - выбери «Подробно».";
   return "Договорились, веду я. Напиши, с чего начать, или открой [Цех](cabinet:studio) - я подскажу следующий шаг.";
 }
 

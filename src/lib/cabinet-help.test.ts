@@ -122,7 +122,7 @@ describe("голосовой ответ OKI", () => {
     expect(g.length).toBeLessThan(appGuideRu().length / 2);
     expect(g).not.toMatch(/[—–]/);
     expect(g).not.toMatch(/zernio|elevenlabs|openai|whisper|lovable/i);
-    expect(g).toMatch(/Распаковка/);
+    expect(g).toMatch(/Память/);
     expect(OKI_VOICE_HELP_MODEL).toMatch(/mini/);
   });
 });

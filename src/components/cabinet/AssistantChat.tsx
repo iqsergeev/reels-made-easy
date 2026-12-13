@@ -61,13 +61,21 @@ import {
   OkiComposerDictation,
   OkiSpeakButton,
   OkiTalkButton,
+  useOkiVoiceCallState,
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
+import { OkiFace, type OkiFaceState } from "./OkiFace";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
-import { NEW_CHAT_EVENT, SINCE_KEY } from "@/lib/chat-session";
+import {
+  NEW_CHAT_EVENT,
+  notifyOkiConversationChanged,
+  OKI_CONVERSATION_EVENT,
+  SINCE_KEY,
+} from "@/lib/chat-session";
+import { createOkiConversation, listOkiConversations } from "@/lib/oki-conversations.functions";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
@@ -142,14 +150,7 @@ function ChatWorking({ label }: { label: string }) {
       aria-live="polite"
       data-testid="assistant-working"
     >
-      <img
-        src="/favicon.svg"
-        alt=""
-        width={28}
-        height={28}
-        aria-hidden="true"
-        className="chat-working-avatar size-7 shrink-0 rounded-full"
-      />
+      <OkiFace state="thinking" size={28} testId="assistant-working-face" />
       <span className="chat-working-text text-[16px] font-medium leading-none">{label}</span>
     </div>
   );
@@ -298,7 +299,10 @@ export function AssistantChat({
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
-  const [since, setSince] = useState(readSince);
+  const [sinceMark, setSince] = useState(readSince);
+  /** Несколько диалогов OKI доступны: метка «Новый чат» больше не прячет историю (у каждого диалога своя). */
+  const [multiChat, setMultiChat] = useState(false);
+  const since = multiChat ? 0 : sinceMark;
   const turns = useMemo(
     () => (since ? allTurns.filter((x) => x.at >= since) : allTurns),
     [allTurns, since],
@@ -709,6 +713,10 @@ export function AssistantChat({
   /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
   const booting = !historyLoaded && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
+  const okiCallState = useOkiVoiceCallState();
+  // Лицо OKI в плашке и на старте: в разговоре - состояние голоса, иначе пока готовит ответ - точки, в покое - глаза.
+  const pillState: OkiFaceState =
+    okiCallState ?? (busy || unpack.busy !== null || turns.some((x) => x.pending) ? "thinking" : "idle");
   // Поле по центру - только на пустом чате (стартовый экран). Есть хоть одно сообщение - поле закреплено внизу,
   // лента прокручивается над ним и ничего не перекрывает (1.388: убран переезд в центр у верха ленты).
 
@@ -754,7 +762,8 @@ export function AssistantChat({
   const discount = useDiscountActive();
   const planTitle = S.planTitle(price);
   const priceAt = planTitle.indexOf(price);
-  const startNewChat = () => {
+  /** Прежнее поведение «Новый чат»: прошлые сообщения скрываются меткой времени. */
+  const hideOldChat = () => {
     const now = Date.now();
     unpack.close();
     setSince(now);
@@ -765,6 +774,28 @@ export function AssistantChat({
     } catch {
       // Без localStorage - только до перезагрузки.
     }
+  };
+  /**
+   * «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты» со своей историей.
+   * Пока диалоги недоступны (миграция не применена) - как раньше: прошлые сообщения скрываются.
+   */
+  const startNewChat = () => {
+    void Promise.resolve()
+      .then(() => createOkiConversation())
+      .then((res) => {
+        if (!res?.available) {
+          hideOldChat();
+          return;
+        }
+        setMultiChat(true);
+        unpack.close();
+        setTurns([]);
+        setFocused(false);
+        setText("");
+        // Список «Твои чаты» в боковом меню перечитает диалоги.
+        notifyOkiConversationChanged();
+      })
+      .catch(() => hideOldChat());
   };
   // «Новый чат» из меню «⋯» в шапке: то же действие, что у кнопки «Новый чат».
   const startNewChatRef = useRef(startNewChat);
@@ -787,6 +818,56 @@ export function AssistantChat({
     window.addEventListener(NEW_CHAT_EVENT, onNew);
     return () => window.removeEventListener(NEW_CHAT_EVENT, onNew);
   }, [closeUnpack]);
+
+  useEffect(() => {
+    if (initialTurns) return;
+    let alive = true;
+    void Promise.resolve()
+      .then(() => listOkiConversations())
+      .then((res) => {
+        if (alive && res?.available) setMultiChat(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [initialTurns]);
+
+  // Диалог сменился (новый чат из бокового меню или другой диалог из списка «Твои чаты»):
+  // перечитываем ленту активного диалога целиком.
+  useEffect(() => {
+    if (initialTurns) return;
+    let alive = true;
+    const onConversation = () => {
+      closeUnpack();
+      setFocused(false);
+      setText("");
+      setTurns([]);
+      void Promise.resolve()
+        .then(() => getChatHelpTurns())
+        .then((res) => {
+          if (!alive) return;
+          const now = Date.now();
+          setTurns(
+            (res?.helpTurns ?? [])
+              .map((x) => ({
+                id: x.id,
+                at: x.at,
+                user: x.user,
+                ...(x.answer ? { answer: x.answer } : {}),
+                ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
+              }))
+              .sort((a, b) => a.at - b.at),
+          );
+        })
+        .catch(() => {});
+    };
+    window.addEventListener(OKI_CONVERSATION_EVENT, onConversation);
+    return () => {
+      alive = false;
+      window.removeEventListener(OKI_CONVERSATION_EVENT, onConversation);
+    };
+  }, [closeUnpack, initialTurns]);
 
   const insertLine = (line: string) => {
     setText((cur) => {
@@ -951,13 +1032,11 @@ export function AssistantChat({
               className="chat-pill inline-flex min-h-10 max-w-[60%] items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[15px] font-medium"
               data-testid="assistant-pill"
             >
-              <img
-                src={OKI_AVATAR}
-                alt=""
-                width={32}
-                height={32}
-                aria-hidden="true"
-                className="size-8 shrink-0 rounded-full object-cover"
+              <OkiFace
+                state={pillState}
+                size={32}
+                testId="assistant-pill-face"
+                cut="var(--chat-capsule)"
               />
               <span className="min-w-0 truncate">OKI</span>
             </div>
@@ -1024,6 +1103,13 @@ export function AssistantChat({
                 data-testid="assistant-start"
                 className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
               >
+                {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
+                <OkiFace
+                  state={pillState}
+                  size={56}
+                  testId="assistant-start-face"
+                  className="-mb-1"
+                />
                 <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">
                   {S.title}
                 </h1>
@@ -1033,6 +1119,22 @@ export function AssistantChat({
                 >
                   {S.subtitle}
                 </p>
+                {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
+                    Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
+                {text.trim() && (
+                  <div
+                    className="flex w-full min-w-0 flex-col items-center gap-1 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+                    data-testid="assistant-typing-hint"
+                    role="status"
+                  >
+                    <p className="max-w-[560px] text-balance text-[20px] font-semibold leading-tight text-foreground sm:text-[24px]">
+                      {S.typingHintTitle}
+                    </p>
+                    <p className="max-w-[560px] text-balance text-[14px] leading-snug text-muted-foreground sm:text-[15px]">
+                      {S.typingHintText}
+                    </p>
+                  </div>
+                )}
                 <div className="relative flex w-full min-w-0 flex-col items-center">
                   <div className="relative z-10 w-full min-w-0">{composer(true)}</div>
                   <McpStatusBadge
@@ -1041,7 +1143,7 @@ export function AssistantChat({
                     onOpen={() => onOpenSection?.("mcp")}
                   />
                 </div>
-                {/* Одна строка под полем ввода: тонкая иконка и серый текст, без рамки и заливки. «Пройти распаковку» стартует интервью здесь же, в чате. */}
+                {/* Одна строка под полем ввода: тонкая иконка и серый текст, без рамки и заливки. «Обновить память» стартует интервью здесь же, в чате. */}
                 <ul
                   className="flex w-full min-w-0 flex-col items-stretch text-left"
                   aria-label={S.chipsLabel}
@@ -1059,7 +1161,7 @@ export function AssistantChat({
                     </button>
                   </li>
                 </ul>
-                {/* Мягко ведём по порядку: сначала распаковка, потом подложки (1.338). Только пока распаковка не пройдена. */}
+                {/* Мягко ведём по порядку: сначала память, потом подложки (1.338). Только пока память не пройдена. */}
                 {oki && (
                   <p
                     className="w-full min-w-0 px-3 text-left text-[13px] leading-snug text-muted-foreground"
@@ -1148,17 +1250,11 @@ export function AssistantChat({
             {oki && !oki.welcome && !unpack.active && (
               <div className="space-y-2" data-testid="assistant-oki">
                 <div className="flex min-w-0 items-end gap-2">
-                  <img
-                    src={OKI_AVATAR}
-                    alt="OKI"
-                    width={32}
-                    height={32}
-                    className="size-8 shrink-0 rounded-full border border-border object-cover"
-                  />
+                  <OkiFace state="idle" size={32} label="OKI" />
                   <div className={BOT_CARD}>
                     {oki.started
                       ? "Это OKI. Мы не закончили знакомство - осталось пару вопросов, и я соберу твой профиль. Потом - подложки в «Цехе»: на них собираются ролики."
-                      : "Если захочешь, познакомимся: сначала распаковка - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Цехе». Так ролики получаются под тебя."}
+                      : "Если захочешь, познакомимся: сначала память - несколько простых вопросов о тебе и твоих клиентах, потом подложки в «Цехе». Так ролики получаются под тебя."}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-2 pl-10">
@@ -1168,7 +1264,7 @@ export function AssistantChat({
                     data-testid="assistant-oki-start"
                     className="min-h-11 max-w-full cursor-pointer rounded-full bg-foreground px-4 py-2 text-left text-[14px] font-medium text-background transition-opacity hover:opacity-90"
                   >
-                    {oki.started ? "Продолжить распаковку" : "Начать распаковку"}
+                    {oki.started ? "Продолжить заполнение памяти" : "Заполнить память"}
                   </button>
                   <button
                     type="button"
@@ -1284,14 +1380,14 @@ export function AssistantChat({
                 )}
               </div>
             ))}
-            {/* Распаковка в чате: вопросы OKI по одному, ответы в поле ввода ниже. */}
+            {/* Память в чате: вопросы OKI по одному, ответы в поле ввода ниже. */}
             <ChatUnpackFeed
               u={unpack}
               onFillInput={insertLine}
               onOpenSection={onOpenSection}
               onOpenSubscription={() => onOpenSection?.("subscription")}
             />
-            {/* Пока на экране приглашение OKI на распаковку, подсказку «Давай начнём с распаковки» не показываем (1.237). */}
+            {/* Пока на экране приглашение OKI на память, подсказку «Давай начнём с памяти» не показываем (1.237). */}
             {hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
               <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
                 <div className="flex items-start justify-start gap-1">
@@ -1340,7 +1436,7 @@ export function AssistantChat({
                 </div>
               </div>
             )}
-            {/* Мягкое напоминание про подложки: распаковка пройдена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
+            {/* Мягкое напоминание про подложки: память заполнена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
             {!empty && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
               <BackingsNudgeCard
                 onAdd={() => {
@@ -1470,13 +1566,7 @@ function BackingsNudgeCard({ onAdd, onClose }: { onAdd: () => void; onClose: () 
   return (
     <div className="space-y-2" data-testid="assistant-backings-nudge">
       <div className="flex min-w-0 items-end gap-2">
-        <img
-          src={OKI_AVATAR}
-          alt="OKI"
-          width={32}
-          height={32}
-          className="size-8 shrink-0 rounded-full border border-border object-cover"
-        />
+        <OkiFace state="idle" size={32} label="OKI" />
         <div className={cn(bubble, "chat-bot-bubble min-w-0 text-foreground")}>
           {BACKINGS_NUDGE_RU.text}
         </div>

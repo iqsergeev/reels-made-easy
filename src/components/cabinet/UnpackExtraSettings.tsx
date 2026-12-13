@@ -30,9 +30,9 @@ import { useLang } from "@/lib/i18n";
 const RU = {
   title: "Дополнительные данные",
   invite:
-    "У тебя уже есть данные о деле - хуки по ним пишутся как раньше. Пройди распаковку, и OKI соберёт полный профиль. Поправить поля можно в блоке ниже.",
+    "У тебя уже есть данные о деле - хуки по ним пишутся как раньше. Обнови память, и OKI соберёт полный профиль. Поправить поля можно в блоке ниже.",
   leadReview:
-    "Данные, которые уже были заполнены. Их можно поправить здесь, а полный профиль появится после распаковки.",
+    "Данные, которые уже были заполнены. Их можно поправить здесь, а полный профиль появится после памяти.",
   leadExtra:
     "Имя, сайт и как обращаться к зрителям. Это не из интервью - их можно поправить здесь.",
   you: "О тебе",
@@ -69,9 +69,9 @@ const RU = {
 const EN: typeof RU = {
   title: "Extra details",
   invite:
-    "You already have details about your work - hooks still use them. Take the unpacking and OKI will build a full profile. You can edit the fields in the block below.",
+    "You already have details about your work - hooks still use them. Update your memory and OKI will build a full profile. You can edit the fields in the block below.",
   leadReview:
-    "Details you already filled in. You can edit them here, and the full profile will appear after unpacking.",
+    "Details you already filled in. You can edit them here, and the full profile will appear after memory.",
   leadExtra:
     "Name, site and how to address viewers. These do not come from the interview - you can edit them here.",
   you: "About you",

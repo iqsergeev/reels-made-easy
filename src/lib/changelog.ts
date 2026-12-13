@@ -17,11 +17,195 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.431",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI: в пустом чате, как только начинаешь печатать, появляется приветствие-подсказка."],
+      en: ["OKI: in an empty chat a greeting hint appears as soon as you start typing."],
+    },
+  },
+  {
+    version: "1.430",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI без подписки показывает понятную подсказку «Чтобы OKI отвечал, оформи подписку» и кнопку «Оформить подписку»."],
+      en: ["Without a subscription OKI shows a clear hint «To get OKI replies, get a subscription» and a «Get a subscription» button."],
+    },
+  },
+  {
+    version: "1.429",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["Кодовые слова: конструктор открывается после подключения Instagram или Facebook, кнопки аккаунтов больше не вылезают за карточку."],
+      en: ["Code words: the builder opens once you connect Instagram or Facebook, and the account buttons no longer overflow the card."],
+    },
+  },
+  {
+    version: "1.428",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI: несколько чатов. В боковом меню появился список «Твои чаты», а «Новый чат» начинает новый диалог - прежняя переписка сохраняется."],
+      en: ["OKI: multiple chats. The sidebar now has a «Your chats» list, and «New chat» starts a new conversation - your earlier chats are kept."],
+    },
+  },
+  {
+    version: "1.427",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Главная страница не прыгает при прокрутке: шрифт грузится заранее и не подменяется на ходу, блок сборки и блок про OKI рисуются плавно, видео играют только когда до них доехал экран."],
+      en: ["The home page no longer jumps while you scroll: the font loads up front and is not swapped mid-scroll, the assembly and OKI blocks render smoothly, and videos play only when they come near the screen."],
+    },
+  },
+  {
+    version: "1.426",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["MCP-подключение работает на адресе https://xreels.fun/mcp. Если подключаешь xReels через вход в своём ассистенте, действия включены сразу: можно собирать ролики без ручных настроек."],
+      en: ["The MCP connection now works at https://xreels.fun/mcp. When you connect xReels by signing in from your assistant, actions are on right away, so you can build reels with no manual setup."],
+    },
+  },
+  {
+    version: "1.425",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Черновики: если «Подтвердить и собрать» не сработало, причина теперь видна на карточке и в панели черновиков. Если на одну подложку уже был ролик, остальные черновики всё равно уйдут в сборку."],
+      en: ["Drafts: if «Approve and build» doesn't go through, the reason now shows on the card and in the drafts panel. If a backing already has a reel, the other drafts are still sent to build."],
+    },
+  },
+  {
+    version: "1.424",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: в Chrome голосовой ответ снова звучит. Раньше звук мог не запускаться совсем."],
+      en: ["OKI: the voice reply plays again in Chrome. Previously the sound could fail to start at all."],
+    },
+  },
+  {
+    version: "1.423",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: голосовой ответ меньше зависает в Safari. Озвучка стартует сразу, а если звук не пошёл, появляется кнопка «Прослушать». Запись отправляется быстрее и сама повторяется, если сеть подвисла."],
+      en: ["OKI: the voice reply hangs less in Safari. Speech starts right away, and if the sound doesn't start, a «Listen» button appears. Your recording uploads faster and retries by itself if the network stalls."],
+    },
+  },
+  {
+    version: "1.422",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: голосовой разговор быстрее понимает, что ты договорил, в том числе при тихом микрофоне в Safari. Ответ больше не задерживается из-за долгой записи."],
+      en: ["OKI: voice talk detects the end of your phrase faster, including with a quiet microphone in Safari. The reply is no longer delayed by a long recording."],
+    },
+  },
+  {
+    version: "1.421",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: голосовой разговор надёжнее слышит тебя в Safari и на iPhone. Если речь не слышна 5 секунд, OKI подсказывает проверить микрофон, а распознавание ждёт дольше и один раз повторяет запрос."],
+      en: ["OKI: voice talk hears you more reliably in Safari and on iPhone. If no speech is heard for 5 seconds, OKI suggests checking the microphone, and recognition waits longer and retries once."],
+    },
+  },
+  {
+    version: "1.420",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: если голос не распознался или сервер не ответил, в разговоре теперь видно «Голос временно недоступен», а не тишина."],
+      en: ["OKI: if speech wasn't recognised or the server didn't answer, the talk now shows «Voice is temporarily unavailable» instead of silence."],
+    },
+  },
+  {
+    version: "1.419",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: живой разговор стабильнее запускается в Safari и на iPhone. Если голос временно недоступен, OKI честно об этом пишет, а пока готовит ответ - показывает «Обрабатываю…»."],
+      en: ["OKI: live talk starts more reliably in Safari and on iPhone. If the voice is temporarily unavailable, OKI says so, and shows «Processing…» while it prepares a reply."],
+    },
+  },
+  {
+    version: "1.418",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["OKI: «Живой разговор» на подписке - говоришь, и OKI отвечает сразу голосом, его можно перебить. Включается в настройках разговора."],
+      en: ["OKI: «Live talk» on the subscription - speak and OKI answers right away by voice, and you can interrupt. Turn it on in the talk settings."],
+    },
+  },
+  {
+    version: "1.417",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Голос OKI: новый мужской голос по умолчанию, чуть быстрее и живее. Если он недоступен - звучит прежний голос, озвучка не пропадает."],
+      en: ["OKI voice: a new default male voice, a bit faster and livelier. If it is unavailable, the previous voice plays, so voicing never drops."],
+    },
+  },
+  {
+    version: "1.416",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Голос OKI: собственный голос OKI держит связь стабильнее - сервер голоса сам сообщает сайту свой новый адрес."],
+      en: ["OKI voice: OKI's own voice stays connected more reliably - the voice server reports its new address to the site itself."],
+    },
+  },
+  {
+    version: "1.415",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Голос OKI: короткие ответы теперь можно озвучивать новым собственным голосом OKI. Если он не отвечает вовремя - звучит привычный голос, озвучка не пропадает."],
+      en: ["OKI voice: short replies can now be spoken in OKI's new own voice. If it does not answer in time, the usual voice plays, so voicing never drops."],
+    },
+  },
+  {
+    version: "1.414",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Лендинг, блок про автопилот: хуки и подложки теперь летят к машине xReels на одной линии."],
+      en: ["Landing, autopilot block: hooks and backgrounds now fly to the xReels machine along one line."],
+    },
+  },
+  {
+    version: "1.413",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Лендинг на телефоне: бегущая строка с продуктами теперь точно от левого до правого края экрана, без зазоров по бокам."],
+      en: ["Landing on phone: the product ticker now runs exactly from the left to the right edge of the screen, with no gaps at the sides."],
+    },
+  },
+  {
+    version: "1.412",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Главная: всё содержимое первого экрана - заголовок, подзаголовок, переключатель и кнопка «Начать бесплатно» - теперь выровнено по центру на телефоне и на компьютере"],
+      en: ["Home: everything on the first screen - the title, subtitle, toggle and the Start for free button - is now centred on phone and desktop"],
+    },
+  },
+  {
+    version: "1.411",
+    date: "2026-12-11",
+    bullets: {
+      ru: [
+        "Раздел «Распаковка» теперь называется «Память»: что OKI знает о тебе и твоём аккаунте.",
+        "В «Памяти» - портрет из пяти блоков: кто ты, аудитория и её боли, голос, подход и запреты, правила общения. Его можно править в одном поле до 10 000 символов и сохранить.",
+        "OKI использует портрет в каждом ответе, текстом и голосом. Пройти заново можно кнопкой «Пройти заново» в том же разделе.",
+      ],
+      en: [
+        "The Unpacking section is now called Memory: what OKI knows about you and your account.",
+        "Memory holds a five-block portrait: who you are, audience and its pains, voice, approach and taboos, how to talk. Edit it in one field of up to 10,000 characters and save.",
+        "OKI uses the portrait in every answer, text and voice. You can start over with the Start over button in the same section.",
+      ],
+    },
+  },
+  {
+    version: "1.410",
+    date: "2026-12-11",
+    bullets: {
+      ru: ["Лендинг, блок про автопилот: хуки и подложки теперь видны на всём пути до машины xReels, а не только в щелях между плитками.", "Лендинг на телефоне: бегущая строка с продуктами доходит до правого края экрана."],
+      en: ["Landing, autopilot block: hooks and backgrounds are now visible along the whole path to the xReels machine, not only in the gaps between tiles.", "Landing on phone: the product ticker now reaches the right edge of the screen."],
+    },
+  },
+  {
     version: "1.409",
     date: "2026-12-11",
     bullets: {
-      ru: ["Обновили оферту и политику конфиденциальности: везде указан адрес xreels.fun, добавлены разделы про акцепт, возвраты, форс-мажор, претензии и споры, согласие на обработку данных и твои права."],
-      en: ["We updated the terms of service and the privacy policy: the xreels.fun address everywhere, new sections on acceptance, refunds, force majeure, claims and disputes, consent to data processing and your rights."],
+      ru: ["OKI теперь живой: белый круг с глазами, которые смотрят по сторонам и моргают, а когда OKI слушает или думает - круг перетекает в три точки с бегущей волной"],
+      en: ["OKI is alive now: a white face with eyes that look around and blink; while OKI listens or thinks the face melts into three dots with a travelling wave"],
     },
   },
   {

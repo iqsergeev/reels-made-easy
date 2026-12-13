@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/lib/i18n";
-import { OKI_AVATAR } from "@/lib/author-unpack";
+import { OkiFace } from "./OkiFace";
 import {
   addOkiFeedbackDetails,
   getOkiFeedbackEligibility,
@@ -164,13 +164,7 @@ export function OkiFeedbackCard({
       data-point={point}
     >
       <div className="flex min-w-0 items-end gap-2">
-        <img
-          src={OKI_AVATAR}
-          alt="OKI"
-          width={32}
-          height={32}
-          className="size-8 shrink-0 rounded-full border border-border object-cover"
-        />
+        <OkiFace state="idle" size={32} label="OKI" />
         <div
           className={cn(
             bubble,

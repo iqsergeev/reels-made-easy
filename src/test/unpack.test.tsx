@@ -102,8 +102,8 @@ afterEach(() => {
 
 const NO_FULL = { unpack_answers: null, unpack_profile: null, unpack_completed_at: null };
 
-describe("express unpacking is enough to build, the full one is optional", () => {
-  it("blocks only when there is not even the express unpacking (and the data was read)", () => {
+describe("quick memory is enough to build, the full one is optional", () => {
+  it("blocks only when there is not even the quick memory (and the data was read)", () => {
     expect(unpackBlocks(null)).toBe(false);
     expect(unpackBlocks({ available: false, express: false, done: false, paid: false })).toBe(
       false,
@@ -113,7 +113,7 @@ describe("express unpacking is enough to build, the full one is optional", () =>
     expect(unpackBlocks({ available: true, express: false, done: false, paid: true })).toBe(true);
   });
 
-  it("express is read from existing data: finished chat, direction + hooks, old builds or the full unpacking", () => {
+  it("express is read from existing data: finished chat, direction + hooks, old builds or the full memory", () => {
     expect(expressDone({})).toBe(false);
     expect(expressDone({ chatCompletedAt: "2026-11-20T10:00:00Z" })).toBe(true);
     expect(expressDone({ batches: 3 })).toBe(true);
@@ -128,7 +128,7 @@ describe("express unpacking is enough to build, the full one is optional", () =>
     ).toBe(false);
   });
 
-  it("full unpacking counts as done only with a confirmation and a usable profile", () => {
+  it("full memory counts as done only with a confirmation and a usable profile", () => {
     expect(unpackDone({ unpack_completed_at: null, unpack_profile: PROFILE })).toBe(false);
     expect(
       unpackDone({ unpack_completed_at: "2026-11-28", unpack_profile: { summary: "x" } }),
@@ -136,13 +136,13 @@ describe("express unpacking is enough to build, the full one is optional", () =>
     expect(unpackDone({ unpack_completed_at: "2026-11-28", unpack_profile: PROFILE })).toBe(true);
   });
 
-  it("server gate: a brand-new person without any unpacking is not blocked (onboarding removed in 1.169)", async () => {
+  it("server gate: a brand-new person without any memory is not blocked (onboarding removed in 1.169)", async () => {
     profileRow = { ...NO_FULL };
     await expect(requireUnpack("u1")).resolves.toBeNull();
     await expect(requireCabinet("u1")).resolves.toBeNull();
   });
 
-  it("server gate: passes right after the express unpacking in the chat (no full unpacking needed)", async () => {
+  it("server gate: passes right after the quick memory in the chat (no full memory needed)", async () => {
     profileRow = { ...NO_FULL };
     chatRow = { completed_at: "2026-11-20T10:00:00Z", state: {} };
     await expect(requireUnpack("u1")).resolves.toBeNull();
@@ -154,7 +154,7 @@ describe("express unpacking is enough to build, the full one is optional", () =>
     await expect(requireUnpack("u1")).resolves.toBeNull();
   });
 
-  it("server gate: passes after the full unpacking", async () => {
+  it("server gate: passes after the full memory", async () => {
     profileRow = {
       ...NO_FULL,
       unpack_profile: PROFILE,
@@ -194,7 +194,7 @@ describe("express unpacking is enough to build, the full one is optional", () =>
 });
 
 describe("hooks are personal and do not repeat", () => {
-  it("prompts carry pains, audience language, difference and tone; no generic templates with unpacking", () => {
+  it("prompts carry pains, audience language, difference and tone; no generic templates with memory", () => {
     const input = briefHooksInput(
       {
         niche: "realty",
@@ -230,7 +230,7 @@ describe("hooks are personal and do not repeat", () => {
     expect(plain).toContain(NICHE_HOOKS.realty.ru[0]!);
   });
 
-  it("scenario prompt uses the unpacking and the hook history", () => {
+  it("scenario prompt uses the memory and the hook history", () => {
     const text = scenarioPrompt(
       {
         niche: "realty",
@@ -245,7 +245,7 @@ describe("hooks are personal and do not repeat", () => {
       "семья",
       [],
     );
-    expect(text).toMatch(/Полная распаковка автора/);
+    expect(text).toMatch(/Полная память автора/);
     expect(text).toMatch(/Был такой хук/);
   });
 
@@ -259,7 +259,7 @@ describe("hooks are personal and do not repeat", () => {
     expect(out).toEqual(["Новый хук", "Запас 1", "Запас 2"]);
   });
 
-  it("prompt block is empty without unpacking", () => {
+  it("prompt block is empty without memory", () => {
     expect(unpackPromptBlock(null)).toBe("");
   });
 });
@@ -276,7 +276,7 @@ const baseState: UnpackState = {
   completedAt: null,
 };
 
-describe("unpacking screen", () => {
+describe("memory screen", () => {
   it("walks the steps: Next is disabled until the required answers are filled", () => {
     const onAnalyze = vi.fn();
     wrap(
@@ -288,7 +288,7 @@ describe("unpacking screen", () => {
         onConfirm={vi.fn()}
       />,
     );
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная распаковка");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная память");
     expect(screen.getByText("Шаг 1 из 5")).toBeInTheDocument();
     const next = screen.getByTestId("unpack-next");
     expect(next).toBeDisabled();
@@ -319,12 +319,12 @@ describe("unpacking screen", () => {
     expect(onConfirm).toHaveBeenCalled();
   });
 
-  it("free user on the full unpacking sees the subscription offer with a way to «Подписка»", () => {
+  it("free user on the full memory sees the subscription offer with a way to «Подписка»", () => {
     const onSubscribe = vi.fn();
     wrap(<UnpackPaywall onSubscribe={onSubscribe} />);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная распаковка");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Полная память");
     expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
-      "Полная распаковка - с подпиской",
+      "Полная память - с подпиской",
     );
     expect(screen.getByTestId("unpack-paywall")).toHaveTextContent(
       /хуки подбираются по направлению/,
@@ -334,7 +334,7 @@ describe("unpacking screen", () => {
     expect(onSubscribe).toHaveBeenCalled();
   });
 
-  it("banner and the blocked-build card lead to the express unpacking", () => {
+  it("banner and the blocked-build card lead to the quick memory", () => {
     const open = vi.fn();
     wrap(
       <>
@@ -342,9 +342,9 @@ describe("unpacking screen", () => {
         <UnpackGateCard onOpen={open} />
       </>,
     );
-    expect(screen.getByTestId("unpack-banner")).toHaveTextContent("Сделай распаковку");
+    expect(screen.getByTestId("unpack-banner")).toHaveTextContent("Заполни память");
     expect(screen.getByTestId("unpack-banner")).toHaveTextContent(/Автопилот публикации продолжает работать/);
-    expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала экспресс-распаковка");
+    expect(screen.getByTestId("unpack-gate")).toHaveTextContent("Сначала быстрая память");
     fireEvent.click(screen.getByTestId("unpack-banner-cta"));
     fireEvent.click(screen.getByTestId("unpack-gate-cta"));
     expect(open).toHaveBeenCalledTimes(2);

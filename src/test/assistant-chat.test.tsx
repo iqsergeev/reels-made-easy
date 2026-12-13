@@ -48,13 +48,13 @@ function wrap(props: Partial<React.ComponentProps<typeof AssistantChat>> = {}) {
 }
 
 describe("«Чат» - помощник без онбординга (1.169)", () => {
-  it("пустой чат: приветствие, частые вопросы и поле ввода, без шагов распаковки", async () => {
+  it("пустой чат: приветствие, частые вопросы и поле ввода, без шагов памяти", async () => {
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     // Стартовый экран: заголовок OKI, подзаголовок, поле с примерами и одна строка «Пройти распаковку» вместо других кнопок.
     expect(screen.getByTestId("assistant-start").textContent).toContain("OKI");
     expect(screen.getByTestId("assistant-start-subtitle").textContent).toBe("контент-ассистент");
-    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Пройти распаковку");
+    expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Обновить память");
     expect(screen.queryByTestId("assistant-start-video")).toBeNull();
     expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(1);
     expect(screen.getByTestId("assistant-input")).toBeTruthy();
@@ -104,7 +104,7 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(all).not.toMatch(/[—–]|\bвы\b|\bвам\b|\bваш|\d+\s*ролик/i);
   });
 
-  it("на «Хай» помощник здоровается и предлагает Цех, без гейта по распаковке", async () => {
+  it("на «Хай» помощник здоровается и предлагает Цех, без гейта по памяти", async () => {
     ask.mockResolvedValue({
       ok: true,
       intent: "help",
@@ -117,11 +117,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const feed = screen.getByTestId("assistant-feed").textContent ?? "";
     expect(feed).not.toContain("Спрашивай что угодно про платформу - подскажу, где что находится и что делать дальше. Начни");
     expect(feed).toContain("Цех");
-    expect(feed).not.toMatch(/сначала сделай распаковку|потом отвечу на всё/i);
+    expect(feed).not.toMatch(/сначала заполни память|потом отвечу на всё/i);
     expect(feed).not.toMatch(/[—–]/);
   });
 
-  it("приветствие и запасной ответ: распаковка по желанию, раздел называется «Распаковка»", () => {
+  it("приветствие и запасной ответ: память по желанию, раздел называется «Память»", () => {
     expect(isGreeting("Хай")).toBe(true);
     expect(isGreeting("Привет!")).toBe(true);
     expect(isGreeting("Как собрать ролик?")).toBe(false);
@@ -131,12 +131,12 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(hi).toContain("(cabinet:studio)");
     // Распаковка в приветствии - только в части вариантов и всегда по желанию, без гейта.
     if (hi.includes("аспаковк")) expect(hi).toMatch(/по желанию|в любой момент/);
-    expect(hi).not.toMatch(/сначала сделай распаковку|потом отвечу|направление/i);
-    expect(looksLikeUnpackGate("Сначала сделай распаковку - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
+    expect(hi).not.toMatch(/сначала заполни память|потом отвечу|направление/i);
+    expect(looksLikeUnpackGate("Сначала заполни память - потом отвечу на всё остальное. Какое у тебя направление?")).toBe(true);
     expect(looksLikeUnpackGate("Начни с Цеха: загрузи видео.")).toBe(false);
     const rewritten = rewriteDirectionToNiche("Какое у тебя направление? Открой раздел «Направление».");
     expect(rewritten).toContain("ниша");
-    expect(rewritten).toContain("«Распаковка»");
+    expect(rewritten).toContain("«Память»");
     expect(fallbackHelpText("Хай")).toMatch(/\(cabinet:(studio|unpack)\)/);
   });
 
@@ -147,11 +147,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(cab).not.toContain("<OnboardingChat");
     expect(cab).not.toContain("<UnpackGateCard");
     expect(cab).not.toContain("<UnpackBanner");
-    const chat = cab.indexOf('id: "chat"');
+    // Пункта «Чат» в боковом меню больше нет.
+    expect(cab).not.toContain('id: "chat"');
     const studio = cab.indexOf('id: "studio"');
     const library = cab.indexOf('id: "content"');
-    expect(chat).toBeGreaterThan(-1);
-    expect(chat).toBeLessThan(studio);
+    expect(studio).toBeGreaterThan(-1);
     expect(studio).toBeLessThan(library);
     expect(cab).toContain("group: t.nav.production");
   });
@@ -267,10 +267,10 @@ describe("стартовый экран чата", () => {
   });
 
   it("отказ по тарифу в ответе - карточка тарифа вместо текста ошибки", async () => {
-    ask.mockResolvedValue({ ok: false, error: "Полная распаковка доступна с подпиской. Оформи её." });
+    ask.mockResolvedValue({ ok: false, error: "Полная память доступна с подпиской. Оформи её." });
     const onOpenSection = vi.fn();
     wrap({ initialTurns: [], onOpenSection });
-    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "начнём распаковку" } });
+    fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "начнём память" } });
     fireEvent.click(screen.getByTestId("assistant-send"));
     fireEvent.click(await screen.findByTestId("plan-limit-pay"));
     expect(onOpenSection).toHaveBeenCalledWith("subscription");

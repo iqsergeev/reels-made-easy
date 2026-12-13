@@ -153,8 +153,8 @@ const GENERATE_ERROR = "Не получилось написать сценар�
 
 function unpackScenarioError(lang: "ru" | "en"): string {
   return lang === "en"
-    ? "Go through Unpacking first - then the story texts will match your direction."
-    : "Сначала пройди «Распаковку» - тогда сценарные тексты подстроятся под твоё направление.";
+    ? "Go through Memory first - then the story texts will match your direction."
+    : "Сначала пройди «Память» - тогда сценарные тексты подстроятся под твоё направление.";
 }
 
 /** «Сделать сценарные ролики»: на каждую подложку - 3 абзаца по образцам и описание. */

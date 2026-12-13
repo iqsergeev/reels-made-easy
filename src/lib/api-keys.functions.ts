@@ -56,7 +56,7 @@ export async function insertApiKeyFor(
   db: unknown,
   userId: string,
   name: string,
-  opts: { scopes?: McpScopes; expiresInDays?: number | null } = {},
+  opts: { scopes?: McpScopes; expiresInDays?: number | null; actionsEnabled?: boolean } = {},
 ): Promise<{ ok: true; key: string; item: ApiKeyItem } | { ok: false; error: string }> {
   const scopes = opts.scopes ?? defaultScopes();
   if (!hasAnyScope(scopes)) return { ok: false, error: "Включи хотя бы один раздел: чтение или запись." };
@@ -77,8 +77,9 @@ export async function insertApiKeyFor(
       key_hash: await hashApiKey(key),
       scopes,
       expires_at: expiryIso(opts.expiresInDays ?? null),
-      // Новый ключ: действия выключены, включаются переключателем в списке.
-      actions_enabled: false,
+      // Ключ из кабинета: действия выключены, включаются переключателем в списке.
+      // Ключ из входа через OAuth создаётся с включёнными действиями (mcp-oauth.functions).
+      actions_enabled: opts.actionsEnabled === true,
     })
     .select(COLUMNS)
     .single();

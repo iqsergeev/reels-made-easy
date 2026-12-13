@@ -10,7 +10,7 @@ export type McpAccess = { read: boolean; write: boolean };
 export type McpScopes = Record<McpArea, McpAccess>;
 
 export const MCP_AREA_LABEL: Record<McpArea, { ru: string; en: string }> = {
-  profile: { ru: "Профиль и распаковка", en: "Profile and unpacking" },
+  profile: { ru: "Профиль и память", en: "Profile and memory" },
   niche: { ru: "Ниша", en: "Niche" },
   workshop: { ru: "Цех и сценарии", en: "Workshop and scripts" },
   content: { ru: "Мой контент", en: "My content" },
@@ -22,6 +22,14 @@ export const MCP_AREA_LABEL: Record<McpArea, { ru: string; en: string }> = {
 /** По умолчанию в окне создания: чтение везде, запись выключена. */
 export function defaultScopes(): McpScopes {
   return Object.fromEntries(MCP_AREAS.map((a) => [a, { read: true, write: false }])) as McpScopes;
+}
+
+/**
+ * Ключ, созданный при входе через OAuth (Claude, ChatGPT, Grok): чтение везде и запись в «Цех и сценарии»,
+ * чтобы новый человек сразу собирал ролики и хуки. Генерация медиа и публикации остаются без записи.
+ */
+export function oauthScopes(): McpScopes {
+  return { ...defaultScopes(), workshop: { read: true, write: true } };
 }
 
 export function fullScopes(): McpScopes {

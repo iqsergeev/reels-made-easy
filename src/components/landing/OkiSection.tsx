@@ -1,5 +1,37 @@
+import { useEffect, useRef, useState } from "react";
 import { OKI_SCENE } from "@/lib/author-unpack";
 import { useContent } from "@/lib/landing-content";
+import { cn } from "@/lib/utils";
+
+/**
+ * Картинка сцены: место под неё занято размерами, а если файл ещё не загрузился,
+ * она плавно проявляется, а не выскакивает рывком посреди прокрутки.
+ * Слой вынесен на видеокарту (translateZ), иначе Safari заново рисует маску при каждом кадре прокрутки.
+ */
+function OkiSceneImage({ className }: { className: string }) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    if (ref.current && !ref.current.complete) setPending(true);
+  }, []);
+  return (
+    <img
+      ref={ref}
+      src={OKI_SCENE}
+      alt=""
+      width={683}
+      height={1151}
+      decoding="async"
+      onLoad={() => setPending(false)}
+      onError={() => setPending(false)}
+      className={cn(
+        "transition-opacity duration-500 ease-out [backface-visibility:hidden] [transform:translateZ(0)] motion-reduce:transition-none",
+        pending ? "opacity-0" : "opacity-100",
+        className,
+      )}
+    />
+  );
+}
 
 /**
  * Блок про OKI на главной: помощник во всех разделах, голос в «Чате» и «Распаковке»,
@@ -23,13 +55,7 @@ export function OkiSection() {
         aria-hidden="true"
         data-landing-loan="bg"
       >
-        <img
-          src={OKI_SCENE}
-          alt=""
-          width={683}
-          height={1151}
-          className="oki-scene-desktop h-full w-full object-cover object-[48%_40%]"
-        />
+        <OkiSceneImage className="oki-scene-desktop h-full w-full object-cover object-[48%_40%]" />
       </div>
 
       <div className="relative z-10 mx-auto max-w-6xl px-5 py-16">
@@ -42,13 +68,7 @@ export function OkiSection() {
                 aspect so the mascot (head, headphones, hand, play card) stays
                 fully visible; lead and cards start below. */}
             <div className="relative -mx-5 mt-5 md:hidden" aria-hidden="true">
-              <img
-                src={OKI_SCENE}
-                alt=""
-                width={683}
-                height={1151}
-                className="oki-scene-mobile block aspect-[2/3] h-auto w-full object-cover object-[center_top]"
-              />
+              <OkiSceneImage className="oki-scene-mobile block aspect-[2/3] h-auto w-full object-cover object-[center_top]" />
             </div>
 
             <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:mt-4 sm:text-lg">
@@ -58,7 +78,7 @@ export function OkiSection() {
               {c.okiItems.map((item) => (
                 <li
                   key={item.t}
-                  className="rounded-3xl border border-border/70 bg-background/80 p-5 shadow-card backdrop-blur-md sm:p-6"
+                  className="rounded-3xl border border-border/70 bg-background/90 p-5 shadow-card sm:p-6"
                 >
                   <h3 className="text-lg font-semibold tracking-tight">{item.t}</h3>
                   <p className="mt-2 text-muted-foreground">{item.d}</p>
@@ -69,7 +89,7 @@ export function OkiSection() {
               {c.okiSections.map((name) => (
                 <li
                   key={name}
-                  className="rounded-full border border-border/70 bg-background/80 px-3 py-1 text-sm text-muted-foreground backdrop-blur-md"
+                  className="rounded-full border border-border/70 bg-background/90 px-3 py-1 text-sm text-muted-foreground"
                 >
                   {name}
                 </li>

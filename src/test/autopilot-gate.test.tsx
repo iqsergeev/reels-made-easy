@@ -60,7 +60,7 @@ describe("условия открытия автопилота", () => {
     expect(unlockedFromFacts({ batches: 0, readyBatches: 0, demoUsed: 0, paid: false })).toBe(false);
   });
 
-  it("без экспресс-распаковки закрыт, даже если оплата есть", () => {
+  it("без быстрой памяти закрыт, даже если оплата есть", () => {
     expect(unlockedFromFacts({ batches: 0, readyBatches: 0, demoUsed: 0, paid: true })).toBe(false);
     expect(autopilotConditions({ batches: 0, readyBatches: 0, demoUsed: 0, paid: true }).express).toBe(false);
   });
@@ -74,7 +74,7 @@ describe("условия открытия автопилота", () => {
     expect(autopilotConditions({ ...ALL, demoUsed: 2 }).paymentStage).toBe(false);
   });
 
-  it("экспресс засчитывается по подтверждённому направлению и хукам или полной распаковке", () => {
+  it("экспресс засчитывается по подтверждённому направлению и хукам или полной памяти", () => {
     const chatState = { direction: { confirmed: true }, results: { hooks: ["a"] } };
     expect(autopilotConditions({ batches: 0, readyBatches: 0, demoUsed: 0, paid: false, chatState }).express).toBe(true);
     expect(autopilotConditions({ batches: 0, readyBatches: 0, demoUsed: 0, paid: false, fullUnpack: true }).express).toBe(true);
