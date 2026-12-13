@@ -19,6 +19,7 @@ import {
   Mic,
   MicOff,
   Phone,
+  Play,
   Ellipsis,
   Plus,
   Settings,
@@ -39,7 +40,10 @@ import { okiStartSfxRemainingMs } from "@/lib/oki-sfx";
 import {
   cancelOkiVoice,
   getOkiAudioElement,
+  getOkiPlayPending,
   getOkiVoiceEpoch,
+  playPendingOkiSpeech,
+  subscribeOkiPlayPending,
   readAutoplay,
   readVoiceAutoplay,
   stopOkiSpeech,
@@ -52,7 +56,9 @@ import {
   unlockOkiAudio,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
-import { reportOkiVoiceIssue, transcribeOkiSpeech } from "@/lib/oki-voice.functions";
+import { reportOkiVoiceIssue } from "@/lib/oki-voice.functions";
+import { newSttRequestId, transcribeOkiAudio } from "@/lib/oki-stt-client";
+import { installOkiLatencyReporter } from "@/lib/oki-latency-report";
 import { createVadCalibration, vadSample, vadThreshold, type VadCalibration } from "@/lib/oki-voice-vad";
 import { transcribeWithRetry } from "@/lib/oki-stt-retry";
 import {
@@ -89,7 +95,7 @@ import { OkiFace } from "./OkiFace";
 import { OKI_LIVE_OPEN_EVENT, OkiLiveTalk } from "./OkiLiveTalk";
 import { getOkiLiveAccess } from "@/lib/oki-live.functions";
 import { cn } from "@/lib/utils";
-import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
+import { okiLatencyExtra, okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
 const WAVE_BARS = 22;
 /** Пауза после речи, по которой считаем, что человек договорил (дольше, чтобы не рубить фразу на вдохе). */
@@ -286,19 +292,6 @@ function TranscriptList({
   );
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const s = String(reader.result ?? "");
-      const i = s.indexOf(",");
-      resolve(i >= 0 ? s.slice(i + 1) : s);
-    };
-    reader.onerror = () => reject(new Error("read"));
-    reader.readAsDataURL(blob);
-  });
-}
-
 function useVoiceCallEngine() {
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -451,15 +444,23 @@ function useVoiceCallEngine() {
       return;
     }
     try {
-      const b64 = await blobToBase64(blob);
+      // 1.423: запись уходит бинарным телом (без base64); один номер запроса на реплику, повтор после обрыва не дублирует работу.
       okiLatencyMark("audio_encoded");
+      const reqId = newSttRequestId();
+      let sttAttempts = 0;
       const res = await transcribeWithRetry(
-        (signal) => transcribeOkiSpeech({ data: { audio: b64, mime: blob.type || "audio/webm" }, signal }),
+        (signal, attempt) => {
+          sttAttempts = attempt;
+          okiLatencyMark("stt_sent");
+          return transcribeOkiAudio(blob, reqId, signal);
+        },
         {
           isCancelled: hungUp,
           onRetry: (r) => reportVoiceIssue("stt_retry", { detail: r.reason, bytes: blob.size, mime: blob.type }),
         },
       );
+      okiLatencyExtra("stt_attempts", sttAttempts);
+      okiLatencyExtra("audio_kb", blob.size / 1024);
       if (!res.ok) reportVoiceIssue("stt_failed", { detail: res.error.slice(0, 20), bytes: blob.size, mime: blob.type });
       if (hungUp()) {
         clearRecordingTurn();
@@ -1084,6 +1085,12 @@ function CallBarInner({ docked }: { docked: boolean }) {
   const session = useSession();
   const [voiceNotice, setVoiceNotice] = useState<OkiVoiceNotice>(getOkiVoiceNotice());
   useEffect(() => subscribeOkiVoiceNotice(setVoiceNotice), []);
+  // 1.423: ответ готов, но звук не пошёл за ~4 с - показываем «Прослушать».
+  const listenPending = useSyncExternalStore(
+    subscribeOkiPlayPending,
+    () => getOkiPlayPending() !== null,
+    () => false,
+  );
   const reduce = usePrefersReducedMotion();
   const { hangup, toggleMic } = useVoiceCallEngine();
   const [levels, setLevels] = useState(() => seedLevels(0));
@@ -1284,6 +1291,19 @@ function CallBarInner({ docked }: { docked: boolean }) {
               <HangupWithTip label={t.hangup} onClick={requestHangup} />
             </div>
           </div>
+          {listenPending && !leaving && (
+            <div className="flex shrink-0 justify-center px-3 pb-3" data-testid="oki-voice-listen-row">
+              <button
+                type="button"
+                data-testid="oki-voice-listen"
+                onClick={() => void playPendingOkiSpeech()}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[14px] font-medium text-black outline-none transition-colors hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <Play className="size-4 fill-current" aria-hidden="true" />
+                {t.listen}
+              </button>
+            </div>
+          )}
           {session.transcriptOpen && !leaving && (
             <TranscriptList turns={session.turns} recordingLabel={t.recording} />
           )}
@@ -1380,6 +1400,10 @@ export function OkiVoiceBar() {
     };
   }, []);
   // ?okiPanelPreview=1 - только для скриншотов трёх состояний панели без микрофона и сервера голоса.
+  // 1.423: тайминги реплик уходят на сервер (только числа). Подключаем один раз.
+  useEffect(() => {
+    if (active) installOkiLatencyReporter();
+  }, [active]);
   useEffect(() => {
     if (!active) return;
     const q = new URLSearchParams(window.location.search).get("okiPanelPreview");

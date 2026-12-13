@@ -175,6 +175,32 @@ export function visibleDrafts(drafts: readonly WorkshopDraft[], nowMs: number): 
   );
 }
 
+/** Почему сервер не принял «Подтвердить и собрать» (идёт в лог и в ответ, чтобы отказ не был тихим). */
+export type WorkshopBuildReason =
+  | "unpack_required"
+  | "payment_required"
+  | "hooks_limit"
+  | "nothing_to_build"
+  | "claim_failed"
+  | "queue_refused";
+
+/** Бесплатный тариф: на подложку один ролик. Какие заготовки из набора упрутся в это правило. */
+export function splitReusedBackings(
+  drafts: readonly { id: string; path: string }[],
+  usedPaths: Iterable<string>,
+): { allowed: string[]; reused: string[] } {
+  const used = new Set(usedPaths);
+  const seen = new Set<string>();
+  const allowed: string[] = [];
+  const reused: string[] = [];
+  for (const d of drafts) {
+    if (used.has(d.path) || seen.has(d.path)) reused.push(d.id);
+    else allowed.push(d.id);
+    seen.add(d.path);
+  }
+  return { allowed, reused };
+}
+
 /** Режем список id на сборки по WORKSHOP_BUILD_CHUNK. */
 export function buildChunks<T>(items: readonly T[], size: number = WORKSHOP_BUILD_CHUNK): T[][] {
   const out: T[][] = [];

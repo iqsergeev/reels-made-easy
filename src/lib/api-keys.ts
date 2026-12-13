@@ -4,12 +4,17 @@
  * Чистые функции: работают и в браузере, и в воркере (Web Crypto).
  */
 
+/**
+ * Рабочий домен MCP-коннектора: из него выводятся адрес сервера, OAuth (issuer, эндпоинты, resource)
+ * и ссылки в подсказках. Прежний xreels.one для коннектора не используем (домен не отвечает).
+ */
+export const MCP_ORIGIN = "https://xreels.fun";
 /** Адрес MCP-сервера (Streamable HTTP). Поддомен не используем: путь на основном домене. */
-export const MCP_SERVER_URL = "https://xreels.one/mcp";
+export const MCP_SERVER_URL = `${MCP_ORIGIN}/mcp`;
 /** Страница тарифа: блок оплаты в «Социальных сетях». */
-export const PLANS_URL = "https://xreels.one/cabinet?section=socials#subscription-plan";
-export const UNPACK_URL = "https://xreels.one/cabinet?section=unpack";
-export const MCP_SECTION_URL = "https://xreels.one/cabinet?section=mcp";
+export const PLANS_URL = `${MCP_ORIGIN}/cabinet?section=socials#subscription-plan`;
+export const UNPACK_URL = `${MCP_ORIGIN}/cabinet?section=unpack`;
+export const MCP_SECTION_URL = `${MCP_ORIGIN}/cabinet?section=mcp`;
 
 export const API_KEY_PREFIX = "xr_";
 /** Сколько символов ключа показываем в списке (вместе с xr_). */
