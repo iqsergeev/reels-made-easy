@@ -227,6 +227,7 @@ import {
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
+import type { CapabilityRoute } from "@/lib/capabilities";
 import { ProductionEditor, ProductionFlowHeader, ProductionStart, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
@@ -2152,6 +2153,20 @@ function CabinetPage() {
 
 
 
+  /** Карточки «Возможностей» под чатом: редактор вида в «Моём контенте» или экран модуля. Генерацию не запускают. */
+  const openCapability = (route: CapabilityRoute) => {
+    if (route.type === "kind") {
+      openProduction();
+      setProductionView(route.kind);
+    } else if (route.type === "module") {
+      const q = new URLSearchParams(window.location.search);
+      q.set("module", route.module);
+      window.history.replaceState(window.history.state, "", window.location.pathname + "?" + q.toString());
+      openModulesSection();
+    }
+    window.scrollTo({ top: 0 });
+  };
+
   /** Экран подписки («Аккаунт» → «Оплата и подписка»): тот же элемент и в разделе, и поверх «Чата». */
   const renderProfileSettings = () => (
     <Suspense fallback={<SectionLoading />}><ProfileSettings
@@ -3517,6 +3532,7 @@ function CabinetPage() {
                         <Suspense fallback={<SectionLoading />}><AssistantChat
                           onReady={onChatReady}
                           onOpenSection={openChatSection}
+                          onOpenCapability={openCapability}
                           onPickSubscription={openSubscriptionOverlay}
                           onOpenCalendarDay={openCalendarDay}
                           plan={plan === "active" ? "active" : "demo"}

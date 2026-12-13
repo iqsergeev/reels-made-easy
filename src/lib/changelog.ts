@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.449",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["Под чатом на главном экране появился блок «Возможности xReels»: пролистай вниз и выбери, что делать - видео, картинки, карусели, аватар или голос."],
+      en: ["A «xReels capabilities» block appeared under the chat on the home screen: scroll down and pick what to do - video, images, carousels, avatar or voice."],
+    },
+  },
+  {
     version: "1.448",
     date: "2026-12-13",
     bullets: {

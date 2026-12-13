@@ -97,6 +97,8 @@ import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
 import { DiscountBadge, useDiscountActive } from "./PriceTag";
 import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
+import { CapabilitiesBlock } from "./CapabilitiesBlock";
+import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 
 
@@ -263,6 +265,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 
 export function AssistantChat({
   onOpenSection,
+  onOpenCapability,
   onPickSubscription,
   onOpenCalendarDay,
   onReady,
@@ -273,6 +276,8 @@ export function AssistantChat({
   podlozhkaApi,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
+  /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
+  onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
   onPickSubscription?: (() => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -1257,6 +1262,19 @@ export function AssistantChat({
                 )}
               </section>
             </div>
+          )}
+          {/* «Возможности xReels»: под стартовым экраном, в той же прокрутке - чат уходит вверх, когда листаешь вниз. Только на русском: английских текстов пока нет. */}
+          {empty && !booting && lang !== "en" && (
+            <CapabilitiesBlock
+              onOpen={(route) => {
+                if (route.type === "oki") {
+                  const feed = feedRef.current;
+                  feed?.scrollTo({ top: 0, behavior: "smooth" });
+                  feed?.querySelector<HTMLTextAreaElement>('[data-testid="assistant-input"]')?.focus({ preventScroll: true });
+                } else if (route.type === "section") onOpenSection?.(route.id);
+                else onOpenCapability?.(route);
+              }}
+            />
           )}
           <div
             className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}
