@@ -53,7 +53,8 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     // Стартовый экран: заголовок OKI, подзаголовок, поле с примерами и одна строка «Пройти распаковку» вместо других кнопок.
     expect(screen.getByTestId("assistant-start").textContent).toContain("OKI");
-    expect(screen.getByTestId("assistant-start-subtitle").textContent).toBe("контент-ассистент");
+    // Подпись «контент-ассистент» под логотипом OKI убрана (правка владельца в PR #578).
+    expect(screen.queryByTestId("assistant-start-subtitle")).toBeNull();
     expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Обновить память");
     expect(screen.queryByTestId("assistant-start-video")).toBeNull();
     expect(screen.getByTestId("assistant-start-chips").querySelectorAll("button").length).toBe(1);
