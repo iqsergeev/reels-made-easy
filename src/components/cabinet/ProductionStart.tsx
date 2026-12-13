@@ -12,6 +12,7 @@ import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
+import { WhatCreateIcon, useWhatCreateIconVariant } from "./WhatCreateIcons";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
 export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carousels"] as const;
@@ -141,8 +142,9 @@ export function ProductionKindsGrid({
   const t = useT();
   const c = t.myContent;
   const p = t.workshopProducts;
+  const iconVar = useWhatCreateIconVariant();
   return (
-    <section className="mt-5 min-w-0 max-lg:mt-3" aria-labelledby="production-kinds-title" data-testid="production-kinds">
+    <section className="mt-5 min-w-0 max-lg:mt-3" aria-labelledby="production-kinds-title" data-testid="production-kinds" data-wcicons={iconVar ?? undefined}>
       <h2 id="production-kinds-title" className="text-[18px] font-bold leading-tight lg:text-[22px]">
         {c.createTitle}
       </h2>
@@ -169,9 +171,11 @@ export function ProductionKindsGrid({
                   wide ? "flex-row items-center max-lg:gap-3 lg:flex-col lg:items-stretch" : "flex-col",
                 )}
               >
+                {iconVar && <WhatCreateIcon kind={kind} variant={iconVar} />}
                 <span
                   className={cn(
                     "relative block shrink-0 overflow-hidden rounded-xl bg-muted",
+                    iconVar && "max-lg:hidden",
                     wide ? "h-[60px] w-[84px] lg:h-auto lg:w-full lg:aspect-square" : "h-[64px] w-full lg:h-auto lg:aspect-square",
                   )}
                 >
@@ -185,10 +189,10 @@ export function ProductionKindsGrid({
                 </span>
                 <span className="block min-w-0 px-0.5 pb-0.5">
                   <span className="flex min-w-0 items-start gap-1.5 text-[13px] font-semibold leading-tight lg:text-[14px]">
-                    <Icon className="mt-px size-3.5 shrink-0 lg:size-4" aria-hidden="true" />
+                    <Icon className={cn("mt-px size-3.5 shrink-0 lg:size-4", iconVar && "max-lg:hidden")} aria-hidden="true" />
                     <span className="min-w-0">{info.title}</span>
-                    {wide && !open && (
-                      <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold lg:hidden">
+                    {(wide || iconVar) && !open && (
+                      <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold lg:hidden", !wide && !iconVar && "max-lg:hidden")}>
                         <Lock className="size-2.5" aria-hidden="true" />
                         {c.soon}
                       </span>
