@@ -76,7 +76,8 @@ import {
   OKI_CONVERSATION_EVENT,
   SINCE_KEY,
 } from "@/lib/chat-session";
-import { createOkiConversation, listOkiConversations } from "@/lib/oki-conversations.functions";
+import { listOkiConversations } from "@/lib/oki-conversations.functions";
+import { startOkiConversation } from "@/lib/oki-new-chat";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
@@ -319,6 +320,8 @@ export function AssistantChat({
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const readyRef = useRef(false);
+  /** Номер диалога: растёт при каждой смене («Новый чат», выбор из списка). Запоздавший ответ про прежний диалог в ленту не попадает. */
+  const convGenRef = useRef(0);
   /** Лента прокручена вверх: показываем круглую «↓» над полем ввода. */
   const [scrolledUp, setScrolledUp] = useState(false);
   const onFeedScroll = () => {
@@ -468,10 +471,16 @@ export function AssistantChat({
       return;
     }
     let alive = true;
+    const gen = convGenRef.current;
     void Promise.resolve()
       .then(() => getChatHelpTurns())
       .then((res) => {
         if (!alive) return;
+        // Пока грузилась первая лента, диалог сменился: прежняя лента в новый диалог не подмешивается.
+        if (gen !== convGenRef.current) {
+          setHistoryLoaded(true);
+          return;
+        }
         const now = Date.now();
         const saved: AssistantTurn[] = (res?.helpTurns ?? []).map((x) => ({
           id: x.id,
@@ -671,6 +680,11 @@ export function AssistantChat({
           setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text }, blocked: blockedKind } : x)));
           return;
         }
+        if (!res.ok && (res.error === "cancelled" || res.error === "empty")) {
+          // Голосовой вопрос оборван отбоем или оказался обрывком: служебный код в ленту не пишем, вопрос остаётся без ответа.
+          setTurns((cur) => cur.map((x) => (x.id === id ? { ...x, pending: false } : x)));
+          return;
+        }
         finish(res.ok ? res.answer : { kind: "text", text: res.error || A.error });
       } catch {
         // Запрос не дошёл до сервера (связь, устаревшая вкладка): всё равно даём полезные шаги.
@@ -782,7 +796,7 @@ export function AssistantChat({
    */
   const startNewChat = () => {
     void Promise.resolve()
-      .then(() => createOkiConversation())
+      .then(() => startOkiConversation())
       .then((res) => {
         if (!res?.available) {
           hideOldChat();
@@ -840,6 +854,7 @@ export function AssistantChat({
     if (initialTurns) return;
     let alive = true;
     const onConversation = () => {
+      const gen = ++convGenRef.current;
       closeUnpack();
       setFocused(false);
       setText("");
@@ -847,7 +862,8 @@ export function AssistantChat({
       void Promise.resolve()
         .then(() => getChatHelpTurns())
         .then((res) => {
-          if (!alive) return;
+          // Диалог сменился ещё раз, пока ждали ответ: берём только последний.
+          if (!alive || gen !== convGenRef.current) return;
           const now = Date.now();
           setTurns(
             (res?.helpTurns ?? [])

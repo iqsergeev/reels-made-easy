@@ -10,8 +10,12 @@
  */
 import { parseHelpTurns, upsertHelpTurn, type StoredHelpTurn } from "./chat-help-turns";
 import { isMissingRelation } from "./reach-section";
+import { withKeyLock } from "./user-lock";
 
 const TABLE = "oki_conversations";
+
+/** Все операции с диалогами одного человека идут по очереди: без гонки «Новый чат» + «Новый чат» (дубли диалогов). */
+const lockKey = (userId: string) => "oki-conversations:" + userId;
 const TITLE_MAX = 60;
 
 export type OkiConversationItem = {
@@ -38,8 +42,11 @@ type ConvRow = {
 
 type Db = Awaited<ReturnType<typeof adminDb>>;
 
+let adminImport: Promise<typeof import("@/integrations/supabase/client.server")> | null = null;
+
 async function adminDb() {
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  adminImport ??= import("@/integrations/supabase/client.server");
+  const { supabaseAdmin } = await adminImport;
   return supabaseAdmin;
 }
 
@@ -147,7 +154,11 @@ function toList(rows: ConvRow[] | null): OkiConversationsList {
   };
 }
 
-export async function listOkiConversationsFor(userId: string): Promise<OkiConversationsList> {
+export function listOkiConversationsFor(userId: string): Promise<OkiConversationsList> {
+  return withKeyLock(lockKey(userId), () => listOkiConversationsNow(userId));
+}
+
+async function listOkiConversationsNow(userId: string): Promise<OkiConversationsList> {
   try {
     const db = await adminDb();
     return toList(await ensureRows(db, userId));
@@ -187,7 +198,13 @@ async function setActive(db: Db, userId: string, id: string): Promise<void> {
 }
 
 /** «Новый чат»: новый пустой диалог становится активным. Пустой активный диалог не плодим. */
-export async function createOkiConversationFor(
+export function createOkiConversationFor(
+  userId: string,
+): Promise<OkiConversationsList & { created: boolean }> {
+  return withKeyLock(lockKey(userId), () => createOkiConversationNow(userId));
+}
+
+async function createOkiConversationNow(
   userId: string,
 ): Promise<OkiConversationsList & { created: boolean }> {
   try {
@@ -222,7 +239,14 @@ export async function createOkiConversationFor(
 }
 
 /** Открыть диалог из списка: его история встаёт в ленту, история прежнего сохраняется. */
-export async function openOkiConversationFor(
+export function openOkiConversationFor(
+  userId: string,
+  id: string,
+): Promise<OkiConversationsList & { opened: boolean }> {
+  return withKeyLock(lockKey(userId), () => openOkiConversationNow(userId, id));
+}
+
+async function openOkiConversationNow(
   userId: string,
   id: string,
 ): Promise<OkiConversationsList & { opened: boolean }> {
@@ -248,7 +272,11 @@ export async function openOkiConversationFor(
  * Если ход (по id) принадлежит другому диалогу - это опоздавший ответ после переключения:
  * обновляем его там и убираем из help_turns, чтобы он не попал в новый диалог.
  */
-export async function syncActiveConversation(userId: string, turn: StoredHelpTurn): Promise<void> {
+export function syncActiveConversation(userId: string, turn: StoredHelpTurn): Promise<void> {
+  return withKeyLock(lockKey(userId), () => syncActiveConversationNow(userId, turn));
+}
+
+async function syncActiveConversationNow(userId: string, turn: StoredHelpTurn): Promise<void> {
   try {
     const db = await adminDb();
     const rows = await ensureRows(db, userId);

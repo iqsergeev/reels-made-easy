@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.435",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI: «Новый чат» больше не создаёт двойные чаты в списке «Твои чаты», а при смене чата в ленту не попадают сообщения прежнего."],
+      en: ["OKI: \"New chat\" no longer creates double chats in the \"Your chats\" list, and messages from the previous chat no longer leak into the feed when you switch."],
+    },
+  },
+  {
     version: "1.434",
     date: "2026-12-13",
     bullets: {
