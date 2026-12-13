@@ -1214,10 +1214,10 @@ export function AssistantChat({
                 </h1>
                 {/* УТП системы от лица OKI: статичное, в две строки - первое и второе предложение отдельно. */}
                 <p
-                  className="-mt-2 max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground sm:text-[17px]"
+                  className="-mt-2 w-full max-w-[680px] text-balance text-[clamp(11px,3.4vw,15px)] leading-snug text-muted-foreground sm:text-[17px]"
                   data-testid="assistant-start-utp"
                 >
-                  <span className="block" data-testid="assistant-start-utp-line1">
+                  <span className="block max-sm:whitespace-nowrap" data-testid="assistant-start-utp-line1">
                     {S.utpLine1}
                   </span>{" "}
                   <span className="block" data-testid="assistant-start-utp-line2">
