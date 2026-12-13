@@ -133,7 +133,7 @@ import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBa
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
-import { MyContentHeader, type MyContentTab } from "@/components/cabinet/MyContentTabs";
+import type { MyContentTab } from "@/components/cabinet/MyContentTabs";
 import { TrendsSoon } from "@/components/cabinet/TrendsSoon";
 import type { ContentFilter } from "@/lib/content-models";
 import {
@@ -227,7 +227,7 @@ import {
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
-import { WorkshopProductSwitcher } from "@/components/cabinet/WorkshopProducts";
+import { ProductionFlowHeader, ProductionStart, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
@@ -264,6 +264,9 @@ const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, 
 function preloadCabinetSections() {
   for (const c of LAZY_SECTIONS) void c.preload();
 }
+
+/** sessionStorage: открыт ли вид «Видео с подложкой» во вкладке «Производство» (1.438). */
+const PRODUCTION_VIEW_KEY = "xreels:production-view";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -331,6 +334,22 @@ function CabinetPage() {
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
   /** Вкладка готового контента, на которую ушли из «Производства» (Все, Карусели, Видео…). */
   const [contentFilter, setContentFilter] = useState<ContentFilter | undefined>(undefined);
+  /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой». Помним до закрытия вкладки. */
+  const [productionView, setProductionViewState] = useState<"grid" | "backing">(() => {
+    try {
+      return typeof window !== "undefined" && window.sessionStorage.getItem(PRODUCTION_VIEW_KEY) === "backing" ? "backing" : "grid";
+    } catch {
+      return "grid";
+    }
+  });
+  const setProductionView = (next: "grid" | "backing") => {
+    setProductionViewState(next);
+    try {
+      window.sessionStorage.setItem(PRODUCTION_VIEW_KEY, next);
+    } catch {
+      /* приватный режим */
+    }
+  };
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
@@ -2243,6 +2262,9 @@ function CabinetPage() {
     loaded &&
     !cabinetClosed &&
     (screen === "start" || screen === "done");
+  /** «Производство» без выбранного вида: сетка «Что создаём?» вместо шагов (1.438). Нарезка и прочие экраны - сразу шаги. */
+  const productionGrid =
+    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && productionView === "grid";
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
   const workshopOn =
     effectiveStudioKind === "regular" &&
@@ -2589,6 +2611,7 @@ function CabinetPage() {
   /** Вкладка «Производство» в «Моём контенте» (бывший «Цех»): шаги сборки, подложки, заготовки. */
   const openProduction = () => {
     setContentFilter(undefined);
+    setProductionView("grid");
     openSection("start");
     window.scrollTo({ top: 0 });
   };
@@ -3001,28 +3024,40 @@ function CabinetPage() {
                             <OkiWelcomeGate onOpenSection={openChatSection} />
                           </Suspense>
                         )}
-                      {/* Верх «Цеха»: заголовок «Цех» и вкладки продуктов, закрытые - под замком «Скоро». */}
-                      {/* «Мой контент» → «Производство» (бывший «Цех», 1.437): шапка с вкладками, ниже - шаги производства. */}
-                      {loaded && !cabinetClosed && isReelsScreen(screen) && (
-                        <div className="mb-5" data-testid="production-tab">
-                          <MyContentHeader
-                            active="production"
-                            onPick={pickContentTab}
+                      {/* «Мой контент» → «Производство» (1.438, вариант 1): пилюли, «Что создаём?» с пятью видами и нижняя панель генерации.
+                          Открытый вид - шапка «← Видео с подложкой», ниже прежние шаги производства. */}
+                      {loaded && !cabinetClosed && isReelsScreen(screen) &&
+                        (productionGrid ? (
+                          <ProductionStart
+                            readyItems={approvedItems.length}
+                            waiting={workshopWaitingCount}
+                            onPickKind={(kind: ProductionKind) => {
+                              if (kind === "backing") {
+                                setProductionView("backing");
+                                window.scrollTo({ top: 0 });
+                              }
+                            }}
+                            onPickTab={pickContentTab}
+                            onOpenChat={openChat}
                             onOpenMediaplan={() => {
                               setLibraryTab("calendar");
                               go("calendar", "calendar");
                               window.scrollTo({ top: 0 });
                             }}
                           />
-                        </div>
-                      )}
-                      {workshopEntry && (
-                        <WorkshopProductSwitcher
-                          value="backing"
-                          hideTitle
-                          waiting={{ backing: workshopWaitingCount }}
-                        />
-                      )}
+                        ) : (
+                          <ProductionFlowHeader
+                            title={effectiveStudioKind === "cuts" ? t.workshopProducts.names.cuts : t.myContent.kinds.backing.title}
+                            waiting={workshopEntry ? workshopWaitingCount : 0}
+                            onBack={() => {
+                              setProductionView("grid");
+                              if (screen !== "start") go("start");
+                              window.scrollTo({ top: 0 });
+                            }}
+                          />
+                        ))}
+                      {/* Шаги производства: на сетке видов скрыты (display: none), но не размонтированы - заготовки и загрузки не теряются. */}
+                      <div className={productionGrid ? "hidden" : "contents"} data-testid="production-flow">
                       {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
                       {effectiveStudioKind === "regular" &&
                         loaded &&
@@ -3071,6 +3106,7 @@ function CabinetPage() {
                                 : 0
                             }
                             onOpenReview={() => {
+                              setProductionView("backing");
                               if (screen !== "start" && screen !== "done") go("start");
                               window.setTimeout(() => {
                                 const el = document.querySelector("[data-testid=workshop-list]");
@@ -3312,6 +3348,8 @@ function CabinetPage() {
                             )}
                           />
                         )}
+
+                      </div>
 
                       {/* «В тренде»: отдельный пункт меню (1.437). Пока раздел закрыт - карточка «Скоро». */}
                       {loaded && screen === "trends" && !trendsOpen && <TrendsSoon />}

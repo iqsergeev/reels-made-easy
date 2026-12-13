@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MyContentHeader } from "@/components/cabinet/MyContentTabs";
+import { PRODUCTION_KINDS, ProductionKindsGrid, isProductionKindOpen } from "@/components/cabinet/ProductionStart";
 import { LangProvider } from "@/lib/i18n";
 import {
   cabinetSectionSearch,
@@ -47,18 +48,56 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(cabinetDocumentTitle(ru, "trends")).toBe("В тренде - xReels");
   });
 
-  it("шапка: первая вкладка «Производство», рядом Все / Картинки / Карусели / Видео / Скрытые", () => {
+  it("шапка (1.438): пилюли «Производство | Готовый контент», фильтры только в готовом контенте", () => {
+    const onPick = vi.fn();
+    const { rerender } = render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <MyContentHeader active="production" onPick={onPick} readyCount={8} />
+      </LangProvider>,
+    );
+    expect(screen.getAllByRole("tab").map((el) => el.textContent)).toEqual(["Производство", "Готовый контент8"]);
+    expect(screen.getByTestId("content-tab-production").getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByTestId("content-filters")).toBeNull();
+    fireEvent.click(screen.getByTestId("content-tab-ready"));
+    expect(onPick).toHaveBeenCalledWith("all");
+    rerender(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <MyContentHeader active="carousels" activeFilter="carousels" onPick={onPick} counts={{ all: 3 }} />
+      </LangProvider>,
+    );
+    const filters = screen.getByTestId("content-filters");
+    expect(Array.from(filters.querySelectorAll("[role=tab]")).map((el) => el.textContent)).toEqual(["Все3", "Видео", "Картинки", "Карусели", "Скрытые"]);
+    expect(screen.getByTestId("content-tab-carousels").getAttribute("aria-selected")).toBe("true");
+    fireEvent.click(screen.getByTestId("content-tab-production"));
+    expect(onPick).toHaveBeenCalledWith("production");
+  });
+
+  it("«Что создаём?»: пять видов, открыт только «Видео с подложкой» и «Картинки», остальные под замком", () => {
     const onPick = vi.fn();
     render(
       <LangProvider initialLang="ru" initialSource="saved">
-        <MyContentHeader active="production" onPick={onPick} />
+        <ProductionKindsGrid onPick={onPick} waiting={2} />
       </LangProvider>,
     );
-    const tabs = screen.getAllByRole("tab").map((el) => el.textContent);
-    expect(tabs).toEqual(["Производство", "Все", "Картинки", "Карусели", "Видео", "Скрытые"]);
-    expect(screen.getByTestId("content-tab-production").getAttribute("aria-selected")).toBe("true");
-    fireEvent.click(screen.getByTestId("content-tab-carousels"));
-    expect(onPick).toHaveBeenCalledWith("carousels");
+    expect(screen.getByText("Что создаём?")).toBeTruthy();
+    expect(screen.getByText("Выбери вид - откроется чат, где всё собирается по шагам.")).toBeTruthy();
+    const ids = Array.from(document.querySelectorAll("[data-testid^=production-kind-]"))
+      .map((el) => el.getAttribute("data-testid"))
+      .filter((id) => id !== "production-kind-waiting");
+    expect(ids).toEqual(PRODUCTION_KINDS.map((k) => "production-kind-" + k));
+    for (const k of ["expert", "neural", "carousels"] as const) {
+      expect(screen.getByTestId("production-kind-" + k).getAttribute("data-locked")).toBe("true");
+      fireEvent.click(screen.getByTestId("production-kind-" + k));
+    }
+    expect(onPick).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("production-kind-backing"));
+    expect(onPick).toHaveBeenCalledWith("backing");
+    expect(screen.getByTestId("production-kind-waiting").textContent).toBe("Ждут проверки: 2");
+    expect(isProductionKindOpen("images")).toBe(true);
+  });
+
+  it("группа меню называется «Мой контент»", () => {
+    expect(ru.nav.production).toBe("Мой контент");
   });
 
   it("в меню нет пункта «Цех»: «Мой контент» и отдельный «В тренде», «Модули» на месте", () => {
