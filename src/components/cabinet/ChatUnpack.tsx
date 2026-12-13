@@ -26,6 +26,7 @@ import { OKI_INPUT_MAX } from "@/lib/oki-input";
 import { isPlanLimitError } from "@/lib/plan-limit";
 import { PlanLimitCard } from "./PlanLimitCard";
 import { OkiSpeakButton } from "./OkiVoiceControls";
+import { OKI_CHAT_VOICE_UI } from "@/lib/oki-chat-voice-ui";
 import { OkiFace } from "./OkiFace";
 import { EN, RU, ProfileView, type Dict } from "./AuthorUnpack";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
@@ -219,7 +220,7 @@ function OkiCard({ children, speech, testId }: { children: React.ReactNode; spee
   return (
     <div className="flex min-w-0 items-end justify-start gap-1" data-testid={testId}>
       <div className={cn(BOT_CARD, "whitespace-pre-wrap")}>{children}</div>
-      {speech ? <OkiSpeakButton text={speech} /> : null}
+      {OKI_CHAT_VOICE_UI && speech ? <OkiSpeakButton text={speech} /> : null}
     </div>
   );
 }

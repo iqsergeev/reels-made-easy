@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   dotBounceOffset,
@@ -10,18 +10,17 @@ import {
 } from "@/lib/oki-face-pulse";
 
 /**
- * Живое лицо OKI по видео-референсу владельца.
- * Покой: белый круг и два глаза-капсулы, взгляд резко перескакивает раз в 1-2 с (пружина с перелётом),
- * в стороны и по диагонали глаза поворачиваются примерно на 30°, моргание короче 0.2 с, иногда прищур.
- * Слушает / думает: глаза сжимаются в черты, круг как жидкость растягивается и делится на три точки,
- * по точкам слева направо идёт яркая волна. Обратно - точки сливаются в круг, глаза сначала черты, потом капсулы.
- * Анимируются только transform и opacity, размер блока фиксирован - вокруг ничего не прыгает.
- * prefers-reduced-motion: только моргание, без перескоков взгляда, морфа и волны.
+ * Живое лицо OKI по видео-референсу владельца (круг 72 px, глаза 10x24, зазор 12).
+ * Круг белый и стоит на месте, двигаются только глаза: сдвиг + поворот на 35 градусов в сторону взгляда.
+ * Покой (OKI ждёт): вверх-вправо (моргание) - вниз-влево - вверх-вправо - центр, паузы 1-2 с, примерно 10 с на круг.
+ * Готовит ответ: глаза гаснут, круг сжимается до 22 %, по бокам появляются две точки, по ним слева направо
+ * бежит белая подсветка (остальные серые #666), 1 с на круг.
+ * Ответ пришёл: точки гаснут, круг возвращается, глаза появляются прищуром и пружиной уходят вверх-влево, затем центр и покой.
+ * Анимируются только transform, opacity и fill; размер блока фиксирован - вокруг ничего не прыгает.
+ * prefers-reduced-motion: глаза по центру без движения, точки без волны.
  *
- * Пульс в такт речи (проп pulse): уровень звука сглаживается (быстрая атака, медленный спад), лицо мягко
- * «дышит» (масштаб до +12%, лёгкое сплющивание, глаза чуть шире, свечение), а три точки подпрыгивают волной.
- * pulse="live" - настоящий уровень (level или levelSource), в состоянии «думает» - мягкий синтетический пульс;
- * pulse="demo" - всё синтетическое (лендинг). Без prefers-reduced-motion. Пишем только transform и filter, без перерисовки React.
+ * Пульс в такт речи (проп pulse): уровень звука сглаживается, лицо мягко «дышит», а точки подпрыгивают волной.
+ * pulse="live" - настоящий уровень (level или levelSource); pulse="demo" - синтетический (лендинг).
  */
 export type OkiFaceState = "idle" | "listening" | "thinking" | "typing" | "speaking";
 
@@ -31,26 +30,40 @@ export function okiFaceMode(state: OkiFaceState): Mode {
   return state === "idle" || state === "speaking" ? "face" : "dots";
 }
 
-type Gaze = { x: number; y: number; rot: number; sx: number; sy: number; hx: number; hy: number };
+type Gaze = { x: number; y: number; rot: number };
 
-/** Взгляды из референса: центр, вверх-вправо, вниз-вправо, влево, вниз-влево, вверх-влево, вверх с прищуром. */
+/** Эталон владельца: круг 72 px, глаза 10x24 px, зазор 12 px. Переводим в единицы viewBox (100 / 72). */
+const K = 100 / 72;
+const u = (px: number) => Math.round(px * K * 100) / 100;
 const GAZES: Record<string, Gaze> = {
-  center: { x: 0, y: 0, rot: 0, sx: 1, sy: 1, hx: 0, hy: 0 },
-  upRight: { x: 15, y: -17, rot: -30, sx: 0.9, sy: 0.9, hx: 3, hy: -3 },
-  downRight: { x: 14, y: 16, rot: 30, sx: 0.95, sy: 0.85, hx: 3, hy: 3 },
-  left: { x: -17, y: 3, rot: 0, sx: 1.25, sy: 0.6, hx: -4, hy: 0 },
-  downLeft: { x: -13, y: 17, rot: -30, sx: 1.2, sy: 0.65, hx: -3, hy: 3 },
-  upLeft: { x: -13, y: -15, rot: 30, sx: 0.9, sy: 0.9, hx: -3, hy: -3 },
-  squintUp: { x: 3, y: -21, rot: 0, sx: 1.45, sy: 0.3, hx: 1, hy: -3 },
+  center: { x: 0, y: 0, rot: 0 },
+  upRight: { x: u(12), y: u(-10), rot: 35 },
+  downLeft: { x: u(-12), y: u(10), rot: -35 },
+  upLeft: { x: u(-12), y: u(-10), rot: -35 },
+  squint: { x: 0, y: u(-12), rot: 15 },
 };
-const IDLE_ORDER = ["upRight", "downRight", "left", "center", "downLeft", "upLeft", "center", "squintUp", "center"];
-const SPEAK_ORDER = ["center", "upRight", "center", "left", "center", "downRight"];
+/** Покой (OKI ждёт): взгляды с паузами по 1-2 с, примерно 10 с на круг. blink - через сколько мс после начала паузы моргнуть. */
+const IDLE_STEPS: ReadonlyArray<{ g: string; hold: number; blink?: number }> = [
+  { g: "upRight", hold: 1900, blink: 800 },
+  { g: "downLeft", hold: 1800 },
+  { g: "upRight", hold: 1600, blink: 700 },
+  { g: "center", hold: 2300, blink: 1200 },
+];
+const SPEAK_STEPS: ReadonlyArray<{ g: string; hold: number; blink?: number }> = [
+  { g: "center", hold: 1100, blink: 500 },
+  { g: "upRight", hold: 1000 },
+  { g: "center", hold: 1300 },
+  { g: "upLeft", hold: 1000, blink: 500 },
+];
 
 const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
-const EASE = "cubic-bezier(0.65, 0, 0.35, 1)";
-const MORPH_MS = 460;
-const DOT_SCALE = 0.24;
-const DOT_X = 36;
+const EASE = "ease-in-out";
+const MOVE_MS = 500;
+const MORPH_MS = 420;
+/** Круг сжимается до 22 %, боковые точки такого же размера (r = 11) на расстоянии 16 px (в единицах viewBox - 22) от края. */
+const DOT_SCALE = 0.22;
+const DOT_X = 44;
+const eyeT = (g: Gaze) => "translate(" + g.x + "px, " + g.y + "px) rotate(" + g.rot + "deg)";
 
 function prefersReduced(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -117,8 +130,6 @@ export function OkiFace({
 }) {
   const reduce = useReducedMotion();
   const mode = okiFaceMode(state);
-  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const gooId = `oki-goo-${uid}`;
 
   const head = useRef<SVGGElement>(null);
   const white = useRef<SVGGElement>(null);
@@ -131,6 +142,8 @@ export function OkiFace({
   const lidL = useRef<SVGRectElement>(null);
   const lidR = useRef<SVGRectElement>(null);
   const shown = useRef<Mode | null>(null);
+  /** Ответ только что пришёл: покой начинается с «пробуждения» (прищур и пружинный взгляд). */
+  const wakeRef = useRef(false);
   const pulseG = useRef<SVGGElement>(null);
   const eyeAmp = useRef<SVGGElement>(null);
   const bounceL = useRef<SVGGElement>(null);
@@ -154,143 +167,73 @@ export function OkiFace({
   useEffect(() => {
     const prev = shown.current;
     shown.current = mode;
-    const all = [body.current, dotL.current, dotR.current, eyes.current, lidL.current, lidR.current, head.current];
+    const all = [body.current, bounceL.current, bounceR.current, eyes.current, lidL.current, lidR.current];
     const cancelAll = () => {
       for (const el of all) el?.getAnimations?.().forEach((a) => a.cancel());
+    };
+    const setOpacity = (el: Element | null, v: string) => {
+      if (el) (el as SVGElement).style.opacity = v;
     };
     const instant = prev === null || prev === mode || reduce || prefersReduced();
     const timers: number[] = [];
     if (instant) {
       cancelAll();
-      white.current?.removeAttribute("filter");
       setVisual(mode);
       if (mode === "dots") {
-        setT(head.current, "translate(0px, 0px)", "none");
-        setT(body.current, `scale(${DOT_SCALE})`, "none");
-        setT(dotL.current, `translate(${-DOT_X}px, 0px) scale(1)`, "none");
-        setT(dotR.current, `translate(${DOT_X}px, 0px) scale(1)`, "none");
-        if (eyes.current) eyes.current.style.opacity = "0";
+        setT(body.current, "scale(" + DOT_SCALE + ")", "none");
+        setOpacity(bounceL.current, "1");
+        setOpacity(bounceR.current, "1");
+        setOpacity(eyes.current, "0");
       } else {
         setT(body.current, "scale(1)", "none");
-        setT(dotL.current, "translate(0px, 0px) scale(0.3)", "none");
-        setT(dotR.current, "translate(0px, 0px) scale(0.3)", "none");
-        if (eyes.current) eyes.current.style.opacity = "1";
+        setOpacity(bounceL.current, "0");
+        setOpacity(bounceR.current, "0");
+        setOpacity(eyes.current, "1");
+        setT(eyes.current, eyeT(GAZES["center"]!), "none");
+        setT(lidL.current, "scale(1, 1)", "none");
+        setT(lidR.current, "scale(1, 1)", "none");
       }
       return;
     }
     cancelAll();
-    // Капля: на время морфа белый слой идёт через фильтр «жидкости», точки во время морфа яркие.
-    white.current?.setAttribute("filter", `url(#${gooId})`);
     setVisual("morph");
     if (mode === "dots") {
-      setT(head.current, "translate(0px, 0px)", `transform 200ms ${EASE}`);
-      // Глаза сжимаются в черты и пропадают.
-      for (const lid of [lidL.current, lidR.current]) {
-        anim(lid, [{ transform: "scale(1, 1)" }, { transform: "scale(1.2, 0.12)" }], 140, "ease-in");
-      }
-      anim(eyes.current, [{ opacity: 1 }, { opacity: 1, offset: 0.55 }, { opacity: 0 }], 220, "linear");
-      anim(
-        body.current,
-        [
-          { transform: "scale(1, 1)" },
-          { transform: "scale(1.18, 0.78)", offset: 0.35 },
-          { transform: "scale(0.62, 0.5)", offset: 0.68 },
-          { transform: `scale(${DOT_SCALE})` },
-        ],
-        MORPH_MS,
-      );
-      for (const [el, dir] of [
-        [dotL.current, -1],
-        [dotR.current, 1],
-      ] as const) {
-        anim(
-          el,
-          [
-            { transform: "translate(0px, 0px) scale(0.3)" },
-            { transform: `translate(${dir * 14}px, 0px) scale(0.6)`, offset: 0.35 },
-            { transform: `translate(${dir * 30}px, 0px) scale(0.9)`, offset: 0.7 },
-            { transform: `translate(${dir * DOT_X}px, 0px) scale(1)` },
-          ],
-          MORPH_MS,
-        );
-      }
+      // Глаза гаснут, круг сжимается до 22 %, по бокам появляются две точки.
+      anim(eyes.current, [{ opacity: 1 }, { opacity: 0 }], 200, "ease-out");
+      anim(body.current, [{ transform: "scale(1)" }, { transform: "scale(" + DOT_SCALE + ")" }], MORPH_MS);
+      for (const g of [bounceL.current, bounceR.current]) anim(g, [{ opacity: 0 }, { opacity: 1 }], MORPH_MS, "ease-out");
       timers.push(
         window.setTimeout(() => {
-          white.current?.removeAttribute("filter");
           setVisual("dots");
-          if (eyes.current) eyes.current.style.opacity = "0";
-          setT(body.current, `scale(${DOT_SCALE})`, "none");
-          setT(dotL.current, `translate(${-DOT_X}px, 0px) scale(1)`, "none");
-          setT(dotR.current, `translate(${DOT_X}px, 0px) scale(1)`, "none");
+          setOpacity(eyes.current, "0");
+          setOpacity(bounceL.current, "1");
+          setOpacity(bounceR.current, "1");
+          setT(body.current, "scale(" + DOT_SCALE + ")", "none");
           for (const el of all) el?.getAnimations?.().forEach((a) => a.cancel());
         }, MORPH_MS + 20),
       );
     } else {
-      // Точки сливаются обратно в круг; глаза появляются сначала чертами (прищур), потом раскрываются.
-      setT(eyes.current, "translate(0px, 0px) rotate(0deg)", "none");
-      setT(shapeL.current, "scale(1, 1)", "none");
-      setT(shapeR.current, "scale(1, 1)", "none");
-      anim(
-        body.current,
-        [
-          { transform: `scale(${DOT_SCALE})` },
-          { transform: "scale(0.62, 0.5)", offset: 0.32 },
-          { transform: "scale(1.16, 0.82)", offset: 0.66 },
-          { transform: "scale(1, 1)" },
-        ],
-        MORPH_MS,
-      );
-      for (const [el, dir] of [
-        [dotL.current, -1],
-        [dotR.current, 1],
-      ] as const) {
-        anim(
-          el,
-          [
-            { transform: `translate(${dir * DOT_X}px, 0px) scale(1)` },
-            { transform: `translate(${dir * 22}px, 0px) scale(0.85)`, offset: 0.35 },
-            { transform: "translate(0px, 0px) scale(0.3)" },
-          ],
-          MORPH_MS * 0.8,
-        );
-      }
-      for (const lid of [lidL.current, lidR.current]) {
-        anim(
-          lid,
-          [
-            { transform: "scale(1.25, 0.14)" },
-            { transform: "scale(1.25, 0.14)", offset: 0.55 },
-            { transform: "scale(1, 1)" },
-          ],
-          MORPH_MS + 260,
-          SPRING,
-        );
-      }
-      anim(
-        eyes.current,
-        [{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.62 }, { opacity: 1 }],
-        MORPH_MS + 120,
-        "linear",
-      );
+      // Ответ пришёл: боковые точки гаснут, круг возвращается, глаза появляются прищуром. Дальше пружинный взгляд вверх-влево делает покой.
+      wakeRef.current = true;
+      setT(eyes.current, eyeT(GAZES["squint"]!), "none");
+      setT(lidL.current, "scale(1, 0.15)", "none");
+      setT(lidR.current, "scale(1, 0.15)", "none");
+      anim(body.current, [{ transform: "scale(" + DOT_SCALE + ")" }, { transform: "scale(1)" }], MORPH_MS);
+      for (const g of [bounceL.current, bounceR.current]) anim(g, [{ opacity: 1 }, { opacity: 0 }], 200, "ease-out");
+      anim(eyes.current, [{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], MORPH_MS, "linear");
       timers.push(
         window.setTimeout(() => {
-          white.current?.removeAttribute("filter");
           setVisual("face");
           setT(body.current, "scale(1)", "none");
-          setT(dotL.current, "translate(0px, 0px) scale(0.3)", "none");
-          setT(dotR.current, "translate(0px, 0px) scale(0.3)", "none");
-          if (eyes.current) eyes.current.style.opacity = "1";
-          for (const el of [body.current, dotL.current, dotR.current, eyes.current]) {
-            el?.getAnimations?.().forEach((a) => a.cancel());
-          }
+          setOpacity(bounceL.current, "0");
+          setOpacity(bounceR.current, "0");
+          setOpacity(eyes.current, "1");
+          for (const el of all) el?.getAnimations?.().forEach((a) => a.cancel());
         }, MORPH_MS + 20),
-        window.setTimeout(() => {
-          for (const el of [lidL.current, lidR.current]) el?.getAnimations?.().forEach((a) => a.cancel());
-        }, MORPH_MS + 300),
       );
     }
     return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [mode, reduce, gooId]);
+  }, [mode, reduce]);
 
   // Пульс в такт звуку. Работает только при pulse и без prefers-reduced-motion; React не перерисовываем.
   useEffect(() => {
@@ -350,7 +293,7 @@ export function OkiFace({
     return () => window.cancelAnimationFrame(raf);
   }, [pulse, reduce]);
 
-  // Покой: перескоки взгляда, моргание, прищур. При reduced motion - только моргание.
+  // Покой: взгляды по кругу с паузами и моргание. При reduced motion - глаза по центру без движения.
   useEffect(() => {
     if (mode !== "face") return;
     let alive = true;
@@ -365,43 +308,43 @@ export function OkiFace({
     const lids = () => [lidL.current, lidR.current];
     const blink = () => {
       if (typeof document !== "undefined" && document.hidden) return;
-      for (const lid of lids()) setT(lid, "scale(1.15, 0.1)", "transform 80ms ease-in");
+      for (const lid of lids()) setT(lid, "scale(1, 0.1)", "transform 100ms ease-in");
       later(() => {
-        for (const lid of lids()) setT(lid, "scale(1, 1)", "transform 90ms ease-out");
-      }, 90);
+        for (const lid of lids()) setT(lid, "scale(1, 1)", "transform 100ms ease-out");
+      }, 100);
     };
-    const look = (g: Gaze) => {
-      const tr = `transform 260ms ${SPRING}`;
-      setT(eyes.current, `translate(${g.x}px, ${g.y}px) rotate(${g.rot}deg)`, tr);
-      setT(shapeL.current, `scale(${g.sx}, ${g.sy})`, tr);
-      setT(shapeR.current, `scale(${g.sx}, ${g.sy})`, tr);
-      setT(head.current, `translate(${g.hx}px, ${g.hy}px)`, tr);
-    };
+    const look = (g: Gaze, tr = "transform " + MOVE_MS + "ms " + EASE) => setT(eyes.current, eyeT(g), tr);
     const reduced = reduce || prefersReduced();
-    const speaking = state === "speaking";
     if (reduced) {
-      look(GAZES["center"]!);
-      const loop = () => {
-        blink();
-        later(loop, 3200 + Math.random() * 2200);
+      look(GAZES["center"]!, "none");
+      return () => {
+        alive = false;
+        timers.forEach((t) => window.clearTimeout(t));
+        timers.clear();
       };
-      later(loop, 1800);
+    }
+    const steps = state === "speaking" ? SPEAK_STEPS : IDLE_STEPS;
+    let i = 0;
+    const step = () => {
+      const s = steps[i % steps.length]!;
+      i += 1;
+      if (!(typeof document !== "undefined" && document.hidden)) {
+        look(GAZES[s.g]!);
+        if (s.blink !== undefined) later(blink, MOVE_MS + s.blink);
+      }
+      later(step, MOVE_MS + s.hold);
+    };
+    if (wakeRef.current) {
+      // Только что пришёл ответ: прищур -> резкий пружинный взгляд вверх-влево -> центр -> дальше покой.
+      wakeRef.current = false;
+      later(() => {
+        look(GAZES["upLeft"]!, "transform 420ms " + SPRING);
+        for (const lid of lids()) setT(lid, "scale(1, 1)", "transform 420ms " + SPRING);
+      }, 480);
+      later(() => look(GAZES["center"]!), 480 + 420 + 1100);
+      later(step, 480 + 420 + 1100 + MOVE_MS + 900);
     } else {
-      const order = speaking ? SPEAK_ORDER : IDLE_ORDER;
-      let i = 0;
-      const step = () => {
-        if (!(typeof document !== "undefined" && document.hidden)) {
-          const g = GAZES[order[i % order.length]!]!;
-          i += 1;
-          look(g);
-          // Моргание после части перескоков; в речи моргает чаще.
-          if (Math.random() < (speaking ? 0.55 : 0.3)) later(blink, 320 + Math.random() * 300);
-        }
-        later(step, (speaking ? 900 : 1000) + Math.random() * 900);
-      };
-      // После возврата из точек - сначала пауза и моргание, дальше взгляды.
-      later(blink, 700);
-      later(step, 1100);
+      later(step, 700);
     }
     return () => {
       alive = false;
@@ -435,38 +378,32 @@ export function OkiFace({
         focusable="false"
         data-testid={svgTestId}
       >
-        <defs>
-          <filter id={gooId} x="-30" y="-30" width="160" height="160" filterUnits="userSpaceOnUse">
-            <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b" />
-            <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" />
-          </filter>
-        </defs>
         <g ref={pulseG} style={{ transformBox: "view-box", transformOrigin: "50% 50%" }}>
           <g ref={head} style={{ ...box, willChange: "transform" }}>
             <g ref={white} fill={fillColor} className={cn(visual === "dots" && "oki-face-wave")}>
-              <g ref={bounceL}>
+              <g ref={bounceL} style={{ opacity: mode === "dots" ? 1 : 0 }}>
                 <circle
                   ref={dotL}
                   className="oki-face-dot oki-face-dot-l"
                   cx="50"
                   cy="50"
-                  r="12"
+                  r="11"
                   style={{
                     ...box,
-                    transform: mode === "dots" ? `translate(${-DOT_X}px, 0px)` : "scale(0.3)",
+                    transform: "translate(" + -DOT_X + "px, 0px)",
                   }}
                 />
               </g>
-              <g ref={bounceR}>
+              <g ref={bounceR} style={{ opacity: mode === "dots" ? 1 : 0 }}>
                 <circle
                   ref={dotR}
                   className="oki-face-dot oki-face-dot-r"
                   cx="50"
                   cy="50"
-                  r="12"
+                  r="11"
                   style={{
                     ...box,
-                    transform: mode === "dots" ? `translate(${DOT_X}px, 0px)` : "scale(0.3)",
+                    transform: "translate(" + DOT_X + "px, 0px)",
                   }}
                 />
               </g>
@@ -479,7 +416,7 @@ export function OkiFace({
                   r="50"
                   style={{
                     ...box,
-                    transform: mode === "dots" ? `scale(${DOT_SCALE})` : "scale(1)",
+                    transform: mode === "dots" ? "scale(" + DOT_SCALE + ")" : "scale(1)",
                   }}
                 />
               </g>
@@ -487,10 +424,10 @@ export function OkiFace({
             <g ref={eyeAmp} style={box}>
               <g ref={eyes} fill={cutColor} style={{ ...box, opacity: mode === "dots" ? 0 : 1 }}>
                 <g ref={shapeL} style={box}>
-                  <rect ref={lidL} x="31" y="33" width="12" height="28" rx="6" style={box} />
+                  <rect ref={lidL} x="27.75" y="33.35" width="13.9" height="33.3" rx="6.95" style={box} />
                 </g>
                 <g ref={shapeR} style={box}>
-                  <rect ref={lidR} x="57" y="33" width="12" height="28" rx="6" style={box} />
+                  <rect ref={lidR} x="58.35" y="33.35" width="13.9" height="33.3" rx="6.95" style={box} />
                 </g>
               </g>
             </g>

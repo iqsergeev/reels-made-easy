@@ -57,16 +57,15 @@ import {
   type ChatAccount,
 } from "@/lib/chat-account";
 import {
-  OkiAutoplayToggle,
-  OkiComposerDictation,
   OkiSpeakButton,
-  OkiTalkButton,
   useOkiVoiceCallState,
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
 import { OkiFace, type OkiFaceState } from "./OkiFace";
 import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
-import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
+import { OKI_NEW_CHAT_EVENT } from "./OkiVoiceBar";
+import { OKI_CHAT_VOICE_UI } from "@/lib/oki-chat-voice-ui";
+import { ChatMicButton, cancelChatMic } from "./ChatMicButton";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import { OKI_AVATAR } from "@/lib/author-unpack";
@@ -136,7 +135,7 @@ function BotBubble({
   return (
     <div className="flex min-w-0 items-end justify-start gap-1">
       <div className={BOT_CARD}>{children}</div>
-      {speech ? (
+      {OKI_CHAT_VOICE_UI && speech ? (
         <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
       ) : null}
     </div>
@@ -630,6 +629,7 @@ export function AssistantChat({
     const v = [typed.slice(0, MAX_LEN), ...lines].filter(Boolean).join("\n");
     // Надиктованный текст: останавливаем распознавание до очистки, чтобы поздний результат не вернул текст в поле.
     cancelVoiceDictation();
+    cancelChatMic();
     if (value === undefined) {
       setText("");
       setAttachments([]);
@@ -936,8 +936,8 @@ export function AssistantChat({
     <form
       data-testid={start ? "assistant-start-form" : undefined}
       className={cn(
-        "chat-capsule relative flex min-h-[68px] min-w-0 flex-wrap items-end gap-1 p-2.5 text-left",
-        start && "chat-input-card w-full",
+        "chat-capsule relative flex min-w-0 flex-wrap items-end gap-1 text-left",
+        start ? "chat-input-card min-h-[68px] w-full p-2.5" : "min-h-[52px] items-center p-1.5",
       )}
       onSubmit={(e) => {
         e.preventDefault();
@@ -990,36 +990,31 @@ export function AssistantChat({
         </div>
       )}
       <div className="flex shrink-0 items-center gap-0.5">
-        <OkiAutoplayToggle variant="icon" className="chat-icon-btn !size-11 !bg-transparent" />
-        <OkiComposerDictation
+        <ChatMicButton
           value={text}
           onChange={(v) => setText(v.slice(0, MAX_LEN))}
-          compact
-          always
-          className="chat-icon-btn !size-11 !bg-transparent"
+          onInserted={() =>
+            requestAnimationFrame(() => {
+              resizeComposerInput(inputRef.current);
+              inputRef.current?.focus();
+            })
+          }
+          disabled={busy}
+          className={cn("chat-icon-btn !bg-transparent", start ? "!size-11" : "!size-10")}
         />
-        {hasText ? (
-          <button
-            type="submit"
-            aria-label={A.send}
-            data-testid="assistant-send"
-            disabled={busy || uploadingAttachment || text.length > MAX_LEN}
-            className={cn(
-              "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed",
-              start ? "chat-send-grey disabled:opacity-60" : "chat-send-btn disabled:opacity-30",
-            )}
-          >
-            <ArrowUp className="size-5" aria-hidden="true" />
-          </button>
-        ) : (
-          <OkiTalkButton
-            variant="icon"
-            iconOnly
-            disabled={busy}
-            onTranscript={(msg) => send(msg)}
-            className="chat-send-btn size-11"
-          />
-        )}
+        <button
+          type="submit"
+          aria-label={A.send}
+          title={A.send}
+          data-testid="assistant-send"
+          disabled={!hasText || busy || uploadingAttachment || text.length > MAX_LEN}
+          className={cn(
+            "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-opacity hover:opacity-90 disabled:cursor-not-allowed",
+            start ? "chat-send-grey size-11 disabled:opacity-60" : "chat-send-btn size-10 disabled:opacity-30",
+          )}
+        >
+          <ArrowUp className="size-5" aria-hidden="true" />
+        </button>
       </div>
     </form>
   );
@@ -1041,7 +1036,7 @@ export function AssistantChat({
       />
       {!empty && !booting && (
         <div
-          className="relative flex min-h-[52px] shrink-0 items-center justify-center px-4 pb-1 pt-3"
+          className="relative flex min-h-[48px] shrink-0 items-center justify-center px-4 pb-2 pt-2"
           data-testid="assistant-header"
         >
           {/* Плавающая плашка сверху по центру: круглый знак OKI и имя. */}
@@ -1061,27 +1056,6 @@ export function AssistantChat({
               <span className="min-w-0 truncate">OKI</span>
             </div>
           )}
-          <div className="absolute right-3 top-3 flex items-center gap-1">
-            {/* Слот кнопки «⋯» (настройки голоса OKI): появляется, пока открыта панель разговора. */}
-            <div
-              id={OKI_VOICE_MENU_SLOT_ID}
-              data-testid="oki-voice-menu-slot"
-              className="flex shrink-0 items-center empty:hidden"
-            />
-            {!empty && (
-              <button
-                type="button"
-                data-testid="assistant-new-chat"
-                onClick={startNewChat}
-                aria-label={A.newChat}
-                title={A.newChat}
-                className="inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground sm:w-auto sm:gap-1.5 sm:px-3 sm:text-[13px] sm:font-medium"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{A.newChat}</span>
-              </button>
-            )}
-          </div>
         </div>
       )}
       <div
@@ -1522,7 +1496,6 @@ export function AssistantChat({
           </div>
         </div>
       )}
-      <OkiVoiceBar />
     </div>
   );
 }

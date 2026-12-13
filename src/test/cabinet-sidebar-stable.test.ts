@@ -29,7 +29,7 @@ describe("cabinet sidebar stays put while scrolling the menu", () => {
 
   it("keeps overscroll and scroll anchoring from moving the menu list", () => {
     expect(src).toContain(
-      'className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]"',
+      'className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable]"',
     );
     expect(src).toContain(
       'className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"',

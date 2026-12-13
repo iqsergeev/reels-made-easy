@@ -12,6 +12,7 @@ import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
 import type { ChatSectionId } from "@/lib/cabinet-chat-links";
 import { OkiTalkButton } from "./OkiVoiceControls";
 import { OkiVoiceBar } from "./OkiVoiceBar";
+import { OKI_CHAT_VOICE_UI } from "@/lib/oki-chat-voice-ui";
 import {
   WELCOME_EN,
   WELCOME_LATER_MS,
@@ -130,7 +131,7 @@ export function OkiWelcome({
           </div>
         </>
       )}
-      {variant === "cabinet" && (
+      {OKI_CHAT_VOICE_UI && variant === "cabinet" && (
         <div className="pl-10">
           <OkiTalkButton
             onTranscript={() => {
@@ -140,7 +141,7 @@ export function OkiWelcome({
           />
         </div>
       )}
-      {variant === "cabinet" && <OkiVoiceBar />}
+      {OKI_CHAT_VOICE_UI && variant === "cabinet" && <OkiVoiceBar />}
     </div>
   );
 }

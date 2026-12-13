@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.449",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "Чат: убрали плашку голосового разговора и кнопку «Новый чат» сверху. В поле остались микрофон и «Отправить»: нажми микрофон, скажи - текст появится в поле, поправь и отправляй сам.",
+        "Левое меню компактнее, поле ввода ниже - в чате больше места для переписки.",
+        "OKI ожил: глаза осматриваются и моргают, пока он ждёт, а пока готовит ответ - бегут точки.",
+      ],
+      en: [
+        "Chat: the voice conversation panel and the top «New chat» button are gone. The input keeps a microphone and «Send»: tap the microphone, speak - the text appears in the field, edit it and send it yourself.",
+        "The left menu is more compact and the input is lower, so the chat has more room.",
+        "OKI feels alive: its eyes look around and blink while it waits, and dots run while it prepares a reply.",
+      ],
+    },
+  },
+  {
     version: "1.448",
     date: "2026-12-13",
     bullets: {
