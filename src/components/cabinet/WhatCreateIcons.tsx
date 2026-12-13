@@ -7,12 +7,12 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import type { ProductionKind } from "./ProductionStart";
 
-export type WhatCreateIconVariant = "flat" | "3d" | "outline" | "mono";
+export type WhatCreateIconVariant = "flat" | "3d" | "outline" | "mono" | "virale-list" | "virale-line" | "virale-art";
 const noopSubscribe = () => () => {};
 function readIconVariant(): WhatCreateIconVariant | null {
   if (typeof window === "undefined") return null;
   const v = new URLSearchParams(window.location.search).get("wcicons");
-  return v === "flat" || v === "3d" || v === "outline" || v === "mono" ? v : null;
+  return v === "flat" || v === "3d" || v === "outline" || v === "mono" || v === "virale-list" || v === "virale-line" || v === "virale-art" ? v : null;
 }
 export function useWhatCreateIconVariant(): WhatCreateIconVariant | null {
   return useSyncExternalStore(noopSubscribe, readIconVariant, () => null);
@@ -175,6 +175,138 @@ export function WhatCreateIcon({ kind, variant }: { kind: ProductionKind; varian
           </g>
         </svg>
       )}
+    </span>
+  );
+}
+
+/** Тонкие линейные значки в духе референса: линия 1.5px, скруглённые концы (поле 24x24). */
+const THIN: Record<ProductionKind, ReactNode> = {
+  expert: (
+    <>
+      <circle cx="12" cy="8" r="3.75" />
+      <path d="M4.5 20.5c0-3.9 3.3-6.5 7.5-6.5s7.5 2.6 7.5 6.5" />
+    </>
+  ),
+  backing: (
+    <>
+      <rect x="3" y="3.5" width="18" height="17" rx="2.5" />
+      <path d="M7.5 3.5v17M16.5 3.5v17M3 8.5h4.5M3 15.5h4.5M16.5 8.5H21M16.5 15.5H21M7.5 12h9" />
+    </>
+  ),
+  images: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+      <circle cx="15.8" cy="9" r="1.6" />
+      <path d="m3.5 17.5 5-5.5 3.3 3.6 2.7-3 6 5.4" />
+    </>
+  ),
+  neural: (
+    <>
+      <path d="M10 3c.6 4.2 2.6 6.2 6.8 6.8-4.2.6-6.2 2.6-6.8 6.8-.6-4.2-2.6-6.2-6.8-6.8C7.4 9.2 9.4 7.2 10 3Z" />
+      <path d="M18 14.5c.3 1.9 1.2 2.8 3.1 3.1-1.9.3-2.8 1.2-3.1 3.1-.3-1.9-1.2-2.8-3.1-3.1 1.9-.3 2.8-1.2 3.1-3.1Z" />
+    </>
+  ),
+  carousels: (
+    <>
+      <rect x="7" y="3.5" width="10" height="17" rx="2" />
+      <path d="M3.5 7v10M20.5 7v10" />
+    </>
+  ),
+};
+
+/** Крупная line-art иллюстрация для варианта virale-art (поле 120x80). */
+function ArtScene({ kind }: { kind: ProductionKind }) {
+  const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  if (kind === "expert")
+    return (
+      <g {...stroke}>
+        <rect x="40" y="8" width="40" height="64" rx="8" />
+        <path d="M55 12h10" />
+        <circle cx="60" cy="34" r="7" />
+        <path d="M48 56c0-6.5 5.4-10.5 12-10.5S72 49.5 72 56" />
+        <rect x="46" y="61" width="28" height="5" rx="2.5" />
+        <path d="M28 22v10M23 27h10M92 46v8M88 50h8" opacity=".6" />
+      </g>
+    );
+  if (kind === "backing")
+    return (
+      <g {...stroke}>
+        <rect x="42" y="6" width="36" height="68" rx="7" />
+        <rect x="48" y="13" width="24" height="7" rx="2" />
+        <rect x="48" y="23" width="17" height="5" rx="2" />
+        <circle cx="60" cy="50" r="8" />
+        <path d="M49 66c0-5.5 5-9 11-9s11 3.5 11 9" />
+        <path d="M18 30h14M18 38h10M88 42h14M92 50h10" opacity=".6" />
+      </g>
+    );
+  if (kind === "images")
+    return (
+      <g {...stroke}>
+        <rect x="30" y="14" width="48" height="52" rx="6" transform="rotate(-8 54 40)" opacity=".55" />
+        <rect x="44" y="12" width="48" height="56" rx="6" />
+        <circle cx="78" cy="26" r="4" />
+        <path d="m48 60 13-15 9 9 6-6 12 12" />
+        <path d="M52 20h16" opacity=".6" />
+      </g>
+    );
+  if (kind === "neural")
+    return (
+      <g {...stroke}>
+        <rect x="36" y="10" width="48" height="60" rx="8" />
+        <path d="M60 24c1.2 7.6 4.4 10.8 12 12-7.6 1.2-10.8 4.4-12 12-1.2-7.6-4.4-10.8-12-12 7.6-1.2 10.8-4.4 12-12Z" />
+        <path d="M72 50c.5 3 1.8 4.3 4.8 4.8-3 .5-4.3 1.8-4.8 4.8-.5-3-1.8-4.3-4.8-4.8 3-.5 4.3-1.8 4.8-4.8Z" />
+        <path d="M22 20v8M18 24h8M96 52v8M92 56h8" opacity=".6" />
+      </g>
+    );
+  return (
+    <g {...stroke}>
+      <rect x="22" y="22" width="22" height="36" rx="4" opacity=".5" />
+      <rect x="76" y="22" width="22" height="36" rx="4" opacity=".5" />
+      <rect x="44" y="12" width="32" height="56" rx="5" />
+      <path d="M51 24h18M51 31h12" />
+      <circle cx="57" cy="60" r="1.4" />
+      <circle cx="63" cy="60" r="1.4" opacity=".5" />
+    </g>
+  );
+}
+
+export function WhatCreateThinIcon({ kind, variant }: { kind: ProductionKind; variant: "virale-list" | "virale-line" | "virale-art" }) {
+  if (variant === "virale-art")
+    return (
+      <span
+        data-wc-icon={variant}
+        aria-hidden="true"
+        className="relative flex h-[84px] w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#171717] text-white lg:hidden"
+        style={{ height: 84 }}
+      >
+        <svg viewBox="0 0 120 80" width="120" height="80" className="h-[80px] w-[120px]">
+          <ArtScene kind={kind} />
+        </svg>
+      </span>
+    );
+  if (variant === "virale-list")
+    return (
+      <span
+        data-wc-icon={variant}
+        aria-hidden="true"
+        className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.07] text-foreground/75 ring-1 ring-inset ring-border lg:hidden"
+        style={{ width: 28, height: 28 }}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+          {THIN[kind]}
+        </svg>
+      </span>
+    );
+  return (
+    <span
+      data-wc-icon={variant}
+      aria-hidden="true"
+      className="inline-flex size-[18px] shrink-0 items-center justify-center text-foreground lg:hidden"
+      style={{ width: 18, height: 18 }}
+    >
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        {THIN[kind]}
+      </svg>
     </span>
   );
 }

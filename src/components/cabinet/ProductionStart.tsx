@@ -12,7 +12,7 @@ import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
-import { WhatCreateIcon, useWhatCreateIconVariant } from "./WhatCreateIcons";
+import { WhatCreateIcon, WhatCreateThinIcon, useWhatCreateIconVariant, type WhatCreateIconVariant } from "./WhatCreateIcons";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
 export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carousels"] as const;
@@ -143,13 +143,15 @@ export function ProductionKindsGrid({
   const c = t.myContent;
   const p = t.workshopProducts;
   const iconVar = useWhatCreateIconVariant();
+  const thin: "virale-list" | "virale-line" | "virale-art" | null =
+    iconVar === "virale-list" || iconVar === "virale-line" || iconVar === "virale-art" ? iconVar : null;
   return (
     <section className="mt-5 min-w-0 max-lg:mt-3" aria-labelledby="production-kinds-title" data-testid="production-kinds" data-wcicons={iconVar ?? undefined}>
       <h2 id="production-kinds-title" className="text-[18px] font-bold leading-tight lg:text-[22px]">
         {c.createTitle}
       </h2>
       <p className="mt-1 text-[12px] leading-snug text-muted-foreground lg:text-[14px]">{c.createLead}</p>
-      <ul className="mt-2.5 grid grid-cols-2 gap-2 lg:mt-4 lg:grid-cols-5 lg:gap-3">
+      <ul className={cn("mt-2.5 grid grid-cols-2 gap-2 lg:mt-4 lg:grid-cols-5 lg:gap-3", thin === "virale-list" && "max-lg:flex max-lg:flex-col max-lg:gap-1.5")}>
         {PRODUCTION_KINDS.map((kind) => {
           const Icon = ICONS[kind];
           const open = isProductionKindOpen(kind);
@@ -169,9 +171,13 @@ export function ProductionKindsGrid({
                 className={cn(
                   "group flex size-full min-w-0 cursor-pointer gap-1.5 rounded-2xl border border-border bg-card p-1.5 text-left lg:gap-2 lg:p-2 transition-colors hover:border-foreground/30",
                   wide ? "flex-row items-center max-lg:gap-3 lg:flex-col lg:items-stretch" : "flex-col",
+                  thin === "virale-list" && "max-lg:flex-row max-lg:items-center max-lg:gap-3 max-lg:rounded-xl max-lg:px-2.5 max-lg:py-2.5",
+                  thin === "virale-line" && "max-lg:relative max-lg:gap-1 max-lg:p-2.5",
+                  thin === "virale-art" && "max-lg:flex-col max-lg:items-stretch max-lg:gap-2 max-lg:p-1.5",
                 )}
               >
-                {iconVar && <WhatCreateIcon kind={kind} variant={iconVar} />}
+                {iconVar && !thin && <WhatCreateIcon kind={kind} variant={iconVar as Exclude<WhatCreateIconVariant, "virale-list" | "virale-line" | "virale-art">} />}
+                {(thin === "virale-list" || thin === "virale-art") && <WhatCreateThinIcon kind={kind} variant={thin} />}
                 <span
                   className={cn(
                     "relative block shrink-0 overflow-hidden rounded-xl bg-muted",
@@ -187,12 +193,14 @@ export function ProductionKindsGrid({
                     </span>
                   )}
                 </span>
-                <span className="block min-w-0 px-0.5 pb-0.5">
-                  <span className="flex min-w-0 items-start gap-1.5 text-[13px] font-semibold leading-tight lg:text-[14px]">
+                <span className={cn("block min-w-0 px-0.5 pb-0.5", thin === "virale-list" && "max-lg:flex-1 max-lg:px-0 max-lg:pb-0")}>
+                  {/* virale-line: значок стоит в строке заголовка */}
+                  <span className={cn("flex min-w-0 items-start gap-1.5 text-[13px] font-semibold leading-tight lg:text-[14px]", thin === "virale-line" && "max-lg:items-center max-lg:gap-[7px] max-lg:text-[14px]", thin === "virale-list" && "max-lg:items-center max-lg:text-[14px]")}>
+                    {thin === "virale-line" && <WhatCreateThinIcon kind={kind} variant={thin} />}
                     <Icon className={cn("mt-px size-3.5 shrink-0 lg:size-4", iconVar && "max-lg:hidden")} aria-hidden="true" />
                     <span className="min-w-0">{info.title}</span>
                     {(wide || iconVar) && !open && (
-                      <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold lg:hidden", !wide && !iconVar && "max-lg:hidden")}>
+                      <span className={cn("ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold lg:hidden", !wide && !iconVar && "max-lg:hidden", thin === "virale-line" && !wide && "max-lg:absolute max-lg:bottom-2 max-lg:right-2 max-lg:px-1.5")}>
                         <Lock className="size-2.5" aria-hidden="true" />
                         {c.soon}
                       </span>
