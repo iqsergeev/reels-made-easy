@@ -107,7 +107,9 @@ describe("первое знакомство с OKI (1.238)", () => {
 
   it("«Чат»: вместо двух приветствий одно - OKI, общего «Я помощник» нет", async () => {
     wrap(<AssistantChat />);
-    await waitFor(() => expect(screen.getByTestId("oki-welcome")).toBeTruthy());
+    // Первый запуск OKI (1.450): новому человеку OKI ведёт онбординг по шагам, старое приветствие скрыто.
+    await waitFor(() => expect(screen.getByTestId("oki-first-run")).toBeTruthy());
+    expect(screen.queryByTestId("oki-welcome")).toBeNull();
     expect(screen.queryByTestId("assistant-greeting")).toBeNull();
     expect(screen.queryByTestId("assistant-oki")).toBeNull();
   });
@@ -115,8 +117,9 @@ describe("первое знакомство с OKI (1.238)", () => {
   it("«Чат» после выбора пути: короткое приглашение к знакомству без повторного «Привет»", async () => {
     window.localStorage.setItem(welcomeStorageKey("u9"), JSON.stringify({ choice: "self", laterUntil: 0 }));
     wrap(<AssistantChat />);
-    await waitFor(() => expect(screen.getByTestId("assistant-oki")).toBeTruthy());
+    // Первый запуск OKI (1.450): пока онбординг не пройден, он заменяет короткое приглашение к знакомству.
+    await waitFor(() => expect(screen.getByTestId("oki-first-run")).toBeTruthy());
     expect(screen.queryByTestId("oki-welcome")).toBeNull();
-    expect(screen.getByTestId("assistant-oki").textContent).not.toMatch(/Привет/);
+    expect(screen.queryByTestId("assistant-oki")).toBeNull();
   });
 });
