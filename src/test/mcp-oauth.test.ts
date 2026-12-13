@@ -40,35 +40,52 @@ describe("MCP OAuth", () => {
         redirect_uri: "https://claude.ai/cb",
         code_challenge: "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
         code_challenge_method: "S256",
-        resource: "https://xreels.one/mcp",
+        resource: "https://xreels.fun/mcp",
       }),
     );
     expect(authorizeParamsProblem(ok)).toBeNull();
     expect(authorizeParamsProblem({ ...ok, code_challenge_method: "plain" })).toBe("invalid_pkce");
     expect(authorizeParamsProblem({ ...ok, resource: "https://other.example/mcp" })).toBe("invalid_target");
+    // Прежний домен коннектор больше не принимает.
+    expect(authorizeParamsProblem({ ...ok, resource: "https://xreels.one/mcp" })).toBe("invalid_target");
     expect(redirectWith("https://claude.ai/cb?x=1", { code: "c", state: "s" })).toBe("https://claude.ai/cb?x=1&code=c&state=s");
   });
 
   it("discovery documents", async () => {
-    expect(protectedResourceMetadata().resource).toBe("https://xreels.one/mcp");
+    expect(protectedResourceMetadata().resource).toBe("https://xreels.fun/mcp");
     expect(authorizationServerMetadata().code_challenge_methods_supported).toEqual(["S256"]);
-    const r1 = handleWellKnown(new Request("https://xreels.one/.well-known/oauth-protected-resource/mcp"));
-    expect(((await r1.json()) as { authorization_servers: string[] }).authorization_servers).toEqual(["https://xreels.one"]);
-    const r2 = handleWellKnown(new Request("https://xreels.one/.well-known/oauth-authorization-server"));
-    expect(((await r2.json()) as { registration_endpoint: string }).registration_endpoint).toBe("https://xreels.one/oauth/register");
-    expect(handleWellKnown(new Request("https://xreels.one/.well-known/nope")).status).toBe(404);
+    const r1 = handleWellKnown(new Request("https://xreels.fun/.well-known/oauth-protected-resource/mcp"));
+    expect(((await r1.json()) as { authorization_servers: string[] }).authorization_servers).toEqual(["https://xreels.fun"]);
+    const r2 = handleWellKnown(new Request("https://xreels.fun/.well-known/oauth-authorization-server"));
+    expect(((await r2.json()) as { registration_endpoint: string }).registration_endpoint).toBe("https://xreels.fun/oauth/register");
+    expect(handleWellKnown(new Request("https://xreels.fun/.well-known/nope")).status).toBe(404);
   });
 
   it("MCP without a header answers 401 with resource_metadata", async () => {
-    const res = await handleMcpRequest(new Request("https://xreels.one/mcp", { method: "POST", body: "{}" }));
+    const res = await handleMcpRequest(new Request("https://xreels.fun/mcp", { method: "POST", body: "{}" }));
     expect(res.status).toBe(401);
     expect(res.headers.get("www-authenticate")).toBe(wwwAuthenticate());
-    expect(res.headers.get("www-authenticate")).toContain('resource_metadata="https://xreels.one/.well-known/oauth-protected-resource"');
+    expect(res.headers.get("www-authenticate")).toContain('resource_metadata="https://xreels.fun/.well-known/oauth-protected-resource"');
   });
 
   it("access token parsing", () => {
     const t = "xro_" + "b".repeat(43);
     expect(bearerAccessToken(`Bearer ${t}`)).toBe(t);
     expect(bearerAccessToken("Bearer xr_" + "b".repeat(43))).toBeNull();
+  });
+});
+
+describe("MCP OAuth: рабочий домен xreels.fun", () => {
+  it("адрес сервера, issuer, эндпоинты и документация - на xreels.fun, без xreels.one", () => {
+    const pr = protectedResourceMetadata();
+    const as = authorizationServerMetadata();
+    expect(pr.resource).toBe("https://xreels.fun/mcp");
+    expect(pr.authorization_servers).toEqual(["https://xreels.fun"]);
+    expect(as.issuer).toBe("https://xreels.fun");
+    expect(as.authorization_endpoint).toBe("https://xreels.fun/oauth/authorize");
+    expect(as.token_endpoint).toBe("https://xreels.fun/oauth/token");
+    expect(as.registration_endpoint).toBe("https://xreels.fun/oauth/register");
+    expect(as.service_documentation).toBe("https://xreels.fun/cabinet?section=mcp");
+    expect(JSON.stringify([pr, as, wwwAuthenticate("invalid_token")])).not.toContain("xreels.one");
   });
 });

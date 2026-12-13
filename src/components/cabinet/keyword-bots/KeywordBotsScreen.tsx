@@ -13,6 +13,7 @@ import {
 } from "@/lib/keyword-bots";
 import type { KeywordBotAccount } from "@/lib/keyword-bots.functions";
 import { defaultKeywordBotsApi, type KeywordBotsApi } from "./api";
+import { KeywordConnectCard } from "./KeywordConnectCard";
 import { KeywordBotDone } from "./KeywordBotDone";
 import { KeywordBotItem, type KeywordBotAction } from "./KeywordBotItem";
 import { KeywordBotStats, type StatsTab } from "./KeywordBotStats";
@@ -177,7 +178,10 @@ export function KeywordBotsScreen({
     </div>
   );
 
-  if (view.kind === "wizard" && ready) {
+  // Пока нет ни одного подключённого аккаунта Instagram или Facebook, конструктор не показываем.
+  const noAccounts = Boolean(ready && ready.accounts.length === 0);
+
+  if (view.kind === "wizard" && ready && !noAccounts) {
     return (
       <div className="min-w-0 max-w-[980px]">
         {header(t.cardTitle, () => setView({ kind: "list" }))}
@@ -260,7 +264,15 @@ export function KeywordBotsScreen({
           </Button>
         </div>
       )}
-      {ready && (
+      {ready && noAccounts && (
+        <div className="mt-5 min-w-0" data-testid="keyword-bots-connect-step">
+          <KeywordConnectCard
+            onConnectInstagram={onConnectInstagram}
+            onConnectFacebook={onConnectFacebook}
+          />
+        </div>
+      )}
+      {ready && !noAccounts && (
         <>
           <Button
             type="button"

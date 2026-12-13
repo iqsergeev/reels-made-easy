@@ -179,6 +179,8 @@ export function WorkshopDrafts({
   const [error, setError] = useState("");
   const [queuedNote, setQueuedNote] = useState(0);
   const [needPlan, setNeedPlan] = useState(false);
+  /** Почему «Подтвердить и собрать» не сработало у конкретного черновика (id -> короткая причина). */
+  const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>({});
   const [filling, setFilling] = useState(false);
   const [making, setMaking] = useState(false);
   const [makeError, setMakeError] = useState("");
@@ -322,6 +324,11 @@ export function WorkshopDrafts({
     setBuilding(ids);
     setError("");
     setNeedPlan(false);
+    setRefusals((cur) => {
+      const next = { ...cur };
+      for (const id of ids) delete next[id];
+      return next;
+    });
     try {
       const res = await build({
         data: {
@@ -331,19 +338,40 @@ export function WorkshopDrafts({
         },
       });
       if (res.drafts) setDrafts(res.drafts);
+      const skipped = res.skipped ?? [];
+      if (skipped.length) {
+        // Часть черновиков не взята: у каждого своя причина на карточке, а не молчание.
+        console.warn("[workshop-build] skipped", skipped.map((s) => s.reason));
+        setRefusals((cur) => ({
+          ...cur,
+          ...Object.fromEntries(skipped.map((s) => [s.id, f.buildRefusal(s.reason)])),
+        }));
+      }
       if (res.ok) {
         setQueuedNote(res.built);
         onQueued();
+        if (skipped.length) setError(f.buildPartial(res.built, skipped.length));
       } else {
+        // Отказ сервера: код причины - в консоль, понятный текст - в панель черновиков и на карточку.
+        console.warn("[workshop-build] refused", { reason: res.reason, drafts: ids.length });
         if (res.built) {
           setQueuedNote(res.built);
           onQueued();
         }
         setError(res.error);
         setNeedPlan(Boolean(res.paymentRequired));
+        if (!skipped.length) {
+          setRefusals((cur) => ({
+            ...cur,
+            ...Object.fromEntries(ids.map((id) => [id, f.buildRefusal(res.reason)])),
+          }));
+        }
       }
     } catch {
+      // Сеть или сервер не ответили: заявка не дошла, это видно в консоли и на карточке.
+      console.warn("[workshop-build] request failed", { drafts: ids.length });
       setError(w.buildError);
+      setRefusals((cur) => ({ ...cur, ...Object.fromEntries(ids.map((id) => [id, w.buildError])) }));
     } finally {
       setBuilding(null);
     }
@@ -679,6 +707,10 @@ export function WorkshopDrafts({
   }, [workBusy]);
   useEffect(() => () => busyCb.current?.(false), []);
   const unbuilt = pending.filter((d) => d.status === "draft");
+  // Панель черновиков открыта: ошибки сборки показываем в ней (страница под панелью не видна).
+  const sheetOpen = draftsOpen && unbuilt.length > 0;
+  const waitReason = (id: string): string | undefined =>
+    making ? f.waitMaking : building !== null && !building.includes(id) ? f.waitSending : undefined;
   // Живое превью: выбранный вариант хука первой подложки, пока вариантов нет - пример текста.
   const firstChoice = hookChoices?.find((c) => c.path === selected[0]?.path);
   const previewText = scenarioPicked
@@ -923,7 +955,7 @@ export function WorkshopDrafts({
               {makeError}
             </p>
           )}
-          {error && (needPlan || isPlanLimitError(error)) ? (
+          {!sheetOpen && error && (needPlan || isPlanLimitError(error)) ? (
             <PlanErrorNote
               error={error}
               force={needPlan}
@@ -931,13 +963,14 @@ export function WorkshopDrafts({
               onOpenPlan={onOpenPlan}
             />
           ) : (
+            !sheetOpen &&
             error && (
               <p role="alert" className="mt-2 min-w-0 text-sm text-destructive">
                 {error}
               </p>
             )
           )}
-          {queuedNote > 0 && !error && (
+          {!sheetOpen && queuedNote > 0 && !error && (
             <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
               {w.queuedLine(queuedNote)}
             </p>
@@ -978,6 +1011,38 @@ export function WorkshopDrafts({
                 {f.reviewNote(reviewNote)}
               </p>
             )}
+            {error && (
+              <div className="mb-3 min-w-0" data-testid="workshop-drafts-error">
+                {needPlan || isPlanLimitError(error) ? (
+                  <PlanErrorNote
+                    error={error}
+                    force={needPlan}
+                    className="mt-0"
+                    onOpenPlan={
+                      onOpenPlan
+                        ? () => {
+                            setDraftsOpen(false);
+                            onOpenPlan();
+                          }
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <p role="alert" className="min-w-0 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
+              </div>
+            )}
+            {!error && queuedNote > 0 && (
+              <p
+                className="mb-3 min-w-0 rounded-xl bg-muted px-3 py-2 text-sm"
+                aria-live="polite"
+                data-testid="workshop-drafts-queued"
+              >
+                {w.queuedLine(queuedNote)}
+              </p>
+            )}
             <ul className="grid min-w-0 gap-3">
               {unbuilt.map((d) => (
                 <li key={d.id} className="min-w-0">
@@ -989,6 +1054,8 @@ export function WorkshopDrafts({
                     filling={filling && d.autofillPending}
                     registerFlush={registerFlush}
                     onBuild={building !== null || making ? undefined : () => void buildOne(d.id)}
+                    waitReason={waitReason(d.id)}
+                    note={refusals[d.id]}
                     onChange={(next) =>
                       setDrafts((cur) => (cur ?? []).map((x) => (x.id === next.id ? next : x)))
                     }
@@ -1011,6 +1078,15 @@ export function WorkshopDrafts({
                 {building ? <LoaderCircle className="animate-spin" /> : <Sparkles />}{" "}
                 {f.confirmAll(ready.length)}
               </Button>
+              {(making || building !== null) && (
+                <p
+                  className="mt-2 text-center text-xs text-muted-foreground"
+                  role="status"
+                  data-testid="workshop-drafts-build-all-reason"
+                >
+                  {making ? f.waitMaking : f.waitSending}
+                </p>
+              )}
             </div>
           )}
         </SheetContent>
@@ -1332,6 +1408,8 @@ function DraftCard({
   filling,
   registerFlush,
   onBuild,
+  waitReason,
+  note,
   onChange,
   onRemoved,
 }: {
@@ -1345,6 +1423,10 @@ function DraftCard({
   registerFlush: (id: string, fn: (() => Promise<void>) | null) => void;
   /** «Подтвердить и собрать» только этот черновик; без него кнопка неактивна (идёт другая сборка). */
   onBuild?: (() => void) | undefined;
+  /** Почему кнопка сейчас неактивна (отправляется другой черновик, пишутся тексты). */
+  waitReason?: string | undefined;
+  /** Почему сервер не взял этот черновик в сборку. */
+  note?: string | undefined;
   onChange: (next: WorkshopDraft) => void;
   onRemoved: () => void;
 }) {
@@ -1682,6 +1764,19 @@ function DraftCard({
           >
             {busy ? <LoaderCircle className="animate-spin" /> : <Hammer />} {f.confirmOne}
           </Button>
+          {(() => {
+            const reason = note ?? waitReason ?? (!hook.trim() ? f.needHook : "");
+            if (!reason) return null;
+            return (
+              <p
+                className={cn("w-full min-w-0 text-xs", note ? "text-destructive" : "text-muted-foreground")}
+                role={note ? "alert" : "status"}
+                data-testid="workshop-build-reason"
+              >
+                {reason}
+              </p>
+            );
+          })()}
           <Button
             variant="ghost"
             size="lg"

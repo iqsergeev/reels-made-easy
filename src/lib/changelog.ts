@@ -17,6 +17,54 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.430",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI без подписки показывает понятную подсказку «Чтобы OKI отвечал, оформи подписку» и кнопку «Оформить подписку»."],
+      en: ["Without a subscription OKI shows a clear hint «To get OKI replies, get a subscription» and a «Get a subscription» button."],
+    },
+  },
+  {
+    version: "1.429",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["Кодовые слова: конструктор открывается после подключения Instagram или Facebook, кнопки аккаунтов больше не вылезают за карточку."],
+      en: ["Code words: the builder opens once you connect Instagram or Facebook, and the account buttons no longer overflow the card."],
+    },
+  },
+  {
+    version: "1.428",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI: несколько чатов. В боковом меню появился список «Твои чаты», а «Новый чат» начинает новый диалог - прежняя переписка сохраняется."],
+      en: ["OKI: multiple chats. The sidebar now has a «Your chats» list, and «New chat» starts a new conversation - your earlier chats are kept."],
+    },
+  },
+  {
+    version: "1.427",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Главная страница не прыгает при прокрутке: шрифт грузится заранее и не подменяется на ходу, блок сборки и блок про OKI рисуются плавно, видео играют только когда до них доехал экран."],
+      en: ["The home page no longer jumps while you scroll: the font loads up front and is not swapped mid-scroll, the assembly and OKI blocks render smoothly, and videos play only when they come near the screen."],
+    },
+  },
+  {
+    version: "1.426",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["MCP-подключение работает на адресе https://xreels.fun/mcp. Если подключаешь xReels через вход в своём ассистенте, действия включены сразу: можно собирать ролики без ручных настроек."],
+      en: ["The MCP connection now works at https://xreels.fun/mcp. When you connect xReels by signing in from your assistant, actions are on right away, so you can build reels with no manual setup."],
+    },
+  },
+  {
+    version: "1.425",
+    date: "2026-12-12",
+    bullets: {
+      ru: ["Черновики: если «Подтвердить и собрать» не сработало, причина теперь видна на карточке и в панели черновиков. Если на одну подложку уже был ролик, остальные черновики всё равно уйдут в сборку."],
+      en: ["Drafts: if «Approve and build» doesn't go through, the reason now shows on the card and in the drafts panel. If a backing already has a reel, the other drafts are still sent to build."],
+    },
+  },
+  {
     version: "1.424",
     date: "2026-12-12",
     bullets: {
