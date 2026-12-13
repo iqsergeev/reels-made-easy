@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.454",
+    date: "2026-12-14",
+    bullets: {
+      ru: ["Новый чат: первое предложение текста под логотипом OKI помещается в одну строку и на телефоне."],
+      en: ["New chat: the first sentence of the text under the OKI logo fits on one line on phones too."],
+    },
+  },
+  {
     version: "1.453",
     date: "2026-12-14",
     bullets: {
