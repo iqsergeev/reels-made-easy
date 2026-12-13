@@ -132,11 +132,31 @@ describe("«Кодовые слова»: мастер", () => {
     const ig = vi.fn();
     const fb = vi.fn();
     wrap(<KeywordBotsScreen onBack={() => {}} api={api({}, [], [])} onConnectInstagram={ig} onConnectFacebook={fb} />);
-    fireEvent.click(await screen.findByTestId("keyword-bot-create"));
+    await screen.findByTestId("keyword-bots-connect-step");
+    // Без аккаунта конструктор и кнопка «Создать бота» не показываются.
+    expect(screen.queryByTestId("keyword-bot-create")).toBeNull();
+    expect(screen.queryByTestId("keyword-bot-wizard")).toBeNull();
+    expect(screen.queryByText("Ботов пока нет. Создай первого - это пара минут.")).toBeNull();
     fireEvent.click(screen.getByText("Продолжить с Instagram"));
     fireEvent.click(screen.getByText("Продолжить с Facebook"));
     expect(ig).toHaveBeenCalled();
     expect(fb).toHaveBeenCalled();
+  });
+
+  it("no account but existing bots: still only the connect step", async () => {
+    wrap(<KeywordBotsScreen api={api({}, [bot()], [])} onConnectInstagram={() => {}} onConnectFacebook={() => {}} />);
+    await screen.findByTestId("keyword-bots-connect-step");
+    expect(screen.queryByTestId("keyword-bot-item")).toBeNull();
+  });
+
+  it("facebook account connected: constructor is available", async () => {
+    wrap(
+      <KeywordBotsScreen
+        api={api({}, [], [{ platform: "facebook" as const, id: "fb_1", username: "Page" } as never])}
+      />,
+    );
+    expect(await screen.findByTestId("keyword-bot-create")).toBeTruthy();
+    expect(screen.queryByTestId("keyword-bots-connect-step")).toBeNull();
   });
 
   it("analytics: periods and the funnel", async () => {

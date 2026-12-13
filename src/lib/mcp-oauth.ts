@@ -4,9 +4,9 @@
  * динамическая регистрация клиента (RFC 7591), код авторизации с PKCE S256. Токен привязан к API-ключу.
  * Bearer xr_ напрямую продолжает работать (Claude Code и другие клиенты с заголовком).
  */
-import { MCP_SERVER_URL } from "./api-keys";
+import { MCP_ORIGIN, MCP_SECTION_URL, MCP_SERVER_URL } from "./api-keys";
 
-export const OAUTH_ISSUER = "https://xreels.one";
+export const OAUTH_ISSUER = MCP_ORIGIN;
 export const OAUTH_AUTHORIZE_URL = `${OAUTH_ISSUER}/oauth/authorize`;
 export const OAUTH_TOKEN_URL = `${OAUTH_ISSUER}/oauth/token`;
 export const OAUTH_REGISTER_URL = `${OAUTH_ISSUER}/oauth/register`;
@@ -110,7 +110,7 @@ export function protectedResourceMetadata() {
     bearer_methods_supported: ["header"],
     scopes_supported: [OAUTH_SCOPE],
     resource_name: "xReels",
-    resource_documentation: "https://xreels.one/cabinet?section=mcp",
+    resource_documentation: MCP_SECTION_URL,
   };
 }
 
@@ -126,7 +126,7 @@ export function authorizationServerMetadata() {
     code_challenge_methods_supported: ["S256"],
     token_endpoint_auth_methods_supported: ["none"],
     scopes_supported: [OAUTH_SCOPE],
-    service_documentation: "https://xreels.one/cabinet?section=mcp",
+    service_documentation: MCP_SECTION_URL,
   };
 }
 

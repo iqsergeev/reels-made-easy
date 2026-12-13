@@ -328,6 +328,9 @@ async function fetchOkiSpeech(
 
 function canUseMediaSource(ctype: string): boolean {
   if (typeof MediaSource === "undefined" || typeof MediaSource.isTypeSupported !== "function") return false;
+  // 1.424: потоковая подача через MediaSource годится только для MP3. Голос leo приходит как WAV: в буфер audio/mpeg
+  // он не принимается, и в Chrome play() не отвечал совсем (ответ OKI молчал). WAV и прочее идут через обычный Blob.
+  if (!/mpe?g|mp3/i.test(ctype || "audio/mpeg")) return false;
   if (MediaSource.isTypeSupported("audio/mpeg")) return true;
   return Boolean(ctype && MediaSource.isTypeSupported(ctype));
 }

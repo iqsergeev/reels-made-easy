@@ -99,6 +99,9 @@ export function AssemblyDemo() {
     let anchorClock = performance.now() / 1000;
     let raf = 0;
     let framesReady = false;
+    // Размер холста в CSS-пикселях: обновляет ResizeObserver, а не getBoundingClientRect в каждом кадре
+    // (принудительный пересчёт вёрстки во время прокрутки давал подёргивания).
+    let box: { w: number; h: number } | null = null;
 
     const captureTime = () => {
       if (playing) time = (anchorTime + Math.max(0, performance.now() / 1000 - anchorClock)) % LOOP_DURATION_SEC;
@@ -115,10 +118,13 @@ export function AssemblyDemo() {
 
     const size = () => {
       const scene = mobileNow ? MOBILE_SCENE : DESKTOP_SCENE;
-      const css = canvas.getBoundingClientRect();
+      if (!box) {
+        const css = canvas.getBoundingClientRect();
+        box = { w: css.width, h: css.height };
+      }
       const dpr = Math.min(2, window.devicePixelRatio || 1);
-      const w = Math.max(1, Math.round((css.width || scene.width) * dpr));
-      const h = Math.max(1, Math.round((css.height || scene.height) * dpr));
+      const w = Math.max(1, Math.round((box.w || scene.width) * dpr));
+      const h = Math.max(1, Math.round((box.h || scene.height) * dpr));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
@@ -144,13 +150,30 @@ export function AssemblyDemo() {
       setReady((prev) => (prev === count ? prev : count));
     };
 
+    // Пока человек крутит страницу, холст не перерисовывается (картинка замирает и оживает через долю секунды после остановки):
+    // тяжёлая отрисовка не мешает плавной прокрутке, особенно на телефоне.
+    let scrolling = false;
+    let scrollTimer = 0;
+    const onScroll = () => {
+      scrolling = true;
+      window.clearTimeout(scrollTimer);
+      scrollTimer = window.setTimeout(() => {
+        scrolling = false;
+      }, 140);
+    };
+    // Пока блок вне экрана, кадры не рисуются и цикл кадров остановлен: холст не отнимает время у прокрутки.
     const tick = (now: number) => {
-      if (now - lastFrame >= FRAME_INTERVAL_MS) {
+      raf = 0;
+      if (!visible) return;
+      if (!scrolling && now - lastFrame >= FRAME_INTERVAL_MS) {
         lastFrame = now;
         if (playing) time = (anchorTime + Math.max(0, now / 1000 - anchorClock)) % LOOP_DURATION_SEC;
         paint();
       }
       raf = requestAnimationFrame(tick);
+    };
+    const startLoop = () => {
+      if (!raf && visible) raf = requestAnimationFrame(tick);
     };
 
     canvas.__assemblySeek = (next: number) => {
@@ -190,15 +213,20 @@ export function AssemblyDemo() {
         mobileNow = next;
         setMobile(next);
       }
-      paint();
+      box = null;
+      if (visible) paint();
     };
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => onResize());
+    ro?.observe(canvas);
 
     const io = new IntersectionObserver(
       (entries) => {
         visible = entries[0]?.isIntersecting ?? true;
         setPlaying(wantedPlaying);
+        if (visible) startLoop();
       },
-      { threshold: 0 },
+      // Рисовать начинаем чуть заранее, чтобы к появлению блока кадр уже был готов.
+      { threshold: 0, rootMargin: "120px 0px" },
     );
     io.observe(canvas);
 
@@ -206,16 +234,20 @@ export function AssemblyDemo() {
 
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onScroll, { passive: true });
     loadImages();
     if (reduced) {
       time = reducedStillTime();
       paint();
     }
     syncClock();
-    raf = requestAnimationFrame(tick);
+    startLoop();
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
+      ro?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.clearTimeout(scrollTimer);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("resize", onResize);
       delete canvas.__assemblySeek;
