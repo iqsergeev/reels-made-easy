@@ -1212,12 +1212,6 @@ export function AssistantChat({
                   </span>
                   <span aria-hidden="true">{S.title.slice(1)}</span>
                 </h1>
-                <p
-                  className="max-w-[560px] text-balance text-[16px] leading-snug text-muted-foreground"
-                  data-testid="assistant-start-subtitle"
-                >
-                  {S.subtitle}
-                </p>
                 {/* Макет: короткое УТП системы от лица OKI, печатается машинкой. */}
                 <p
                   className="-mt-2 max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground sm:text-[17px]"
