@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.428",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI: несколько чатов. В боковом меню появился список «Твои чаты», а «Новый чат» начинает новый диалог - прежняя переписка сохраняется."],
+      en: ["OKI: multiple chats. The sidebar now has a «Your chats» list, and «New chat» starts a new conversation - your earlier chats are kept."],
+    },
+  },
+  {
     version: "1.427",
     date: "2026-12-12",
     bullets: {

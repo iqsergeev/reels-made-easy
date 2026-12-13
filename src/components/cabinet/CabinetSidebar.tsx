@@ -272,6 +272,7 @@ export function CabinetSidebar({
   drawerBar,
   onBrand,
   onNewChat,
+  chatList,
 }: {
   items: SidebarItem[];
   /** Логотип «xReels.» - кнопка: открывает чат. Без обработчика - просто надпись. */
@@ -285,6 +286,8 @@ export function CabinetSidebar({
   drawerBar?: ReactNode;
   /** «Новый чат»: открывает пустой стартовый экран OKI. Нет - кнопки нет. */
   onNewChat?: (() => void) | undefined;
+  /** Раскрывающийся список диалогов OKI под разделами. Функция получает «после выбора». */
+  chatList?: ((after?: () => void) => ReactNode) | undefined;
 }) {
   const t = useT();
   const [collapsed, setCollapsed] = useState(false);
@@ -410,6 +413,7 @@ export function CabinetSidebar({
         >
           {!collapsed && newChatButton()}
           <NavList items={items} collapsed={collapsed} />
+          {!collapsed && chatList?.()}
         </div>
         <div className={cn("mt-3 flex flex-col gap-3 border-t border-border pt-3", collapsed && "items-center")}>
           {collapsed ? collapsedFooter : footer}
@@ -489,6 +493,7 @@ export function CabinetSidebar({
             >
               {newChatButton(() => setDrawer(false))}
               <NavList items={items.filter((it) => !it.mobileHidden)} collapsed={false} onPicked={() => setDrawer(false)} />
+              {chatList?.(() => setDrawer(false))}
             </div>
             <div className="mt-3 flex flex-col gap-3 border-t border-border pt-3">
               <div

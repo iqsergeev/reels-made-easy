@@ -1,0 +1,289 @@
+/**
+ * Несколько чатов OKI: список диалогов, новый диалог, переключение (таблица oki_conversations, миграция 0082).
+ *
+ * Активный диалог (is_active) хранит свои ходы и в turns, и в onboarding_chats.help_turns:
+ * старый путь сохранения (saveHelpTurnFor) пишет в help_turns как раньше, а после записи
+ * syncActiveConversation переносит help_turns в активный диалог. При переключении ходы
+ * активного диалога сохраняются в его turns, а help_turns заполняется ходами выбранного.
+ *
+ * Пока миграция 0082 не применена, всё работает как раньше: один чат, available=false.
+ */
+import { parseHelpTurns, upsertHelpTurn, type StoredHelpTurn } from "./chat-help-turns";
+import { isMissingRelation } from "./reach-section";
+
+const TABLE = "oki_conversations";
+const TITLE_MAX = 60;
+
+export type OkiConversationItem = {
+  id: string;
+  title: string;
+  active: boolean;
+  updatedAt: number;
+};
+
+export type OkiConversationsList = {
+  available: boolean;
+  activeId: string | null;
+  items: OkiConversationItem[];
+};
+
+type ConvRow = {
+  id: string;
+  title: string | null;
+  turns: unknown;
+  is_default: boolean;
+  is_active: boolean;
+  updated_at: string;
+};
+
+type Db = Awaited<ReturnType<typeof adminDb>>;
+
+async function adminDb() {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+function missing(error: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  return isMissingRelation(error) || /oki_conversations/i.test(error?.message ?? "");
+}
+
+export function conversationTitle(turns: readonly StoredHelpTurn[]): string {
+  const first = turns.find((t) => t.user.trim());
+  if (!first) return "";
+  const text = first.user.replace(/\s+/g, " ").trim();
+  return text.length > TITLE_MAX ? `${text.slice(0, TITLE_MAX - 1).trimEnd()}…` : text;
+}
+
+async function readHelpTurns(db: Db, userId: string): Promise<StoredHelpTurn[]> {
+  const { data, error } = await db
+    .from("onboarding_chats" as never)
+    .select("help_turns")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return parseHelpTurns((data as { help_turns?: unknown } | null)?.help_turns);
+}
+
+async function writeHelpTurns(db: Db, userId: string, turns: readonly StoredHelpTurn[]): Promise<void> {
+  const { data: row, error } = await db
+    .from("onboarding_chats" as never)
+    .select("user_id")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (row) {
+    const { error: upd } = await db
+      .from("onboarding_chats" as never)
+      .update({ help_turns: turns } as never)
+      .eq("user_id", userId);
+    if (upd) throw new Error(upd.message);
+  } else {
+    const { error: ins } = await db
+      .from("onboarding_chats" as never)
+      .upsert({ user_id: userId, help_turns: turns } as never, { onConflict: "user_id" });
+    if (ins) throw new Error(ins.message);
+  }
+}
+
+async function listRows(db: Db, userId: string): Promise<ConvRow[] | null> {
+  const { data, error } = await db
+    .from(TABLE as never)
+    .select("id, title, turns, is_default, is_active, updated_at")
+    .eq("user_id", userId)
+    .order("updated_at", { ascending: false });
+  if (error) {
+    if (missing(error)) return null;
+    throw new Error(error.message);
+  }
+  return (data ?? []) as unknown as ConvRow[];
+}
+
+/**
+ * Диалоги пользователя. Если их ещё нет - создаём основной и кладём в него прежнюю переписку
+ * (onboarding_chats.help_turns), он же активный. Если активного нет - активным становится основной.
+ */
+async function ensureRows(db: Db, userId: string): Promise<ConvRow[] | null> {
+  let rows = await listRows(db, userId);
+  if (rows === null) return null;
+  if (!rows.some((r) => r.is_default)) {
+    const turns = await readHelpTurns(db, userId);
+    // Частичный уникальный индекс (один основной на пользователя): при гонке дубль отсекается, это не ошибка.
+    const { error: ins } = await db.from(TABLE as never).insert({
+      user_id: userId,
+      title: conversationTitle(turns),
+      turns,
+      is_default: true,
+      is_active: !rows.some((r) => r.is_active),
+    } as never);
+    if (ins && !/duplicate|unique/i.test(ins.message ?? "")) throw new Error(ins.message);
+    rows = (await listRows(db, userId)) ?? [];
+  }
+  if (!rows.some((r) => r.is_active)) {
+    const fallback = rows.find((r) => r.is_default) ?? rows[0];
+    if (fallback) {
+      await db
+        .from(TABLE as never)
+        .update({ is_active: true } as never)
+        .eq("id", fallback.id)
+        .eq("user_id", userId);
+      rows = (await listRows(db, userId)) ?? [];
+    }
+  }
+  return rows;
+}
+
+function toList(rows: ConvRow[] | null): OkiConversationsList {
+  if (rows === null) return { available: false, activeId: null, items: [] };
+  const active = rows.find((r) => r.is_active) ?? null;
+  return {
+    available: true,
+    activeId: active?.id ?? null,
+    items: rows.map((r) => ({
+      id: r.id,
+      title: (r.title ?? "").trim(),
+      active: r.is_active,
+      updatedAt: Date.parse(r.updated_at) || 0,
+    })),
+  };
+}
+
+export async function listOkiConversationsFor(userId: string): Promise<OkiConversationsList> {
+  try {
+    const db = await adminDb();
+    return toList(await ensureRows(db, userId));
+  } catch (e) {
+    console.error("oki conversations list failed", e instanceof Error ? e.message : "error");
+    return { available: false, activeId: null, items: [] };
+  }
+}
+
+/** Сохранить help_turns в активный диалог (перед переключением или новым диалогом). */
+async function stashActive(db: Db, userId: string, rows: ConvRow[]): Promise<void> {
+  const active = rows.find((r) => r.is_active);
+  if (!active) return;
+  const turns = await readHelpTurns(db, userId);
+  const title = (active.title ?? "").trim() || conversationTitle(turns);
+  const { error } = await db
+    .from(TABLE as never)
+    .update({ turns, title } as never)
+    .eq("id", active.id)
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
+}
+
+async function setActive(db: Db, userId: string, id: string): Promise<void> {
+  const { error: off } = await db
+    .from(TABLE as never)
+    .update({ is_active: false } as never)
+    .eq("user_id", userId)
+    .eq("is_active", true);
+  if (off) throw new Error(off.message);
+  const { error: on } = await db
+    .from(TABLE as never)
+    .update({ is_active: true, updated_at: new Date().toISOString() } as never)
+    .eq("user_id", userId)
+    .eq("id", id);
+  if (on) throw new Error(on.message);
+}
+
+/** «Новый чат»: новый пустой диалог становится активным. Пустой активный диалог не плодим. */
+export async function createOkiConversationFor(
+  userId: string,
+): Promise<OkiConversationsList & { created: boolean }> {
+  try {
+    const db = await adminDb();
+    const rows = await ensureRows(db, userId);
+    if (rows === null) return { ...toList(null), created: false };
+    const current = await readHelpTurns(db, userId);
+    const active = rows.find((r) => r.is_active);
+    if (active && current.length === 0 && parseHelpTurns(active.turns).length === 0) {
+      return { ...toList(rows), created: false };
+    }
+    await stashActive(db, userId, rows);
+    const { error: off } = await db
+      .from(TABLE as never)
+      .update({ is_active: false } as never)
+      .eq("user_id", userId)
+      .eq("is_active", true);
+    if (off) throw new Error(off.message);
+    const { data, error } = await db
+      .from(TABLE as never)
+      .insert({ user_id: userId, title: "", turns: [], is_default: false, is_active: true } as never)
+      .select("id")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    void data;
+    await writeHelpTurns(db, userId, []);
+    return { ...toList(await listRows(db, userId)), created: true };
+  } catch (e) {
+    console.error("oki conversation create failed", e instanceof Error ? e.message : "error");
+    return { available: false, activeId: null, items: [], created: false };
+  }
+}
+
+/** Открыть диалог из списка: его история встаёт в ленту, история прежнего сохраняется. */
+export async function openOkiConversationFor(
+  userId: string,
+  id: string,
+): Promise<OkiConversationsList & { opened: boolean }> {
+  try {
+    const db = await adminDb();
+    const rows = await ensureRows(db, userId);
+    if (rows === null) return { ...toList(null), opened: false };
+    const target = rows.find((r) => r.id === id);
+    if (!target) return { ...toList(rows), opened: false };
+    if (target.is_active) return { ...toList(rows), opened: true };
+    await stashActive(db, userId, rows);
+    await writeHelpTurns(db, userId, parseHelpTurns(target.turns));
+    await setActive(db, userId, id);
+    return { ...toList(await listRows(db, userId)), opened: true };
+  } catch (e) {
+    console.error("oki conversation open failed", e instanceof Error ? e.message : "error");
+    return { available: false, activeId: null, items: [], opened: false };
+  }
+}
+
+/**
+ * После сохранения хода старым путём: перенести help_turns в активный диалог.
+ * Если ход (по id) принадлежит другому диалогу - это опоздавший ответ после переключения:
+ * обновляем его там и убираем из help_turns, чтобы он не попал в новый диалог.
+ */
+export async function syncActiveConversation(userId: string, turn: StoredHelpTurn): Promise<void> {
+  try {
+    const db = await adminDb();
+    const rows = await ensureRows(db, userId);
+    if (rows === null) return;
+    const active = rows.find((r) => r.is_active);
+    if (!active) return;
+    const owner = rows.find(
+      (r) => !r.is_active && parseHelpTurns(r.turns).some((t) => t.id === turn.id),
+    );
+    let help = await readHelpTurns(db, userId);
+    if (owner) {
+      const updated = upsertHelpTurn(parseHelpTurns(owner.turns), turn);
+      await db
+        .from(TABLE as never)
+        .update({ turns: updated } as never)
+        .eq("id", owner.id)
+        .eq("user_id", userId);
+      const cleaned = help.filter((t) => t.id !== turn.id);
+      if (cleaned.length !== help.length) {
+        await writeHelpTurns(db, userId, cleaned);
+        help = cleaned;
+      }
+    }
+    const title = (active.title ?? "").trim() || conversationTitle(help);
+    const { error } = await db
+      .from(TABLE as never)
+      .update({
+        turns: help,
+        title,
+        ...(owner ? {} : { updated_at: new Date().toISOString() }),
+      } as never)
+      .eq("id", active.id)
+      .eq("user_id", userId);
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    console.error("oki conversation sync failed", e instanceof Error ? e.message : "error");
+  }
+}
