@@ -13,7 +13,7 @@ import { LibraryGrid } from "./LibraryGrid";
 import { MyContentHeader } from "./MyContentTabs";
 import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
 
-import { CarouselViewer, SlideCanvas, SlideEditDialog, runExport } from "./CarouselParts";
+import { CarouselThumb, CarouselViewer, SlideEditDialog, runExport, useCarouselBackgrounds } from "./CarouselParts";
 
 /** Соотношение сторон карточки в сетке: "4:5" -> 4/5. */
 function ratio(aspect: string | null | undefined): string {
@@ -180,6 +180,8 @@ export function MyContent({
     setOpen((o) => (o && o.id === g.id ? { ...o, params } : o));
     return true;
   };
+  const openDoc = open ? carouselOf(open) : null;
+  const openBg = useCarouselBackgrounds(openDoc ? open!.id : null, openDoc);
   const genCard = (g: GeneratedItem) => {
     const Icon = KindIcon(g);
     const cdoc = carouselOf(g);
@@ -188,7 +190,7 @@ export function MyContent({
         <li key={g.id} className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-2 lg:gap-3 lg:p-2.5" data-testid="content-card">
           <button type="button" onClick={() => setOpen(g)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left" data-testid="content-card-carousel">
             <span className="relative block w-12 shrink-0 overflow-hidden rounded-lg bg-muted lg:w-[58px]">
-              <SlideCanvas doc={cdoc} index={0} scale={0.1} className="rounded-lg" />
+              <CarouselThumb id={g.id} doc={cdoc} />
             </span>
             <span className="block min-w-0 flex-1">
               <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">
@@ -199,7 +201,7 @@ export function MyContent({
               <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{[dateText(g.createdAt), cdoc.slides.length + " слайдов", "4:5"].join(" · ")}</span>
             </span>
           </button>
-          <button type="button" className={rowBtn} aria-label="Скачать архив" title="Скачать архив" onClick={() => void runExport("archive", cdoc)}>
+          <button type="button" className={rowBtn} aria-label="Скачать архив" title="Скачать архив" onClick={() => (cdoc.format === "ai" ? setOpen(g) : void runExport("archive", cdoc))}>
             <Download className="size-4" aria-hidden="true" />
           </button>
           <button type="button" className={rowBtn} aria-label={g.hidden ? c.unhide : c.hide} title={g.hidden ? c.unhide : c.hide} onClick={() => void toggleHidden(g)}>
@@ -293,6 +295,7 @@ export function MyContent({
         <>
           <CarouselViewer
             doc={carouselOf(open)!}
+            bgState={openBg}
             createdText={ago(open.createdAt)}
             hidden={open.hidden}
             onClose={() => setOpen(null)}
@@ -302,6 +305,7 @@ export function MyContent({
           <SlideEditDialog
             doc={carouselOf(open)!}
             index={editSlide}
+            bgs={openBg.bgs}
             onClose={() => setEditSlide(null)}
             onSave={(slide, i) => {
               const d = carouselOf(open)!;

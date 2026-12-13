@@ -15,6 +15,8 @@ import {
   fallbackPlan,
   normalizeDoc,
   normalizePlan,
+  type BgStatus,
+  type CarouselDoc,
   type CarouselAnswers,
   type PlanText,
 } from "./carousel";
@@ -125,8 +127,9 @@ export const saveCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => docSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const doc = normalizeDoc(data.doc);
-    if (!doc) return { ok: false as const, error: "invalid" as const };
+    const parsed = normalizeDoc(data.doc);
+    if (!parsed) return { ok: false as const, error: "invalid" as const };
+    const doc: CarouselDoc = { ...parsed, format: "designer", bgIds: [] };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { count, error: cErr } = await supabaseAdmin
       .from("generated_content")
@@ -160,16 +163,122 @@ export const updateCarousel = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), doc: z.unknown() }).parse(d))
   .handler(async ({ data, context }) => {
-    const doc = normalizeDoc(data.doc);
-    if (!doc) return { ok: false as const };
+    const incoming = normalizeDoc(data.doc);
+    if (!incoming) return { ok: false as const };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // Фоны и формат пишет только сервер: берём их из сохранённой карусели.
+    const stored = await loadCarousel(data.id, context.userId);
+    if (!stored) return { ok: false as const };
+    const doc: CarouselDoc = { ...incoming, format: stored.format, bgIds: stored.bgIds };
     const { data: rows, error } = await supabaseAdmin
       .from("generated_content")
-      .update({ params: { carousel: JSON.stringify(doc), slides: doc.slides.length, format: "designer" }, prompt: doc.slides[0]?.title || doc.topic })
+      .update({ params: { carousel: JSON.stringify(doc), slides: doc.slides.length, format: doc.format }, prompt: doc.slides[0]?.title || doc.topic })
       .eq("id", data.id)
       .eq("user_id", context.userId)
       .eq("kind", "carousel")
       .select("id");
     if (error || !rows?.length) return { ok: false as const };
     return { ok: true as const, doc };
+  });
+
+async function loadCarousel(id: string, userId: string): Promise<CarouselDoc | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.from("generated_content").select("params").eq("id", id).eq("user_id", userId).eq("kind", "carousel").maybeSingle();
+  const params = (data as { params?: Record<string, unknown> } | null)?.params;
+  if (!params || typeof params["carousel"] !== "string") return null;
+  try {
+    return normalizeDoc(JSON.parse(params["carousel"]));
+  } catch {
+    return null;
+  }
+}
+
+/** Можно ли рисовать фоны от нейросети (подписка или админ, провайдер настроен). */
+export const carouselAiAccess = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const gen = await import("./content-generation.server");
+    const block = await gen.checkGenerationAccess(context.userId).catch(() => "not_configured" as const);
+    return { ok: true as const, allowed: block === null };
+  });
+
+/** Запустить фоны для сохранённой карусели: по генерации на слайд. Повторный вызов ничего не запускает. */
+export const startCarouselBackgrounds = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const doc = await loadCarousel(data.id, context.userId);
+    if (!doc) return { ok: false as const, error: "save" as const };
+    if (doc.bgIds.some(Boolean)) return { ok: true as const, doc };
+    const bg = await import("./carousel-bg.server");
+    const res = await bg.startBackgroundJobs({ userId: context.userId, carouselId: data.id, doc }, await bg.realBgDeps());
+    if (!res.ok) return { ok: false as const, error: res.error, cap: res.cap };
+    const next: CarouselDoc = { ...doc, format: "ai", bgIds: res.bgIds };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await supabaseAdmin
+      .from("generated_content")
+      .update({ params: { carousel: JSON.stringify(next), slides: next.slides.length, format: "ai" } })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    return { ok: true as const, doc: next };
+  });
+
+type BgRow = { id: string; user_id: string; kind: string; status: string; task_id: string | null; created_at: string; file_path: string | null; params: Record<string, unknown> | null };
+
+async function loadBgRows(carouselId: string, userId: string, ids: string[]): Promise<BgRow[]> {
+  const real = ids.filter(Boolean);
+  if (!real.length) return [];
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin
+    .from("generated_content")
+    .select("id, user_id, kind, status, task_id, created_at, file_path, params")
+    .in("id", real)
+    .eq("user_id", userId);
+  return ((data ?? []) as unknown as BgRow[]).filter((r) => r.params?.["carousel_id"] === carouselId);
+}
+
+/** Статус фона каждого слайда; незавершённые досматриваем у провайдера. */
+export const carouselBackgroundStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const doc = await loadCarousel(data.id, context.userId);
+    if (!doc) return { ok: false as const };
+    let rows = await loadBgRows(data.id, context.userId, doc.bgIds);
+    const pending = rows.filter((r) => r.task_id && (r.status === "processing" || r.status === "queued"));
+    if (pending.length) {
+      const gen = await import("./content-generation.server");
+      await Promise.all(pending.map((r) => gen.refreshGeneration({ id: r.id, user_id: r.user_id, kind: r.kind, task_id: r.task_id, status: r.status, created_at: r.created_at }).catch(() => false)));
+      rows = await loadBgRows(data.id, context.userId, doc.bgIds);
+    }
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const statuses: BgStatus[] = doc.slides.map((_, i) => {
+      const id = doc.bgIds[i];
+      const r = id ? byId.get(id) : undefined;
+      if (!id) return doc.format === "ai" ? "failed" : "none";
+      if (!r) return "failed";
+      if (r.status === "ready" && r.file_path) return "ready";
+      if (r.status === "failed") return "failed";
+      return "processing";
+    });
+    return { ok: true as const, statuses };
+  });
+
+/** Готовый фон слайда как data: URL - картинка рисуется на canvas без чужого домена. */
+export const carouselBackgroundImage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid(), index: z.number().int().min(0).max(SLIDES_MAX - 1) }).parse(d))
+  .handler(async ({ data, context }) => {
+    const doc = await loadCarousel(data.id, context.userId);
+    const bgId = doc?.bgIds[data.index];
+    if (!doc || !bgId) return { ok: false as const };
+    const [row] = await loadBgRows(data.id, context.userId, [bgId]);
+    if (!row || row.status !== "ready" || !row.file_path) return { ok: false as const };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { GENERATED_BUCKET } = await import("./content-generation.server");
+    const { data: blob, error } = await supabaseAdmin.storage.from(GENERATED_BUCKET).download(row.file_path);
+    if (error || !blob) return { ok: false as const };
+    const buf = Buffer.from(await blob.arrayBuffer());
+    const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
+    return { ok: true as const, dataUrl: "data:" + type + ";base64," + buf.toString("base64") };
   });

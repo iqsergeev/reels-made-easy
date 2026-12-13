@@ -36,10 +36,15 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number): void {
+/** Фон слайда от нейросети, уже загруженный (ImageBitmap или картинка). */
+export type SlideBg = CanvasImageSource & { width: number; height: number };
+
+export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index: number, bg?: SlideBg | null): void {
   const s = doc.slides[index];
   if (!s) return;
-  const pal = PALETTES[doc.palette];
+  const base = PALETTES[doc.palette];
+  // На фото текст всегда светлый, акцент - из палитры.
+  const pal = bg ? { ...base, text: "#ffffff", muted: "rgba(255,255,255,0.88)" } : base;
   const font = FONTS[doc.font];
   const total = doc.slides.length;
   const cover = index === 0;
@@ -48,13 +53,30 @@ export function drawSlide(ctx: CanvasRenderingContext2D, doc: CarouselDoc, index
   g.addColorStop(1, pal.bg2);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
-  // Декор: круг акцентного цвета в углу.
-  ctx.globalAlpha = 0.12;
-  ctx.fillStyle = pal.accent;
-  ctx.beginPath();
-  ctx.arc(SLIDE_W - 60, cover ? 220 : SLIDE_H - 120, cover ? 300 : 200, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
+  if (bg && bg.width > 0 && bg.height > 0) {
+    // Фон «cover» по центру, сверху затемнение и градиент - текст читается на любом фото.
+    const k = Math.max(SLIDE_W / bg.width, SLIDE_H / bg.height);
+    const w = bg.width * k;
+    const h = bg.height * k;
+    ctx.drawImage(bg, (SLIDE_W - w) / 2, (SLIDE_H - h) / 2, w, h);
+    ctx.fillStyle = "rgba(0,0,0,0.38)";
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+    const shade = ctx.createLinearGradient(0, 0, 0, SLIDE_H);
+    shade.addColorStop(0, "rgba(0,0,0,0.45)");
+    shade.addColorStop(0.3, "rgba(0,0,0,0.1)");
+    shade.addColorStop(0.65, "rgba(0,0,0,0.35)");
+    shade.addColorStop(1, "rgba(0,0,0,0.8)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, SLIDE_W, SLIDE_H);
+  } else {
+    // Декор: круг акцентного цвета в углу.
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = pal.accent;
+    ctx.beginPath();
+    ctx.arc(SLIDE_W - 60, cover ? 220 : SLIDE_H - 120, cover ? 300 : 200, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 
   ctx.textBaseline = "alphabetic";
   ctx.font = "600 28px " + FONTS.inter.family;
@@ -160,14 +182,14 @@ export function ensureSlideFonts(): Promise<unknown> {
   return fontsReady;
 }
 
-export async function renderSlideJpeg(doc: CarouselDoc, index: number): Promise<Uint8Array> {
+export async function renderSlideJpeg(doc: CarouselDoc, index: number, bg?: SlideBg | null): Promise<Uint8Array> {
   await ensureSlideFonts();
   const c = document.createElement("canvas");
   c.width = SLIDE_W;
   c.height = SLIDE_H;
   const ctx = c.getContext("2d");
   if (!ctx) throw new Error("no canvas");
-  drawSlide(ctx, doc, index);
+  drawSlide(ctx, doc, index, bg);
   const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.92));
   if (!blob) throw new Error("no blob");
   return new Uint8Array(await blob.arrayBuffer());
@@ -184,24 +206,26 @@ function saveBytes(bytes: Uint8Array, name: string, type: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
 }
 
-export async function downloadSlide(doc: CarouselDoc, index: number): Promise<void> {
-  saveBytes(await renderSlideJpeg(doc, index), slideFileName(index), "image/jpeg");
+export type SlideBgs = readonly (SlideBg | null | undefined)[];
+
+export async function downloadSlide(doc: CarouselDoc, index: number, bgs: SlideBgs = []): Promise<void> {
+  saveBytes(await renderSlideJpeg(doc, index, bgs[index]), slideFileName(index), "image/jpeg");
 }
 
-async function allSlides(doc: CarouselDoc): Promise<Uint8Array[]> {
+async function allSlides(doc: CarouselDoc, bgs: SlideBgs): Promise<Uint8Array[]> {
   const out: Uint8Array[] = [];
-  for (let i = 0; i < doc.slides.length; i++) out.push(await renderSlideJpeg(doc, i));
+  for (let i = 0; i < doc.slides.length; i++) out.push(await renderSlideJpeg(doc, i, bgs[i]));
   return out;
 }
 
-export async function downloadArchive(doc: CarouselDoc): Promise<void> {
-  const jpgs = await allSlides(doc);
+export async function downloadArchive(doc: CarouselDoc, bgs: SlideBgs = []): Promise<void> {
+  const jpgs = await allSlides(doc, bgs);
   const files = jpgs.map((data, i) => ({ name: slideFileName(i), data }));
   if (doc.caption) files.push({ name: "podpis.txt", data: new TextEncoder().encode(doc.caption) });
   saveBytes(makeZip(files), "xreels-karusel.zip", "application/zip");
 }
 
-export async function downloadPdf(doc: CarouselDoc): Promise<void> {
-  const jpgs = await allSlides(doc);
+export async function downloadPdf(doc: CarouselDoc, bgs: SlideBgs = []): Promise<void> {
+  const jpgs = await allSlides(doc, bgs);
   saveBytes(makePdf(jpgs.map((data) => ({ data, width: SLIDE_W, height: SLIDE_H }))), "xreels-karusel.pdf", "application/pdf");
 }

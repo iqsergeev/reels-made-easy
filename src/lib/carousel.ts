@@ -26,7 +26,15 @@ export type CarouselDoc = {
   caption: string;
   palette: PaletteId;
   font: FontId;
+  /** «designer» - оформленные фоны; «ai» - свой фон от нейросети на каждый слайд (1.443). */
+  format: CarouselFormat;
+  /** Id строк generated_content с фоном слайда (по индексу), пусто - фона нет. Пишет только сервер. */
+  bgIds: string[];
 };
+export type CarouselFormat = "designer" | "ai";
+
+/** Самая дешёвая подходящая модель для фонов слайдов. */
+export const CAROUSEL_BG_MODEL_ID = "nano-banana-2-lite";
 
 export const CAROUSEL_MODEL_ID = "carousel-designer";
 export const CAROUSEL_DAILY_CAP = 20;
@@ -107,6 +115,10 @@ export function normalizeDoc(raw: unknown): CarouselDoc | null {
     caption: clip(r["caption"], 2200),
     palette,
     font,
+    format: r["format"] === "ai" ? "ai" : "designer",
+    bgIds: Array.isArray(r["bgIds"])
+      ? r["bgIds"].slice(0, SLIDES_MAX).map((x) => (typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x) ? x : ""))
+      : [],
   };
 }
 
@@ -175,7 +187,12 @@ export function fallbackPlan(a: CarouselAnswers): PlanText {
 }
 
 /** План + ответы -> документ карусели. */
-export function docFromPlan(a: CarouselAnswers, plan: PlanText, design: { palette: PaletteId; font: FontId }): CarouselDoc {
+export function docFromPlan(
+  a: CarouselAnswers,
+  plan: PlanText,
+  design: { palette: PaletteId; font: FontId },
+  format: CarouselFormat = "designer",
+): CarouselDoc {
   const n = plan.slides.length;
   const username = a.showUsername ? clip(a.username, 40) : "";
   const slides = plan.slides.slice(0, SLIDES_MAX).map((s, i) =>
@@ -188,7 +205,7 @@ export function docFromPlan(a: CarouselAnswers, plan: PlanText, design: { palett
       showNumber: a.showNumbers,
     }),
   );
-  return { v: 1, topic: clip(a.topic, 300), angle: a.angle, label: clip(plan.label, 40), slides, caption: clip(plan.caption, 2200), ...design };
+  return { v: 1, topic: clip(a.topic, 300), angle: a.angle, label: clip(plan.label, 40), slides, caption: clip(plan.caption, 2200), ...design, format, bgIds: [] };
 }
 
 export function normalizePlan(raw: unknown, want: number): PlanText | null {
@@ -214,4 +231,26 @@ export function slideFileName(i: number): string {
 /** Служебные картинки-фоны каруселей не показываем в списках (задел под фоны от нейросети). */
 export function isCarouselBackground(g: { params: Record<string, unknown> }): boolean {
   return g.params["carousel_bg"] === true;
+}
+
+/** Промпт фона слайда: без текста и букв, спокойная зона под надпись, 4:5. */
+export function backgroundPrompt(doc: Pick<CarouselDoc, "topic" | "slides">, index: number): string {
+  const s = doc.slides[index];
+  const topic = (doc.topic || s?.title || "").slice(0, 200);
+  const idea = (s?.title || "").slice(0, 140);
+  return [
+    "Atmospheric photographic background for an Instagram carousel slide, vertical 4:5.",
+    topic ? "Topic: " + topic + "." : "",
+    idea && idea !== topic ? "Slide idea: " + idea + "." : "",
+    "No text, no letters, no captions, no logos, no watermarks. Calm composition with large empty areas for overlaid text, soft depth of field, natural light.",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+export type BgStatus = "none" | "processing" | "ready" | "failed";
+
+/** Сколько фонов уже есть у карусели (строка заведена). */
+export function hasBackgrounds(doc: Pick<CarouselDoc, "bgIds">): boolean {
+  return doc.bgIds.some(Boolean);
 }
