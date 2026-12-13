@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.431",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI: в пустом чате, как только начинаешь печатать, появляется приветствие-подсказка."],
+      en: ["OKI: in an empty chat a greeting hint appears as soon as you start typing."],
+    },
+  },
+  {
     version: "1.430",
     date: "2026-12-13",
     bullets: {
