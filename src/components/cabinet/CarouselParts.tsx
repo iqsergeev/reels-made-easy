@@ -16,15 +16,120 @@ import {
   FolderDown,
   Pencil,
   StretchVertical,
+  Loader2,
   X,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import type { AlignH, AlignV, CarouselDoc, CarouselSlide } from "@/lib/carousel";
-import { SLIDE_H, SLIDE_W, downloadArchive, downloadPdf, downloadSlide, drawSlide, ensureSlideFonts } from "@/lib/carousel-render";
+import { hasBackgrounds, type AlignH, type AlignV, type BgStatus, type CarouselDoc, type CarouselSlide } from "@/lib/carousel";
+import { carouselBackgroundImage, carouselBackgroundStatus } from "@/lib/content.functions";
+import {
+  SLIDE_H,
+  SLIDE_W,
+  downloadArchive,
+  downloadPdf,
+  downloadSlide,
+  drawSlide,
+  ensureSlideFonts,
+  type SlideBg,
+  type SlideBgs,
+} from "@/lib/carousel-render";
+
+async function bitmapFromDataUrl(url: string): Promise<SlideBg | null> {
+  try {
+    const blob = await (await fetch(url)).blob();
+    if (typeof createImageBitmap === "function") return await createImageBitmap(blob);
+    const img = new Image();
+    img.src = URL.createObjectURL(blob);
+    await img.decode();
+    return img;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Фоны от нейросети (1.443): опрашиваем статус каждого слайда раз в 4 с, готовые загружаем картинкой.
+ * Для дизайнерской карусели ничего не делает.
+ */
+export function useCarouselBackgrounds(id: string | null, doc: CarouselDoc | null, only?: number): { bgs: SlideBgs; statuses: BgStatus[] } {
+  const [statuses, setStatuses] = useState<BgStatus[]>([]);
+  const [bgs, setBgs] = useState<(SlideBg | null)[]>([]);
+  const loading = useRef(new Set<number>());
+  const key = doc && id ? id + ":" + doc.bgIds.join(",") + ":" + String(only) : "";
+  useEffect(() => {
+    setStatuses([]);
+    setBgs([]);
+    loading.current = new Set();
+    if (!id || !doc || doc.format !== "ai" || !hasBackgrounds(doc)) return;
+    let alive = true;
+    let timer = 0;
+    const tick = async () => {
+      const res = await carouselBackgroundStatus({ data: { id } }).catch(() => null);
+      if (!alive) return;
+      if (res?.ok) {
+        setStatuses(res.statuses);
+        res.statuses.forEach((st, i) => {
+          if (st !== "ready" || loading.current.has(i) || (only !== undefined && i !== only)) return;
+          loading.current.add(i);
+          void carouselBackgroundImage({ data: { id, index: i } })
+            .then(async (img) => {
+              const bmp = img.ok ? await bitmapFromDataUrl(img.dataUrl) : null;
+              if (alive && bmp) setBgs((list) => {
+                const next = list.slice();
+                next[i] = bmp;
+                return next;
+              });
+            })
+            .catch(() => undefined);
+        });
+        if (res.statuses.some((st) => st === "processing")) timer = window.setTimeout(() => void tick(), 4000);
+      } else timer = window.setTimeout(() => void tick(), 8000);
+    };
+    void tick();
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return { bgs, statuses };
+}
+
+/** Строка прогресса фонов: «Фоны: 3 из 7 готовы». */
+export function BgProgress({ statuses }: { statuses: BgStatus[] }) {
+  const real = statuses.filter((s) => s !== "none");
+  if (!real.length) return null;
+  const ready = real.filter((s) => s === "ready").length;
+  const failed = real.filter((s) => s === "failed").length;
+  const pending = real.length - ready - failed;
+  return (
+    <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground" data-testid="carousel-bg-progress">
+      {pending > 0 ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+      Фоны от нейросети: {ready} из {real.length} готовы
+      {failed ? ", " + failed + " не получилось - там дизайнерский фон" : ""}
+      {pending > 0 ? ". Обычно около 90 секунд" : ""}
+    </p>
+  );
+}
 
 /** Превью слайда: тот же рисунок, что уходит в файл. scale - доля от 1080x1350. */
-export function SlideCanvas({ doc, index, scale = 0.5, className }: { doc: CarouselDoc; index: number; scale?: number; className?: string }) {
+export function SlideCanvas({
+  doc,
+  index,
+  scale = 0.5,
+  className,
+  bg,
+  status,
+}: {
+  doc: CarouselDoc;
+  index: number;
+  scale?: number;
+  className?: string;
+  bg?: SlideBg | null | undefined;
+  /** Фон ещё рисуется - поверх превью метка «Рисую фон». */
+  status?: BgStatus | undefined;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let alive = true;
@@ -33,15 +138,15 @@ export function SlideCanvas({ doc, index, scale = 0.5, className }: { doc: Carou
       const ctx = c?.getContext("2d");
       if (!c || !ctx || !alive) return;
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      drawSlide(ctx, doc, index);
+      drawSlide(ctx, doc, index, bg);
     };
     paint();
     void ensureSlideFonts().then(paint);
     return () => {
       alive = false;
     };
-  }, [doc, index, scale]);
-  return (
+  }, [doc, index, scale, bg]);
+  const canvas = (
     <canvas
       ref={ref}
       width={Math.round(SLIDE_W * scale)}
@@ -53,13 +158,22 @@ export function SlideCanvas({ doc, index, scale = 0.5, className }: { doc: Carou
       role="img"
     />
   );
+  if (status !== "processing") return canvas;
+  return (
+    <span className="relative block">
+      {canvas}
+      <span className="absolute inset-x-2 top-2 inline-flex items-center justify-center gap-1 rounded-full bg-background/90 px-2 py-1 text-[11px] font-semibold text-foreground" data-testid="carousel-bg-pending">
+        <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Рисую фон
+      </span>
+    </span>
+  );
 }
 
-export async function runExport(kind: "archive" | "pdf" | "slide", doc: CarouselDoc, index = 0) {
+export async function runExport(kind: "archive" | "pdf" | "slide", doc: CarouselDoc, index = 0, bgs: SlideBgs = []) {
   try {
-    if (kind === "archive") await downloadArchive(doc);
-    else if (kind === "pdf") await downloadPdf(doc);
-    else await downloadSlide(doc, index);
+    if (kind === "archive") await downloadArchive(doc, bgs);
+    else if (kind === "pdf") await downloadPdf(doc, bgs);
+    else await downloadSlide(doc, index, bgs);
   } catch {
     toast.error("Не получилось сохранить файл. Попробуй ещё раз.");
   }
@@ -87,11 +201,13 @@ export function SlideEditDialog({
   index,
   onClose,
   onSave,
+  bgs = [],
 }: {
   doc: CarouselDoc;
   index: number | null;
   onClose: () => void;
   onSave: (slide: CarouselSlide, index: number) => Promise<boolean> | boolean;
+  bgs?: SlideBgs;
 }) {
   const [s, setS] = useState<CarouselSlide | null>(null);
   const [busy, setBusy] = useState(false);
@@ -107,7 +223,7 @@ export function SlideEditDialog({
         {s && preview && index !== null && (
           <div className="flex min-w-0 flex-col gap-3">
             <div className="mx-auto w-[150px]">
-              <SlideCanvas doc={preview} index={index} scale={0.25} />
+              <SlideCanvas doc={preview} index={index} scale={0.25} bg={bgs[index]} />
             </div>
             <label className="text-[12px] font-semibold text-muted-foreground">
               Заголовок
@@ -201,8 +317,14 @@ export function CarouselViewer({
   onEdit,
   onHide,
   hidden,
+  carouselId = null,
+  bgState,
 }: {
+  /** Фоны уже загружены снаружи (готовый контент) - свой опрос не запускаем. */
+  bgState?: { bgs: SlideBgs; statuses: BgStatus[] } | undefined;
   doc: CarouselDoc;
+  /** Id карусели: нужен, чтобы подтянуть фоны от нейросети. */
+  carouselId?: string | null;
   createdText: string;
   onClose: () => void;
   onEdit?: ((index: number) => void) | undefined;
@@ -211,6 +333,8 @@ export function CarouselViewer({
 }) {
   const [i, setI] = useState(0);
   const n = doc.slides.length;
+  const own = useCarouselBackgrounds(bgState ? null : carouselId, doc);
+  const { bgs, statuses } = bgState ?? own;
   useEffect(() => {
     if (i > n - 1) setI(Math.max(0, n - 1));
   }, [i, n]);
@@ -254,7 +378,10 @@ export function CarouselViewer({
             <dd>Карусель, 4:5</dd>
             <dt className="text-muted-foreground">Слайдов</dt>
             <dd>{n}</dd>
+            <dt className="text-muted-foreground">Фон</dt>
+            <dd>{doc.format === "ai" ? "От нейросети" : "Дизайнерский"}</dd>
           </dl>
+          <BgProgress statuses={statuses} />
           {doc.caption && (
             <div className="rounded-xl bg-muted p-3">
               <div className="flex items-center justify-between gap-2 text-[12px] font-semibold text-muted-foreground">
@@ -272,13 +399,13 @@ export function CarouselViewer({
                 <Pencil className="size-4" aria-hidden="true" /> Редактировать слайд
               </button>
             )}
-            <button type="button" className={btn} onClick={() => void runExport("slide", doc, i)} data-testid="carousel-viewer-download-slide">
+            <button type="button" className={btn} onClick={() => void runExport("slide", doc, i, bgs)} data-testid="carousel-viewer-download-slide">
               <Download className="size-4" aria-hidden="true" /> Скачать слайд
             </button>
-            <button type="button" className={btn} onClick={() => void runExport("archive", doc)}>
+            <button type="button" className={btn} onClick={() => void runExport("archive", doc, 0, bgs)}>
               <FolderDown className="size-4" aria-hidden="true" /> Скачать архив
             </button>
-            <button type="button" className={btn} onClick={() => void runExport("pdf", doc)}>
+            <button type="button" className={btn} onClick={() => void runExport("pdf", doc, 0, bgs)}>
               <FileDown className="size-4" aria-hidden="true" /> Сохранить PDF
             </button>
             {onHide && (
@@ -290,7 +417,7 @@ export function CarouselViewer({
         </aside>
         <section className="order-1 flex min-w-0 flex-1 flex-col items-center justify-center gap-3 bg-muted/60 px-3 pb-3 pt-14 lg:order-2 lg:p-6">
           <div className="relative w-full max-w-[min(440px,calc((100dvh-260px)*0.8))] max-lg:max-w-[min(340px,100%)]">
-            <SlideCanvas doc={doc} index={i} scale={0.6} />
+            <SlideCanvas doc={doc} index={i} scale={0.6} bg={bgs[i]} status={statuses[i]} />
             <button type="button" className={cn(arrow, "-left-2 lg:-left-14")} disabled={i === 0} onClick={() => setI(i - 1)} aria-label="Предыдущий слайд">
               <ChevronLeft className="size-5" aria-hidden="true" />
             </button>
@@ -311,7 +438,7 @@ export function CarouselViewer({
           <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
             {doc.slides.map((_, k) => (
               <button key={k} type="button" onClick={() => setI(k)} aria-label={"Слайд " + (k + 1)} className={cn("w-11 shrink-0 cursor-pointer rounded-lg border-2", k === i ? "border-foreground" : "border-transparent opacity-70")}>
-                <SlideCanvas doc={doc} index={k} scale={0.08} className="rounded-md" />
+                <SlideCanvas doc={doc} index={k} scale={0.08} className="rounded-md" bg={bgs[k]} />
               </button>
             ))}
           </div>
@@ -320,4 +447,10 @@ export function CarouselViewer({
     </div>,
     document.body,
   );
+}
+
+/** Миниатюра обложки в списке «Готового контента»: с фоном от нейросети, если он готов. */
+export function CarouselThumb({ id, doc }: { id: string; doc: CarouselDoc }) {
+  const { bgs } = useCarouselBackgrounds(id, doc, 0);
+  return <SlideCanvas doc={doc} index={0} scale={0.1} className="rounded-lg" bg={bgs[0]} />;
 }

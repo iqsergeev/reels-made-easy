@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.444",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Карусели»: в подписке у каждого слайда может быть свой нарисованный фон под тему - текст ложится сверху и читается на любом фоне.",
+        "Пока фоны рисуются, у каждого слайда видна метка «Рисую фон» и общий счётчик готовых.",
+        "Скачанные слайды, архив и PDF - уже с фонами.",
+      ],
+      en: [
+        "Carousels: with a subscription every slide can get its own drawn background - the text sits on top and stays readable.",
+        "While backgrounds are drawing, each slide shows a progress mark and there is a counter of ready ones.",
+        "Downloaded slides, the archive and the PDF include the backgrounds.",
+      ],
+    },
+  },
+  {
     version: "1.443",
     date: "2026-12-13",
     bullets: {

@@ -16,8 +16,8 @@ import {
   type FontId,
   type PlanText,
 } from "@/lib/carousel";
-import { planCarousel, saveCarousel, updateCarousel } from "@/lib/carousel.functions";
-import { SlideCanvas, SlideEditDialog, copyText, runExport } from "./CarouselParts";
+import { carouselAiAccess, planCarousel, saveCarousel, startCarouselBackgrounds, updateCarousel } from "@/lib/carousel.functions";
+import { BgProgress, SlideCanvas, SlideEditDialog, copyText, runExport, useCarouselBackgrounds } from "./CarouselParts";
 
 /** Готовые сценарии: карточка открывает чат карусели с выбранным подходом. */
 export const CAROUSEL_TEMPLATES: { id: string; angle: AngleId; title: string; body: string; topic?: string }[] = [
@@ -50,7 +50,7 @@ const chip = (on: boolean) =>
     on ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground/40",
   );
 const primary = "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-foreground px-5 text-[14px] font-semibold text-background disabled:opacity-60";
-const ghost = "inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold hover:border-foreground/40";
+const ghost = "disabled:cursor-not-allowed disabled:opacity-50 inline-flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold hover:border-foreground/40";
 
 function Steps({ steps, active }: { steps: string[]; active: number }) {
   return (
@@ -97,6 +97,26 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
   const [savedId, setSavedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  /** Фоны от нейросети: подписка или админ (проверка ещё раз на сервере при запуске). null - ещё не знаем. */
+  const [aiAllowed, setAiAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    carouselAiAccess()
+      .then((r) => alive && setAiAllowed(r.ok && r.allowed))
+      .catch(() => alive && setAiAllowed(false));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const { bgs, statuses } = useCarouselBackgrounds(savedId, doc);
+  const bgPending = statuses.some((st) => st === "processing");
+  const announced = useRef(false);
+  useEffect(() => {
+    if (doc?.format === "ai" && statuses.length && !bgPending && !announced.current) {
+      announced.current = true;
+      toast("Карусель готова 🎉");
+    }
+  }, [doc?.format, statuses.length, bgPending]);
   const researchStep = useTicker(phase === "research", 2, 1600);
   const genStep = useTicker(phase === "generating", 3, 900);
 
@@ -146,8 +166,7 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
     say({
       from: "agent",
       text:
-        (format === "ai" ? "Фоны от нейросети на каждый слайд скоро откроем - пока собираю дизайнерскую карусель. " : "") +
-        "План готов. Если подходит, скажи - и я соберу карусель.",
+        (format === "ai" ? "Для каждого слайда нарисую свой фон, текст положу сверху. " : "") + "План готов. Если подходит, скажи - и я соберу карусель.",
     });
     setPhase("plan");
   };
@@ -164,6 +183,25 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
       toast.error(res && "error" in res && res.error === "limit" ? "На сегодня лимит каруселей исчерпан, приходи завтра." : "Не получилось сохранить карусель. Попробуй ещё раз.");
       setPhase("plan");
       return;
+    }
+    announced.current = false;
+    if (format === "ai") {
+      const bg = await startCarouselBackgrounds({ data: { id: res.id } }).catch(() => null);
+      setSavedId(res.id);
+      if (bg?.ok) {
+        setDoc(bg.doc);
+        setPhase("done");
+        toast("Текст готов, рисую фоны для слайдов");
+        return;
+      }
+      const why = bg && "error" in bg ? bg.error : "unavailable";
+      toast(
+        why === "subscription"
+          ? "Фоны от нейросети доступны в подписке - собрал дизайнерскую карусель."
+          : why === "limit"
+            ? "На сегодня лимит генераций исчерпан - собрал дизайнерскую карусель."
+            : "Фоны сейчас не получилось запустить - собрал дизайнерскую карусель.",
+      );
     }
     setDoc(res.doc);
     setSavedId(res.id);
@@ -212,6 +250,8 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
                       caption: "",
                       palette: (["night", "ocean", "forest", "graphite", "snow", "night"] as const)[i]!,
                       font: "inter",
+                      format: "designer",
+                      bgIds: [],
                     }}
                     index={0}
                     scale={0.2}
@@ -260,9 +300,16 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
                 <span>Дизайнерская: текст на оформленных фонах</span>
                 <span className="shrink-0 opacity-70">{CREDIT_COSTS.carousel} кредитов</span>
               </button>
-              <button type="button" className={cn(chip(format === "ai"), "justify-between rounded-xl text-left")} onClick={() => setFormat("ai")}>
+              <button
+                type="button"
+                disabled={!aiAllowed}
+                className={cn(chip(format === "ai"), "justify-between rounded-xl text-left disabled:cursor-not-allowed disabled:opacity-60")}
+                onClick={() => aiAllowed && setFormat("ai")}
+                data-testid="carousel-format-ai"
+                data-locked={aiAllowed ? undefined : "true"}
+              >
                 <span>Свой фон от нейросети на каждый слайд</span>
-                <span className="shrink-0 opacity-70">дороже, скоро</span>
+                <span className="shrink-0 opacity-70">{aiAllowed ? "дороже, 1 генерация на слайд" : aiAllowed === null ? "проверяю…" : "Доступно в подписке"}</span>
               </button>
             </div>
           )}
@@ -396,18 +443,26 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
       {phase === "generating" && (
         <div className="self-start rounded-2xl bg-muted px-3.5 py-3 text-[14px]" data-testid="carousel-generating">
           Собираю карусель - обычно около 90 секунд
-          <Steps steps={["Раскладываю текст по слайдам", "Оформляю фон и шрифт", "Проверяю, что всё читается", "Сохраняю в «Готовый контент»"]} active={genStep} />
+          <Steps
+            steps={
+              format === "ai"
+                ? ["Раскладываю текст по слайдам", "Проверяю, что всё читается", "Сохраняю в «Готовый контент»", "Запускаю фоны от нейросети"]
+                : ["Раскладываю текст по слайдам", "Оформляю фон и шрифт", "Проверяю, что всё читается", "Сохраняю в «Готовый контент»"]
+            }
+            active={genStep}
+          />
         </div>
       )}
 
       {phase === "done" && doc && (
         <div className="flex min-w-0 flex-col gap-3" data-testid="carousel-result">
+          <BgProgress statuses={statuses} />
           <ul className="grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-3">
             {doc.slides.map((_, i) => (
               <li key={i} className="flex min-w-0 flex-col gap-1.5" data-testid="carousel-result-slide">
-                <SlideCanvas doc={doc} index={i} scale={0.4} />
+                <SlideCanvas doc={doc} index={i} scale={0.4} bg={bgs[i]} status={statuses[i]} />
                 <div className="grid grid-cols-2 gap-1">
-                  <button type="button" onClick={() => void runExport("slide", doc, i)} className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-muted text-[12px] font-semibold">
+                  <button type="button" onClick={() => void runExport("slide", doc, i, bgs)} className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-muted text-[12px] font-semibold">
                     <Download className="size-3.5" aria-hidden="true" /> Скачать
                   </button>
                   <button type="button" onClick={() => setEditing(i)} className="inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-muted text-[12px] font-semibold" data-testid="carousel-edit-slide">
@@ -429,10 +484,10 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
             </div>
           )}
           <div className="grid grid-cols-2 gap-2 lg:flex">
-            <button type="button" className={ghost} onClick={() => void runExport("archive", doc)} data-testid="carousel-archive">
+            <button type="button" className={ghost} disabled={bgPending} onClick={() => void runExport("archive", doc, 0, bgs)} data-testid="carousel-archive">
               <FolderDown className="size-4" aria-hidden="true" /> Скачать архив
             </button>
-            <button type="button" className={ghost} onClick={() => void runExport("pdf", doc)} data-testid="carousel-pdf">
+            <button type="button" className={ghost} disabled={bgPending} onClick={() => void runExport("pdf", doc, 0, bgs)} data-testid="carousel-pdf">
               <FileDown className="size-4" aria-hidden="true" /> Сохранить PDF
             </button>
             <button type="button" className={ghost} onClick={restyle}>
@@ -452,6 +507,7 @@ export function CarouselEditor({ onOpenReady }: { onOpenReady: () => void }) {
         <SlideEditDialog
           doc={doc}
           index={editing}
+          bgs={bgs}
           onClose={() => setEditing(null)}
           onSave={(s: CarouselSlide, i: number) => persist({ ...doc, slides: doc.slides.map((x, k) => (k === i ? s : x)) })}
         />

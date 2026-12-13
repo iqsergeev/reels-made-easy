@@ -199,4 +199,4 @@ export const setGeneratedHidden = createServerFn({ method: "POST" })
     if (error || !rows?.length) return { ok: false as const };
     return { ok: true as const };
   });
-export { updateCarousel } from "./carousel.functions";
+export { carouselBackgroundImage, carouselBackgroundStatus, updateCarousel } from "./carousel.functions";
