@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.442",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Картинки»: запрос пишешь как в чате - в ответ карточка с референсом, размером, форматом, количеством и ценой, кнопка «Создать».",
+        "Формат подбирается из запроса (9:16, сторис, YouTube, квадрат), появился размер 4K.",
+        "Готовые картинки появляются прямо в ленте, по нажатию - просмотр во весь экран со «Скачать» и «Инфо».",
+      ],
+      en: [
+        "«Images»: write the prompt like in a chat - you get a card with a reference, size, format, count and price, and a «Create» button.",
+        "The format is picked from the prompt (9:16, stories, YouTube, square); a 4K size is now available.",
+        "Finished images appear right in the feed; tap one for a fullscreen view with «Download» and «Info».",
+      ],
+    },
+  },
+  {
     version: "1.441",
     date: "2026-12-13",
     bullets: {
