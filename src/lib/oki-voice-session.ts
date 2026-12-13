@@ -52,6 +52,12 @@ function emit() {
   for (const fn of listeners) fn();
 }
 
+/** Живой уровень звука разговора для лица OKI (0, пока разговор не идёт). Читается каждый кадр, без перерисовки React. */
+export function readOkiVoiceLevel(): number {
+  const cur = preview ?? session;
+  return cur.open ? cur.level : 0;
+}
+
 export function getOkiVoiceSession(): OkiVoiceSession {
   return preview ?? session;
 }

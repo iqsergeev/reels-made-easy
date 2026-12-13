@@ -65,6 +65,7 @@ import {
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
 import { OkiFace, type OkiFaceState } from "./OkiFace";
+import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
@@ -1037,6 +1038,8 @@ export function AssistantChat({
                 size={32}
                 testId="assistant-pill-face"
                 cut="var(--chat-capsule)"
+                pulse="live"
+                levelSource={readOkiVoiceLevel}
               />
               <span className="min-w-0 truncate">OKI</span>
             </div>
@@ -1108,6 +1111,8 @@ export function AssistantChat({
                   state={pillState}
                   size={56}
                   testId="assistant-start-face"
+                  pulse="live"
+                  levelSource={readOkiVoiceLevel}
                   className="-mb-1"
                 />
                 <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">

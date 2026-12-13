@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import {
+  dotBounceOffset,
+  pulseAmount,
+  pulseScale,
+  pulseTarget,
+  smoothLevel,
+  type PulseMode,
+} from "@/lib/oki-face-pulse";
 
 /**
  * Живое лицо OKI по видео-референсу владельца.
@@ -9,6 +17,11 @@ import { cn } from "@/lib/utils";
  * по точкам слева направо идёт яркая волна. Обратно - точки сливаются в круг, глаза сначала черты, потом капсулы.
  * Анимируются только transform и opacity, размер блока фиксирован - вокруг ничего не прыгает.
  * prefers-reduced-motion: только моргание, без перескоков взгляда, морфа и волны.
+ *
+ * Пульс в такт речи (проп pulse): уровень звука сглаживается (быстрая атака, медленный спад), лицо мягко
+ * «дышит» (масштаб до +12%, лёгкое сплющивание, глаза чуть шире, свечение), а три точки подпрыгивают волной.
+ * pulse="live" - настоящий уровень (level или levelSource), в состоянии «думает» - мягкий синтетический пульс;
+ * pulse="demo" - всё синтетическое (лендинг). Без prefers-reduced-motion. Пишем только transform и filter, без перерисовки React.
  */
 export type OkiFaceState = "idle" | "listening" | "thinking" | "typing" | "speaking";
 
@@ -77,6 +90,10 @@ export function OkiFace({
   label,
   fill,
   cut,
+  pulse,
+  level,
+  levelSource,
+  fluid,
 }: {
   state: OkiFaceState;
   /** Сторона квадрата в px. Блок всегда ровно такого размера. */
@@ -89,6 +106,14 @@ export function OkiFace({
   fill?: string;
   /** Цвет глаз-вырезов: фон под лицом. */
   cut?: string;
+  /** Пульс в такт звуку: "live" - настоящий уровень, "demo" - синтетический. Без пропа лицо не пульсирует. */
+  pulse?: PulseMode | undefined;
+  /** Живой уровень звука 0..1 (для pulse="live"). */
+  level?: number;
+  /** Читалка уровня без перерисовки React (для pulse="live"); главнее level. */
+  levelSource?: () => number;
+  /** Лицо занимает всю ширину и высоту родителя (size игнорируется). */
+  fluid?: boolean;
 }) {
   const reduce = useReducedMotion();
   const mode = okiFaceMode(state);
@@ -106,6 +131,23 @@ export function OkiFace({
   const lidL = useRef<SVGRectElement>(null);
   const lidR = useRef<SVGRectElement>(null);
   const shown = useRef<Mode | null>(null);
+  const pulseG = useRef<SVGGElement>(null);
+  const eyeAmp = useRef<SVGGElement>(null);
+  const bounceL = useRef<SVGGElement>(null);
+  const bounceR = useRef<SVGGElement>(null);
+  const bounceC = useRef<SVGGElement>(null);
+  /** Корневой span: свечение вешаем на него, а не на svg - иначе увеличенный круг обрезается рамкой svg. */
+  const svgEl = useRef<HTMLSpanElement>(null);
+  const levelRef = useRef(level ?? 0);
+  levelRef.current = level ?? 0;
+  const sourceRef = useRef(levelSource);
+  sourceRef.current = levelSource;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const smoothRef = useRef(0);
+  const faceKRef = useRef(mode === "face" ? 1 : 0);
   const [visual, setVisual] = useState<Mode | "morph">(mode);
 
   // Перевод «лицо ↔ точки». Первый показ - сразу в нужном виде, без анимации.
@@ -250,6 +292,64 @@ export function OkiFace({
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [mode, reduce, gooId]);
 
+  // Пульс в такт звуку. Работает только при pulse и без prefers-reduced-motion; React не перерисовываем.
+  useEffect(() => {
+    const resetPulse = () => {
+      if (pulseG.current) pulseG.current.style.transform = "";
+      if (eyeAmp.current) eyeAmp.current.style.transform = "";
+      for (const g of [bounceL.current, bounceR.current, bounceC.current]) if (g) g.style.transform = "";
+      if (svgEl.current) svgEl.current.style.filter = "";
+    };
+    if (!pulse || reduce || prefersReduced() || typeof window === "undefined") {
+      smoothRef.current = 0;
+      resetPulse();
+      return;
+    }
+    let raf = 0;
+    let last = 0;
+    const frame = (now: number) => {
+      raf = window.requestAnimationFrame(frame);
+      if (typeof document !== "undefined" && document.hidden) {
+        last = 0;
+        return;
+      }
+      const dt = last ? Math.min(100, now - last) : 16;
+      last = now;
+      const live = sourceRef.current ? sourceRef.current() : levelRef.current;
+      const target = pulseTarget({
+        state: stateRef.current,
+        mode: pulse,
+        liveLevel: live,
+        tMs: now,
+      });
+      smoothRef.current = smoothLevel(smoothRef.current, target, dt);
+      // Лицо и точки плавно уступают друг другу, чтобы при морфе ничего не дёргалось.
+      faceKRef.current = smoothLevel(faceKRef.current, modeRef.current === "face" ? 1 : 0, dt, 140, 140);
+      const amount = pulseAmount(smoothRef.current);
+      const faceAmount = amount * faceKRef.current;
+      const dotAmount = amount * (1 - faceKRef.current);
+      const { sx, sy } = pulseScale(faceAmount);
+      if (pulseG.current)
+        pulseG.current.style.transform = faceAmount > 0.002 ? `scale(${sx.toFixed(4)}, ${sy.toFixed(4)})` : "";
+      if (eyeAmp.current) {
+        const e = 1 + 0.1 * faceAmount;
+        eyeAmp.current.style.transform =
+          faceAmount > 0.002 ? `scale(${e.toFixed(4)}, ${(1 + 0.18 * faceAmount).toFixed(4)})` : "";
+      }
+      [bounceL.current, bounceC.current, bounceR.current].forEach((g, i) => {
+        if (!g) return;
+        const y = dotAmount > 0.002 ? dotBounceOffset(dotAmount, now, i) : 0;
+        g.style.transform = y ? `translateY(${y.toFixed(2)}px)` : "";
+      });
+      if (svgEl.current) {
+        svgEl.current.style.filter =
+          amount > 0.02 ? `drop-shadow(0 0 ${(amount * 7).toFixed(1)}px var(--oki-face-glow, transparent))` : "";
+      }
+    };
+    raf = window.requestAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(raf);
+  }, [pulse, reduce]);
+
   // Покой: перескоки взгляда, моргание, прищур. При reduced motion - только моргание.
   useEffect(() => {
     if (mode !== "face") return;
@@ -316,8 +416,9 @@ export function OkiFace({
 
   return (
     <span
+      ref={svgEl}
       className={cn("oki-face relative inline-block shrink-0", className)}
-      style={{ width: size, height: size }}
+      style={fluid ? { width: "100%", height: "100%" } : { width: size, height: size }}
       data-testid={testId}
       data-state={state}
       data-mode={visual}
@@ -327,8 +428,8 @@ export function OkiFace({
     >
       <svg
         viewBox="0 0 100 100"
-        width={size}
-        height={size}
+        width={fluid ? "100%" : size}
+        height={fluid ? "100%" : size}
         className="block overflow-visible"
         aria-hidden="true"
         focusable="false"
@@ -340,39 +441,58 @@ export function OkiFace({
             <feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" />
           </filter>
         </defs>
-        <g ref={head} style={{ ...box, willChange: "transform" }}>
-          <g ref={white} fill={fillColor} className={cn(visual === "dots" && "oki-face-wave")}>
-            <circle
-              ref={dotL}
-              className="oki-face-dot oki-face-dot-l"
-              cx="50"
-              cy="50"
-              r="12"
-              style={{ ...box, transform: mode === "dots" ? `translate(${-DOT_X}px, 0px)` : "scale(0.3)" }}
-            />
-            <circle
-              ref={dotR}
-              className="oki-face-dot oki-face-dot-r"
-              cx="50"
-              cy="50"
-              r="12"
-              style={{ ...box, transform: mode === "dots" ? `translate(${DOT_X}px, 0px)` : "scale(0.3)" }}
-            />
-            <circle
-              ref={body}
-              className="oki-face-dot oki-face-dot-c"
-              cx="50"
-              cy="50"
-              r="50"
-              style={{ ...box, transform: mode === "dots" ? `scale(${DOT_SCALE})` : "scale(1)" }}
-            />
-          </g>
-          <g ref={eyes} fill={cutColor} style={{ ...box, opacity: mode === "dots" ? 0 : 1 }}>
-            <g ref={shapeL} style={box}>
-              <rect ref={lidL} x="31" y="33" width="12" height="28" rx="6" style={box} />
+        <g ref={pulseG} style={{ transformBox: "view-box", transformOrigin: "50% 50%" }}>
+          <g ref={head} style={{ ...box, willChange: "transform" }}>
+            <g ref={white} fill={fillColor} className={cn(visual === "dots" && "oki-face-wave")}>
+              <g ref={bounceL}>
+                <circle
+                  ref={dotL}
+                  className="oki-face-dot oki-face-dot-l"
+                  cx="50"
+                  cy="50"
+                  r="12"
+                  style={{
+                    ...box,
+                    transform: mode === "dots" ? `translate(${-DOT_X}px, 0px)` : "scale(0.3)",
+                  }}
+                />
+              </g>
+              <g ref={bounceR}>
+                <circle
+                  ref={dotR}
+                  className="oki-face-dot oki-face-dot-r"
+                  cx="50"
+                  cy="50"
+                  r="12"
+                  style={{
+                    ...box,
+                    transform: mode === "dots" ? `translate(${DOT_X}px, 0px)` : "scale(0.3)",
+                  }}
+                />
+              </g>
+              <g ref={bounceC}>
+                <circle
+                  ref={body}
+                  className="oki-face-dot oki-face-dot-c"
+                  cx="50"
+                  cy="50"
+                  r="50"
+                  style={{
+                    ...box,
+                    transform: mode === "dots" ? `scale(${DOT_SCALE})` : "scale(1)",
+                  }}
+                />
+              </g>
             </g>
-            <g ref={shapeR} style={box}>
-              <rect ref={lidR} x="57" y="33" width="12" height="28" rx="6" style={box} />
+            <g ref={eyeAmp} style={box}>
+              <g ref={eyes} fill={cutColor} style={{ ...box, opacity: mode === "dots" ? 0 : 1 }}>
+                <g ref={shapeL} style={box}>
+                  <rect ref={lidL} x="31" y="33" width="12" height="28" rx="6" style={box} />
+                </g>
+                <g ref={shapeR} style={box}>
+                  <rect ref={lidR} x="57" y="33" width="12" height="28" rx="6" style={box} />
+                </g>
+              </g>
             </g>
           </g>
         </g>

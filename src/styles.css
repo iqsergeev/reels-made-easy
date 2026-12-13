@@ -951,15 +951,14 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 }
 
 
-/* Сцена OKI на главной: на компьютере растворяется в фон слева;
-   на телефоне - полноширинный баннер, мягко растворяется сверху и снизу. */
-.oki-scene-desktop {
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22%);
-  mask-image: linear-gradient(to right, transparent 0%, #000 22%);
-}
-.oki-scene-mobile {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 7%, #000 90%, transparent 100%);
+/* Сцена OKI на главной: живое лицо на мягком свечении. На компьютере свечение растворяется в фон слева,
+   на телефоне - баннер на всю ширину, растворяется сверху и снизу. */
+.oki-stage { background: radial-gradient(closest-side, color-mix(in srgb, var(--foreground) 14%, transparent) 0%, transparent 100%); }
+.oki-stage-desktop { background: radial-gradient(closest-side at 50% 50%, color-mix(in srgb, var(--foreground) 14%, transparent) 0%, transparent 100%); }
+.oki-stage-mobile {
+  height: 16rem;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
 }
 
 /* Чат и поле ввода в стиле референса владельца (1.312): пузыри ответов, индикатор «Работает», капсула поля ввода, меню «+». */
@@ -1159,7 +1158,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 
   /* Блок про OKI: крупная картинка, лид и названия разделов. */
   [data-landing-slide="oki"] .relative.z-10 { padding: 0 !important; }
-  [data-landing-slide="oki"] .oki-scene-mobile { aspect-ratio: auto !important; height: 16rem; object-position: center 24%; }
+  [data-landing-slide="oki"] .oki-stage-mobile { height: 16rem; }
   [data-landing-slide="oki"] .md\:hidden.relative { margin-top: 0.5rem; }
   [data-landing-slide="oki"] p.mt-5 { margin-top: 0.5rem; font-size: 1rem; line-height: 1.4; }
   [data-landing-slide="oki"] ul.space-y-3 { display: none; }
@@ -1282,7 +1281,7 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   [data-landing-slide="oki"] > div.pointer-events-none { display: none; }
   [data-landing-slide="oki"] .md\:grid { display: block; }
   [data-landing-slide="oki"] .md\:hidden.relative { display: block !important; margin: 0.75rem -1.25rem 0; }
-  [data-landing-slide="oki"] .oki-scene-mobile { aspect-ratio: auto !important; height: 22rem; object-position: center 38%; }
+  [data-landing-slide="oki"] .oki-stage-mobile { height: 22rem; }
   [data-landing-slide="oki"] .relative.z-10 { padding-top: 0 !important; padding-bottom: 0 !important; }
   [data-landing-slide="oki"] h2 { margin-top: 0.375rem; font-size: 2.25rem; line-height: 1.1; }
   [data-landing-slide="oki"] p.mt-5 { margin-top: 0.75rem; font-size: 1.125rem; line-height: 1.45; }
@@ -1465,8 +1464,8 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 }
 
 /* Лицо OKI: цвета круга и глаз-вырезов, волна по трём точкам «слушает / думает». */
-.oki-face { --oki-face-fill: #ffffff; --oki-face-cut: var(--chat-bg, #1f1f1f); }
-:root[data-theme="light"] .oki-face { --oki-face-fill: #111111; }
+.oki-face { --oki-face-fill: #ffffff; --oki-face-cut: var(--chat-bg, #1f1f1f); --oki-face-glow: rgba(255, 255, 255, 0.5); }
+:root[data-theme="light"] .oki-face { --oki-face-fill: #111111; --oki-face-glow: rgba(17, 17, 17, 0.3); }
 .oki-face-wave .oki-face-dot { animation: oki-face-wave 1.2s ease-in-out infinite; opacity: 0.3; }
 .oki-face-wave .oki-face-dot-l { animation-delay: 0s; }
 .oki-face-wave .oki-face-dot-c { animation-delay: 0.4s; }
