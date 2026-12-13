@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.438",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Мой контент»: сверху две вкладки - «Производство» и «Готовый контент» со счётчиком.",
+        "В «Производстве» - «Что создаём?»: пять видов карточками с примерами, внизу панель генерации.",
+        "«Готовый контент» - списком со статусами и фильтрами Все, Видео, Картинки, Карусели, Скрытые.",
+      ],
+      en: [
+        'My content: two tabs on top - Production and Ready content with a counter.',
+        'Production starts with "What are we making?": five types as cards with examples, the generation panel below.',
+        'Ready content is a list with statuses and filters All, Videos, Images, Carousels, Hidden.',
+      ],
+    },
+  },
+  {
     version: "1.437",
     date: "2026-12-13",
     bullets: {

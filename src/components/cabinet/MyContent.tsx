@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Download, EyeOff, Eye, ImagePlus, X } from "lucide-react";
+import { Download, EyeOff, Eye, Film, Image as ImageIcon, ImagePlus, Images, UserRound, X } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -134,31 +134,64 @@ export function MyContent({
   const useAsRef = () => toast(c.soon);
 
 
-  const overlayBtn =
-    "inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm hover:bg-background disabled:cursor-not-allowed disabled:opacity-50";
+  const rowBtn =
+    "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border text-foreground hover:border-foreground/40 disabled:cursor-not-allowed disabled:opacity-50";
 
-  const genCard = (g: GeneratedItem) => (
-    <li key={g.id} className="group relative mb-2 break-inside-avoid" data-testid="content-card">
-      <button type="button" onClick={() => setOpen(g)} className="block w-full cursor-pointer text-left">
-        <span className="relative block w-full overflow-hidden rounded-xl bg-muted" style={{ aspectRatio: ratio(g.aspect) }}>
-          {g.url ? (
-            g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" /> : <video src={g.url} muted playsInline preload="metadata" className="size-full object-cover" />
-          ) : (
-            <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-[12px] font-semibold text-muted-foreground" data-testid="content-card-status">
-              {statusText(g)}
+  const dateText = (iso: string) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime())
+      ? ""
+      : d.toLocaleString(t.locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  };
+  const KindIcon = (g: GeneratedItem) => (g.kind === "image" ? ImageIcon : g.kind === "carousel" ? Images : g.kind === "avatar" ? UserRound : Film);
+  const statusBadge = (g: GeneratedItem, className?: string) => {
+    const ready = Boolean(g.url) && g.status !== "failed";
+    return (
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
+          g.status === "failed"
+            ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200"
+            : ready
+              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+              : "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200",
+          className,
+        )}
+        data-testid="content-card-status"
+      >
+        {ready ? c.statusReady : statusText(g)}
+      </span>
+    );
+  };
+
+  // Готовый контент списком (1.438, вариант 1): превью, вид, описание, дата, статус, «Скачать» и «Скрыть».
+  const genCard = (g: GeneratedItem) => {
+    const Icon = KindIcon(g);
+    return (
+      <li key={g.id} className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-2 lg:gap-3 lg:p-2.5" data-testid="content-card">
+        <button type="button" onClick={() => setOpen(g)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
+          <span className="relative block h-16 w-12 shrink-0 overflow-hidden rounded-lg bg-muted lg:h-[72px] lg:w-[54px]">
+            {g.url ? (
+              g.kind === "image" ? <img src={g.url} alt="" className="size-full object-cover" /> : <video src={g.url} muted playsInline preload="metadata" className="size-full object-cover" />
+            ) : (
+              <Icon className="absolute left-1/2 top-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            )}
+          </span>
+          <span className="block min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">
+              <Icon className="size-3" aria-hidden="true" />
+              {typeLabel(g)}
             </span>
-          )}
-        </span>
-        <span className="mt-1 block truncate px-0.5 text-[12px] text-muted-foreground">
-          {[contentModel(g.model).name, resolution(g), typeLabel(g)].filter(Boolean).join(" · ")}
-        </span>
-      </button>
-      <span className="absolute right-1.5 top-1.5 flex gap-1 opacity-100 transition-opacity lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100">
-        <button type="button" className={overlayBtn} aria-label={g.hidden ? c.unhide : c.hide} title={g.hidden ? c.unhide : c.hide} onClick={() => void toggleHidden(g)}>
-          {g.hidden ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
+            <span className="mt-1 block truncate text-[14px] font-semibold">{g.prompt || contentModel(g.model).name}</span>
+            <span className="mt-0.5 flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
+              <span className="truncate">{[dateText(g.createdAt), contentModel(g.model).name, resolution(g)].filter(Boolean).join(" · ")}</span>
+              {statusBadge(g, "lg:hidden")}
+            </span>
+          </span>
         </button>
+        {statusBadge(g, "max-lg:hidden")}
         <a
-          className={cn(overlayBtn, !g.url && "pointer-events-none opacity-50")}
+          className={cn(rowBtn, !g.url && "pointer-events-none opacity-50")}
           aria-label={c.download}
           title={c.download}
           href={g.url ?? undefined}
@@ -167,17 +200,17 @@ export function MyContent({
         >
           <Download className="size-4" aria-hidden="true" />
         </a>
-        <button type="button" className={overlayBtn} aria-label={c.useAsRef} title={c.useAsRef} onClick={useAsRef}>
-          <ImagePlus className="size-4" aria-hidden="true" />
+        <button type="button" className={rowBtn} aria-label={g.hidden ? c.unhide : c.hide} title={g.hidden ? c.unhide : c.hide} onClick={() => void toggleHidden(g)}>
+          {g.hidden ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
         </button>
-      </span>
-    </li>
-  );
+      </li>
+    );
+  };
 
   return (
     <div className="flex min-h-[calc(100%+max(2rem,env(safe-area-inset-bottom)))] w-full min-w-0 flex-col" data-testid="my-content">
       <MyContentHeader
-        active="all"
+        active={filter}
         activeFilter={filter}
         counts={counts}
         onOpenMediaplan={onOpenMediaplan}
@@ -190,7 +223,7 @@ export function MyContent({
       {filter === "all" || filter === "videos" ? (
         <>
           {entries.length > 0 && (
-            <ul className="mt-4 columns-2 gap-2 sm:columns-3 xl:columns-4" data-testid="content-grid">
+            <ul className="mt-4 flex flex-col gap-2" data-testid="content-grid">
               {entries.map((e) => (e.type === "gen" ? genCard(e.item) : null))}
             </ul>
           )}
@@ -211,7 +244,7 @@ export function MyContent({
           </p>
         ) : null
       ) : (
-        <ul className="mt-4 columns-2 gap-2 sm:columns-3 xl:columns-4" data-testid="content-grid">
+        <ul className="mt-4 flex flex-col gap-2" data-testid="content-grid">
           {entries.map((e) => (e.type === "gen" ? genCard(e.item) : null))}
         </ul>
       )}
