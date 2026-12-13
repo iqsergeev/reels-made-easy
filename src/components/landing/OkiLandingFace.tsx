@@ -44,6 +44,11 @@ export function OkiLandingFace({ className }: { className?: string }) {
     return () => io.disconnect();
   }, []);
 
+  // Вне экрана петля стоит: возвращаем лицо в покой, чтобы волна «думает» не шла за кадром при прокрутке остальных блоков.
+  useEffect(() => {
+    if (!visible && step !== 0) setStep(0);
+  }, [visible, step]);
+
   useEffect(() => {
     if (!visible || reduce) return;
     const id = window.setTimeout(() => setStep((s) => (s + 1) % OKI_LANDING_STEPS.length), OKI_LANDING_STEPS[step]!.ms);
@@ -58,6 +63,7 @@ export function OkiLandingFace({ className }: { className?: string }) {
       className={cn("oki-landing-face relative aspect-square", className)}
       data-testid="oki-landing-face"
       data-state={state}
+      data-visible={visible ? "true" : "false"}
     >
       <OkiFace
         fluid

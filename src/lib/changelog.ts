@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.455",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "Главная прокручивается плавнее: блок про OKI больше не нагружает страницу после того, как ты его пролистал, а демо сборки роликов рисуется только пока оно на экране.",
+        "Закреплённое меню, нижняя кнопка и полоски сбоку без размытия фона, а бегущая строка и фон «Галереи» стоят, пока блок вне экрана.",
+      ],
+      en: [
+        "The home page scrolls more smoothly: the OKI block no longer loads the page after you scroll past it, and the reel-assembly demo is drawn only while it is on screen.",
+        "The pinned menu, the bottom button and the side dots have no background blur, and the ticker and the gallery background pause while that block is off screen.",
+      ],
+    },
+  },
+  {
     version: "1.454",
     date: "2026-12-14",
     bullets: {

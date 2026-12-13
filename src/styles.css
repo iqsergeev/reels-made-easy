@@ -311,9 +311,7 @@ html[data-landing] {
   padding: 0.3rem 0;
   border: 1px solid var(--border);
   border-radius: 9999px;
-  background: color-mix(in oklab, var(--background) 82%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  background: color-mix(in oklab, var(--background) 94%, transparent);
 }
 .landing-dot {
   appearance: none;
@@ -955,6 +953,13 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
    на телефоне - баннер на всю ширину, растворяется сверху и снизу. */
 .oki-stage { background: radial-gradient(closest-side, color-mix(in srgb, var(--foreground) 14%, transparent) 0%, transparent 100%); }
 .oki-stage-desktop { background: radial-gradient(closest-side at 50% 50%, color-mix(in srgb, var(--foreground) 14%, transparent) 0%, transparent 100%); }
+/* Сцена - отдельная область перерисовки: анимация лица не трогает остальной блок при прокрутке. */
+.oki-stage-mobile, .oki-stage-desktop { contain: layout paint; }
+/* Вне экрана анимации лица (волна «думает») стоят. */
+.oki-landing-face[data-visible="false"] * { animation-play-state: paused !important; }
+/* Бегущая строка, фон, пузырьки и телефон «Галереи» стоят, пока блок вне экрана. */
+[data-landing-slide="gallery"][data-offscreen],
+[data-landing-slide="gallery"][data-offscreen] * { animation-play-state: paused !important; }
 .oki-stage-mobile {
   height: 16rem;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);

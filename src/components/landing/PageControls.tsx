@@ -70,8 +70,8 @@ export function StickyPaymentButton() {
     <div
       className={
         visible
-          ? "sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2 backdrop-blur-md"
-          : "sticky-payment-bar is-hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2 backdrop-blur-md"
+          ? "sticky-payment-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2"
+          : "sticky-payment-bar is-hidden fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 px-5 pt-2"
       }
       aria-hidden={!visible}
     >

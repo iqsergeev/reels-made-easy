@@ -98,6 +98,20 @@ function Landing() {
     };
   }, []);
 
+  // «Галерея»: фон, пузырьки, телефон и бегущая строка анимируются, только пока блок на экране.
+  useEffect(() => {
+    const gallery = document.querySelector<HTMLElement>('[data-landing-slide="gallery"]');
+    if (!gallery || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) gallery.removeAttribute("data-offscreen");
+        else gallery.setAttribute("data-offscreen", "");
+      }
+    });
+    io.observe(gallery);
+    return () => io.disconnect();
+  }, []);
+
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-landing", "");
@@ -112,7 +126,7 @@ function Landing() {
           вход, регистрация и переключатели. */}
       {/* Меню закреплено сверху на всех экранах: fixed, потому что sticky
           ломается из-за overflow-x-hidden на обёртке страницы. */}
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-border bg-background/95">
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-4 py-2 sm:flex sm:flex-wrap sm:justify-between sm:gap-x-3 sm:px-5 sm:py-3">
           <Wordmark className="min-w-0 truncate text-sm sm:text-lg" />
           <div className="flex min-w-0 items-center justify-end gap-1.5 sm:gap-2">
