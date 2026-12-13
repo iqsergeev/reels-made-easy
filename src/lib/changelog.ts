@@ -29,6 +29,10 @@ export const CHANGELOG: ChangelogEntry[] = [
         "AI video is open: describe an idea and get a card with a detailed prompt, model and price.",
         "The card has start and end frames, image, video and audio references, a duration slider, format, quality and sound.",
         "A placeholder shows while the video renders; the result appears with a player and is saved to your ready content.",
+      ],
+    },
+  },
+  {
     version: "1.442",
     date: "2026-12-13",
     bullets: {
