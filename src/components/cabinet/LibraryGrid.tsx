@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CalendarDays, Eye, Play } from "lucide-react";
-import { Button, cabinetCtaClass } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -46,7 +46,6 @@ export function LibraryGrid({
   onFilter,
   reelCard,
   onOpenDay,
-  onCreate,
 }: {
   items: CabinetCalendarItem[];
   nowMs: number;
@@ -56,7 +55,6 @@ export function LibraryGrid({
   /** Карточка ролика со всеми действиями (без миниатюры, редактор сразу открыт). */
   reelCard: (item: CabinetCalendarItem) => ReactNode;
   onOpenDay: (day: string) => void;
-  onCreate: () => void;
 }) {
   const t = useT();
   const l = t.library;
@@ -240,24 +238,8 @@ export function LibraryGrid({
     );
   };
 
-  if (items.length === 0) {
-    return (
-      <div
-        className="mt-6 max-w-[560px] rounded-2xl border border-border bg-card p-5"
-        data-testid="library-empty"
-      >
-        <p className="text-[14px] text-muted-foreground">{l.readyEmpty}</p>
-        <Button
-          variant="hero"
-          size="lg"
-          className={`mt-4 sm:w-auto ${cabinetCtaClass}`}
-          onClick={onCreate}
-        >
-          {t.calendar.emptyAction}
-        </Button>
-      </div>
-    );
-  }
+  // Нет подтверждённых роликов - без плашки и кнопки, раздел остаётся пустым.
+  if (items.length === 0) return null;
 
   return (
     <div className="mt-5 w-full min-w-0">

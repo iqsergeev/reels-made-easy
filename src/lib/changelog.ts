@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.434",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["Мой контент: убраны плашки «Тут пока пусто...» и «Пока нет подтверждённых роликов...» с кнопкой «Собрать ролики»."],
+      en: ["My content: removed the «Nothing here yet...» and «No approved reels yet...» cards with the «Make reels» button."],
+    },
+  },
+  {
     version: "1.433",
     date: "2026-12-13",
     bullets: {

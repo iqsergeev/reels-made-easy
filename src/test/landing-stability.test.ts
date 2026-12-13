@@ -46,15 +46,14 @@ describe("лендинг не прыгает при прокрутке (1.427)",
     expect(assembly).not.toMatch(/const css = canvas\.getBoundingClientRect\(\);\s*const dpr/);
   });
 
-  it("картинка OKI проявляется без рывка, карточки без размытия фона", () => {
-    expect(oki).toContain("transition-opacity");
-    expect(oki).toContain("translateZ(0)");
+  it("в блоке OKI живое лицо вместо картинки (1.433), карточки без размытия фона", () => {
+    expect(oki).toContain("OkiLandingFace");
     expect(oki).not.toContain("backdrop-blur");
   });
 
-  it("запись в истории обновлений 1.427 стоит первой, без длинного тире", () => {
-    const first = CHANGELOG[0]!;
-    expect(first.version).toBe("1.427");
-    expect(JSON.stringify(first)).not.toContain("\u2014");
+  it("запись в истории обновлений 1.427 есть, без длинного тире", () => {
+    const entry = CHANGELOG.find((e) => e.version === "1.427");
+    expect(entry).toBeDefined();
+    expect(JSON.stringify(entry)).not.toContain("\u2014");
   });
 });

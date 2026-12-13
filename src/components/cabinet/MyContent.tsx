@@ -32,7 +32,6 @@ export function MyContent({
   initialReelFilter = "all",
   reelCard,
   onOpenDay,
-  onCreate,
   onOpenChat,
   onOpenMediaplan,
 }: {
@@ -42,7 +41,6 @@ export function MyContent({
   initialReelFilter?: LibraryFilter;
   reelCard: (item: CabinetCalendarItem) => ReactNode;
   onOpenDay: (day: string) => void;
-  onCreate: () => void;
   onOpenChat: () => void;
   onOpenMediaplan?: (() => void) | undefined;
 }) {
@@ -228,13 +226,15 @@ export function MyContent({
             initialFilter={initialReelFilter}
             reelCard={reelCard}
             onOpenDay={onOpenDay}
-            onCreate={onCreate}
           />
         </>
       ) : entries.length === 0 ? (
-        <p className="mt-6 max-w-[560px] rounded-2xl border border-border bg-card p-5 text-[14px] text-muted-foreground" data-testid="content-empty">
-          {filter === "hidden" ? c.emptyHidden : c.empty}
-        </p>
+        // Пустые «Картинки» и «Карусели» - без плашки «Тут пока пусто...»; в «Скрытых» остаётся «Скрытого контента нет.».
+        filter === "hidden" ? (
+          <p className="mt-6 max-w-[560px] rounded-2xl border border-border bg-card p-5 text-[14px] text-muted-foreground" data-testid="content-empty">
+            {c.emptyHidden}
+          </p>
+        ) : null
       ) : (
         <ul className="mt-4 columns-2 gap-2 sm:columns-3 xl:columns-4" data-testid="content-grid">
           {entries.map((e) => (e.type === "gen" ? genCard(e.item) : null))}
