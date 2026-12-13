@@ -1,4 +1,9 @@
 import { AudioLines, KeyRound, ScanFace, Send } from "lucide-react";
+import type { ModuleKeyId, ModuleKeysState } from "@/lib/module-keys";
+import { getModuleKeys } from "@/lib/modules.functions";
+import { AvatarStudio } from "./modules/AvatarStudio";
+import { BackButton, MODULE_TITLE, ModuleConnect } from "./modules/ModuleConnect";
+import { ElevenVoices } from "./modules/ElevenVoices";
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/cabinet-i18n";
 import { ZernioAccountsTab, ZernioConnectCard, type ZernioMockState } from "./ZernioConnectMock";
@@ -7,7 +12,7 @@ import { parseZernioMock } from "@/lib/zernio-mock";
 /**
  * «Модули»: внешние сервисы, которые подключаются ключом клиента.
  * Один список данных и одна вёрстка карточек для раздела «Модули» (?section=modules). Владелец разрешил называть здесь эти три сервиса.
- * Подключение пока закрыто: статус «Скоро», поле ключа и кнопка неактивны, ничего не сохраняется.
+ * HeyGen и ElevenLabs (1.443) подключаются своим ключом пользователя: «Добавить ключ» ведёт на экран подключения.
  */
 type ModuleId = "zernio" | "elevenlabs" | "heygen";
 
@@ -29,8 +34,14 @@ const MODULE_ICON: Record<ModuleId, typeof Send> = {
 export function ModulesList({
   compact = false,
   zernioMock = null,
+  keys = null,
+  onOpen,
 }: {
   compact?: boolean;
+  /** Статус своих ключей HeyGen и ElevenLabs (маска); null - ещё читаем. */
+  keys?: ModuleKeysState | null;
+  /** Открыть экран модуля: подключение ключом или работа с модулем. */
+  onOpen?: (id: ModuleKeyId) => void;
   /** Показ состояния Zernio для разработки (?mock=zernio-<состояние>). Без параметра - боевая карточка. */
   zernioMock?: ZernioMockState | null;
 }) {
@@ -45,7 +56,6 @@ export function ModulesList({
       {MODULE_IDS.map((id) => {
         const Icon = MODULE_ICON[id];
         const item = c.items[id];
-        const inputId = `module-key-${compact ? "settings" : "section"}-${id}`;
         if (id === "zernio")
           return <ZernioConnectCard key={`zernio-${zernioMock ?? "live"}`} initial={zernioMock} />;
         return (
@@ -70,9 +80,9 @@ export function ModulesList({
               </div>
               <span
                 className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border bg-muted px-2 text-[11px] font-semibold text-muted-foreground dark:bg-background"
-                data-testid={`module-soon-${id}`}
+                data-testid={"module-status-" + id}
               >
-                {c.soon}
+                {keys?.[id].connected ? "Подключено" : "Не подключено"}
               </span>
             </div>
             <p className="mt-3 text-[14px] leading-snug">{item.text}</p>
@@ -83,32 +93,20 @@ export function ModulesList({
               {c.paid}
             </p>
             <div className="mt-auto min-w-0 pt-4">
-              <label
-                htmlFor={inputId}
-                className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-muted-foreground"
-              >
-                <KeyRound className="size-3.5" aria-hidden="true" />
-                {c.keyLabel}
-              </label>
-              <input
-                id={inputId}
-                type="text"
-                disabled
-                readOnly
-                placeholder={c.keyPlaceholder}
-                autoComplete="off"
-                className="h-10 w-full min-w-0 cursor-not-allowed rounded-xl border border-input bg-background px-3 text-[16px] text-muted-foreground placeholder:text-muted-foreground/70 disabled:opacity-60 md:text-[14px]"
-                data-testid={`module-key-${id}`}
-              />
+              {keys && keys[id].connected && keys[id].mask && (
+                <p className="mb-2 flex items-center gap-1.5 text-[12px] text-muted-foreground">
+                  <KeyRound className="size-3.5" aria-hidden="true" />
+                  {c.keyLabel}: <span className="font-mono">{keys[id].mask}</span>
+                </p>
+              )}
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                title={c.connectHint}
-                className="mt-2 inline-flex h-10 w-full cursor-not-allowed items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground disabled:opacity-50"
-                data-testid={`module-connect-${id}`}
+                onClick={() => onOpen?.(id)}
+                disabled={!onOpen}
+                className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-foreground disabled:opacity-50"
+                data-testid={"module-connect-" + id}
               >
-                {c.connect}
+                {keys?.[id].connected ? (id === "heygen" ? "Создать видео" : "Открыть") : "Добавить ключ"}
               </button>
             </div>
           </li>
@@ -118,14 +116,73 @@ export function ModulesList({
   );
 }
 
-/** Отдельный раздел кабинета «Модули» (?section=modules): пункт «Модули» в боковой панели и в меню профиля. */
+type ModuleView = "list" | ModuleKeyId;
+
+function viewFromUrl(): ModuleView {
+  const m = new URLSearchParams(window.location.search).get("module");
+  return m === "heygen" || m === "elevenlabs" ? m : "list";
+}
+
+/** Отдельный раздел кабинета «Модули» (?section=modules): пункт «Модули» в боковой панели и в меню профиля.
+ * ?module=heygen | elevenlabs - экран модуля (подключение ключом, затем «Видео с аватаром» или голоса). */
 export function ModulesSection() {
   const c = useT().modules;
   // Макет Zernio: читаем ?mock= после загрузки в браузере, чтобы не было расхождения с сервером.
   const [zernioMock, setZernioMock] = useState<ZernioMockState | null>(null);
+  const [view, setView] = useState<ModuleView>("list");
+  const [keys, setKeys] = useState<ModuleKeysState | null>(null);
+  const [canGenerate, setCanGenerate] = useState(false);
   useEffect(() => {
     setZernioMock(parseZernioMock(window.location.search));
+    setView(viewFromUrl());
+    const onPop = () => setView(viewFromUrl());
+    window.addEventListener("popstate", onPop);
+    Promise.resolve()
+      .then(() => getModuleKeys())
+      .then((r) => {
+        setKeys(r.keys);
+        setCanGenerate(r.canGenerate);
+      })
+      .catch(() => setKeys({ heygen: { connected: false, mask: null }, elevenlabs: { connected: false, mask: null } }));
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
+  const open = (next: ModuleView) => {
+    setView(next);
+    const q = new URLSearchParams(window.location.search);
+    if (next === "list") q.delete("module");
+    else q.set("module", next);
+    const s = q.toString();
+    window.history.pushState(window.history.state, "", window.location.pathname + (s ? "?" + s : ""));
+    window.scrollTo({ top: 0 });
+  };
+  if (view !== "list") {
+    const st = keys?.[view] ?? { connected: false, mask: null };
+    return (
+      <section className="mx-auto w-full min-w-0 max-w-[1000px] overflow-x-hidden" data-testid={"module-screen-" + view}>
+        <BackButton onClick={() => open("list")} />
+        <h2 className="mt-1 text-[20px] font-bold leading-tight tracking-tight sm:text-[22px]">
+          {view === "heygen" ? "Видео с аватаром" : "Озвучка"}
+        </h2>
+        <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">
+          {view === "heygen"
+            ? "Говорящий аватар в кадре без съёмки: выбери аватар или своё фото, вставь текст и голос."
+            : "Голоса твоего аккаунта для озвучки видео."}{" "}
+          Модуль {MODULE_TITLE[view]}.
+        </p>
+        <div className="mt-4 min-w-0 space-y-4">
+          {keys === null ? (
+            <p className="text-[14px] text-muted-foreground">Загружаю…</p>
+          ) : (
+            <ModuleConnect module={view} status={st} onChange={(s) => setKeys({ ...keys, [view]: s })} />
+          )}
+          {st.connected && view === "heygen" && (
+            <AvatarStudio canGenerate={canGenerate} elevenConnected={Boolean(keys?.elevenlabs.connected)} onConnectEleven={() => open("elevenlabs")} />
+          )}
+          {st.connected && view === "elevenlabs" && <ElevenVoices />}
+        </div>
+      </section>
+    );
+  }
   return (
     <section
       aria-labelledby="modules-title"
@@ -139,7 +196,7 @@ export function ModulesSection() {
         <p className="mt-1.5 max-w-[620px] text-[14px] leading-snug text-muted-foreground">{c.lead}</p>
       </header>
       <div className="mt-4">
-        <ModulesList zernioMock={zernioMock} />
+        <ModulesList zernioMock={zernioMock} keys={keys} onOpen={(id) => open(id)} />
       </div>
     </section>
   );

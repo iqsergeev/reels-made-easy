@@ -1,12 +1,27 @@
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LangProvider } from "@/lib/i18n";
 import { ModulesSection } from "@/components/cabinet/ModulesList";
 import { parseCabinetSection } from "@/lib/cabinet-section";
 import { resolveChatSectionId } from "@/lib/cabinet-chat-links";
 
-afterEach(cleanup);
+vi.mock("@/lib/modules.functions", () => ({
+  getModuleKeys: vi.fn(async () => ({ keys: { heygen: { connected: false, mask: null }, elevenlabs: { connected: false, mask: null } }, canGenerate: false })),
+  saveModuleKeyFn: vi.fn(async () => ({ ok: true, mask: "••••cdef" })),
+  removeModuleKeyFn: vi.fn(async () => ({ ok: true })),
+  listHeygenAvatarsFn: vi.fn(async () => ({ ok: true, items: [], next: null })),
+  listHeygenVoicesFn: vi.fn(async () => ({ ok: true, items: [], next: null })),
+  listElevenVoicesFn: vi.fn(async () => ({ ok: true, items: [], next: null })),
+  uploadAvatarFileFn: vi.fn(),
+  createAvatarVideoFn: vi.fn(),
+}));
+vi.mock("@/lib/content.functions", () => ({ listGeneratedContent: vi.fn(async () => ({ ok: true, items: [], live: true })) }));
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
 
 const NAMES = ["Zernio", "ElevenLabs", "HeyGen"];
 
@@ -21,30 +36,40 @@ describe("раздел «Модули»", () => {
     expect(cabinet).not.toContain('setSettingsFocus("modules")');
   });
 
-  it("раздел «Модули» показывает три модуля: Zernio подключается, ElevenLabs и HeyGen - «Скоро»", () => {
+  it("раздел «Модули» показывает три модуля: Zernio подключается, HeyGen и ElevenLabs - своим ключом", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <ModulesSection />
       </LangProvider>,
     );
-    const section = screen.getByTestId("modules-section");
-    for (const root of [section]) {
-      const cards = within(root).getAllByTestId(/^module-card-/);
-      expect(cards).toHaveLength(3);
-      expect(cards.map((c) => c.getAttribute("data-module"))).toEqual([
-        "zernio",
-        "elevenlabs",
-        "heygen",
-      ]);
-      for (const name of NAMES) expect(within(root).getByText(name)).toBeInTheDocument();
-      expect(within(root).getAllByText("Скоро")).toHaveLength(2);
-      expect(within(root).getByTestId("zernio-connect-account")).toBeEnabled();
-      expect(within(root).getAllByText("Оплата сервиса отдельно")).toHaveLength(2);
-      for (const input of within(root).getAllByPlaceholderText("Вставь сюда свой ключ"))
-        expect(input).toBeDisabled();
-      for (const btn of within(root).getAllByRole("button", { name: "Подключить" }))
-        expect(btn).toBeDisabled();
-    }
+    const root = screen.getByTestId("modules-section");
+    const cards = within(root).getAllByTestId(/^module-card-/);
+    expect(cards).toHaveLength(3);
+    expect(cards.map((c) => c.getAttribute("data-module"))).toEqual(["zernio", "elevenlabs", "heygen"]);
+    for (const name of NAMES) expect(within(root).getByText(name)).toBeInTheDocument();
+    expect(within(root).queryByText("Скоро")).toBeNull();
+    expect(within(root).getByTestId("zernio-connect-account")).toBeEnabled();
+    expect(within(root).getAllByText("Оплата сервиса отдельно")).toHaveLength(2);
+    await waitFor(() => expect(screen.getByTestId("module-status-heygen")).toHaveTextContent("Не подключено"));
+    expect(screen.getByTestId("module-status-elevenlabs")).toHaveTextContent("Не подключено");
+    expect(screen.getByTestId("module-connect-heygen")).toHaveTextContent("Добавить ключ");
+  });
+
+  it("«Добавить ключ» у HeyGen ведёт на экран подключения, «Модули» - назад", async () => {
+    render(
+      <LangProvider initialLang="ru" initialSource="saved">
+        <ModulesSection />
+      </LangProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("module-connect-heygen")).toBeEnabled());
+    fireEvent.click(screen.getByTestId("module-connect-heygen"));
+    expect(screen.getByTestId("module-screen-heygen")).toBeInTheDocument();
+    expect(window.location.search).toContain("module=heygen");
+    expect(screen.getByTestId("module-connect-input")).toHaveAttribute("type", "password");
+    expect(screen.queryByTestId("avatar-studio")).toBeNull();
+    expect(screen.getByTestId("module-screen-heygen").textContent).not.toContain("—");
+    fireEvent.click(screen.getByTestId("module-back"));
+    expect(screen.getByTestId("modules-section")).toBeInTheDocument();
   });
 
   it("тексты без длинного тире", () => {

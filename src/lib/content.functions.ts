@@ -8,6 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CONTENT_MODELS, contentModel, kindOfModel } from "./content-models";
+import { isHeygenTask } from "./avatar-video";
 import { CONTENT_GENERATION_LIVE, buildKieTask, startGeneration, type KieRefs } from "./kie-client.server";
 
 export type ContentParams = Record<string, string | number | boolean | string[]>;
@@ -76,10 +77,11 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
     }
     const rows = (data ?? []) as unknown as Row[];
     let urls = new Map<string, string>();
+    let heygenRowUrls = new Map<string, string>();
     if (CONTENT_GENERATION_LIVE) {
       const gen = await import("./content-generation.server");
       // Досматриваем незавершённые (например, после перезапуска сервера): один шаг опроса на каждую.
-      const pending = rows.filter((r) => r.task_id && (r.status === "processing" || r.status === "queued"));
+      const pending = rows.filter((r) => r.task_id && !isHeygenTask(r.task_id) && (r.status === "processing" || r.status === "queued"));
       if (pending.length) {
         await Promise.all(
           pending.slice(0, 5).map((r) =>
@@ -89,11 +91,16 @@ export const listGeneratedContent = createServerFn({ method: "GET" })
         const again = await context.supabase.from("generated_content").select(COLS).order("created_at", { ascending: false }).limit(200);
         if (!again.error && again.data) rows.splice(0, rows.length, ...(again.data as unknown as Row[]));
       }
+      // Видео с аватаром (модуль HeyGen): статус и свежая ссылка - у сервиса по ключу пользователя.
+      const heygenUrls = await import("./avatar-video.server")
+        .then((m) => m.resolveHeygenRows(context.userId, rows))
+        .catch(() => new Map<string, string>());
+      heygenRowUrls = heygenUrls;
       urls = await gen.signGenerated(rows.filter((r) => r.status === "ready" && r.file_path).map((r) => r.file_path!)).catch(() => new Map());
     }
     return {
       ok: true as const,
-      items: rows.map((r) => toItem(r, r.file_path ? (urls.get(r.file_path) ?? null) : null)),
+      items: rows.map((r) => toItem(r, r.file_path ? (urls.get(r.file_path) ?? null) : (heygenRowUrls.get(r.id) ?? null))),
       live: CONTENT_GENERATION_LIVE,
     };
   });
