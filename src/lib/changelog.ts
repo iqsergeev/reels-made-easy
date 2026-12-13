@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.429",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["Кодовые слова: конструктор открывается после подключения Instagram или Facebook, кнопки аккаунтов больше не вылезают за карточку."],
+      en: ["Code words: the builder opens once you connect Instagram or Facebook, and the account buttons no longer overflow the card."],
+    },
+  },
+  {
     version: "1.428",
     date: "2026-12-13",
     bullets: {

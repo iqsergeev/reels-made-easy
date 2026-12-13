@@ -18,6 +18,7 @@ import {
 } from "@/lib/keyword-bots";
 import type { KeywordBotAccount } from "@/lib/keyword-bots.functions";
 import type { KeywordBotPost } from "@/lib/keyword-bots.server";
+import { KeywordConnectCard } from "./KeywordConnectCard";
 import { KeywordTagInput } from "./KeywordTagInput";
 import { PhonePreview } from "./PhonePreview";
 import type { KeywordBotsApi } from "./api";
@@ -234,39 +235,10 @@ export function KeywordBotWizard({
             <>
               <Field label={t.account}>
                 {noAccounts ? (
-                  <div
-                    className="rounded-xl border border-dashed border-border p-4"
-                    data-testid="keyword-no-account"
-                  >
-                    <div className="font-semibold">{t.noAccountTitle}</div>
-                    <p className="mt-1 break-words text-sm text-muted-foreground">
-                      {t.noAccountLead}
-                    </p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      {onConnectInstagram && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11"
-                          onClick={onConnectInstagram}
-                        >
-                          <Instagram aria-hidden="true" />
-                          {t.continueInstagram}
-                        </Button>
-                      )}
-                      {onConnectFacebook && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="min-h-11"
-                          onClick={onConnectFacebook}
-                        >
-                          <Facebook aria-hidden="true" />
-                          {t.continueFacebook}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+                  <KeywordConnectCard
+                    onConnectInstagram={onConnectInstagram}
+                    onConnectFacebook={onConnectFacebook}
+                  />
                 ) : (
                   <div role="radiogroup" aria-label={t.account} className="flex flex-col gap-2">
                     {accounts.map((a) => {
@@ -304,6 +276,8 @@ export function KeywordBotWizard({
                 )}
               </Field>
 
+              {!noAccounts && (
+                <>
               <Field label={t.name} htmlFor="kw-name">
                 <Input
                   id="kw-name"
@@ -447,6 +421,8 @@ export function KeywordBotWizard({
                   </div>
                 )}
               </Field>
+                </>
+              )}
             </>
           )}
 
