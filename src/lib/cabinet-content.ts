@@ -238,7 +238,9 @@ export type Screen =
   /** «Подключить MCP»: xReels в ИИ-ассистенте по URL и API-ключу, список ключей (?section=mcp). */
   | "mcp"
   /** «Модули»: внешние сервисы (публикация, голос, аватар) ключом клиента, статус «Скоро» (?section=modules). */
-  | "modules";
+  | "modules"
+  /** «В тренде»: трендовые ролики, их собирает отдельный сервер - не локальное производство (?section=trends). */
+  | "trends";
 
 /** Русские склонения: 1 ролик, 2 ролика, 5 роликов. */
 export function plural(n: number, one: string, few: string, many: string) {

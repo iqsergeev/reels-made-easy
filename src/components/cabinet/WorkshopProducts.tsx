@@ -1,4 +1,4 @@
-import { Film, GalleryHorizontal, Lock, Scissors, Sparkles, TrendingUp, UserRound, type LucideIcon } from "lucide-react";
+import { Film, GalleryHorizontal, Lock, Scissors, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -8,7 +8,6 @@ const ICONS: Record<WorkshopProduct, LucideIcon> = {
   backing: Film,
   expert: UserRound,
   cuts: Scissors,
-  trend: TrendingUp,
   neural: Sparkles,
   carousels: GalleryHorizontal,
 };
@@ -21,8 +20,11 @@ const ICONS: Record<WorkshopProduct, LucideIcon> = {
 export function WorkshopProductSwitcher({
   value,
   waiting = {},
+  hideTitle = false,
 }: {
   value: WorkshopProduct;
+  /** Внутри «Моего контента» заголовок раздела уже есть - свой заголовок «Цех» не показываем. */
+  hideTitle?: boolean;
   /** Сколько собранных этим продуктом роликов ждут проверки. */
   waiting?: Partial<Record<WorkshopProduct, number>>;
 }) {
@@ -31,7 +33,10 @@ export function WorkshopProductSwitcher({
   const lockedToast = () => toast(p.lockedToast, { id: "workshop-product-locked" });
   return (
     <section className="mb-6 min-w-0 max-w-full" aria-labelledby="workshop-products-title" data-testid="workshop-product-switcher">
-      <h2 id="workshop-products-title" className="text-center text-[22px] font-bold leading-tight sm:text-[26px]">
+      <h2
+        id="workshop-products-title"
+        className={hideTitle ? "sr-only" : "text-center text-[22px] font-bold leading-tight sm:text-[26px]"}
+      >
         {p.title}
       </h2>
       <nav

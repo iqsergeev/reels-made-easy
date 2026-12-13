@@ -86,7 +86,7 @@ export const askCabinetHelp = createServerFn({ method: "POST" })
   });
 
 const HOOKS_IN_STUDIO =
-  "Хуки и заголовки подбираются в [Цехе](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Память](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
+  "Хуки и заголовки подбираются в [Производстве](cabinet:studio): выбери подложки, и к каждой будет свой хук. Чтобы хуки были точнее, пройди [Память](cabinet:unpack): OKI задаст несколько вопросов о тебе и твоих клиентах.";
 
 
 async function resolveOkiAction(

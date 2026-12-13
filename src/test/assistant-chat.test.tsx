@@ -149,10 +149,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     expect(cab).not.toContain("<UnpackBanner");
     // Пункта «Чат» в боковом меню больше нет.
     expect(cab).not.toContain('id: "chat"');
+    // «Цех» стал вкладкой «Производство» в «Моём контенте» (1.437): пункт меню один - «Мой контент» (id studio).
     const studio = cab.indexOf('id: "studio"');
-    const library = cab.indexOf('id: "content"');
     expect(studio).toBeGreaterThan(-1);
-    expect(studio).toBeLessThan(library);
+    expect(cab).not.toContain('id: "content"');
+    expect(cab).toContain('id: "trends"');
     expect(cab).toContain("group: t.nav.production");
   });
 });

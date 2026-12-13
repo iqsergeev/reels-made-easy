@@ -16,6 +16,7 @@ type TitleDict = {
     subscription: string;
     invite: string;
     agent: string;
+    trends: string;
   };
   unpack: { title: string };
   memes: { title: string };
@@ -32,7 +33,10 @@ export function cabinetSectionLabel(
     case "queued":
     case "magic":
     case "done":
-      return t.nav.reels;
+      // «Цех» - вкладка «Производство» внутри «Моего контента».
+      return t.nav.library;
+    case "trends":
+      return t.nav.trends;
     case "calendar":
       return libraryTab === "calendar" ? t.nav.calendar : t.nav.library;
     case "chat":

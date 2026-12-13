@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { CalendarDays, Download, EyeOff, Eye, Film, Image as ImageIcon, ImagePlus, Images, LayoutGrid, X } from "lucide-react";
+import { Download, EyeOff, Eye, ImagePlus, X } from "lucide-react";
 import type { ContentFilter } from "@/lib/content-models";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
-import { CONTENT_FILTERS, contentModel } from "@/lib/content-models";
+import { contentModel } from "@/lib/content-models";
 import { listGeneratedContent, setGeneratedHidden, type GeneratedItem } from "@/lib/content.functions";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid } from "./LibraryGrid";
 import { ContentGenerationPanel } from "./ContentGenerationPanel";
+import { MyContentHeader } from "./MyContentTabs";
 
 /** Соотношение сторон карточки в сетке: "4:5" -> 4/5. */
 function ratio(aspect: string | null | undefined): string {
@@ -34,6 +35,8 @@ export function MyContent({
   onOpenDay,
   onOpenChat,
   onOpenMediaplan,
+  initialFilter,
+  onOpenProduction,
 }: {
   items: CabinetCalendarItem[];
   nowMs: number;
@@ -43,10 +46,16 @@ export function MyContent({
   onOpenDay: (day: string) => void;
   onOpenChat: () => void;
   onOpenMediaplan?: (() => void) | undefined;
+  /** С какой вкладки открыть (переход из «Производства» на «Карусели» и т.п.). */
+  initialFilter?: ContentFilter | undefined;
+  /** Вкладка «Производство» (бывший «Цех»): кабинет открывает экран производства. */
+  onOpenProduction?: (() => void) | undefined;
 }) {
   const t = useT();
   const c = t.myContent;
-  const [filter, setFilter] = useState<ContentFilter>(initialReelFilter === "all" ? "all" : "videos");
+  const [filter, setFilter] = useState<ContentFilter>(
+    initialFilter ?? (initialReelFilter === "all" ? "all" : "videos"),
+  );
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
   const [open, setOpen] = useState<GeneratedItem | null>(null);
 
@@ -124,8 +133,6 @@ export function MyContent({
 
   const useAsRef = () => toast(c.soon);
 
-  // Телефон: вкладки как в мобильной студии - высота 32, скругление 8, иконка + подпись, активная чуть светлее фона.
-  const filterIcon: Record<ContentFilter, typeof LayoutGrid> = { all: LayoutGrid, images: ImageIcon, carousels: Images, videos: Film, hidden: EyeOff };
 
   const overlayBtn =
     "inline-flex size-8 cursor-pointer items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm hover:bg-background disabled:cursor-not-allowed disabled:opacity-50";
@@ -169,48 +176,16 @@ export function MyContent({
 
   return (
     <div className="flex min-h-[calc(100%+max(2rem,env(safe-area-inset-bottom)))] w-full min-w-0 flex-col" data-testid="my-content">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="min-w-0 text-[32px] leading-tight max-lg:text-[22px]">{c.title}</h1>
-        {onOpenMediaplan && (
-          <button
-            type="button"
-            onClick={onOpenMediaplan}
-            className="inline-flex h-11 cursor-pointer items-center gap-1.5 rounded-full border border-border px-4 text-[14px] font-semibold hover:border-foreground/40"
-            data-testid="library-open-mediaplan"
-          >
-            <CalendarDays className="size-4" aria-hidden="true" /> {t.library.openMediaplan}
-          </button>
-        )}
-      </div>
-      <div
-        role="tablist"
-        aria-label={c.filtersAria}
-        className="-mx-1 mt-4 flex max-w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none] max-lg:mt-3 max-lg:gap-2"
-        data-testid="content-filters"
-      >
-        {CONTENT_FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            role="tab"
-            aria-selected={filter === f}
-            onClick={() => setFilter(f)}
-            className={cn(
-              "inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-4 text-[14px] font-semibold transition-colors",
-              "max-lg:h-8 max-lg:min-h-8 max-lg:gap-1 max-lg:rounded-[8px] max-lg:border-transparent max-lg:px-2 max-lg:font-normal",
-              filter === f ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground/40",
-              filter === f ? "max-lg:bg-white/10 max-lg:text-foreground" : "max-lg:bg-transparent max-lg:text-muted-foreground",
-            )}
-          >
-            {(() => {
-              const Icon = filterIcon[f];
-              return <Icon className="hidden size-4 shrink-0 max-lg:block" aria-hidden="true" />;
-            })()}
-            {c.filters[f]}
-            {counts[f] > 0 ? <span className={cn("text-[12px]", filter === f ? "text-background/70" : "text-muted-foreground")}>{counts[f]}</span> : null}
-          </button>
-        ))}
-      </div>
+      <MyContentHeader
+        active="all"
+        activeFilter={filter}
+        counts={counts}
+        onOpenMediaplan={onOpenMediaplan}
+        onPick={(next) => {
+          if (next === "production") onOpenProduction?.();
+          else setFilter(next);
+        }}
+      />
 
       {filter === "all" || filter === "videos" ? (
         <>

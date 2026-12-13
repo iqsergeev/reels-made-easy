@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.437",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Мой контент» - главный раздел: всё производство теперь во вкладке «Производство», рядом Все, Картинки, Карусели, Видео и Скрытые.",
+        "Пункта «Цех» в меню больше нет: старые ссылки на «Цех» открывают вкладку «Производство».",
+        "«В тренде» - отдельный пункт меню в группе «Производство».",
+      ],
+      en: [
+        'My content is now the main section: all production lives in the Production tab next to All, Images, Carousels, Videos and Hidden.',
+        'The Workshop menu item is gone: old Workshop links open the Production tab.',
+        'Trending is a separate menu item in the Production group.',
+      ],
+    },
+  },
+  {
     version: "1.436",
     date: "2026-12-13",
     bullets: {

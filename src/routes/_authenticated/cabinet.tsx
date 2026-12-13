@@ -36,7 +36,7 @@ import {
   MessageSquareText,
   Settings as SettingsIcon,
   Share2,
-  Wand2, Sparkles, Plug, X, Blocks
+  Wand2, Sparkles, Plug, X, Blocks, TrendingUp
 } from "lucide-react";
 import { CabinetSidebar, type SidebarItem } from "@/components/cabinet/CabinetSidebar";
 import { CreditsBalance } from "@/components/cabinet/CreditsBalance";
@@ -133,7 +133,9 @@ import { SharedBackings, useBackingLibrary } from "@/components/cabinet/SharedBa
 import { ReachBuildProgress } from "@/components/cabinet/ReachBuildProgress";
 import { nextReachWaveTotal } from "@/lib/reach-build";
 import { GalleryHooksStep } from "@/components/cabinet/GalleryHooksStep";
-import { ReachReelsSoon } from "@/components/cabinet/ReachReelsSoon";
+import { MyContentHeader, type MyContentTab } from "@/components/cabinet/MyContentTabs";
+import { TrendsSoon } from "@/components/cabinet/TrendsSoon";
+import type { ContentFilter } from "@/lib/content-models";
 import {
   NO_FEATURES,
   VIEW_AS_USER_KEY,
@@ -170,6 +172,8 @@ import {
   parseCabinetSection,
   unpackSectionUrl,
   isMovedAdminSection,
+  isLegacyStudioSectionParam,
+  productionSectionUrl,
   isRemovedSection,
   subscriptionBlockUrl,
   wantsSubscriptionBlock,
@@ -202,7 +206,7 @@ import {
   visibleStudioKinds,
   type StudioKind,
 } from "@/lib/studio-kind";
-import { canSeeTrendAndExpertReels } from "@/lib/features";
+import { canSeeTrendAndExpertReels, canUseReachStudio } from "@/lib/features";
 import {
   EMPTY_BRIEF,
   PERIODS,
@@ -325,6 +329,8 @@ function CabinetPage() {
   const [changelogOpen, setChangelogOpen] = useState(false);
   /** «Мой контент» (экран "calendar"): по умолчанию «Готовые ролики», по ссылке на день - «Календарь». */
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
+  /** Вкладка готового контента, на которую ушли из «Производства» (Все, Карусели, Видео…). */
+  const [contentFilter, setContentFilter] = useState<ContentFilter | undefined>(undefined);
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
@@ -1637,8 +1643,16 @@ function CabinetPage() {
             setLibraryTab(openSectionParam === "mediaplan" ? "calendar" : "ready");
             setScreen("calendar");
           } else if (openSectionParam === "studio") {
-            // ?section=studio: «Цех» записан в адресе - после обновления открываем его и новому пользователю.
+            // ?section=production (вкладка «Производство» в «Моём контенте», бывший «Цех»): после обновления открываем её и новому пользователю.
+            // Старые ?section=studio | workshop | ceh ведут туда же, адрес меняем на ?section=production.
             setScreen("start");
+            if (isLegacyStudioSectionParam(window.location.search)) {
+              window.history.replaceState(
+                window.history.state,
+                "",
+                productionSectionUrl(window.location.pathname, window.location.search),
+              );
+            }
           } else if (isMovedAdminSection(openSectionParam)) {
             // «Работа агентов» переехала в админ-панель: админу - /admin?tab=agents, остальным «Цех».
             if (st.features?.admin) {
@@ -1943,6 +1957,7 @@ function CabinetPage() {
       next === "socials" ||
       next === "mcp" ||
       next === "modules" ||
+      next === "trends" ||
       next === "zernio"
         ? next === "socials"
           ? "billing"
@@ -2118,6 +2133,7 @@ function CabinetPage() {
     }
     else if (id === "keywords") go("keywords");
     else if (id === "mcp") go("mcp");
+    else if (id === "trends") go("trends");
     else if (id === "modules") openModulesSection();
     else if (id === "subscription") {
       openSubscription();
@@ -2203,14 +2219,16 @@ function CabinetPage() {
   const locked = paymentRequired && plan !== "active";
   const showTrendExpert = canSeeTrendAndExpertReels(shown.admin);
   // Пока флаги не загрузились, не сбрасываем ?studio=reach|expert: иначе админ потеряет глубокую ссылку.
-  const effectiveStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
+  const resolvedStudioKind = resolveStudioKind(studioKind, !loaded || showTrendExpert);
+  // «Охватные» (трендовые) ролики живут в отдельном пункте «В тренде», не во вкладке «Производство» (1.437).
+  const effectiveStudioKind: StudioKind = resolvedStudioKind === "reach" ? "regular" : resolvedStudioKind;
   /** Экрана «Собираем ролики» вместо «Цеха» больше нет: прогресс - плашка BuildProgressStrip, «Цех» остаётся рабочим. */
   useEffect(() => {
     if (loaded && screen === "queued" && effectiveStudioKind === "regular")
       setScreen(batch && !activeBatches.length ? "done" : "start");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, screen, effectiveStudioKind]);
-  const studioTabs = visibleStudioKinds(showTrendExpert);
+  const studioTabs = visibleStudioKinds(showTrendExpert).filter((kind) => kind !== "reach");
   /** Новая сборка в «Студии» закрыта до полной распаковки. «Нарезка видео» от неё не зависит. */
   const studioGated =
     unpackBlocked && effectiveStudioKind !== "cuts" && (screen === "start" || screen === "hooks");
@@ -2513,6 +2531,13 @@ function CabinetPage() {
         setScreen("calendar");
       } else if (section === "studio") {
         setScreen("start");
+        if (isLegacyStudioSectionParam(window.location.search)) {
+          window.history.replaceState(
+            window.history.state,
+            "",
+            productionSectionUrl(window.location.pathname, window.location.search),
+          );
+        }
       } else if (isMovedAdminSection(section)) {
         window.location.replace(ADMIN_AGENTS_PATH);
         return;
@@ -2545,6 +2570,7 @@ function CabinetPage() {
           cur === "socials" ||
           cur === "mcp" ||
           cur === "modules" ||
+          cur === "trends" ||
           cur === "zernio"
             ? "start"
             : cur,
@@ -2560,27 +2586,45 @@ function CabinetPage() {
     go("chat");
   };
   const inWorkCount = queue ? queue.queued + queue.processing : 0;
+  /** Вкладка «Производство» в «Моём контенте» (бывший «Цех»): шаги сборки, подложки, заготовки. */
+  const openProduction = () => {
+    setContentFilter(undefined);
+    openSection("start");
+    window.scrollTo({ top: 0 });
+  };
+  /** Шапка «Моего контента» над производством: вкладка готового контента открывает «Мой контент» с этим фильтром. */
+  const pickContentTab = (tab: MyContentTab) => {
+    if (tab === "production") return openProduction();
+    setContentFilter(tab);
+    setLibraryTab("ready");
+    go("calendar", "ready");
+    window.scrollTo({ top: 0 });
+  };
+  const trendsOpen = canUseReachStudio(shown);
   const sidebarItems: SidebarItem[] = [
     {
+      // «Мой контент» - главный раздел (1.437): вкладка «Производство» (бывший «Цех») и готовый контент.
+      // id «studio» оставлен: на него завязаны замок экспресс-памяти и ссылки OKI.
       id: "studio",
-      label: t.nav.reels,
-      icon: Wand2,
-      active: isReelsScreen(screen),
-      onSelect: () => openSection("start"),
+      label: t.nav.library,
+      icon: Images,
+      active: isReelsScreen(screen) || (screen === "calendar" && libraryTab !== "calendar"),
+      onSelect: () => openProduction(),
       badge: inWorkCount || undefined,
       busy: workshopBusy,
       group: t.nav.production,
     },
     {
-      id: "content",
-      label: t.nav.library,
-      icon: Images,
-      active: screen === "calendar" && libraryTab !== "calendar",
+      // «В тренде» - отдельный пункт: трендовые ролики собирает отдельный сервер, это не локальное производство.
+      id: "trends",
+      label: t.nav.trends,
+      icon: TrendingUp,
+      active: screen === "trends",
       onSelect: () => {
-        setLibraryTab("ready");
-        go("calendar", "ready");
+        go("trends");
         window.scrollTo({ top: 0 });
       },
+      mark: trendsOpen ? undefined : t.myContent.soon,
       group: t.nav.production,
     },
     {
@@ -2958,9 +3002,24 @@ function CabinetPage() {
                           </Suspense>
                         )}
                       {/* Верх «Цеха»: заголовок «Цех» и вкладки продуктов, закрытые - под замком «Скоро». */}
+                      {/* «Мой контент» → «Производство» (бывший «Цех», 1.437): шапка с вкладками, ниже - шаги производства. */}
+                      {loaded && !cabinetClosed && isReelsScreen(screen) && (
+                        <div className="mb-5" data-testid="production-tab">
+                          <MyContentHeader
+                            active="production"
+                            onPick={pickContentTab}
+                            onOpenMediaplan={() => {
+                              setLibraryTab("calendar");
+                              go("calendar", "calendar");
+                              window.scrollTo({ top: 0 });
+                            }}
+                          />
+                        </div>
+                      )}
                       {workshopEntry && (
                         <WorkshopProductSwitcher
                           value="backing"
+                          hideTitle
                           waiting={{ backing: workshopWaitingCount }}
                         />
                       )}
@@ -3254,18 +3313,12 @@ function CabinetPage() {
                           />
                         )}
 
-                      {effectiveStudioKind === "reach" &&
-                        loaded &&
-                        isReelsScreen(screen) &&
-                        showTrendExpert &&
-                        !shown.reach && <ReachReelsSoon />}
+                      {/* «В тренде»: отдельный пункт меню (1.437). Пока раздел закрыт - карточка «Скоро». */}
+                      {loaded && screen === "trends" && !trendsOpen && <TrendsSoon />}
 
-                      {effectiveStudioKind === "reach" &&
-                        loaded &&
-                        !studioGated &&
-                        isReelsScreen(screen) &&
-                        showTrendExpert &&
-                        shown.reach && (
+                      {loaded &&
+                        screen === "trends" &&
+                        trendsOpen && (
                           <Suspense fallback={<SectionLoading />}><ReachStudio
                             // Подписка включилась или кончилась (в том числе «Режим теста») - раздел перечитывает данные.
                             key={plan === "active" ? "reach-active" : "reach-locked"}
@@ -3323,6 +3376,8 @@ function CabinetPage() {
                       {loaded && screen === "calendar" && (
                         <Suspense fallback={<SectionLoading />}><AutopostCalendar
                           tab={libraryTab}
+                          contentFilter={contentFilter}
+                          onOpenProduction={openProduction}
                           onOpenChat={openChat}
                           loadViews={loadReelViews}
                           onTab={(next) => {
