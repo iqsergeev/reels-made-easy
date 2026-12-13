@@ -1212,12 +1212,17 @@ export function AssistantChat({
                   </span>
                   <span aria-hidden="true">{S.title.slice(1)}</span>
                 </h1>
-                {/* Макет: короткое УТП системы от лица OKI, печатается машинкой. */}
+                {/* УТП системы от лица OKI: статичное, в две строки - первое и второе предложение отдельно. */}
                 <p
                   className="-mt-2 max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground sm:text-[17px]"
                   data-testid="assistant-start-utp"
                 >
-                  {S.utp}
+                  <span className="block" data-testid="assistant-start-utp-line1">
+                    {S.utpLine1}
+                  </span>{" "}
+                  <span className="block" data-testid="assistant-start-utp-line2">
+                    {S.utpLine2}
+                  </span>
                 </p>
                 {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
                     Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
