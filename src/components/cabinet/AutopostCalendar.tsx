@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ContentFilter } from "@/lib/content-models";
 import { CalendarDays, ChevronLeft } from "lucide-react";
 import { Button, cabinetCtaClass } from "@/components/ui/button";
 import {
@@ -82,6 +83,8 @@ export function AutopostCalendar({
   onDeleteReel,
   tab: tabProp,
   onTab,
+  contentFilter,
+  onOpenProduction,
   connected,
   onPublish,
   music,
@@ -137,6 +140,10 @@ export function AutopostCalendar({
   /** Открытая вкладка «Моего контента». Без неё - своя: «Готовые ролики», а по ссылке на день - «Календарь». */
   tab?: LibraryTab;
   onTab?: (tab: LibraryTab) => void;
+  /** С какой вкладки «Моего контента» открыть готовый контент. */
+  contentFilter?: ContentFilter | undefined;
+  /** Вкладка «Производство» в «Моём контенте» (бывший «Цех»). */
+  onOpenProduction?: (() => void) | undefined;
   connected?: ConnectedNetworks;
   onPublish?: (p: {
     id: string;
@@ -484,6 +491,8 @@ export function AutopostCalendar({
           }}
           onOpenChat={onOpenChat ?? (() => undefined)}
           onOpenMediaplan={() => pickTab("calendar")}
+          initialFilter={contentFilter}
+          onOpenProduction={onOpenProduction}
         />
       ) : openDay ? (
         <div className="mt-6 w-full min-w-0" data-testid="mediaplan-day">

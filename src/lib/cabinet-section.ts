@@ -3,11 +3,11 @@
 import { SUBSCRIPTION_ANCHOR } from "@/lib/profile-sections";
 
 export const CABINET_SECTION_PARAM = "section";
-export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "mcp", "modules", "zernio"] as const;
+export const CABINET_SECTION_VALUES = ["referral", "mediaplan", "content", "stats", "unpack", "studio", "billing", "chat", "agent", "keywords", "mcp", "modules", "zernio", "trends"] as const;
 export type CabinetSection = (typeof CABINET_SECTION_VALUES)[number];
 
 /** Старые и другие названия разделов: «Календарь» стал «Медиапланом» (1.83), ?section=agents / ?section=agent - админ-панель /admin?tab=agents, «Ниша» и «Направление» - «Распаковка», «Подписка» - экран «Оплата и подписка» (billing). */
-const SECTION_ALIASES: Record<string, CabinetSection> = { library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", memory: "unpack", subscription: "billing", socials: "zernio" };
+const SECTION_ALIASES: Record<string, CabinetSection> = { library: "content", archive: "content", calendar: "mediaplan", agents: "agent", direction: "unpack", niche: "unpack", memory: "unpack", subscription: "billing", socials: "zernio", production: "studio", workshop: "studio", ceh: "studio", trend: "trends" };
 
 /**
  * Убранные разделы: «Режимы» (?section=profile, старое ?section=modes) с 1.186 не существуют -
@@ -37,10 +37,32 @@ export function parseCabinetSection(search: string): CabinetSection | null {
 export function cabinetSectionSearch(search: string, section: CabinetSection | null): string {
   const raw = search.startsWith("?") ? search.slice(1) : search;
   const q = new URLSearchParams(raw);
-  if (section) q.set(CABINET_SECTION_PARAM, section);
+  if (section) q.set(CABINET_SECTION_PARAM, sectionParamValue(section));
   else q.delete(CABINET_SECTION_PARAM);
   const rest = q.toString();
   return rest ? `?${rest}` : "";
+}
+
+/**
+ * «Цех» стал вкладкой «Производство» внутри «Моего контента» (1.437).
+ * Внутри кабинета раздел по-прежнему называется studio (ссылки OKI, подсказки, обратная связь),
+ * а в адрес пишем ?section=production. Старые ?section=studio, ?section=workshop и ?section=ceh открывают ту же вкладку.
+ */
+export const PRODUCTION_SECTION_PARAM = "production";
+
+function sectionParamValue(section: CabinetSection): string {
+  return section === "studio" ? PRODUCTION_SECTION_PARAM : section;
+}
+
+/** В адресе старое имя «Цеха» (?section=studio | workshop | ceh): кабинет заменяет его на ?section=production. */
+export function isLegacyStudioSectionParam(search: string): boolean {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  return ["studio", "workshop", "ceh"].includes(new URLSearchParams(raw).get(CABINET_SECTION_PARAM) ?? "");
+}
+
+/** Канонический адрес вкладки «Производство»: ?section=production, остальные параметры сохраняем. */
+export function productionSectionUrl(pathname: string, search: string): string {
+  return pathname + cabinetSectionSearch(search, "studio");
 }
 
 /** Старый раздел «Работа агентов» в кабинете переехал в админ-панель. */

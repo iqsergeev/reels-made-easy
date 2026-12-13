@@ -12,6 +12,7 @@ export const CHAT_SECTION_IDS = [
   "unpack",
   "mcp",
   "modules",
+  "trends",
 ] as const;
 
 export type ChatSectionId = (typeof CHAT_SECTION_IDS)[number];
@@ -22,6 +23,12 @@ const SECTION_SET = new Set<string>(CHAT_SECTION_IDS);
 const SECTION_ALIASES: Record<string, ChatSectionId> = {
   start: "studio",
   reels: "studio",
+  // «Цех» - вкладка «Производство» в «Моём контенте» (1.437).
+  production: "studio",
+  workshop: "studio",
+  ceh: "studio",
+  trend: "trends",
+  trending: "trends",
   archive: "content",
   library: "content",
   calendar: "mediaplan",

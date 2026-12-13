@@ -53,7 +53,7 @@ describe("«Библиотека»", () => {
       </LangProvider>,
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Мой контент");
-    expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Все2", "Картинки", "Карусели", "Видео2", "Скрытые"]);
+    expect(within(screen.getByTestId("content-filters")).getAllByRole("tab").map((f) => f.textContent)).toEqual(["Производство", "Все2", "Картинки", "Карусели", "Видео2", "Скрытые"]);
     const filters = within(screen.getByTestId("library-filters")).getAllByRole("tab");
     expect(filters.map((f) => f.textContent)).toEqual(["Все2", "В плане2", "Вышли0"]);
     expect(within(screen.getByTestId("library-grid")).getAllByRole("listitem")).toHaveLength(2);

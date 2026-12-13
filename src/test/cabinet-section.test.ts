@@ -13,7 +13,7 @@ describe("parseCabinetSection", () => {
     expect(parseCabinetSection("?section=chat")).toBe("chat");
     // «Цех» тоже пишется в адрес (?section=studio), чтобы обновление страницы вернуло его.
     expect(parseCabinetSection("?section=studio")).toBe("studio");
-    expect(cabinetSectionSearch("?studio=reach", "studio")).toBe("?studio=reach&section=studio");
+    expect(cabinetSectionSearch("?studio=reach", "studio")).toBe("?studio=reach&section=production");
     expect(parseCabinetSection("?section=referral")).toBe("referral");
     expect(parseCabinetSection("?section=stats")).toBe("stats");
     // «Ниша» и старое «Направление» открывают «Распаковку».
