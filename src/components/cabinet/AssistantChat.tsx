@@ -1194,12 +1194,12 @@ export function AssistantChat({
                 <h1
                   aria-label={S.title}
                   data-testid="assistant-start-logo"
-                  className="inline-flex items-end justify-center font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"
+                  className="inline-flex items-center justify-center font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"
                 >
                   <span
                     aria-hidden="true"
-                    className="relative mr-[0.04em] inline-block shrink-0"
-                    style={{ width: "0.72em", height: "0.72em", marginBottom: "0.005em" }}
+                    className="relative mr-[0.06em] inline-block shrink-0"
+                    style={{ width: "0.76em", height: "0.76em" }}
                   >
                     <OkiFace
                       state={pillState}
@@ -1223,7 +1223,7 @@ export function AssistantChat({
                   className="-mt-2 max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground sm:text-[17px]"
                   data-testid="assistant-start-utp"
                 >
-                  <OkiTypewriter delay={250}>{S.utp}</OkiTypewriter>
+                  {S.utp}
                 </p>
                 {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
                     Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
