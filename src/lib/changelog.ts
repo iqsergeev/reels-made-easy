@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.456",
+    date: "2026-12-14",
+    bullets: {
+      ru: [
+        "«Мой контент» → «Производство»: на телефоне в блоке «Что создаём?» у каждого вида теперь line-art иллюстрация в тёмной скруглённой рамке вместо превью.",
+      ],
+      en: [
+        "My content → Production: on the phone, each kind in the «What are we making?» block now shows a line-art illustration in a dark rounded frame instead of the preview.",
+      ],
+    },
+  },
+  {
     version: "1.455",
     date: "2026-12-14",
     bullets: {

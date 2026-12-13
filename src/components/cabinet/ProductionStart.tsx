@@ -12,6 +12,7 @@ import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 import { CarouselEditor } from "./CarouselEditor";
 import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
+import { ProductionKindLineArt } from "./ProductionKindLineArt";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
 export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carousels"] as const;
@@ -167,11 +168,13 @@ export function ProductionKindsGrid({
                 className={cn(
                   "group flex size-full min-w-0 cursor-pointer gap-1.5 rounded-2xl border border-border bg-card p-1.5 text-left lg:gap-2 lg:p-2 transition-colors hover:border-foreground/30",
                   wide ? "flex-row items-center max-lg:gap-3 lg:flex-col lg:items-stretch" : "flex-col",
+                  "max-lg:flex-col max-lg:items-stretch max-lg:gap-2 max-lg:p-1.5",
                 )}
               >
+                <ProductionKindLineArt kind={kind} />
                 <span
                   className={cn(
-                    "relative block shrink-0 overflow-hidden rounded-xl bg-muted",
+                    "relative block shrink-0 overflow-hidden rounded-xl bg-muted max-lg:hidden",
                     wide ? "h-[60px] w-[84px] lg:h-auto lg:w-full lg:aspect-square" : "h-[64px] w-full lg:h-auto lg:aspect-square",
                   )}
                 >
@@ -185,9 +188,9 @@ export function ProductionKindsGrid({
                 </span>
                 <span className="block min-w-0 px-0.5 pb-0.5">
                   <span className="flex min-w-0 items-start gap-1.5 text-[13px] font-semibold leading-tight lg:text-[14px]">
-                    <Icon className="mt-px size-3.5 shrink-0 lg:size-4" aria-hidden="true" />
+                    <Icon className="mt-px size-3.5 shrink-0 max-lg:hidden lg:size-4" aria-hidden="true" />
                     <span className="min-w-0">{info.title}</span>
-                    {wide && !open && (
+                    {!open && (
                       <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold lg:hidden">
                         <Lock className="size-2.5" aria-hidden="true" />
                         {c.soon}
