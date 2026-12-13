@@ -22,7 +22,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { getAuthUser } from "@/lib/auth-user";
 import { notifyOkiConversationChanged, requestNewChat } from "@/lib/chat-session";
-import { createOkiConversation } from "@/lib/oki-conversations.functions";
+import { startOkiConversation } from "@/lib/oki-new-chat";
 import { OkiChatList } from "@/components/cabinet/OkiChatList";
 import { batchStatusesChanged } from "@/lib/batch-status-diff";
 import { isPendingPublishState } from "@/lib/publish-status";
@@ -2699,7 +2699,7 @@ function CabinetPage() {
                             // «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты».
                             // Пока диалоги недоступны (миграция не применена) - как раньше: пустой стартовый экран.
                             void Promise.resolve()
-                              .then(() => createOkiConversation())
+                              .then(() => startOkiConversation())
                               .then((res) => {
                                 if (screen !== "chat") go("chat");
                                 if (res?.available) notifyOkiConversationChanged();

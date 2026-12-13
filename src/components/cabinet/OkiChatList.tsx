@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, MessageCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
@@ -14,6 +14,12 @@ function readOpen(): boolean {
   } catch {
     return true;
   }
+}
+
+/** Один диалог - одна строка, даже если сервер вернул повтор. */
+export function uniqueById(list: OkiConversationItem[]): OkiConversationItem[] {
+  const seen = new Set<string>();
+  return list.filter((x) => (seen.has(x.id) ? false : (seen.add(x.id), true)));
 }
 
 /**
@@ -37,12 +43,16 @@ export function OkiChatList({
   const [open, setOpen] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
+  /** Номер последнего запроса списка: запоздавший ответ на более раннее обновление не затирает свежий список. */
+  const loadSeq = useRef(0);
   const load = useCallback(() => {
+    const seq = ++loadSeq.current;
     void Promise.resolve()
       .then(() => listOkiConversations())
       .then((res) => {
+        if (seq !== loadSeq.current) return;
         setAvailable(Boolean(res?.available));
-        setItems(res?.items ?? []);
+        setItems(uniqueById(res?.items ?? []));
       })
       .catch(() => {});
   }, []);
@@ -84,7 +94,8 @@ export function OkiChatList({
       .then(() => openOkiConversation({ data: { id } }))
       .then((res) => {
         if (res?.available) {
-          setItems(res.items ?? []);
+          loadSeq.current += 1;
+          setItems(uniqueById(res.items ?? []));
           onOpenChat();
           notifyOkiConversationChanged();
         }
