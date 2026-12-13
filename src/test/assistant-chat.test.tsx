@@ -52,7 +52,11 @@ describe("«Чат» - помощник без онбординга (1.169)", ()
     const { onReady } = wrap();
     await waitFor(() => expect(onReady).toHaveBeenCalled());
     // Стартовый экран: заголовок OKI, подзаголовок, поле с примерами и одна строка «Пройти распаковку» вместо других кнопок.
-    expect(screen.getByTestId("assistant-start").textContent).toContain("OKI");
+    // Логотип OKI: мордочка вместо «O», имя - в aria-label (текст УТП больше не содержит «OKI», 1.452).
+    expect(screen.getByTestId("assistant-start-logo").getAttribute("aria-label")).toBe("OKI");
+    expect(screen.getByTestId("assistant-start-utp").textContent).toBe(
+      "Делаю видео, картинки, карусели, аватары и озвучку. Закинь свой ролик - разберу его и соберу для тебя контент-план на месяц.",
+    );
     // Подпись «контент-ассистент» под логотипом OKI убрана (правка владельца в PR #578).
     expect(screen.queryByTestId("assistant-start-subtitle")).toBeNull();
     expect(screen.getByTestId("assistant-start-unpack").textContent).toContain("Обновить память");
