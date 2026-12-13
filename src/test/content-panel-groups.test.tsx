@@ -64,6 +64,8 @@ describe("панель генерации по видам (1.439)", () => {
     expect(screen.getByTestId("production-flow-header").textContent).toContain("Картинки");
     fireEvent.click(screen.getByTestId("production-flow-back"));
     expect(back).toHaveBeenCalled();
-    expect(screen.getByTestId("content-panel")).toBeTruthy();
+    // 1.442: «Картинки» - лента с карточкой генерации вместо нижней панели.
+    expect(screen.getByTestId("image-studio")).toBeTruthy();
+    expect(screen.queryByTestId("content-panel")).toBeNull();
   });
 });

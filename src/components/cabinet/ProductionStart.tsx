@@ -7,6 +7,7 @@ import { listGeneratedContent, type GeneratedItem } from "@/lib/content.function
 import { isWorkshopProductActive, type WorkshopProduct } from "@/lib/workshop-products";
 import type { ContentModelGroup } from "@/lib/content-models";
 import { ContentGenerationPanel } from "./ContentGenerationPanel";
+import { ImageStudio } from "./ImageStudio";
 import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 import { CarouselEditor } from "./CarouselEditor";
 import { isCarouselBackground } from "@/lib/carousel";
@@ -252,6 +253,29 @@ export function ProductionStart({
  * только с моделями этого вида. Готовое попадает в «Готовый контент» - туда ведёт onCreated.
  */
 export function ProductionEditor({
+  kind,
+  onBack,
+  onCreated,
+  onOpenChat,
+}: {
+  kind: EditorKind;
+  onBack: () => void;
+  onCreated: () => void;
+  onOpenChat: () => void;
+}) {
+  const t = useT();
+  // «Картинки» (1.442): лента с карточкой генерации, результат прямо в ленте.
+  if (kind === "images")
+    return (
+      <div className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col max-lg:min-h-[calc(100dvh-7rem)]" data-testid="production-editor-images">
+        <ProductionFlowHeader title={t.myContent.kinds.images.title} onBack={onBack} />
+        <ImageStudio />
+      </div>
+    );
+  return <NeuralEditor kind={kind} onBack={onBack} onCreated={onCreated} onOpenChat={onOpenChat} />;
+}
+
+function NeuralEditor({
   kind,
   onBack,
   onCreated,

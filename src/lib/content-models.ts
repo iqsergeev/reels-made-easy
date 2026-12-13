@@ -46,8 +46,8 @@ const SEEDANCE_SLOTS: readonly ContentSlot[] = ["firstFrame", "lastFrame", "imag
 
 export const CONTENT_MODELS: readonly ContentModel[] = [
   { id: "nano-banana-2-lite", name: "Nano Banana 2 Lite", group: "image", slots: ["refs"], sizes: ["1K"] },
-  { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
-  { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], sizes: ["1K", "2K"] },
+  { id: "nano-banana-2", name: "Nano Banana 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"] },
+  { id: "nano-banana-pro", name: "Nano Banana Pro", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"] },
   { id: "gpt-image-2", name: "GPT Image 2", group: "image", slots: ["refs"], sizes: ["1K", "2K", "4K"] },
   { id: "seedance-2-mini", name: "Seedance 2.0 Mini", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 }, videoQualities: ["720p"] },
   { id: "seedance-2-fast", name: "Seedance 2.0 Fast", group: "video", slots: SEEDANCE_SLOTS, duration: { min: 4, max: 15, def: 5 }, videoQualities: ["720p"] },
@@ -153,6 +153,52 @@ export function estimateCost(model: ContentModel, s: GenerationSettings): number
   const perSec = VIDEO_PER_SEC[model.id] ?? 12;
   const sound = s.sound || model.id === "google-omni-flash" ? 1 : 0.8;
   return Math.max(1, Math.round(perSec * s.duration * (VIDEO_QUALITY_MULT[s.videoQuality] ?? 1) * sound));
+}
+
+/**
+ * Редактор «Картинки» (1.442): карточка генерации в ленте.
+ * По умолчанию Nano Banana Pro, 2K, 1 шт.; формат подбирается из текста запроса.
+ */
+export const IMAGE_STUDIO_DEFAULT_MODEL = "nano-banana-pro";
+export const IMAGE_STUDIO_DEFAULT_ASPECT = "4:5";
+
+export function imageStudioDefaults(prompt: string): GenerationSettings {
+  const model = contentModel(IMAGE_STUDIO_DEFAULT_MODEL);
+  return {
+    ...defaultSettings(model),
+    size: model.sizes?.includes("2K") ? "2K" : "1K",
+    aspect: aspectFromPrompt(prompt) ?? IMAGE_STUDIO_DEFAULT_ASPECT,
+    count: 1,
+  };
+}
+
+/** Смена модели в карточке: размер сбрасывается на 1K, формат, количество и качество остаются. */
+export function imageStudioSwitchModel(prev: GenerationSettings, model: ContentModel): GenerationSettings {
+  return { ...adaptSettings(prev, model), size: "1K", aspect: prev.aspect, count: prev.count };
+}
+
+/**
+ * Формат из текста запроса: явное «9:16» (или 9х16, 9/16) важнее слов.
+ * null - подсказок нет, остаётся формат по умолчанию.
+ */
+export function aspectFromPrompt(prompt: string): string | null {
+  const text = prompt.toLowerCase().replace(/ё/g, "е");
+  const m = /(?:^|[^\d])(\d{1,2})\s*[:x×х/]\s*(\d{1,2})(?![\d])/.exec(text);
+  if (m) {
+    const a = `${m[1]}:${m[2]}`;
+    if ((IMAGE_ASPECTS as readonly string[]).includes(a)) return a;
+  }
+  const rules: [RegExp, string][] = [
+    [/стори|stories|story|рилс|reels|тикток|tiktok|tik tok|shorts|шортс|на весь экран телефона/, "9:16"],
+    [/горизонт|альбомн|youtube|ютуб|превью для видео|презентац|баннер|обложк[аиу]? для видео|широкоформат/, "16:9"],
+    [/квадрат|аватар|аватарк|юзерпик/, "1:1"],
+    [/карусел|лент[аеуы] instagram|лент[аеуы] инстаграм|пост в instagram|пост в инстаграм/, "4:5"],
+    [/pinterest|пинтерест/, "2:3"],
+    [/telegram|телеграм/, "3:4"],
+    [/вертикал/, "9:16"],
+  ];
+  for (const [re, a] of rules) if (re.test(text)) return a;
+  return null;
 }
 
 /** Тип записи в «Моём контенте». */
