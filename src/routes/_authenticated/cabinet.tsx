@@ -259,6 +259,8 @@ const McpConnect = lazyNamed(() => import("@/components/cabinet/McpConnect"), "M
 const ZernioSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ZernioSection");
 const ModulesSection = lazyNamed(() => import("@/components/cabinet/ModulesList"), "ModulesSection");
 const AuthorUnpack = lazyNamed(() => import("@/components/cabinet/AuthorUnpack"), "AuthorUnpack");
+/** Показывать ли «Автопилот публикации» внизу левого меню. Скрыт по просьбе владельца. */
+const SHOW_AUTOPILOT_IN_MENU = false;
 const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, AssistantChat, ConnectAccountPicker, ReachStudio, DirectionDialog, ExpertReelsStub, VideoCutsStudio, AutopostCalendar, ProfileSettings, StatsScreen, AuthorUnpack];
 /** Подгрузить разделы заранее, когда браузер свободен: переход в них потом без ожидания. */
 function preloadCabinetSections() {
@@ -2786,7 +2788,9 @@ function CabinetPage() {
                     }
                     footer={
                       <>
-                        {loaded && screen !== "onboard" && autopilotPanel ? (
+                        {/* «Автопилот публикации» скрыт из левого меню (боковая панель и телефонная шторка).
+                            Код, состояние и настройки автопилота не тронуты - чтобы вернуть, поставь true. */}
+                        {SHOW_AUTOPILOT_IN_MENU && loaded && screen !== "onboard" && autopilotPanel ? (
                           <AutopilotHeaderToggle
                             state={autopilotPanel}
                             onToggle={autopilotPanel.onToggle}
