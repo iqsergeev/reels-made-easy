@@ -1,6 +1,7 @@
 import { OkiLandingFace } from "./OkiLandingFace";
 import { useContent } from "@/lib/landing-content";
 
+
 /**
  * Блок про OKI на главной: помощник во всех разделах, голос в «Чате» и «Распаковке»,
  * мягкие подсказки. Вместо статичной картинки - живое лицо OKI (то же, что в чате):
@@ -47,7 +48,7 @@ export function OkiSection() {
               {c.okiItems.map((item) => (
                 <li
                   key={item.t}
-                  className="rounded-3xl border border-border/70 bg-background/80 p-5 shadow-card backdrop-blur-md sm:p-6"
+                  className="rounded-3xl border border-border/70 bg-background/90 p-5 shadow-card sm:p-6"
                 >
                   <h3 className="text-lg font-semibold tracking-tight">{item.t}</h3>
                   <p className="mt-2 text-muted-foreground">{item.d}</p>
@@ -58,7 +59,7 @@ export function OkiSection() {
               {c.okiSections.map((name) => (
                 <li
                   key={name}
-                  className="rounded-full border border-border/70 bg-background/80 px-3 py-1 text-sm text-muted-foreground backdrop-blur-md"
+                  className="rounded-full border border-border/70 bg-background/90 px-3 py-1 text-sm text-muted-foreground"
                 >
                   {name}
                 </li>

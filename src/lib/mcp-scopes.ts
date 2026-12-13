@@ -24,6 +24,14 @@ export function defaultScopes(): McpScopes {
   return Object.fromEntries(MCP_AREAS.map((a) => [a, { read: true, write: false }])) as McpScopes;
 }
 
+/**
+ * Ключ, созданный при входе через OAuth (Claude, ChatGPT, Grok): чтение везде и запись в «Цех и сценарии»,
+ * чтобы новый человек сразу собирал ролики и хуки. Генерация медиа и публикации остаются без записи.
+ */
+export function oauthScopes(): McpScopes {
+  return { ...defaultScopes(), workshop: { read: true, write: true } };
+}
+
 export function fullScopes(): McpScopes {
   return Object.fromEntries(MCP_AREAS.map((a) => [a, { read: true, write: true }])) as McpScopes;
 }

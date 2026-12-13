@@ -69,7 +69,14 @@ import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
 import { getAuthorUnpackBrief } from "@/lib/author-unpack.functions";
-import { NEW_CHAT_EVENT, SINCE_KEY } from "@/lib/chat-session";
+import { OKI_AVATAR } from "@/lib/author-unpack";
+import {
+  NEW_CHAT_EVENT,
+  notifyOkiConversationChanged,
+  OKI_CONVERSATION_EVENT,
+  SINCE_KEY,
+} from "@/lib/chat-session";
+import { createOkiConversation, listOkiConversations } from "@/lib/oki-conversations.functions";
 import { ChatUnpackFeed, useChatUnpack } from "./ChatUnpack";
 import { okiBlockFromText, okiBlockText, type OkiBlock } from "@/lib/oki-gate";
 import { BOT_CARD, USER_BUBBLE } from "./chat-bubbles";
@@ -293,7 +300,10 @@ export function AssistantChat({
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
-  const [since, setSince] = useState(readSince);
+  const [sinceMark, setSince] = useState(readSince);
+  /** Несколько диалогов OKI доступны: метка «Новый чат» больше не прячет историю (у каждого диалога своя). */
+  const [multiChat, setMultiChat] = useState(false);
+  const since = multiChat ? 0 : sinceMark;
   const turns = useMemo(
     () => (since ? allTurns.filter((x) => x.at >= since) : allTurns),
     [allTurns, since],
@@ -753,7 +763,8 @@ export function AssistantChat({
   const discount = useDiscountActive();
   const planTitle = S.planTitle(price);
   const priceAt = planTitle.indexOf(price);
-  const startNewChat = () => {
+  /** Прежнее поведение «Новый чат»: прошлые сообщения скрываются меткой времени. */
+  const hideOldChat = () => {
     const now = Date.now();
     unpack.close();
     setSince(now);
@@ -764,6 +775,28 @@ export function AssistantChat({
     } catch {
       // Без localStorage - только до перезагрузки.
     }
+  };
+  /**
+   * «Новый чат»: новый пустой диалог OKI, прежний остаётся в списке «Твои чаты» со своей историей.
+   * Пока диалоги недоступны (миграция не применена) - как раньше: прошлые сообщения скрываются.
+   */
+  const startNewChat = () => {
+    void Promise.resolve()
+      .then(() => createOkiConversation())
+      .then((res) => {
+        if (!res?.available) {
+          hideOldChat();
+          return;
+        }
+        setMultiChat(true);
+        unpack.close();
+        setTurns([]);
+        setFocused(false);
+        setText("");
+        // Список «Твои чаты» в боковом меню перечитает диалоги.
+        notifyOkiConversationChanged();
+      })
+      .catch(() => hideOldChat());
   };
   // «Новый чат» из меню «⋯» в шапке: то же действие, что у кнопки «Новый чат».
   const startNewChatRef = useRef(startNewChat);
@@ -786,6 +819,56 @@ export function AssistantChat({
     window.addEventListener(NEW_CHAT_EVENT, onNew);
     return () => window.removeEventListener(NEW_CHAT_EVENT, onNew);
   }, [closeUnpack]);
+
+  useEffect(() => {
+    if (initialTurns) return;
+    let alive = true;
+    void Promise.resolve()
+      .then(() => listOkiConversations())
+      .then((res) => {
+        if (alive && res?.available) setMultiChat(true);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [initialTurns]);
+
+  // Диалог сменился (новый чат из бокового меню или другой диалог из списка «Твои чаты»):
+  // перечитываем ленту активного диалога целиком.
+  useEffect(() => {
+    if (initialTurns) return;
+    let alive = true;
+    const onConversation = () => {
+      closeUnpack();
+      setFocused(false);
+      setText("");
+      setTurns([]);
+      void Promise.resolve()
+        .then(() => getChatHelpTurns())
+        .then((res) => {
+          if (!alive) return;
+          const now = Date.now();
+          setTurns(
+            (res?.helpTurns ?? [])
+              .map((x) => ({
+                id: x.id,
+                at: x.at,
+                user: x.user,
+                ...(x.answer ? { answer: x.answer } : {}),
+                ...(!x.answer && now - x.at < HELP_TURN_PENDING_MS ? { pending: true } : {}),
+              }))
+              .sort((a, b) => a.at - b.at),
+          );
+        })
+        .catch(() => {});
+    };
+    window.addEventListener(OKI_CONVERSATION_EVENT, onConversation);
+    return () => {
+      alive = false;
+      window.removeEventListener(OKI_CONVERSATION_EVENT, onConversation);
+    };
+  }, [closeUnpack, initialTurns]);
 
   const insertLine = (line: string) => {
     setText((cur) => {
@@ -1041,6 +1124,22 @@ export function AssistantChat({
                 >
                   {S.subtitle}
                 </p>
+                {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
+                    Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
+                {text.trim() && (
+                  <div
+                    className="flex w-full min-w-0 flex-col items-center gap-1 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+                    data-testid="assistant-typing-hint"
+                    role="status"
+                  >
+                    <p className="max-w-[560px] text-balance text-[20px] font-semibold leading-tight text-foreground sm:text-[24px]">
+                      {S.typingHintTitle}
+                    </p>
+                    <p className="max-w-[560px] text-balance text-[14px] leading-snug text-muted-foreground sm:text-[15px]">
+                      {S.typingHintText}
+                    </p>
+                  </div>
+                )}
                 <div className="relative flex w-full min-w-0 flex-col items-center">
                   <div className="relative z-10 w-full min-w-0">{composer(true)}</div>
                   <McpStatusBadge

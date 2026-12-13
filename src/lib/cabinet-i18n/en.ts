@@ -629,11 +629,15 @@ export const en: CabinetDict = {
       "Want no limits? Connect MCP - it is your own ChatGPT, Grok or Claude subscription connected to xReels. You work through your own AI, and xReels limits do not hold you back.",
     mcpButton: "Connect MCP",
     newChat: "New chat",
-    block: { pick: "Choose subscription", more: "About the subscription", setup: "Open MCP setup" },
+    chatsList: "Your chats",
+    untitledChat: "New chat",
+    block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup" },
     scrollDown: "Scroll to latest",
     start: {
       title: "OKI",
       subtitle: "content assistant",
+      typingHintTitle: "Hi! What shall we make today?",
+      typingHintText: "Finish your thought and press Send - I can help with an idea, a script or a reel.",
       examples: [
         "Build 5 reels with catchy hooks from my videos",
         "Which videos work as backings for reels?",
@@ -666,13 +670,16 @@ export const en: CabinetDict = {
     talkStop: "Release to send",
     talkWorking: "OKI is listening and will reply…",
     limit: "Today's voice limit is used up. Type your message or come back tomorrow.",
-    unavailable: "Voice is not available right now. Type your message instead.",
+    unavailable: "Voice is temporarily unavailable. Type your message instead.",
+    subscription: "OKI voice is part of the subscription. You can type for now.",
+    noSpeech: "I can't hear you. Check your microphone or type instead.",
     playback: "Couldn't start the sound. Tap again.",
     empty: "I couldn't catch that. Try again.",
     micDenied: "No microphone access. Allow it in your browser settings.",
     listening: "OKI is listening",
     speaking: "OKI is speaking",
-    thinking: "OKI is preparing a reply",
+    thinking: "Processing…",
+    listen: "Listen",
     call: "Talking with OKI",
     hangup: "End the call",
     micMute: "Turn the microphone off",
@@ -2314,6 +2321,21 @@ export const en: CabinetDict = {
         : `Drafts ready: ${n}. Check the on-video text - the build starts only after «Approve and build».`,
     confirmAll: (n: number) => `Approve and build all (${n})`,
     confirmOne: "Approve and build",
+    waitSending: "Wait: another reel is being sent to build right now.",
+    waitMaking: "Wait: texts for new reels are being written right now.",
+    needHook: "Add the on-video text - the reel can't be built without it.",
+    buildRefusal: (reason: string): string =>
+      reason === "hooks_limit"
+        ? "This backing already has a reel. Without a subscription it is one reel per backing - another one needs a subscription."
+        : reason === "payment_required"
+          ? "The free limit is used up. Get a subscription to keep building."
+          : reason === "unpack_required"
+            ? "Finish the unpacking first - the build can't start without it."
+            : reason === "nothing_to_build"
+              ? "The draft is already building, has no on-video text, or was deleted. Refresh the page."
+              : "Could not start the build. Try again.",
+    buildPartial: (built: number, skipped: number) =>
+      `Sent to build: ${built}. Not sent: ${skipped} - the reason is on the cards.`,
     blockLabel: (n: number) => `Plate ${n} on the video`,
     textOnVideoNote: "This text goes on the reel itself. It can't be changed after the build.",
   },

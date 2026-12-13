@@ -262,6 +262,9 @@ export const duplicateKeywordBot = createServerFn({ method: "POST" })
     const db = await admin();
     const row = await ownBot(db, context.userId, data.id);
     if (!row) return { ok: false, error: "not_found" };
+    // Без подключённого аккаунта Instagram или Facebook бота не создать.
+    if (!(await loadAccounts(db, context.userId)).length)
+      return { ok: false, error: "account_not_connected" };
     const { BOT_COLUMNS, draftToRow, rowToDraft, toKeywordBot } =
       await import("./keyword-bots.server");
     // Копия выключена и без автоматизаций: включишь - создадим в Zernio.

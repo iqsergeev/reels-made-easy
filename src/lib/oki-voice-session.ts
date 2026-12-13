@@ -1,4 +1,5 @@
 import { scheduleOkiEndSfx } from "./oki-sfx";
+import { primeMicAnalyserContext } from "./oki-voice-analyser";
 /**
  * Состояние голосового режима OKI: общий стор, чтобы панель, аватар и волна
  * на любом экране кабинета показывали одно и то же.
@@ -131,6 +132,8 @@ function streamAlive(stream: MediaStream): boolean {
 }
 
 export function primeOkiVoiceMic() {
+  // Звуковой контекст анализатора микрофона открываем тут же, пока жест нажатия ещё действует.
+  primeMicAnalyserContext();
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return;
   if (primedMic) return;
   try {

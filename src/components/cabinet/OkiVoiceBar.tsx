@@ -19,6 +19,7 @@ import {
   Mic,
   MicOff,
   Phone,
+  Play,
   Ellipsis,
   Plus,
   Settings,
@@ -39,16 +40,27 @@ import { okiStartSfxRemainingMs } from "@/lib/oki-sfx";
 import {
   cancelOkiVoice,
   getOkiAudioElement,
+  getOkiPlayPending,
   getOkiVoiceEpoch,
+  playPendingOkiSpeech,
+  subscribeOkiPlayPending,
   readAutoplay,
   readVoiceAutoplay,
   stopOkiSpeech,
   subscribeAutoplay,
   subscribeOkiSpeech,
+  getOkiVoiceNotice,
+  setOkiVoiceNotice,
+  subscribeOkiVoiceNotice,
+  type OkiVoiceNotice,
   unlockOkiAudio,
   writeAutoplay,
 } from "@/lib/oki-voice-client";
-import { transcribeOkiSpeech } from "@/lib/oki-voice.functions";
+import { reportOkiVoiceIssue } from "@/lib/oki-voice.functions";
+import { newSttRequestId, transcribeOkiAudio } from "@/lib/oki-stt-client";
+import { installOkiLatencyReporter } from "@/lib/oki-latency-report";
+import { createVadCalibration, vadSample, vadThreshold, type VadCalibration } from "@/lib/oki-voice-vad";
+import { transcribeWithRetry } from "@/lib/oki-stt-retry";
 import {
   appendOkiTurn,
   clearRecordingTurn,
@@ -80,14 +92,20 @@ import {
 } from "@/lib/oki-voices";
 import { useLang } from "@/lib/i18n";
 import { OkiFace } from "./OkiFace";
+import { OKI_LIVE_OPEN_EVENT, OkiLiveTalk } from "./OkiLiveTalk";
+import { getOkiLiveAccess } from "@/lib/oki-live.functions";
 import { cn } from "@/lib/utils";
-import { okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
+import { okiLatencyExtra, okiLatencyMark, okiLatencyServer, okiLatencyStartTurn } from "@/lib/oki-latency";
 
 const WAVE_BARS = 22;
 /** Пауза после речи, по которой считаем, что человек договорил (дольше, чтобы не рубить фразу на вдохе). */
+/** Сколько ждём начала речи, прежде чем подсказать про микрофон. */
+const NO_SPEECH_HINT_MS = 5000;
 const SILENCE_MS = 1100;
 /** Меньше такого звучания (сумма кадров громче порога) - это щелчок или вдох, а не фраза: не отправляем. */
 const MIN_VOICED_MS = 400;
+/** 1.422: если речь была, запись не тянется дольше ~12 с после её начала - даже если тишину не удалось определить. */
+const MAX_AFTER_SPEECH_MS = 12000;
 
 function streamAlive(stream: MediaStream | null): stream is MediaStream {
   if (!stream) return false;
@@ -277,24 +295,48 @@ function TranscriptList({
   );
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const s = String(reader.result ?? "");
-      const i = s.indexOf(",");
-      resolve(i >= 0 ? s.slice(i + 1) : s);
-    };
-    reader.onerror = () => reject(new Error("read"));
-    reader.readAsDataURL(blob);
-  });
-}
-
 function useVoiceCallEngine() {
   const recRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const micAnalyserRef = useRef<ReturnType<typeof createMicAnalyser>>(null);
+  /** Когда началось прослушивание, и самый громкий уровень с тех пор: для подсказки «Не слышу тебя». */
+  const listenSinceRef = useRef(0);
+  const maxLevelRef = useRef(0);
+  const noSpeechShownRef = useRef(false);
+  const reportedRef = useRef(new Set<string>());
+  /** 1.422: калибровка шумового фона и адаптивный порог речи для текущей записи. */
+  const vadRef = useRef<VadCalibration>(createVadCalibration());
+  const endReasonRef = useRef<"silence" | "cap" | "limit">("limit");
+
+  /** Клиентская отметка в журнал сервера: причина и числа, без текста речи. Одна на причину за сессию. */
+  const reportVoiceIssue = (
+    reason: "no_speech" | "empty_record" | "stt_retry" | "stt_failed" | "turn",
+    extra: { bytes?: number; mime?: string; detail?: string } = {},
+  ) => {
+    // 1.422: отметка «turn» пишется на каждой реплике, остальные - одна на причину за сессию.
+    if (reason !== "turn") {
+      if (reportedRef.current.has(reason)) return;
+      reportedRef.current.add(reason);
+    }
+    const track = streamRef.current?.getAudioTracks()[0];
+    const payload = {
+      reason,
+      ctx: (typeof micAnalyserRef.current?.ctxState === "function" ? micAnalyserRef.current.ctxState() : "none"),
+      track: track ? (track.readyState + (track.enabled ? "" : "-off")).slice(0, 20) : "none",
+      maxLevel: Math.min(1, Math.max(0, Math.round(maxLevelRef.current * 100) / 100)),
+      threshold: Math.round(vadThreshold(vadRef.current) * 1000) / 1000,
+      sec: listenSinceRef.current ? Math.round((performance.now() - listenSinceRef.current) / 100) / 10 : 0,
+      ...(extra.bytes !== undefined ? { bytes: Math.max(0, Math.round(extra.bytes)) } : {}),
+      ...(extra.mime ? { mime: extra.mime.slice(0, 40) } : {}),
+      ...(extra.detail ? { detail: extra.detail.slice(0, 20) } : {}),
+    };
+    try {
+      void reportOkiVoiceIssue({ data: payload }).catch(() => undefined);
+    } catch {
+      /* optional */
+    }
+  };
   const timerRef = useRef(0);
   const speechAtRef = useRef(0);
   /** Сколько миллисекунд в текущей записи было громче порога, и время прошлого кадра. */
@@ -394,18 +436,35 @@ function useVoiceCallEngine() {
       return;
     }
     okiLatencyMark("recorder_stopped");
+    // 1.422: на каждой отправленной реплике - длительность записи, громкость, порог и формат. Без текста речи и секретов.
+    reportVoiceIssue("turn", { bytes: blob.size, mime: blob.type, detail: endReasonRef.current });
     if (blob.size < 200) {
+      reportVoiceIssue("empty_record", { bytes: blob.size, mime: blob.type });
+      setOkiVoiceNotice("noSpeech");
       finishingRef.current = false;
       if (getOkiVoiceSession().open && !getOkiVoiceSession().muted) setOkiCallState("idle");
       else setOkiCallState("idle");
       return;
     }
     try {
-      const b64 = await blobToBase64(blob);
+      // 1.423: запись уходит бинарным телом (без base64); один номер запроса на реплику, повтор после обрыва не дублирует работу.
       okiLatencyMark("audio_encoded");
-      const res = await transcribeOkiSpeech({
-        data: { audio: b64, mime: blob.type || "audio/webm" },
-      });
+      const reqId = newSttRequestId();
+      let sttAttempts = 0;
+      const res = await transcribeWithRetry(
+        (signal, attempt) => {
+          sttAttempts = attempt;
+          okiLatencyMark("stt_sent");
+          return transcribeOkiAudio(blob, reqId, signal);
+        },
+        {
+          isCancelled: hungUp,
+          onRetry: (r) => reportVoiceIssue("stt_retry", { detail: r.reason, bytes: blob.size, mime: blob.type }),
+        },
+      );
+      okiLatencyExtra("stt_attempts", sttAttempts);
+      okiLatencyExtra("audio_kb", blob.size / 1024);
+      if (!res.ok) reportVoiceIssue("stt_failed", { detail: res.error.slice(0, 20), bytes: blob.size, mime: blob.type });
       if (hungUp()) {
         clearRecordingTurn();
         finishingRef.current = false;
@@ -413,6 +472,9 @@ function useVoiceCallEngine() {
       }
       okiLatencyMark("stt_done");
       if (res.ok) okiLatencyServer(res.timing);
+      // 1.420: сбой распознавания больше не молчит - панель пишет «Голос временно недоступен».
+      if (res.ok) setOkiVoiceNotice(null);
+      else if (res.error === "unavailable") setOkiVoiceNotice("unavailable");
       // Шумовые пометки («[щелчки]», «[музыка]», «(кашель)») убираем: пустая после очистки реплика не показывается и не уходит модели.
       const heard = res.ok ? stripOkiNoiseTags(res.text) : "";
       // Обрывок («А?», «Ак.») - не реплика: не показываем, не отвечаем, слушаем дальше.
@@ -464,7 +526,8 @@ function useVoiceCallEngine() {
         }
       }
     } catch {
-      /* ответ не получился - остаёмся в разговоре */
+      /* ответ не получился - остаёмся в разговоре, но честно пишем про сбой */
+      setOkiVoiceNotice("unavailable");
     }
     finishingRef.current = false;
     if (getOkiVoiceSession().open && getOkiVoiceSession().state === "thinking")
@@ -532,6 +595,12 @@ function useVoiceCallEngine() {
       silentAtRef.current = 0;
       voicedMsRef.current = 0;
       lastTickRef.current = 0;
+      listenSinceRef.current = performance.now();
+      maxLevelRef.current = 0;
+      vadRef.current = createVadCalibration();
+      endReasonRef.current = "limit";
+      noSpeechShownRef.current = false;
+      if (getOkiVoiceNotice() === "noSpeech") setOkiVoiceNotice(null);
       upsertRecordingTurn();
       setOkiCallState("listening");
       startingRef.current = false;
@@ -576,10 +645,36 @@ function useVoiceCallEngine() {
         const now = performance.now();
         const dt = lastTickRef.current ? Math.min(100, now - lastTickRef.current) : 0;
         lastTickRef.current = now;
-        if (level > 0.12) {
+        maxLevelRef.current = Math.max(maxLevelRef.current, level);
+        // 1.422: первые ~400 мс - калибровка фона; пока звучит стартовый сигнал, микрофон приглушён и замеры не считаем.
+        vadSample(vadRef.current, level, listenSinceRef.current ? now - listenSinceRef.current : 0, okiStartSfxRemainingMs() > 0);
+        const threshold = vadThreshold(vadRef.current);
+        if (speechAtRef.current && now - speechAtRef.current > MAX_AFTER_SPEECH_MS) {
+          // 1.422: потолок ~12 с после начала речи - запись уходит, даже если тишина так и не определилась.
+          endReasonRef.current = "cap";
+          okiLatencyStartTurn(now);
+          okiLatencyMark("silence_detected");
+          void finish(true);
+          return;
+        }
+        if (level > threshold) {
+          if (noSpeechShownRef.current) {
+            noSpeechShownRef.current = false;
+            if (getOkiVoiceNotice() === "noSpeech") setOkiVoiceNotice(null);
+          }
           if (!speechAtRef.current) speechAtRef.current = now;
           silentAtRef.current = 0;
           voicedMsRef.current += dt;
+        } else if (
+          !speechAtRef.current &&
+          !noSpeechShownRef.current &&
+          listenSinceRef.current &&
+          now - listenSinceRef.current > NO_SPEECH_HINT_MS
+        ) {
+          // 1.421: за 5 с речи не слышно - подсказка вместо тишины и отметка в журнал сервера.
+          noSpeechShownRef.current = true;
+          setOkiVoiceNotice("noSpeech");
+          reportVoiceIssue("no_speech");
         } else if (speechAtRef.current && now - speechAtRef.current > MIN_SPEECH_MS) {
           if (!silentAtRef.current) silentAtRef.current = now;
           if (now - silentAtRef.current > SILENCE_MS) {
@@ -588,6 +683,7 @@ function useVoiceCallEngine() {
               void finish(false);
               return;
             }
+            endReasonRef.current = "silence";
             okiLatencyStartTurn(silentAtRef.current);
             okiLatencyMark("silence_detected");
             void finish(true);
@@ -650,6 +746,31 @@ export const OKI_VOICE_MENU_SLOT_ID = "oki-voice-menu-slot";
  * Кнопка видна, пока открыта панель разговора. Если в шапке нет слота (другой экран), кнопка рисуется
  * запасным вариантом справа сверху под строкой аккаунта, чтобы настройки оставались доступны.
  */
+let liveAccessCache: { at: number; available: boolean } | null = null;
+
+/** «Живой разговор» в меню - только если сервер подтвердил подписку (ИИ при этом не вызывается). */
+function useOkiLiveAvailable(menuOpen: boolean): boolean {
+  const [available, setAvailable] = useState(liveAccessCache?.available ?? false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    if (liveAccessCache && Date.now() - liveAccessCache.at < 60_000) {
+      setAvailable(liveAccessCache.available);
+      return;
+    }
+    let alive = true;
+    getOkiLiveAccess()
+      .then((r) => {
+        liveAccessCache = { at: Date.now(), available: r.available };
+        if (alive) setAvailable(r.available);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [menuOpen]);
+  return available;
+}
+
 /** Меню настроек разговора. inline (1.385) - кнопка-шестерёнка прямо в панели OKI, рядом с микрофоном. */
 function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
   const t = useT().okiVoice;
@@ -665,6 +786,7 @@ function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
   const btnRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const open = session.settingsOpen;
+  const liveAvailable = useOkiLiveAvailable(open);
 
   useLayoutEffect(() => {
     if (!session.open) return;
@@ -863,6 +985,22 @@ function OkiVoiceHeaderMenu({ inline = false }: { inline?: boolean } = {}) {
               {autoplay ? t.menuSoundOff : t.menuSoundOn}
             </span>
           </button>
+          {liveAvailable && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="oki-voice-menu-live"
+              onClick={() => {
+                setOkiVoiceSettingsOpen(false);
+                endOkiVoiceSession();
+                window.dispatchEvent(new CustomEvent(OKI_LIVE_OPEN_EVENT));
+              }}
+              className={row}
+            >
+              <Mic className="size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{lang === "en" ? "Live talk" : "Живой разговор"}</span>
+            </button>
+          )}
           <div className="mx-2 my-1 h-px bg-white/8" role="separator" />
           <button
             type="button"
@@ -948,6 +1086,14 @@ function useOkiMenuPlacement(open: boolean) {
 function CallBarInner({ docked }: { docked: boolean }) {
   const t = useT().okiVoice;
   const session = useSession();
+  const [voiceNotice, setVoiceNotice] = useState<OkiVoiceNotice>(getOkiVoiceNotice());
+  useEffect(() => subscribeOkiVoiceNotice(setVoiceNotice), []);
+  // 1.423: ответ готов, но звук не пошёл за ~4 с - показываем «Прослушать».
+  const listenPending = useSyncExternalStore(
+    subscribeOkiPlayPending,
+    () => getOkiPlayPending() !== null,
+    () => false,
+  );
   const reduce = usePrefersReducedMotion();
   const { hangup, toggleMic } = useVoiceCallEngine();
   const [levels, setLevels] = useState(() => seedLevels(0));
@@ -1044,7 +1190,13 @@ function CallBarInner({ docked }: { docked: boolean }) {
   }, [session.state]);
 
   const label =
-    session.state === "listening"
+    voiceNotice && session.state !== "speaking" && session.state !== "thinking"
+      ? voiceNotice === "subscription"
+        ? t.subscription
+        : voiceNotice === "noSpeech"
+          ? t.noSpeech
+          : t.unavailable
+      : session.state === "listening"
       ? t.listening
       : session.state === "speaking"
         ? t.speaking
@@ -1142,6 +1294,19 @@ function CallBarInner({ docked }: { docked: boolean }) {
               <HangupWithTip label={t.hangup} onClick={requestHangup} />
             </div>
           </div>
+          {listenPending && !leaving && (
+            <div className="flex shrink-0 justify-center px-3 pb-3" data-testid="oki-voice-listen-row">
+              <button
+                type="button"
+                data-testid="oki-voice-listen"
+                onClick={() => void playPendingOkiSpeech()}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-white px-5 text-[14px] font-medium text-black outline-none transition-colors hover:bg-white/90 focus-visible:ring-2 focus-visible:ring-white/60"
+              >
+                <Play className="size-4 fill-current" aria-hidden="true" />
+                {t.listen}
+              </button>
+            </div>
+          )}
           {session.transcriptOpen && !leaving && (
             <TranscriptList turns={session.turns} recordingLabel={t.recording} />
           )}
@@ -1238,6 +1403,10 @@ export function OkiVoiceBar() {
     };
   }, []);
   // ?okiPanelPreview=1 - только для скриншотов трёх состояний панели без микрофона и сервера голоса.
+  // 1.423: тайминги реплик уходят на сервер (только числа). Подключаем один раз.
+  useEffect(() => {
+    if (active) installOkiLatencyReporter();
+  }, [active]);
   useEffect(() => {
     if (!active) return;
     const q = new URLSearchParams(window.location.search).get("okiPanelPreview");
@@ -1256,5 +1425,10 @@ export function OkiVoiceBar() {
     });
   }, [active]);
   if (!active || !target) return null;
-  return createPortal(<CallBarInner docked={docked} />, target);
+  return (
+    <>
+      {createPortal(<CallBarInner docked={docked} />, target)}
+      <OkiLiveTalk />
+    </>
+  );
 }

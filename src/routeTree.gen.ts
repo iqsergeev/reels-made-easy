@@ -24,6 +24,7 @@ import { Route as DotwellKnownSplatRouteImport } from './routes/[.]well-known/$'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCabinetRouteImport } from './routes/_authenticated/cabinet'
 import { Route as ApiOkiSpeechRouteImport } from './routes/api/oki-speech'
+import { Route as ApiOkiSttRouteImport } from './routes/api/oki-stt'
 import { Route as ApiOkiVoiceAnswerRouteImport } from './routes/api/oki-voice-answer'
 import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
 import { Route as EnFaqRouteImport } from './routes/en.faq'
@@ -35,6 +36,7 @@ import { Route as OauthTokenRouteImport } from './routes/oauth.token'
 import { Route as ApiPublicLavaOfferRouteImport } from './routes/api/public/lava-offer'
 import { Route as ApiPublicLavaWebhookRouteImport } from './routes/api/public/lava-webhook'
 import { Route as ApiPublicMaintenanceRouteImport } from './routes/api/public/maintenance'
+import { Route as ApiPublicOkiTtsUrlRouteImport } from './routes/api/public/oki-tts-url'
 import { Route as ApiPublicOkiVoiceUrlRouteImport } from './routes/api/public/oki-voice-url'
 import { Route as ApiPublicTelegramWebhookRouteImport } from './routes/api/public/telegram-webhook'
 import { Route as EnGuidesIndexRouteImport } from './routes/en.guides.index'
@@ -129,6 +131,11 @@ const ApiOkiSpeechRoute = ApiOkiSpeechRouteImport.update({
   path: '/api/oki-speech',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOkiSttRoute = ApiOkiSttRouteImport.update({
+  id: '/api/oki-stt',
+  path: '/api/oki-stt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiOkiVoiceAnswerRoute = ApiOkiVoiceAnswerRouteImport.update({
   id: '/api/oki-voice-answer',
   path: '/api/oki-voice-answer',
@@ -182,6 +189,11 @@ const ApiPublicLavaWebhookRoute = ApiPublicLavaWebhookRouteImport.update({
 const ApiPublicMaintenanceRoute = ApiPublicMaintenanceRouteImport.update({
   id: '/api/public/maintenance',
   path: '/api/public/maintenance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOkiTtsUrlRoute = ApiPublicOkiTtsUrlRouteImport.update({
+  id: '/api/public/oki-tts-url',
+  path: '/api/public/oki-tts-url',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicOkiVoiceUrlRoute = ApiPublicOkiVoiceUrlRouteImport.update({
@@ -305,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
@@ -316,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
+  '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
@@ -351,6 +365,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
@@ -362,6 +377,7 @@ export interface FileRoutesByTo {
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
+  '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
@@ -399,6 +415,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/cabinet': typeof AuthenticatedCabinetRoute
   '/api/oki-speech': typeof ApiOkiSpeechRoute
+  '/api/oki-stt': typeof ApiOkiSttRoute
   '/api/oki-voice-answer': typeof ApiOkiVoiceAnswerRoute
   '/auth/verify': typeof AuthVerifyRoute
   '/en/faq': typeof EnFaqRoute
@@ -410,6 +427,7 @@ export interface FileRoutesById {
   '/api/public/lava-offer': typeof ApiPublicLavaOfferRoute
   '/api/public/lava-webhook': typeof ApiPublicLavaWebhookRoute
   '/api/public/maintenance': typeof ApiPublicMaintenanceRoute
+  '/api/public/oki-tts-url': typeof ApiPublicOkiTtsUrlRoute
   '/api/public/oki-voice-url': typeof ApiPublicOkiVoiceUrlRoute
   '/api/public/telegram-webhook': typeof ApiPublicTelegramWebhookRoute
   '/en/guides/$slug': typeof EnGuidesSlugRoute
@@ -447,6 +465,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
     | '/en/faq'
@@ -458,6 +477,7 @@ export interface FileRouteTypes {
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
+    | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
@@ -493,6 +513,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
     | '/en/faq'
@@ -504,6 +525,7 @@ export interface FileRouteTypes {
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
+    | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
@@ -540,6 +562,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/cabinet'
     | '/api/oki-speech'
+    | '/api/oki-stt'
     | '/api/oki-voice-answer'
     | '/auth/verify'
     | '/en/faq'
@@ -551,6 +574,7 @@ export interface FileRouteTypes {
     | '/api/public/lava-offer'
     | '/api/public/lava-webhook'
     | '/api/public/maintenance'
+    | '/api/public/oki-tts-url'
     | '/api/public/oki-voice-url'
     | '/api/public/telegram-webhook'
     | '/en/guides/$slug'
@@ -586,6 +610,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   DotwellKnownSplatRoute: typeof DotwellKnownSplatRoute
   ApiOkiSpeechRoute: typeof ApiOkiSpeechRoute
+  ApiOkiSttRoute: typeof ApiOkiSttRoute
   ApiOkiVoiceAnswerRoute: typeof ApiOkiVoiceAnswerRoute
   AuthVerifyRoute: typeof AuthVerifyRoute
   EnFaqRoute: typeof EnFaqRoute
@@ -597,6 +622,7 @@ export interface RootRouteChildren {
   ApiPublicLavaOfferRoute: typeof ApiPublicLavaOfferRoute
   ApiPublicLavaWebhookRoute: typeof ApiPublicLavaWebhookRoute
   ApiPublicMaintenanceRoute: typeof ApiPublicMaintenanceRoute
+  ApiPublicOkiTtsUrlRoute: typeof ApiPublicOkiTtsUrlRoute
   ApiPublicOkiVoiceUrlRoute: typeof ApiPublicOkiVoiceUrlRoute
   ApiPublicTelegramWebhookRoute: typeof ApiPublicTelegramWebhookRoute
   EnGuidesSlugRoute: typeof EnGuidesSlugRoute
@@ -725,6 +751,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOkiSpeechRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/oki-stt': {
+      id: '/api/oki-stt'
+      path: '/api/oki-stt'
+      fullPath: '/api/oki-stt'
+      preLoaderRoute: typeof ApiOkiSttRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/oki-voice-answer': {
       id: '/api/oki-voice-answer'
       path: '/api/oki-voice-answer'
@@ -800,6 +833,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/maintenance'
       fullPath: '/api/public/maintenance'
       preLoaderRoute: typeof ApiPublicMaintenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/oki-tts-url': {
+      id: '/api/public/oki-tts-url'
+      path: '/api/public/oki-tts-url'
+      fullPath: '/api/public/oki-tts-url'
+      preLoaderRoute: typeof ApiPublicOkiTtsUrlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/oki-voice-url': {
@@ -965,6 +1005,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   DotwellKnownSplatRoute: DotwellKnownSplatRoute,
   ApiOkiSpeechRoute: ApiOkiSpeechRoute,
+  ApiOkiSttRoute: ApiOkiSttRoute,
   ApiOkiVoiceAnswerRoute: ApiOkiVoiceAnswerRoute,
   AuthVerifyRoute: AuthVerifyRoute,
   EnFaqRoute: EnFaqRoute,
@@ -976,6 +1017,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLavaOfferRoute: ApiPublicLavaOfferRoute,
   ApiPublicLavaWebhookRoute: ApiPublicLavaWebhookRoute,
   ApiPublicMaintenanceRoute: ApiPublicMaintenanceRoute,
+  ApiPublicOkiTtsUrlRoute: ApiPublicOkiTtsUrlRoute,
   ApiPublicOkiVoiceUrlRoute: ApiPublicOkiVoiceUrlRoute,
   ApiPublicTelegramWebhookRoute: ApiPublicTelegramWebhookRoute,
   EnGuidesSlugRoute: EnGuidesSlugRoute,
