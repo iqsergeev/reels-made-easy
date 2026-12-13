@@ -7,7 +7,7 @@ export function sanitizeVideoReply(s: string): string {
 export const videoStudioRu = {
   emptyTitle: "Какое видео снимем?",
   emptyLead: "Опиши идею - пришлю карточку с моделью, длительностью и ценой, а ты нажмёшь «Создать».",
-  placeholder: "Опиши видео, которое хочешь получить",
+  placeholder: "Опиши идею видео",
   send: "Отправить",
   thinking: "Готовлю карточку",
   cardTitle: "Генерация видео",
