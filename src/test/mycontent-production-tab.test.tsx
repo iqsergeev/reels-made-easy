@@ -85,11 +85,15 @@ describe("«Цех» → вкладка «Производство» в «Моё
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id !== "production-kind-waiting");
     expect(ids).toEqual(PRODUCTION_KINDS.map((k) => "production-kind-" + k));
-    for (const k of ["expert", "neural"] as const) {
+    for (const k of ["expert"] as const) {
       expect(screen.getByTestId("production-kind-" + k).getAttribute("data-locked")).toBe("true");
       fireEvent.click(screen.getByTestId("production-kind-" + k));
     }
     expect(onPick).not.toHaveBeenCalled();
+    // «Видео с нейросетями» открыто с 1.443.
+    fireEvent.click(screen.getByTestId("production-kind-neural"));
+    expect(onPick).toHaveBeenCalledWith("neural");
+    onPick.mockClear();
     fireEvent.click(screen.getByTestId("production-kind-backing"));
     expect(onPick).toHaveBeenCalledWith("backing");
     fireEvent.click(screen.getByTestId("production-kind-images"));
@@ -99,9 +103,9 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledWith("carousels");
     expect(screen.getByTestId("production-kind-waiting").textContent).toBe("Ждут проверки: 2");
     expect(isProductionKindOpen("images")).toBe(true);
-    // «Видео с нейросетями»: редактор готов, но закрыт флагом NEURAL_EDITOR_ENABLED
+    // «Видео с нейросетями» открыто (1.443)
     expect(isProductionKindOpen("neural")).toBe(NEURAL_EDITOR_ENABLED);
-    expect(NEURAL_EDITOR_ENABLED).toBe(false);
+    expect(NEURAL_EDITOR_ENABLED).toBe(true);
   });
 
   it("группа меню называется «Мой контент»", () => {

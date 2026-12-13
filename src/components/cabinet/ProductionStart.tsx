@@ -10,6 +10,7 @@ import { ContentGenerationPanel } from "./ContentGenerationPanel";
 import { ImageStudio } from "./ImageStudio";
 import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 import { CarouselEditor } from "./CarouselEditor";
+import { VideoStudio } from "./VideoStudio";
 import { isCarouselBackground } from "@/lib/carousel";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
@@ -17,10 +18,10 @@ export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carou
 export type ProductionKind = (typeof PRODUCTION_KINDS)[number];
 
 /**
- * Редактор «Видео с нейросетями» готов (панель только с видео-моделями), но пока закрыт: карточка под замком «Скоро».
- * Чтобы включить - поставь true. Проверка платности и админа остаётся на сервере генерации.
+ * Редактор «Видео с нейросетями» открыт (1.443): лента с карточкой генерации видео (VideoStudio).
+ * Проверка платности и админа остаётся на сервере генерации.
  */
-export const NEURAL_EDITOR_ENABLED = false;
+export const NEURAL_EDITOR_ENABLED = true;
 
 /** Вид → продукт «Цеха»: доступность берём из workshop-products. «Картинки» открываются редактором с панелью генерации. */
 const KIND_PRODUCT: Partial<Record<ProductionKind, WorkshopProduct>> = {
@@ -305,6 +306,8 @@ function NeuralEditor({
       <ProductionFlowHeader title={t.myContent.kinds[kind].title} onBack={onBack} />
       {kind === "carousels" ? (
         <CarouselEditor onOpenReady={onCreated} />
+      ) : kind === "neural" ? (
+        <VideoStudio />
       ) : (
       <ContentGenerationPanel key={kind} groups={EDITOR_GROUPS[kind]} onCreated={onCreated} onOpenChat={onOpenChat} galleryImages={visible} />
       )}
