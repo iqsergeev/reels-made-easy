@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.447",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["«Автопилот публикации» больше не показывается в левом меню - ни на компьютере, ни в меню на телефоне."],
+      en: ["«Publishing autopilot» is no longer shown in the left menu - neither on desktop nor in the phone menu."],
+    },
+  },
+  {
     version: "1.446",
     date: "2026-12-13",
     bullets: {
