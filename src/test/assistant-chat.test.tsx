@@ -203,15 +203,26 @@ describe("«Чат» - проактивные подсказки", () => {
   });
 });
 
-describe("голос OKI в чате", () => {
-  it("если голос доступен, в чате есть озвучка и кнопка «Поговорить с OKI»", async () => {
+describe("голос OKI в чате убран", () => {
+  it("даже если голос доступен, в чате нет плашки разговора, волны и озвучки: только микрофон и «Отправить»", async () => {
     voiceStatus.mockResolvedValue({ available: true });
     wrap({ initialTurns: [] });
-    expect(await screen.findByTestId("oki-talk")).toBeTruthy();
+    expect(await screen.findByTestId("chat-mic")).toBeTruthy();
+    expect(screen.queryByTestId("oki-talk")).toBeNull();
     expect(screen.queryByTestId("oki-autoplay")).toBeNull();
     expect(screen.queryByTestId("oki-speak")).toBeNull();
+    expect(screen.queryByTestId("voice-mic")).toBeNull();
+    expect(screen.queryByTestId("oki-voice-bar")).toBeNull();
     const all = screen.getByTestId("assistant-chat").textContent ?? "";
     expect(all).not.toMatch(/elevenlabs|zernio/i);
+  });
+
+  it("в рабочем чате нет кнопки «Новый чат» в шапке", async () => {
+    wrap({ initialTurns: [{ id: "t1", at: Date.now(), user: "Привет", answer: { kind: "text", text: "Здравствуй" } }] });
+    expect(await screen.findByTestId("assistant-pill")).toBeTruthy();
+    expect(screen.queryByTestId("assistant-new-chat")).toBeNull();
+    expect(screen.getByTestId("assistant-send")).toBeTruthy();
+    expect(screen.getByTestId("chat-mic")).toBeTruthy();
   });
 });
 
@@ -325,132 +336,13 @@ describe("кнопки поля ввода", () => {
     const form = screen.getByTestId("assistant-start-form");
     expect(form.className).toContain("chat-capsule");
     expect(form.className).toContain("min-h-[68px]");
-    // Пустое поле: справа круглая кнопка волны (OKI), «Отправить» появляется, когда есть текст.
-    expect(screen.queryByTestId("assistant-send")).toBeNull();
+    // Справа две кнопки: микрофон и «Отправить» (пока поле пустое - выключена).
+    expect((screen.getByTestId("assistant-send") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("chat-mic")).toBeTruthy();
     expect(screen.getByTestId("assistant-start-plus").className).toContain("size-11");
     fireEvent.change(screen.getByTestId("assistant-input"), { target: { value: "привет" } });
     const send = screen.getByTestId("assistant-send");
     expect(send.className).toContain("size-11");
-  });
-});
-
-describe("кнопки OKI в поле ввода: помощник выкл/вкл", () => {
-  const w = window as Window & { webkitSpeechRecognition?: unknown };
-  beforeAll(() => {
-    w.webkitSpeechRecognition = class {};
-  });
-  afterAll(() => {
-    delete w.webkitSpeechRecognition;
-  });
-  afterEach(() => {
-    resetOkiVoiceSession();
-  });
-
-  it("OKI выключен: круглая кнопка волны с подсказкой «Включить OKI» и микрофон диктовки рядом", async () => {
-    voiceStatus.mockResolvedValue({ available: true });
-    wrap({ initialTurns: [] });
-    const talk = await screen.findByTestId("oki-talk");
-    expect(talk.textContent).toContain("Включить OKI");
-    expect(talk.getAttribute("title")).toBe("Включить голосового помощника OKI");
-    expect(talk.getAttribute("aria-label")).toBe("Включить голосового помощника OKI");
-    expect(screen.queryByTestId("voice-mic")).toBeTruthy();
-    expect(screen.queryByTestId("oki-autoplay")).toBeNull();
-    expect(talk.textContent).not.toContain("—");
-  });
-
-  it("включаем OKI: появляются звук и микрофон, кнопка включения уходит; выключаем - обратно", async () => {
-    voiceStatus.mockResolvedValue({ available: true });
-    wrap({ initialTurns: [] });
-    fireEvent.click(await screen.findByTestId("oki-talk"));
-    expect(await screen.findByTestId("oki-autoplay")).toBeTruthy();
-    expect(screen.getByTestId("voice-mic")).toBeTruthy();
-    expect(screen.queryByTestId("oki-talk")).toBeNull();
-    act(() => endOkiVoiceSession());
-    const talk = await screen.findByTestId("oki-talk");
-    expect(talk.textContent).toContain("Включить OKI");
-    expect(screen.queryByTestId("voice-mic")).toBeTruthy();
-    expect(screen.queryByTestId("oki-autoplay")).toBeNull();
-  });
-
-  it("голос OKI недоступен: диктовка остаётся, кнопки включения нет", async () => {
-    voiceStatus.mockResolvedValue({ available: false });
-    wrap({ initialTurns: [] });
-    expect(await screen.findByTestId("voice-mic")).toBeTruthy();
-    expect(screen.queryByTestId("oki-talk")).toBeNull();
-  });
-});
-
-describe("диктовка: после отправки поле пустое", () => {
-  type FakeRec = {
-    onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null;
-    onend: (() => void) | null;
-    aborted: boolean;
-    stopped: boolean;
-  };
-  const instances: FakeRec[] = [];
-  class FakeRecognition {
-    lang = "";
-    interimResults = false;
-    continuous = false;
-    onresult: FakeRec["onresult"] = null;
-    onerror = null;
-    onend: FakeRec["onend"] = null;
-    aborted = false;
-    stopped = false;
-    constructor() {
-      instances.push(this);
-    }
-    start() {}
-    stop() {
-      this.stopped = true;
-    }
-    abort() {
-      this.aborted = true;
-    }
-  }
-  const w = window as Window & { webkitSpeechRecognition?: unknown };
-  const result = (text: string, isFinal: boolean) => ({
-    results: [Object.assign([{ transcript: text }], { isFinal })] as unknown as ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>,
-  });
-  beforeAll(() => {
-    w.webkitSpeechRecognition = FakeRecognition;
-  });
-  afterAll(() => {
-    delete w.webkitSpeechRecognition;
-  });
-  beforeEach(() => {
-    instances.length = 0;
-    ask.mockReset();
-    ask.mockResolvedValue({ ok: true, intent: "help", answer: { kind: "text", text: "Ответ" } });
-  });
-
-  const input = () => screen.getByTestId("assistant-input") as HTMLTextAreaElement;
-
-  it("рабочий чат: надиктовал и отправил - поле пустое, поздний результат не возвращает текст", async () => {
-    wrap({ initialTurns: [{ id: "t1", at: Date.now(), user: "Привет", answer: { kind: "text", text: "Здравствуй" } }] });
-    fireEvent.click(await screen.findByTestId("voice-mic"));
-    const rec = instances[0]!;
-    act(() => rec.onresult?.(result("сделай мне хуки", false)));
-    expect(input().value).toBe("сделай мне хуки");
-    fireEvent.click(screen.getByTestId("assistant-send"));
-    expect(input().value).toBe("");
-    expect(rec.aborted).toBe(true);
-    // Запоздалые события распознавания после отправки.
-    act(() => rec.onresult?.(result("сделай мне хуки про кофе", true)));
-    act(() => rec.onend?.());
-    expect(input().value).toBe("");
-  });
-
-  it("стартовый экран: надиктовал и отправил - в рабочем чате поле пустое даже после позднего результата", async () => {
-    wrap({ initialTurns: [] });
-    fireEvent.click(await screen.findByTestId("voice-mic"));
-    const rec = instances[0]!;
-    act(() => rec.onresult?.(result("собери рилс", true)));
-    expect(input().value).toBe("собери рилс");
-    fireEvent.submit(screen.getByTestId("assistant-start-form"));
-    expect(await screen.findByTestId("assistant-composer")).toBeTruthy();
-    act(() => rec.onresult?.(result("собери рилс про кофе", true)));
-    expect(input().value).toBe("");
   });
 });
 

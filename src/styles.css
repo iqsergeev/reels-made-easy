@@ -1466,17 +1466,17 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
 /* Лицо OKI: цвета круга и глаз-вырезов, волна по трём точкам «слушает / думает». */
 .oki-face { --oki-face-fill: #ffffff; --oki-face-cut: var(--chat-bg, #1f1f1f); --oki-face-glow: rgba(255, 255, 255, 0.5); }
 :root[data-theme="light"] .oki-face { --oki-face-fill: #111111; --oki-face-glow: rgba(17, 17, 17, 0.3); }
-.oki-face-wave .oki-face-dot { animation: oki-face-wave 1.2s ease-in-out infinite; opacity: 0.3; }
+.oki-face-wave .oki-face-dot { fill: var(--oki-face-dim, #666666); animation: oki-face-wave 1s ease-in-out infinite; }
 .oki-face-wave .oki-face-dot-l { animation-delay: 0s; }
-.oki-face-wave .oki-face-dot-c { animation-delay: 0.4s; }
-.oki-face-wave .oki-face-dot-r { animation-delay: 0.8s; }
+.oki-face-wave .oki-face-dot-c { animation-delay: 0.333s; }
+.oki-face-wave .oki-face-dot-r { animation-delay: 0.667s; }
 @keyframes oki-face-wave {
-  0%, 66%, 100% { opacity: 0.3; }
-  33% { opacity: 1; }
+  0%, 36%, 100% { fill: var(--oki-face-dim, #666666); }
+  6%, 30% { fill: var(--oki-face-fill, #ffffff); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .oki-face-wave .oki-face-dot { animation: none; opacity: 0.45; }
-  .oki-face-wave .oki-face-dot-c { opacity: 1; }
+  .oki-face-wave .oki-face-dot { animation: none; fill: var(--oki-face-dim, #666666); }
+  .oki-face-wave .oki-face-dot-c { fill: var(--oki-face-fill, #ffffff); }
 }
 
 /* Низкие экраны: один блок остаётся одним экраном и не обрезается.

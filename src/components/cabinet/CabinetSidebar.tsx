@@ -152,14 +152,14 @@ function NavItem({
         onPicked?.();
       }}
       className={cn(
-        "relative flex h-11 cursor-pointer items-center gap-3 rounded-xl text-left text-[16px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "relative flex h-10 cursor-pointer items-center gap-3 rounded-xl text-left text-[14px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         collapsed ? "w-10 justify-center" : cn("w-full px-3", withAccessory && "pr-11"),
         it.active ? "bg-[var(--side-active)] text-[var(--side-text)]" : "text-[var(--side-text)] hover:bg-[var(--side-active)]/60",
         it.locked && "opacity-60",
       )}
     >
-      <span className="relative inline-flex shrink-0">
-        <it.icon className="size-[20px]" strokeWidth={1.5} aria-hidden="true" />
+      <span className="relative inline-flex size-[18px] shrink-0 items-center justify-center">
+        <it.icon className="size-[18px]" strokeWidth={1.5} aria-hidden="true" />
         {/* Маленькая зелёная точка «на связи» у чата с OKI. */}
         {it.id === "chat" ? (
           <span
@@ -240,7 +240,7 @@ function NavList({ items, collapsed, onPicked }: { items: SidebarItem[]; collaps
           {group.label && !collapsed ? (
             <div
               data-nav-heading
-              className="pointer-events-none select-none px-3 pb-1 pt-3 text-[14px] font-normal text-[var(--side-muted)]"
+              className="pointer-events-none select-none px-3 pb-1 pt-3 text-[13px] font-normal text-[var(--side-muted)]"
             >
               {group.label}
             </div>
@@ -307,7 +307,7 @@ export function CabinetSidebar({
           onNewChat();
           after?.();
         }}
-        className="mb-3 flex h-12 w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] px-3 text-left text-[16px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="mb-3 flex h-10 w-full cursor-pointer items-center gap-3 rounded-2xl border border-[var(--side-pill-border)] bg-[var(--side-bg)] px-3 text-left text-[14px] text-[var(--side-text)] transition-colors hover:bg-[var(--side-active)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[var(--side-accent)] text-white">
           <Plus className="size-4" strokeWidth={2.25} aria-hidden="true" />
@@ -389,7 +389,7 @@ export function CabinetSidebar({
         data-collapsed={collapsed ? "true" : "false"}
         className={cn(
           "z-40 hidden h-full min-h-0 shrink-0 flex-col border-r border-[var(--side-border)] bg-[var(--side-bg)] py-3 transition-[width] duration-200 lg:flex",
-          collapsed ? "w-[64px] items-center px-3" : "w-[264px] px-3",
+          collapsed ? "w-[64px] min-w-[64px] max-w-[64px] items-center px-3" : "w-[264px] min-w-[264px] max-w-[264px] px-3",
         )}
       >
         <div className={cn("mb-4 flex items-center", collapsed ? "justify-center" : "justify-between pl-2")}>
@@ -409,7 +409,7 @@ export function CabinetSidebar({
         <div
           ref={deskNavScrollRef}
           data-nav-scroll="sidebar"
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none]"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable]"
         >
           {!collapsed && newChatButton()}
           <NavList items={items} collapsed={collapsed} />
