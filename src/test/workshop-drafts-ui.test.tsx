@@ -141,7 +141,7 @@ describe("WorkshopDrafts", () => {
     expect(screen.queryByTestId("workshop-step-3")).toBeNull();
   });
 
-  it("first «Собрать» shows 3 options (preview follows the pick), then second «Собрать» makes an editable draft and builds only after «Подтвердить и собрать»", async () => {
+  it("first «Собрать» shows 3 options (preview follows the pick), then second «Собрать ролик» builds right away - no separate draft step (1.436)", async () => {
     api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [] });
     api.generateHookPreview.mockResolvedValue({
       hooks: ["Сгенерированный хук", "Второй хук", "Третий хук"],
@@ -191,28 +191,14 @@ describe("WorkshopDrafts", () => {
     await waitFor(() => expect(api.addWorkshopDrafts).toHaveBeenCalled());
     const item = api.addWorkshopDrafts.mock.calls[0]![0].data.items[0];
     expect(item).toMatchObject({ path: "u/a.mp4", hookText: "Второй хук", codeWord: "" });
+    // Пометка «нажато Собрать» и позиция плашки уходят вместе с заготовкой.
+    expect(api.addWorkshopDrafts.mock.calls[0]![0].data.buildRequested).toBe(true);
+    expect(item.textStyle).toMatchObject({ position: "center" });
     await waitFor(() => expect(api.fillWorkshopDrafts).toHaveBeenCalled());
-    // Сборки ещё нет: черновик открыт, текст на видео можно править.
-    expect(await screen.findByTestId("workshop-review-note")).toBeTruthy();
-    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
-    const hook = screen.getByLabelText("Текст на видео") as HTMLTextAreaElement;
-    expect(hook.value).toBe("Второй хук");
-    api.updateWorkshopDraft.mockResolvedValue({
-      ok: true,
-      draft: d({ hookText: "Мой хук", codeWord: "ДОСТУП" }),
-    });
-    fireEvent.change(hook, { target: { value: "Мой хук" } });
-    fireEvent.click(screen.getByTestId("workshop-build"));
-    await waitFor(() =>
-      expect(api.updateWorkshopDraft).toHaveBeenCalledWith({
-        data: expect.objectContaining({ id: d().id, hookText: "Мой хук" }),
-      }),
-    );
+    // Превью и есть черновик: сборка начинается сразу, панели черновиков и подсказки «проверь черновик» нет.
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
-    // Правка ушла в базу раньше, чем началась сборка.
-    expect(api.updateWorkshopDraft.mock.invocationCallOrder[0]!).toBeLessThan(
-      api.buildWorkshopDrafts.mock.invocationCallOrder[0]!,
-    );
+    expect(screen.queryByTestId("workshop-review-note")).toBeNull();
+    expect(screen.queryByTestId("workshop-drafts-sheet")).toBeNull();
     expect(api.buildWorkshopDrafts.mock.calls[0]![0].data.ids).toEqual([d().id]);
     await waitFor(() => expect(onQueued).toHaveBeenCalled());
     expect(onMade).toHaveBeenCalledWith(["u/a.mp4"]);
@@ -439,12 +425,9 @@ describe("WorkshopDrafts", () => {
     expect(api.addWorkshopDrafts).not.toHaveBeenCalled();
     expect(api.makeScenarioDrafts.mock.calls[0]![0].data.items[0].path).toBe("u/a.mp4");
     await waitFor(() => expect(onMade).toHaveBeenCalled());
-    // Без автопринятия сценарный черновик ждёт правки: три плашки как поля, сборки нет.
-    expect(await screen.findAllByTestId("workshop-scenario-block")).toHaveLength(3);
-    expect(api.buildWorkshopDrafts).not.toHaveBeenCalled();
-    api.listWorkshopDrafts.mockResolvedValue({ ok: true, drafts: [story] });
-    fireEvent.click(screen.getByTestId("workshop-build-all"));
+    // 1.436: черновиков нет - сценарный ролик сразу уходит в сборку.
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
+    expect(api.makeScenarioDrafts.mock.calls[0]![0].data.buildRequested).toBe(true);
   });
 
   it("with «Автоматически принимать подложки без подтверждения» on, «Собрать» builds right away", async () => {
@@ -463,7 +446,7 @@ describe("WorkshopDrafts", () => {
     });
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { autoAccept: true });
     const make = await screen.findByTestId("workshop-make");
-    await waitFor(() => expect(make.textContent).toContain("Подтвердить и собрать"));
+    await waitFor(() => expect(make.textContent).toContain("Собрать ролик"));
     fireEvent.click(make);
     await waitFor(() => expect(api.buildWorkshopDrafts).toHaveBeenCalled());
     expect(screen.queryByTestId("workshop-review-note")).toBeNull();

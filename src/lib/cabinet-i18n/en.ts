@@ -2225,6 +2225,10 @@ export const en: CabinetDict = {
     textAlignLeft: "Left",
     textAlignCenter: "Center",
     textAlignRight: "Right",
+    textPositionAria: "Text position",
+    textPosTop: "Top",
+    textPosCenter: "Center",
+    textPosBottom: "Bottom",
     textStylePending:
       "Your choice is saved with the reel. The finished video still uses the previous text look for now - the build will be updated soon.",
     previewEmpty: "Pick a video - the preview shows up here",
@@ -2246,7 +2250,7 @@ export const en: CabinetDict = {
       "We take the texts for the clips from your quick kit - they are made of your own words. It gets deeper and more precise after full memory.",
     assembleUnbound: "Build story reels without filling in memory",
     step3Title: "Build",
-    build: "Approve and build",
+    build: "Build reel",
     pickHooks: "Build",
     hookVariantsLead: "The first option is selected on each clip. Choose the one that goes on the reel.",
     hookVariantsAria: (name: string) => `Hook options for ${name}`,
@@ -2268,7 +2272,7 @@ export const en: CabinetDict = {
     buildNote: "Reels will show up below, in «Reels in the workshop».",
     makeDrafts: "Build",
     buildNoteReview:
-      "Drafts come first: fix the on-video text and the description, then press «Approve and build».",
+      "Pick the text and where it sits - the preview is the reel. «Build reel» starts the build right away, the description is filled in for you.",
     buildNoteAuto:
       "«Accept backings without approval» is on: reels go straight to the build, no drafts.",
     listTitle: "Reels in the workshop",

@@ -79,7 +79,7 @@ import { useKeywordBotCovers } from "./keyword-bots/words-context";
 import { HookModeSwitch } from "./HookModeSwitch";
 import { PodlozhkaPreview } from "./PodlozhkaPreview";
 import { TextStyleControls } from "./TextStyleControls";
-import { serializeTextStyle, type TextStyle, type TextStyleMode } from "@/lib/text-style";
+import { DEFAULT_TEXT_POSITION, resolveTextStyle, serializeTextStyle, type TextStyle, type TextStyleMode } from "@/lib/text-style";
 import { samplePreviewText } from "@/lib/podlozhka-project";
 import { readScenarioUnbound, writeScenarioUnbound } from "@/lib/scenario-unbound";
 
@@ -112,7 +112,8 @@ export function WorkshopDrafts({
   demoRemaining,
   active = true,
   onBusyChange,
-  autoAccept = false,
+  // С 1.436 черновиков нет: «Собрать» всегда сразу собирает, флаг остался только в пропсах для совместимости.
+  autoAccept: _autoAccept = false,
 }: {
   backings: readonly ReachBacking[];
   brief: Brief;
@@ -426,7 +427,11 @@ export function WorkshopDrafts({
 
   /** Выбор вида текста для сервера; совпал с нынешним видом - поле не шлём, заготовка остаётся «как раньше». */
   const textStyleField = (mode: TextStyleMode) => {
-    const textStyle = serializeTextStyle(textStyles[mode], mode);
+    // Простой хук: позицию плашки пишем всегда (даже «По центру»), чтобы воркер поставил её как в превью.
+    const textStyle =
+      mode === "simple"
+        ? { ...resolveTextStyle(textStyles[mode], mode), position: textStyles[mode]?.position ?? DEFAULT_TEXT_POSITION }
+        : serializeTextStyle(textStyles[mode], mode);
     return textStyle ? { textStyle } : {};
   };
 
@@ -475,8 +480,8 @@ export function WorkshopDrafts({
     }
     const res = await add({
       data: {
-        // Автопринятие: в базе остаётся пометка «нажато Собрать» - после перезагрузки сборка продолжится (1.391).
-        ...(autoAccept ? { buildRequested: true } : {}),
+        // «Собрать» нажато: в базе остаётся пометка - после перезагрузки сборка продолжится (1.391, без черновиков с 1.436).
+        buildRequested: true,
         items: picked.map((b, i) => ({
           path: b.path,
           name: b.name,
@@ -520,7 +525,7 @@ export function WorkshopDrafts({
           contentType: b.contentType,
         })),
         brief: scenarioBriefInput(brief, lang),
-        ...(autoAccept ? { buildRequested: true } : {}),
+        buildRequested: true,
         ...textStyleField("scenario"),
         ...(scenarioUnbound || (!scenarioUnpacked && readScenarioUnbound())
           ? { allowUnbound: true }
@@ -539,13 +544,10 @@ export function WorkshopDrafts({
    */
   const afterMade = async (fresh: string[]) => {
     if (!fresh.length) return;
-    if (autoAccept) {
-      setPhase("sending");
-      await runBuild(fresh);
-      return;
-    }
-    setReviewNote(fresh.length);
-    setDraftsOpen(true);
+    // Превью и есть черновик (1.436): отдельного шага с черновиками нет, «Собрать» сразу отправляет в сборку.
+    // Запись заготовки в базе остаётся технической - сервер собирает по ней и продолжит после перезагрузки.
+    setPhase("sending");
+    await runBuild(fresh);
   };
 
   /** «Подтвердить и собрать» у одного черновика: дописываем его правки и отправляем в сборку. */
@@ -725,6 +727,7 @@ export function WorkshopDrafts({
   const previewText = scenarioPicked
     ? samplePreviewText("scenario")
     : (firstChoice?.variants[firstChoice.picked] ?? samplePreviewText("simple"));
+  // Текст на превью - ровно тот, что уйдёт в ролик (addDrafts пишет hookForVideo).
   const awaitingPick = Boolean(hookChoices?.length) && !scenarioPicked;
   const buildLabel =
     phase === "writing"
@@ -732,9 +735,7 @@ export function WorkshopDrafts({
       : phase === "sending"
         ? f.buildSending
         : awaitingPick || scenarioPicked
-          ? autoAccept
-            ? f.build
-            : f.makeDrafts
+          ? f.build
           : f.pickHooks;
 
   return (
@@ -862,6 +863,8 @@ export function WorkshopDrafts({
                   alignAria: f.textAlignAria,
                   background: { none: f.textBgNone, semi: f.textBgSemi, solid: f.textBgSolid },
                   align: { left: f.textAlignLeft, center: f.textAlignCenter, right: f.textAlignRight },
+                  positionAria: f.textPositionAria,
+                  position: { top: f.textPosTop, center: f.textPosCenter, bottom: f.textPosBottom },
                   pendingNote: f.textStylePending,
                 }}
               />
@@ -936,9 +939,7 @@ export function WorkshopDrafts({
           <p className="text-xs text-muted-foreground">
             {selected.length === 0 && !making
               ? w.pickHint
-              : autoAccept
-                ? f.buildNoteAuto
-                : f.buildNoteReview}
+              : f.buildNoteReview}
           </p>
           {makeError && (
             <p role="alert" className="mt-2 text-sm text-destructive">
