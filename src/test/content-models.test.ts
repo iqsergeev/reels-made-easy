@@ -20,8 +20,8 @@ describe("«Мой контент»: каталог моделей", () => {
     expect(s("nano-banana-2")).toBe(5);
     expect(s("nano-banana-pro", { size: "2K" })).toBe(17);
     expect(s("gpt-image-2")).toBe(20);
-    expect(s("seedance-2-pro")).toBe(96);
-    expect(s("google-omni-flash")).toBe(64);
+    expect(s("seedance-2-pro")).toBe(115); // 1.443: по умолчанию 6 с
+    expect(s("google-omni-flash")).toBe(77);
     expect(s("heygen-avatar")).toBe(32);
   });
 

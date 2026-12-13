@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.443",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "Генерация видео открыта: опиши идею - пришлю карточку с подробным описанием сцены и ценой.",
+        "В карточке - стартовый и конечный кадр, картинки, видео и аудио-референсы, длительность ползунком, формат, качество и звук.",
+        "Пока видео снимается, видна заглушка, готовое появляется в ленте с плеером и сохраняется в «Готовый контент».",
+      ],
+      en: [
+        "Video generation is open: describe an idea and get a card with a detailed scene description and price.",
+        "The card has start and end frames, image, video and audio references, a duration slider, format, quality and sound.",
+        "A placeholder shows while the video renders; the result appears with a player and is saved to your ready content.",
+      ],
+    },
+  },
+  {
     version: "1.442",
     date: "2026-12-13",
     bullets: {

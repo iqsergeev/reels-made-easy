@@ -9,6 +9,8 @@ vi.mock("@/lib/content.functions", () => ({
   createGeneration: async () => ({ ok: false }),
   setGeneratedHidden: async () => ({ ok: true }),
 }));
+vi.mock("@/lib/credits.functions", () => ({ getMyCredits: async () => ({ ok: false }) }));
+vi.mock("@/lib/video-studio.functions", () => ({ expandVideoPrompt: async () => ({ ok: true, ai: false, reply: "", prompt: "x" }) }));
 
 afterEach(cleanup);
 
@@ -48,14 +50,10 @@ describe("панель генерации по видам (1.439)", () => {
     expect(screen.queryByText("HeyGen Avatar")).toBeNull();
   });
 
-  it("редактор видео готов: все Seedance (включая Fast) и Google Omni Flash, без картинок и аватаров", () => {
+  it("редактор видео (1.443) - лента с карточкой, без нижней панели генерации", () => {
     wrap(<ProductionEditor kind="neural" onBack={() => undefined} onCreated={() => undefined} onOpenChat={() => undefined} />);
-    fireEvent.click(screen.getByTestId("content-model"));
-    for (const n of ["Seedance 2.0 Mini", "Seedance 2.0 Fast", "Seedance 2.0 Pro", "Seedance 2.5", "Google Omni Flash"]) {
-      expect(screen.getAllByText(n).length).toBeGreaterThan(0);
-    }
-    expect(screen.queryByText("Nano Banana Pro")).toBeNull();
-    expect(screen.queryByText("Kling Avatar")).toBeNull();
+    expect(screen.getByTestId("video-studio")).toBeTruthy();
+    expect(screen.queryByTestId("content-panel")).toBeNull();
   });
 
   it("шапка редактора: «← Картинки», кнопка назад", () => {
