@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.430",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["OKI без подписки показывает понятную подсказку «Чтобы OKI отвечал, оформи подписку» и кнопку «Оформить подписку»."],
+      en: ["Without a subscription OKI shows a clear hint «To get OKI replies, get a subscription» and a «Get a subscription» button."],
+    },
+  },
+  {
     version: "1.429",
     date: "2026-12-13",
     bullets: {

@@ -120,4 +120,22 @@ describe("сервер: модель не вызывается без подпи
     expect(res.ok).toBe(true);
     expect(provider.call).toHaveBeenCalledTimes(1);
   });
+
+  it("без подписки текст заглушки - понятно про подписку, без «тариф» и длинного тире", async () => {
+    const res = await answerHelp({ question: "тест", context: ctx }, "u1");
+    expect(res).toMatchObject({
+      ok: false,
+      blocked: "subscription",
+      error: "Чтобы OKI отвечал, оформи подписку. Чат и голос OKI работают по подписке - оформи её, и я сразу отвечу.",
+    });
+    expect(provider.call).not.toHaveBeenCalled();
+  });
+  it("голос без подписки получает тот же текст заглушки", async () => {
+    const events: any[] = [];
+    await streamAnswerHelpVoice({ question: "тест", context: ctx }, "u1", (e) => events.push(e));
+    expect(events.at(-1)).toMatchObject({ type: "done", ok: false, blocked: "subscription", error: okiBlockText("subscription", "ru") });
+  });
+  it("прежний текст заглушки из истории тоже узнаётся как карточка подписки", () => {
+    expect(okiBlockFromText("Я бы с радостью, но это доступно на подписке. Подключи подписку - и я сразу возьмусь.")).toBe("subscription");
+  });
 });

@@ -631,7 +631,7 @@ export const en: CabinetDict = {
     newChat: "New chat",
     chatsList: "Your chats",
     untitledChat: "New chat",
-    block: { pick: "Choose subscription", more: "About the subscription", setup: "Open MCP setup" },
+    block: { pick: "Get a subscription", more: "About the subscription", setup: "Open MCP setup" },
     scrollDown: "Scroll to latest",
     start: {
       title: "OKI",

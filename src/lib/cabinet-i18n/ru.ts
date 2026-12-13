@@ -607,7 +607,7 @@ export const ru = {
     newChat: "Новый чат",
     chatsList: "Твои чаты",
     untitledChat: "Новый чат",
-    block: { pick: "Выбрать подписку", more: "Подробнее о подписке", setup: "Открыть подключение MCP" },
+    block: { pick: "Оформить подписку", more: "Подробнее о подписке", setup: "Открыть подключение MCP" },
     scrollDown: "Вниз",
     start: {
       title: "OKI",
