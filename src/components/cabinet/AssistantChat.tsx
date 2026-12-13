@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -65,6 +73,7 @@ import {
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
 import { OkiFace, type OkiFaceState } from "./OkiFace";
+import { OkiTypewriter } from "./OkiTypewriter";
 import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
 import { OKI_NEW_CHAT_EVENT, OKI_VOICE_MENU_SLOT_ID, OkiVoiceBar } from "./OkiVoiceBar";
 import { cancelVoiceDictation } from "./VoiceDictationButton";
@@ -99,7 +108,6 @@ import { DiscountBadge, useDiscountActive } from "./PriceTag";
 import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
 import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 
-
 function readSince(): number {
   try {
     const n = Number(window.localStorage.getItem(SINCE_KEY));
@@ -128,14 +136,17 @@ function BotBubble({
   children,
   speech,
   autoPlayToken,
+  typed,
 }: {
   children: React.ReactNode;
   speech?: string;
   autoPlayToken?: string;
+  /** Макет: новый ответ OKI печатается машинкой. */
+  typed?: boolean;
 }) {
   return (
     <div className="flex min-w-0 items-end justify-start gap-1">
-      <div className={BOT_CARD}>{children}</div>
+      <div className={BOT_CARD}>{typed ? <OkiTypewriter>{children}</OkiTypewriter> : children}</div>
       {speech ? (
         <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
       ) : null}
@@ -237,9 +248,7 @@ function UserBubble({ children }: { children: React.ReactNode }) {
           ))}
         </div>
       )}
-      {text ? (
-        <div className={USER_BUBBLE}>{text}</div>
-      ) : null}
+      {text ? <div className={USER_BUBBLE}>{text}</div> : null}
     </div>
   );
 }
@@ -251,7 +260,11 @@ function UserBubble({ children }: { children: React.ReactNode }) {
 
 /** Только сенсорный ввод (телефон, планшет): там фокус поля открывает клавиатуру. */
 function isTouchOnly(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: none) and (pointer: coarse)").matches
+  );
 }
 
 /** Однострочное поле, которое растёт вместе с текстом, не выше max (px). */
@@ -300,6 +313,7 @@ export function AssistantChat({
    * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
+  const typedSeenRef = useRef<Set<string>>(new Set());
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
   const [sinceMark, setSince] = useState(readSince);
   /** Несколько диалогов OKI доступны: метка «Новый чат» больше не прячет историю (у каждого диалога своя). */
@@ -315,7 +329,9 @@ export function AssistantChat({
   const [attachments, setAttachments] = useState<ChatAttachmentItem[]>([]);
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   /** «Подложка» (этап 1): ходы с видео из «+» - OKI ведёт проект сам, без запроса к модели. */
-  const [podlozhka, setPodlozhka] = useState<Record<string, { video: PodlozhkaVideo; request: string }>>({});
+  const [podlozhka, setPodlozhka] = useState<
+    Record<string, { video: PodlozhkaVideo; request: string }>
+  >({});
   const [busy, setBusy] = useState(false);
   const feedRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -332,7 +348,8 @@ export function AssistantChat({
   const scrollToEnd = () => {
     const el = feedRef.current;
     if (!el) return;
-    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (typeof el.scrollTo === "function")
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     else el.scrollTop = el.scrollHeight;
   };
   const [hint, setHint] = useState<ProactiveHint | null>(null);
@@ -604,7 +621,13 @@ export function AssistantChat({
       for (const child of Array.from(el.children)) ro.observe(child);
     };
     watchChildren();
-    const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(() => { watchChildren(); pin(); }) : null;
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            watchChildren();
+            pin();
+          })
+        : null;
     mo?.observe(el, { childList: true, subtree: true });
     const vv = window.visualViewport;
     vv?.addEventListener("resize", pin);
@@ -643,7 +666,10 @@ export function AssistantChat({
     const at = Date.now();
     const video = own.find((a) => a.kind === "video");
     if (video) {
-      setPodlozhka((cur) => ({ ...cur, [id]: { video: { name: video.name, url: video.url }, request: typed } }));
+      setPodlozhka((cur) => ({
+        ...cur,
+        [id]: { video: { name: video.name, url: video.url }, request: typed },
+      }));
       setTurns((cur) => [
         ...cur,
         { id, at, user: v, answer: { kind: "text", text: "Принял, видео на месте 👌" } },
@@ -677,7 +703,13 @@ export function AssistantChat({
         if (blockedKind) {
           // Сервер не звал модель: подписки нет или ИИ не настроен. Сообщение человека остаётся, ниже - карточка с кнопками.
           const text = okiBlockText(blockedKind, lang === "en" ? "en" : "ru");
-          setTurns((cur) => cur.map((x) => (x.id === id ? { id, at, user: v, answer: { kind: "text", text }, blocked: blockedKind } : x)));
+          setTurns((cur) =>
+            cur.map((x) =>
+              x.id === id
+                ? { id, at, user: v, answer: { kind: "text", text }, blocked: blockedKind }
+                : x,
+            ),
+          );
           return;
         }
         if (!res.ok && (res.error === "cancelled" || res.error === "empty")) {
@@ -692,7 +724,8 @@ export function AssistantChat({
       } finally {
         setBusy(false);
         // На телефоне не возвращаем фокус сами: иначе после ответа снова выезжает клавиатура и экран дёргается.
-        if (!isTouchOnly()) requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+        if (!isTouchOnly())
+          requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
       }
     })();
   };
@@ -725,13 +758,21 @@ export function AssistantChat({
   };
 
   const empty = historyLoaded && turns.length === 0 && !unpack.active;
+  // Макет: ответы на вопросы, заданные в этой сессии, печатаются машинкой; история из памяти - сразу целиком.
+  const typedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const t of turns) if (t.pending || typedSeenRef.current.has(t.id)) ids.add(t.id);
+    ids.forEach((id) => typedSeenRef.current.add(id));
+    return ids;
+  }, [turns]);
   /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
   const booting = !historyLoaded && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
   const okiCallState = useOkiVoiceCallState();
   // Лицо OKI в плашке и на старте: в разговоре - состояние голоса, иначе пока готовит ответ - точки, в покое - глаза.
   const pillState: OkiFaceState =
-    okiCallState ?? (busy || unpack.busy !== null || turns.some((x) => x.pending) ? "thinking" : "idle");
+    okiCallState ??
+    (busy || unpack.busy !== null || turns.some((x) => x.pending) ? "thinking" : "idle");
   // Поле по центру - только на пустом чате (стартовый экран). Есть хоть одно сообщение - поле закреплено внизу,
   // лента прокручивается над ним и ничего не перекрывает (1.388: убран переезд в центр у верха ленты).
 
@@ -741,12 +782,16 @@ export function AssistantChat({
   const prevEmptyRef = useRef<boolean | null>(null);
   useLayoutEffect(() => {
     const root = feedRef.current?.closest('[data-testid="assistant-chat"]');
-    const form = root?.querySelector<HTMLElement>('[data-testid="assistant-start-form"], [data-testid="assistant-composer"] form');
+    const form = root?.querySelector<HTMLElement>(
+      '[data-testid="assistant-start-form"], [data-testid="assistant-composer"] form',
+    );
     const prevEmpty = prevEmptyRef.current;
     const prevTop = lastFormTopRef.current;
     const nowTop = form ? form.getBoundingClientRect().top : null;
     if (prevEmpty !== null && prevEmpty !== empty && prevTop !== null && nowTop !== null && form) {
-      const reduce = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduce =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const box = (empty ? form : composerBoxRef.current) as HTMLElement | null;
       const delta = Math.round(prevTop - nowTop);
       if (box && !reduce && Math.abs(delta) > 2) {
@@ -756,7 +801,10 @@ export function AssistantChat({
         requestAnimationFrame(() => {
           box.style.transition = "transform 350ms cubic-bezier(0.22,1,0.36,1)";
           box.style.transform = "";
-          const done = () => { box.style.transition = ""; box.removeEventListener("transitionend", done); };
+          const done = () => {
+            box.style.transition = "";
+            box.removeEventListener("transitionend", done);
+          };
           box.addEventListener("transitionend", done);
         });
       }
@@ -1124,22 +1172,40 @@ export function AssistantChat({
                 className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
               >
                 {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
-                <OkiFace
-                  state={pillState}
-                  size={56}
-                  testId="assistant-start-face"
-                  pulse="live"
-                  levelSource={readOkiVoiceLevel}
-                  className="-mb-1"
-                />
-                <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">
-                  {S.title}
+                {/* Макет: мордочка OKI вместо буквы «O» - «[морда]KI». Отдельного лица над заголовком больше нет. */}
+                <h1
+                  aria-label={S.title}
+                  data-testid="assistant-start-logo"
+                  className="inline-flex items-end justify-center font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="relative mr-[0.04em] inline-block shrink-0"
+                    style={{ width: "0.72em", height: "0.72em", marginBottom: "0.005em" }}
+                  >
+                    <OkiFace
+                      state={pillState}
+                      fluid
+                      testId="assistant-start-face"
+                      pulse="live"
+                      levelSource={readOkiVoiceLevel}
+                      className="absolute inset-0"
+                    />
+                  </span>
+                  <span aria-hidden="true">{S.title.slice(1)}</span>
                 </h1>
                 <p
                   className="max-w-[560px] text-balance text-[16px] leading-snug text-muted-foreground"
                   data-testid="assistant-start-subtitle"
                 >
                   {S.subtitle}
+                </p>
+                {/* Макет: короткое УТП системы от лица OKI, печатается машинкой. */}
+                <p
+                  className="-mt-2 max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground sm:text-[17px]"
+                  data-testid="assistant-start-utp"
+                >
+                  <OkiTypewriter delay={250}>{S.utp}</OkiTypewriter>
                 </p>
                 {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
                     Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
@@ -1178,7 +1244,11 @@ export function AssistantChat({
                       onClick={unpack.open}
                       className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 rounded-2xl px-3 text-left text-[16px] text-muted-foreground transition-colors hover:bg-[var(--chat-btn)] hover:text-foreground"
                     >
-                      <ScanSearch className="size-5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
+                      <ScanSearch
+                        className="size-5 shrink-0"
+                        strokeWidth={1.5}
+                        aria-hidden="true"
+                      />
                       <span className="min-w-0 truncate">{S.chipUnpack}</span>
                     </button>
                   </li>
@@ -1300,7 +1370,7 @@ export function AssistantChat({
             )}
             {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
             {!oki && !empty && !(unpack.active && turns.length === 0) && (
-              <BotBubble speech={A.greeting}>
+              <BotBubble speech={A.greeting} typed>
                 <span data-testid="assistant-greeting">
                   <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
                 </span>
@@ -1311,12 +1381,17 @@ export function AssistantChat({
                 <UserBubble>{turn.user}</UserBubble>
                 {turn.answer ? (
                   <>
-                    {turn.answer.kind === "text" && (turn.blocked ?? okiBlockFromText(turn.answer.text)) ? (
+                    {turn.answer.kind === "text" &&
+                    (turn.blocked ?? okiBlockFromText(turn.answer.text)) ? (
                       <OkiBlockCard
                         kind={(turn.blocked ?? okiBlockFromText(turn.answer.text))!}
                         text={turn.answer.text}
                         labels={A.block}
-                        onPick={() => (onPickSubscription ? onPickSubscription() : onOpenSection?.("subscription"))}
+                        onPick={() =>
+                          onPickSubscription
+                            ? onPickSubscription()
+                            : onOpenSection?.("subscription")
+                        }
                         onMore={() => onOpenSection?.("subscription")}
                         onSetup={() => onOpenSection?.("mcp")}
                       />
@@ -1331,6 +1406,7 @@ export function AssistantChat({
                           turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
                         }
                         autoPlayToken={turn.id}
+                        typed={typedIds.has(turn.id)}
                       >
                         <ChatSectionText
                           text={
@@ -1410,54 +1486,57 @@ export function AssistantChat({
               onOpenSubscription={() => onOpenSection?.("subscription")}
             />
             {/* Пока на экране приглашение OKI на память, подсказку «Давай начнём с памяти» не показываем (1.237). */}
-            {hint && !unpack.active && !(oki && hint.id === "direction") && !turns.some((x) => x.pending) && (
-              <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
-                <div className="flex items-start justify-start gap-1">
-                  <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{hint.text}</div>
-                  <button
-                    type="button"
-                    onClick={closeHint}
-                    aria-label={A.hintDismiss}
-                    title={A.hintDismiss}
-                    data-testid="assistant-proactive-dismiss"
-                    className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
-                </div>
-                <div
-                  className="flex min-w-0 flex-wrap gap-2"
-                  role="group"
-                  aria-label={A.hintChipsLabel}
-                  data-testid="assistant-proactive-chips"
-                >
-                  {hint.chips.map((chip, i) => (
+            {hint &&
+              !unpack.active &&
+              !(oki && hint.id === "direction") &&
+              !turns.some((x) => x.pending) && (
+                <div className="space-y-2" data-testid="assistant-proactive" data-hint={hint.id}>
+                  <div className="flex items-start justify-start gap-1">
+                    <div className={cn(bubble, "chat-bot-bubble text-foreground")}>{hint.text}</div>
                     <button
-                      key={chip.label}
                       type="button"
-                      onClick={() => onChip(chip)}
-                      disabled={busy}
-                      data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
-                      className={cn(
-                        "min-h-11 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
-                        i === 0
-                          ? "bg-foreground text-background hover:opacity-90"
-                          : "border border-border bg-background text-foreground hover:bg-muted",
-                      )}
+                      onClick={closeHint}
+                      aria-label={A.hintDismiss}
+                      title={A.hintDismiss}
+                      data-testid="assistant-proactive-dismiss"
+                      className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                     >
-                      {chip.label}
+                      <X className="size-4" aria-hidden="true" />
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={closeHint}
-                    className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                  </div>
+                  <div
+                    className="flex min-w-0 flex-wrap gap-2"
+                    role="group"
+                    aria-label={A.hintChipsLabel}
+                    data-testid="assistant-proactive-chips"
                   >
-                    {A.hintLater}
-                  </button>
+                    {hint.chips.map((chip, i) => (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => onChip(chip)}
+                        disabled={busy}
+                        data-chip={chip.kind === "section" ? `section:${chip.section}` : "ask"}
+                        className={cn(
+                          "min-h-11 max-w-full cursor-pointer whitespace-normal break-words rounded-full px-4 py-2 text-left text-[14px] font-medium transition-colors disabled:opacity-50",
+                          i === 0
+                            ? "bg-foreground text-background hover:opacity-90"
+                            : "border border-border bg-background text-foreground hover:bg-muted",
+                        )}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={closeHint}
+                      className="min-h-11 cursor-pointer rounded-full px-3 py-2 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      {A.hintLater}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
             {/* Мягкое напоминание про подложки: память заполнена больше суток назад, а подложек нет (1.338). На стартовом экране оно стоит внутри стартового блока. */}
             {!empty && nudge && !hint && !oki && !turns.some((x) => x.pending) && (
               <BackingsNudgeCard

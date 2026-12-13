@@ -1493,3 +1493,17 @@ html[data-oki-voice-open="true"] [data-testid="cabinet-main"] *::after {
   [data-landing-slide="buy"] #order-form > a, [data-landing-slide="buy"] #form-payment-button { margin-top: 0.75rem; }
   [data-landing-slide="buy"] #order-form > p { margin-top: 0.5rem; }
 }
+
+/* Макет mock/oki-logo-utp: каретка печатной машинки в тексте OKI. */
+.oki-tw-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.12em;
+  background: currentColor;
+  opacity: 0.8;
+  animation: oki-tw-blink 0.9s steps(1) infinite;
+}
+@keyframes oki-tw-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .oki-tw-caret { animation: none; } }
