@@ -14,6 +14,7 @@ import {
   videoAspects,
   videoQualities,
   adaptSettings,
+  CONTENT_MODELS,
   contentModel,
   defaultSettings,
   estimateCost,
@@ -50,6 +51,9 @@ function blurPromptOnMobile() {
   const ae = document.activeElement;
   if (ae instanceof HTMLElement && ae.matches("textarea, input:not([type=file])")) ae.blur();
 }
+
+/** Аватары из панели убраны (1.439): они живут только в «Модулях». */
+const ALL_GROUPS: readonly ContentModelGroup[] = ["image", "video"];
 
 function useIsMobileLayout(): boolean {
   const [mobile, setMobile] = useState(false);
@@ -116,7 +120,10 @@ export function ContentGenerationPanel({
   onCreated,
   onOpenChat,
   galleryImages,
+  groups = ALL_GROUPS,
 }: {
+  /** Какие группы моделей доступны (1.439): редактор «Картинки» - только image, «Видео с нейросетями» - только video. */
+  groups?: readonly ContentModelGroup[];
   onCreated: (item: GeneratedItem) => void;
   onOpenChat: () => void;
   /** Готовые картинки из «Моего контента» для выбора референса. */
@@ -124,7 +131,7 @@ export function ContentGenerationPanel({
 }) {
   const t = useT();
   const c = t.myContent;
-  const [modelId, setModelId] = useState(DEFAULT_MODEL_ID);
+  const [modelId, setModelId] = useState(() => (groups.includes(contentModel(DEFAULT_MODEL_ID).group) ? DEFAULT_MODEL_ID : (CONTENT_MODELS.find((m) => groups.includes(m.group))?.id ?? DEFAULT_MODEL_ID)));
   const model = contentModel(modelId);
   const [settings, setSettings] = useState<GenerationSettings>(() => defaultSettings(model));
   const [prompt, setPrompt] = useState("");
@@ -153,7 +160,7 @@ export function ContentGenerationPanel({
   const refCount = Object.values(refs).filter(Boolean).length;
 
   const cost = estimateCost(model, settings);
-  const models = useMemo(() => filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? ""), [modelQuery, modelTab, c.modelDesc]);
+  const models = useMemo(() => filterModels(modelQuery, modelTab, (id) => c.modelDesc[id] ?? "", groups), [modelQuery, modelTab, c.modelDesc, groups]);
   const placeholder = model.group === "image" ? c.placeholderImage : model.group === "video" ? c.placeholderVideo : c.placeholderAvatar;
   const canGenerate = prompt.trim().length > 0 && !busy && !model.later;
 
@@ -400,9 +407,9 @@ export function ContentGenerationPanel({
                     className="h-9 min-w-0 flex-1 bg-transparent text-[16px] outline-none sm:text-[14px]"
                   />
                 </label>
-                {!modelQuery.trim() && (
+                {!modelQuery.trim() && groups.length > 1 && (
                   <div className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-muted p-1" role="tablist">
-                    {(["image", "video", "avatar"] as const).map((g) => (
+                    {groups.map((g) => (
                       <button
                         key={g}
                         type="button"
@@ -700,9 +707,9 @@ export function ContentGenerationPanel({
                 data-testid="content-model-search"
               />
             </label>
-            {!modelQuery.trim() && (
+            {!modelQuery.trim() && groups.length > 1 && (
               <div className="mt-2 grid grid-cols-3 gap-0.5 rounded-[12px] bg-white/[0.06] p-1" role="tablist">
-                {(["image", "video", "avatar"] as const).map((g) => (
+                {groups.map((g) => (
                   <button
                     key={g}
                     type="button"

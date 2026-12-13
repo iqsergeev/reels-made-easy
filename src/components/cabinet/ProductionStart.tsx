@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import { listGeneratedContent, type GeneratedItem } from "@/lib/content.functions";
 import { isWorkshopProductActive, type WorkshopProduct } from "@/lib/workshop-products";
+import type { ContentModelGroup } from "@/lib/content-models";
 import { ContentGenerationPanel } from "./ContentGenerationPanel";
 import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 
@@ -12,15 +13,26 @@ import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
 export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carousels"] as const;
 export type ProductionKind = (typeof PRODUCTION_KINDS)[number];
 
-/** Вид → продукт «Цеха»: доступность берём из workshop-products. «Картинки» - нижняя панель генерации, открыты всегда. */
+/**
+ * Редактор «Видео с нейросетями» готов (панель только с видео-моделями), но пока закрыт: карточка под замком «Скоро».
+ * Чтобы включить - поставь true. Проверка платности и админа остаётся на сервере генерации.
+ */
+export const NEURAL_EDITOR_ENABLED = false;
+
+/** Вид → продукт «Цеха»: доступность берём из workshop-products. «Картинки» открываются редактором с панелью генерации. */
 const KIND_PRODUCT: Partial<Record<ProductionKind, WorkshopProduct>> = {
   expert: "expert",
   backing: "backing",
-  neural: "neural",
   carousels: "carousels",
 };
 
+/** Виды, у которых есть свой редактор с нижней панелью генерации. */
+export const EDITOR_KINDS = ["images", "neural"] as const;
+export type EditorKind = (typeof EDITOR_KINDS)[number];
+const EDITOR_GROUPS: Record<EditorKind, readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
+
 export function isProductionKindOpen(kind: ProductionKind): boolean {
+  if (kind === "neural") return NEURAL_EDITOR_ENABLED;
   const product = KIND_PRODUCT[kind];
   return product ? isWorkshopProductActive(product) : true;
 }
@@ -192,8 +204,8 @@ export function ProductionKindsGrid({
 }
 
 /**
- * Вкладка «Производство» (1.438): пилюли «Производство | Готовый контент», «Что создаём?» с пятью видами
- * и та же нижняя панель генерации, что в готовом контенте (кнопка модели открывает шторку «Выбор модели»).
+ * Вкладка «Производство» (1.438): пилюли «Производство | Готовый контент» и «Что создаём?» с пятью видами.
+ * Панели генерации на этом экране нет (1.439): она открывается только в редакторе вида.
  */
 export function ProductionStart({
   readyItems,
@@ -201,7 +213,6 @@ export function ProductionStart({
   onPickKind,
   onPickTab,
   onOpenMediaplan,
-  onOpenChat,
 }: {
   /** Сколько подтверждённых роликов в готовом контенте (без генераций). */
   readyItems: number;
@@ -209,7 +220,6 @@ export function ProductionStart({
   onPickKind: (kind: ProductionKind) => void;
   onPickTab: (tab: MyContentTab) => void;
   onOpenMediaplan?: (() => void) | undefined;
-  onOpenChat: () => void;
 }) {
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
   useEffect(() => {
@@ -224,20 +234,47 @@ export function ProductionStart({
     };
   }, []);
   const visible = useMemo(() => generated.filter((g) => !g.hidden), [generated]);
-  const pick = (kind: ProductionKind) => {
-    if (kind === "images") {
-      // «Картинки» собираются в нижней панели: ставим курсор в поле описания.
-      const el = document.querySelector<HTMLTextAreaElement>("[data-testid=content-prompt]");
-      el?.focus();
-      return;
-    }
-    onPickKind(kind);
-  };
   return (
-    <div className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col max-lg:min-h-[calc(100dvh-7rem)]" data-testid="production-tab">
+    <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
-      <ProductionKindsGrid onPick={pick} waiting={waiting ?? 0} />
-      <ContentGenerationPanel onCreated={() => onPickTab("all")} onOpenChat={onOpenChat} galleryImages={visible} />
+      <ProductionKindsGrid onPick={onPickKind} waiting={waiting ?? 0} />
+    </div>
+  );
+}
+
+/**
+ * Редактор вида (1.439): шапка «← Картинки» / «← Видео с нейросетями» и нижняя панель генерации
+ * только с моделями этого вида. Готовое попадает в «Готовый контент» - туда ведёт onCreated.
+ */
+export function ProductionEditor({
+  kind,
+  onBack,
+  onCreated,
+  onOpenChat,
+}: {
+  kind: EditorKind;
+  onBack: () => void;
+  onCreated: () => void;
+  onOpenChat: () => void;
+}) {
+  const t = useT();
+  const [generated, setGenerated] = useState<GeneratedItem[]>([]);
+  useEffect(() => {
+    let alive = true;
+    listGeneratedContent()
+      .then((res) => {
+        if (alive && res.ok) setGenerated(res.items);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const visible = useMemo(() => generated.filter((g) => !g.hidden), [generated]);
+  return (
+    <div className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col max-lg:min-h-[calc(100dvh-7rem)]" data-testid={"production-editor-" + kind}>
+      <ProductionFlowHeader title={t.myContent.kinds[kind].title} onBack={onBack} />
+      <ContentGenerationPanel key={kind} groups={EDITOR_GROUPS[kind]} onCreated={onCreated} onOpenChat={onOpenChat} galleryImages={visible} />
     </div>
   );
 }

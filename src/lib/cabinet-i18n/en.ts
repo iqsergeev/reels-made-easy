@@ -1433,7 +1433,7 @@ export const en: CabinetDict = {
     readyTab: "Ready content",
     sectionAria: "My content section",
     createTitle: "What are we making?",
-    createLead: "Pick a type - a chat opens where everything is built step by step.",
+    createLead: "Pick a type - an editor opens.",
     backToKinds: "Back to types",
     statusReady: "Ready",
     kinds: {

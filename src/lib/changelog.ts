@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.439",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Мой контент» и вкладка «Производство» всегда открывают «Что создаём?» - раньше после готовой сборки сразу кидало в «Видео с подложкой».",
+        "«Картинки» открывают свой редактор с панелью генерации - в нём только картинки.",
+        "На экране выбора вида и в «Готовом контенте» панели генерации больше нет.",
+      ],
+      en: [
+        'My content and the Production tab always open "What are we making?" - after a finished build they used to jump straight into Video with backing.',
+        'Images open their own editor with a generation panel - images only.',
+        'The type picker and Ready content no longer show the generation panel.',
+      ],
+    },
+  },
+  {
     version: "1.438",
     date: "2026-12-13",
     bullets: {

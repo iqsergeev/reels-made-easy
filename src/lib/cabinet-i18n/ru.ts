@@ -1421,7 +1421,7 @@ export const ru = {
     readyTab: "Готовый контент",
     sectionAria: "Раздел моего контента",
     createTitle: "Что создаём?",
-    createLead: "Выбери вид - откроется чат, где всё собирается по шагам.",
+    createLead: "Выбери вид - откроется редактор.",
     backToKinds: "Назад к выбору вида",
     statusReady: "Готово",
     kinds: {
