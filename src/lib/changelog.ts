@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.448",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["В истории обновлений запись про «Модули» теперь понятнее описывает подключение своих ключей для видео с аватаром и озвучки."],
+      en: ["In the update history, the «Modules» entry now describes connecting your own keys for avatar video and voiceover more clearly."],
+    },
+  },
+  {
     version: "1.447",
     date: "2026-12-13",
     bullets: {
@@ -29,14 +37,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-13",
     bullets: {
       ru: [
-        "«Модули»: HeyGen и ElevenLabs подключаются твоим ключом - «Добавить ключ» открывает экран подключения.",
-        "«Видео с аватаром» в модуле HeyGen: выбери аватар или своё фото, вставь текст, голос, формат, качество и субтитры.",
-        "Голоса ElevenLabs доступны в выборе голоса, готовые видео - в «Моём контенте».",
+        "«Модули»: подключи свои ключи для видео с аватаром и озвучки - «Добавить ключ» открывает экран подключения.",
+        "«Видео с аватаром»: выбери аватар или своё фото, вставь текст, голос, формат, качество и субтитры.",
+        "Твои голоса для озвучки доступны в выборе голоса, готовые видео - в «Моём контенте».",
       ],
       en: [
-        "«Modules»: HeyGen and ElevenLabs connect with your own key - «Add key» opens the connect screen.",
-        "«Avatar video» in the HeyGen module: pick an avatar or your photo, add the script, voice, format, quality and captions.",
-        "ElevenLabs voices are available in the voice picker; finished videos appear in «My content».",
+        "«Modules»: connect your own keys for avatar video and voiceover - «Add key» opens the connect screen.",
+        "«Avatar video»: pick an avatar or your photo, add the script, voice, format, quality and captions.",
+        "Your voiceover voices are available in the voice picker; finished videos appear in «My content».",
       ],
     },
   },
