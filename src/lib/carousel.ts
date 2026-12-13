@@ -1,0 +1,217 @@
+/**
+ * Карусели (1.441): дизайнерская карусель - текст на оформленных фонах, без платной генерации.
+ * Документ карусели хранится в generated_content (kind = carousel, params.carousel - JSON), миграция не нужна.
+ */
+import { sanitizeDashes } from "./hook-text";
+
+export type AlignV = "top" | "center" | "bottom";
+export type AlignH = "left" | "center" | "right";
+export type CarouselSlide = {
+  title: string;
+  subtitle: string;
+  cta: string;
+  username: string;
+  alignV: AlignV;
+  alignH: AlignH;
+  showNumber: boolean;
+};
+export type PaletteId = "night" | "ocean" | "snow" | "forest" | "graphite";
+export type FontId = "inter" | "serif" | "narrow";
+export type CarouselDoc = {
+  v: 1;
+  topic: string;
+  angle: AngleId;
+  label: string;
+  slides: CarouselSlide[];
+  caption: string;
+  palette: PaletteId;
+  font: FontId;
+};
+
+export const CAROUSEL_MODEL_ID = "carousel-designer";
+export const CAROUSEL_DAILY_CAP = 20;
+export const SLIDES_MIN = 3;
+export const SLIDES_MAX = 10;
+export const SLIDES_DEFAULT = 7;
+
+export type Palette = { bg: string; bg2: string; text: string; muted: string; accent: string; accentText: string };
+/** Без фиолетового и жёлтого. */
+export const PALETTES: Record<PaletteId, Palette> = {
+  night: { bg: "#0f1115", bg2: "#1a1d24", text: "#ffffff", muted: "#a7adb8", accent: "#34d399", accentText: "#0f1115" },
+  ocean: { bg: "#0b2540", bg2: "#123a63", text: "#ffffff", muted: "#b6c8dc", accent: "#38bdf8", accentText: "#0b2540" },
+  snow: { bg: "#f6f4ef", bg2: "#ebe7de", text: "#141414", muted: "#5b5b5b", accent: "#e4572e", accentText: "#ffffff" },
+  forest: { bg: "#0f2e24", bg2: "#174536", text: "#f2f2ee", muted: "#b9cfc4", accent: "#6ee7b7", accentText: "#0f2e24" },
+  graphite: { bg: "#1f2328", bg2: "#2b3038", text: "#ffffff", muted: "#b3b8c0", accent: "#f87171", accentText: "#1f2328" },
+};
+export const PALETTE_ORDER: PaletteId[] = ["night", "ocean", "snow", "forest", "graphite"];
+export const FONTS: Record<FontId, { family: string; weight: number }> = {
+  inter: { family: '"Inter", "Inter Fallback", Arial, sans-serif', weight: 800 },
+  serif: { family: 'Georgia, "Times New Roman", serif', weight: 700 },
+  narrow: { family: '"Arial Narrow", "Roboto Condensed", Arial, sans-serif', weight: 700 },
+};
+export const FONT_ORDER: FontId[] = ["inter", "serif", "narrow"];
+
+export const ANGLES = ["checklist", "myths", "compare", "steps", "mistakes", "story"] as const;
+export type AngleId = (typeof ANGLES)[number];
+export const ANGLE_LABELS: Record<AngleId, string> = {
+  checklist: "Чек-лист",
+  myths: "Миф или факт",
+  compare: "Сравнение",
+  steps: "Пошагово",
+  mistakes: "Ошибки",
+  story: "История",
+};
+export function isAngle(v: unknown): v is AngleId {
+  return typeof v === "string" && (ANGLES as readonly string[]).includes(v);
+}
+
+/** Следующее оформление: «Поменяй цвета и шрифт». */
+export function nextDesign(doc: Pick<CarouselDoc, "palette" | "font">): { palette: PaletteId; font: FontId } {
+  const pi = PALETTE_ORDER.indexOf(doc.palette);
+  const fi = FONT_ORDER.indexOf(doc.font);
+  return { palette: PALETTE_ORDER[(pi + 1) % PALETTE_ORDER.length]!, font: FONT_ORDER[(fi + 1) % FONT_ORDER.length]! };
+}
+
+const clip = (s: unknown, max: number) => sanitizeDashes(typeof s === "string" ? s : "").replace(/\s+\n/g, "\n").trim().slice(0, max);
+
+export function blankSlide(over: Partial<CarouselSlide> = {}): CarouselSlide {
+  return { title: "", subtitle: "", cta: "", username: "", alignV: "center", alignH: "left", showNumber: true, ...over };
+}
+
+export function normalizeSlide(raw: unknown): CarouselSlide {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  return {
+    title: clip(r["title"], 140),
+    subtitle: clip(r["subtitle"], 400),
+    cta: clip(r["cta"], 40),
+    username: clip(r["username"], 40),
+    alignV: r["alignV"] === "top" || r["alignV"] === "bottom" ? r["alignV"] : "center",
+    alignH: r["alignH"] === "center" || r["alignH"] === "right" ? r["alignH"] : "left",
+    showNumber: r["showNumber"] !== false,
+  };
+}
+
+export function normalizeDoc(raw: unknown): CarouselDoc | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const slides = Array.isArray(r["slides"]) ? r["slides"].slice(0, SLIDES_MAX).map(normalizeSlide) : [];
+  if (slides.length === 0) return null;
+  const palette = PALETTE_ORDER.includes(r["palette"] as PaletteId) ? (r["palette"] as PaletteId) : "night";
+  const font = FONT_ORDER.includes(r["font"] as FontId) ? (r["font"] as FontId) : "inter";
+  return {
+    v: 1,
+    topic: clip(r["topic"], 300),
+    angle: isAngle(r["angle"]) ? r["angle"] : "checklist",
+    label: clip(r["label"], 40),
+    slides,
+    caption: clip(r["caption"], 2200),
+    palette,
+    font,
+  };
+}
+
+/** Документ из строки generated_content.params.carousel. */
+export function parseDoc(json: unknown): CarouselDoc | null {
+  if (typeof json !== "string") return null;
+  try {
+    return normalizeDoc(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+export type CarouselAnswers = {
+  topic: string;
+  angle: AngleId;
+  slidesCount: number;
+  showUsername: boolean;
+  username: string;
+  showNumbers: boolean;
+  ctaLast: boolean;
+  notes: string;
+};
+
+export type PlanText = { label: string; slides: { title: string; subtitle: string }[]; cta: string; caption: string };
+
+/** Запасной план без модели: честные заготовки по подходу, текст правится в «Редактировать». */
+export function fallbackPlan(a: CarouselAnswers): PlanText {
+  const topic = clip(a.topic, 120) || "твоя тема";
+  const n = Math.min(SLIDES_MAX, Math.max(SLIDES_MIN, Math.round(a.slidesCount) || SLIDES_DEFAULT));
+  const body = n - 2;
+  const item = (i: number): { title: string; subtitle: string } => {
+    switch (a.angle) {
+      case "myths":
+        return { title: "Миф " + i + ": так делают все", subtitle: "Что думают про «" + topic + "» и как на самом деле. Замени на свой пример." };
+      case "compare":
+        return { title: i % 2 ? "Как делают обычно" : "Как лучше", subtitle: "Сравни подход по теме «" + topic + "»: что меняется и почему." };
+      case "steps":
+        return { title: "Шаг " + i, subtitle: "Что сделать на этом шаге по теме «" + topic + "». Одно действие - одна мысль." };
+      case "mistakes":
+        return { title: "Ошибка " + i, subtitle: "Почему так не работает и что сделать вместо этого." };
+      case "story":
+        return { title: i === 1 ? "С чего всё началось" : i === body ? "Что из этого вышло" : "Что было дальше", subtitle: "Короткий кусок истории про «" + topic + "»." };
+      default:
+        return { title: "Пункт " + i, subtitle: "Проверь это, прежде чем браться за «" + topic + "»." };
+    }
+  };
+  const covers: Record<AngleId, string> = {
+    checklist: "Чек-лист: " + topic,
+    myths: "Мифы про " + topic,
+    compare: topic + ": как лучше",
+    steps: topic + " по шагам",
+    mistakes: body + " ошибок: " + topic,
+    story: "Моя история: " + topic,
+  };
+  return {
+    label: ANGLE_LABELS[a.angle].toUpperCase(),
+    slides: [
+      { title: covers[a.angle], subtitle: "Сохрани, чтобы не потерять" },
+      ...Array.from({ length: body }, (_, i) => item(i + 1)),
+      { title: "Сохрани и попробуй", subtitle: "Напиши в комментариях, какой пункт берёшь первым." },
+    ],
+    cta: a.ctaLast ? "Сохранить" : "",
+    caption: covers[a.angle] + "\n\nЛистай карусель и сохрани, чтобы вернуться. Какой пункт откликнулся? Пиши в комментариях.",
+  };
+}
+
+/** План + ответы -> документ карусели. */
+export function docFromPlan(a: CarouselAnswers, plan: PlanText, design: { palette: PaletteId; font: FontId }): CarouselDoc {
+  const n = plan.slides.length;
+  const username = a.showUsername ? clip(a.username, 40) : "";
+  const slides = plan.slides.slice(0, SLIDES_MAX).map((s, i) =>
+    blankSlide({
+      title: clip(s.title, 140),
+      subtitle: clip(s.subtitle, 400),
+      cta: i === n - 1 && a.ctaLast ? clip(plan.cta, 40) || "Сохранить" : "",
+      username,
+      alignV: i === 0 ? "bottom" : "center",
+      showNumber: a.showNumbers,
+    }),
+  );
+  return { v: 1, topic: clip(a.topic, 300), angle: a.angle, label: clip(plan.label, 40), slides, caption: clip(plan.caption, 2200), ...design };
+}
+
+export function normalizePlan(raw: unknown, want: number): PlanText | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const slides = Array.isArray(r["slides"])
+    ? r["slides"]
+        .map((s) => {
+          const o = (s && typeof s === "object" ? s : {}) as Record<string, unknown>;
+          return { title: clip(o["title"], 140), subtitle: clip(o["subtitle"], 400) };
+        })
+        .filter((s) => s.title)
+    : [];
+  if (slides.length < Math.min(SLIDES_MIN, want)) return null;
+  return { label: clip(r["label"], 40).toUpperCase(), slides: slides.slice(0, SLIDES_MAX), cta: clip(r["cta"], 40), caption: clip(r["caption"], 2200) };
+}
+
+/** Имя файла слайда: xreels-karusel-1.jpg. */
+export function slideFileName(i: number): string {
+  return "xreels-karusel-" + (i + 1) + ".jpg";
+}
+
+/** Служебные картинки-фоны каруселей не показываем в списках (задел под фоны от нейросети). */
+export function isCarouselBackground(g: { params: Record<string, unknown> }): boolean {
+  return g.params["carousel_bg"] === true;
+}

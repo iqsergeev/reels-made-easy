@@ -85,7 +85,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id !== "production-kind-waiting");
     expect(ids).toEqual(PRODUCTION_KINDS.map((k) => "production-kind-" + k));
-    for (const k of ["expert", "neural", "carousels"] as const) {
+    for (const k of ["expert", "neural"] as const) {
       expect(screen.getByTestId("production-kind-" + k).getAttribute("data-locked")).toBe("true");
       fireEvent.click(screen.getByTestId("production-kind-" + k));
     }
@@ -94,6 +94,9 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).toHaveBeenCalledWith("backing");
     fireEvent.click(screen.getByTestId("production-kind-images"));
     expect(onPick).toHaveBeenCalledWith("images");
+    // «Карусели» открыты с 1.441: дизайнерская карусель.
+    fireEvent.click(screen.getByTestId("production-kind-carousels"));
+    expect(onPick).toHaveBeenCalledWith("carousels");
     expect(screen.getByTestId("production-kind-waiting").textContent).toBe("Ждут проверки: 2");
     expect(isProductionKindOpen("images")).toBe(true);
     // «Видео с нейросетями»: редактор готов, но закрыт флагом NEURAL_EDITOR_ENABLED
@@ -123,7 +126,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(open).toContain('go("start")');
     expect(open).not.toContain('openSection("start")');
     expect(cab).not.toContain("sessionStorage.getItem(PRODUCTION_VIEW_KEY");
-    expect(cab).toContain('useState<"grid" | "backing" | "images" | "neural">("grid")');
+    expect(cab).toContain('useState<"grid" | "backing" | "images" | "neural" | "carousels">("grid")');
     expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}');
   });
 });

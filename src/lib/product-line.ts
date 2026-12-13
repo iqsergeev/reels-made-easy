@@ -31,7 +31,7 @@ export const PRODUCT_LINE: readonly ProductLineItem[] = [
   { id: "cuts", ru: "Нарезка", en: "Cuts", soon: true },
   { id: "trend", ru: "Тренды", en: "Trends", soon: true },
   { id: "neural", ru: "Видео", en: "Video", soon: true },
-  { id: "carousels", ru: "Карусели", en: "Carousels", soon: true },
+  { id: "carousels", ru: "Карусели", en: "Carousels" },
 ];
 
 export const PRODUCT_LINE_SOON: Record<"ru" | "en", string> = { ru: "Скоро", en: "Soon" };

@@ -8,6 +8,8 @@ import { isWorkshopProductActive, type WorkshopProduct } from "@/lib/workshop-pr
 import type { ContentModelGroup } from "@/lib/content-models";
 import { ContentGenerationPanel } from "./ContentGenerationPanel";
 import { MyContentHeader, type MyContentTab } from "./MyContentTabs";
+import { CarouselEditor } from "./CarouselEditor";
+import { isCarouselBackground } from "@/lib/carousel";
 
 /** Виды во вкладке «Производство» (1.438, вариант 1). */
 export const PRODUCTION_KINDS = ["expert", "backing", "images", "neural", "carousels"] as const;
@@ -23,16 +25,19 @@ export const NEURAL_EDITOR_ENABLED = false;
 const KIND_PRODUCT: Partial<Record<ProductionKind, WorkshopProduct>> = {
   expert: "expert",
   backing: "backing",
-  carousels: "carousels",
 };
 
+/** Редактор «Карусели» (1.441): дизайнерская карусель без платной генерации. */
+export const CAROUSEL_EDITOR_ENABLED = true;
+
 /** Виды, у которых есть свой редактор с нижней панелью генерации. */
-export const EDITOR_KINDS = ["images", "neural"] as const;
+export const EDITOR_KINDS = ["images", "neural", "carousels"] as const;
 export type EditorKind = (typeof EDITOR_KINDS)[number];
-const EDITOR_GROUPS: Record<EditorKind, readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
+const EDITOR_GROUPS: Record<"images" | "neural", readonly ContentModelGroup[]> = { images: ["image"], neural: ["video"] };
 
 export function isProductionKindOpen(kind: ProductionKind): boolean {
   if (kind === "neural") return NEURAL_EDITOR_ENABLED;
+  if (kind === "carousels") return CAROUSEL_EDITOR_ENABLED;
   const product = KIND_PRODUCT[kind];
   return product ? isWorkshopProductActive(product) : true;
 }
@@ -233,7 +238,7 @@ export function ProductionStart({
       alive = false;
     };
   }, []);
-  const visible = useMemo(() => generated.filter((g) => !g.hidden), [generated]);
+  const visible = useMemo(() => generated.filter((g) => !g.hidden && !isCarouselBackground(g)), [generated]);
   return (
     <div className="w-full min-w-0" data-testid="production-tab">
       <MyContentHeader active="production" onPick={onPickTab} readyCount={readyItems + visible.length} onOpenMediaplan={onOpenMediaplan} />
@@ -270,11 +275,15 @@ export function ProductionEditor({
       alive = false;
     };
   }, []);
-  const visible = useMemo(() => generated.filter((g) => !g.hidden), [generated]);
+  const visible = useMemo(() => generated.filter((g) => !g.hidden && !isCarouselBackground(g)), [generated]);
   return (
     <div className="flex min-h-[calc(100dvh-9rem)] w-full min-w-0 flex-col max-lg:min-h-[calc(100dvh-7rem)]" data-testid={"production-editor-" + kind}>
       <ProductionFlowHeader title={t.myContent.kinds[kind].title} onBack={onBack} />
+      {kind === "carousels" ? (
+        <CarouselEditor onOpenReady={onCreated} />
+      ) : (
       <ContentGenerationPanel key={kind} groups={EDITOR_GROUPS[kind]} onCreated={onCreated} onOpenChat={onOpenChat} galleryImages={visible} />
+      )}
     </div>
   );
 }
