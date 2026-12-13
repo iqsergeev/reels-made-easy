@@ -165,9 +165,16 @@ export function kindOfModel(model: ContentModel): ContentKind {
 export const CONTENT_FILTERS = ["all", "images", "carousels", "videos", "hidden"] as const;
 export type ContentFilter = (typeof CONTENT_FILTERS)[number];
 
-export function filterModels(query: string, group: ContentModelGroup, describe: (id: string) => string) {
+/** Модели для списка: без запроса - вкладка group, с запросом - поиск по всем моделям из allowed (1.439: редактор «Картинки» ищет только среди картинок). */
+export function filterModels(
+  query: string,
+  group: ContentModelGroup,
+  describe: (id: string) => string,
+  allowed: readonly ContentModelGroup[] = ["image", "video", "avatar"],
+) {
   const q = query.trim().toLowerCase();
   return CONTENT_MODELS.filter((m) =>
-    q ? `${m.name} ${describe(m.id)}`.toLowerCase().includes(q) : m.group === group,
+    allowed.includes(m.group) &&
+    (q ? `${m.name} ${describe(m.id)}`.toLowerCase().includes(q) : m.group === group),
   );
 }

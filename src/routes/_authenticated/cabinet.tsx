@@ -227,7 +227,7 @@ import {
 } from "@/components/cabinet/keyword-bots/words-context";
 import { WorkshopDrafts } from "@/components/cabinet/WorkshopDrafts";
 import { KeepMounted } from "@/components/cabinet/KeepMounted";
-import { ProductionFlowHeader, ProductionStart, type ProductionKind } from "@/components/cabinet/ProductionStart";
+import { ProductionEditor, ProductionFlowHeader, ProductionStart, type ProductionKind } from "@/components/cabinet/ProductionStart";
 import { BuildProgressStrip } from "@/components/cabinet/BuildProgressStrip";
 import { StatsStub } from "@/components/cabinet/StatsStub";
 import { keywordBotWords } from "@/lib/keyword-bots.functions";
@@ -264,9 +264,6 @@ const LAZY_SECTIONS = [CabinetSettingsSheet, KeywordBotsScreen, AutopilotSheet, 
 function preloadCabinetSections() {
   for (const c of LAZY_SECTIONS) void c.preload();
 }
-
-/** sessionStorage: открыт ли вид «Видео с подложкой» во вкладке «Производство» (1.438). */
-const PRODUCTION_VIEW_KEY = "xreels:production-view";
 
 export const Route = createFileRoute("/_authenticated/cabinet")({
   head: () => ({
@@ -334,22 +331,9 @@ function CabinetPage() {
   const [libraryTab, setLibraryTab] = useState<LibraryTab>("ready");
   /** Вкладка готового контента, на которую ушли из «Производства» (Все, Карусели, Видео…). */
   const [contentFilter, setContentFilter] = useState<ContentFilter | undefined>(undefined);
-  /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой». Помним до закрытия вкладки. */
-  const [productionView, setProductionViewState] = useState<"grid" | "backing">(() => {
-    try {
-      return typeof window !== "undefined" && window.sessionStorage.getItem(PRODUCTION_VIEW_KEY) === "backing" ? "backing" : "grid";
-    } catch {
-      return "grid";
-    }
-  });
-  const setProductionView = (next: "grid" | "backing") => {
-    setProductionViewState(next);
-    try {
-      window.sessionStorage.setItem(PRODUCTION_VIEW_KEY, next);
-    } catch {
-      /* приватный режим */
-    }
-  };
+  /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой».
+   * Не запоминаем между заходами (1.439): «Мой контент» и пилюля «Производство» всегда открывают сетку, подложки - только карточка. */
+  const [productionView, setProductionView] = useState<"grid" | "backing" | "images" | "neural">("grid");
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
@@ -2137,7 +2121,7 @@ function CabinetPage() {
 
   /** Ссылки в ответах помощника: открыть раздел меню без перезагрузки страницы. */
   const openChatSection = (id: ChatSectionId) => {
-    if (id === "studio") openSection("start");
+    if (id === "studio") openProduction();
     else if (id === "content") {
       setLibraryTab("ready");
       go("calendar", "ready");
@@ -2265,6 +2249,11 @@ function CabinetPage() {
   /** «Производство» без выбранного вида: сетка «Что создаём?» вместо шагов (1.438). Нарезка и прочие экраны - сразу шаги. */
   const productionGrid =
     effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && productionView === "grid";
+  /** Редактор вида «Картинки» / «Видео с нейросетями» с нижней панелью генерации (1.439). */
+  const productionEditor =
+    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "images" || productionView === "neural")
+      ? productionView
+      : null;
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
   const workshopOn =
     effectiveStudioKind === "regular" &&
@@ -2612,7 +2601,8 @@ function CabinetPage() {
   const openProduction = () => {
     setContentFilter(undefined);
     setProductionView("grid");
-    openSection("start");
+    // Не openSection: с готовой партией он вёл на экран «done», а там сетка видов не показывалась (1.439).
+    go("start");
     window.scrollTo({ top: 0 });
   };
   /** Шапка «Моего контента» над производством: вкладка готового контента открывает «Мой контент» с этим фильтром. */
@@ -2759,7 +2749,7 @@ function CabinetPage() {
           и сворачивается в полосу иконок, на телефоне - шторка по кнопке в левом верхнем углу. */}
                   <CabinetSidebar
                     items={screen === "onboard" || !loaded ? [] : navItems}
-                    onBrand={loaded && screen !== "onboard" ? () => openSection("start") : undefined}
+                    onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}
                     onNewChat={
                       loaded && screen !== "onboard"
                         ? () => {
@@ -3032,18 +3022,28 @@ function CabinetPage() {
                             readyItems={approvedItems.length}
                             waiting={workshopWaitingCount}
                             onPickKind={(kind: ProductionKind) => {
-                              if (kind === "backing") {
-                                setProductionView("backing");
+                              if (kind === "backing" || kind === "images" || kind === "neural") {
+                                setProductionView(kind);
                                 window.scrollTo({ top: 0 });
                               }
                             }}
                             onPickTab={pickContentTab}
-                            onOpenChat={openChat}
                             onOpenMediaplan={() => {
                               setLibraryTab("calendar");
                               go("calendar", "calendar");
                               window.scrollTo({ top: 0 });
                             }}
+                          />
+                        ) : productionEditor ? (
+                          <ProductionEditor
+                            kind={productionEditor}
+                            onBack={() => {
+                              setProductionView("grid");
+                              window.scrollTo({ top: 0 });
+                            }}
+                            // Готовое попадает в «Готовый контент»: открываем его, там видно, что генерируется.
+                            onCreated={() => pickContentTab("all")}
+                            onOpenChat={openChat}
                           />
                         ) : (
                           <ProductionFlowHeader
@@ -3057,7 +3057,7 @@ function CabinetPage() {
                           />
                         ))}
                       {/* Шаги производства: на сетке видов скрыты (display: none), но не размонтированы - заготовки и загрузки не теряются. */}
-                      <div className={productionGrid ? "hidden" : "contents"} data-testid="production-flow">
+                      <div className={productionGrid || productionEditor ? "hidden" : "contents"} data-testid="production-flow">
                       {/* Вверху «Студии»: выбор «Включить автопилот» / «Создать видео» (направление - строкой выше). */}
                       {effectiveStudioKind === "regular" &&
                         loaded &&
@@ -3463,6 +3463,7 @@ function CabinetPage() {
                           onAddReels={() => {
                             // Пустой день в календаре → «Студия», вкладка «Ролики с заголовками» (по умолчанию).
                             changeStudioKind(DEFAULT_STUDIO_KIND);
+                            setProductionView("backing");
                             openSection("start");
                           }}
                           slots={postingSlots}
@@ -3645,12 +3646,14 @@ function CabinetPage() {
                           onToggle: autopilotPanel.onToggle,
                           onUploadMore: () => {
                             changeStudioKind(DEFAULT_STUDIO_KIND);
+                            setProductionView("backing");
                             openSection("start");
                           },
                         }}
                         onToggle={autopilotPanel.onToggle}
                         onUploadMore={() => {
                           changeStudioKind(DEFAULT_STUDIO_KIND);
+                          setProductionView("backing");
                           openSection("start");
                           setAutopilotSheet(false);
                         }}

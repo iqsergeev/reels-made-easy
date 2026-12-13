@@ -10,7 +10,6 @@ import { contentModel } from "@/lib/content-models";
 import { listGeneratedContent, setGeneratedHidden, type GeneratedItem } from "@/lib/content.functions";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid } from "./LibraryGrid";
-import { ContentGenerationPanel } from "./ContentGenerationPanel";
 import { MyContentHeader } from "./MyContentTabs";
 
 /** Соотношение сторон карточки в сетке: "4:5" -> 4/5. */
@@ -33,7 +32,6 @@ export function MyContent({
   initialReelFilter = "all",
   reelCard,
   onOpenDay,
-  onOpenChat,
   onOpenMediaplan,
   initialFilter,
   onOpenProduction,
@@ -44,7 +42,8 @@ export function MyContent({
   initialReelFilter?: LibraryFilter;
   reelCard: (item: CabinetCalendarItem) => ReactNode;
   onOpenDay: (day: string) => void;
-  onOpenChat: () => void;
+  /** Панели генерации в «Готовом контенте» больше нет (1.439), параметр оставлен для совместимости. */
+  onOpenChat?: (() => void) | undefined;
   onOpenMediaplan?: (() => void) | undefined;
   /** С какой вкладки открыть (переход из «Производства» на «Карусели» и т.п.). */
   initialFilter?: ContentFilter | undefined;
@@ -248,12 +247,6 @@ export function MyContent({
           {entries.map((e) => (e.type === "gen" ? genCard(e.item) : null))}
         </ul>
       )}
-
-      <ContentGenerationPanel
-        onCreated={(item) => setGenerated((list) => [item, ...list])}
-        onOpenChat={onOpenChat}
-        galleryImages={visibleGen}
-      />
 
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-y-auto rounded-none p-0 sm:rounded-none [&>button:last-child]:hidden" data-testid="content-detail">

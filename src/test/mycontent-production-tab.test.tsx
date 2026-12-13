@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MyContentHeader } from "@/components/cabinet/MyContentTabs";
-import { PRODUCTION_KINDS, ProductionKindsGrid, isProductionKindOpen } from "@/components/cabinet/ProductionStart";
+import { NEURAL_EDITOR_ENABLED, PRODUCTION_KINDS, ProductionKindsGrid, isProductionKindOpen } from "@/components/cabinet/ProductionStart";
 import { LangProvider } from "@/lib/i18n";
 import {
   cabinetSectionSearch,
@@ -80,7 +80,7 @@ describe("«Цех» → вкладка «Производство» в «Моё
       </LangProvider>,
     );
     expect(screen.getByText("Что создаём?")).toBeTruthy();
-    expect(screen.getByText("Выбери вид - откроется чат, где всё собирается по шагам.")).toBeTruthy();
+    expect(screen.getByText("Выбери вид - откроется редактор.")).toBeTruthy();
     const ids = Array.from(document.querySelectorAll("[data-testid^=production-kind-]"))
       .map((el) => el.getAttribute("data-testid"))
       .filter((id) => id !== "production-kind-waiting");
@@ -92,8 +92,13 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(onPick).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("production-kind-backing"));
     expect(onPick).toHaveBeenCalledWith("backing");
+    fireEvent.click(screen.getByTestId("production-kind-images"));
+    expect(onPick).toHaveBeenCalledWith("images");
     expect(screen.getByTestId("production-kind-waiting").textContent).toBe("Ждут проверки: 2");
     expect(isProductionKindOpen("images")).toBe(true);
+    // «Видео с нейросетями»: редактор готов, но закрыт флагом NEURAL_EDITOR_ENABLED
+    expect(isProductionKindOpen("neural")).toBe(NEURAL_EDITOR_ENABLED);
+    expect(NEURAL_EDITOR_ENABLED).toBe(false);
   });
 
   it("группа меню называется «Мой контент»", () => {
@@ -108,5 +113,17 @@ describe("«Цех» → вкладка «Производство» в «Моё
     expect(menu).toContain("label: t.nav.trends");
     expect(menu).toContain("label: t.nav.modules");
     expect(ru.nav.trends).toBe("В тренде");
+  });
+
+  it("клик по «Мой контент» всегда открывает сетку видов, подложки - только по карточке (1.439)", () => {
+    const cab = readFileSync("src/routes/_authenticated/cabinet.tsx", "utf8");
+    const open = cab.slice(cab.indexOf("const openProduction = () => {"), cab.indexOf("const pickContentTab"));
+    expect(open).toContain('setProductionView("grid")');
+    // не openSection: с готовой партией он вёл на экран «done», где сетки нет
+    expect(open).toContain('go("start")');
+    expect(open).not.toContain('openSection("start")');
+    expect(cab).not.toContain("sessionStorage.getItem(PRODUCTION_VIEW_KEY");
+    expect(cab).toContain('useState<"grid" | "backing" | "images" | "neural">("grid")');
+    expect(cab).toContain('onBrand={loaded && screen !== "onboard" ? () => openProduction() : undefined}');
   });
 });

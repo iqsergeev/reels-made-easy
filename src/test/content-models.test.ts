@@ -31,4 +31,12 @@ describe("«Мой контент»: каталог моделей", () => {
     expect(filterModels("", "video", d)).toHaveLength(5);
     expect(filterModels("портрет", "image", d).map((m) => m.id)).toEqual(["nano-banana-pro", "kling-avatar", "heygen-avatar"]);
   });
+
+  it("filterModels(…, groups) ищет только среди разрешённых групп (1.439)", () => {
+    const d = (id: string) => ru.myContent.modelDesc[id] ?? "";
+    expect(filterModels("портрет", "image", d, ["image"]).map((m) => m.id)).toEqual(["nano-banana-pro"]);
+    expect(filterModels("", "video", d, ["video"]).every((m) => m.group === "video")).toBe(true);
+    expect(filterModels("seedance", "video", d, ["image"])).toEqual([]);
+    expect(filterModels("avatar", "video", d, ["video"])).toEqual([]);
+  });
 });
