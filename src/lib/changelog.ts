@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.450",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "Новый чат: вместо буквы «О» в логотипе OKI теперь мордочка OKI, под ним - коротко о том, что умеет xReels. Текст OKI в чате появляется как на печатной машинке.",
+        "Под чатом на главном экране появился блок «Возможности xReels»: пролистай вниз и выбери, что делать - видео, картинки, карусели, аватар или голос.",
+        "Первый запуск OKI: при первом знакомстве OKI сам ведёт тебя по шагам в чате - подключить аккаунт, добавить соцсети, выбрать, что создать, и разобрать свой ролик.",
+      ],
+      en: [
+        "New chat: the letter «O» in the OKI logo is now the OKI face, with a short note under it about what xReels can do. OKI's chat text appears with a typewriter effect.",
+        "A «xReels capabilities» block appeared under the chat on the home screen: scroll down and pick what to do - video, images, carousels, avatar or voice.",
+        "OKI first run: when you first meet OKI, it walks you through the steps in chat - connect an account, add socials, pick what to create and review your reel.",
+      ],
+    },
+  },
+  {
     version: "1.449",
     date: "2026-12-13",
     bullets: {

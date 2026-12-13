@@ -62,6 +62,9 @@ import {
   useOkiVoiceSessionOpen,
 } from "./OkiVoiceControls";
 import { OkiFace, type OkiFaceState } from "./OkiFace";
+import { OkiTypewriter } from "./OkiTypewriter";
+import { OkiFirstRun, type FirstRunPrompt } from "./OkiFirstRun";
+import { firstRunStorageKey, isFirstRunKeyword, parseFirstRun, FIRST_RUN_RU } from "@/lib/oki-first-run";
 import { readOkiVoiceLevel } from "@/lib/oki-voice-session";
 import { OKI_NEW_CHAT_EVENT } from "./OkiVoiceBar";
 import { OKI_CHAT_VOICE_UI } from "@/lib/oki-chat-voice-ui";
@@ -96,6 +99,8 @@ import { getPayMethod } from "@/lib/lava-methods";
 import { DEMO_VIDEOS } from "@/lib/demo-limit";
 import { DiscountBadge, useDiscountActive } from "./PriceTag";
 import { PRICE_DISCOUNT, oldPrice } from "@/lib/price-discount";
+import { CapabilitiesBlock } from "./CapabilitiesBlock";
+import type { CapabilityRoute } from "@/lib/capabilities";
 import { OkiPodlozhkaFlow, type PodlozhkaApi, type PodlozhkaVideo } from "./OkiPodlozhkaFlow";
 
 
@@ -127,14 +132,17 @@ function BotBubble({
   children,
   speech,
   autoPlayToken,
+  typed,
 }: {
   children: React.ReactNode;
   speech?: string;
   autoPlayToken?: string;
+  /** Макет: новый ответ OKI печатается машинкой. */
+  typed?: boolean;
 }) {
   return (
     <div className="flex min-w-0 items-end justify-start gap-1">
-      <div className={BOT_CARD}>{children}</div>
+      <div className={BOT_CARD}>{typed ? <OkiTypewriter>{children}</OkiTypewriter> : children}</div>
       {OKI_CHAT_VOICE_UI && speech ? (
         <OkiSpeakButton text={speech} {...(autoPlayToken ? { autoPlayToken } : {})} />
       ) : null}
@@ -262,6 +270,7 @@ function resizeComposerInput(el: HTMLTextAreaElement | null, max = 128) {
 
 export function AssistantChat({
   onOpenSection,
+  onOpenCapability,
   onPickSubscription,
   onOpenCalendarDay,
   onReady,
@@ -272,6 +281,8 @@ export function AssistantChat({
   podlozhkaApi,
 }: {
   onOpenSection?: ((id: ChatSectionId) => void) | undefined;
+  /** Карточка «Возможностей» под стартовым экраном: открыть редактор вида или модуль, платную генерацию не запускает. */
+  onOpenCapability?: ((route: CapabilityRoute) => void) | undefined;
   /** «Выбрать подписку» в заглушке: экран подписки поверх чата. Нет - открывается раздел «Подписка». */
   onPickSubscription?: (() => void) | undefined;
   onOpenCalendarDay?: ((day: string | null) => void) | undefined;
@@ -299,6 +310,25 @@ export function AssistantChat({
    * иначе при открытии чат сначала показывает стартовый экран, потом верх истории и прыгает вниз (1.38x).
    */
   const [historyLoaded, setHistoryLoaded] = useState(Boolean(initialTurns));
+  const typedSeenRef = useRef<Set<string>>(new Set());
+  /** Первый запуск OKI: userId, шаг и есть ли у человека прошлые диалоги. null - ещё не решили или не показываем. */
+  const [firstRun, setFirstRun] = useState<{ userId: string; step: number } | null>(null);
+  const firstRunRef = useRef<{ userId: string; step: number } | null>(null);
+  firstRunRef.current = firstRun;
+  const saveFirstRun = (userId: string, step: number, done: boolean) => {
+    try {
+      window.localStorage.setItem(firstRunStorageKey(userId), JSON.stringify({ step, done }));
+    } catch {
+      // Нет localStorage - шаг не запомнится.
+    }
+  };
+  const setFirstRunStep = (step: number) => {
+    const cur = firstRunRef.current;
+    if (!cur) return;
+    const next = Math.max(cur.step, step);
+    saveFirstRun(cur.userId, next, next >= 5);
+    setFirstRun({ userId: cur.userId, step: next });
+  };
   /** «Новый чат»: прошлые сообщения не удаляем, просто не показываем (на этом устройстве). */
   const [sinceMark, setSince] = useState(readSince);
   /** Несколько диалогов OKI доступны: метка «Новый чат» больше не прячет историю (у каждого диалога своя). */
@@ -370,6 +400,36 @@ export function AssistantChat({
       .finally(() => {
         if (alive) setOkiReady(true);
       });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Первый запуск OKI: только если у человека ещё не было ни одного сообщения в чатах OKI и онбординг не пройден.
+  useEffect(() => {
+    if (initialTurns || lang === "en") return;
+    let alive = true;
+    void Promise.all([
+      Promise.resolve().then(() => getAuthorUnpackBrief()),
+      Promise.resolve().then(() => listOkiConversations()).catch(() => null),
+    ])
+      .then(([brief, convs]) => {
+        if (!alive || !brief?.userId) return;
+        let mem = parseFirstRun(null);
+        try {
+          mem = parseFirstRun(window.localStorage.getItem(firstRunStorageKey(brief.userId)));
+        } catch {
+          // Приватный режим.
+        }
+        if (mem.done) return;
+        const hadChats = Boolean(convs?.items?.some((c) => c.title && c.title.trim()));
+        if (mem.step === 1 && hadChats) {
+          saveFirstRun(brief.userId, 1, true);
+          return;
+        }
+        setFirstRun({ userId: brief.userId, step: mem.step });
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
@@ -619,8 +679,20 @@ export function AssistantChat({
   }, []);
   const turnsRef = useRef(0);
 
+  // Первый запуск: шаг 3 показан, человек сам написал в чат - дальше шаг 4.
+  useEffect(() => {
+    if (firstRun && firstRun.step === 3 && turns.length > 0) setFirstRunStep(4);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstRun, turns.length]);
+
   const send = (value?: string) => {
     const typed = (value ?? text).trim();
+    // Первый запуск, шаг 1: «подключить», «аккаунт», «начать» открывают экран подключения.
+    if (value === undefined && firstRunRef.current?.step === 1 && accounts.length === 0 && isFirstRunKeyword(typed)) {
+      setText("");
+      onOpenSection?.("socials");
+      return;
+    }
     const own = value === undefined ? attachments : [];
     if ((!typed && own.length === 0) || busy || unpack.busy !== null) return;
     if (value === undefined && uploadingAttachment) return;
@@ -719,12 +791,32 @@ export function AssistantChat({
   );
   const activeAccountRef = useRef<ChatAccount | null>(null);
   activeAccountRef.current = activeAccount;
+  // Первый запуск ещё на шаге 1, а в текущем чате уже есть переписка: человек не новый, онбординг не нужен.
+  useEffect(() => {
+    if (firstRun && firstRun.step === 1 && historyLoaded && turns.length > 0) {
+      saveFirstRun(firstRun.userId, 1, true);
+      setFirstRun(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstRun, historyLoaded, turns.length]);
+  // Первый запуск, шаг 1: аккаунт подключили - переходим к шагу 2.
+  useEffect(() => {
+    if (firstRun && firstRun.step === 1 && accounts.length > 0) setFirstRunStep(2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstRun, accounts.length]);
   const selectAccount = (id: string | null) => {
     setAccountChoice(id);
     saveChatAccountChoice(id);
   };
 
   const empty = historyLoaded && turns.length === 0 && !unpack.active;
+  // Макет: ответы на вопросы, заданные в этой сессии, печатаются машинкой; история из памяти - сразу целиком.
+  const typedIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const t of turns) if (t.pending || typedSeenRef.current.has(t.id)) ids.add(t.id);
+    ids.forEach((id) => typedSeenRef.current.add(id));
+    return ids;
+  }, [turns]);
   /** Лента ещё грузится: пустая поверхность без стартового экрана и поля, чтобы не было промежуточных кадров. */
   const booting = !historyLoaded && !unpack.active;
   const okiVoiceOpen = useOkiVoiceSessionOpen();
@@ -1098,22 +1190,40 @@ export function AssistantChat({
                 className="mx-auto flex w-full min-w-0 max-w-[760px] flex-col items-center gap-5 py-8 text-center sm:py-10"
               >
                 {/* Живое лицо OKI над заголовком: фиксированный размер, вокруг ничего не сдвигается. */}
-                <OkiFace
-                  state={pillState}
-                  size={56}
-                  testId="assistant-start-face"
-                  pulse="live"
-                  levelSource={readOkiVoiceLevel}
-                  className="-mb-1"
-                />
-                <h1 className="font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]">
-                  {S.title}
+                {/* Макет: мордочка OKI вместо буквы «O» - «[морда]KI». Отдельного лица над заголовком больше нет. */}
+                <h1
+                  aria-label={S.title}
+                  data-testid="assistant-start-logo"
+                  className="inline-flex items-end justify-center font-display text-[44px] font-bold leading-none tracking-tight sm:text-[56px]"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="relative mr-[0.04em] inline-block shrink-0"
+                    style={{ width: "0.72em", height: "0.72em", marginBottom: "0.005em" }}
+                  >
+                    <OkiFace
+                      state={pillState}
+                      fluid
+                      testId="assistant-start-face"
+                      pulse="live"
+                      levelSource={readOkiVoiceLevel}
+                      className="absolute inset-0"
+                    />
+                  </span>
+                  <span aria-hidden="true">{S.title.slice(1)}</span>
                 </h1>
                 <p
                   className="max-w-[560px] text-balance text-[16px] leading-snug text-muted-foreground"
                   data-testid="assistant-start-subtitle"
                 >
                   {S.subtitle}
+                </p>
+                {/* Макет: короткое УТП системы от лица OKI, печатается машинкой. */}
+                <p
+                  className="-mt-2 max-w-[560px] text-balance text-[15px] leading-snug text-muted-foreground sm:text-[17px]"
+                  data-testid="assistant-start-utp"
+                >
+                  <OkiTypewriter delay={250}>{S.utp}</OkiTypewriter>
                 </p>
                 {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
                     Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
@@ -1232,10 +1342,43 @@ export function AssistantChat({
               </section>
             </div>
           )}
+          {/* Первый запуск OKI: шаги текстом в ленте, под стартовым экраном и перед «Возможностями». */}
+        {!booting && lang !== "en" && firstRun && !unpack.active && (
+          <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-2">
+            <OkiFirstRun
+              step={firstRun.step === 1 && accounts.length > 0 ? 2 : firstRun.step}
+              onConnect={() => onOpenSection?.("socials")}
+              onStep={setFirstRunStep}
+              onCapability={(route) => {
+                if (route.type === "section") onOpenSection?.(route.id);
+                else onOpenCapability?.(route);
+              }}
+              onPrompt={(key: FirstRunPrompt) => send(FIRST_RUN_RU.prompts[key])}
+              onUpload={() => {
+                const input = document.querySelector<HTMLInputElement>('[data-testid="chat-attach-input-video"]');
+                if (input) input.click();
+                else send(FIRST_RUN_RU.prompts.upload);
+              }}
+            />
+          </div>
+          )}
+          {/* «Возможности xReels»: под стартовым экраном, в той же прокрутке - чат уходит вверх, когда листаешь вниз. Только на русском: английских текстов пока нет. */}
+          {empty && !booting && lang !== "en" && (
+            <CapabilitiesBlock
+              onOpen={(route) => {
+                if (route.type === "oki") {
+                  const feed = feedRef.current;
+                  feed?.scrollTo({ top: 0, behavior: "smooth" });
+                  feed?.querySelector<HTMLTextAreaElement>('[data-testid="assistant-input"]')?.focus({ preventScroll: true });
+                } else if (route.type === "section") onOpenSection?.(route.id);
+                else onOpenCapability?.(route);
+              }}
+            />
+          )}
           <div
             className={cn("mx-auto w-full min-w-0 max-w-[640px] space-y-4", empty && "px-4 pt-6")}
           >
-            {oki && oki.welcome && !unpack.active && (
+            {oki && oki.welcome && !unpack.active && !firstRun && (
               <OkiWelcome
                 userId={oki.userId}
                 variant="chat"
@@ -1243,7 +1386,7 @@ export function AssistantChat({
                 onHide={() => setOki(null)}
               />
             )}
-            {oki && !oki.welcome && !unpack.active && (
+            {oki && !oki.welcome && !unpack.active && !firstRun && (
               <div className="space-y-2" data-testid="assistant-oki">
                 <div className="flex min-w-0 items-end gap-2">
                   <OkiFace state="idle" size={32} label="OKI" />
@@ -1273,8 +1416,8 @@ export function AssistantChat({
               </div>
             )}
             {/* Одно приветствие: пока говорит OKI, общего «Я помощник xReels» нет. */}
-            {!oki && !empty && !(unpack.active && turns.length === 0) && (
-              <BotBubble speech={A.greeting}>
+            {!oki && !empty && !(unpack.active && turns.length === 0) && !firstRun && (
+              <BotBubble speech={A.greeting} typed>
                 <span data-testid="assistant-greeting">
                   <ChatSectionText text={A.greeting} onOpen={onOpenSection} />
                 </span>
@@ -1305,6 +1448,7 @@ export function AssistantChat({
                           turn.answer.kind === "cards" ? turn.answer.summary : turn.answer.text
                         }
                         autoPlayToken={turn.id}
+                        typed={typedIds.has(turn.id)}
                       >
                         <ChatSectionText
                           text={
