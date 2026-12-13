@@ -17,6 +17,14 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.445",
+    date: "2026-12-13",
+    bullets: {
+      ru: ["«Картинки»: подсказка в поле ввода короче и помещается в одну строку на iPhone."],
+      en: ["«Images»: the input hint is shorter and fits on one line on iPhone."],
+    },
+  },
+  {
     version: "1.444",
     date: "2026-12-13",
     bullets: {
