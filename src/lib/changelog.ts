@@ -21,12 +21,12 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: "2026-12-13",
     bullets: {
       ru: [
-        "«Видео с нейросетями» открыто: опиши идею - пришлю карточку с подробным промптом, моделью и ценой.",
+        "«Видео с нейросетями» открыто: опиши идею - пришлю карточку с подробным описанием сцены и ценой.",
         "В карточке - стартовый и конечный кадр, картинки, видео и аудио-референсы, длительность ползунком, формат, качество и звук.",
         "Пока видео снимается, видна заглушка, готовое появляется в ленте с плеером и сохраняется в «Готовый контент».",
       ],
       en: [
-        "AI video is open: describe an idea and get a card with a detailed prompt, model and price.",
+        "AI video is open: describe an idea and get a card with a detailed scene description and price.",
         "The card has start and end frames, image, video and audio references, a duration slider, format, quality and sound.",
         "A placeholder shows while the video renders; the result appears with a player and is saved to your ready content.",
       ],
