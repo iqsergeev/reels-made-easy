@@ -1119,6 +1119,22 @@ export function AssistantChat({
                 >
                   {S.subtitle}
                 </p>
+                {/* Пустой чат: как только человек начал печатать (в поле есть текст), под подзаголовком появляется приветствие-подсказка.
+                    Поле остаётся по центру, блок ничего не перекрывает. Стерли текст - подсказка пропадает. */}
+                {text.trim() && (
+                  <div
+                    className="flex w-full min-w-0 flex-col items-center gap-1 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+                    data-testid="assistant-typing-hint"
+                    role="status"
+                  >
+                    <p className="max-w-[560px] text-balance text-[20px] font-semibold leading-tight text-foreground sm:text-[24px]">
+                      {S.typingHintTitle}
+                    </p>
+                    <p className="max-w-[560px] text-balance text-[14px] leading-snug text-muted-foreground sm:text-[15px]">
+                      {S.typingHintText}
+                    </p>
+                  </div>
+                )}
                 <div className="relative flex w-full min-w-0 flex-col items-center">
                   <div className="relative z-10 w-full min-w-0">{composer(true)}</div>
                   <McpStatusBadge

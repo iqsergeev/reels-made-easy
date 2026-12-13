@@ -636,6 +636,8 @@ export const en: CabinetDict = {
     start: {
       title: "OKI",
       subtitle: "content assistant",
+      typingHintTitle: "Hi! What shall we make today?",
+      typingHintText: "Finish your thought and press Send - I can help with an idea, a script or a reel.",
       examples: [
         "Build 5 reels with catchy hooks from my videos",
         "Which videos work as backings for reels?",
