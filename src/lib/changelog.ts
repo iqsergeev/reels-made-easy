@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.451",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "Новый чат: мордочка OKI и буквы «KI» в логотипе стоят в один ровный ряд.",
+        "Новый чат: текст о возможностях xReels под логотипом OKI показывается сразу целиком, подпись под логотипом убрана.",
+      ],
+      en: [
+        "New chat: the OKI face and the letters «KI» in the logo now sit in one even row.",
+        "New chat: the text about xReels capabilities under the OKI logo appears at once in full, and the caption under the logo is gone.",
+      ],
+    },
+  },
+  {
     version: "1.450",
     date: "2026-12-13",
     bullets: {
