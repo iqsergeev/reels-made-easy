@@ -7,6 +7,7 @@ export function HookModeSwitch({
   value,
   onChange,
   scenarioLocked = false,
+  onLockedScenario,
   disabled = false,
   labels = { simple: "Простой", scenario: "Сценарный", aria: "Тип хука" },
   testId = "hook-mode-switch",
@@ -14,6 +15,8 @@ export function HookModeSwitch({
   value: HookMode;
   onChange: (mode: HookMode) => void;
   scenarioLocked?: boolean;
+  /** Закрытый «Сценарный» можно нажать: вместо переключения - подсказка, что нужно (окно про «Память»). */
+  onLockedScenario?: (() => void) | undefined;
   disabled?: boolean;
   labels?: { simple: string; scenario: string; aria: string };
   testId?: string;
@@ -38,10 +41,18 @@ export function HookModeSwitch({
             type="button"
             role="radio"
             aria-checked={on}
-            disabled={disabled || o.locked}
-            onClick={() => !on && onChange(o.id)}
+            disabled={disabled || (o.locked && !onLockedScenario)}
+            aria-haspopup={o.locked && onLockedScenario ? "dialog" : undefined}
+            onClick={() => {
+              if (o.locked) {
+                onLockedScenario?.();
+                return;
+              }
+              if (!on) onChange(o.id);
+            }}
             className={cn(
               "flex h-10 min-w-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-semibold transition-colors disabled:opacity-50",
+              o.locked && onLockedScenario && "opacity-70 hover:opacity-100",
               on ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
             data-testid={`${testId}-${o.id}`}

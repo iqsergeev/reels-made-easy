@@ -1,5 +1,11 @@
 import { isPlanLimitError } from "@/lib/plan-limit";
-import { PlanErrorNote } from "./PlanLimitCard";
+import { PlanLimitDialog } from "./PlanLimitCard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -8,6 +14,7 @@ import {
   Film,
   FileText,
   Hammer,
+  Lock,
   LoaderCircle,
   RefreshCw,
   Sparkles,
@@ -205,6 +212,8 @@ export function WorkshopDrafts({
   /** Профиль из экспресс-распаковки - черновик: сценарии идут с припиской про нишу. */
   const [scenarioDraft, setScenarioDraft] = useState(false);
   const [scenarioKit, setScenarioKit] = useState(false);
+  /** Окно «Сценарные ролики - после «Памяти»»: открывается нажатием на закрытый «Сценарный» с замочком. */
+  const [scenarioLockOpen, setScenarioLockOpen] = useState(false);
   /** Варианты хуков на отмеченные подложки: после «Сгенерировать хуки», до сборки. */
   const [hookChoices, setHookChoices] = useState<HookChoice[] | null>(null);
   /** Вид текста на ролике (фон и выравнивание) - свой для простого и сценарного режима; нет - прежний вид. */
@@ -828,6 +837,7 @@ export function WorkshopDrafts({
                 scenarioLocked={!scenarioAvailable}
                 labels={{ simple: f.modeSimple, scenario: f.modeScenario, aria: f.typeAria }}
                 onChange={(mode) => toggleScenario(mode === "scenario")}
+                onLockedScenario={() => setScenarioLockOpen(true)}
                 testId="workshop-hook-mode"
               />
               <p className="min-w-0 text-xs text-muted-foreground" data-testid="workshop-hook-mode-hint">
@@ -875,47 +885,27 @@ export function WorkshopDrafts({
               ) : null}
             </div>
           )}
-          {!scenarioUnpacked && (
+          {!scenarioUnpacked && scenarioUnbound && (
             <div
               className="mt-2 flex min-w-0 flex-col gap-2"
               data-testid="workshop-scenario-unpack"
             >
-              {scenarioUnbound ? (
-                <p
-                  className="min-w-0 text-xs text-muted-foreground"
-                  data-testid="workshop-scenario-unbound-note"
+              <p
+                className="min-w-0 text-xs text-muted-foreground"
+                data-testid="workshop-scenario-unbound-note"
+              >
+                {f.typeScenarioUnbound}
+              </p>
+              {onOpenUnpack ? (
+                <button
+                  type="button"
+                  className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
+                  onClick={onOpenUnpack}
+                  data-testid="workshop-open-unpack"
                 >
-                  {f.typeScenarioUnbound}
-                </p>
-              ) : (
-                <p className="min-w-0 text-xs text-muted-foreground">{f.typeScenarioNeedUnpack}</p>
-              )}
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
-                {onOpenUnpack ? (
-                  <button
-                    type="button"
-                    className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
-                    onClick={onOpenUnpack}
-                    data-testid="workshop-open-unpack"
-                  >
-                    {f.toUnpack}
-                  </button>
-                ) : null}
-                {!scenarioUnbound ? (
-                  <button
-                    type="button"
-                    className="shrink-0 text-left text-xs font-semibold text-brand underline-offset-4 hover:underline"
-                    onClick={() => {
-                      writeScenarioUnbound(true);
-                      setScenarioUnbound(true);
-                      setScenarioAvailable(true);
-                    }}
-                    data-testid="workshop-assemble-unbound"
-                  >
-                    {f.assembleUnbound}
-                  </button>
-                ) : null}
-              </div>
+                  {f.toUnpack}
+                </button>
+              ) : null}
             </div>
           )}
             </div>
@@ -955,20 +945,10 @@ export function WorkshopDrafts({
               {makeError}
             </p>
           )}
-          {!sheetOpen && error && (needPlan || isPlanLimitError(error)) ? (
-            <PlanErrorNote
-              error={error}
-              force={needPlan}
-              className="mt-2"
-              onOpenPlan={onOpenPlan}
-            />
-          ) : (
-            !sheetOpen &&
-            error && (
-              <p role="alert" className="mt-2 min-w-0 text-sm text-destructive">
-                {error}
-              </p>
-            )
+          {!sheetOpen && error && !(needPlan || isPlanLimitError(error)) && (
+            <p role="alert" className="mt-2 min-w-0 text-sm text-destructive">
+              {error}
+            </p>
           )}
           {!sheetOpen && queuedNote > 0 && !error && (
             <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
@@ -1011,28 +991,12 @@ export function WorkshopDrafts({
                 {f.reviewNote(reviewNote)}
               </p>
             )}
-            {error && (
-              <div className="mb-3 min-w-0" data-testid="workshop-drafts-error">
-                {needPlan || isPlanLimitError(error) ? (
-                  <PlanErrorNote
-                    error={error}
-                    force={needPlan}
-                    className="mt-0"
-                    onOpenPlan={
-                      onOpenPlan
-                        ? () => {
-                            setDraftsOpen(false);
-                            onOpenPlan();
-                          }
-                        : undefined
-                    }
-                  />
-                ) : (
+            {error && !(needPlan || isPlanLimitError(error)) && (
+                <div className="mb-3 min-w-0" data-testid="workshop-drafts-error">
                   <p role="alert" className="min-w-0 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
                     {error}
                   </p>
-                )}
-              </div>
+                </div>
             )}
             {!error && queuedNote > 0 && (
               <p
@@ -1198,6 +1162,68 @@ export function WorkshopDrafts({
           </div>
         </div>
       )}
+
+      {/* Отказ по подписке - окном поверх экрана, а не карточкой внутри «Собери». */}
+      <PlanLimitDialog
+        error={needPlan && !error ? t.planLimit.leadPlan : error}
+        force={needPlan}
+        onOpenPlan={
+          onOpenPlan
+            ? () => {
+                setDraftsOpen(false);
+                onOpenPlan();
+              }
+            : () => setDraftsOpen(false)
+        }
+      />
+
+      {/* Закрытый «Сценарный» с замочком: понятно, что для сценарных роликов нужна «Память». */}
+      <Dialog open={scenarioLockOpen} onOpenChange={setScenarioLockOpen}>
+        <DialogContent
+          className="max-h-[90dvh] w-[min(92vw,420px)] max-w-none overflow-y-auto rounded-2xl p-5 pt-10"
+          data-testid="workshop-scenario-lock-dialog"
+        >
+          <DialogTitle className="flex min-w-0 items-center gap-2 pr-6 text-base font-semibold leading-snug">
+            <Lock className="size-4 shrink-0" aria-hidden="true" />
+            {f.scenarioLockTitle}
+          </DialogTitle>
+          <DialogDescription className="min-w-0 text-sm leading-snug" data-testid="workshop-scenario-unpack">
+            {f.scenarioLockText}
+          </DialogDescription>
+          <div className="flex min-w-0 flex-col gap-2">
+            {onOpenUnpack ? (
+              <Button
+                type="button"
+                variant="hero"
+                className="h-12 w-full min-w-0 whitespace-normal"
+                onClick={() => {
+                  setScenarioLockOpen(false);
+                  onOpenUnpack();
+                }}
+                data-testid="workshop-open-unpack"
+              >
+                {f.toUnpack}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 w-full min-w-0 whitespace-normal"
+              onClick={() => {
+                writeScenarioUnbound(true);
+                setScenarioUnbound(true);
+                setScenarioAvailable(true);
+                setScenarioOn(true);
+                setScenarioLockOpen(false);
+                void saveScenario({ data: { enabled: true } }).catch(() => undefined);
+              }}
+              data-testid="workshop-assemble-unbound"
+            >
+              {f.assembleUnbound}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

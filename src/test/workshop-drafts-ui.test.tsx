@@ -371,7 +371,11 @@ describe("WorkshopDrafts", () => {
     );
     await openDrafts();
     fireEvent.click(await screen.findByTestId("workshop-build-all"));
-    expect(await screen.findByTestId("plan-limit-card")).toBeTruthy();
+    // Карточка подписки - окном поверх экрана, а не внутри «Собери».
+    const planDialog = await screen.findByTestId("plan-limit-dialog");
+    expect(planDialog.textContent).toContain("сначала оформи подписку");
+    expect(screen.getByTestId("plan-limit-card")).toBeTruthy();
+    expect(screen.getByTestId("workshop-step-2").querySelector('[data-testid="plan-limit"]')).toBeNull();
     fireEvent.click(screen.getByTestId("plan-limit-pay"));
     expect(onOpenPlan).toHaveBeenCalled();
     // Панель черновиков закрывается, чтобы не перекрывать оплату; сам черновик остаётся.
@@ -384,11 +388,21 @@ describe("WorkshopDrafts", () => {
     const onOpenUnpack = vi.fn();
     wrap(vi.fn(), vi.fn(), undefined, [backing], vi.fn(), { onOpenUnpack });
     const locked = await screen.findByTestId("workshop-hook-mode-scenario");
-    expect((locked as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Сначала пройди «Память»");
-    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("Память");
+    // Закрытый «Сценарный» с замочком можно нажать: открывается окно-подсказка про «Память».
+    expect((locked as HTMLButtonElement).disabled).toBe(false);
+    expect(locked.querySelector("svg")).toBeTruthy();
+    // Мелкой подсказки под «Простым» больше нет.
+    expect(screen.queryByTestId("workshop-scenario-unpack")).toBeNull();
+    expect(screen.queryByText(/твоё направление/)).toBeNull();
+    fireEvent.click(locked);
+    const lockDialog = await screen.findByTestId("workshop-scenario-lock-dialog");
+    expect(lockDialog.textContent).toContain("Сценарные ролики - после «Памяти»");
+    expect(screen.getByTestId("workshop-scenario-unpack").textContent).toContain("твою нишу");
+    expect(screen.getByTestId("workshop-assemble-unbound")).toBeTruthy();
+    expect(lockDialog.textContent).not.toMatch(/[–—]/);
     fireEvent.click(screen.getByTestId("workshop-open-unpack"));
     expect(onOpenUnpack).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByTestId("workshop-scenario-lock-dialog")).toBeNull());
     cleanup();
 
     api.getWorkshopScenario.mockImplementation(async () => ({
@@ -645,7 +659,9 @@ describe("WorkshopDrafts", () => {
     const reasons = await screen.findAllByTestId("workshop-build-reason");
     expect(reasons[0]!.textContent).toContain("На эту подложку уже был ролик");
     expect(reasons[0]!.getAttribute("role")).toBe("alert");
-    expect(screen.getByTestId("workshop-drafts-error")).toBeTruthy();
+    // Отказ по подписке - окно с карточкой подписки, в панели его больше нет.
+    expect(screen.queryByTestId("workshop-drafts-error")).toBeNull();
+    expect(await screen.findByTestId("plan-limit-dialog")).toBeTruthy();
     expect(warn.mock.calls.some((c) => String(c[0]).includes("[workshop-build]"))).toBe(true);
     warn.mockRestore();
   });

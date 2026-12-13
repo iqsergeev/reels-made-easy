@@ -1933,6 +1933,7 @@ export const en: CabinetDict = {
     leadHook: "On the free plan each clip gets one headline or one scenario reel.",
     leadExpress: "On the free plan quick memory is up to five questions.",
     leadSub: "A subscription unlocks all of this:",
+    dialogTitle: "To build the reel, subscribe first",
     title: "xReels subscription",
     perMonth: (price: string) => `${price} a month`,
     items: (n: number) => [
@@ -2234,6 +2235,9 @@ export const en: CabinetDict = {
     typeScenarioHint: "A three-paragraph story on the video, the payoff in the caption",
     typeScenarioNeedUnpack:
       "Go through Memory first - then the story texts will match your direction.",
+    scenarioLockTitle: "Story reels open after Memory",
+    scenarioLockText:
+      "To build story reels, go through Memory first - then the texts will match your niche. Or build them now without tying them to your niche.",
     typeScenarioLater: "Story reels can't be built just yet. Try again a bit later.",
     toUnpack: "Go to Memory",
     typeScenarioUnbound:

@@ -1,4 +1,6 @@
-import { CalendarClock, Clapperboard, ScanSearch } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarClock, Clapperboard, Lock, ScanSearch } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/cabinet-i18n";
 import { useLang } from "@/lib/i18n";
@@ -75,6 +77,53 @@ export function PlanLimitCard({
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * Та же карточка подписки, но окном поверх экрана: открывается, когда без подписки сборка упёрлась в лимит,
+ * чтобы было понятно - перед сборкой нужно оформить подписку. В карточке «Собери» больше не висит.
+ */
+export function PlanLimitDialog({
+  error,
+  force,
+  onOpenPlan,
+}: {
+  error: string | null | undefined;
+  /** Сервер прямо сказал «нужна оплата» (paymentRequired). */
+  force?: boolean;
+  onOpenPlan?: (() => void) | undefined;
+}) {
+  const t = useT();
+  const reason = error ? (planLimitReason(error) ?? (force ? "plan" : null)) : null;
+  const [open, setOpen] = useState(false);
+  // Новый отказ снова открывает окно: перед каждым запросом сборки ошибка сбрасывается, поэтому повторный отказ - новое значение.
+  useEffect(() => {
+    setOpen(Boolean(reason));
+  }, [reason, error]);
+  if (!error) return null;
+  // Обычная ошибка - не окно подписки: её по-прежнему показывает сам экран.
+  if (!reason) return null;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent
+        className="max-h-[90dvh] w-[min(92vw,440px)] max-w-none overflow-y-auto rounded-2xl p-4 pt-10 sm:p-5 sm:pt-10"
+        data-testid="plan-limit-dialog"
+      >
+        <DialogTitle className="flex min-w-0 items-center gap-2 pr-6 text-base font-semibold leading-snug">
+          <Lock className="size-4 shrink-0" aria-hidden="true" />
+          {t.planLimit.dialogTitle}
+        </DialogTitle>
+        <PlanLimitCard
+          reason={reason}
+          onOpenPlan={() => {
+            setOpen(false);
+            if (onOpenPlan) onOpenPlan();
+            else void requestOpenPlan();
+          }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }
 

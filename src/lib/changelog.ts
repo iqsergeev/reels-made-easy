@@ -17,6 +17,20 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.436",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Цех»: закрытый «Сценарный» с замочком открывает окно-подсказку - для сценарных роликов нужна «Память». Мелкая подсказка под «Простым» убрана.",
+        "«Цех»: если без подписки сборка упёрлась в лимит, подписка предлагается окном поверх экрана, а не карточкой внутри «Собери».",
+      ],
+      en: [
+        "Workshop: the locked Story reels option with a lock opens a hint - story reels need Memory. The small hint under Simple is gone.",
+        "Workshop: when building without a subscription hits the limit, the subscription is offered in a window over the screen instead of a card inside Build.",
+      ],
+    },
+  },
+  {
     version: "1.435",
     date: "2026-12-13",
     bullets: {
