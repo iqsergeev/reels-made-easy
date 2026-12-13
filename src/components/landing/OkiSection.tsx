@@ -1,7 +1,6 @@
 import { OkiLandingFace } from "./OkiLandingFace";
 import { useContent } from "@/lib/landing-content";
 
-
 /**
  * Блок про OKI на главной: помощник во всех разделах, голос в «Чате» и «Распаковке»,
  * мягкие подсказки. Вместо статичной картинки - живое лицо OKI (то же, что в чате):

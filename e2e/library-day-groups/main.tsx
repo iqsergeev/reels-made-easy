@@ -76,7 +76,6 @@ function Harness() {
             views={new Map()}
             reelCard={() => null}
             onOpenDay={() => {}}
-            onCreate={() => {}}
           />
         </div>
       </div>

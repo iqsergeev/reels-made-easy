@@ -102,22 +102,30 @@ describe("«Библиотека»", () => {
     expect(tabs[0]?.textContent).toBe("Все1 в плане");
   });
 
-  it("пустые «Готовые ролики» зовут собрать ролики", () => {
-    const onCreate = vi.fn();
+  it("пустой «Мой контент» без плашек «Пока нет подтверждённых роликов» и «Тут пока пусто»", async () => {
     render(
       <LangProvider initialLang="ru" initialSource="saved">
         <AutopostCalendar
           items={[]}
           autopostActive={false}
           onOpenProfile={() => {}}
-          onCreate={onCreate}
+          onCreate={() => {}}
           now={now}
         />
       </LangProvider>,
     );
-    expect(screen.getByText(ru.library.readyEmpty)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: ru.calendar.emptyAction }));
-    expect(onCreate).toHaveBeenCalled();
+    expect(await screen.findByTestId("my-content")).toBeInTheDocument();
+    expect(screen.queryByTestId("library-empty")).toBeNull();
+    expect(screen.queryByText(/Пока нет подтверждённых роликов/)).toBeNull();
+    expect(screen.queryByRole("button", { name: ru.calendar.emptyAction })).toBeNull();
+    for (const tab of [ru.myContent.filters.images, ru.myContent.filters.carousels]) {
+      fireEvent.click(screen.getByRole("tab", { name: new RegExp(tab) }));
+      expect(screen.queryByTestId("content-empty")).toBeNull();
+      expect(screen.queryByText(/Тут пока пусто/)).toBeNull();
+    }
+    // В «Скрытых» подсказка «Скрытого контента нет.» остаётся.
+    fireEvent.click(screen.getByRole("tab", { name: new RegExp(ru.myContent.filters.hidden) }));
+    expect(await screen.findByText(ru.myContent.emptyHidden)).toBeInTheDocument();
   });
 
   it("вышедшие ролики - в фильтре «Вышли», с датой выхода; старый адрес архива открывает этот фильтр", () => {
