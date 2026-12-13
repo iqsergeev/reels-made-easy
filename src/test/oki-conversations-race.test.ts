@@ -50,7 +50,7 @@ class Q {
     const rows = tables[this.table]!;
     const hit = (r: Row) => this.filters.every(([k, v]) => r[k] === v);
     if (this.op === "insert") {
-      const row = { id: "c" + ++seq, updated_at: new Date(1e12 + seq).toISOString(), ...this.payload };
+      const row: Row = { id: "c" + ++seq, updated_at: new Date(1e12 + seq).toISOString(), ...this.payload };
       if (this.table === "oki_conversations" && row["is_default"] && rows.some((r) => r["user_id"] === row["user_id"] && r["is_default"]))
         return { data: null, error: { message: "duplicate key value violates unique constraint" } };
       rows.push(row);
