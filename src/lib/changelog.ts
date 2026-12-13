@@ -17,6 +17,18 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.440",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "OKI: на телефоне длинные примеры запросов в пустом поле чата переносятся на следующую строку, а не обрезаются.",
+      ],
+      en: [
+        "OKI: on a phone, long example prompts in the empty chat field wrap to the next line instead of being cut off.",
+      ],
+    },
+  },
+  {
     version: "1.439",
     date: "2026-12-13",
     bullets: {

@@ -958,7 +958,8 @@ export function AssistantChat({
             <span
               aria-hidden="true"
               data-testid="assistant-typing"
-              className="pointer-events-none absolute inset-x-3 top-2 block overflow-hidden text-ellipsis whitespace-nowrap text-left text-[16px] leading-normal text-muted-foreground"
+              // Узкий экран: длинная фраза переносится на следующую строку, а не обрезается (поле в две строки).
+              className="pointer-events-none absolute inset-x-3 top-2 block whitespace-normal break-words text-left text-[16px] leading-normal text-muted-foreground"
             >
               {typed}
               <span className="ml-px inline-block w-px animate-pulse bg-muted-foreground align-middle">
