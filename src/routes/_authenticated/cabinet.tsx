@@ -333,7 +333,7 @@ function CabinetPage() {
   const [contentFilter, setContentFilter] = useState<ContentFilter | undefined>(undefined);
   /** «Производство» (1.438): сетка видов «Что создаём?» или открытый вид «Видео с подложкой».
    * Не запоминаем между заходами (1.439): «Мой контент» и пилюля «Производство» всегда открывают сетку, подложки - только карточка. */
-  const [productionView, setProductionView] = useState<"grid" | "backing" | "images" | "neural">("grid");
+  const [productionView, setProductionView] = useState<"grid" | "backing" | "images" | "neural" | "carousels">("grid");
   /** Ролики, которые собираются прямо в чате (1.62). */
   const [chatJobs, setChatJobs] = useState<ChatJob[]>([]);
   const chatJobsLoaded = useRef(false);
@@ -2251,7 +2251,7 @@ function CabinetPage() {
     effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && productionView === "grid";
   /** Редактор вида «Картинки» / «Видео с нейросетями» с нижней панелью генерации (1.439). */
   const productionEditor =
-    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "images" || productionView === "neural")
+    effectiveStudioKind === "regular" && loaded && !cabinetClosed && screen === "start" && (productionView === "images" || productionView === "neural" || productionView === "carousels")
       ? productionView
       : null;
   // И на «start», и на «done» (после сборки «Цех» открывается экраном «done»).
@@ -3022,7 +3022,7 @@ function CabinetPage() {
                             readyItems={approvedItems.length}
                             waiting={workshopWaitingCount}
                             onPickKind={(kind: ProductionKind) => {
-                              if (kind === "backing" || kind === "images" || kind === "neural") {
+                              if (kind === "backing" || kind === "images" || kind === "neural" || kind === "carousels") {
                                 setProductionView(kind);
                                 window.scrollTo({ top: 0 });
                               }

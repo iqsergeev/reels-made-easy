@@ -23,7 +23,7 @@ describe("product line ticker", () => {
   });
 
   it("marks only items the UI keeps under «Скоро»", () => {
-    expect(PRODUCT_LINE.filter((i) => i.soon).map((i) => i.id)).toEqual(["expert", "cuts", "trend", "neural", "carousels"]);
+    expect(PRODUCT_LINE.filter((i) => i.soon).map((i) => i.id)).toEqual(["expert", "cuts", "trend", "neural"]);
   });
 
   it("stops and scrolls inside itself when motion is reduced", () => {

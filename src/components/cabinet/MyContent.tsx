@@ -7,10 +7,13 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/lib/cabinet-i18n";
 import type { CabinetCalendarItem } from "@/lib/cabinet.functions";
 import { contentModel } from "@/lib/content-models";
-import { listGeneratedContent, setGeneratedHidden, type GeneratedItem } from "@/lib/content.functions";
+import { listGeneratedContent, setGeneratedHidden, updateCarousel, type GeneratedItem } from "@/lib/content.functions";
 import type { LibraryFilter } from "@/lib/mediaplan";
 import { LibraryGrid } from "./LibraryGrid";
 import { MyContentHeader } from "./MyContentTabs";
+import { isCarouselBackground, parseDoc, type CarouselDoc } from "@/lib/carousel";
+
+import { CarouselViewer, SlideCanvas, SlideEditDialog, runExport } from "./CarouselParts";
 
 /** Соотношение сторон карточки в сетке: "4:5" -> 4/5. */
 function ratio(aspect: string | null | undefined): string {
@@ -57,6 +60,7 @@ export function MyContent({
   );
   const [generated, setGenerated] = useState<GeneratedItem[]>([]);
   const [open, setOpen] = useState<GeneratedItem | null>(null);
+  const [editSlide, setEditSlide] = useState<number | null>(null);
 
   useEffect(() => {
     if (initialReelFilter !== "all") setFilter("videos");
@@ -66,7 +70,7 @@ export function MyContent({
     let alive = true;
     listGeneratedContent()
       .then((res) => {
-        if (alive && res.ok) setGenerated(res.items);
+        if (alive && res.ok) setGenerated(res.items.filter((g) => !isCarouselBackground(g)));
       })
       .catch(() => undefined);
     return () => {
@@ -164,8 +168,45 @@ export function MyContent({
   };
 
   // Готовый контент списком (1.438, вариант 1): превью, вид, описание, дата, статус, «Скачать» и «Скрыть».
+  const carouselOf = (g: GeneratedItem): CarouselDoc | null => (g.kind === "carousel" ? parseDoc(g.params["carousel"]) : null);
+  const saveCarouselDoc = async (g: GeneratedItem, doc: CarouselDoc): Promise<boolean> => {
+    const res = await updateCarousel({ data: { id: g.id, doc } }).catch(() => null);
+    if (!res?.ok) {
+      toast.error(c.error);
+      return false;
+    }
+    const params = { ...g.params, carousel: JSON.stringify(res.doc) };
+    setGenerated((list) => list.map((x) => (x.id === g.id ? { ...x, params, prompt: res.doc.slides[0]?.title ?? x.prompt } : x)));
+    setOpen((o) => (o && o.id === g.id ? { ...o, params } : o));
+    return true;
+  };
   const genCard = (g: GeneratedItem) => {
     const Icon = KindIcon(g);
+    const cdoc = carouselOf(g);
+    if (cdoc)
+      return (
+        <li key={g.id} className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-2 lg:gap-3 lg:p-2.5" data-testid="content-card">
+          <button type="button" onClick={() => setOpen(g)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left" data-testid="content-card-carousel">
+            <span className="relative block w-12 shrink-0 overflow-hidden rounded-lg bg-muted lg:w-[58px]">
+              <SlideCanvas doc={cdoc} index={0} scale={0.1} className="rounded-lg" />
+            </span>
+            <span className="block min-w-0 flex-1">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">
+                <Icon className="size-3" aria-hidden="true" />
+                {typeLabel(g)}
+              </span>
+              <span className="mt-1 block truncate text-[14px] font-semibold">{cdoc.slides[0]?.title || g.prompt}</span>
+              <span className="mt-0.5 block truncate text-[12px] text-muted-foreground">{[dateText(g.createdAt), cdoc.slides.length + " слайдов", "4:5"].join(" · ")}</span>
+            </span>
+          </button>
+          <button type="button" className={rowBtn} aria-label="Скачать архив" title="Скачать архив" onClick={() => void runExport("archive", cdoc)}>
+            <Download className="size-4" aria-hidden="true" />
+          </button>
+          <button type="button" className={rowBtn} aria-label={g.hidden ? c.unhide : c.hide} title={g.hidden ? c.unhide : c.hide} onClick={() => void toggleHidden(g)}>
+            {g.hidden ? <Eye className="size-4" aria-hidden="true" /> : <EyeOff className="size-4" aria-hidden="true" />}
+          </button>
+        </li>
+      );
     return (
       <li key={g.id} className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-card p-2 lg:gap-3 lg:p-2.5" data-testid="content-card">
         <button type="button" onClick={() => setOpen(g)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left">
@@ -248,7 +289,28 @@ export function MyContent({
         </ul>
       )}
 
-      <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
+      {open && carouselOf(open) && (
+        <>
+          <CarouselViewer
+            doc={carouselOf(open)!}
+            createdText={ago(open.createdAt)}
+            hidden={open.hidden}
+            onClose={() => setOpen(null)}
+            onEdit={(i) => setEditSlide(i)}
+            onHide={() => void toggleHidden(open)}
+          />
+          <SlideEditDialog
+            doc={carouselOf(open)!}
+            index={editSlide}
+            onClose={() => setEditSlide(null)}
+            onSave={(slide, i) => {
+              const d = carouselOf(open)!;
+              return saveCarouselDoc(open, { ...d, slides: d.slides.map((x, k) => (k === i ? slide : x)) });
+            }}
+          />
+        </>
+      )}
+      <Dialog open={open !== null && !carouselOf(open)} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="h-[100dvh] max-h-[100dvh] w-full max-w-full overflow-y-auto rounded-none p-0 sm:rounded-none [&>button:last-child]:hidden" data-testid="content-detail">
           {open && (
             <div className="grid min-h-full grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)]">

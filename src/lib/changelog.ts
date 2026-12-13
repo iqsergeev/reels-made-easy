@@ -17,6 +17,22 @@ export type ChangelogEntry = {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.441",
+    date: "2026-12-13",
+    bullets: {
+      ru: [
+        "«Карусели» открыты: выбери сценарий, ответь на пару вопросов - и получишь готовые слайды 4:5 с подписью к посту.",
+        "Каждый слайд можно скачать и поправить: заголовок, подзаголовок, кнопка, ник, выравнивание и номер слайда.",
+        "Готовую карусель можно скачать архивом или PDF, она сохраняется в «Готовый контент» и листается в просмотре.",
+      ],
+      en: [
+        "Carousels are open: pick a scenario, answer a few questions and get ready 4:5 slides with a post caption.",
+        "Every slide can be downloaded and edited: title, subtitle, button, username, alignment and slide number.",
+        "Download a finished carousel as an archive or PDF; it is saved to Ready content and pages in the viewer.",
+      ],
+    },
+  },
+  {
     version: "1.440",
     date: "2026-12-13",
     bullets: {
